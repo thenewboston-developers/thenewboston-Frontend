@@ -1,5 +1,6 @@
 import {act} from 'react';
 import {createRoot, Root} from 'react-dom/client';
+import {MemoryRouter} from 'react-router-dom';
 
 import {getTribesActivity} from 'api/tribes';
 import {TribesState} from 'types/tribes';
@@ -23,7 +24,14 @@ const stateFor = (userId = 7, tournamentId = 1, tribeId = 1) =>
       created_at: '2026-11-26T12:00:00Z',
     })),
   }) as TribesState;
-const render = async (state: TribesState) => act(async () => root.render(<Activity state={state} />));
+const render = async (state: TribesState) =>
+  act(async () =>
+    root.render(
+      <MemoryRouter future={{v7_relativeSplatPath: true, v7_startTransition: true}}>
+        <Activity state={state} />
+      </MemoryRouter>,
+    ),
+  );
 const load = async () => act(async () => (container.querySelector('button') as HTMLButtonElement).click());
 
 beforeEach(() => {
@@ -80,11 +88,20 @@ it('rewords records that still carry internal account codes and leaves every oth
 
 it('loads older permanent records with the oldest cursor and avoids duplicating overlapping events', async () => {
   const state = stateFor();
+  state.activity[1] = {...state.activity[1], user_id: null, username: ''};
   jest.mocked(getTribesActivity).mockResolvedValue({
     results: [state.activity[199], {...state.activity[199], id: 199, text: 'Earlier treasury transfer'}],
     next_before: null,
   });
   await render(state);
+  const firstEntry = container.querySelector('article')!;
+  expect(firstEntry.querySelector('a[aria-hidden="true"]')).toHaveAttribute('href', '/profile/7');
+  expect(firstEntry.querySelector('a[aria-hidden="true"]')).toHaveAttribute('tabindex', '-1');
+  expect(firstEntry.querySelector('a:not([aria-hidden])')).toHaveAttribute('href', '/profile/7');
+  expect(firstEntry.querySelector('a:not([aria-hidden])')).toHaveTextContent('maya');
+  const systemEntry = container.querySelectorAll('article')[1];
+  expect(systemEntry.querySelector('a')).toBeNull();
+  expect(systemEntry).toHaveTextContent('Tournament');
   await load();
   expect(getTribesActivity).toHaveBeenCalledWith(1, 201, expect.any(AbortSignal));
   expect(container).toHaveTextContent('Earlier treasury transfer');

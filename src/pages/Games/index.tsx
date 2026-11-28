@@ -194,13 +194,13 @@ const Games: SFC = ({className}) => (
           No downloads. Just play.
         </S.BrowserBadge>
       </S.Header>
-      <section aria-labelledby="tribes-game-heading">
+      <section aria-labelledby="featured-game-heading">
         <S.SectionHeader>
           <div>
-            <S.SectionTitle id="tribes-game-heading">Build something together</S.SectionTitle>
-            <S.SectionDescription>A shared world. A new story in every tournament.</S.SectionDescription>
+            <S.SectionTitle id="featured-game-heading">Find your next obsession</S.SectionTitle>
+            <S.SectionDescription>Shared worlds. Classic games. Endless ways to play.</S.SectionDescription>
           </div>
-          <S.GameCount>Multiplayer tournaments · TNB economy</S.GameCount>
+          <S.GameCount>{games.length + 1} games</S.GameCount>
         </S.SectionHeader>
         <S.GameGrid>
           <S.GameCard
@@ -237,17 +237,6 @@ const Games: SFC = ({className}) => (
               </S.CardFooter>
             </S.GameDetails>
           </S.GameCard>
-        </S.GameGrid>
-      </section>
-      <section aria-labelledby="featured-game-heading">
-        <S.SectionHeader>
-          <div>
-            <S.SectionTitle id="featured-game-heading">Find your next obsession</S.SectionTitle>
-            <S.SectionDescription>Classic games. Endless ways to outplay.</S.SectionDescription>
-          </div>
-          <S.GameCount>{games.length} games · Free to play</S.GameCount>
-        </S.SectionHeader>
-        <S.GameGrid>
           {games.map((game) => (
             <S.GameCard
               {...analyticsTarget(game.target)}
