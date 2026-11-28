@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-import {Currency, PaginatedResponse} from 'types';
+import {Currency, CurrencyListing, GetCurrenciesParams, PaginatedResponse} from 'types';
 import {authorizationFormHeaders, authorizationHeaders} from 'utils/authentication';
 
 const BASE_URL = `${process.env.REACT_APP_API_URL}/api/currencies`;
@@ -22,15 +22,9 @@ export const deleteCurrency = async (id: number): Promise<void> => {
   }
 };
 
-export const getCurrencies = async (params?: {
-  no_wallet?: boolean;
-  ordering?: string;
-  page?: number;
-  page_size?: number;
-  search?: string;
-}): Promise<PaginatedResponse<Currency>> => {
+export const getCurrencies = async (params?: GetCurrenciesParams): Promise<PaginatedResponse<CurrencyListing>> => {
   try {
-    const response = await axios.get<PaginatedResponse<Currency>>(BASE_URL, {
+    const response = await axios.get<PaginatedResponse<CurrencyListing>>(BASE_URL, {
       ...authorizationHeaders(),
       params,
     });

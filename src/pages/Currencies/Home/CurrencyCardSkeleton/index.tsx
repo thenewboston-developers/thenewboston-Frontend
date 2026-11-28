@@ -7,23 +7,22 @@ const CurrencyCardSkeleton: SFC = ({className}) => {
   return (
     <S.Container aria-hidden="true" className={className}>
       <S.Header>
-        <Skeleton circle height={56} width={56} />
-        <S.HeaderText>
-          <Skeleton height={18} width={96} />
-          <Skeleton height={14} width={64} />
-        </S.HeaderText>
+        <Skeleton circle height={48} width={48} />
+        <S.Identity>
+          <Skeleton height={18} width={72} />
+          <Skeleton height={13} width={104} />
+        </S.Identity>
       </S.Header>
       <S.Description>
         <Skeleton height={14} width="100%" />
-        <Skeleton height={14} width="100%" />
-        <Skeleton height={14} width="60%" />
+        <Skeleton height={14} width="64%" />
       </S.Description>
+      <S.Stats>
+        <Skeleton borderRadius={12} height={64} width="100%" />
+      </S.Stats>
       <S.Footer>
-        <S.Owner>
-          <Skeleton circle height={28} width={28} />
-          <Skeleton height={14} width={88} />
-        </S.Owner>
-        <Skeleton height={12} width={104} />
+        <Skeleton height={12} width={120} />
+        <Skeleton borderRadius={14} height={28} width={72} />
       </S.Footer>
     </S.Container>
   );

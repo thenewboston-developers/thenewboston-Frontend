@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from 'react';
 import {useDispatch, useSelector} from 'react-redux';
-import {useNavigate, useParams} from 'react-router-dom';
+import {useLocation, useNavigate, useParams} from 'react-router-dom';
 import {mdiArrowLeft, mdiDotsVertical} from '@mdi/js';
 
 import {getCurrencyBalances} from 'api/currencyBalances';
@@ -55,6 +55,7 @@ const Detail: SFC = ({className}) => {
   const currencyId = currency?.id;
   const dispatch = useDispatch<AppDispatch>();
   const isDeleting = useRef(false);
+  const location = useLocation();
   const navigate = useNavigate();
   const self = useSelector(getSelf);
 
@@ -116,7 +117,14 @@ const Detail: SFC = ({className}) => {
   const isInternalCurrency = currency?.domain === null;
   const isOwner = currency?.owner.id === self.id;
 
+  // A currency opened from the list goes back in history, which returns the list as it was left (its search, order,
+  // page and scroll position). Any other way in has no list to return to and opens a fresh one
   const handleBackClick = () => {
+    if (location.state?.fromCurrencyList) {
+      navigate(-1);
+      return;
+    }
+
     navigate('/currencies/home');
   };
 

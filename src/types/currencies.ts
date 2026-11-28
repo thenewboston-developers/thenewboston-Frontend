@@ -22,4 +22,17 @@ export interface Currency extends CreatedModified {
   youtube_username: string | null;
 }
 
+// A currency as the list of currencies returns it, together with its figures
+export interface CurrencyListing extends Currency {
+  // Trading desk where the currency is traded against the default currency, which itself has none
+  asset_pair_id: number | null;
+  // Wallets with coins in them
+  holder_count: number;
+  // Last trade price of one coin in the default currency, null until the first trade
+  price: number | null;
+  total_minted: number;
+  // What the signed-in member has of the currency, null without a wallet
+  user_balance: number | null;
+}
+
 export type Currencies = Dict<Currency>;
