@@ -44,11 +44,13 @@ import {
   takeRememberedScroll,
 } from './utils';
 
-// The page that is on display and the request it answers. While they differ from the current request, the page is
-// kept in place and dimmed, so changing the search, the order or the page never collapses the list
+// The page that is on display, the request it answers and what was asked for. While the request differs from the
+// current one, the page is kept in place and dimmed, so changing the search, the order or the page never collapses
+// the list, and the line above the list keeps describing the currencies that are actually shown
 interface Listing {
   key: string;
   page: CurrencyPage;
+  query: CurrencyQuery;
 }
 
 type ScopeCounts = Partial<Record<CurrencyScope, number>>;
@@ -71,7 +73,7 @@ const Home: SFC = ({className}) => {
   // These two start from what the address says, so they come after it is read
   const [listing, setListing] = useState<Listing | null>(() => {
     const page = getRememberedPage(requestKey);
-    return page ? {key: requestKey, page} : null;
+    return page ? {key: requestKey, page, query} : null;
   });
   const [searchValue, setSearchValue] = useState(query.search);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -122,7 +124,7 @@ const Home: SFC = ({className}) => {
     let isCurrent = true;
 
     const rememberedPage = getRememberedPage(requestKey);
-    if (rememberedPage) setListing({key: requestKey, page: rememberedPage});
+    if (rememberedPage) setListing({key: requestKey, page: rememberedPage, query});
 
     (async () => {
       try {
@@ -131,7 +133,7 @@ const Home: SFC = ({className}) => {
 
         rememberPage(requestKey, page);
         setFailedKey(null);
-        setListing({key: requestKey, page});
+        setListing({key: requestKey, page, query});
       } catch (error) {
         if (!isCurrent) return;
 
@@ -149,7 +151,7 @@ const Home: SFC = ({className}) => {
     return () => {
       isCurrent = false;
     };
-    // requestKey stands for requestParams
+    // requestKey stands for requestParams and for the query they were made from
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dispatch, requestKey, retryCount, setSearchParams]);
 
@@ -369,7 +371,7 @@ const Home: SFC = ({className}) => {
   const renderSummary = () => {
     // Until the first currencies arrive the line says what the list is for
     if (!listing) return 'Select a currency to see its supply, holders, and whitepaper.';
-    return getSummary(listing.page.count, query);
+    return getSummary(listing.page.count, listing.query);
   };
 
   return (

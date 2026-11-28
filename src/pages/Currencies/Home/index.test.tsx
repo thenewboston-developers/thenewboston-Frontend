@@ -217,6 +217,22 @@ it('keeps the currencies in place while the next ones are on their way', async (
   expect(container.querySelector('[aria-busy="true"]')).toBeNull();
 });
 
+it('keeps describing the currencies on display until the ones that were asked for arrive', async () => {
+  mockAuthenticated = true;
+  await render();
+
+  const pendingPage = makePendingPage();
+  mockGetPage.mockReturnValue(pendingPage.promise);
+  await click(button('Holding'));
+
+  expect(button('Holding').getAttribute('aria-pressed')).toBe('true');
+  expect(summary()).toBe('82 currencies created by the community');
+
+  await act(async () => pendingPage.resolve(makePage(['BNSI'], 12)));
+
+  expect(summary()).toBe('12 currencies in your wallets');
+});
+
 it('ignores an answer that a later request has overtaken', async () => {
   await render();
 
