@@ -1,3 +1,4 @@
+import {Fragment} from 'react';
 import {Check, Crown, MapPin, Swords, Users} from 'lucide-react';
 
 import {Tribe, TribesPanelProps} from 'types/tribes';
@@ -9,9 +10,11 @@ import PlayerAvatar from '../components/PlayerAvatar';
 import * as S from './Styles';
 
 const Roster = ({maximum, team}: {maximum: number; team: Tribe}) => (
-  <S.Slots aria-label={`${team.members.length} of ${maximum} members`} role="img">
+  <S.Slots aria-label={`${team.members.length} of ${maximum} members`} role="group">
     {team.members.map((member) => (
-      <PlayerAvatar avatar={member.avatar} key={member.id} name={member.username} size={28} title={member.username} />
+      <S.AvatarLink aria-hidden="true" key={member.id} tabIndex={-1} to={`/profile/${member.id}`}>
+        <PlayerAvatar avatar={member.avatar} name={member.username} size={28} title={member.username} />
+      </S.AvatarLink>
     ))}
     {Array.from({length: Math.max(0, maximum - team.members.length)}, (_, index) => (
       <S.Slot key={index} />
@@ -78,7 +81,16 @@ const Rosters = ({state, tribe}: TribesPanelProps) => {
                 </S.TribeStats>
               )}
               <Roster maximum={maximum} team={team} />
-              <S.Hint>{team.members.map((member) => member.username).join(', ') || 'No players assigned yet'}</S.Hint>
+              <S.Hint>
+                {team.members.length
+                  ? team.members.map((member, index) => (
+                      <Fragment key={member.id}>
+                        {index > 0 && ', '}
+                        <S.ProfileLink to={`/profile/${member.id}`}>{member.username}</S.ProfileLink>
+                      </Fragment>
+                    ))
+                  : 'No players assigned yet'}
+              </S.Hint>
               <S.TribeFooter>
                 <S.Badge $tone="neutral">
                   {team.members.length}/{maximum} members
@@ -101,7 +113,9 @@ const Rosters = ({state, tribe}: TribesPanelProps) => {
               <S.Muted>Your teammates in this tournament.</S.Muted>
               {tribe.members.map((member) => (
                 <S.Row key={member.id}>
-                  <Player avatar={member.avatar} name={member.username} />
+                  <S.RosterProfileLink to={`/profile/${member.id}`}>
+                    <Player avatar={member.avatar} name={member.username} />
+                  </S.RosterProfileLink>
                   <S.Badge $tone={member.id === tribe.founder_id ? 'gold' : 'neutral'}>
                     {member.id === tribe.founder_id && <Crown size={11} />}
                     {member.id === tribe.founder_id ? 'Captain' : 'Member'}

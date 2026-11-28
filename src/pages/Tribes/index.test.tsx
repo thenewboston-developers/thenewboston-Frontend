@@ -667,17 +667,25 @@ it('shows uploaded emblems and player avatars in place of the emoji and the init
   )!;
   expect(card.querySelector('img[src="https://media.example/wolves.png"]')).not.toBeNull();
   expect(card).not.toHaveTextContent('🐺');
-  const roster = card.querySelector('[role="img"]')!;
+  const roster = card.querySelector('[role="group"]')!;
   expect(roster.querySelector('[title="maya"] img')).toHaveAttribute('src', 'https://media.example/maya.png');
   expect(roster.querySelector('[title="alex"]')).toHaveTextContent('a');
   expect(roster.querySelector('[title="alex"] img')).toBeNull();
+  expect(roster.querySelector('[title="maya"]')!.closest('a')).toHaveAttribute('href', '/profile/7');
+  expect(roster.querySelector('[title="alex"]')!.closest('a')).toHaveAttribute('href', '/profile/8');
+  expect(card.querySelector('a[href="/profile/7"]:not([aria-hidden])')).toHaveTextContent('maya');
   // The same picture stands beside the name in the viewer's own roster
   expect(container.querySelectorAll('img[src="https://media.example/maya.png"]').length).toBeGreaterThan(1);
+  expect(container.querySelectorAll('img[src="https://media.example/maya.png"]')[1].closest('a')).toHaveAttribute(
+    'href',
+    '/profile/7',
+  );
   // A tribe without a picture keeps its shield and emoji
   const rival = Array.from(container.querySelectorAll('article')).find(
     (entry) => entry.querySelector('h3')!.textContent === 'Golden Owls',
   )!;
   expect(rival).toHaveTextContent('🦉');
+  expect(rival.querySelector('a[href="/profile/9"]:not([aria-hidden])')).toHaveTextContent('sam');
   // A picture that fails to load falls back to the initial instead of a broken image
   await act(async () => {
     roster.querySelector('[title="maya"] img')!.dispatchEvent(new Event('error'));

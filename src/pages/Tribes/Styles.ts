@@ -89,6 +89,12 @@ export const Avatar = styled.span<{$color?: string; $size?: number}>`
   }
 `;
 
+export const AvatarLink = styled(Link)`
+  border-radius: 50%;
+  display: inline-flex;
+  flex-shrink: 0;
+`;
+
 export const Badge = styled.span<{$tone?: Tone}>`
   align-items: center;
   background: ${({$tone = 'green'}) => TONES[$tone].background};
@@ -1462,6 +1468,21 @@ export const Phases = styled.ol`
   margin: 0;
   min-width: 0;
   padding: 0;
+`;
+
+export const ProfileLink = styled(Link)`
+  border-radius: 4px;
+  color: inherit;
+  text-decoration: none;
+
+  &:focus-visible {
+    box-shadow: ${shadows.focus};
+    outline: none;
+  }
+
+  &:hover {
+    text-decoration: underline;
+  }
 `;
 
 export const ProgressFill = styled.span<{$active?: boolean; $color?: string}>`

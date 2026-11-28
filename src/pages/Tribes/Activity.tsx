@@ -115,7 +115,9 @@ const Activity = ({state}: Pick<TribesPanelProps, 'state'>) => {
           {entries.map((entry) => (
             <S.FeedItem key={entry.id}>
               {entry.user_id ? (
-                <PlayerAvatar avatar={entry.avatar} name={entry.username} size={26} />
+                <S.AvatarLink aria-hidden="true" tabIndex={-1} to={`/profile/${entry.user_id}`}>
+                  <PlayerAvatar avatar={entry.avatar} name={entry.username} size={26} />
+                </S.AvatarLink>
               ) : (
                 <S.Avatar $color="#9a6a17" $size={26} aria-hidden>
                   ★
@@ -123,7 +125,14 @@ const Activity = ({state}: Pick<TribesPanelProps, 'state'>) => {
               )}
               <div>
                 <p>
-                  <strong>{entry.username || 'Tournament'}</strong> {reword(entry, state)}
+                  {entry.user_id ? (
+                    <S.ProfileLink to={`/profile/${entry.user_id}`}>
+                      <strong>{entry.username}</strong>
+                    </S.ProfileLink>
+                  ) : (
+                    <strong>{entry.username || 'Tournament'}</strong>
+                  )}{' '}
+                  {reword(entry, state)}
                 </p>
                 <small>{date(entry.created_at)}</small>
               </div>

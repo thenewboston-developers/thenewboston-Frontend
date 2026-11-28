@@ -59,16 +59,29 @@ it('uses thumbnail cards and canonical game links in a separately labeled TNB wa
   expect(casino).not.toHaveTextContent('Multiplayer');
 });
 
-it('preserves free board-game cards and keeps the reward fund distinct', () => {
-  const boards = container.querySelector('[aria-labelledby="featured-game-heading"]')!;
-  expect(boards).toHaveTextContent('8 games · Free to play');
-  expect(boards.querySelectorAll('a')).toHaveLength(8);
-  expect(boards.querySelector('a[href="/hex/home"]')).not.toBeNull();
+it('combines all nine games in one grid with Tribes first and keeps the reward fund distinct', () => {
+  const section = container.querySelector('[aria-labelledby="featured-game-heading"]')!;
+  const cards = Array.from(section.querySelectorAll('a'));
+  expect(section).toHaveTextContent('9 games');
+  expect(cards.map((card) => card.getAttribute('href'))).toEqual([
+    '/tribes',
+    '/battleship/home',
+    '/backgammon/home',
+    '/connect-five/home',
+    '/checkers/home',
+    '/reversi/home',
+    '/mancala/home',
+    '/dots-and-boxes/home',
+    '/hex/home',
+  ]);
+  expect(cards.every((card) => card.parentElement === cards[0].parentElement)).toBe(true);
+  expect(cards.slice(1).every((card) => card.textContent?.includes('Free'))).toBe(true);
+  expect(container).not.toHaveTextContent('Build something together');
   expect(container).toHaveTextContent('Board-game reward fund');
 });
 
 it('offers Tribes first as scheduled tournaments with an actual TNB economy', () => {
-  const section = container.querySelector('[aria-labelledby="tribes-game-heading"]')!;
+  const section = container.querySelector('[aria-labelledby="featured-game-heading"]')!;
   const card = section.querySelector('a[href="/tribes"]')!;
   expect(container.querySelector('a')).toBe(card);
   expect(card).toHaveTextContent('Scheduled tournaments');
