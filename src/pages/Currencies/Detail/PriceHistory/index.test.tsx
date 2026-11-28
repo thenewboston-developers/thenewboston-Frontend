@@ -87,9 +87,14 @@ it('draws the price over time up to the present and lists the totals', async () 
   // The last price is carried on to the present, which gives the chart a third point
   expect(container.querySelector('[data-testid="chart"]')!.textContent).toContain('80 TNB, 50 TNB, 50 TNB');
   expect(container.querySelector('[data-testid="chart"]')!.textContent).toContain(
-    'Price of BNSI in TNB since its first trade, 50 TNB now, between 50 TNB and 80 TNB over time',
+    'Price of BNSI in TNB since its first trade, 50 TNB now, with trades between 50 TNB and 80 TNB',
   );
-  expect(stats()).toEqual({'Coins traded': '1.2M', Highest: '80 TNB', Lowest: '50 TNB', Trades: '119'});
+  expect(stats()).toEqual({
+    'Coins traded': '1.2M',
+    'Highest trade': '80 TNB',
+    'Lowest trade': '50 TNB',
+    Trades: '119',
+  });
 });
 
 it('says that a currency was never traded and points to its trading desk', async () => {

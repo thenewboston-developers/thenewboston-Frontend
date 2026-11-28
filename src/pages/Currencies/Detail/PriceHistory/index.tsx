@@ -70,22 +70,24 @@ const PriceHistory: SFC<PriceHistoryProps> = ({assetPairId, className, ticker}) 
       );
     }
 
+    // The highest and the lowest price are those of single trades. A long history is drawn from the price each stretch
+    // of time ended on, so a trade in between can lie outside of what the chart shows
     return (
       <>
         <HistoryChart
           description={`Price of ${ticker} in ${DEFAULT_CURRENCY_TICKER} since its first trade, ${formatPrice(
             points[points.length - 1].value,
-          )} now, between ${formatPrice(history.low)} and ${formatPrice(history.high)} over time`}
+          )} now, with trades between ${formatPrice(history.low)} and ${formatPrice(history.high)}`}
           formatValue={formatPrice}
           points={points}
         />
         <S.Stats>
           <S.Stat>
-            <S.StatLabel>Highest</S.StatLabel>
+            <S.StatLabel>Highest trade</S.StatLabel>
             <S.StatValue>{formatPrice(history.high)}</S.StatValue>
           </S.Stat>
           <S.Stat>
-            <S.StatLabel>Lowest</S.StatLabel>
+            <S.StatLabel>Lowest trade</S.StatLabel>
             <S.StatValue>{formatPrice(history.low)}</S.StatValue>
           </S.Stat>
           <S.Stat>
