@@ -147,7 +147,7 @@ const Community = (props: TribesPanelProps) => {
               </S.CrestStats>
               {tribe.members.map((member) => (
                 <S.Row key={member.id}>
-                  <Player avatar={member.avatar} name={member.username} />
+                  <Player avatar={member.avatar} id={member.id} name={member.username} />
                   <S.Badge $tone={member.id === tribe.founder_id ? 'gold' : 'neutral'}>
                     {member.id === tribe.founder_id && <Crown size={11} />}
                     {member.id === tribe.founder_id ? 'Captain' : 'Member'}

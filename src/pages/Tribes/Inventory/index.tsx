@@ -267,7 +267,11 @@ const Inventory = ({act, busy, canPlay, state, tribe}: TribesPanelProps) => {
             <S.StoreName>
               <h2 id="tribes-pack">My pack</h2>
               <p>
-                {viewer && <PlayerAvatar avatar={viewer.avatar} name={viewer.username} size={18} />}
+                {viewer && (
+                  <S.AvatarLink aria-label={`View ${viewer.username}'s profile`} to={`/profile/${viewer.id}`}>
+                    <PlayerAvatar avatar={viewer.avatar} name={viewer.username} size={18} />
+                  </S.AvatarLink>
+                )}
                 Only you can use what is in here
               </p>
             </S.StoreName>

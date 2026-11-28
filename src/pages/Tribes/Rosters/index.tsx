@@ -113,9 +113,7 @@ const Rosters = ({state, tribe}: TribesPanelProps) => {
               <S.Muted>Your teammates in this tournament.</S.Muted>
               {tribe.members.map((member) => (
                 <S.Row key={member.id}>
-                  <S.RosterProfileLink to={`/profile/${member.id}`}>
-                    <Player avatar={member.avatar} name={member.username} />
-                  </S.RosterProfileLink>
+                  <Player avatar={member.avatar} id={member.id} name={member.username} />
                   <S.Badge $tone={member.id === tribe.founder_id ? 'gold' : 'neutral'}>
                     {member.id === tribe.founder_id && <Crown size={11} />}
                     {member.id === tribe.founder_id ? 'Captain' : 'Member'}

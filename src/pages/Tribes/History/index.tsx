@@ -196,7 +196,11 @@ const History = ({state, tribe}: TribesPanelProps) => {
                     />
                     <div>
                       <strong>{tribeName(state, attack.tribe_id)}</strong>
-                      <small>{memberName(state, attack.controller_id)}</small>
+                      <small>
+                        <S.ProfileLink to={`/profile/${attack.controller_id}`}>
+                          {memberName(state, attack.controller_id)}
+                        </S.ProfileLink>
+                      </small>
                     </div>
                   </S.Side>
                   <ArrowRight size={18} />

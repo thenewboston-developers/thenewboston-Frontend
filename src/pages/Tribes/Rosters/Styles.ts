@@ -1,14 +1,8 @@
 import styled from 'styled-components';
 
-import {ProfileLink as UProfileLink} from '../Styles';
 import {easing, palette, shadows} from '../theme';
 
 export * from '../Styles';
-
-export const RosterProfileLink = styled(UProfileLink)`
-  flex: 1 1 150px;
-  min-width: 0;
-`;
 
 export const Slot = styled.span`
   border: 1.5px dashed #d2c9b1;

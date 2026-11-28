@@ -1,5 +1,6 @@
 import styled from 'styled-components';
 
+import {ProfileLink as UProfileLink} from '../Styles';
 import {easing, fadeUp, palette, shadows} from '../theme';
 
 export * from '../Styles';
@@ -91,7 +92,7 @@ export const Composer = styled.div`
   }
 `;
 
-export const Conversation = styled.button<{$active: boolean}>`
+export const Conversation = styled.div<{$active: boolean}>`
   align-items: center;
   background: ${({$active}) => ($active ? palette.white : 'transparent')};
   border: 1px solid ${({$active}) => ($active ? palette.line : 'transparent')};
@@ -105,11 +106,12 @@ export const Conversation = styled.button<{$active: boolean}>`
   gap: 10px;
   min-width: 0;
   padding: 9px 10px;
+  position: relative;
   text-align: left;
   transition: background 0.15s ease;
   width: 100%;
 
-  > span:last-child {
+  > div {
     flex: 1;
     min-width: 0;
   }
@@ -135,14 +137,41 @@ export const Conversation = styled.button<{$active: boolean}>`
     background: ${({$active}) => ($active ? palette.white : 'rgba(255, 255, 255, 0.6)')};
   }
 
-  &:focus-visible {
-    box-shadow: ${shadows.focus};
-    outline: none;
-  }
-
   @media (max-width: 800px) {
     width: 190px;
   }
+`;
+
+export const ConversationButton = styled.button`
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  display: block;
+  font: inherit;
+  padding: 0;
+  text-align: left;
+  width: 100%;
+
+  &::after {
+    border-radius: 12px;
+    content: '';
+    inset: 0;
+    position: absolute;
+  }
+
+  &:focus-visible {
+    outline: none;
+  }
+
+  &:focus-visible::after {
+    box-shadow: ${shadows.focus};
+  }
+`;
+
+export const ConversationProfileLink = styled(UProfileLink)`
+  position: relative;
+  z-index: 1;
 `;
 
 export const Conversations = styled.div`

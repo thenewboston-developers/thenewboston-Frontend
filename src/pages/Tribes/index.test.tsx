@@ -1,6 +1,6 @@
 import {act} from 'react';
 import {createRoot, Root} from 'react-dom/client';
-import {MemoryRouter, useLocation} from 'react-router-dom';
+import {MemoryRouter, Route, Routes, useLocation} from 'react-router-dom';
 
 import {TribesState} from 'types/tribes';
 
@@ -142,7 +142,10 @@ const render = async (path = '/tribes/tournaments/1/home') =>
   act(async () =>
     root.render(
       <MemoryRouter future={{v7_relativeSplatPath: true, v7_startTransition: true}} initialEntries={[path]}>
-        <Tribes />
+        <Routes>
+          <Route element={<Tribes />} path="/tribes/*" />
+          <Route element={<div>Profile</div>} path="/profile/:id" />
+        </Routes>
         <LocationProbe />
       </MemoryRouter>,
     ),
@@ -245,6 +248,8 @@ it('queues a worker assignment against a selected owned plot with an explicit de
 it('allows only the creator to retarget and submits an explicit null when clearing a target', async () => {
   await render();
   await click('Military');
+  expect(container.querySelector('a[href="/profile/7"]:not([aria-hidden])')).toHaveTextContent('maya');
+  expect(container.querySelector('a[href="/profile/7"][aria-hidden="true"]')).not.toBeNull();
   expect(
     Array.from(container.querySelectorAll('button')).filter((entry) => entry.textContent === 'Save deployment'),
   ).toHaveLength(1);
@@ -260,6 +265,7 @@ it('shows rival military targets as classified in public intelligence', async ()
   await click('World');
   await act(async () => (container.querySelector('[aria-label*="Golden Owls"]') as HTMLButtonElement).click());
   expect(container).toHaveTextContent('Target classified');
+  expect(container.querySelector('a[href="/profile/9"]')).toHaveTextContent('sam');
 });
 
 it('stops economic mutations at the cutoff even before the server marks the tournament finished', async () => {
@@ -378,6 +384,8 @@ it('supports buying military batches with a required destination plot', async ()
   ];
   await render();
   await click('Marketplace');
+  expect(container.querySelector('a[href="/profile/9"]:not([aria-hidden])')).toHaveTextContent('sam');
+  expect(container.querySelector('a[href="/profile/9"][aria-hidden="true"]')).not.toBeNull();
   const form = button('Buy').closest('form')!;
   (form.querySelector('[name="plot_id"]') as HTMLSelectElement).value = '1';
   await type(field(form, 'quantity'), '1');
@@ -406,6 +414,7 @@ it('reveals finished standings and personal contributions without enabling stale
   };
   await render();
   expect(container).toHaveTextContent('The targeting reveal');
+  expect(container.querySelector('a[href="/profile/7"]')).toHaveTextContent('maya');
   expect(container).toHaveTextContent('Your economic contribution');
   expect(container).toHaveTextContent('+80');
   await click('Inventory');
@@ -415,6 +424,7 @@ it('reveals finished standings and personal contributions without enabling stale
 it('preserves the chosen payment account after buying goods', async () => {
   await render();
   await click('Marketplace');
+  expect(container.querySelector('a[href^="/profile/"]')).toBeNull();
   const form = button('Buy').closest('form')!;
   const account = form.querySelector('[name="account"][value="tribe"]') as HTMLInputElement;
   await act(async () => account.click());
@@ -447,6 +457,8 @@ it('tracks military work orders automatically without manual goods contribution'
   ];
   await render();
   await click('Tribe');
+  expect(container.querySelector('a[href="/profile/8"]:not([aria-hidden])')).toHaveTextContent('alex');
+  expect(container.querySelector('a[href="/profile/8"][aria-hidden="true"]')).not.toBeNull();
   expect(container).toHaveTextContent('Tracked automatically as tribe production completes.');
   expect(
     Array.from(container.querySelectorAll('button')).some((entry) => entry.textContent === 'Contribute supplies'),
@@ -479,6 +491,7 @@ it('shows the pack and the warehouse as two separate stores and stores a picked 
   const pack = container.querySelector('[data-store="pack"]')!;
   const warehouse = container.querySelector('[data-store="warehouse"]')!;
   expect(pack).toHaveTextContent('My pack');
+  expect(pack.querySelector('a[aria-label="View maya\'s profile"]')).toHaveAttribute('href', '/profile/7');
   expect(pack).toHaveTextContent('12 goods');
   expect(warehouse).toHaveTextContent('Warehouse');
   expect(warehouse).toHaveTextContent('Shared by everyone in Iron Wolves');
@@ -500,6 +513,7 @@ it('shows the pack and the warehouse as two separate stores and stores a picked 
 });
 
 it('takes a chosen amount out of the warehouse and sends goods to another tribe or a teammate', async () => {
+  state.tribes[0].members.push({id: 10, username: 'liam'});
   await render('/tribes/tournaments/1/inventory');
   await pick('Timber: 30 in the warehouse');
   await click('Half');
@@ -521,6 +535,15 @@ it('takes a chosen amount out of the warehouse and sends goods to another tribe 
   });
   await pick('Timber: 12 in your pack');
   await radio('move-to-pack', 'A teammate');
+  const recipients = container.querySelector('[aria-label="Teammate"]')!;
+  const alexProfile = recipients.querySelector('a[href="/profile/8"]') as HTMLAnchorElement;
+  const alexChoice = recipients.querySelector('[aria-label="Give goods to alex"]') as HTMLInputElement;
+  const liamChoice = recipients.querySelector('[aria-label="Give goods to liam"]') as HTMLInputElement;
+  expect(alexProfile).toHaveTextContent('alex');
+  expect(alexProfile.closest('label, button')).toBeNull();
+  await act(async () => liamChoice.click());
+  expect(button('Give 12 to liam')).toBeTruthy();
+  await act(async () => alexChoice.click());
   await submit('Give 12 to alex');
   expect(action).toHaveBeenLastCalledWith('transfer_items', {
     destination: 'personal',
@@ -529,6 +552,9 @@ it('takes a chosen amount out of the warehouse and sends goods to another tribe 
     recipient_user_id: 8,
     source: 'personal',
   });
+  await act(async () => alexProfile.click());
+  expect(pathname).toBe('/profile/8');
+  expect(action).toHaveBeenCalledTimes(3);
 });
 
 it('puts a picked good back and keeps goods in view but out of reach once the tournament has closed', async () => {

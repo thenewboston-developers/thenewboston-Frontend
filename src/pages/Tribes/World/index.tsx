@@ -211,8 +211,10 @@ const World = ({act, busy, canPlay, go, state, tribe}: TribesPanelProps) => {
                         : `${count((state.catalog.defenses[unit.item] ?? 0) * unit.quantity)} defense`}
                     </small>
                     <small>
-                      {memberName(state, unit.controller_id)} ·{' '}
-                      {plotName(state.plots.find((entry) => entry.id === unit.plot_id) ?? plot!)}
+                      <S.ProfileLink to={`/profile/${unit.controller_id}`}>
+                        {memberName(state, unit.controller_id)}
+                      </S.ProfileLink>{' '}
+                      · {plotName(state.plots.find((entry) => entry.id === unit.plot_id) ?? plot!)}
                     </small>
                   </div>
                 </S.RowMain>
