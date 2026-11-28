@@ -73,8 +73,12 @@ const Unit = ({
       <S.Row>
         <span>Controller</span>
         <S.RowMain style={{flex: 'none'}}>
-          <PlayerAvatar avatar={memberAvatar(state, unit.controller_id)} name={controller} size={22} />
-          <strong>{controller}</strong>
+          <S.AvatarLink aria-hidden="true" tabIndex={-1} to={`/profile/${unit.controller_id}`}>
+            <PlayerAvatar avatar={memberAvatar(state, unit.controller_id)} name={controller} size={22} />
+          </S.AvatarLink>
+          <S.ProfileLink to={`/profile/${unit.controller_id}`}>
+            <strong>{controller}</strong>
+          </S.ProfileLink>
         </S.RowMain>
       </S.Row>
       <S.Row>
@@ -207,6 +211,13 @@ const Unit = ({
                 ))}
               </select>
             </S.Field>
+            {recipient && (
+              <S.Hint style={{marginTop: 8}}>
+                <S.ProfileLink to={`/profile/${recipient}`}>
+                  View {memberName(state, Number(recipient))}'s profile
+                </S.ProfileLink>
+              </S.Hint>
+            )}
             <ActionForm
               act={act}
               action="transfer_unit"
@@ -399,7 +410,8 @@ const Military = (props: TribesPanelProps) => {
                       {count(job.quantity - job.completed)} {label(job.item)}
                     </strong>
                     <small>
-                      {tribeName(state, job.tribe_id)} · {memberName(state, job.user_id)}
+                      {tribeName(state, job.tribe_id)} ·{' '}
+                      <S.ProfileLink to={`/profile/${job.user_id}`}>{memberName(state, job.user_id)}</S.ProfileLink>
                     </small>
                   </div>
                 </S.RowMain>

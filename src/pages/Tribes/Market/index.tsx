@@ -63,12 +63,18 @@ const Listing = ({listing, ...props}: TribesPanelProps & {listing: TribesListing
       <S.Seller>
         {listing.user_id ? (
           <>
-            <PlayerAvatar
-              avatar={memberAvatar(state, listing.user_id)}
-              name={memberName(state, listing.user_id)}
-              size={20}
-            />
-            {memberName(state, listing.user_id)} · {tribeName(state, listing.tribe_id)}
+            <S.AvatarLink aria-hidden="true" tabIndex={-1} to={`/profile/${listing.user_id}`}>
+              <PlayerAvatar
+                avatar={memberAvatar(state, listing.user_id)}
+                name={memberName(state, listing.user_id)}
+                size={20}
+              />
+            </S.AvatarLink>
+            <span>
+              <S.ProfileLink to={`/profile/${listing.user_id}`}>{memberName(state, listing.user_id)}</S.ProfileLink>
+              {' · '}
+              {tribeName(state, listing.tribe_id)}
+            </span>
           </>
         ) : (
           'Finite world supply · never replenished'

@@ -93,6 +93,11 @@ export const AvatarLink = styled(Link)`
   border-radius: 50%;
   display: inline-flex;
   flex-shrink: 0;
+
+  &:focus-visible {
+    box-shadow: ${shadows.focus};
+    outline: none;
+  }
 `;
 
 export const Badge = styled.span<{$tone?: Tone}>`

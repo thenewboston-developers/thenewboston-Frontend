@@ -286,19 +286,25 @@ export const PlotField = ({
 
 export const Player = ({
   avatar,
+  id,
   name,
   note,
   size = 30,
 }: {
   avatar?: string | null;
+  id: number;
   name: string;
   note?: ReactNode;
   size?: number;
 }) => (
   <S.RowMain>
-    <PlayerAvatar avatar={avatar} name={name} size={size} />
+    <S.AvatarLink aria-hidden="true" tabIndex={-1} to={`/profile/${id}`}>
+      <PlayerAvatar avatar={avatar} name={name} size={size} />
+    </S.AvatarLink>
     <div>
-      <strong>{name}</strong>
+      <S.ProfileLink to={`/profile/${id}`}>
+        <strong>{name}</strong>
+      </S.ProfileLink>
       {note && <small>{note}</small>}
     </div>
   </S.RowMain>

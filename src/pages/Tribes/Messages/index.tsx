@@ -91,10 +91,17 @@ const Messages = ({act, busy, now, state, tribe}: TribesPanelProps) => {
     }
   };
 
-  const preview = (otherId: number | undefined, fallback: string) => {
+  const renderPreview = (otherId: number | undefined, fallback: string) => {
     const lines = between(otherId);
     const last = lines[lines.length - 1];
-    return last ? `${last.username}: ${last.text}` : fallback;
+    return last ? (
+      <>
+        <S.ConversationProfileLink to={`/profile/${last.user_id}`}>{last.username}</S.ConversationProfileLink>
+        {`: ${last.text}`}
+      </>
+    ) : (
+      fallback
+    );
   };
 
   return (
@@ -103,37 +110,38 @@ const Messages = ({act, busy, now, state, tribe}: TribesPanelProps) => {
         <S.Chat>
           <S.Conversations aria-label="Conversations">
             <p>Your tribe</p>
-            <S.Conversation
-              $active={recipient === 'tribe'}
-              aria-pressed={recipient === 'tribe'}
-              onClick={() => setRecipient('tribe')}
-              type="button"
-            >
+            <S.Conversation $active={recipient === 'tribe'}>
               <Emblem
                 color={tribe?.color ?? '#46634a'}
                 emblem={tribe?.emblem ?? '🛡️'}
                 image={tribe?.emblem_image}
                 size={30}
               />
-              <span>
-                <strong>Around the campfire</strong>
-                <small>{preview(tribe?.id, 'Private tribe chat')}</small>
-              </span>
+              <div>
+                <S.ConversationButton
+                  aria-pressed={recipient === 'tribe'}
+                  onClick={() => setRecipient('tribe')}
+                  type="button"
+                >
+                  <strong>Around the campfire</strong>
+                </S.ConversationButton>
+                <small>{renderPreview(tribe?.id, 'Private tribe chat')}</small>
+              </div>
             </S.Conversation>
             {!!others.length && <p>Diplomacy</p>}
             {others.map((team) => (
-              <S.Conversation
-                $active={recipient === String(team.id)}
-                aria-pressed={recipient === String(team.id)}
-                key={team.id}
-                onClick={() => setRecipient(String(team.id))}
-                type="button"
-              >
+              <S.Conversation $active={recipient === String(team.id)} key={team.id}>
                 <Emblem color={team.color} emblem={team.emblem} image={team.emblem_image} size={30} />
-                <span>
-                  <strong>{team.name}</strong>
-                  <small>{preview(team.id, 'No letters yet')}</small>
-                </span>
+                <div>
+                  <S.ConversationButton
+                    aria-pressed={recipient === String(team.id)}
+                    onClick={() => setRecipient(String(team.id))}
+                    type="button"
+                  >
+                    <strong>{team.name}</strong>
+                  </S.ConversationButton>
+                  <small>{renderPreview(team.id, 'No letters yet')}</small>
+                </div>
               </S.Conversation>
             ))}
           </S.Conversations>
@@ -171,10 +179,12 @@ const Messages = ({act, busy, now, state, tribe}: TribesPanelProps) => {
                 const own = message.user_id === state.viewer?.id;
                 return (
                   <S.Bubble $own={own} key={message.id}>
-                    <PlayerAvatar avatar={message.avatar} name={message.username} size={28} />
+                    <S.AvatarLink aria-hidden="true" tabIndex={-1} to={`/profile/${message.user_id}`}>
+                      <PlayerAvatar avatar={message.avatar} name={message.username} size={28} />
+                    </S.AvatarLink>
                     <div>
                       <header>
-                        {message.username}
+                        <S.ProfileLink to={`/profile/${message.user_id}`}>{message.username}</S.ProfileLink>
                         {recipient !== 'tribe' && (
                           <S.Badge $tone={own ? 'dark' : 'neutral'} style={{fontSize: 10, padding: '3px 7px'}}>
                             {tribeName(state, message.from_tribe_id)}

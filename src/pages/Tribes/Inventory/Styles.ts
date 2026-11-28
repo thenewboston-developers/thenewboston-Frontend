@@ -1,5 +1,6 @@
 import styled, {css, keyframes} from 'styled-components';
 
+import {ChoiceBody as UChoiceBody, ProfileLink as UProfileLink} from '../Styles';
 import {art, easing, fadeUp, fonts, palette, pop, shadows} from '../theme';
 
 export * from '../Styles';
@@ -674,6 +675,27 @@ export const QuickPick = styled.button<{$active: boolean}>`
 export const QuickPicks = styled.div`
   display: flex;
   gap: 6px;
+`;
+
+export const RecipientChoice = styled(UChoiceBody)<{$selected: boolean}>`
+  background: ${({$selected}) => ($selected ? '#f2f8ef' : palette.white)};
+  border-color: ${({$selected}) => ($selected ? palette.moss : palette.line)};
+  min-width: 0;
+
+  input {
+    accent-color: ${palette.moss};
+    cursor: pointer;
+    flex-shrink: 0;
+    margin: 0;
+  }
+`;
+
+export const RecipientProfileLink = styled(UProfileLink)`
+  align-items: center;
+  display: inline-flex;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 `;
 
 export const Recipients = styled.div`

@@ -111,18 +111,19 @@ const Tray = ({
       {sending && place === 'pack' && (
         <S.Recipients aria-label="Teammate" role="radiogroup">
           {teammates.map((member) => (
-            <S.Choice key={member.id}>
+            <S.RecipientChoice $selected={member.id === teammate.id} key={member.id}>
               <input
+                aria-label={`Give goods to ${member.username}`}
                 checked={member.id === teammate.id}
                 name="move-teammate"
                 onChange={() => setRecipient(member.id)}
                 type="radio"
               />
-              <S.ChoiceBody>
+              <S.RecipientProfileLink to={`/profile/${member.id}`}>
                 <PlayerAvatar avatar={member.avatar} name={member.username} size={22} />
-                {member.username}
-              </S.ChoiceBody>
-            </S.Choice>
+                <span>{member.username}</span>
+              </S.RecipientProfileLink>
+            </S.RecipientChoice>
           ))}
         </S.Recipients>
       )}
