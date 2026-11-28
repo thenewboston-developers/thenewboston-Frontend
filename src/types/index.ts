@@ -1,5 +1,6 @@
 import {LoginRequest, LoginResponse} from 'types/api/authentication';
 import {CommentReadSerializer, CreateCommentRequest} from 'types/api/comments';
+import {GetCurrenciesParams} from 'types/api/currencies';
 import {CurrencyBalance} from 'types/api/currencyBalances';
 import {CreateExchangeOrderRequest, OrderBookResponse} from 'types/api/exchangeOrders';
 import {CreateFollowerRequest, FollowerReadSerializer, GetFollowersParams} from 'types/api/follower';
@@ -41,7 +42,7 @@ import {
   CreateConnectFiveComputerMatch,
 } from 'types/connectFive';
 import {CreatedModified} from 'types/createdModified';
-import {Currencies, Currency} from 'types/currencies';
+import {Currencies, Currency, CurrencyListing} from 'types/currencies';
 import {ExchangeOrder, ExchangeOrderPaginatedResponse, ExchangeOrders, ExchangeOrdersState} from 'types/exchangeOrders';
 import {Follower, Followers} from 'types/follower';
 import {SelectOption} from 'types/forms';
@@ -108,6 +109,7 @@ export {
   Currencies,
   Currency,
   CurrencyBalance,
+  CurrencyListing,
   CurrencyTinySerializer,
   DepositResponse,
   Dict,
@@ -123,6 +125,7 @@ export {
   FrontendDeploymentWebSocketMessage,
   GenericFunction,
   GenericVoidFunction,
+  GetCurrenciesParams,
   GetFollowersParams,
   GetMintChartDataParams,
   GetMintsParams,

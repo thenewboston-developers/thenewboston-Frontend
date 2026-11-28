@@ -6,7 +6,7 @@ import {
   updateCurrency as _updateCurrency,
 } from 'api/currencies';
 import {setCurrencies, setCurrency, unsetCurrency} from 'store/currencies';
-import {AppDispatch} from 'types';
+import {AppDispatch, GetCurrenciesParams} from 'types';
 
 export const createCurrency = (data: FormData) => async (dispatch: AppDispatch) => {
   const responseData = await _createCurrency(data);
@@ -19,16 +19,14 @@ export const deleteCurrency = (id: number) => async (dispatch: AppDispatch) => {
   dispatch(unsetCurrency(id));
 };
 
-export const getCurrencies =
-  (params?: {ordering?: string; page?: number; page_size?: number; search?: string}) =>
-  async (dispatch: AppDispatch) => {
-    const responseData = await _getCurrencies({
-      ordering: '-modified_date',
-      ...params,
-    });
-    dispatch(setCurrencies(responseData.results));
-    return responseData;
-  };
+export const getCurrencies = (params?: GetCurrenciesParams) => async (dispatch: AppDispatch) => {
+  const responseData = await _getCurrencies({
+    ordering: '-modified_date',
+    ...params,
+  });
+  dispatch(setCurrencies(responseData.results));
+  return responseData;
+};
 
 export const getCurrency = (id: number) => async (dispatch: AppDispatch) => {
   const responseData = await _getCurrency(id);
