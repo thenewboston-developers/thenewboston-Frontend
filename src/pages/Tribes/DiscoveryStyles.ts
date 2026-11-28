@@ -1,3 +1,4 @@
+import {Link as ULink} from 'react-router-dom';
 import styled from 'styled-components';
 
 import {Card as UCard} from './Styles';
@@ -43,6 +44,16 @@ export const CoverImage = styled.img<{$loaded: boolean}>`
   opacity: ${({$loaded}) => ($loaded ? 1 : 0)};
   position: absolute;
   width: 100%;
+`;
+
+export const CoverLink = styled(ULink)`
+  display: block;
+  flex-shrink: 0;
+
+  &:focus-visible {
+    outline: 3px solid ${palette.goldBright};
+    outline-offset: -3px;
+  }
 `;
 
 export const GuideHeader = styled.header`

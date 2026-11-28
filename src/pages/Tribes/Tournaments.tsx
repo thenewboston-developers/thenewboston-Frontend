@@ -107,7 +107,9 @@ const Tournaments = () => {
               <S.Cards $min={300}>
                 {entries.map((entry) => (
                   <S.TournamentCard $flush as="article" key={entry.id}>
-                    <TournamentCover src={entry.cover_image} />
+                    <S.CoverLink aria-label={`View ${entry.title}`} to={`/tribes/tournaments/${entry.id}/home`}>
+                      <TournamentCover src={entry.cover_image} />
+                    </S.CoverLink>
                     <S.TournamentDetails>
                       <S.PanelTitle>
                         <S.Badge $tone={tone}>{label}</S.Badge>

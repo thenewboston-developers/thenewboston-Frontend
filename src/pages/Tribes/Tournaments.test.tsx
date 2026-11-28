@@ -110,7 +110,7 @@ test('the public landing page lists scheduled, active and finished tournaments w
   expect(container).toHaveTextContent('Full');
   expect(container).toHaveTextContent('Starts');
   expect(container).toHaveTextContent('Ends');
-  expect(container.querySelector('a[href="/tribes/tournaments/3/home"]')).toHaveTextContent('View results');
+  expect(container.querySelectorAll('a[href="/tribes/tournaments/3/home"]')[1]).toHaveTextContent('View results');
   expect(getTribesState).not.toHaveBeenCalled();
   await act(async () => (container.querySelector('a[href="/tribes/tournaments/2/home"]') as HTMLAnchorElement).click());
   expect(getTribesState).toHaveBeenLastCalledWith(2, expect.any(AbortSignal));
