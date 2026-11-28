@@ -10,21 +10,31 @@ import {useIsMobile} from 'hooks';
 import {Currency, CurrencyBalance, PaginatedResponse, SFC} from 'types';
 import {displayErrorToast} from 'utils/toasts';
 
+import {getTopHoldersShare} from '../utils';
+
 import * as S from './Styles';
 
-interface BalancesSectionProps {
+export interface BalancesSectionProps {
   currency: Currency;
   refreshTrigger: number;
+  // The member who is looking, whose own row is pointed out
+  selfId: number | null;
 }
 
 // Keeps the rows of the compact table short and leaves more of the fixed width to the username
 const MOBILE_AVATAR_SIZE = '32px';
+const PAGE_SIZE = 20;
+const TOP_HOLDERS_COUNT = 5;
 
-const BalancesSection: SFC<BalancesSectionProps> = ({className, currency, refreshTrigger}) => {
+const formatPercentage = (percentage: number) => `${percentage.toFixed(2)}%`;
+
+const BalancesSection: SFC<BalancesSectionProps> = ({className, currency, refreshTrigger, selfId}) => {
   const [balancesData, setBalancesData] = useState<PaginatedResponse<CurrencyBalance> | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const isMobile = useIsMobile();
+  // External currencies are minted on their own network, so there is no supply here to hold a share of
+  const showShare = !currency.domain;
 
   useEffect(() => {
     (async () => {
@@ -33,7 +43,7 @@ const BalancesSection: SFC<BalancesSectionProps> = ({className, currency, refres
         const data = await getCurrencyBalances({
           currency: currency.id,
           page: currentPage,
-          page_size: 20,
+          page_size: PAGE_SIZE,
         });
         setBalancesData(data);
       } catch (error) {
@@ -60,30 +70,32 @@ const BalancesSection: SFC<BalancesSectionProps> = ({className, currency, refres
     if (!balancesData || balancesData.results.length === 0) {
       return (
         <S.EmptyState>
-          <S.EmptyText>No balances yet</S.EmptyText>
-          <S.EmptySubtext>User balances will appear here</S.EmptySubtext>
+          <S.EmptyText>Nobody holds {currency.ticker} yet</S.EmptyText>
+          <S.EmptySubtext>Everyone with coins in their wallet shows up here.</S.EmptySubtext>
         </S.EmptyState>
       );
     }
 
     return (
       <>
+        {renderSummary()}
         <S.TableWrapper>
           <S.Table>
             <S.TableHeader>
               <S.TableRow>
                 <S.TableHead>Rank</S.TableHead>
-                <S.TableHead>User</S.TableHead>
+                <S.TableHead>Holder</S.TableHead>
                 <S.TableHead>Balance</S.TableHead>
-                <S.TableHead>Share</S.TableHead>
+                {showShare && <S.TableHead>Share</S.TableHead>}
               </S.TableRow>
             </S.TableHeader>
             <S.TableBody>
               {balancesData.results.map((currencyBalance) => {
-                const percentage = `${currencyBalance.percentage.toFixed(2)}%`;
+                const isSelf = currencyBalance.owner.id === selfId;
+                const percentage = formatPercentage(currencyBalance.percentage);
 
                 return (
-                  <S.TableRow key={currencyBalance.owner.id}>
+                  <S.TableRow $isSelf={isSelf} key={currencyBalance.owner.id}>
                     <S.TableData>
                       {currencyBalance.rank === 1 && <S.RankBadge alt="Rank 1" src={rank1Image} />}
                       {currencyBalance.rank === 2 && <S.RankBadge alt="Rank 2" src={rank2Image} />}
@@ -91,42 +103,72 @@ const BalancesSection: SFC<BalancesSectionProps> = ({className, currency, refres
                       {currencyBalance.rank > 3 && <S.Rank>#{currencyBalance.rank}</S.Rank>}
                     </S.TableData>
                     <S.TableData>
-                      <UserLabel
-                        avatar={currencyBalance.owner.avatar}
-                        avatarSize={isMobile ? MOBILE_AVATAR_SIZE : undefined}
-                        description=""
-                        id={currencyBalance.owner.id}
-                        username={currencyBalance.owner.username}
-                      />
+                      <S.Holder>
+                        <UserLabel
+                          avatar={currencyBalance.owner.avatar}
+                          avatarSize={isMobile ? MOBILE_AVATAR_SIZE : undefined}
+                          description=""
+                          id={currencyBalance.owner.id}
+                          username={currencyBalance.owner.username}
+                        />
+                        {isSelf && <S.SelfChip>You</S.SelfChip>}
+                      </S.Holder>
                     </S.TableData>
                     <S.TableData>
                       <S.Balance>{currencyBalance.balance.toLocaleString()}</S.Balance>
-                      <S.StackedPercentage>{percentage}</S.StackedPercentage>
+                      {showShare && <S.StackedPercentage>{percentage}</S.StackedPercentage>}
                     </S.TableData>
-                    <S.TableData>
-                      <S.Share>
-                        {currencyBalance.percentage > 0 && (
-                          <S.ShareTrack aria-hidden="true">
-                            <S.ShareFill style={{width: `${Math.min(currencyBalance.percentage, 100)}%`}} />
-                          </S.ShareTrack>
-                        )}
-                        <S.Percentage>{percentage}</S.Percentage>
-                      </S.Share>
-                    </S.TableData>
+                    {showShare && (
+                      <S.TableData>
+                        <S.Share>
+                          {currencyBalance.percentage > 0 && (
+                            <S.ShareTrack aria-hidden="true">
+                              <S.ShareFill style={{width: `${Math.min(currencyBalance.percentage, 100)}%`}} />
+                            </S.ShareTrack>
+                          )}
+                          <S.Percentage>{percentage}</S.Percentage>
+                        </S.Share>
+                      </S.TableData>
+                    )}
                   </S.TableRow>
                 );
               })}
             </S.TableBody>
           </S.Table>
         </S.TableWrapper>
-        {balancesData.count > 20 && (
+        {balancesData.count > PAGE_SIZE && (
           <S.Pagination
             currentPage={currentPage}
             onPageChange={handlePageChange}
-            totalPages={Math.ceil(balancesData.count / 20)}
+            totalPages={Math.ceil(balancesData.count / PAGE_SIZE)}
           />
         )}
       </>
+    );
+  };
+
+  // How concentrated the currency is, in a sentence. It needs the largest holders, which the first page starts with,
+  // and a supply to hold a share of, which an external currency does not have here
+  const renderSummary = () => {
+    if (!balancesData || currentPage !== 1 || balancesData.count < 2) return null;
+
+    const [largest] = balancesData.results;
+    if (!largest || largest.percentage <= 0) return null;
+
+    const topCount = Math.min(TOP_HOLDERS_COUNT, balancesData.count);
+    const topShare = formatPercentage(getTopHoldersShare(balancesData.results, topCount));
+
+    return (
+      <S.Summary>
+        The largest holder has <strong>{formatPercentage(largest.percentage)}</strong> of the supply
+        {topCount > 1 && (
+          <>
+            , the {topCount === balancesData.count ? `${topCount} holders` : `top ${topCount}`} hold{' '}
+            <strong>{topShare}</strong> between them
+          </>
+        )}
+        .
+      </S.Summary>
     );
   };
 

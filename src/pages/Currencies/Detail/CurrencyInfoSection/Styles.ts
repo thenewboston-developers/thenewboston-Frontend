@@ -1,16 +1,62 @@
-import styled from 'styled-components';
+import styled, {css} from 'styled-components';
 
 import UCurrencyLogo from 'components/CurrencyLogo';
 import {Img} from 'components/CurrencyLogo/Styles';
-import UIcon from 'components/Icon';
 import {Container as UserLabelContainer} from 'components/UserLabel/Styles';
 import {breakpoints, cardStyle, colors, eyebrowStyle, fonts, radii} from 'styles';
 
+type BadgeTone = 'blue' | 'gray' | 'green';
+
+const ACTION_HEIGHT = 44;
+const BADGE_TONES: Record<BadgeTone, ReturnType<typeof css>> = {
+  blue: css`
+    background: ${colors.palette.blue[50]};
+    color: ${colors.palette.blue[600]};
+  `,
+  gray: css`
+    background: ${colors.palette.gray[100]};
+    color: ${colors.secondary};
+  `,
+  green: css`
+    background: ${colors.palette.green[50]};
+    color: ${colors.palette.green[800]};
+  `,
+};
 const LOGO_MOBILE_WIDTH = 64;
 const LOGO_WIDTH = 88;
+const STAT_BACKGROUND = '#f7f8fa';
 
-// On phones the buttons move below the logo and the identity, where they share the full width of the panel
-export const ActionButtonContainer = styled.div`
+const actionMixin = css`
+  align-items: center;
+  border-radius: ${radii.pill};
+  cursor: pointer;
+  display: inline-flex;
+  font-family: ${fonts.family.default};
+  font-size: 14px;
+  font-weight: ${fonts.weight.semiBold};
+  gap: 6px;
+  height: ${`${ACTION_HEIGHT}px`};
+  justify-content: center;
+  outline: none;
+  padding: 0 20px 0 16px;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+  white-space: nowrap;
+
+  &:focus-visible {
+    box-shadow:
+      0 0 0 2px ${colors.white},
+      0 0 0 4px ${colors.palette.blue[500]};
+  }
+
+  &:hover {
+    text-decoration: none;
+  }
+`;
+
+// On phones the actions move below the logo and the identity, where they share the full width of the panel
+export const Actions = styled.div`
   display: flex;
   flex-shrink: 0;
   gap: 8px;
@@ -24,30 +70,28 @@ export const ActionButtonContainer = styled.div`
   }
 `;
 
-export const CurrencyDescription = styled.p`
-  color: ${colors.palette.gray[800]};
-  font-size: 15px;
-  line-height: 1.7;
-  margin: 24px 0 0;
-  max-width: 76ch;
-  overflow-wrap: anywhere;
-  white-space: pre-line;
-`;
-
-export const CurrencyDomain = styled.div`
+export const Badge = styled.span<{$tone: BadgeTone}>`
+  ${({$tone}) => BADGE_TONES[$tone]};
   align-items: center;
-  color: ${colors.secondary};
-  display: flex;
-  font-size: 14px;
-  gap: 6px;
+  border-radius: ${radii.pill};
+  display: inline-flex;
+  font-size: 12px;
+  font-weight: ${fonts.weight.semiBold};
+  gap: 5px;
+  line-height: 1.5;
   min-width: 0;
+  padding: 3px 10px;
+  white-space: nowrap;
+
+  svg {
+    flex-shrink: 0;
+  }
 `;
 
-export const CurrencyDomainText = styled.span`
+export const BadgeText = styled.span`
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 `;
 
 export const CurrencyLogo = styled(UCurrencyLogo)`
@@ -55,7 +99,9 @@ export const CurrencyLogo = styled(UCurrencyLogo)`
 
   ${Img} {
     background: ${colors.white};
-    box-shadow: 0 0 0 5px ${colors.palette.gray[100]};
+    box-shadow:
+      0 0 0 4px ${colors.white},
+      0 2px 10px 4px rgb(15 20 25 / 10%);
   }
 
   @media (max-width: ${breakpoints.mini}) {
@@ -77,17 +123,37 @@ export const CurrencyName = styled.h1`
   }
 `;
 
-export const CurrencyPanel = styled.div`
-  ${cardStyle};
-  padding: 32px;
-
-  @media (max-width: ${breakpoints.mobile}) {
-    padding: 24px 20px;
-  }
+export const Description = styled.p`
+  color: ${colors.palette.gray[800]};
+  font-size: 15px;
+  line-height: 1.7;
+  margin: 24px 0 0;
+  max-width: 76ch;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
 `;
 
-export const DomainIcon = styled(UIcon)`
-  flex-shrink: 0;
+// A soft wash of the colors of the logo across the top of the panel, the same one the cards of the list have. The
+// logo is drawn once more, enlarged and blurred until only its colors are left
+export const Glow = styled.div`
+  background-position: center;
+  background-size: cover;
+  filter: blur(48px) saturate(1.8);
+  height: 220px;
+  inset: -40px -40px auto;
+  opacity: 0.32;
+  position: absolute;
+`;
+
+// Keeps the wash inside the rounded corners and behind the content
+export const GlowClip = styled.div`
+  border-radius: inherit;
+  inset: 0;
+  mask-image: linear-gradient(to bottom, #000000, transparent 180px);
+  overflow: hidden;
+  pointer-events: none;
+  position: absolute;
+  z-index: -1;
 `;
 
 export const Identity = styled.div`
@@ -98,15 +164,15 @@ export const Identity = styled.div`
   min-width: 0;
 `;
 
-export const InternalChip = styled.span`
-  background: ${colors.palette.blue[50]};
-  border-radius: ${radii.pill};
-  color: ${colors.palette.blue[600]};
-  flex-shrink: 0;
-  font-size: 12px;
-  font-weight: ${fonts.weight.semiBold};
-  line-height: 1.5;
-  padding: 3px 10px;
+export const MintButton = styled.button`
+  ${actionMixin};
+  background: ${colors.white};
+  border: 1px solid ${colors.borderDarker};
+  color: ${colors.primary};
+
+  &:hover {
+    background: ${colors.whiteHover};
+  }
 `;
 
 export const OwnerPrefix = styled.span`
@@ -126,27 +192,23 @@ export const OwnerRow = styled.div`
   }
 `;
 
-export const StatLabel = styled.span`
-  ${eyebrowStyle};
-`;
+export const Panel = styled.div`
+  ${cardStyle};
+  isolation: isolate;
+  padding: 32px;
+  position: relative;
 
-export const Stats = styled.div`
-  display: grid;
-  gap: 12px;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin-top: 28px;
-
-  @media (max-width: ${breakpoints.tablet}) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  @media (max-width: ${breakpoints.mobile}) {
+    padding: 24px 20px;
   }
 `;
 
-export const StatTile = styled.div`
-  background: ${colors.palette.gray[50]};
+export const Stat = styled.div`
+  background: ${STAT_BACKGROUND};
   border-radius: ${radii.medium};
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  min-height: 92px;
   min-width: 0;
   padding: 16px 18px;
 
@@ -155,19 +217,52 @@ export const StatTile = styled.div`
   }
 `;
 
-export const StatValue = styled.span`
-  color: ${colors.palette.blue[900]};
+export const StatLabel = styled.dt`
+  ${eyebrowStyle};
+  margin-bottom: 6px;
+`;
+
+export const StatNote = styled.dd`
+  color: ${colors.secondary};
+  font-size: 12px;
+  line-height: 1.4;
+  margin: 2px 0 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+`;
+
+export const Stats = styled.dl`
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 28px 0 0;
+
+  @media (max-width: ${breakpoints.tablet}) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+`;
+
+export const StatUnit = styled.span`
+  color: ${colors.secondary};
+  font-size: 13px;
+  font-weight: ${fonts.weight.semiBold};
+  letter-spacing: 0;
+`;
+
+export const StatValue = styled.dd<{$isEmpty?: boolean}>`
+  color: ${({$isEmpty}) => ($isEmpty ? colors.palette.gray[500] : colors.primary)};
   font-size: 22px;
-  font-variant-numeric: tabular-nums;
   font-weight: ${fonts.weight.bold};
   letter-spacing: -0.03em;
   line-height: 1.25;
+  margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 
   @media (max-width: ${breakpoints.mini}) {
-    font-size: 17px;
+    font-size: 18px;
   }
 `;
 
@@ -188,4 +283,16 @@ export const TitleRow = styled.div`
   flex-wrap: wrap;
   gap: 8px 12px;
   min-width: 0;
+`;
+
+export const TradeLink = styled.a`
+  ${actionMixin};
+  background: ${colors.buttonDark};
+  border: 1px solid ${colors.buttonDark};
+  color: ${colors.white};
+
+  &:hover {
+    background: ${colors.buttonDarkHover};
+    border-color: ${colors.buttonDarkHover};
+  }
 `;

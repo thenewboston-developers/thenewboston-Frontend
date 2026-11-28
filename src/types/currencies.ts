@@ -22,7 +22,8 @@ export interface Currency extends CreatedModified {
   youtube_username: string | null;
 }
 
-// A currency as the list of currencies returns it, together with its figures
+// A currency as the currencies API returns it, together with its figures. Currencies that arrive inside other objects
+// (wallets, asset pairs) come without them
 export interface CurrencyListing extends Currency {
   // Trading desk where the currency is traded against the default currency, which itself has none
   asset_pair_id: number | null;

@@ -90,6 +90,14 @@ export const EmptyText = styled.div`
   ${emptyTextStyle};
 `;
 
+// The chip sits right after the username, which gives up its room first
+export const Holder = styled.div`
+  align-items: center;
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+`;
+
 export const LoaderPanel = styled.div`
   ${loaderPanelStyle};
 `;
@@ -130,6 +138,17 @@ export const RankBadge = styled.img`
     height: 28px;
     width: 28px;
   }
+`;
+
+export const SelfChip = styled.span`
+  background: ${colors.palette.blue[50]};
+  border-radius: ${radii.pill};
+  color: ${colors.palette.blue[600]};
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: ${fonts.weight.semiBold};
+  line-height: 1.5;
+  padding: 2px 8px;
 `;
 
 export const Share = styled.div`
@@ -177,6 +196,19 @@ export const StackedPercentage = styled.div`
   }
 `;
 
+export const Summary = styled.p`
+  color: ${colors.secondary};
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.6;
+  margin: 0 0 16px;
+
+  strong {
+    color: ${colors.primary};
+    font-weight: ${fonts.weight.semiBold};
+  }
+`;
+
 export const Table = styled.table`
   ${tableStyle};
 `;
@@ -202,7 +234,16 @@ export const TableHead = styled.th`
 
 export const TableHeader = styled.thead``;
 
-export const TableRow = styled.tr``;
+// The row of the member who is looking keeps a tint, so it is found at a glance
+export const TableRow = styled.tr<{$isSelf?: boolean}>`
+  ${({$isSelf}) =>
+    $isSelf &&
+    css`
+      && {
+        background: ${colors.palette.blue[50]};
+      }
+    `}
+`;
 
 export const TableWrapper = styled.div`
   ${tableWrapperStyle};

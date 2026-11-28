@@ -1,121 +1,133 @@
 import {useEffect, useRef, useState} from 'react';
 import {useDispatch, useSelector} from 'react-redux';
-import {useLocation, useNavigate, useParams} from 'react-router-dom';
+import {useLocation, useNavigate, useParams, useSearchParams} from 'react-router-dom';
 import {mdiArrowLeft, mdiDotsVertical} from '@mdi/js';
 
-import {getCurrencyBalances} from 'api/currencyBalances';
-import {getTotalAmountMinted} from 'api/totalAmountMinted';
 import {deleteWhitepaper, getWhitepaper} from 'api/whitepapers';
 import LeavesEmptyState from 'assets/leaves-empty-state.png';
-import Button from 'components/Button';
-import {ButtonColor} from 'components/Button/types';
 import DropdownMenu from 'components/DropdownMenu';
 import EmptyPage from 'components/EmptyPage';
 import Icon from 'components/Icon';
-import Loader from 'components/Loader';
+import Skeleton from 'components/Skeleton';
 import Tab from 'components/Tab';
 import Tabs from 'components/Tabs';
+import {DEFAULT_CURRENCY_TICKER} from 'constants/general';
 import {deleteCurrency as _deleteCurrency, getCurrency} from 'dispatchers/currencies';
-import {getMints} from 'dispatchers/mints';
-import {ToastType} from 'enums';
+import {getAllUserWallets} from 'dispatchers/wallets';
+import {ToastType, WalletTab} from 'enums';
 import {useToggle} from 'hooks';
 import ConfirmationModal from 'modals/ConfirmationModal';
 import CurrencyModal from 'modals/CurrencyModal';
 import MintModal from 'modals/MintModal';
+import SendModal from 'modals/SendModal';
 import WhitepaperModal from 'modals/WhitepaperModal';
-import {getCurrencies, getSelf} from 'selectors/state';
-import {AppDispatch, Mint, PaginatedResponse, SFC, Whitepaper} from 'types';
+import {getCurrencies, getSelf, getWallets} from 'selectors/state';
+import {updateManager} from 'store/manager';
+import {AppDispatch, SFC, Wallet, Whitepaper} from 'types';
 import {displayErrorToast, displayToast} from 'utils/toasts';
 
 import BalancesSection from './BalancesSection';
 import CurrencyInfoSection from './CurrencyInfoSection';
-import MintHistoryChart from './MintHistoryChart';
-import MintSection from './MintSection';
+import HoldingPanel from './HoldingPanel';
+import PriceHistory from './PriceHistory';
 import * as S from './Styles';
+import SupplySection from './SupplySection';
+import {CurrencyTab, getTab, hasStats, TAB_PARAM} from './utils';
 import WhitepaperSection from './WhitepaperSection';
 
 const Detail: SFC = ({className}) => {
-  const [activeTab, setActiveTab] = useState<'balances' | 'minting' | 'whitepaper'>('balances');
-  const [currentPage, setCurrentPage] = useState(1);
   const [currencyModalIsOpen, toggleCurrencyModal] = useToggle(false);
-  const [dataRefreshTrigger, setDataRefreshTrigger] = useState(0);
   const [deleteCurrencyConfirmationOpen, setDeleteCurrencyConfirmationOpen] = useState(false);
   const [deleteWhitepaperConfirmationOpen, setDeleteWhitepaperConfirmationOpen] = useState(false);
-  const [holderCount, setHolderCount] = useState<number | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loadingMints, setLoadingMints] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingWhitepaper, setIsLoadingWhitepaper] = useState(true);
   const [mintModalIsOpen, toggleMintModal] = useToggle(false);
-  const [mintsData, setMintsData] = useState<PaginatedResponse<Mint> | null>(null);
-  const [totalAmountMinted, setTotalAmountMinted] = useState<number | null>(null);
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [sendModalIsOpen, toggleSendModal] = useToggle(false);
   const [whitepaper, setWhitepaper] = useState<Whitepaper | null>(null);
   const [whitepaperModalIsOpen, toggleWhitepaperModal] = useToggle(false);
   const {id} = useParams<{id: string}>();
+  const activeTab = getTab(searchParams);
   const currencies = useSelector(getCurrencies);
-  const currency = id ? currencies[parseInt(id)] : null;
-  const currencyId = currency?.id;
+  const currencyId = id ? parseInt(id, 10) : NaN;
+  const currency = currencies[currencyId] || null;
   const dispatch = useDispatch<AppDispatch>();
   const isDeleting = useRef(false);
   const location = useLocation();
   const navigate = useNavigate();
   const self = useSelector(getSelf);
+  const stats = currency && hasStats(currency) ? currency : null;
+  const wallets = useSelector(getWallets);
 
+  // The currency is read again on every visit and after every change that moves its figures. A currency the app
+  // already knows is on display in the meantime
   useEffect(() => {
-    if (!id || isDeleting.current) return;
+    if (Number.isNaN(currencyId) || isDeleting.current) {
+      setIsLoading(false);
+      return;
+    }
+
+    let isCurrent = true;
 
     (async () => {
       try {
-        if (!currency) {
-          await dispatch(getCurrency(parseInt(id)));
-        }
-
-        const totalData = await getTotalAmountMinted(parseInt(id));
-        setTotalAmountMinted(totalData.total_amount_minted);
-
-        const whitepaperData = await getWhitepaper(parseInt(id));
-        setWhitepaper(whitepaperData);
+        await dispatch(getCurrency(currencyId));
       } catch (error) {
-        if (!isDeleting.current) {
-          displayErrorToast('Error loading currency');
-        }
+        if (isCurrent && !isDeleting.current) displayErrorToast('Error loading currency');
       } finally {
-        setLoading(false);
+        if (isCurrent) setIsLoading(false);
       }
     })();
-  }, [id, currency, dispatch]);
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [currencyId, dispatch, refreshTrigger]);
 
   useEffect(() => {
-    if (!currency) return;
+    if (Number.isNaN(currencyId)) return;
+
+    let isCurrent = true;
 
     (async () => {
-      setLoadingMints(true);
       try {
-        const data = await dispatch(getMints({currency: currency.id, page: currentPage}));
-        setMintsData(data);
+        const whitepaperData = await getWhitepaper(currencyId);
+        if (isCurrent) setWhitepaper(whitepaperData);
       } catch (error) {
-        displayErrorToast('Error loading mints');
+        // The whitepaper tab then reads as empty, which the rest of the page does not depend on
       } finally {
-        setLoadingMints(false);
+        if (isCurrent) setIsLoadingWhitepaper(false);
       }
     })();
-  }, [currency, currentPage, dispatch]);
 
-  // The number of holders is a detail of the summary, so a failed request leaves its tile empty instead of raising an
-  // error. Only wallets with a balance are counted, which makes the total of the list the number of holders
-  useEffect(() => {
-    if (!currencyId) return;
+    return () => {
+      isCurrent = false;
+    };
+  }, [currencyId]);
 
-    (async () => {
-      try {
-        const data = await getCurrencyBalances({currency: currencyId, page_size: 1});
-        setHolderCount(data.count);
-      } catch (error) {
-        setHolderCount(null);
-      }
-    })();
-  }, [currencyId, dataRefreshTrigger]);
+  const isOwner = !!currency && currency.owner.id === self.id;
 
-  const isInternalCurrency = currency?.domain === null;
-  const isOwner = currency?.owner.id === self.id;
+  // The wallet page and the send modal both start from the active wallet, so the wallet of this currency is made the
+  // active one before either of them opens
+  const activateWallet = async (): Promise<boolean> => {
+    const findWallet = (walletList: Wallet[]) => walletList.find((wallet) => wallet.currency.id === currencyId);
+    let wallet = findWallet(Object.values(wallets));
+
+    try {
+      if (!wallet) wallet = findWallet(await dispatch(getAllUserWallets()));
+    } catch (error) {
+      wallet = undefined;
+    }
+
+    if (!wallet) {
+      displayErrorToast('Error opening your wallet');
+      return false;
+    }
+
+    dispatch(updateManager({activeWallet: wallet, activeWalletTab: WalletTab.TRANSFERS}));
+    return true;
+  };
 
   // A currency opened from the list goes back in history, which returns the list as it was left (its search, order,
   // page and scroll position). Any other way in has no list to return to and opens a fresh one
@@ -157,17 +169,6 @@ const Detail: SFC = ({className}) => {
     }
   };
 
-  const handleCurrencyModalSuccess = async () => {
-    if (!id) return;
-
-    try {
-      const totalData = await getTotalAmountMinted(parseInt(id));
-      setTotalAmountMinted(totalData.total_amount_minted);
-    } catch (error) {
-      displayErrorToast('Error updating currency details');
-    }
-  };
-
   const handleDeleteCurrency = () => {
     setDeleteCurrencyConfirmationOpen(true);
   };
@@ -176,31 +177,39 @@ const Detail: SFC = ({className}) => {
     setDeleteWhitepaperConfirmationOpen(true);
   };
 
-  const handleMintModalSuccess = async () => {
-    if (!currency || !id) return;
-
-    try {
-      const totalData = await getTotalAmountMinted(parseInt(id));
-      setTotalAmountMinted(totalData.total_amount_minted);
-    } catch (error) {
-      displayErrorToast('Error updating currency details');
-    }
-
-    const data = await dispatch(getMints({currency: currency.id, page: 1}));
-    setMintsData(data);
-    setCurrentPage(1);
-    setDataRefreshTrigger((prev) => prev + 1);
+  // New coins change the supply, the holders and what the owner holds
+  const handleMintModalSuccess = () => {
+    setRefreshTrigger((trigger) => trigger + 1);
   };
 
-  const handlePageChange = (page: number) => {
-    setCurrentPage(page);
+  const handleSendClick = async () => {
+    if (await activateWallet()) toggleSendModal();
+  };
+
+  const handleSendModalSuccess = () => {
+    setRefreshTrigger((trigger) => trigger + 1);
+  };
+
+  const handleTabClick = (tab: CurrencyTab) => {
+    const params = new URLSearchParams(searchParams);
+
+    if (tab === CurrencyTab.HOLDERS) {
+      params.delete(TAB_PARAM);
+    } else {
+      params.set(TAB_PARAM, tab);
+    }
+
+    // The way back to the list is part of the state of the page, so it stays with it
+    setSearchParams(params, {replace: true, state: location.state});
+  };
+
+  const handleWalletClick = async () => {
+    if (await activateWallet()) navigate('/wallets/home');
   };
 
   const handleWhitepaperModalSuccess = async () => {
-    if (!id) return;
-
     try {
-      const whitepaperData = await getWhitepaper(parseInt(id));
+      const whitepaperData = await getWhitepaper(currencyId);
       setWhitepaper(whitepaperData);
     } catch (error) {
       displayErrorToast('Error updating whitepaper');
@@ -213,7 +222,7 @@ const Detail: SFC = ({className}) => {
       onClick: toggleCurrencyModal,
     },
     {
-      label: 'Edit Whitepaper',
+      label: whitepaper ? 'Edit Whitepaper' : 'Write Whitepaper',
       onClick: toggleWhitepaperModal,
     },
     {
@@ -229,22 +238,69 @@ const Detail: SFC = ({className}) => {
           <Icon icon={mdiArrowLeft} size={20} />
           <span>All Currencies</span>
         </S.BackButton>
-        {currency && isOwner && !loading && <DropdownMenu icon={mdiDotsVertical} options={menuOptions} />}
+        {currency && isOwner && <DropdownMenu icon={mdiDotsVertical} options={menuOptions} />}
       </S.Header>
     );
   };
 
-  if (loading)
-    return (
-      <S.Container className={className}>
-        {renderHeader()}
-        <S.LoaderWrapper>
-          <Loader />
-        </S.LoaderWrapper>
-      </S.Container>
-    );
+  const renderTabContent = () => {
+    if (!currency) return null;
 
-  if (!currency)
+    if (activeTab === CurrencyTab.SUPPLY) {
+      return (
+        <SupplySection
+          currency={currency}
+          isOwner={isOwner}
+          onMintClick={toggleMintModal}
+          refreshTrigger={refreshTrigger}
+        />
+      );
+    }
+
+    if (activeTab === CurrencyTab.WHITEPAPER) {
+      return (
+        <WhitepaperSection
+          isLoading={isLoadingWhitepaper}
+          isOwner={isOwner}
+          onDeleteClick={handleDeleteWhitepaper}
+          onEditClick={toggleWhitepaperModal}
+          ticker={currency.ticker}
+          whitepaper={whitepaper}
+        />
+      );
+    }
+
+    return <BalancesSection currency={currency} refreshTrigger={refreshTrigger} selfId={self.id} />;
+  };
+
+  if (!currency) {
+    if (isLoading) {
+      return (
+        <S.Container className={className}>
+          {renderHeader()}
+          <S.ScrollableContent>
+            <S.Content aria-busy="true" aria-label="Loading the currency">
+              <S.SkeletonPanel>
+                <S.SkeletonSummary>
+                  <Skeleton circle height={88} width={88} />
+                  <S.SkeletonIdentity>
+                    <Skeleton height={32} width={140} />
+                    <Skeleton height={16} width={180} />
+                  </S.SkeletonIdentity>
+                </S.SkeletonSummary>
+                <Skeleton count={2} height={16} width="60%" />
+                <S.SkeletonStats>
+                  {Array.from({length: 4}, (_, index) => (
+                    <Skeleton borderRadius={12} height={92} key={index} width="100%" />
+                  ))}
+                </S.SkeletonStats>
+              </S.SkeletonPanel>
+            </S.Content>
+          </S.ScrollableContent>
+        </S.Container>
+      );
+    }
+
     return (
       <S.Container className={className}>
         {renderHeader()}
@@ -255,6 +311,7 @@ const Detail: SFC = ({className}) => {
         />
       </S.Container>
     );
+  }
 
   return (
     <>
@@ -262,58 +319,35 @@ const Detail: SFC = ({className}) => {
         {renderHeader()}
         <S.ScrollableContent>
           <S.Content>
-            <CurrencyInfoSection
-              currency={currency}
-              holderCount={holderCount}
-              isInternalCurrency={isInternalCurrency}
-              isOwner={isOwner}
-              onMintClick={toggleMintModal}
-              totalAmountMinted={totalAmountMinted}
-            />
-            <MintHistoryChart currency={currency} refreshTrigger={dataRefreshTrigger} />
+            <CurrencyInfoSection currency={currency} isOwner={isOwner} onMintClick={toggleMintModal} />
+            {stats && !!stats.user_balance && (
+              <HoldingPanel currency={stats} onSendClick={handleSendClick} onWalletClick={handleWalletClick} />
+            )}
+            {stats && stats.asset_pair_id !== null && currency.ticker !== DEFAULT_CURRENCY_TICKER && (
+              <PriceHistory assetPairId={stats.asset_pair_id} ticker={currency.ticker} />
+            )}
             <S.TabSection>
-              <S.TabHeader>
-                <Tabs stackOnMobile>
-                  <Tab isActive={activeTab === 'balances'} onClick={() => setActiveTab('balances')}>
-                    Balances
-                  </Tab>
-                  <Tab isActive={activeTab === 'minting'} onClick={() => setActiveTab('minting')}>
-                    Minting History
-                  </Tab>
-                  <Tab isActive={activeTab === 'whitepaper'} onClick={() => setActiveTab('whitepaper')}>
-                    Whitepaper
-                  </Tab>
-                </Tabs>
-                {isOwner && activeTab === 'whitepaper' && whitepaper && (
-                  <Button color={ButtonColor.secondary} onClick={handleDeleteWhitepaper} text="Delete Whitepaper" />
-                )}
-              </S.TabHeader>
-              <S.TabContent>
-                {(() => {
-                  if (activeTab === 'minting') {
-                    return (
-                      <MintSection
-                        currency={currency}
-                        currentPage={currentPage}
-                        loadingMints={loadingMints}
-                        mintsData={mintsData}
-                        onPageChange={handlePageChange}
-                      />
-                    );
-                  }
-                  if (activeTab === 'whitepaper') {
-                    return <WhitepaperSection currency={currency} whitepaper={whitepaper} />;
-                  }
-                  return <BalancesSection currency={currency} refreshTrigger={dataRefreshTrigger} />;
-                })()}
-              </S.TabContent>
+              <Tabs>
+                <Tab isActive={activeTab === CurrencyTab.HOLDERS} onClick={() => handleTabClick(CurrencyTab.HOLDERS)}>
+                  Holders
+                  {stats && <S.TabCount>{stats.holder_count.toLocaleString()}</S.TabCount>}
+                </Tab>
+                <Tab isActive={activeTab === CurrencyTab.SUPPLY} onClick={() => handleTabClick(CurrencyTab.SUPPLY)}>
+                  Supply
+                </Tab>
+                <Tab
+                  isActive={activeTab === CurrencyTab.WHITEPAPER}
+                  onClick={() => handleTabClick(CurrencyTab.WHITEPAPER)}
+                >
+                  Whitepaper
+                </Tab>
+              </Tabs>
+              <S.TabContent>{renderTabContent()}</S.TabContent>
             </S.TabSection>
           </S.Content>
         </S.ScrollableContent>
       </S.Container>
-      {currencyModalIsOpen && currency && (
-        <CurrencyModal close={toggleCurrencyModal} currency={currency} onSuccess={handleCurrencyModalSuccess} />
-      )}
+      {currencyModalIsOpen && <CurrencyModal close={toggleCurrencyModal} currency={currency} />}
       {deleteCurrencyConfirmationOpen && (
         <ConfirmationModal
           close={() => setDeleteCurrencyConfirmationOpen(false)}
@@ -333,7 +367,8 @@ const Detail: SFC = ({className}) => {
         />
       )}
       {mintModalIsOpen && <MintModal close={toggleMintModal} currency={currency} onSuccess={handleMintModalSuccess} />}
-      {whitepaperModalIsOpen && currency && (
+      {sendModalIsOpen && <SendModal close={toggleSendModal} onSuccess={handleSendModalSuccess} />}
+      {whitepaperModalIsOpen && (
         <WhitepaperModal
           close={toggleWhitepaperModal}
           currency={currency}
