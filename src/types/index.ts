@@ -8,7 +8,6 @@ import {CreateInvitationRequest} from 'types/api/invitations';
 import {GetMintChartDataParams, MintChartDataResponse, MintDataPoint} from 'types/api/mintChartData';
 import {CreateMintRequest, GetMintsParams} from 'types/api/mints';
 import {CreatePostRequest, GetPostsParams, PostReadSerializer, UpdatePostRequest} from 'types/api/posts';
-import {TotalAmountMintedResponse} from 'types/api/totalAmountMinted';
 import {CurrencyTinySerializer, TradeHistoryItem, TradeHistoryItemsResponse} from 'types/api/tradeHistory';
 import {
   Candlestick,
@@ -16,6 +15,7 @@ import {
   GetTradePriceChartDataParams,
   TradePriceChartData,
 } from 'types/api/tradePriceChartData';
+import {TradePriceHistory, TradePricePoint} from 'types/api/tradePriceHistory';
 import {GetTradesParams} from 'types/api/trades';
 import {CreateUserRequest, CreateUserResponse, UserReadSerializer} from 'types/api/users';
 import {UserStatsSerializer} from 'types/api/userStats';
@@ -162,11 +162,12 @@ export {
   Self,
   SFC,
   TipAmount,
-  TotalAmountMintedResponse,
   Trade,
   TradeHistoryItem,
   TradeHistoryItemsResponse,
   TradePriceChartData,
+  TradePriceHistory,
+  TradePricePoint,
   Trades,
   Transfer,
   TransferDirection,

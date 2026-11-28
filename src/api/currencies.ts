@@ -1,13 +1,13 @@
 import axios from 'axios';
 
-import {Currency, CurrencyListing, GetCurrenciesParams, PaginatedResponse} from 'types';
+import {CurrencyListing, GetCurrenciesParams, PaginatedResponse} from 'types';
 import {authorizationFormHeaders, authorizationHeaders} from 'utils/authentication';
 
 const BASE_URL = `${process.env.REACT_APP_API_URL}/api/currencies`;
 
-export const createCurrency = async (data: FormData): Promise<Currency> => {
+export const createCurrency = async (data: FormData): Promise<CurrencyListing> => {
   try {
-    const response = await axios.post<Currency>(BASE_URL, data, authorizationFormHeaders());
+    const response = await axios.post<CurrencyListing>(BASE_URL, data, authorizationFormHeaders());
     return response.data;
   } catch (error) {
     throw error;
@@ -34,18 +34,18 @@ export const getCurrencies = async (params?: GetCurrenciesParams): Promise<Pagin
   }
 };
 
-export const getCurrency = async (id: number): Promise<Currency> => {
+export const getCurrency = async (id: number): Promise<CurrencyListing> => {
   try {
-    const response = await axios.get<Currency>(`${BASE_URL}/${id}`, authorizationHeaders());
+    const response = await axios.get<CurrencyListing>(`${BASE_URL}/${id}`, authorizationHeaders());
     return response.data;
   } catch (error) {
     throw error;
   }
 };
 
-export const updateCurrency = async (id: number, data: FormData): Promise<Currency> => {
+export const updateCurrency = async (id: number, data: FormData): Promise<CurrencyListing> => {
   try {
-    const response = await axios.patch<Currency>(`${BASE_URL}/${id}`, data, authorizationFormHeaders());
+    const response = await axios.patch<CurrencyListing>(`${BASE_URL}/${id}`, data, authorizationFormHeaders());
     return response.data;
   } catch (error) {
     throw error;

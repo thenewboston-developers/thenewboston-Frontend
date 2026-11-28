@@ -1,165 +1,172 @@
-import {useEffect, useState} from 'react';
-import {useNavigate} from 'react-router-dom';
-import {mdiWeb} from '@mdi/js';
+import {Link} from 'react-router-dom';
+import {mdiPlus, mdiSwapHorizontal, mdiWeb} from '@mdi/js';
+import MdiIcon from '@mdi/react';
 
-import {getAssetPairs} from 'api/assetPairs';
-import Button from 'components/Button';
-import {ButtonColor} from 'components/Button/types';
 import Linkify from 'components/Linkify';
+import Skeleton from 'components/Skeleton';
 import SocialLinks from 'components/SocialLinks';
 import UserLabel from 'components/UserLabel';
 import {DEFAULT_CURRENCY_TICKER} from 'constants/general';
-import {Currency, SFC} from 'types';
-import {longDate, shortDate} from 'utils/dates';
-import {displayErrorToast} from 'utils/toasts';
+import {Currency, CurrencyListing, SFC} from 'types';
+import {getTimeAgo, longDate} from 'utils/dates';
+
+import {isNewCurrency} from '../../Home/utils';
+import {hasStats} from '../utils';
 
 import * as S from './Styles';
 
-interface CurrencyInfoSectionProps {
-  currency: Currency;
-  holderCount: number | null;
-  isInternalCurrency: boolean;
+export interface CurrencyInfoSectionProps {
+  // A currency that is already known from somewhere else in the app arrives without its figures at first
+  currency: Currency | CurrencyListing;
   isOwner: boolean;
-  onMintClick: () => void;
-  totalAmountMinted: number | null;
+  onMintClick(): void;
 }
 
-const EMPTY_STAT_VALUE = '—';
+const CurrencyInfoSection: SFC<CurrencyInfoSectionProps> = ({className, currency, isOwner, onMintClick}) => {
+  const {created_date, description, domain, logo, owner, ticker} = currency;
+  const isDefaultCurrency = ticker === DEFAULT_CURRENCY_TICKER;
+  const stats = hasStats(currency) ? currency : null;
 
-const CurrencyInfoSection: SFC<CurrencyInfoSectionProps> = ({
-  className,
-  currency,
-  holderCount,
-  isInternalCurrency,
-  isOwner,
-  onMintClick,
-  totalAmountMinted,
-}) => {
-  const [assetPairId, setAssetPairId] = useState<number | null>(null);
-  const [isLoadingAssetPair, setIsLoadingAssetPair] = useState(false);
-  const navigate = useNavigate();
+  const renderActions = () => {
+    const showMintButton = isOwner && !domain;
+    const showTradeLink = !!stats && stats.asset_pair_id !== null;
 
-  useEffect(() => {
-    (async () => {
-      if (currency.ticker === DEFAULT_CURRENCY_TICKER) {
-        return;
-      }
-
-      setIsLoadingAssetPair(true);
-      try {
-        const assetPairs = await getAssetPairs({
-          primary_currency_ticker: currency.ticker,
-          secondary_currency_ticker: DEFAULT_CURRENCY_TICKER,
-        });
-
-        if (assetPairs.count > 0) {
-          setAssetPairId(assetPairs.results[0].id);
-        }
-      } catch (error) {
-        displayErrorToast('Error fetching asset pair');
-      } finally {
-        setIsLoadingAssetPair(false);
-      }
-    })();
-  }, [currency.ticker]);
-
-  const formatCount = (value: number | null) => {
-    return value === null ? EMPTY_STAT_VALUE : value.toLocaleString();
-  };
-
-  const formatCreatedDate = () => {
-    return new Date(currency.created_date).toLocaleDateString(undefined, {dateStyle: 'medium'});
-  };
-
-  const handleTradeClick = () => {
-    if (assetPairId) {
-      navigate(`/exchange/trade/${assetPairId}`);
-    }
-  };
-
-  const showMintButton = isOwner && isInternalCurrency;
-  const showTradeButton = currency.ticker !== DEFAULT_CURRENCY_TICKER && assetPairId;
-
-  const renderActionButtons = () => {
-    if (!showMintButton && !showTradeButton) return null;
+    if (!showMintButton && !showTradeLink) return null;
 
     return (
-      <S.ActionButtonContainer>
+      <S.Actions>
         {showMintButton && (
-          <Button
-            color={showTradeButton ? ButtonColor.secondary : ButtonColor.primary}
-            onClick={onMintClick}
-            text="Mint"
-          />
+          <S.MintButton onClick={onMintClick} type="button">
+            <MdiIcon aria-hidden="true" path={mdiPlus} size="18px" />
+            Mint
+          </S.MintButton>
         )}
-        {showTradeButton && (
-          <Button color={ButtonColor.primary} disabled={isLoadingAssetPair} onClick={handleTradeClick} text="Trade" />
+        {showTradeLink && (
+          <S.TradeLink as={Link} to={`/exchange/trade/${stats.asset_pair_id}`}>
+            <MdiIcon aria-hidden="true" path={mdiSwapHorizontal} size="18px" />
+            Trade
+          </S.TradeLink>
         )}
-      </S.ActionButtonContainer>
+      </S.Actions>
     );
   };
 
-  const renderOrigin = () => {
-    if (!currency.domain) return <S.InternalChip>Internal</S.InternalChip>;
+  const renderBadge = () => {
+    if (isDefaultCurrency) return <S.Badge $tone="blue">Base currency</S.Badge>;
+
+    if (domain) {
+      return (
+        <S.Badge $tone="gray" title={`Issued by ${domain}`}>
+          <MdiIcon aria-hidden="true" path={mdiWeb} size="14px" />
+          <S.BadgeText>{domain}</S.BadgeText>
+        </S.Badge>
+      );
+    }
+
+    if (isNewCurrency(created_date)) return <S.Badge $tone="green">New</S.Badge>;
+
+    return null;
+  };
+
+  const renderPrice = () => {
+    if (!stats) return renderStatSkeleton();
+
+    if (stats.price === null) {
+      return (
+        <>
+          <S.StatValue $isEmpty>—</S.StatValue>
+          <S.StatNote>Not traded yet</S.StatNote>
+        </>
+      );
+    }
 
     return (
-      <S.CurrencyDomain>
-        <S.DomainIcon icon={mdiWeb} size={16} totalSize="unset" />
-        <S.CurrencyDomainText title={currency.domain}>{currency.domain}</S.CurrencyDomainText>
-      </S.CurrencyDomain>
+      <>
+        <S.StatValue>
+          {stats.price.toLocaleString()} <S.StatUnit>{DEFAULT_CURRENCY_TICKER}</S.StatUnit>
+        </S.StatValue>
+        <S.StatNote>{isDefaultCurrency ? 'Every price is in TNB' : 'At the last trade'}</S.StatNote>
+      </>
     );
   };
 
-  const renderStat = (label: string, value: string, title?: string) => {
+  const renderStatSkeleton = () => <Skeleton height={22} width={72} />;
+
+  // External currencies are minted on their own network, so their supply here would always read as zero
+  const renderSupply = () => {
+    if (domain) {
+      return (
+        <>
+          <S.StatValue title={domain}>{domain}</S.StatValue>
+          <S.StatNote>Its own network</S.StatNote>
+        </>
+      );
+    }
+
+    if (!stats) return renderStatSkeleton();
+
     return (
-      <S.StatTile>
-        <S.StatLabel>{label}</S.StatLabel>
-        <S.StatValue title={title}>{value}</S.StatValue>
-      </S.StatTile>
+      <>
+        <S.StatValue>{stats.total_minted.toLocaleString()}</S.StatValue>
+        <S.StatNote>Coins minted</S.StatNote>
+      </>
     );
-  };
-
-  // External currencies are minted on their own network, so their total here would always read as zero
-  const renderSupplyStat = () => {
-    if (currency.domain) return renderStat('Issued By', currency.domain, currency.domain);
-    return renderStat('Total Minted', formatCount(totalAmountMinted));
   };
 
   return (
-    <S.CurrencyPanel className={className}>
+    <S.Panel className={className}>
+      <S.GlowClip aria-hidden="true">
+        <S.Glow style={{backgroundImage: `url("${logo}")`}} />
+      </S.GlowClip>
       <S.Summary>
-        <S.CurrencyLogo logo={currency.logo} width="100%" />
+        <S.CurrencyLogo logo={logo} width="100%" />
         <S.Identity>
           <S.TitleRow>
-            <S.CurrencyName>{currency.ticker}</S.CurrencyName>
-            {renderOrigin()}
+            <S.CurrencyName>{ticker}</S.CurrencyName>
+            {renderBadge()}
           </S.TitleRow>
           <S.OwnerRow>
             <S.OwnerPrefix>Created by</S.OwnerPrefix>
-            <UserLabel
-              avatar={currency.owner.avatar}
-              avatarSize="24px"
-              description=""
-              id={currency.owner.id}
-              username={currency.owner.username}
-            />
+            <UserLabel avatar={owner.avatar} avatarSize="24px" description="" id={owner.id} username={owner.username} />
           </S.OwnerRow>
         </S.Identity>
-        {renderActionButtons()}
+        {renderActions()}
       </S.Summary>
-      {currency.description && (
-        <S.CurrencyDescription>
-          <Linkify>{currency.description}</Linkify>
-        </S.CurrencyDescription>
+      {description && (
+        <S.Description>
+          <Linkify>{description}</Linkify>
+        </S.Description>
       )}
       <SocialLinks entity={currency} />
       <S.Stats>
-        {renderSupplyStat()}
-        {renderStat('Holders', formatCount(holderCount))}
-        {renderStat('Created', formatCreatedDate(), longDate(currency.created_date))}
-        {renderStat('Last Updated', shortDate(currency.modified_date, false).trim(), longDate(currency.modified_date))}
+        <S.Stat>
+          <S.StatLabel>Price</S.StatLabel>
+          {renderPrice()}
+        </S.Stat>
+        <S.Stat>
+          <S.StatLabel>Holders</S.StatLabel>
+          {stats ? (
+            <>
+              <S.StatValue>{stats.holder_count.toLocaleString()}</S.StatValue>
+              <S.StatNote>{stats.holder_count === 1 ? 'Wallet with coins' : 'Wallets with coins'}</S.StatNote>
+            </>
+          ) : (
+            renderStatSkeleton()
+          )}
+        </S.Stat>
+        <S.Stat>
+          <S.StatLabel>{domain ? 'Issued by' : 'Supply'}</S.StatLabel>
+          {renderSupply()}
+        </S.Stat>
+        <S.Stat>
+          <S.StatLabel>Created</S.StatLabel>
+          <S.StatValue title={longDate(created_date)}>
+            {new Date(created_date).toLocaleDateString(undefined, {dateStyle: 'medium'})}
+          </S.StatValue>
+          <S.StatNote>{getTimeAgo(created_date)}</S.StatNote>
+        </S.Stat>
       </S.Stats>
-    </S.CurrencyPanel>
+    </S.Panel>
   );
 };
 

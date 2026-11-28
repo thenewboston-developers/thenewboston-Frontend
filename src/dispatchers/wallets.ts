@@ -45,6 +45,7 @@ export const getAllUserWallets = () => async (dispatch: AppDispatch) => {
     }
 
     dispatch(setWallets(allWallets));
+    return allWallets;
   } finally {
     dispatch(setIsLoadingWallets(false));
   }
