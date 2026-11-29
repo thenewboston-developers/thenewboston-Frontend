@@ -6,7 +6,6 @@ import {TribesPanelProps} from 'types/tribes';
 import Activity from '../Activity';
 import ItemIcon from '../art/ItemIcon';
 import {count, distance, label, plural, sum, tribeName} from '../common';
-import {Projects} from '../Community';
 import Emblem from '../components/Emblem';
 import Messages from '../Messages';
 import {WorkerQueue} from '../Workers';
@@ -44,7 +43,6 @@ const Dashboard = (props: TribesPanelProps) => {
   const working = state.jobs.some(
     (job) => job.user_id === state.viewer?.id && ['working', 'queued'].includes(job.status),
   );
-  const openProjects = state.work_orders.filter((order) => order.status === 'open').length;
   const untargeted = plans.filter((unit) => unit.controller_id === state.viewer?.id && !unit.target_id).length;
   const frontier = state.plots.filter(
     (plot) =>
@@ -69,14 +67,6 @@ const Dashboard = (props: TribesPanelProps) => {
       icon: 'catapult',
       section: 'military',
       text: `${untargeted} of your weapon ${untargeted === 1 ? 'batch has' : 'batches have'} no target.`,
-    });
-  if (openProjects)
-    moves.push({
-      action: 'View projects',
-      detail: 'Gather the missing supplies, contribute your stock, or arrange a trade.',
-      icon: 'crates',
-      section: 'tribe',
-      text: `Your tribe has ${openProjects} open project${openProjects === 1 ? '' : 's'}.`,
     });
   if (frontier.length && (tribe?.treasury ?? 0) >= cheapest)
     moves.push({
@@ -160,7 +150,6 @@ const Dashboard = (props: TribesPanelProps) => {
             </S.Card>
           )}
           {tribe && <WorkerQueue {...props} />}
-          {tribe && <Projects {...props} />}
           {tribe && <Activity state={state} />}
         </S.Stack>
         <S.Stack>

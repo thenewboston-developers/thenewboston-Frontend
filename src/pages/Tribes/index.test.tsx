@@ -123,7 +123,6 @@ const makeState = (): TribesState => ({
     production: {timber: 12},
     experience: {},
   },
-  work_orders: [],
 });
 let container: HTMLDivElement;
 let root: Root;
@@ -443,29 +442,87 @@ it('prevents teammates from filling their own shared treasury listing', async ()
   expect(container).toHaveTextContent('Your tribe owns this listing');
 });
 
-it('tracks military work orders automatically without manual goods contribution', async () => {
-  state.work_orders = [
+it('has no tribe page and no shared projects, and sends an old tribe address to the rosters', async () => {
+  const sections = () =>
+    Array.from(container.querySelectorAll('nav[aria-label="Tribes sections"] button')).map(
+      (entry) => entry.textContent,
+    );
+  await render();
+  expect(sections()).toEqual([
+    'Overview',
+    'Rosters',
+    'World',
+    'Production',
+    'Inventory',
+    'Marketplace',
+    'Military',
+    'History',
+    'How to play',
+  ]);
+  expect(container).not.toHaveTextContent(/project/i);
+  act(() => root.unmount());
+  root = createRoot(container);
+  await render('/tribes/tournaments/1/tribe');
+  expect(pathname).toBe('/tribes/tournaments/1/rosters');
+  expect(button('Rosters')).toHaveAttribute('aria-current', 'page');
+  // What the tribe page said about the viewer's own tribe is on the rosters
+  const own = Array.from(container.querySelectorAll('section')).find(
+    (entry) => entry.querySelector('h2')?.textContent === 'Iron Wolves',
+  )!;
+  expect(own).toHaveTextContent('Your tribe');
+  expect(own.querySelector('a[href="/profile/8"]:not([aria-hidden])')).toHaveTextContent('alex');
+  expect(own).toHaveTextContent('Captain');
+  expect(own).toHaveTextContent('Every member has an equal say over the warehouse and the treasury.');
+  expect(container).not.toHaveTextContent(/project/i);
+  // Before kickoff the rosters are the overview, so that is where the old address lands
+  act(() => root.unmount());
+  root = createRoot(container);
+  startUpcoming();
+  await render('/tribes/tournaments/1/tribe');
+  expect(pathname).toBe('/tribes/tournaments/1/rosters');
+  expect(button('Overview')).toHaveAttribute('aria-current', 'page');
+  expect(container).toHaveTextContent('The tribes of this tournament');
+});
+
+it('keeps the activity record on the overview in every phase', async () => {
+  const record = () =>
+    Array.from(container.querySelectorAll('section')).filter((entry) => entry.textContent?.includes('Tribe activity'));
+  state.activity = [
     {
-      id: 77,
+      created_at: '2026-11-26T09:00:00Z',
+      id: 1,
+      text: 'Stored 5 timber in the warehouse.',
       tribe_id: 1,
-      title: 'Prepare catapults',
-      item: 'catapult',
-      quantity: 10,
-      contributed: 2,
-      description: 'Defend our borders',
-      status: 'open',
+      user_id: 7,
+      username: 'maya',
     },
   ];
   await render();
-  await click('Tribe');
-  expect(container.querySelector('a[href="/profile/8"]:not([aria-hidden])')).toHaveTextContent('alex');
-  expect(container.querySelector('a[href="/profile/8"][aria-hidden="true"]')).not.toBeNull();
-  expect(container).toHaveTextContent('Tracked automatically as tribe production completes.');
-  expect(
-    Array.from(container.querySelectorAll('button')).some((entry) => entry.textContent === 'Contribute supplies'),
-  ).toBe(false);
-  await click('Cancel project & release supplies');
-  expect(action).toHaveBeenCalledWith('cancel_work_order', {work_order_id: 77});
+  expect(record()).toHaveLength(1);
+  expect(record()[0]).toHaveTextContent('Stored 5 timber in the warehouse.');
+  // Shown once: the rosters of a tournament under way are not its overview
+  await click('Rosters');
+  expect(record()).toHaveLength(0);
+  // Before kickoff the lobby is the overview
+  act(() => root.unmount());
+  root = createRoot(container);
+  startUpcoming();
+  await render();
+  expect(container).toHaveTextContent('The tribes of this tournament');
+  expect(record()).toHaveLength(1);
+  // Once it is over the battle report is
+  act(() => root.unmount());
+  root = createRoot(container);
+  state.tournament.status = 'finished';
+  await render();
+  expect(container).toHaveTextContent('Your economic contribution');
+  expect(record()).toHaveLength(1);
+  // The record belongs to a tribe, so a player without one is not shown an empty one
+  act(() => root.unmount());
+  root = createRoot(container);
+  state.viewer = {...state.viewer!, tribe_id: null};
+  await render();
+  expect(record()).toHaveLength(0);
 });
 
 it('opens a section from its address and moves the address when another section is chosen', async () => {
@@ -736,9 +793,9 @@ it('uses tournament dates instead of assuming a seven-day duration', async () =>
   expect(container).toHaveTextContent('Autumn Cup');
 });
 
-it('lets only the founder change the emblem from the tribe page, also after the tournament started', async () => {
+it('lets only the founder change the emblem from the rosters, also after the tournament started', async () => {
   stubPictures(512);
-  await render('/tribes/tournaments/1/tribe');
+  await render('/tribes/tournaments/1/rosters');
   const file = emblemFile();
   expect(container).toHaveTextContent('Upload emblem');
   await choose(container, file);
@@ -747,7 +804,7 @@ it('lets only the founder change the emblem from the tribe page, also after the 
   root = createRoot(container);
   state.tribes[0].founder_id = 8;
   state.tribes[0].emblem_image = 'https://media.example/wolves.png';
-  await render('/tribes/tournaments/1/tribe');
+  await render('/tribes/tournaments/1/rosters');
   expect(container).toHaveTextContent('Iron Wolves');
   expect(container.querySelector('input[type="file"]')).toBeNull();
 });

@@ -1,8 +1,63 @@
 import styled from 'styled-components';
 
-import {easing, palette, shadows} from '../theme';
+import {easing, fonts, palette, shadows} from '../theme';
 
 export * from '../Styles';
+
+// The viewer's own tribe, in its color, at the head of its list of members
+export const Crest = styled.div<{$color: string}>`
+  align-items: center;
+  background:
+    linear-gradient(110deg, ${({$color}) => $color}d9 0%, ${({$color}) => $color}40 34%, transparent 64%),
+    linear-gradient(160deg, ${palette.forest} 0%, ${palette.ink} 100%);
+  color: ${palette.white};
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 16px;
+  padding: 20px;
+
+  > div {
+    min-width: 0;
+  }
+
+  h2 {
+    color: ${palette.white};
+    font-family: ${fonts.display};
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  em {
+    color: rgba(255, 255, 255, 0.78);
+    display: block;
+    font-size: 13px;
+    margin-top: 5px;
+    overflow-wrap: anywhere;
+  }
+`;
+
+export const CrestAction = styled.div`
+  flex-basis: 100%;
+
+  button {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.3);
+    box-shadow: none;
+    color: ${palette.white};
+  }
+`;
+
+export const CrestBody = styled.div`
+  padding: 6px 20px 18px;
+
+  > p {
+    margin-top: 12px;
+  }
+`;
 
 export const Slot = styled.span`
   border: 1.5px dashed #d2c9b1;

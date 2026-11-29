@@ -58,7 +58,7 @@ const CHAPTERS: {art: string; category: string; summary: string; text: string[];
     summary: 'Share supplies, organize work, and plan in private. A coordinated tribe can make every resource count.',
     text: [
       'Goods you gather and craft go into your pack, which only you can use, or into the warehouse, which every member can use. Move them between the two in Inventory, hand them to a teammate, or send them to another tribe.',
-      'Start shared projects from the Overview or the Tribe page, and coordinate in private tribe chat, which also sits on the Overview. Other tribes can exchange letters with your whole team. Anyone in a conversation can react to a message, and its author can edit or delete it until the tournament ends: an edit is marked, and a deleted message leaves an empty entry behind. Alliances and promises are informal. Military production and placement are public; attack targets remain secret to your tribe.',
+      'Say what the tribe needs and agree on who does what in the private tribe chat on the Overview. The activity record, also on the Overview, shows every move a member makes. Other tribes can exchange letters with your whole team. Anyone in a conversation can react to a message, and its author can edit or delete it until the tournament ends: an edit is marked, and a deleted message leaves an empty entry behind. Alliances and promises are informal. Military production and placement are public; attack targets remain secret to your tribe.',
     ],
     title: 'Cooperation is your advantage.',
   },

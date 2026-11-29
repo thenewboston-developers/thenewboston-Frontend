@@ -47,16 +47,6 @@ const COPY: Record<string, {icons: string[]; points: string[]; text: string; tit
     text: 'Your worker starts when the tournament does, and keeps going while you are away.',
     title: 'Your worker is waiting',
   },
-  tribe: {
-    icons: ['worker', 'treasury', 'warehouse'],
-    points: [
-      'Up to eight players, all with equal say over the economy',
-      'Shared projects that show what the tribe needs next',
-      'A private chat and a permanent activity record',
-    ],
-    text: 'Your organizer assigns each player to a tribe. Rosters lock when the tournament starts.',
-    title: 'Your team is being prepared',
-  },
   world: {
     icons: ['forest', 'iron_deposit', 'plains'],
     points: [

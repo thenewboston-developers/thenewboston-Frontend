@@ -15,8 +15,8 @@ type Entry = TribesState['activity'][number];
 const USING: Record<string, string> = {personal: 'their pack and wallet', tribe: 'the warehouse and treasury'};
 
 // Entries recorded before the pack and warehouse had settled names carry the internal account codes ("personal",
-// "tribe"), and the ones from when projects were still called work orders say so. They are reworded as they are
-// shown, so the record reads the same from its first line to its last.
+// "tribe"), and the ones from when tribes had shared projects, at first called work orders, say so. They are
+// reworded as they are shown, so the record reads the same from its first line to its last.
 export const reword = (entry: Entry, state: TribesState) => {
   const {text} = entry;
   const transfer = text.match(/^Transferred (\d+) (\S+) to (.+) \((personal|tribe), player (\d+)\)\.$/);
