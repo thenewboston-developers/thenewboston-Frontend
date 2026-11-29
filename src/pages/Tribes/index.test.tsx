@@ -174,6 +174,7 @@ const submit = async (text: string) =>
   );
 
 beforeEach(() => {
+  localStorage.clear();
   mockUserId = 7;
   state = makeState();
   action.mockClear();
@@ -595,6 +596,43 @@ it('names the pack, warehouse, wallet and treasury the same way in every form, w
   expect(container).toHaveTextContent('WarehouseShared by the tribe30 goods');
   expect(container).toHaveTextContent('My walletYours alone500 TNB');
   expect(container).toHaveTextContent('TreasuryShared by the tribe200 TNB');
+});
+
+it('keeps the conversations on the overview, in every phase, and sends an old messages address there', async () => {
+  const sections = () =>
+    Array.from(container.querySelectorAll('nav[aria-label="Tribes sections"] button')).map(
+      (entry) => entry.textContent,
+    );
+  const messages = () => container.querySelector('#messages');
+  await render();
+  expect(sections()).not.toContain('Messages');
+  expect(messages()).toHaveTextContent('Talk with your tribe and the world');
+  expect(messages()).toHaveTextContent('Around the campfire');
+  const form = button('Send message').closest('form')!;
+  (form.querySelector('[name="text"]') as HTMLTextAreaElement).value = 'Meet at the forge';
+  await submit('Send message');
+  expect(action).toHaveBeenCalledWith('message', {text: 'Meet at the forge', to_tribe_id: 1});
+  await click('Production');
+  expect(messages()).toBeNull();
+  act(() => root.unmount());
+  root = createRoot(container);
+  await render('/tribes/tournaments/1/messages');
+  expect(pathname).toBe('/tribes/tournaments/1/home');
+  expect(button('Overview')).toHaveAttribute('aria-current', 'page');
+  expect(messages()).not.toBeNull();
+  // Before kickoff the lobby is the overview, and a tribe that is already formed can talk there
+  act(() => root.unmount());
+  root = createRoot(container);
+  startUpcoming();
+  await render();
+  expect(container).toHaveTextContent('The tribes of this tournament');
+  expect(messages()).not.toBeNull();
+  // Conversations belong to tribes, so a player without one is not shown an empty chat
+  act(() => root.unmount());
+  root = createRoot(container);
+  state.viewer = {...state.viewer!, tribe_id: null};
+  await render();
+  expect(messages()).toBeNull();
 });
 
 it('falls back to the overview for an address that is not a section', async () => {

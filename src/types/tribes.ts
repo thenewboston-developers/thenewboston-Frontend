@@ -73,6 +73,8 @@ export interface TribesListing {
   user_id: number | null;
   tribe_id: number | null;
   account: TribesAccount;
+  // Soldiers and defenses put up for sale keep their place on the plot they were standing on
+  escrow_unit?: {controller_id: number; plot_id: number};
 }
 export interface TribesMessage {
   id: number;
