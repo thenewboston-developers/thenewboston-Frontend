@@ -67,7 +67,6 @@ const STRINGS = {
     'move_job',
     'purchase_land',
     'transfer_items',
-    'transfer_tnb',
     'treasury_deposit',
     'treasury_withdraw',
     'create_listing',
