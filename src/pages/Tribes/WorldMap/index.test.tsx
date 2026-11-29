@@ -16,10 +16,14 @@ const tribe = {
   name: 'Iron Wolves',
 } as unknown as TribesState['tribes'][0];
 const state = {
-  catalog: {defenses: {barricade: 30}, units: {catapult: {damage: 80, range: 2}}},
+  catalog: {
+    buildings: {farm: {land: ['plains'], resource: 'wheat'}, workshop: {land: ['plains'], resource: null}},
+    defenses: {barricade: 30},
+    units: {catapult: {damage: 80, range: 2}},
+  },
   jobs: [],
   plots: [
-    {buildings: ['workshop'], id: 1, price: 0, terrain: 'plains', tribe_id: 1, x: 0, y: 0},
+    {buildings: ['workshop', 'farm'], id: 1, price: 0, terrain: 'plains', tribe_id: 1, x: 0, y: 0},
     {buildings: [], id: 2, price: 40, terrain: 'forest', tribe_id: null, x: 1, y: 0},
     {buildings: [], id: 3, price: 60, terrain: 'iron_deposit', tribe_id: null, x: 0, y: 1},
     {buildings: [], id: 4, price: 50, terrain: 'coal_deposit', tribe_id: null, x: 2, y: 0},
@@ -28,7 +32,19 @@ const state = {
   tribes: [tribe],
   units: [{controller_id: 7, id: 10, item: 'catapult', plot_id: 1, quantity: 2, tribe_id: 1, valid_target_ids: []}],
 } as unknown as TribesState;
+const button = (name: string) => container.querySelector(`button[aria-label="${name}"]`) as HTMLButtonElement;
 const plot = (id: number) => container.querySelector(`[data-plot="${id}"]`) as HTMLButtonElement;
+// jsdom has no pointer events of its own; React only needs the event's name and these two fields
+const send = (type: string, id: number, x: number, y: number, kind = 'touch') => {
+  const event = new MouseEvent(type, {bubbles: true, button: 0, clientX: x, clientY: y});
+  Object.defineProperties(event, {pointerId: {value: id}, pointerType: {value: kind}});
+  stage().parentElement!.dispatchEvent(event);
+};
+const pointer = async (type: string, id: number, x: number, y: number, kind = 'touch') =>
+  act(async () => send(type, id, x, y, kind));
+const stage = () => container.querySelector('[aria-label="World map"]')!.parentElement as HTMLElement;
+// How far the land is zoomed in: 1 shows it at its natural size
+const zoom = () => Number(/scale\(([\d.]+)\)/.exec(stage().style.transform)![1]);
 const press = async (element: HTMLElement, key: string) =>
   act(async () => element.dispatchEvent(new KeyboardEvent('keydown', {bubbles: true, key})));
 
@@ -78,4 +94,106 @@ it('offers land next to the tribe for expansion and shows the reach of a weapon'
   expect(container.querySelectorAll('.hint')).toHaveLength(2);
   expect(container.querySelector('path[stroke-dasharray="9 7"]')).not.toBeNull();
   expect(container.querySelector('svg')).toHaveTextContent('160');
+});
+
+it('flies the tribe flag on its home plot and stands each building on a quarter of its own', async () => {
+  await act(async () => root.render(<WorldMap state={state} tribe={tribe} />));
+  // Only the plot a tribe started on carries its flag; there is no building standing in for it
+  expect(container.querySelectorAll('[data-flag]')).toHaveLength(1);
+  expect(container.querySelector('[data-flag="1"]')).toHaveTextContent('🐺');
+  // The land upgrade stands at the front of the plot and the tribe's facility behind it, on the left
+  expect(container.querySelector('[data-building="farm"]')).toHaveAttribute('transform', 'translate(0 14)');
+  expect(container.querySelector('[data-building="workshop"]')).toHaveAttribute('transform', 'translate(-32 -1)');
+});
+
+it('zooms in and out with its buttons on the small maps as well', async () => {
+  await act(async () => root.render(<WorldMap compact state={state} tribe={tribe} />));
+  expect(zoom()).toBe(1);
+  expect(button('Zoom out')).toBeDisabled();
+  await act(async () => button('Zoom in').click());
+  expect(zoom()).toBeCloseTo(1.6);
+  await act(async () => button('Zoom in').click());
+  await act(async () => button('Zoom in').click());
+  // A plot is never drawn wider than 400 pixels
+  expect(zoom()).toBeCloseTo(3.125);
+  expect(button('Zoom in')).toBeDisabled();
+  await act(async () => button('Zoom out').click());
+  expect(zoom()).toBeCloseTo(3.125 / 1.6);
+  await act(async () => button('Show the whole world').click());
+  expect(zoom()).toBe(1);
+  await act(async () => button('Center on our land').click());
+  expect(zoom()).toBeGreaterThan(1);
+});
+
+it('zooms with the wheel only while Ctrl or Cmd is held, so the page still scrolls past the map', async () => {
+  await act(async () => root.render(<WorldMap state={state} tribe={tribe} />));
+  const scroll = new WheelEvent('wheel', {bubbles: true, cancelable: true, deltaY: -40});
+  await act(async () => stage().parentElement!.dispatchEvent(scroll));
+  expect(scroll.defaultPrevented).toBe(false);
+  expect(zoom()).toBe(1);
+  const pinch = new WheelEvent('wheel', {bubbles: true, cancelable: true, ctrlKey: true, deltaY: -40});
+  await act(async () => stage().parentElement!.dispatchEvent(pinch));
+  expect(pinch.defaultPrevented).toBe(true);
+  expect(zoom()).toBeCloseTo(Math.exp(0.4));
+});
+
+it('zooms by the spread of two fingers and lets the finger that stays down move the map', async () => {
+  await act(async () => root.render(<WorldMap state={state} tribe={tribe} />));
+  await pointer('pointerdown', 1, 100, 100);
+  await pointer('pointerdown', 2, 140, 100);
+  await pointer('pointermove', 2, 180, 100);
+  expect(zoom()).toBeCloseTo(2);
+  const pinched = stage().style.transform;
+  await pointer('pointerup', 2, 180, 100);
+  await pointer('pointermove', 1, 130, 120);
+  expect(zoom()).toBeCloseTo(2);
+  expect(stage().style.transform).not.toBe(pinched);
+  await pointer('pointerup', 1, 130, 120);
+});
+
+it('does not take the end of a drag for a choice of plot', async () => {
+  const handleSelect = jest.fn();
+  await act(async () => root.render(<WorldMap onSelect={handleSelect} state={state} tribe={tribe} />));
+  await act(async () => button('Zoom in').click());
+  const before = stage().style.transform;
+  await pointer('pointerdown', 1, 100, 100, 'mouse');
+  await pointer('pointermove', 1, 160, 130, 'mouse');
+  // A browser reports the click straight after the button is let go, wherever the drag ended
+  await act(async () => {
+    send('pointerup', 1, 160, 130, 'mouse');
+    plot(2).click();
+  });
+  expect(stage().style.transform).not.toBe(before);
+  expect(handleSelect).not.toHaveBeenCalled();
+  await act(async () => {
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+  });
+  await act(async () => plot(2).click());
+  expect(handleSelect).toHaveBeenCalledWith(2);
+});
+
+it('gives a plot one label: its armies on one plate and one marker for each sort of work', async () => {
+  const job = {kind: 'gather', plot_id: 1, status: 'working', tribe_id: 1};
+  const busy = {
+    ...state,
+    jobs: [
+      {...job, id: 1, item: 'timber'},
+      {...job, id: 2, item: 'timber'},
+      {...job, id: 3, item: 'bread', kind: 'craft'},
+      {...job, id: 4, item: 'timber', plot_id: 2, status: 'queued'},
+      {...job, id: 5, item: 'timber', plot_id: 3, tribe_id: 2},
+    ],
+    units: [...state.units, {id: 11, item: 'barricade', plot_id: 1, quantity: 3, tribe_id: 1}],
+  } as unknown as TribesState;
+  await act(async () => root.render(<WorldMap state={busy} tribe={tribe} />));
+  // Work that has not started and work by another tribe are not marked
+  expect(container.querySelectorAll('[data-label]')).toHaveLength(1);
+  const label = container.querySelector('[data-label="1"]')!;
+  expect(label).toHaveTextContent('16090');
+  expect(Array.from(label.querySelectorAll('[data-work]')).map((entry) => entry.getAttribute('data-work'))).toEqual([
+    'axe',
+    'workshop',
+  ]);
 });
