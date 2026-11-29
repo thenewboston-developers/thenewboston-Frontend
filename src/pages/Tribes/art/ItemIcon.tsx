@@ -313,19 +313,33 @@ const ART: Record<string, ReactNode> = {
   ),
   infantry: (
     <>
-      {ground(15)}
-      <path d="M38.5 42L36.5 8" stroke={art.wood} strokeLinecap="round" strokeWidth="2.8" />
-      <path d="M36 1.5L39.8 9.2L32.9 9.6Z" fill={art.ironLight} />
-      <path d="M24 9.5c0-5 5.5-6.5 9-4.5-3 .5-4.8 2.2-5.2 5z" fill={palette.ember} />
-      <path d="M14 21C14 8.5 34 8.5 34 21z" fill={art.iron} />
-      <path d="M17.2 18c.4-4.8 3.2-7 6.8-7.4-2.4 1.8-3.4 4.4-3.8 7.4z" fill={art.ironLight} />
-      <rect fill={art.ironDark} height="3.4" rx="1.7" width="23" x="12.5" y="19.5" />
-      <circle cx="24" cy="31.5" fill={art.ironDark} r="11.6" />
-      <circle cx="24" cy="31.5" fill={palette.ember} r="9.5" />
-      <path d="M24 22a9.5 9.5 0 019.5 9.5H24z" fill={palette.emberDeep} />
-      <path d="M24 41a9.5 9.5 0 01-9.5-9.5H24z" fill={palette.emberDeep} />
-      <circle cx="24" cy="31.5" fill={palette.goldBright} r="3.2" />
-      <circle cx="24" cy="31.5" fill={palette.gold} r="1.5" />
+      {ground(14)}
+      <path d="M37 41.5V6" stroke={art.wood} strokeLinecap="round" strokeWidth="2.4" />
+      <path d="M37 0.8L40.2 8H33.8Z" fill={art.ironLight} />
+      <rect fill={art.woodDark} height="9.5" rx="1.6" width="4.8" x="18.6" y="31" />
+      <rect fill={art.woodDark} height="9.5" rx="1.6" width="4.8" x="24.6" y="31" />
+      <rect fill={palette.ink} height="3.4" rx="1.6" width="6.2" x="17.6" y="38" />
+      <rect fill={palette.ink} height="3.4" rx="1.6" width="6.2" x="24.2" y="38" />
+      <path d="M16.6 34L18.2 26H29.8L31.4 34Z" fill={palette.ember} />
+      <path d="M24 26h5.8l1.6 8H26z" fill={palette.emberDeep} />
+      <path d="M31 22.5L36.8 25.5" stroke={palette.ember} strokeLinecap="round" strokeWidth="4" />
+      <circle cx="37" cy="25.6" fill={SKIN} r="2.3" />
+      <path d="M16.5 22.5c0-2.2 1.8-3.6 4-3.6h7c2.2 0 4 1.4 4 3.6V29h-15z" fill={art.iron} />
+      <path d="M18.4 27.5v-4.8c0-1.3.9-2.1 2.2-2.1h1.6c-1.3 1.6-1.6 4.2-1.6 6.9z" fill={art.ironLight} />
+      <rect fill={art.woodDark} height="2.4" width="15" x="16.5" y="27.6" />
+      <circle cx="24" cy="13.6" fill={SKIN} r="6.2" />
+      <path d="M17.2 12.6C17.2 3.8 30.8 3.8 30.8 12.6z" fill={art.iron} />
+      <path d="M19.4 11c.3-3.2 2.1-4.8 4.4-5.1-1.5 1.3-2.2 3-2.5 5.1z" fill={art.ironLight} />
+      <rect fill={art.ironDark} height="2.5" rx="1.25" width="15.2" x="16.4" y="11" />
+      <rect fill={art.ironDark} height="5" rx="1" width="2" x="23" y="12" />
+      <path d="M20.6 5.8C21 0.9 27 0.9 27.4 5.8z" fill={palette.ember} />
+      <path d="M24 2.1c1.9 0 3.2 1.3 3.4 3.7H24z" fill={palette.emberDeep} />
+      <circle cx="15" cy="28.6" fill={art.ironDark} r="8.4" />
+      <circle cx="15" cy="28.6" fill={palette.ember} r="6.8" />
+      <path d="M15 21.8a6.8 6.8 0 016.8 6.8H15z" fill={palette.emberDeep} />
+      <path d="M15 35.4a6.8 6.8 0 01-6.8-6.8H15z" fill={palette.emberDeep} />
+      <circle cx="15" cy="28.6" fill={palette.goldBright} r="2.4" />
+      <circle cx="15" cy="28.6" fill={palette.gold} r="1.1" />
     </>
   ),
   iron_deposit: (
