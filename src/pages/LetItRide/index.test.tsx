@@ -13,7 +13,7 @@ import {
 } from 'api/casino';
 import {CasinoSummary, LetItRideBet} from 'types/casino';
 import {readPendingCasinoBet, savePendingCasinoBet} from 'utils/casino';
-import {PAYTABLE} from 'utils/letItRide';
+import {PAYTABLE, PAYTABLE_V2} from 'utils/letItRide';
 import {verifyLetItRideReceipt} from 'utils/letItRideFairness';
 
 import LetItRide from './index';
@@ -221,6 +221,30 @@ it('shows a guest the table, the paytable and the rules without asking for a wag
   expect(container).toHaveTextContent('Sign in to view your hands.');
   expect(getActiveCasinoBet).not.toHaveBeenCalled();
   expect(getCasinoBets).not.toHaveBeenCalled();
+});
+
+it('offers the standard table but keeps an old open hand on its original paytable', async () => {
+  (getCasino as jest.Mock).mockResolvedValue({
+    ...summary,
+    games: [
+      {...game, rules_version: 2, max_multiplier: 1001, paytable: PAYTABLE_V2.map(({hand, odds}) => ({hand, odds}))},
+    ],
+  });
+  (getActiveCasinoBet as jest.Mock).mockResolvedValue(dealt);
+  await render();
+  const table = container.querySelector('[aria-labelledby="let-it-ride-paytable-heading"]')!;
+  expect(table).toHaveTextContent('100 to 1');
+  expect(table).not.toHaveTextContent('1000 to 1');
+  expect(container).toHaveTextContent('New hands pay 1,000 to 1');
+  expect(container.querySelector('#let-it-ride-rules')).toHaveTextContent('a ten, jack and queen of any suits');
+  expect(button('Let it ride')).toBeEnabled();
+  (actOnCasinoBet as jest.Mock).mockResolvedValueOnce(turned).mockResolvedValueOnce(won);
+  await act(async () => button('Let it ride')!.click());
+  await act(async () => button('Let it ride')!.click());
+  expect(table).toHaveTextContent('1000 to 1');
+  expect(table).toHaveTextContent('11 to 1');
+  expect(container.querySelector('#let-it-ride-rules')).not.toHaveTextContent('a ten, jack and queen of any suits');
+  expect(container).toHaveTextContent('The table now shows the payouts for your next hand.');
 });
 
 it('deals three equal bets and keeps both community cards face down', async () => {

@@ -14,7 +14,7 @@ import {
 import Casino from 'pages/Casino';
 import {CasinoSummary, VideoPokerBet} from 'types/casino';
 import {readPendingCasinoBet, savePendingCasinoBet} from 'utils/casino';
-import {verifyVideoPokerReceipt, VIDEO_POKER_PAY_TABLE} from 'utils/videoPokerFairness';
+import {verifyVideoPokerReceipt, VIDEO_POKER_PAY_TABLE, VIDEO_POKER_PAY_TABLE_V2} from 'utils/videoPokerFairness';
 
 import VideoPoker from './index';
 import {readPendingVideoPokerDraw} from './storage';
@@ -276,6 +276,24 @@ it('shows the classic pay table with a column for every coin the table allows an
   expect(container).toHaveTextContent('Perfect play returns 98.37%');
   expect(container).toHaveTextContent('Table limits 1 to 4 TNB a hand');
   expect(placeCasinoBet).not.toHaveBeenCalled();
+});
+
+it('shows the 800-times royal for new games and the old paytable for a resumed v1 hand', async () => {
+  (getCasino as jest.Mock).mockResolvedValue({
+    ...summary,
+    games: [{...summary.games[0], rules_version: 2, max_multiplier: 800, pay_table: VIDEO_POKER_PAY_TABLE_V2}],
+  });
+  await render();
+  expect(litColumn('royal_flush')).toBe('800');
+  await act(async () => root.unmount());
+  root = createRoot(container);
+  (getActiveCasinoBet as jest.Mock).mockResolvedValue(openHand);
+  await render();
+  expect(litColumn('royal_flush')).toBe('250');
+  expect(button('Draw')).toBeEnabled();
+  await act(async () => button('Draw').click());
+  expect(litColumn('royal_flush')).toBe('800');
+  expect(container).toHaveTextContent('The table now shows your next hand’s payouts.');
 });
 
 it('offers larger coins once the table can cover them and never a wager outside its limits', async () => {

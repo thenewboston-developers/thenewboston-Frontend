@@ -1,5 +1,5 @@
 import {LetItRideHand} from 'types/casino';
-import {PAYTABLE} from 'utils/letItRide';
+import {getLetItRidePaytable} from 'utils/letItRide';
 
 import * as S from './Styles';
 
@@ -10,12 +10,13 @@ interface PaytableProps {
   held: LetItRideHand | null;
   // Bets still on the table
   riding: number;
+  rulesVersion: number;
   // The hand a finished deal made
   won: LetItRideHand | null;
 }
 
 // What each hand pays on every bet left riding, with the hand in play picked out
-const Paytable = ({bet, held, riding, won}: PaytableProps) => (
+const Paytable = ({bet, held, riding, rulesVersion, won}: PaytableProps) => (
   <S.Paytable aria-labelledby="let-it-ride-paytable-heading">
     <S.Eyebrow>Pays on each riding bet</S.Eyebrow>
     <S.Heading id="let-it-ride-paytable-heading">Paytable</S.Heading>
@@ -30,7 +31,7 @@ const Paytable = ({bet, held, riding, won}: PaytableProps) => (
         </tr>
       </thead>
       <tbody>
-        {PAYTABLE.map(({hand, label, odds}) => {
+        {getLetItRidePaytable(rulesVersion).map(({hand, label, odds}) => {
           const isHeld = hand === held;
           const isWon = hand === won;
           let tag = '';

@@ -1,5 +1,5 @@
 import {CasinoGame, CasinoSummary} from 'types/casino';
-import {BETS, MAX_ODDS} from 'utils/letItRide';
+import {BETS} from 'utils/letItRide';
 
 import * as P from '../Styles';
 
@@ -52,7 +52,7 @@ const Bank = ({game, summary}: BankProps) => {
         </li>
         <li>
           <span>Top prize, on each riding bet</span>
-          <strong>{MAX_ODDS} to 1</strong>
+          <strong>{game ? `${(game.max_multiplier - 1).toLocaleString()} to 1` : '—'}</strong>
         </li>
       </S.Limits>
       <S.LimitsNote>Limits rise and fall with the funds available.</S.LimitsNote>

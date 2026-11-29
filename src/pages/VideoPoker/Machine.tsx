@@ -82,8 +82,10 @@ const Machine = () => {
   const locked = machine.isBusy || !!machine.pendingDraw || !!machine.pendingBet || machine.storageError;
   const canHold = isOpen && stage === 'holding' && !locked;
   const canBet = machine.canWager && (stage === 'idle' || stage === 'done');
+  const tableRulesVersion = hand && !isSettled ? hand.rules_version : machine.game?.rules_version;
+  const showingOldResult = !!hand && isSettled && hand.rules_version !== tableRulesVersion;
   const wager =
-    hand && !showChoice
+    hand && !showChoice && !showingOldResult
       ? describeWager(hand.amount, machine.coinValue)
       : {coins: machine.coins, value: machine.coinValue};
   const tableCoins = coinRange(wager.value, machine.minBet, machine.maxBet)?.max ?? MAX_COINS;
@@ -242,7 +244,12 @@ const Machine = () => {
   };
 
   const getMessage = (): ScreenMessage => {
-    if (isGuest) return {detail: 'Sign in to play with TNB', text: 'Royal flush pays 250 for 1', tone: 'win'};
+    if (isGuest)
+      return {
+        detail: 'Sign in to play with TNB',
+        text: `Royal flush pays ${machine.game?.max_multiplier ?? 250} for 1`,
+        tone: 'win',
+      };
     if (stage === 'dealing') return {detail: 'Dealing five cards', text: 'Good luck', tone: 'info'};
     if (stage === 'drawing') return {detail: 'Replacing the cards you let go', text: 'Drawing', tone: 'info'};
     if (isOpen && hand) {
@@ -274,6 +281,7 @@ const Machine = () => {
 
   const getLitHand = () => {
     if (isGuest) return 'royal_flush' as const;
+    if (showingOldResult) return undefined;
     if (!hand || hand.result.category === 'nothing') return undefined;
     return stage === 'holding' || stage === 'done' ? hand.result.category : undefined;
   };
@@ -385,12 +393,16 @@ const Machine = () => {
               columns={columns}
               game={machine.game}
               lit={litHand}
-              won={isSettled && !!hand && hand.payout > 0}
+              rulesVersion={tableRulesVersion}
+              won={isSettled && !!hand && hand.payout > 0 && !showingOldResult}
             />
             <S.Message $blink={message.blink} $tone={message.tone}>
               <div aria-atomic="true" aria-live="polite">
                 <strong>{message.text}</strong>
                 <small>{message.detail}</small>
+                {showingOldResult && (
+                  <small>This hand used its original paytable. The table now shows your next hand’s payouts.</small>
+                )}
               </div>
               {/* Outside the announced region: a clock that changes every second is not read out every second */}
               {isOpen && remaining > 0 && (
@@ -533,8 +545,9 @@ const Machine = () => {
             <div>
               <h3>What pays</h3>
               <p>
-                A pair of jacks, queens, kings or aces returns your wager, and better hands pay more, up to 250 for 1 on
-                a royal flush. Every payout on the table includes your wager.
+                A pair of jacks, queens, kings or aces returns your wager, and better hands pay more, up to{' '}
+                {machine.game?.max_multiplier ?? 250} for 1 on a royal flush at every wager size. Every payout on the
+                table includes your wager. A hand already dealt keeps its original paytable.
               </p>
             </div>
             <div>

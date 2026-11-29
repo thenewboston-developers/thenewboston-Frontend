@@ -1,6 +1,6 @@
 import {LetItRideAction, LetItRideHand} from 'types/casino';
 
-// Let It Ride rules version 1, exactly as the casino deals and pays it. The backend owns the game; this copy lets the
+// Immutable Let It Ride rules, exactly as the casino deals and pays them. The backend owns the game; this copy lets the
 // browser name hands, suggest the best play and check a receipt for itself.
 export const BETS = 3;
 export const RANKS = '23456789TJQKA';
@@ -23,6 +23,10 @@ export const PAYTABLE: {hand: LetItRideHand; label: string; odds: number}[] = [
 
 export const MAX_ODDS = 100;
 
+const STANDARD_ODDS = [1000, 200, 50, 11, 8, 5, 3, 2, 1];
+export const PAYTABLE_V2 = PAYTABLE.map((line, index) => ({...line, odds: STANDARD_ODDS[index]}));
+export const getLetItRidePaytable = (version = 1) => (version === 2 ? PAYTABLE_V2 : PAYTABLE);
+
 const ACE = RANKS.indexOf('A');
 const TEN = RANKS.indexOf('T');
 
@@ -35,7 +39,8 @@ const groupRanks = (cards: string[]) => {
   return [...counts.entries()].sort((a, b) => b[1] - a[1] || b[0] - a[0]);
 };
 
-export const getOdds = (hand: LetItRideHand | null): number => PAYTABLE.find((line) => line.hand === hand)?.odds ?? 0;
+export const getOdds = (hand: LetItRideHand | null, version = 1): number =>
+  getLetItRidePaytable(version).find((line) => line.hand === hand)?.odds ?? 0;
 
 // The paying hand five cards make, or no_win
 export const rankHand = (cards: string[]): LetItRideHand => {
@@ -78,7 +83,7 @@ export const getMadeHand = (cards: string[]): LetItRideHand | null => {
  * The best decision for the next bet, from the three or four cards on show. This is the strategy printed on the rules
  * page; the backend's tests prove it is the best play for every possible deal with this paytable. Aces count high.
  */
-export const getBestPlay = (cards: string[]): LetItRideAction => {
+export const getBestPlay = (cards: string[], version = 1): LetItRideAction => {
   if (getMadeHand(cards)) return 'ride';
   const ranks = cards.map(rankOf).sort((a, b) => a - b);
   const isSuited = new Set(cards.map((card) => card[1])).size === 1;
@@ -90,9 +95,10 @@ export const getBestPlay = (cards: string[]): LetItRideAction => {
     if (isSuited) {
       // In a row or one gap needs one card ten or higher; two gaps need two
       const gaps = spread - 2;
+      if (version === 2 && gaps === 0 && ranks[0] > 0) return 'ride';
       return (gaps <= 1 && high >= 1) || (gaps === 2 && high >= 2) ? 'ride' : 'pull';
     }
-    return ranks.join() === [TEN, TEN + 1, TEN + 2].join() ? 'ride' : 'pull';
+    return version === 1 && ranks.join() === [TEN, TEN + 1, TEN + 2].join() ? 'ride' : 'pull';
   }
   if (isSuited) return 'ride';
   if (hasPair) return 'pull';
@@ -101,8 +107,8 @@ export const getBestPlay = (cards: string[]): LetItRideAction => {
 };
 
 // Total returned for a finished hand: every pulled bet, plus each riding bet with its winnings
-export const getPayout = (amount: number, riding: number, hand: LetItRideHand): number => {
+export const getPayout = (amount: number, riding: number, hand: LetItRideHand, version = 1): number => {
   const bet = amount / BETS;
-  const odds = getOdds(hand);
+  const odds = getOdds(hand, version);
   return bet * (BETS - riding) + (odds ? bet * riding * (odds + 1) : 0);
 };

@@ -1,7 +1,6 @@
 import CasinoSession from 'components/Casino/Session';
 
 import Hero from '../Hero';
-import Rules from '../Rules';
 import * as S from '../Styles';
 import Table from '../Table';
 
@@ -15,7 +14,6 @@ const Home = () => (
     <CasinoSession>
       <Table />
     </CasinoSession>
-    <Rules />
   </S.Container>
 );
 

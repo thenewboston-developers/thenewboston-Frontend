@@ -63,6 +63,18 @@ it('suggests the printed strategy', () => {
   expect(getBestPlay(['2C', '2D', '9H', 'KS'])).toBe('pull');
 });
 
+it('uses the standard v2 odds and strategy without changing old hands', () => {
+  expect(getPayout(3, 3, 'royal_flush', 2)).toBe(3003);
+  expect(getOdds('straight_flush', 2)).toBe(200);
+  expect(getOdds('full_house', 2)).toBe(11);
+  expect(getBestPlay(['7S', '8S', '9S'], 2)).toBe('ride');
+  expect(getBestPlay(['3S', '4S', '5S'], 2)).toBe('ride');
+  expect(getBestPlay(['2S', '3S', '4S'], 2)).toBe('pull');
+  expect(getBestPlay(['AS', '2S', '3S'], 2)).toBe('pull');
+  expect(getBestPlay(['TC', 'JD', 'QH'], 2)).toBe('pull');
+  expect(getBestPlay(['TC', 'JD', 'QH'], 1)).toBe('ride');
+});
+
 // Solved from scratch here, independently of the backend's proof: every one of the 22,100 three-card hands against
 // every pair of cards that can follow.
 it('suggests the best play for every possible deal, and that play loses exactly 7,979 / 249,900 of a bet', () => {

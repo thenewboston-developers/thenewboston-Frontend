@@ -4,11 +4,11 @@ import {BETS, DECK, getOdds, getPayout, rankHand} from 'utils/letItRide';
 const hex = (buffer: ArrayBuffer) =>
   Array.from(new Uint8Array(buffer), (byte) => byte.toString(16).padStart(2, '0')).join('');
 
-/** Independently re-deal an immutable Let It Ride v1 hand from the revealed seed and replay the recorded decisions. */
+/** Re-deal the receipt's immutable rules version and replay the recorded decisions. */
 export const verifyLetItRideReceipt = async (bet: CasinoBet, observedHash?: string): Promise<string> => {
   if (
     bet.game !== 'let_it_ride' ||
-    bet.rules_version !== 1 ||
+    ![1, 2].includes(bet.rules_version) ||
     bet.fairness.algorithm !== 'hmac-sha256-v1' ||
     bet.status !== 'settled'
   ) {
@@ -81,7 +81,7 @@ export const verifyLetItRideReceipt = async (bet: CasinoBet, observedHash?: stri
     JSON.stringify(result.cards) !== JSON.stringify(dealt.slice(0, 3)) ||
     JSON.stringify(result.community) !== JSON.stringify(dealt.slice(3)) ||
     result.hand !== hand ||
-    result.odds !== getOdds(hand) ||
+    result.odds !== getOdds(hand, bet.rules_version) ||
     result.riding !== riding ||
     result.phase !== 'settled' ||
     result.revision !== decisions.length ||
@@ -90,7 +90,7 @@ export const verifyLetItRideReceipt = async (bet: CasinoBet, observedHash?: stri
   ) {
     throw new Error('The Let It Ride hand does not match the committed cards and recorded decisions.');
   }
-  const payout = getPayout(bet.amount, riding, hand);
+  const payout = getPayout(bet.amount, riding, hand, bet.rules_version);
   if (bet.payout !== payout || bet.profit !== payout - bet.total_stake) {
     throw new Error('The Let It Ride payout does not match the verified hand.');
   }

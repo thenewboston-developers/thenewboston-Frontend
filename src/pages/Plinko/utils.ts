@@ -1,8 +1,9 @@
 import {CasinoBet} from 'types/casino';
+import {getPlinkoRules, PLINKO_RULES} from 'utils/plinkoRules';
 
 export const ROWS = 12;
-export const MULTIPLIERS = [50, 18, 8, 3, 1, 0, 0, 0, 1, 3, 8, 18, 50];
-export const POCKET_WEIGHTS = [1, 12, 66, 220, 495, 792, 924, 792, 495, 220, 66, 12, 1];
+export const MULTIPLIERS = PLINKO_RULES[1].multipliers;
+export const POCKET_WEIGHTS = PLINKO_RULES[1].weights;
 export const DROP_DURATION = 2400;
 export const MAX_BALLS = 8;
 
@@ -18,27 +19,34 @@ export const TOP = 80;
 export const ROW_HEIGHT = 29;
 export const POCKET_Y = TOP + ROWS * ROW_HEIGHT + 6;
 
+export const boardGeometry = (rows: number) => {
+  const spacing = rows === 16 ? 36 : SPACING;
+  const rowHeight = rows === 16 ? 22 : ROW_HEIGHT;
+  return {pocketY: TOP + rows * rowHeight + 6, rowHeight, spacing};
+};
+
 export const isPlinkoResult = (bet: CasinoBet | null): bet is CasinoBet & {result: {path: number[]; slot: number}} =>
   !!bet &&
   bet.game === 'plinko' &&
-  bet.rules_version === 1 &&
+  !!getPlinkoRules(bet.rules_version) &&
   bet.status === 'settled' &&
-  bet.result.path?.length === ROWS &&
+  bet.result.path?.length === getPlinkoRules(bet.rules_version).rows &&
   bet.result.path.every((direction) => direction === 0 || direction === 1) &&
   bet.result.slot === bet.result.path.reduce<number>((sum, direction) => sum + direction, 0) &&
-  bet.result.multiplier === MULTIPLIERS[bet.result.slot];
+  bet.result.multiplier === getPlinkoRules(bet.rules_version).multipliers[bet.result.slot];
 
 export const pathPoints = (path: number[]): Point[] => {
+  const {pocketY, rowHeight, spacing} = boardGeometry(path.length);
   const points: Point[] = [
     {x: CENTER, y: TOP - 34},
     {x: CENTER, y: TOP - 10},
   ];
   let x = CENTER;
   path.forEach((direction, index) => {
-    x += (direction === 1 ? 1 : -1) * (SPACING / 2);
-    points.push({x, y: TOP + (index + 1) * ROW_HEIGHT - 10});
+    x += (direction === 1 ? 1 : -1) * (spacing / 2);
+    points.push({x, y: TOP + (index + 1) * rowHeight - 10});
   });
-  points.push({x, y: POCKET_Y - 9});
+  points.push({x, y: pocketY - 9});
   return points;
 };
 

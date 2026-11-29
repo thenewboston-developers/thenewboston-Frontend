@@ -160,6 +160,21 @@ beforeAll(() => {
   Object.defineProperty(globalThis, 'TextEncoder', {configurable: true, value: TextEncoder});
 });
 
+it('replays the v2 royal flush at 800 times every wager', async () => {
+  const royal = makeBet({
+    name: 'standard royal',
+    seed: 'vector-5437',
+    action: 'draw:11110',
+    dealt: ['AH', 'KH', 'QH', '10H', '6H'],
+    hand: ['AH', 'KH', 'QH', '10H', 'JH'],
+    category: 'royal_flush',
+    multiplier: 800,
+  });
+  royal.rules_version = 2;
+  await expect(verifyVideoPokerReceipt(royal, hash)).resolves.toContain('pre-bet commitment');
+  await expect(verifyVideoPokerReceipt({...royal, payout: royal.amount * 250}, hash)).rejects.toThrow('payout');
+});
+
 it.each(vectors)('replays $name from an independent deterministic vector', async (vector) => {
   await expect(verifyVideoPokerReceipt(makeBet(vector), hash)).resolves.toContain('pre-bet commitment');
 });
@@ -174,7 +189,7 @@ it('rejects an altered revealed seed and unsupported rules', async () => {
   await expect(
     verifyVideoPokerReceipt({...bet, fairness: {...bet.fairness, server_seed: '11'.repeat(32)}}, hash),
   ).rejects.toThrow('committed hash');
-  await expect(verifyVideoPokerReceipt({...bet, rules_version: 2}, hash)).rejects.toThrow('unsupported rules');
+  await expect(verifyVideoPokerReceipt({...bet, rules_version: 3}, hash)).rejects.toThrow('unsupported rules');
   await expect(verifyVideoPokerReceipt({...bet, status: 'open'}, hash)).rejects.toThrow('not settled');
   await expect(verifyVideoPokerReceipt({...bet, game: 'blackjack'}, hash)).rejects.toThrow('unsupported rules');
 });

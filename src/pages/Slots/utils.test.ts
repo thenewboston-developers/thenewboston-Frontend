@@ -60,7 +60,15 @@ it('offers bet steps and chips inside the current limits', () => {
 });
 
 it('names win tiers and does not treat a returned stake as a win', () => {
-  expect([0, 1, 2, 5, 10, 50, 100].map(winTier)).toEqual(['loss', 'push', 'win', 'nice', 'big', 'huge', 'jackpot']);
+  expect([0, 1, 2, 5, 10, 50, 100].map((multiplier) => winTier(multiplier))).toEqual([
+    'loss',
+    'push',
+    'win',
+    'nice',
+    'big',
+    'huge',
+    'jackpot',
+  ]);
 });
 
 it('formats odds as one in N', () => {
@@ -79,7 +87,7 @@ it('describes slots lines and roulette results, and only reads settled slots lin
     'Roulette 17 black',
   );
   expect(receiptLine(bet({status: 'open'}))).toBeNull();
-  expect(receiptLine(bet({result: {multiplier: 0, symbols: ['cherry', 'star', 'bar']}}))).toBeNull();
+  expect(receiptLine(bet({result: {multiplier: 0, symbols: ['cherry', 'unknown', 'bar']}}))).toBeNull();
   expect(addToSession({returned: 0, spins: 0, wagered: 0}, bet({payout: 2, total_stake: 1}))).toEqual({
     returned: 2,
     spins: 1,

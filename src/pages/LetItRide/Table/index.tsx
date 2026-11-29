@@ -13,6 +13,7 @@ import Chip from '../Chip';
 import Hands from '../Hands';
 import {prefersReducedMotion, useCountUp} from '../hooks';
 import Paytable from '../Paytable';
+import Rules from '../Rules';
 import useLetItRide from '../useLetItRide';
 import {
   describeMadeHand,
@@ -66,6 +67,8 @@ const Table = () => {
   const isOpen = hand?.status === 'open';
   // A finished hand is only "over" on screen once its last card has turned
   const isOver = hand?.status === 'settled' && !isTurning;
+  const tableRulesVersion = hand && !isOver ? hand.rules_version : (game?.rules_version ?? 1);
+  const showingOldResult = !!hand && isOver && hand.rules_version !== tableRulesVersion;
   const isLocked = seat.isBusy || isTurning || !!pendingAction || !!pendingBet || seat.storageError;
   const bet = hand ? getBet(hand) : seat.unit;
   const decision = hand?.result.decisions.length ?? 0;
@@ -193,7 +196,7 @@ const Table = () => {
     blocker = 'Your TNB wallet does not have enough coins for three bets this size.';
 
   const renderDecision = () => {
-    const advice = hintsOn && hand ? getBestPlay(visibleCards) : null;
+    const advice = hintsOn && hand ? getBestPlay(visibleCards, hand.rules_version) : null;
     return (
       <>
         <S.Prompt>
@@ -510,13 +513,21 @@ const Table = () => {
             </S.Rail>
           </S.FeltColumn>
           <Paytable
-            bet={bet}
+            bet={showingOldResult ? seat.unit : bet}
             held={hand && !isOver ? madeHand : null}
-            riding={hand ? hand.result.riding : BETS}
-            won={hand && isOver ? hand.result.hand : null}
+            riding={hand && !showingOldResult ? hand.result.riding : BETS}
+            rulesVersion={tableRulesVersion}
+            won={hand && isOver && !showingOldResult ? hand.result.hand : null}
           />
         </S.Play>
       </S.Console>
+      {hand && game && hand.rules_version !== game.rules_version && (
+        <S.Note>
+          {showingOldResult
+            ? 'This hand settled on its original paytable. The table now shows the payouts for your next hand.'
+            : `The paytable above belongs to this hand. New hands pay ${(game.max_multiplier - 1).toLocaleString()} to 1 for a royal flush.`}
+        </S.Note>
+      )}
       <S.Panels>
         <Hands
           bets={seat.history.filter((item) => isOver || item.id !== hand?.id)}
@@ -530,6 +541,7 @@ const Table = () => {
           <FundControls onSuccess={seat.handleFundSuccess} userId={seat.self.id} />
         </S.Admin>
       )}
+      <Rules game={game} rulesVersion={tableRulesVersion} />
     </>
   );
 };

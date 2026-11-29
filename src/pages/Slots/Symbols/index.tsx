@@ -260,6 +260,43 @@ export const SymbolDefs = () => (
         />
       </g>
     </symbol>
+    <symbol id="tnbs-star" viewBox="0 0 100 100">
+      <g filter="url(#tnbs-shadow)">
+        <path
+          d="M50 10 L62 36 L91 40 L70 60 L75 90 L50 76 L25 90 L30 60 L9 40 L38 36 Z"
+          fill="url(#tnbs-gold-fill)"
+          stroke={OUTLINE}
+          strokeLinejoin="round"
+          strokeWidth="5"
+        />
+        <path d="M50 22 L57 40 L76 43 L62 56" fill="none" opacity="0.6" stroke="#fff4ba" strokeWidth="3" />
+      </g>
+    </symbol>
+    <symbol id="tnbs-crown" viewBox="0 0 100 100">
+      <g filter="url(#tnbs-shadow)">
+        <path
+          d="M15 29 L35 45 L50 15 L65 45 L85 29 L77 78 H23 Z"
+          fill="url(#tnbs-gold-fill)"
+          stroke={OUTLINE}
+          strokeLinejoin="round"
+          strokeWidth="5"
+        />
+        <path d="M25 68 H75" stroke="#fff4ba" strokeWidth="5" />
+        <path d="M50 43 L57 53 L50 63 L43 53 Z" fill="#b91c1c" stroke="#fff4ba" strokeWidth="2" />
+      </g>
+    </symbol>
+    <symbol id="tnbs-gold_seven" viewBox="0 0 100 100">
+      <g filter="url(#tnbs-shadow)">
+        <path d={SEVEN} fill="url(#tnbs-gold-fill)" stroke={OUTLINE} strokeLinejoin="round" strokeWidth="6" />
+        <path d="M22 18 H79" stroke="#fff4ba" strokeLinecap="round" strokeWidth="4" />
+        <path
+          d="M77 58 L80 67 L89 70 L80 73 L77 82 L74 73 L65 70 L74 67 Z"
+          fill="#fff4ba"
+          stroke="#b7791f"
+          strokeWidth="2"
+        />
+      </g>
+    </symbol>
   </svg>
 );
 

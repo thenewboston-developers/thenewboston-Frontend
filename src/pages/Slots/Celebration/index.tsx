@@ -72,7 +72,7 @@ interface WinBannerProps {
 export const WinBanner = ({animate, bet, onDone}: WinBannerProps) => {
   const done = useRef(onDone);
   const line = receiptLine(bet);
-  const tier = winTier(bet.result.multiplier);
+  const tier = winTier(bet.result.multiplier, bet.rules_version);
   const amount = useCountUp(bet.payout, COUNT_FOR[tier], animate, 0);
   done.current = onDone;
 

@@ -25,7 +25,7 @@ import {
   readPendingCasinoBet,
   savePendingCasinoBet,
 } from 'utils/casino';
-import {BETS, PAYTABLE} from 'utils/letItRide';
+import {BETS, getLetItRidePaytable} from 'utils/letItRide';
 
 import {
   clearPendingLetItRideAction,
@@ -84,10 +84,10 @@ const useLetItRide = () => {
   // The page pays what it prints: a table with other rules or odds waits for a newer page
   const isSupported =
     !game ||
-    (game.rules_version === 1 &&
+    ([1, 2].includes(game.rules_version) &&
       (game.bets ?? BETS) === BETS &&
       JSON.stringify(game.paytable?.map((line) => [line.hand, line.odds])) ===
-        JSON.stringify(PAYTABLE.map((line) => [line.hand, line.odds])));
+        JSON.stringify(getLetItRidePaytable(game.rules_version).map((line) => [line.hand, line.odds])));
   const available = !!summary?.fund.enabled && !!game?.enabled && isSupported && maxUnit >= minUnit && !loadError;
   const validUnit = Number.isSafeInteger(unit) && unit >= minUnit && unit <= maxUnit;
   const canDeal =
