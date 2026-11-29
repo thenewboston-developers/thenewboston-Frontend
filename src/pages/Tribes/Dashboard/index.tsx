@@ -8,6 +8,7 @@ import ItemIcon from '../art/ItemIcon';
 import {count, distance, label, plural, sum, tribeName} from '../common';
 import {Projects} from '../Community';
 import Emblem from '../components/Emblem';
+import Messages from '../Messages';
 import {WorkerQueue} from '../Workers';
 import WorldMap from '../WorldMap';
 
@@ -135,6 +136,7 @@ const Dashboard = (props: TribesPanelProps) => {
           </S.Moves>
         </S.Card>
       )}
+      {tribe && <Messages {...props} />}
       <S.Grid>
         <S.Stack>
           {!!state.plots.length && (

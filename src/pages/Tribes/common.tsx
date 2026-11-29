@@ -66,14 +66,14 @@ export const itemKind = (catalog: TribesState['catalog'], item: string): ItemKin
 
 export const ITEM_NOTES: Record<string, string> = {
   animal_hide: 'Gathered in the wilderness. Tanned into leather.',
-  axe: 'Any axe in your pack or the warehouse adds +5 timber an hour.',
+  axe: 'Adds +5 timber an hour to gathering. One in the warehouse works for the whole tribe.',
   barricade: 'Sharpened stakes. Each one absorbs 30 incoming damage.',
   bread: 'Rations for your soldiers.',
   catapult: 'Siege engine. 80 damage, reaches 2 plots.',
   coal: 'Dug from coal deposits. Fuels the furnace.',
   farm: 'Built on plains. +10 wheat an hour on that plot.',
   flour: 'Milled wheat. Baked into bread.',
-  furnace: 'Smelts ore and coal into iron ingots.',
+  furnace: 'Smelts ore and coal into iron ingots. One serves the whole tribe.',
   infantry: 'Foot soldiers. 10 damage each, reach 1 plot.',
   iron_ingot: 'Smelted in a furnace. The backbone of tools and weapons.',
   iron_ore: 'Mined from iron deposits. Smelted into ingots.',
@@ -81,7 +81,7 @@ export const ITEM_NOTES: Record<string, string> = {
   lumber: 'Sawn timber. Needed for almost everything.',
   lumber_camp: 'Built on forest. +10 timber an hour on that plot.',
   mine: 'Built on iron or coal deposits. +10 an hour on that plot.',
-  pickaxe: 'Any pickaxe in your pack or the warehouse adds +5 ore, coal and stone an hour.',
+  pickaxe: 'Adds +5 ore, coal and stone an hour to gathering. One in the warehouse works for the whole tribe.',
   quarry_building: 'Built on a quarry. +10 stone an hour on that plot.',
   stone: 'Cut from quarries. Shaped into blocks and foundations.',
   stone_block: 'Dressed stone for walls.',
@@ -89,7 +89,7 @@ export const ITEM_NOTES: Record<string, string> = {
   timber: 'Felled in forests. Sawn into lumber.',
   trebuchet: 'The heaviest weapon. 200 damage, reaches 3 plots.',
   wheat: 'Grown on plains. Milled into flour.',
-  workshop: 'Unlocks tools, soldiers and siege engines.',
+  workshop: 'Unlocks tools, soldiers and siege engines. One serves the whole tribe.',
 };
 
 const NUMBER_FIELDS = new Set([

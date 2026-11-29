@@ -1,6 +1,6 @@
 import styled from 'styled-components';
 
-import {ProfileLink as UProfileLink} from '../Styles';
+import {Card as UCard, ProfileLink as UProfileLink} from '../Styles';
 import {easing, fadeUp, palette, shadows} from '../theme';
 
 export * from '../Styles';
@@ -59,11 +59,34 @@ export const Bubble = styled.article<{$own: boolean}>`
 export const Chat = styled.div`
   display: grid;
   grid-template-columns: 250px minmax(0, 1fr);
-  min-height: 560px;
+  min-height: 420px;
 
   @media (max-width: 800px) {
     grid-template-columns: minmax(0, 1fr);
     min-height: 0;
+  }
+`;
+
+// The pinned section navigation covers the top of the page, so a jump to the messages stops just below it
+export const ChatCard = styled(UCard)`
+  scroll-margin-top: 78px;
+`;
+
+export const ChatHead = styled.div`
+  align-items: flex-end;
+  border-bottom: 1px solid ${palette.line};
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  justify-content: space-between;
+  padding: 18px 20px 14px;
+
+  h2 {
+    margin: 0;
+  }
+
+  > p {
+    max-width: 360px;
   }
 `;
 
@@ -211,8 +234,8 @@ export const Thread = styled.div`
   flex: 1;
   flex-direction: column;
   gap: 10px;
-  max-height: 480px;
-  min-height: 280px;
+  max-height: 380px;
+  min-height: 220px;
   overflow-y: auto;
   padding: 16px;
 `;
@@ -224,9 +247,10 @@ export const ThreadHead = styled.div`
   flex-wrap: wrap;
   gap: 10px 12px;
   justify-content: space-between;
-  padding: 14px 16px;
+  padding: 12px 16px;
 
-  h2 {
+  h3 {
+    font-size: 15px;
     margin: 0;
   }
 `;
