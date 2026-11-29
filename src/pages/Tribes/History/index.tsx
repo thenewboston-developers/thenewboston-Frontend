@@ -232,7 +232,7 @@ const History = ({state, tribe}: TribesPanelProps) => {
             <ScrollText size={14} /> Your tournament
           </S.Eyebrow>
           <h2>Your economic contribution</h2>
-          <S.Muted>Total goods produced by your worker this tournament.</S.Muted>
+          <S.Muted>Everything you have produced this tournament.</S.Muted>
           {!Object.keys(state.viewer.production).length && (
             <EmptyState scene="camp" title="Nothing produced yet">
               Your completed production will be recorded here.

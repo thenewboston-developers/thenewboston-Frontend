@@ -1,11 +1,12 @@
 import {KeyboardEvent, PointerEvent, useLayoutEffect, useRef, useState} from 'react';
-import {ChevronDown, ChevronUp, GripVertical, Pickaxe} from 'lucide-react';
+import {ChevronDown, ChevronUp, GripVertical} from 'lucide-react';
 
 import {TribesPanelProps} from 'types/tribes';
 
 import ItemIcon from '../../art/ItemIcon';
 import {duration, plural, time} from '../../common';
 import EmptyState from '../../components/EmptyState';
+import PlayerAvatar from '../../components/PlayerAvatar';
 import Progress from '../../components/Progress';
 import {easing} from '../../theme';
 
@@ -181,17 +182,19 @@ export const WorkerQueue = ({act, busy, canPlay, now, state}: TribesPanelProps) 
   return (
     <S.Card>
       <S.PanelTitle>
-        <div>
-          <S.Eyebrow>
-            <Pickaxe size={14} /> One worker
-          </S.Eyebrow>
-          <h2>Your worker</h2>
-        </div>
-        <S.Badge $tone={jobs.length ? 'gold' : 'green'}>
-          {jobs.length ? plural(jobs.length, 'assignment') : 'Available'}
-        </S.Badge>
+        <S.Me>
+          <PlayerAvatar avatar={state.viewer?.avatar} name={state.viewer?.username ?? '?'} size={44} />
+          <div>
+            <S.Eyebrow>{state.viewer?.username ?? 'You'}</S.Eyebrow>
+            <h2>Your work</h2>
+          </div>
+        </S.Me>
+        <S.Badge $tone={jobs.length ? 'gold' : 'green'}>{jobs.length ? plural(jobs.length, 'job') : 'Free'}</S.Badge>
       </S.PanelTitle>
-      <S.Muted>One worker. Up to 24 hours of queued work. Production continues while you are away.</S.Muted>
+      <S.Muted>
+        You do one thing at a time and can line up {Math.round(state.catalog.queue_seconds / 3600)} hours of work. It
+        carries on while you are away.
+      </S.Muted>
       <S.Meter>
         <div>
           <span>Time booked</span>
@@ -199,10 +202,10 @@ export const WorkerQueue = ({act, busy, canPlay, now, state}: TribesPanelProps) 
             {duration(booked, true)} of {Math.round(state.catalog.queue_seconds / 3600)}h
           </strong>
         </div>
-        <Progress color="#e6aa3c" label="Worker time booked" max={state.catalog.queue_seconds} value={booked} />
+        <Progress color="#e6aa3c" label="Time booked" max={state.catalog.queue_seconds} value={booked} />
       </S.Meter>
       {!jobs.length && (
-        <EmptyState scene="camp" title="Your worker is ready">
+        <EmptyState scene="camp" title="Your queue is empty">
           Gather resources or queue a recipe to contribute.
         </EmptyState>
       )}
@@ -327,7 +330,7 @@ export const WorkerQueue = ({act, busy, canPlay, now, state}: TribesPanelProps) 
       </S.Waiting>
       {idle >= 60 && !!waiting.length && (
         <S.Idle>
-          <span>Your worker stands idle for {duration(idle)} before the queued work is done.</span>
+          <span>You will be idle for {duration(idle)} before the queued work is done.</span>
           <S.Button $secondary $size="small" disabled={locked} onClick={handleCloseGap}>
             Close the gap
           </S.Button>

@@ -5,12 +5,13 @@ import {MemoryRouter} from 'react-router-dom';
 import {getTribesActivity} from 'api/tribes';
 import {TribesState} from 'types/tribes';
 
-import Activity, {reword} from './Activity';
+import Activity, {reword} from './index';
 
 jest.mock('api/tribes', () => ({getTribesActivity: jest.fn()}));
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
 let container: HTMLDivElement;
 let root: Root;
+const now = new Date('2026-11-27T15:00:00Z').getTime();
 const stateFor = (userId = 7, tournamentId = 1, tribeId = 1) =>
   ({
     tournament: {id: tournamentId},
@@ -28,11 +29,13 @@ const render = async (state: TribesState) =>
   act(async () =>
     root.render(
       <MemoryRouter future={{v7_relativeSplatPath: true, v7_startTransition: true}}>
-        <Activity state={state} />
+        <Activity now={now} state={state} />
       </MemoryRouter>,
     ),
   );
-const load = async () => act(async () => (container.querySelector('button') as HTMLButtonElement).click());
+const loader = () =>
+  Array.from(container.querySelectorAll('button')).find((entry) => entry.textContent === 'Load earlier activity');
+const load = async () => act(async () => loader()!.click());
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -106,16 +109,16 @@ it('loads older permanent records with the oldest cursor and avoids duplicating 
   expect(systemEntry).toHaveTextContent('Tournament');
   await load();
   expect(getTribesActivity).toHaveBeenCalledWith(1, 201, expect.any(AbortSignal));
-  expect(container).toHaveTextContent('Earlier treasury transfer');
+  expect(container).toHaveTextContent('earlier treasury transfer');
   expect(container.querySelectorAll('article')).toHaveLength(201);
-  expect(container.querySelector('button')).toBeNull();
+  expect(loader()).toBeUndefined();
   const updated = {
     ...state,
     activity: state.activity.map((entry) => ({...entry, id: entry.id + 200, text: `Action ${entry.id + 200}`})),
   };
   await render(updated);
-  expect(container).toHaveTextContent('Action 201');
-  expect(container).toHaveTextContent('Earlier treasury transfer');
+  expect(container).toHaveTextContent('action 201');
+  expect(container).toHaveTextContent('earlier treasury transfer');
   expect(container.querySelectorAll('article')).toHaveLength(401);
 });
 
@@ -138,7 +141,84 @@ it.each(['account', 'tournament', 'tribe'])(
     await act(async () =>
       resolve({results: [{...old.activity[0], id: 199, text: 'Private old treasury transfer'}], next_before: null}),
     );
-    expect(container).not.toHaveTextContent('Private old treasury transfer');
-    expect(container).not.toHaveTextContent('Action 400');
+    expect(container).not.toHaveTextContent(/private old treasury transfer/i);
+    expect(container).not.toHaveTextContent(/action 400/i);
   },
 );
+
+it('shows what each teammate is doing now and narrows the record to a teammate or a sort of entry', async () => {
+  const row = (id: number, userId: number, username: string, text: string, createdAt: string) => ({
+    created_at: createdAt,
+    id,
+    text,
+    tribe_id: 1,
+    user_id: userId,
+    username,
+  });
+  const job = {completed: 0, destination: 'tribe', plot_id: 1, quantity: 80, source: 'tribe', tribe_id: 1} as const;
+  const state = {
+    activity: [
+      row(5, 8, 'alex', 'Completed 2 bread.', '2026-11-27T14:00:00Z'),
+      row(4, 7, 'maya', 'Stored 12 timber from their pack in the warehouse.', '2026-11-27T13:00:00Z'),
+      row(3, 7, 'maya', 'Queued 80 timber (gather) for the warehouse.', '2026-11-27T12:30:00Z'),
+      row(2, 8, 'alex', 'Purchased land (5, 1) for 60 TNB.', '2026-11-26T14:00:00Z'),
+    ],
+    jobs: [
+      {...job, end_at: '2026-11-27T16:30:00Z', id: 1, item: 'timber', kind: 'gather', start_at: '2026-11-27T12:30:00Z'},
+      {...job, end_at: '2026-11-27T17:00:00Z', id: 2, item: 'lumber', kind: 'craft', start_at: '2026-11-27T16:30:00Z'},
+    ].map((work) => ({...work, status: 'working', user_id: 7})),
+    tournament: {id: 1, status: 'active'},
+    tribes: [
+      {
+        id: 1,
+        members: [
+          {id: 7, username: 'maya'},
+          {id: 8, username: 'alex'},
+        ],
+        name: 'Iron Wolves',
+      },
+    ],
+    viewer: {id: 7, tribe_id: 1},
+  } as unknown as TribesState;
+  const shown = () => Array.from(container.querySelectorAll('article p')).map((line) => line.textContent);
+  const press = async (text: string) =>
+    act(async () =>
+      Array.from(container.querySelectorAll('button'))
+        .find((button) => button.textContent === text)!
+        .click(),
+    );
+  const pick = async (mate: Element) => act(async () => (mate as HTMLButtonElement).click());
+  await render(state);
+  const [maya, alex] = Array.from(container.querySelectorAll('[role="group"] button'));
+  expect(maya).toHaveTextContent('maya (you)Gathering timber · 1h 30m left · 1 queued');
+  expect(alex).toHaveTextContent('alexNothing queued');
+  expect(Array.from(container.querySelectorAll('h3')).map((heading) => heading.textContent)).toEqual([
+    'Today',
+    'Yesterday',
+  ]);
+  expect(shown()).toEqual([
+    'alex completed 2 bread.',
+    'maya stored 12 timber from their pack in the warehouse.',
+    'maya queued gathering 80 timber for the warehouse.',
+    'alex bought plot 6, 2 for 60 TNB from the treasury.',
+  ]);
+  // Only the sorts of entry that are in the record are offered
+  expect(
+    Array.from(container.querySelectorAll('[aria-label="Show one sort of activity"] button')).map(
+      (button) => button.textContent,
+    ),
+  ).toEqual(['All', 'Work', 'Goods & TNB', 'Land & army']);
+  await press('Work');
+  expect(shown()).toEqual(['alex completed 2 bread.', 'maya queued gathering 80 timber for the warehouse.']);
+  await pick(alex);
+  expect(alex).toHaveAttribute('aria-pressed', 'true');
+  expect(shown()).toEqual(['alex completed 2 bread.']);
+  await press('Goods & TNB');
+  expect(shown()).toEqual([]);
+  expect(container).toHaveTextContent('Nothing like that in the entries loaded so far.');
+  // Pressing the teammate again shows everyone
+  await pick(alex);
+  expect(shown()).toEqual(['maya stored 12 timber from their pack in the warehouse.']);
+  await press('All');
+  expect(shown()).toHaveLength(4);
+});

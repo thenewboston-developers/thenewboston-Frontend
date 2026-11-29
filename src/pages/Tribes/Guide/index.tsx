@@ -30,9 +30,9 @@ const CHAPTERS: {art: string; category: string; summary: string; text: string[];
     summary:
       'Queue up to 24 hours of work. Turn raw resources into the tools, buildings, and supplies your tribe needs.',
     text: [
-      'Each player has one worker and can queue up to 24 hours of gathering, crafting, or construction. Gather from owned land, refine materials, and make tools to gather faster. A tribe has two facilities, a furnace and a workshop: one of each serves every member wherever it stands, so a tribe builds each only once. A tool in the warehouse works for every member too. Completed work is retained when you cancel an assignment.',
+      'You do one thing at a time and can queue up to 24 hours of gathering, crafting, or construction, which carries on while you are away. Gather from owned land, refine materials, and make tools to gather faster. A tribe has two facilities, a furnace and a workshop: one of each serves every member wherever it stands, so a tribe builds each only once. A tool in the warehouse works for every member too. Completed work is kept when you cancel a job.',
     ],
-    title: 'Your worker keeps going.',
+    title: 'Your work carries on.',
   },
   {
     art: economyArt,
@@ -148,8 +148,8 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => (
           <S.Eyebrow>The codex</S.Eyebrow>
           <h2>Land and what it yields</h2>
           <S.Muted>
-            A worker gathers about {catalog.gather_rate} an hour, more with experience, the right tool and an upgrade on
-            the plot. Up to {catalog.gather_capacity} workers can share a plot.
+            You gather about {catalog.gather_rate} an hour, more with experience, the right tool and an upgrade on the
+            plot. Up to {catalog.gather_capacity} players can gather on a plot at once.
           </S.Muted>
           <S.Cards $min={210}>
             {Object.entries(catalog.land).map(([terrain, land]) => (
@@ -168,7 +168,7 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => (
         </S.Card>
         <S.Card>
           <S.Eyebrow>The codex</S.Eyebrow>
-          <h2>Everything your worker can make</h2>
+          <h2>Everything you can make</h2>
           <S.TableScroll>
             <S.Table>
               <thead>

@@ -1,6 +1,7 @@
 import {TribesJob, TribesState} from 'types/tribes';
 
 import {count, itemKind, label, plotName} from '../../common';
+import {a} from '../words';
 
 export interface Slot {
   end: number;
@@ -10,11 +11,11 @@ export interface Slot {
 const startOf = (job: TribesJob) => new Date(job.start_at).getTime();
 const endOf = (job: TribesJob) => new Date(job.end_at).getTime();
 
-// A player's unfinished work, split into what the worker is doing now and what has not started, in running order
+// A player's unfinished work, split into what they are doing now and what has not started, in running order
 export const ownQueue = (state: TribesState) => {
   const jobs = state.jobs
     .filter((job) => job.user_id === state.viewer?.id && ['working', 'queued'].includes(job.status))
-    .sort((a, b) => startOf(a) - startOf(b) || a.id - b.id);
+    .sort((first, second) => startOf(first) - startOf(second) || first.id - second.id);
   return {
     jobs,
     waiting: jobs.filter((job) => job.status === 'queued'),
@@ -42,7 +43,7 @@ export const timetable = (working: TribesJob[], waiting: TribesJob[], now: numbe
   return slots;
 };
 
-// Seconds the worker stands idle between now and the end of the queue as it is currently timed
+// Seconds the player stands idle between now and the end of the queue as it is currently timed
 export const idleSeconds = (working: TribesJob[], waiting: TribesJob[], now: number) => {
   let cursor = Math.max(now, ...working.map(endOf));
   let idle = 0;
@@ -54,6 +55,13 @@ export const idleSeconds = (working: TribesJob[], waiting: TribesJob[], now: num
 };
 
 export const jobTitle = (job: TribesJob) => `${label(job.kind)} · ${label(job.item)}`;
+
+// What a player is doing while a job is under way: "Gathering stone", "Making 2 bread", "Building a farm"
+export const jobDoing = (job: TribesJob) => {
+  const name = label(job.item).toLowerCase();
+  if (job.kind === 'gather') return `Gathering ${name}`;
+  return job.kind === 'build' ? `Building ${a(name)}` : `Making ${count(job.quantity)} ${name}`;
+};
 
 // Where a job's output ends up. Buildings, soldiers and defenses stand on a plot; only goods go to a pack or the
 // warehouse.

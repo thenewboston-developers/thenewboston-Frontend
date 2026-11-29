@@ -400,7 +400,7 @@ const Military = (props: TribesPanelProps) => {
           )}
           <S.Card>
             <h2>Military in production</h2>
-            {!jobs.length && <S.Muted>No military assignments queued.</S.Muted>}
+            {!jobs.length && <S.Muted>No soldiers, weapons or defenses are being made.</S.Muted>}
             {jobs.map((job) => (
               <S.Row key={job.id}>
                 <S.RowMain>

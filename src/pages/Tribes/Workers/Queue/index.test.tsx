@@ -45,7 +45,7 @@ const makeState = (jobs: TribesJob[]) =>
     viewer: {id: 7},
   }) as unknown as TribesState;
 
-// A worker building a workshop until 13:00, then: timber (1h), lumber (20m), a barricade (15m)
+// The viewer building a workshop until 13:00, then: timber (1h), lumber (20m), a barricade (15m)
 const queue = () => [
   job(1, {destination: null, end_at: at(60), item: 'workshop', kind: 'build', quantity: 1, status: 'working'}),
   job(2, {end_at: at(120), start_at: at(60)}),
@@ -239,7 +239,7 @@ it('points out idle time left by an earlier cancellation and closes it on reques
   const [, timber, lumber] = queue();
   await render(makeState([timber, lumber]));
   // Nothing is under way and the first job is not due for another 50 minutes
-  expect(container).toHaveTextContent('Your worker stands idle for 50m before the queued work is done.');
+  expect(container).toHaveTextContent('You will be idle for 50m before the queued work is done.');
   await act(async () =>
     Array.from(container.querySelectorAll('button'))
       .find((entry) => entry.textContent === 'Close the gap')!

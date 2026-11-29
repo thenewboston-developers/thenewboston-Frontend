@@ -8,6 +8,7 @@ import ItemIcon from '../art/ItemIcon';
 import {count, distance, label, plural, sum, tribeName} from '../common';
 import Emblem from '../components/Emblem';
 import EmptyState from '../components/EmptyState';
+import PlayerAvatar from '../components/PlayerAvatar';
 import Messages from '../Messages';
 import {WorkerQueue} from '../Workers';
 import WorldMap from '../WorldMap';
@@ -15,7 +16,7 @@ import WorldMap from '../WorldMap';
 import * as S from './Styles';
 
 const Dashboard = (props: TribesPanelProps) => {
-  const {canPlay, go, state, tribe} = props;
+  const {canPlay, go, now, state, tribe} = props;
   const handleOpenWorld = useCallback(() => go?.('world'), [go]);
   const damage = (item: string) => state.catalog.units[item]?.damage ?? 0;
   const threats = state.tribes
@@ -55,11 +56,11 @@ const Dashboard = (props: TribesPanelProps) => {
   const moves: {action: string; detail: string; icon: string; section: string; text: string}[] = [];
   if (!working)
     moves.push({
-      action: 'Assign work',
-      detail: 'Queue gathering or a recipe so production continues while you are away.',
-      icon: 'worker',
+      action: 'Queue work',
+      detail: 'Queue gathering or a recipe so your work carries on while you are away.',
+      icon: 'me',
       section: 'production',
-      text: 'Your worker is idle.',
+      text: 'You have nothing queued.',
     });
   if (untargeted)
     moves.push({
@@ -111,7 +112,11 @@ const Dashboard = (props: TribesPanelProps) => {
             {moves.slice(0, 4).map((move) => (
               <S.Move key={move.text}>
                 <span>
-                  <ItemIcon item={move.icon} size={32} />
+                  {move.icon === 'me' ? (
+                    <PlayerAvatar avatar={state.viewer?.avatar} name={state.viewer?.username ?? '?'} size={32} />
+                  ) : (
+                    <ItemIcon item={move.icon} size={32} />
+                  )}
                 </span>
                 <div>
                   <strong>{move.text}</strong>
@@ -151,7 +156,7 @@ const Dashboard = (props: TribesPanelProps) => {
             </S.Card>
           )}
           {tribe && <WorkerQueue {...props} />}
-          {tribe && <Activity state={state} />}
+          {tribe && <Activity now={now} state={state} />}
         </S.Stack>
         <S.Stack>
           {tribe && (

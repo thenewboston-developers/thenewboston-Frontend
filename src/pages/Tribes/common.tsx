@@ -72,7 +72,7 @@ export const itemKind = (catalog: TribesState['catalog'], item: string): ItemKin
 export const isFacility = (catalog: TribesState['catalog'], item: string) =>
   !!catalog.buildings[item] && !catalog.buildings[item].resource;
 
-// What an item is called by its sort, for the places that list everything a worker can make
+// What an item is called by its sort, for the places that list everything a player can make
 export const kindName = (catalog: TribesState['catalog'], item: string) => {
   const kind = itemKind(catalog, item);
   if (kind !== 'building') return label(kind);

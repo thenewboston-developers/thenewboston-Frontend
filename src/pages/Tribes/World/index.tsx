@@ -1,23 +1,27 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
-import {Eye, Globe, Lock} from 'lucide-react';
+import {Check, Clock, Eye, Globe, Lock, Pickaxe, Plus} from 'lucide-react';
 
 import {TribesPanelProps} from 'types/tribes';
 import {captureGameplayEvent} from 'utils/gameplayAnalytics';
 
 import ItemIcon from '../art/ItemIcon';
-import {count, distance, isFacility, label, memberName, plotName, plural, tribeName} from '../common';
+import {count, distance, isFacility, label, memberName, ownedPlots, plotName, plural, time, tribeName} from '../common';
 import Emblem from '../components/Emblem';
 import EmptyState from '../components/EmptyState';
-import {upgradeFor, upgradeStatus} from '../Workers/rules';
+import {clearRequestedPlot, requestedPlot, requestPlot} from '../plotRequest';
+import {gatherRate, upgradeFor, upgradeStatus} from '../Workers/rules';
+import {a} from '../Workers/words';
 import WorldMap from '../WorldMap';
 
 import PlotUpgrade from './PlotUpgrade';
 import * as S from './Styles';
 
 const World = (props: TribesPanelProps) => {
-  const [selected, setSelected] = useState<number | null>(null);
-  const {act, busy, canPlay, state, tribe} = props;
+  // Production can send the player here to upgrade a plot: the map opens on it with the order ready
+  const [selected, setSelected] = useState<number | null>(() => requestedPlot('upgrade'));
+  const {act, busy, canPlay, go, state, tribe} = props;
   const lastBlocker = useRef('');
+  const upgrading = useRef(requestedPlot('upgrade'));
   const plot =
     state.plots.find((entry) => entry.id === selected) ??
     state.plots.find((entry) => entry.tribe_id === tribe?.id && entry.price === 0) ??
@@ -40,10 +44,15 @@ const World = (props: TribesPanelProps) => {
   const resource = plot ? state.catalog.land[plot.terrain]?.resource : undefined;
   // A plot carries two sorts of building: the one upgrade its land can take, and any facility of the tribe
   const upgrade = plot ? upgradeFor(state.catalog, plot.terrain) : undefined;
-  const upgraded = !!plot && !!upgrade && plot.buildings.includes(upgrade);
+  const built = !!plot && !!upgrade && plot.buildings.includes(upgrade);
   const facilities = plot ? plot.buildings.filter((building) => isFacility(state.catalog, building)) : [];
   // Only the viewer's own tribe is known to be building something
-  const ownUpgrade = plot && owner && owner.id === tribe?.id ? upgradeStatus(state, tribe, plot) : null;
+  const ours = !!plot && !!owner && owner.id === tribe?.id;
+  const ownUpgrade = plot && ours ? upgradeStatus(state, tribe, plot) : null;
+  // The tribe's own land, each plot with the upgrade it has, is getting or could take
+  const land = ownedPlots(state, tribe).map((entry) => ({plot: entry, upgrade: upgradeStatus(state, tribe, entry)}));
+  const upgradable = land.filter((entry) => entry.upgrade).length;
+  const upgraded = land.filter((entry) => entry.upgrade?.state === 'built').length;
   const plotId = plot?.id;
   const ranges = useMemo(
     () => (plotId !== undefined && reach ? [{plotId, radius: reach}] : undefined),
@@ -65,6 +74,18 @@ const World = (props: TribesPanelProps) => {
   }
 
   useEffect(() => {
+    // Only the first card opens with the order ready; choosing the plot again later starts closed
+    upgrading.current = null;
+    if (requestedPlot('upgrade') === null) return undefined;
+    // The section first settles at its own top; on a narrow screen the plot's card is then brought into view
+    const timer = window.setTimeout(() => {
+      clearRequestedPlot();
+      document.getElementById('plot')?.scrollIntoView?.({behavior: 'smooth', block: 'nearest'});
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
     // The selected plot and fixed reason define an exposure; fresh polling snapshots do not repeat it.
     const key = `${plotId ?? ''}:${purchaseBlocker ?? ''}:${phase}:${viewerRole}`;
     if (key === lastBlocker.current) return;
@@ -78,6 +99,21 @@ const World = (props: TribesPanelProps) => {
         section: 'world',
       });
   }, [phase, plotId, purchaseBlocker, viewerRole]);
+
+  const handleGather = (id: number) => {
+    requestPlot(id, 'gather');
+    go?.('production');
+  };
+
+  const renderBuilder = () => {
+    const job = ownUpgrade?.job;
+    if (!job) return null;
+    const mine = job.user_id === state.viewer?.id;
+    let doing = mine ? 'You have it queued' : `${memberName(state, job.user_id)} has it queued`;
+    if (job.status === 'working')
+      doing = mine ? 'You are building it' : `${memberName(state, job.user_id)} is building it`;
+    return `${doing} · ready around ${time(job.end_at)}`;
+  };
 
   return (
     <S.Grid $wide>
@@ -118,14 +154,60 @@ const World = (props: TribesPanelProps) => {
                 tribe={tribe}
               />
             </S.MapFrame>
+            {!!land.length && (
+              <S.Land>
+                <S.LandHead>
+                  <span id="world-land">Your tribe’s land</span>
+                  {!!upgradable && (
+                    <small>
+                      {upgraded} of {upgradable} upgraded
+                    </small>
+                  )}
+                </S.LandHead>
+                <S.LandPlots aria-labelledby="world-land" role="group">
+                  {land.map(({plot: entry, upgrade: status}) => (
+                    <S.LandPlot
+                      aria-pressed={entry.id === plot?.id}
+                      data-land={entry.id}
+                      key={entry.id}
+                      onClick={() => setSelected(entry.id)}
+                      type="button"
+                    >
+                      <ItemIcon item={entry.terrain} size={26} />
+                      <span>
+                        {plotName(entry)}
+                        <small>
+                          {status?.state === 'built' && (
+                            <>
+                              <Check size={10} strokeWidth={3.2} /> {label(status.item)}
+                            </>
+                          )}
+                          {status?.state === 'rising' && (
+                            <>
+                              <Clock size={10} strokeWidth={2.8} /> {label(status.item)} on its way
+                            </>
+                          )}
+                          {status?.state === 'none' && (
+                            <>
+                              <Plus size={10} strokeWidth={3.2} /> Can take {a(label(status.item).toLowerCase())}
+                            </>
+                          )}
+                          {!status && 'No upgrade for this land'}
+                        </small>
+                      </span>
+                    </S.LandPlot>
+                  ))}
+                </S.LandPlots>
+              </S.Land>
+            )}
             <S.Legend>
-              {Object.entries(state.catalog.land).map(([terrain, land]) => (
+              {Object.entries(state.catalog.land).map(([terrain, entry]) => (
                 <S.LegendItem key={terrain}>
                   <ItemIcon item={terrain} size={26} />
                   <span>
                     {label(terrain)}
                     <small>
-                      {label(land.resource)} · {land.price} TNB
+                      {label(entry.resource)} · {entry.price} TNB
                     </small>
                   </span>
                 </S.LegendItem>
@@ -136,7 +218,7 @@ const World = (props: TribesPanelProps) => {
       </S.Card>
       <S.Stack>
         {plot && (
-          <S.Card key={plot.id}>
+          <S.Card id="plot" key={plot.id}>
             <S.PlotHead>
               <S.PlotArt $color={owner?.color}>
                 <ItemIcon item={plot.terrain} size={52} />
@@ -171,9 +253,24 @@ const World = (props: TribesPanelProps) => {
                 <strong>{label(resource ?? '')}</strong>
               </S.RowMain>
             </S.Row>
+            {ours && resource && (
+              <S.Row>
+                <span>You gather</span>
+                <S.RowValue>
+                  <strong>
+                    {count(gatherRate(state, tribe, plot))} {label(resource).toLowerCase()} an hour
+                  </strong>
+                  {ownUpgrade?.state === 'none' && (
+                    <small>
+                      {count(gatherRate(state, tribe, plot) + 10)} with {a(label(ownUpgrade.item).toLowerCase())}
+                    </small>
+                  )}
+                </S.RowValue>
+              </S.Row>
+            )}
             <S.Row>
               <span>Land upgrade</span>
-              {upgrade && upgraded && (
+              {upgrade && built && (
                 <S.Structures>
                   <span>
                     <ItemIcon item={upgrade} size={20} />
@@ -181,8 +278,11 @@ const World = (props: TribesPanelProps) => {
                   </span>
                 </S.Structures>
               )}
-              {upgrade && !upgraded && (
-                <strong>{ownUpgrade?.state === 'rising' ? `${label(upgrade)} on its way` : 'None yet'}</strong>
+              {upgrade && !built && (
+                <S.RowValue>
+                  <strong>{ownUpgrade?.state === 'rising' ? `${label(upgrade)} on its way` : 'None yet'}</strong>
+                  {ownUpgrade?.state === 'rising' && <small>{renderBuilder()}</small>}
+                </S.RowValue>
               )}
               {!upgrade && <strong>None for this land</strong>}
             </S.Row>
@@ -236,11 +336,17 @@ const World = (props: TribesPanelProps) => {
                 )}
               </>
             )}
+            {ours && resource && canPlay && (
+              <S.Button $block $secondary onClick={() => handleGather(plot.id)} style={{marginTop: 14}} type="button">
+                <Pickaxe aria-hidden size={16} /> Gather {label(resource).toLowerCase()} here
+              </S.Button>
+            )}
             {ownUpgrade && (
               <PlotUpgrade
                 {...props}
                 key={`${state.tournament.id}:${state.viewer?.id}:${tribe?.id}:${plot.id}`}
                 plot={plot}
+                startOpen={upgrading.current === plot.id}
                 upgrade={ownUpgrade}
               />
             )}

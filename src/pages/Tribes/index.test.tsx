@@ -236,7 +236,7 @@ it('uses real wallet and treasury balances and submits a deposit without a tourn
   expect(container).toHaveTextContent('All members can spend or withdraw shared TNB');
 });
 
-it('queues a worker assignment against a selected owned plot with an explicit destination', async () => {
+it('queues gathering against a selected owned plot with an explicit destination', async () => {
   await render();
   await click('Production');
   const form = button('Queue gathering').closest('form')!;
@@ -489,7 +489,7 @@ it('draws a scene where a panel has nothing to show yet', async () => {
   await render();
   expect(container).toHaveTextContent('All quiet on the border');
   expect(container).toHaveTextContent('No weapons to aim yet');
-  expect(container).toHaveTextContent('Your worker is ready');
+  expect(container).toHaveTextContent('Your queue is empty');
   expect(container).toHaveTextContent('The campfire is lit');
   expect(container).toHaveTextContent('Your tribe’s story starts here');
   expect(scenes()).toEqual(['camp', 'camp', 'scroll', 'watch', 'range']);
@@ -540,7 +540,7 @@ it('leaves every amount for the player to enter', async () => {
   expect(field(workshop, 'quantity').value).toBe('');
   expect(workshop).toHaveTextContent('Enter a quantity to see how long it takes.');
   await type(field(workshop, 'quantity'), '10');
-  expect(workshop).toHaveTextContent('Takes 20m of worker time.');
+  expect(workshop).toHaveTextContent('Takes you 20m. Done around');
   await type(field(workshop, 'quantity'), '');
   expect(field(workshop, 'quantity').value).toBe('');
   await click('Marketplace');
@@ -659,8 +659,8 @@ it('has no tribe page and no shared projects, and sends an old tribe address to 
   expect(pathname).toBe('/tribes/tournaments/1/rosters');
   expect(button('Rosters')).toHaveAttribute('aria-current', 'page');
   // What the tribe page said about the viewer's own tribe is on the rosters
-  const own = Array.from(container.querySelectorAll('section')).find(
-    (entry) => entry.querySelector('h2')?.textContent === 'Iron Wolves',
+  const own = Array.from(container.querySelectorAll('article')).find(
+    (entry) => entry.querySelector('h3')?.textContent === 'Iron Wolves',
   )!;
   expect(own).toHaveTextContent('Your tribe');
   expect(own.querySelector('a[href="/profile/8"]:not([aria-hidden])')).toHaveTextContent('alex');
@@ -692,7 +692,7 @@ it('keeps the activity record on the overview in every phase', async () => {
   ];
   await render();
   expect(record()).toHaveLength(1);
-  expect(record()[0]).toHaveTextContent('Stored 5 timber in the warehouse.');
+  expect(record()[0]).toHaveTextContent('maya stored 5 timber in the warehouse.');
   // Shown once: the rosters of a tournament under way are not its overview
   await click('Rosters');
   expect(record()).toHaveLength(0);
@@ -1012,19 +1012,21 @@ it('shows uploaded emblems and player avatars in place of the emoji and the init
   )!;
   expect(card.querySelector('img[src="https://media.example/wolves.png"]')).not.toBeNull();
   expect(card).not.toHaveTextContent('🐺');
-  const roster = card.querySelector('[role="group"]')!;
-  expect(roster.querySelector('[title="maya"] img')).toHaveAttribute('src', 'https://media.example/maya.png');
-  expect(roster.querySelector('[title="alex"]')).toHaveTextContent('a');
-  expect(roster.querySelector('[title="alex"] img')).toBeNull();
-  expect(roster.querySelector('[title="maya"]')!.closest('a')).toHaveAttribute('href', '/profile/7');
-  expect(roster.querySelector('[title="alex"]')!.closest('a')).toHaveAttribute('href', '/profile/8');
-  expect(card.querySelector('a[href="/profile/7"]:not([aria-hidden])')).toHaveTextContent('maya');
-  // The same picture stands beside the name in the viewer's own roster
-  expect(container.querySelectorAll('img[src="https://media.example/maya.png"]').length).toBeGreaterThan(1);
-  expect(container.querySelectorAll('img[src="https://media.example/maya.png"]')[1].closest('a')).toHaveAttribute(
-    'href',
-    '/profile/7',
-  );
+  // Every player is listed once, on their own tribe's card, with their picture, name and role
+  const roster = card.querySelector('ul')!;
+  expect(roster).toHaveAccessibleName('Iron Wolves: 2 of 8 members');
+  const [maya, alex] = Array.from(roster.querySelectorAll('li'));
+  expect(maya.querySelector('a[aria-hidden="true"] img')).toHaveAttribute('src', 'https://media.example/maya.png');
+  expect(maya.querySelector('a[aria-hidden="true"]')).toHaveAttribute('href', '/profile/7');
+  expect(maya.querySelector('a:not([aria-hidden])')).toHaveTextContent('maya');
+  expect(maya).toHaveTextContent('You');
+  expect(maya).toHaveTextContent('Captain');
+  expect(alex.querySelector('a[aria-hidden="true"]')).toHaveTextContent('a');
+  expect(alex.querySelector('a[aria-hidden="true"] img')).toBeNull();
+  expect(alex.querySelector('a:not([aria-hidden])')).toHaveAttribute('href', '/profile/8');
+  expect(alex).not.toHaveTextContent('Captain');
+  expect(card).toHaveTextContent('2 of 8 places filled');
+  expect(container.querySelectorAll('a[href="/profile/7"]:not([aria-hidden])')).toHaveLength(1);
   // A tribe without a picture keeps its shield and emoji
   const rival = Array.from(container.querySelectorAll('article')).find(
     (entry) => entry.querySelector('h3')!.textContent === 'Golden Owls',
@@ -1033,9 +1035,9 @@ it('shows uploaded emblems and player avatars in place of the emoji and the init
   expect(rival.querySelector('a[href="/profile/9"]:not([aria-hidden])')).toHaveTextContent('sam');
   // A picture that fails to load falls back to the initial instead of a broken image
   await act(async () => {
-    roster.querySelector('[title="maya"] img')!.dispatchEvent(new Event('error'));
+    maya.querySelector('img')!.dispatchEvent(new Event('error'));
   });
-  expect(roster.querySelector('[title="maya"]')).toHaveTextContent('m');
+  expect(maya.querySelector('a[aria-hidden="true"]')).toHaveTextContent('m');
 });
 
 it('marks the selected plot on the map and lets an adjacent unowned plot be purchased from the treasury', async () => {

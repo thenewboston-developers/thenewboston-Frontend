@@ -686,50 +686,6 @@ export const Eyebrow = styled.p<{$light?: boolean}>`
   text-transform: uppercase;
 `;
 
-export const Feed = styled.div`
-  display: flex;
-  flex-direction: column;
-  max-height: 420px;
-  overflow-y: auto;
-  padding-right: 4px;
-`;
-
-export const FeedItem = styled.article`
-  align-items: flex-start;
-  border-bottom: 1px solid ${palette.lineSoft};
-  display: flex;
-  font-size: 13.5px;
-  gap: 11px;
-  line-height: 1.55;
-  padding: 11px 0;
-
-  &:last-child {
-    border-bottom: 0;
-  }
-
-  > div {
-    min-width: 0;
-  }
-
-  p {
-    color: ${palette.muted};
-    margin: 0;
-    overflow-wrap: anywhere;
-    white-space: pre-wrap;
-  }
-
-  strong {
-    color: ${palette.text};
-  }
-
-  small {
-    color: ${palette.faint};
-    display: block;
-    font-size: 11.5px;
-    margin-top: 2px;
-  }
-`;
-
 export const Field = styled.label`
   color: ${palette.muted};
   display: flex;

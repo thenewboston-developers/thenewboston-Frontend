@@ -183,7 +183,7 @@ const Inventory = ({act, busy, canPlay, state, tribe}: TribesPanelProps) => {
     if (state.tournament.status === 'finished') return 'This tournament is over. These are the goods as it ended.';
     if (!canPlay) return 'Moving goods is closed for this tournament.';
     if (place === 'pack') {
-      if (empty) return 'Your pack is empty. Send your worker’s output here, or take goods out of the warehouse.';
+      if (empty) return 'Your pack is empty. Send what you make here, or take goods out of the warehouse.';
       return (
         <>
           Pick anything to store it in the warehouse{teammates.length ? ' or hand it to a teammate' : ''}.

@@ -19,6 +19,16 @@ const STAGES: Record<Stage, {background: string; border: string; color: string}>
   rising: {background: palette.goldWash, border: '#efdcae', color: palette.goldDeep},
 };
 
+// The column beside the forms. On a wide screen it follows the page; --pinned-top is set from its measured height.
+export const Aside = styled.div`
+  min-width: 0;
+
+  @media (min-width: 1101px) {
+    position: sticky;
+    top: var(--pinned-top, 76px);
+  }
+`;
+
 export const BuildNote = styled.p`
   color: ${palette.muted};
   font-size: 13px;
@@ -349,35 +359,6 @@ export const Option = styled.label`
   }
 `;
 
-// One plot of the tribe with its upgrade
-export const Plot = styled.div`
-  border-bottom: 1px solid ${palette.lineSoft};
-  padding: 12px 0;
-
-  &:last-of-type {
-    border-bottom: 0;
-    padding-bottom: 2px;
-  }
-`;
-
-export const PlotLine = styled.div`
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  font-size: 13.5px;
-  gap: 8px 12px;
-  justify-content: space-between;
-
-  small {
-    color: ${palette.faint};
-    display: block;
-    font-size: 12px;
-    font-weight: 500;
-    line-height: 1.5;
-    margin-top: 2px;
-  }
-`;
-
 export const Recipe = styled.button<{$selected: boolean}>`
   align-items: center;
   background: ${({$selected}) => ($selected ? '#f2f8ef' : palette.white)};
@@ -464,36 +445,6 @@ export const Tag = styled.em`
   margin-left: 6px;
   padding: 1px 6px;
   white-space: nowrap;
-`;
-
-// The upgrade of a plot: standing, on its way, or missing
-export const Upgrade = styled.span<{$stage: Stage}>`
-  align-items: center;
-  background: ${({$stage}) => STAGES[$stage].background};
-  border: 1px ${({$stage}) => ($stage === 'built' ? 'solid' : 'dashed')} ${({$stage}) => STAGES[$stage].border};
-  border-radius: 10px;
-  color: ${({$stage}) => ($stage === 'none' ? palette.faint : palette.text)};
-  display: inline-flex;
-  flex-shrink: 0;
-  font-size: 12.5px;
-  font-weight: 650;
-  gap: 8px;
-  line-height: 1.25;
-  padding: ${({$stage}) => ($stage === 'none' ? '7px 10px' : '5px 10px 5px 6px')};
-
-  svg {
-    flex-shrink: 0;
-  }
-
-  small {
-    align-items: center;
-    color: ${({$stage}) => STAGES[$stage].color};
-    display: flex;
-    font-size: 11px;
-    font-weight: 650;
-    gap: 3px;
-    margin-top: 1px;
-  }
 `;
 
 // A link-like button for a small step that belongs to the sentence it sits in
