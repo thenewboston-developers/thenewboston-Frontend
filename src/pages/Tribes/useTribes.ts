@@ -5,6 +5,7 @@ import {getTribesState, performTribesAction, uploadTribeEmblem} from 'api/tribes
 import {TribesActionData, TribesState} from 'types/tribes';
 import {isCancellationError} from 'utils/errors';
 import {extractErrorMessage} from 'utils/forms';
+import {captureGameplayEvent, createGameplayStateTracker, getGameplayFailureReason} from 'utils/gameplayAnalytics';
 
 // A new namespace deliberately excludes receipts saved by the retired game model.
 const pendingKey = (userId: number, tournamentId: number) => `tribes:tournaments:pending:${userId}:${tournamentId}`;
@@ -78,6 +79,7 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
   const inflight = useRef<{generation: number; requestId: string} | null>(null);
   const offset = useRef(0);
   const readSequence = useRef(0);
+  const telemetry = useRef(createGameplayStateTracker('tribes'));
 
   const refresh = useCallback(
     async (signal?: AbortSignal) => {
@@ -110,14 +112,18 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
   );
 
   const send = useCallback(
-    async (payload: TribesActionData): Promise<boolean> => {
+    async (payload: TribesActionData, retry = false): Promise<boolean> => {
       if (
         !userId ||
         account.current !== scope ||
         payload.tournament_id !== tournamentId ||
         inflight.current?.generation === generation.current
-      )
+      ) {
+        let reason = inflight.current ? 'request_in_flight' : 'state_unavailable';
+        if (!userId) reason = 'authentication_required';
+        captureGameplayEvent('game_action_blocked', 'tribes', {action: String(payload.action), reason});
         return false;
+      }
       const version = generation.current;
       const request = {generation: version, requestId: String(payload.request_id)};
       inflight.current = request;
@@ -132,12 +138,20 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
           setPending(saved);
           setUnconfirmed(true);
           setError('An earlier action still needs a receipt. Retry it before starting another action.');
+          captureGameplayEvent('game_action_blocked', 'tribes', {
+            action: String(payload.action),
+            reason: 'pending_receipt',
+          });
           setBusy(false);
           inflight.current = null;
           return false;
         }
         localStorage.setItem(pendingKey(userId, tournamentId), JSON.stringify(payload));
       } catch {
+        captureGameplayEvent('game_action_blocked', 'tribes', {
+          action: String(payload.action),
+          reason: 'storage_unavailable',
+        });
         setError('Your browser cannot save a transaction receipt. Enable local storage before continuing.');
         setPending(null);
         setUnconfirmed(false);
@@ -145,12 +159,16 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
         inflight.current = null;
         return false;
       }
+      captureGameplayEvent(retry ? 'game_action_retried' : 'game_action_requested', 'tribes', {
+        action: String(payload.action),
+      });
       try {
         const snapshot = await performTribesAction(payload);
         removePending(userId, tournamentId, payload);
         if (version !== generation.current || account.current !== scope) return false;
         setPending(null);
         setUnconfirmed(false);
+        if (retry) telemetry.current('game_recovery_state_changed', {recovery_state: 'recovered'});
         if (snapshot.tournament.id === tournamentId) setState(snapshot);
         return true;
       } catch (failure) {
@@ -163,8 +181,15 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
             (failure.response?.status === 403 && failure.response?.data?.code === 'tribes_action_forbidden'));
         if (definitive) removePending(userId, tournamentId, payload);
         if (version === generation.current && account.current === scope) {
+          captureGameplayEvent('game_action_failed', 'tribes', {
+            action: String(payload.action),
+            reason: getGameplayFailureReason(failure),
+          });
           setError(errorMessage(failure));
-          if (definitive) setPending(null);
+          if (definitive) {
+            setPending(null);
+            if (retry) telemetry.current('game_recovery_state_changed', {recovery_state: 'rejected'});
+          }
           setUnconfirmed(!definitive);
         }
         return false;
@@ -181,7 +206,12 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
 
   const act = useCallback(
     async (action: string, data: TribesActionData = {}): Promise<boolean> => {
-      if (!state || state.tournament.id !== tournamentId || pending || !userId) return false;
+      if (!state || state.tournament.id !== tournamentId || pending || !userId) {
+        let reason = pending ? 'pending_receipt' : 'state_unavailable';
+        if (!userId) reason = 'authentication_required';
+        captureGameplayEvent('game_action_blocked', 'tribes', {action, reason});
+        return false;
+      }
       return send({...data, action, request_id: crypto.randomUUID(), tournament_id: state.tournament.id});
     },
     [pending, send, state, tournamentId, userId],
@@ -206,13 +236,19 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
       setBusy(true);
       setError('');
       setReadError('');
+      captureGameplayEvent('game_action_requested', 'tribes', {action: 'upload_emblem'});
       try {
         const snapshot = await uploadTribeEmblem(state.tournament.id, image);
         if (version !== generation.current || account.current !== scope) return false;
         if (snapshot.tournament.id === tournamentId) setState(snapshot);
         return true;
       } catch (failure) {
-        if (version === generation.current && account.current === scope) setError(errorMessage(failure));
+        if (version !== generation.current || account.current !== scope) return false;
+        captureGameplayEvent('game_action_failed', 'tribes', {
+          action: 'upload_emblem',
+          reason: getGameplayFailureReason(failure),
+        });
+        setError(errorMessage(failure));
         return false;
       } finally {
         if (inflight.current === request) inflight.current = null;
@@ -227,6 +263,7 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
 
   useEffect(() => {
     account.current = scope;
+    telemetry.current = createGameplayStateTracker('tribes');
     generation.current += 1;
     const controller = new AbortController();
     setState(null);
@@ -248,6 +285,44 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
   }, [refresh, scope, tournamentId, userId]);
 
   useEffect(() => {
+    if (!accountMatches || !state || state.tournament.id !== tournamentId) return;
+    const phase =
+      state.tournament.status === 'active' && Date.parse(state.tournament.ends_at) <= now
+        ? 'cutoff_passed'
+        : state.tournament.status;
+    let viewerRole = 'member';
+    if (!state.viewer) viewerRole = 'guest';
+    else if (!state.viewer.is_participant) viewerRole = 'spectator';
+    else if (state.viewer.tribe_id === null) viewerRole = 'unassigned';
+    telemetry.current('game_context_loaded', {phase, viewer_role: viewerRole});
+    const jobs = (state.jobs || []).filter((job) => job.user_id === userId);
+    const queued = jobs.filter((job) => job.status === 'queued').length;
+    const working = jobs.filter((job) => job.status === 'working').length;
+    const full =
+      !!state.catalog?.queue_seconds &&
+      Math.max(
+        0,
+        ...jobs.filter((job) => ['queued', 'working'].includes(job.status)).map((job) => Date.parse(job.end_at) - now),
+      ) >=
+        state.catalog.queue_seconds * 1000;
+    let queueState = 'empty';
+    if (full) queueState = 'full';
+    else if (working) queueState = 'working';
+    else if (queued) queueState = 'queued';
+    telemetry.current('game_queue_state_changed', {
+      queue_state: queueState,
+      queued_count: queued,
+      working_count: working,
+      completed_count: jobs.filter((job) => job.status === 'completed').length,
+    });
+  }, [accountMatches, now, state, tournamentId, userId]);
+
+  useEffect(() => {
+    if (accountMatches && pending && unconfirmed)
+      telemetry.current('game_recovery_state_changed', {recovery_state: 'pending'});
+  }, [accountMatches, pending, unconfirmed]);
+
+  useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now() + offset.current), 1000);
     return () => window.clearInterval(timer);
   }, []);
@@ -260,7 +335,7 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
     now,
     pending: accountMatches ? pending : null,
     refresh,
-    retry: () => (accountMatches && pending ? send(pending) : Promise.resolve(false)),
+    retry: () => (accountMatches && pending ? send(pending, true) : Promise.resolve(false)),
     retrying: accountMatches && busy,
     state: accountMatches ? state : null,
     unconfirmed: accountMatches && unconfirmed && !!pending,

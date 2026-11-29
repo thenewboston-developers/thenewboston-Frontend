@@ -2,7 +2,14 @@ import {act, ComponentType, useState} from 'react';
 import {createRoot, Root} from 'react-dom/client';
 import {Link, MemoryRouter, Route, Routes} from 'react-router-dom';
 
+import {captureGameplayEvent} from 'utils/gameplayAnalytics';
+
 import lazyPage from './lazyPage';
+
+jest.mock('utils/gameplayAnalytics', () => ({
+  ...jest.requireActual('utils/gameplayAnalytics'),
+  captureGameplayEvent: jest.fn(),
+}));
 
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -20,12 +27,12 @@ const render = async (Page: ComponentType) => {
       <MemoryRouter future={{v7_relativeSplatPath: true, v7_startTransition: true}}>
         <nav>
           <Link to="/">Feed</Link>
-          <Link to="/game/home">Open game</Link>
-          <Link to="/game/matches/1">Open match</Link>
+          <Link to="/checkers/home">Open game</Link>
+          <Link to="/checkers/matches/1">Open match</Link>
         </nav>
         <Routes>
           <Route element={<p>The feed is ready</p>} path="/" />
-          <Route element={<Page />} path="/game/*" />
+          <Route element={<Page />} path="/checkers/*" />
         </Routes>
       </MemoryRouter>,
     ),
@@ -63,11 +70,13 @@ it('downloads a product only when opened and shows a loading status without remo
   expect(load).toHaveBeenCalledTimes(1);
   expect(container.querySelector('[role="status"]')?.textContent).toContain('Loading page');
   expect(container.querySelector('nav')).not.toBeNull();
+  expect(captureGameplayEvent).not.toHaveBeenCalled();
 
   await act(async () => resolveModule({default: () => <p>The game is ready</p>}));
 
   expect(container.querySelector('[role="status"]')).toBeNull();
   expect(container.textContent).toContain('The game is ready');
+  expect(captureGameplayEvent).toHaveBeenCalledWith('game_ready', 'checkers', {section: 'lobby'});
 });
 
 it('offers a manual document reload after a failed download and lets visitors navigate away', async () => {
@@ -82,6 +91,11 @@ it('offers a manual document reload after a failed download and lets visitors na
   expect(reloadLink?.textContent).toBe('Reload page');
   expect(reloadLink?.getAttribute('href')).toBe(window.location.href);
   expect(load).toHaveBeenCalledTimes(1);
+  expect(captureGameplayEvent).toHaveBeenCalledWith('game_load_failed', 'checkers', {
+    reason: 'render_failure',
+    section: 'lobby',
+  });
+  expect((captureGameplayEvent as jest.Mock).mock.calls.some(([event]) => event === 'game_ready')).toBe(false);
 
   await clickLink('Feed');
 

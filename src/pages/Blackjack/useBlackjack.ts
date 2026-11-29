@@ -10,6 +10,7 @@ import {
   getCasinoBets,
   placeCasinoBet,
 } from 'api/casino';
+import useCasinoTelemetry from 'components/Casino/useCasinoTelemetry';
 import {getAllUserWallets} from 'dispatchers/wallets';
 import {useIsAuthenticated} from 'hooks';
 import {getSelf, getWallets} from 'selectors/state';
@@ -79,6 +80,21 @@ const useBlackjack = () => {
     !pendingBet &&
     !pendingAction &&
     receipt?.status !== 'open';
+
+  const telemetry = useCasinoTelemetry({
+    available,
+    game: 'blackjack',
+    hasWallet: !!wallet,
+    insufficientBalance: !!wallet && stake > wallet.balance,
+    isAuthenticated,
+    isBusy,
+    loaded: !!summary,
+    openHand: receipt?.status === 'open',
+    pending: !!pendingBet || !!pendingAction,
+    ready: isReady,
+    storageError,
+    validWager: validAmount,
+  });
 
   const accept = useCallback(
     (bet: CasinoBet) => {
@@ -217,7 +233,10 @@ const useBlackjack = () => {
   }, [accept, dispatch, isAuthenticated, refresh, self.id]);
 
   const act = async (action?: BlackjackAction) => {
-    if (!self.id || !isAuthenticated || lock.current || storageError) return;
+    if (!self.id || !isAuthenticated || lock.current || storageError) {
+      telemetry.blocked(action || 'other');
+      return;
+    }
     const version = epoch.current;
     lock.current = true;
     setIsBusy(true);
@@ -225,13 +244,18 @@ const useBlackjack = () => {
     let saved: PendingBlackjackAction | null = null;
     try {
       saved = readPendingBlackjackAction(self.id) ?? pendingAction;
+      if (saved) telemetry.requested(saved.payload.action, true);
       if (!saved) {
-        if (!hand || hand.status !== 'open' || !action || !hand.result.available_actions.includes(action)) return;
+        if (!hand || hand.status !== 'open' || !action || !hand.result.available_actions.includes(action)) {
+          telemetry.blocked(action || 'other');
+          return;
+        }
+        telemetry.requested(action, false);
         saved = {
           payload: {action, action_id: crypto.randomUUID(), expected_revision: hand.result.revision},
           requestId: hand.request_id,
         };
-        savePendingBlackjackAction(self.id, saved);
+        telemetry.persist(action, () => savePendingBlackjackAction(self.id!, saved!));
       }
       setPendingAction(saved);
       const bet = await actOnCasinoBet(saved.requestId, saved.payload);
@@ -242,12 +266,14 @@ const useBlackjack = () => {
       refresh();
     } catch (caught) {
       if (epoch.current !== version) return;
+      telemetry.failed(saved?.payload.action || action || 'other', caught);
       const {response} = caught as {response?: {status?: number; data?: {code?: string}}};
       // An action with a stale revision cannot execute on a later retry. Recover the authoritative hand first.
       if (saved && [400, 409].includes(response?.status ?? 0)) {
         try {
           const recovered = await getCasinoBet(saved.requestId);
           if (epoch.current !== version) return;
+          telemetry.rejected();
           accept(recovered);
           clearPendingBlackjackAction(self.id, saved.requestId);
           setPendingAction(null);
@@ -270,7 +296,10 @@ const useBlackjack = () => {
   };
 
   const deal = async () => {
-    if (!self.id || !isAuthenticated || lock.current || storageError || (!pendingBet && !canDeal)) return;
+    if (!self.id || !isAuthenticated || lock.current || storageError || (!pendingBet && !canDeal)) {
+      telemetry.blocked('deal');
+      return;
+    }
     const version = epoch.current;
     lock.current = true;
     setIsBusy(true);
@@ -278,6 +307,7 @@ const useBlackjack = () => {
     let saved: PendingCasinoBet | null = null;
     try {
       saved = readPendingCasinoBet(self.id) ?? pendingBet;
+      telemetry.requested('deal', !!saved);
       if (!saved) {
         const commitment = await createCasinoCommitment();
         if (epoch.current !== version) return;
@@ -292,7 +322,7 @@ const useBlackjack = () => {
           },
           serverSeedHash: commitment.server_seed_hash,
         };
-        savePendingCasinoBet(self.id, saved);
+        telemetry.persist('deal', () => savePendingCasinoBet(self.id!, saved!));
       }
       setPendingBet(saved);
       const bet = await placeCasinoBet(saved.payload);
@@ -302,7 +332,9 @@ const useBlackjack = () => {
       refresh();
     } catch (caught) {
       if (epoch.current !== version) return;
+      telemetry.failed('deal', caught);
       if (saved && isDefiniteCasinoRejection(caught)) {
+        telemetry.rejected();
         clearPendingCasinoBet(self.id, saved.payload.request_id);
         setPendingBet(null);
         refresh();
@@ -330,6 +362,7 @@ const useBlackjack = () => {
 
   const reconnect = async () => {
     if (lock.current) return;
+    telemetry.requested('reconnect', true);
     const version = epoch.current;
     setIsBusy(true);
     lock.current = true;

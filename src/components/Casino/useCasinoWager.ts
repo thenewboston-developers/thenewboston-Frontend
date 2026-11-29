@@ -27,6 +27,8 @@ import {
   savePendingCasinoBet,
 } from 'utils/casino';
 
+import useCasinoTelemetry from './useCasinoTelemetry';
+
 interface CasinoWagerOptions {
   gameId: CasinoGameId;
   // For a selection whose limit is not one bet type's: a roulette table with chips on several spots works out what
@@ -74,6 +76,19 @@ const useCasinoWager = ({gameId, maxBet: maxBetOverride, selection, validSelecti
   const available = !!summary?.fund.enabled && !!game?.enabled && maxBet >= minBet && !loadError;
   const canPlace =
     available && validAmount && validSelection && !isSubmitting && !storageError && !!wallet && stake <= wallet.balance;
+  const telemetry = useCasinoTelemetry({
+    available,
+    game: gameId,
+    hasWallet: !!wallet,
+    insufficientBalance: !!wallet && stake > wallet.balance,
+    isAuthenticated,
+    isBusy: isSubmitting,
+    loaded: !!summary,
+    pending: !!pending,
+    storageError,
+    validSelection,
+    validWager: validAmount,
+  });
 
   const refresh = useCallback(async () => {
     refreshGeneration.current += 1;
@@ -168,9 +183,14 @@ const useCasinoWager = ({gameId, maxBet: maxBetOverride, selection, validSelecti
 
   // Resolves with the settled bet, or null when nothing was confirmed (the error explains what happens next).
   const place = async (): Promise<CasinoBet | null> => {
-    if (!self.id || !isAuthenticated || requestLock.current || storageError) return null;
-    if (!pending && (!available || !validAmount || !validSelection || !game || !wallet || stake > wallet.balance))
+    if (!self.id || !isAuthenticated || requestLock.current || storageError) {
+      telemetry.blocked('wager');
       return null;
+    }
+    if (!pending && (!available || !validAmount || !validSelection || !game || !wallet || stake > wallet.balance)) {
+      telemetry.blocked('wager');
+      return null;
+    }
     const userId = self.id;
     // A manual retry supersedes automatic recovery. Its delayed response must not clear a later pending bet.
     requestGeneration.current += 1;
@@ -180,6 +200,7 @@ const useCasinoWager = ({gameId, maxBet: maxBetOverride, selection, validSelecti
     let request = pending;
     try {
       request = readPendingCasinoBet(userId) || request;
+      telemetry.requested('wager', !!request);
       if (!request) {
         const commitment = await createCasinoCommitment();
         if (!live.current) return null;
@@ -195,7 +216,7 @@ const useCasinoWager = ({gameId, maxBet: maxBetOverride, selection, validSelecti
           },
           serverSeedHash: commitment.server_seed_hash,
         };
-        savePendingCasinoBet(userId, request);
+        telemetry.persist('wager', () => savePendingCasinoBet(userId, request!));
       }
       setPending(request);
       const bet = await placeCasinoBet(request.payload);
@@ -203,6 +224,7 @@ const useCasinoWager = ({gameId, maxBet: maxBetOverride, selection, validSelecti
       return bet.status === 'settled' ? bet : null;
     } catch (caught) {
       if (!live.current) return null;
+      telemetry.failed('wager', caught);
       setUnfinishedGame(null);
       if ((caught as {response?: {data?: {code?: string}}}).response?.data?.code === 'game_in_progress') {
         // The rejection does not say which game is open: ask, so the page can link straight to it
@@ -213,6 +235,7 @@ const useCasinoWager = ({gameId, maxBet: maxBetOverride, selection, validSelecti
           .catch(() => undefined);
       }
       if (request && isDefiniteCasinoRejection(caught)) {
+        telemetry.rejected();
         clearPendingCasinoBet(userId, request.payload.request_id);
         setPending(null);
         refresh();

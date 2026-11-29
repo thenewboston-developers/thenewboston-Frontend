@@ -10,6 +10,7 @@ import {
   getCasinoBets,
   placeCasinoBet,
 } from 'api/casino';
+import useCasinoTelemetry from 'components/Casino/useCasinoTelemetry';
 import {getAllUserWallets} from 'dispatchers/wallets';
 import {useIsAuthenticated} from 'hooks';
 import {getSelf, getWallets} from 'selectors/state';
@@ -100,6 +101,20 @@ const useVideoPoker = () => {
     !pendingDraw &&
     receipt?.status !== 'open';
   const canDeal = canWager && stake <= (wallet?.balance ?? 0);
+
+  const telemetry = useCasinoTelemetry({
+    available,
+    game: 'video_poker',
+    hasWallet: !!wallet,
+    insufficientBalance: !!wallet && stake > wallet.balance,
+    isAuthenticated,
+    isBusy,
+    loaded: !!summary,
+    openHand: receipt?.status === 'open',
+    pending: !!pendingBet || !!pendingDraw,
+    ready: isReady,
+    storageError,
+  });
 
   const accept = useCallback(
     (bet: CasinoBet) => {
@@ -233,7 +248,10 @@ const useVideoPoker = () => {
 
   // With no argument this repeats the saved draw; otherwise it draws to the given held cards.
   const draw = async (held?: boolean[]) => {
-    if (!self.id || !isAuthenticated || lock.current || storageError) return;
+    if (!self.id || !isAuthenticated || lock.current || storageError) {
+      telemetry.blocked('draw');
+      return;
+    }
     const version = epoch.current;
     lock.current = true;
     setIsBusy(true);
@@ -241,8 +259,13 @@ const useVideoPoker = () => {
     let saved: PendingVideoPokerDraw | null = null;
     try {
       saved = readPendingVideoPokerDraw(self.id) ?? pendingDraw;
+      if (saved) telemetry.requested('draw', true);
       if (!saved) {
-        if (!hand || hand.status !== 'open' || !held || !hand.result.available_actions.includes('draw')) return;
+        if (!hand || hand.status !== 'open' || !held || !hand.result.available_actions.includes('draw')) {
+          telemetry.blocked('draw');
+          return;
+        }
+        telemetry.requested('draw', false);
         saved = {
           payload: {
             action: holdsToAction(held),
@@ -251,7 +274,7 @@ const useVideoPoker = () => {
           },
           requestId: hand.request_id,
         };
-        savePendingVideoPokerDraw(self.id, saved);
+        telemetry.persist('draw', () => savePendingVideoPokerDraw(self.id!, saved!));
       }
       setPendingDraw(saved);
       const bet = await actOnCasinoBet(saved.requestId, saved.payload);
@@ -262,12 +285,14 @@ const useVideoPoker = () => {
       refresh();
     } catch (caught) {
       if (epoch.current !== version) return;
+      telemetry.failed('draw', caught);
       const {response} = caught as {response?: {status?: number; data?: {code?: string}}};
       // A draw the server rejected cannot succeed on a later retry. Recover the authoritative hand first.
       if (saved && [400, 404, 409].includes(response?.status ?? 0)) {
         try {
           const recovered = await getCasinoBet(saved.requestId);
           if (epoch.current !== version) return;
+          telemetry.rejected();
           accept(recovered);
           clearPendingVideoPokerDraw(self.id, saved.requestId);
           setPendingDraw(null);
@@ -288,8 +313,14 @@ const useVideoPoker = () => {
 
   // Deals the chosen wager, or `amount` when Bet Max picks it. A saved wager is always repeated unchanged.
   const deal = async (amount = stake) => {
-    if (!self.id || !isAuthenticated || lock.current || storageError) return;
-    if (!pendingBet && (!canWager || amount > (wallet?.balance ?? 0) || amount < minBet || amount > maxBet)) return;
+    if (!self.id || !isAuthenticated || lock.current || storageError) {
+      telemetry.blocked('deal');
+      return;
+    }
+    if (!pendingBet && (!canWager || amount > (wallet?.balance ?? 0) || amount < minBet || amount > maxBet)) {
+      telemetry.blocked('deal');
+      return;
+    }
     const version = epoch.current;
     lock.current = true;
     setIsBusy(true);
@@ -297,6 +328,7 @@ const useVideoPoker = () => {
     let saved: PendingCasinoBet | null = null;
     try {
       saved = readPendingCasinoBet(self.id) ?? pendingBet;
+      telemetry.requested('deal', !!saved);
       if (!saved) {
         const commitment = await createCasinoCommitment();
         if (epoch.current !== version) return;
@@ -311,7 +343,7 @@ const useVideoPoker = () => {
           },
           serverSeedHash: commitment.server_seed_hash,
         };
-        savePendingCasinoBet(self.id, saved);
+        telemetry.persist('deal', () => savePendingCasinoBet(self.id!, saved!));
       }
       setPendingBet(saved);
       const bet = await placeCasinoBet(saved.payload);
@@ -320,7 +352,9 @@ const useVideoPoker = () => {
       refresh();
     } catch (caught) {
       if (epoch.current !== version) return;
+      telemetry.failed('deal', caught);
       if (saved && isDefiniteCasinoRejection(caught)) {
+        telemetry.rejected();
         clearPendingCasinoBet(self.id, saved.payload.request_id);
         setPendingBet(null);
         refresh();
@@ -376,6 +410,7 @@ const useVideoPoker = () => {
 
   const reconnect = async () => {
     if (lock.current) return;
+    telemetry.requested('reconnect', true);
     const version = epoch.current;
     setIsBusy(true);
     lock.current = true;

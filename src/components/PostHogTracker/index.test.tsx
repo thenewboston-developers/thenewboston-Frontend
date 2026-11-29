@@ -11,11 +11,16 @@ import {
   syncAnalyticsIdentity,
 } from 'utils/analytics';
 import {captureGamePage} from 'utils/gameAnalytics';
+import {captureGameplayEvent} from 'utils/gameplayAnalytics';
 
 import PostHogTracker from './index';
 
 jest.mock('react-redux', () => ({useSelector: jest.fn()}));
 jest.mock('utils/gameAnalytics', () => ({captureGamePage: jest.fn()}));
+jest.mock('utils/gameplayAnalytics', () => ({
+  ...jest.requireActual('utils/gameplayAnalytics'),
+  captureGameplayEvent: jest.fn(),
+}));
 jest.mock('react-router-dom', () => ({useLocation: jest.fn()}));
 jest.mock('utils/analytics', () => ({
   captureAnalyticsEvent: jest.fn(),
@@ -66,9 +71,89 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+  jest.restoreAllMocks();
 });
 
 describe('PostHogTracker', () => {
+  it('records an observed game route exit once, without treating rerenders or unmount as abandonment', () => {
+    location.pathname = '/tribes/tournaments/2/home';
+    renderTracker(true);
+    renderTracker(true);
+    expect(captureGameplayEvent).not.toHaveBeenCalled();
+    location.pathname = '/';
+    renderTracker(true);
+    renderTracker(true);
+    expect(captureGameplayEvent).toHaveBeenCalledTimes(1);
+    expect(captureGameplayEvent).toHaveBeenCalledWith('game_exited', 'tribes', {
+      elapsed_ms: expect.any(Number),
+      reason: 'route_exit',
+      section: 'game',
+    });
+  });
+  it('keeps Tribes tab navigation in one visit and measures the full visit when the tournament changes', () => {
+    const now = jest.spyOn(Date, 'now').mockReturnValue(1000);
+    location.pathname = '/tribes/tournaments/2/home';
+    renderTracker(true);
+    now.mockReturnValue(6000);
+    location.pathname = '/tribes/tournaments/2/production';
+    renderTracker(true);
+    expect(captureGameplayEvent).not.toHaveBeenCalled();
+
+    now.mockReturnValue(11000);
+    location.pathname = '/tribes/tournaments/3/home';
+    renderTracker(true);
+
+    expect(captureGameplayEvent).toHaveBeenCalledTimes(1);
+    expect(captureGameplayEvent).toHaveBeenLastCalledWith('game_exited', 'tribes', {
+      elapsed_ms: 10000,
+      reason: 'route_exit',
+      section: 'game',
+    });
+    expect(captureAnalyticsEvent).toHaveBeenCalledTimes(3);
+  });
+  it('counts a lobby departure and a change of board-game match as separate context exits', () => {
+    location.pathname = '/checkers/home';
+    renderTracker();
+    location.pathname = '/checkers/matches/42';
+    renderTracker();
+    location.pathname = '/checkers/matches/43';
+    renderTracker();
+    expect((captureGameplayEvent as jest.Mock).mock.calls).toEqual([
+      ['game_exited', 'checkers', {elapsed_ms: expect.any(Number), reason: 'route_exit', section: 'lobby'}],
+      ['game_exited', 'checkers', {elapsed_ms: expect.any(Number), reason: 'route_exit', section: 'match'}],
+    ]);
+  });
+  it('starts fresh timing on identity changes without synthetic exits or duplicate pageviews', () => {
+    const now = jest.spyOn(Date, 'now').mockReturnValue(1000);
+    location.pathname = '/blackjack/home';
+    renderTracker();
+    now.mockReturnValue(5000);
+    state = {authentication: {accessToken: 'private-token'}, self: {id: 42}};
+    renderTracker();
+    now.mockReturnValue(8000);
+    state = {authentication: {accessToken: null}, self: {id: null}};
+    renderTracker();
+    expect(captureGameplayEvent).not.toHaveBeenCalled();
+    expect(captureAnalyticsEvent).toHaveBeenCalledTimes(1);
+
+    now.mockReturnValue(9000);
+    location.pathname = '/';
+    renderTracker();
+    expect(captureGameplayEvent).toHaveBeenCalledWith('game_exited', 'blackjack', {
+      elapsed_ms: 1000,
+      reason: 'route_exit',
+      section: 'game',
+    });
+  });
+  it('does not attribute a previous member’s exit to the new identity during simultaneous sign-out and navigation', () => {
+    state = {authentication: {accessToken: 'private-token'}, self: {id: 42}};
+    location.pathname = '/blackjack/home';
+    renderTracker();
+    state = {authentication: {accessToken: null}, self: {id: null}};
+    location.pathname = '/';
+    renderTracker();
+    expect(captureGameplayEvent).not.toHaveBeenCalled();
+  });
   it('records game navigation once without repeating it when identity resolves', () => {
     location.pathname = '/checkers/home';
     renderTracker(true);

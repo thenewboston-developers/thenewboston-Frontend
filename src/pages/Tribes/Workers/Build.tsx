@@ -15,6 +15,7 @@ import {list} from './words';
 const Build = ({
   act,
   busy,
+  canPlay,
   item,
   note,
   now,
@@ -38,9 +39,17 @@ const Build = ({
   const other = source === 'tribe' ? pack : warehouse;
   const missing = shortage(inputs, stock);
   const finish = queueEnd(state, now) + definition.seconds * 1000;
+  const reserved = state.jobs.filter(
+    (job) => job.plot_id === plot.id && job.kind === 'build' && ['working', 'queued'].includes(job.status),
+  );
 
   let warning: ReactNode = '';
-  if (finish > now + catalog.queue_seconds * 1000)
+  if (plot.tribe_id !== tribe?.id) warning = 'Your tribe must own this plot before building here.';
+  else if (plot.buildings.includes(item) || reserved.some((job) => job.item === item))
+    warning = 'This upgrade is already built or on its way.';
+  else if (plot.buildings.length + reserved.length >= catalog.building_capacity)
+    warning = 'This plot has no building space left.';
+  else if (finish > now + catalog.queue_seconds * 1000)
     warning = `This would push your worker past ${Math.round(catalog.queue_seconds / 3600)} hours of queued work.`;
   else if (finish > new Date(state.tournament.ends_at).getTime()) warning = 'This would finish after the final battle.';
   else if (missing.length)
@@ -83,25 +92,28 @@ const Build = ({
       <ActionForm
         act={act}
         action="queue"
-        disabled={busy}
+        disabled={busy || !canPlay}
         fixed={{item, kind: 'build', plot_id: plot.id, quantity: 1}}
         icon={<Hammer size={16} />}
         onSuccess={onDone}
         resetOnSuccess={false}
         submit={submit}
+        submitDisabled={!!warning}
       >
         <AccountField label="Use materials from" mode="goods" name="source" onChange={setSource} value={source} />
-        <S.Estimate $warning={!!warning}>
-          {warning ? <TriangleAlert size={18} /> : <Clock size={18} />}
+        <S.Estimate>
+          <Clock size={18} />
           <span>
-            {warning || (
-              <>
-                Takes <strong>{duration(definition.seconds)}</strong> of your worker’s time. Done around{' '}
-                <strong>{time(new Date(finish).toISOString())}</strong>.
-              </>
-            )}
+            Takes <strong>{duration(definition.seconds)}</strong> of your worker’s time. Done around{' '}
+            <strong>{time(new Date(finish).toISOString())}</strong>.
           </span>
         </S.Estimate>
+        {warning && (
+          <S.Estimate $warning role="status">
+            <TriangleAlert size={18} />
+            <span>{warning}</span>
+          </S.Estimate>
+        )}
       </ActionForm>
     </>
   );

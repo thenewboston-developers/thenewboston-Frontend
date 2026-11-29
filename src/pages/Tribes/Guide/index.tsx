@@ -7,6 +7,7 @@ import landArt from 'assets/tribes-guide/land.webp';
 import tribeArt from 'assets/tribes-guide/tribe.webp';
 import workerArt from 'assets/tribes-guide/worker.webp';
 import {TribesState} from 'types/tribes';
+import {captureGameplayEvent} from 'utils/gameplayAnalytics';
 
 import ItemIcon from '../art/ItemIcon';
 import {duration, kindName, label} from '../common';
@@ -106,7 +107,13 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => (
             <S.ChapterCategory>{chapter.category}</S.ChapterCategory>
             <h3 id={`tribes-chapter-${index}`}>{chapter.title}</h3>
             <S.ChapterSummary>{chapter.summary}</S.ChapterSummary>
-            <S.ChapterRules>
+            <S.ChapterRules
+              onToggle={(event) =>
+                captureGameplayEvent(event.currentTarget.open ? 'game_help_opened' : 'game_help_closed', 'tribes', {
+                  help_topic: 'rules',
+                })
+              }
+            >
               <summary>
                 <span>
                   Read the rules<span className="sr-only">: {chapter.title}</span>

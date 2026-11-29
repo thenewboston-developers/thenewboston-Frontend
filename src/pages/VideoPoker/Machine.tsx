@@ -4,7 +4,9 @@ import {mdiVolumeHigh, mdiVolumeOff} from '@mdi/js';
 import Icon from '@mdi/react';
 
 import FundControls from 'components/Casino/FundControls';
+import useAnalyticsExposure from 'hooks/useAnalyticsExposure';
 import {getCasinoGameLink} from 'utils/casino';
+import {captureGameplayEvent} from 'utils/gameplayAnalytics';
 
 import PayTable from './PayTable';
 import PlayingCard from './PlayingCard';
@@ -47,6 +49,9 @@ const DRAW_STEP = 150;
 const DRAW_PAUSE = 220;
 
 const Machine = () => {
+  const rulesExposure = useAnalyticsExposure<HTMLElement>('video_poker_rules', () =>
+    captureGameplayEvent('game_help_viewed', 'video_poker', {help_topic: 'rules'}),
+  );
   const machine = useVideoPoker();
   const {hand} = machine;
   const animate = useMotion();
@@ -507,7 +512,7 @@ const Machine = () => {
             </S.Service>
           </S.Deck>
         </S.Cabinet>
-        <S.Panel aria-labelledby="video-poker-rules-heading">
+        <S.Panel aria-labelledby="video-poker-rules-heading" ref={rulesExposure}>
           <S.Eyebrow>How to play</S.Eyebrow>
           <S.Heading id="video-poker-rules-heading">Five cards. One draw.</S.Heading>
           <S.Rules>
