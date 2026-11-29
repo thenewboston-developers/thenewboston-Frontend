@@ -226,6 +226,60 @@ test('a payment is not sent when the browser cannot persist a receipt', async ()
   expect(api.error).toContain('cannot save a transaction receipt');
 });
 
+test('an interrupted market order survives remount with every line of its receipt', async () => {
+  await render();
+  postAction.mockRejectedValueOnce({isAxiosError: true});
+  const orders = [
+    {listing_id: 40, quantity: 20},
+    {listing_id: 41, plot_id: 3, quantity: 2},
+  ];
+  await act(async () => {
+    await api.act('fill_listings', {account: 'personal', orders});
+  });
+  const payload = postAction.mock.calls[0][0];
+  expect(payload).toMatchObject({account: 'personal', action: 'fill_listings', orders});
+  await act(async () => root.unmount());
+  root = createRoot(container);
+  await render();
+  expect(api.pending).toEqual(payload);
+  expect(api.unconfirmed).toBe(true);
+  await act(async () => {
+    await api.retry();
+  });
+  expect(postAction).toHaveBeenLastCalledWith(payload);
+  expect(api.pending).toBeNull();
+});
+
+test.each([[[{listing_id: 40, quantity: '20'}]], [[[40, 20]]], [[null]], [[{listing_id: 40, quantity: 1.5}]]])(
+  'a saved order with anything but whole numbers in its lines is never submitted: %j',
+  async (orders) => {
+    localStorage.setItem(
+      'tribes:tournaments:pending:1:1',
+      JSON.stringify({account: 'personal', action: 'fill_listings', orders, request_id: requestId, tournament_id: 1}),
+    );
+    await render();
+    expect(api.pending).toBeNull();
+    await act(async () => {
+      await api.retry();
+    });
+    expect(postAction).not.toHaveBeenCalled();
+  },
+);
+
+test('only the list of an order may be more than plain text or a number in a saved action', async () => {
+  localStorage.setItem(
+    'tribes:tournaments:pending:1:1',
+    JSON.stringify({
+      action: 'fill_listings',
+      extra: [{listing_id: 40, quantity: 20}],
+      request_id: requestId,
+      tournament_id: 1,
+    }),
+  );
+  await render();
+  expect(api.pending).toBeNull();
+});
+
 test('malformed saved data is never submitted as a payment', async () => {
   localStorage.setItem('tribes:tournaments:pending:1:1', '{"request_id":"invalid","amount":100}');
   await render();

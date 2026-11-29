@@ -74,6 +74,7 @@ const CONFIRMATIONS: Record<string, string> = {
   create_listing: 'Your listing is on the market.',
   deploy: 'Deployment saved.',
   fill_listing: 'Trade complete.',
+  fill_listings: 'Trade complete.',
   purchase_land: 'The land is yours.',
   queue: 'Your worker has new orders.',
   transfer_items: 'Goods moved.',

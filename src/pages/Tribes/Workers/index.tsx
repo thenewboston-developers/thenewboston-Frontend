@@ -5,6 +5,7 @@ import {TribesPanelProps} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
 import {AccountField, ActionForm, count, itemKind, label, ownedPlots} from '../common';
+import EmptyState from '../components/EmptyState';
 
 import {useBook} from './book';
 import Facilities from './Facilities';
@@ -49,7 +50,11 @@ const Gather = ({
         Choose one of your tribe’s plots and an assignment length. Resources arrive a little at a time; the right tool,
         an upgrade on the plot and experience all speed it up.
       </S.Muted>
-      {!owned.length && <S.Empty>Your tribe has no land to work yet.</S.Empty>}
+      {!owned.length && (
+        <EmptyState scene="land" title="No land to work yet">
+          Work is queued on land your tribe owns. Buy a plot from the world map to get started.
+        </EmptyState>
+      )}
       <ActionForm
         act={act}
         action="queue"

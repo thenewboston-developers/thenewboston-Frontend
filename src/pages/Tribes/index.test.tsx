@@ -280,6 +280,9 @@ it('stops economic mutations at the cutoff even before the server marks the tour
 
 const notices = () => container.querySelector('[aria-label="Notifications"]')!;
 const field = (form: Element, name: string) => form.querySelector(`[name="${name}"]`) as HTMLInputElement;
+const sheet = () => container.querySelector('[aria-label="Marketplace listings"]')!;
+const quantityOf = (description: string) => sheet().querySelector(`[aria-label="${description}"]`) as HTMLInputElement;
+const order = () => button('Buy')?.parentElement ?? button('Sell').parentElement!;
 
 it('keeps uncertain transactions retryable and prevents a new economic action', async () => {
   game.busy = true;
@@ -317,24 +320,196 @@ it('says nothing while a move is on its way and never puts a message into the pa
 it('starts a purchase with an empty quantity that can be typed, cleared and typed again', async () => {
   await render();
   await click('Marketplace');
-  const form = button('Buy').closest('form')!;
-  const quantity = field(form, 'quantity');
+  const quantity = quantityOf('How many timber to buy at 2 TNB each');
   expect(quantity.value).toBe('');
+  expect(order()).toHaveTextContent('Total—500 TNB in my wallet');
+  // An order with nothing in it is not sent
   await submit('Buy');
   expect(action).not.toHaveBeenCalled();
   await type(quantity, '1');
-  expect(button('Buy for 2 TNB')).toBeTruthy();
+  expect(order()).toHaveTextContent('Total2 TNBof 500 TNB in my wallet');
   await type(quantity, '');
   expect(quantity.value).toBe('');
-  expect(button('Buy')).toBeTruthy();
+  expect(order()).toHaveTextContent('Total—');
   await type(quantity, '25');
-  expect(button('Buy for 50 TNB')).toBeTruthy();
+  expect(order()).toHaveTextContent('Total50 TNB');
   // No more than the listing has to offer
   await type(quantity, '2500');
   expect(quantity.value).toBe('100');
   await type(quantity, '3');
-  await submit('Buy for 6 TNB');
-  expect(action).toHaveBeenCalledWith('fill_listing', {listing_id: 40, quantity: 3, account: 'personal'});
+  action.mockResolvedValue(true);
+  await submit('Buy');
+  expect(action).toHaveBeenCalledWith('fill_listings', {account: 'personal', orders: [{listing_id: 40, quantity: 3}]});
+  // What was bought is cleared, ready for the next order
+  expect(quantityOf('How many timber to buy at 2 TNB each').value).toBe('');
+});
+
+it('buys everything typed into the list as one order with one account', async () => {
+  state.catalog.trade_items = ['timber', 'lumber', 'stone'];
+  state.listings = [
+    {account: 'personal', id: 43, item: 'stone', kind: 'sell', price: 4, quantity: 30, tribe_id: null, user_id: null},
+    {account: 'personal', id: 41, item: 'timber', kind: 'sell', price: 3, quantity: 50, tribe_id: null, user_id: null},
+    {account: 'personal', id: 40, item: 'timber', kind: 'sell', price: 2, quantity: 100, tribe_id: 2, user_id: 9},
+    {account: 'personal', id: 42, item: 'lumber', kind: 'sell', price: 6, quantity: 8, tribe_id: null, user_id: null},
+    {account: 'personal', id: 44, item: 'stone', kind: 'buy', price: 5, quantity: 10, tribe_id: 2, user_id: 9},
+  ];
+  await render('/tribes/tournaments/1/market');
+  // One list, one account choice and one button, however many listings there are
+  const rows = Array.from(sheet().querySelectorAll('li'));
+  expect(rows.map((row) => row.querySelector('strong')!.textContent)).toEqual(['Timber', 'Timber', 'Lumber', 'Stone']);
+  // Listings of one item sit together, cheapest first
+  expect(rows[0]).toHaveTextContent('2 TNB');
+  expect(rows[0]).toHaveTextContent('sam · Golden Owls');
+  expect(rows[1]).toHaveTextContent('3 TNB');
+  expect(rows[1]).toHaveTextContent('Opening stock');
+  expect(sheet().querySelectorAll('[role="radiogroup"][aria-label="Pay from"]')).toHaveLength(1);
+  expect(Array.from(sheet().querySelectorAll('button')).map((entry) => entry.textContent)).toEqual(['Buy']);
+  await type(quantityOf('How many timber to buy at 2 TNB each'), '20');
+  await type(quantityOf('How many lumber to buy at 6 TNB each'), '5');
+  await type(quantityOf('How many stone to buy at 4 TNB each'), '10');
+  expect(rows[0]).toHaveTextContent('40 TNB');
+  expect(order()).toHaveTextContent('Total110 TNBof 500 TNB in my wallet');
+  expect(order()).toHaveTextContent('Goods go into my pack');
+  await act(async () => (sheet().querySelector('[name="order-account"][value="tribe"]') as HTMLInputElement).click());
+  expect(order()).toHaveTextContent('Goods go into the warehouse');
+  expect(order()).toHaveTextContent('of 200 TNB in the treasury');
+  await submit('Buy');
+  expect(action).toHaveBeenCalledWith('fill_listings', {
+    account: 'tribe',
+    orders: [
+      {listing_id: 40, quantity: 20},
+      {listing_id: 42, quantity: 5},
+      {listing_id: 43, quantity: 10},
+    ],
+  });
+});
+
+it('says when an order costs more than the chosen account holds and offers the other one', async () => {
+  state.viewer!.wallet_balance = 30;
+  state.tribes[0].treasury = 150;
+  await render('/tribes/tournaments/1/market');
+  await type(quantityOf('How many timber to buy at 2 TNB each'), '40');
+  expect(order()).toHaveTextContent('50 TNB more than my wallet holds.');
+  await click('Use the treasury');
+  expect(order()).toHaveTextContent('Total80 TNBof 150 TNB in the treasury');
+  expect((sheet().querySelector('[name="order-account"][value="tribe"]') as HTMLInputElement).checked).toBe(true);
+  // Neither account can pay for this one, so no way out is offered
+  await type(quantityOf('How many timber to buy at 2 TNB each'), '100');
+  expect(order()).toHaveTextContent('50 TNB more than the treasury holds.');
+  expect(button('Use my wallet')).toBeUndefined();
+});
+
+it('only orders what the resource filter leaves on screen', async () => {
+  state.listings.push({
+    account: 'personal',
+    id: 41,
+    item: 'lumber',
+    kind: 'sell',
+    price: 6,
+    quantity: 8,
+    tribe_id: null,
+    user_id: null,
+  });
+  await render('/tribes/tournaments/1/market');
+  await type(quantityOf('How many timber to buy at 2 TNB each'), '10');
+  await type(quantityOf('How many lumber to buy at 6 TNB each'), '2');
+  expect(order()).toHaveTextContent('Total32 TNB');
+  const filter = sheet().querySelector('select') as HTMLSelectElement;
+  await act(async () => {
+    filter.value = 'lumber';
+    filter.dispatchEvent(new Event('change', {bubbles: true}));
+  });
+  expect(sheet().querySelectorAll('li')).toHaveLength(1);
+  expect(order()).toHaveTextContent('Total12 TNB');
+  await submit('Buy');
+  expect(action).toHaveBeenCalledWith('fill_listings', {account: 'personal', orders: [{listing_id: 41, quantity: 2}]});
+});
+
+it('supplies several buy orders at once from the pack or the warehouse', async () => {
+  state.listings = [
+    {account: 'personal', id: 50, item: 'timber', kind: 'buy', price: 5, quantity: 40, tribe_id: 2, user_id: 9},
+    {account: 'personal', id: 51, item: 'timber', kind: 'buy', price: 7, quantity: 6, tribe_id: 2, user_id: 9},
+    {account: 'personal', id: 52, item: 'lumber', kind: 'buy', price: 9, quantity: 6, tribe_id: 2, user_id: 9},
+  ];
+  await render('/tribes/tournaments/1/market');
+  expect(sheet()).toHaveTextContent('The stalls are empty');
+  await radio('listing-view', 'Wanted3');
+  const rows = Array.from(sheet().querySelectorAll('li'));
+  // The best paid request comes first
+  expect(rows[0]).toHaveTextContent('7 TNB');
+  expect(rows[0]).toHaveTextContent('You have 12');
+  // The pack holds no lumber, and the row says so instead of offering a field that cannot be used
+  expect(rows[2]).toHaveTextContent('None in my pack');
+  expect(rows[2].querySelector('input')).toBeNull();
+  const best = quantityOf('How many timber to sell at 7 TNB each');
+  const rest = quantityOf('How many timber to sell at 5 TNB each');
+  // Never more than the request wants, or than the pack holds
+  await type(best, '90');
+  expect(best.value).toBe('6');
+  await type(rest, '90');
+  expect(rest.value).toBe('12');
+  expect(order()).toHaveTextContent('You receive102 TNB');
+  expect(order()).toHaveTextContent('My pack holds only 12 timber.');
+  expect(order()).toHaveTextContent('TNB goes into my wallet');
+  await type(rest, '6');
+  expect(order()).toHaveTextContent('You receive72 TNBFor 2 orders');
+  await submit('Sell');
+  expect(action).toHaveBeenCalledWith('fill_listings', {
+    account: 'personal',
+    orders: [
+      {listing_id: 51, quantity: 6},
+      {listing_id: 50, quantity: 6},
+    ],
+  });
+});
+
+it('lists the player’s own orders with a way to cancel each', async () => {
+  state.listings = [
+    {account: 'personal', id: 60, item: 'timber', kind: 'sell', price: 3, quantity: 9, tribe_id: 1, user_id: 7},
+    {account: 'tribe', id: 61, item: 'lumber', kind: 'buy', price: 8, quantity: 4, tribe_id: 1, user_id: 7},
+  ];
+  await render('/tribes/tournaments/1/market');
+  // In the market itself the player's own listing is marked, and has no quantity to fill
+  expect(sheet().querySelector('li')).toHaveTextContent('Your listing');
+  expect(sheet().querySelector('li input')).toBeNull();
+  await radio('listing-view', 'My listings2');
+  const rows = Array.from(sheet().querySelectorAll('li'));
+  expect(rows[0]).toHaveTextContent('Selling from my pack');
+  expect(rows[1]).toHaveTextContent('Paying from the treasury');
+  expect(sheet().querySelector('[aria-label="Pay from"]')).toBeNull();
+  await act(async () => (rows[1].querySelector('button') as HTMLButtonElement).click());
+  expect(action).toHaveBeenCalledWith('cancel_listing', {listing_id: 61});
+});
+
+it('draws a scene where a panel has nothing to show yet', async () => {
+  state.units = [];
+  state.jobs = [];
+  const scenes = () =>
+    Array.from(container.querySelectorAll('svg[data-scene]')).map((entry) => entry.getAttribute('data-scene'));
+  await render();
+  expect(container).toHaveTextContent('All quiet on the border');
+  expect(container).toHaveTextContent('No weapons to aim yet');
+  expect(container).toHaveTextContent('Your worker is ready');
+  expect(container).toHaveTextContent('The campfire is lit');
+  expect(container).toHaveTextContent('Your tribe’s story starts here');
+  expect(scenes()).toEqual(['camp', 'camp', 'scroll', 'watch', 'range']);
+  // A scene is decoration: the headline and the line under it carry the meaning
+  expect(container.querySelector('svg[data-scene]')).toHaveAttribute('aria-hidden', 'true');
+  await click('Military');
+  expect(container).toHaveTextContent('No army yet');
+  expect(scenes()).toEqual(['range']);
+  state.listings = [];
+  await click('Marketplace');
+  expect(container).toHaveTextContent('The stalls are empty');
+  expect(scenes()).toEqual(['stall']);
+});
+
+it('shows the market without anything to fill in to someone who cannot trade', async () => {
+  state.tournament.status = 'finished';
+  await render('/tribes/tournaments/1/market');
+  expect(sheet().querySelector('li')).toHaveTextContent('Timber');
+  expect(sheet().querySelector('li input')).toBeNull();
+  expect(sheet().querySelector('button')).toBeNull();
 });
 
 it('leaves every amount for the player to enter', async () => {
@@ -380,17 +555,36 @@ it('leaves every amount for the player to enter', async () => {
 
 it('supports buying military batches with a required destination plot', async () => {
   state.listings = [
-    {account: 'personal', id: 40, item: 'catapult', kind: 'sell', price: 12, quantity: 2, tribe_id: 2, user_id: 9},
+    {
+      account: 'personal',
+      escrow_unit: {controller_id: 9, plot_id: 2},
+      id: 40,
+      item: 'catapult',
+      kind: 'sell',
+      price: 12,
+      quantity: 2,
+      tribe_id: 2,
+      user_id: 9,
+    },
   ];
   await render();
   await click('Marketplace');
   expect(container.querySelector('a[href="/profile/9"]:not([aria-hidden])')).toHaveTextContent('sam');
   expect(container.querySelector('a[href="/profile/9"][aria-hidden="true"]')).not.toBeNull();
-  const form = button('Buy').closest('form')!;
-  (form.querySelector('[name="plot_id"]') as HTMLSelectElement).value = '1';
-  await type(field(form, 'quantity'), '1');
-  await submit('Buy for 12 TNB');
-  expect(action).toHaveBeenCalledWith('fill_listing', {listing_id: 40, quantity: 1, account: 'personal', plot_id: 1});
+  const plot = sheet().querySelector('[aria-label="Where the catapult will be stationed"]') as HTMLSelectElement;
+  await type(quantityOf('How many catapult to buy at 12 TNB each'), '1');
+  // A batch of soldiers has to be stationed somewhere before it can be bought
+  await submit('Buy');
+  expect(action).not.toHaveBeenCalled();
+  await act(async () => {
+    plot.value = '1';
+    plot.dispatchEvent(new Event('change', {bubbles: true}));
+  });
+  await submit('Buy');
+  expect(action).toHaveBeenCalledWith('fill_listings', {
+    account: 'personal',
+    orders: [{listing_id: 40, plot_id: 1, quantity: 1}],
+  });
 });
 
 it('reveals finished standings and personal contributions without enabling stale actions', async () => {
@@ -425,12 +619,11 @@ it('preserves the chosen payment account after buying goods', async () => {
   await render();
   await click('Marketplace');
   expect(container.querySelector('a[href^="/profile/"]')).toBeNull();
-  const form = button('Buy').closest('form')!;
-  const account = form.querySelector('[name="account"][value="tribe"]') as HTMLInputElement;
+  const account = sheet().querySelector('[name="order-account"][value="tribe"]') as HTMLInputElement;
   await act(async () => account.click());
-  await type(field(form, 'quantity'), '1');
-  await submit('Buy for 2 TNB');
-  expect(action).toHaveBeenCalledWith('fill_listing', {listing_id: 40, quantity: 1, account: 'tribe'});
+  await type(quantityOf('How many timber to buy at 2 TNB each'), '1');
+  await submit('Buy');
+  expect(action).toHaveBeenCalledWith('fill_listings', {account: 'tribe', orders: [{listing_id: 40, quantity: 1}]});
   expect(account.checked).toBe(true);
 });
 
@@ -438,8 +631,8 @@ it('prevents teammates from filling their own shared treasury listing', async ()
   state.listings[0] = {...state.listings[0], user_id: 8, tribe_id: 1, account: 'tribe'};
   await render();
   await click('Marketplace');
-  expect(button('Buy')).toBeDisabled();
-  expect(container).toHaveTextContent('Your tribe owns this listing');
+  expect(sheet().querySelector('li')).toHaveTextContent('Your tribe’s listing');
+  expect(sheet().querySelector('li input')).toBeNull();
 });
 
 it('has no tribe page and no shared projects, and sends an old tribe address to the rosters', async () => {
