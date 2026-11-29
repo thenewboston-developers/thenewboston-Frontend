@@ -104,14 +104,14 @@ const Order = ({
   const finish = queueEnd(state, now) + seconds * 1000;
   const maximum = Math.max(1, Math.floor(catalog.queue_seconds / definition.seconds));
   const world = {run: () => go?.('world'), text: 'Open the world map'};
-  const worker = (userId: number) => (userId === state.viewer?.id ? 'You are' : `${memberName(state, userId)} is`);
+  const maker = (userId: number) => (userId === state.viewer?.id ? 'You are' : `${memberName(state, userId)} is`);
 
   // Everything that stops this recipe from being ordered at all is said in words, with the way out where there is
   // one. Controls that cannot be used are left off the page instead of being shown greyed out.
   let blocker: Omit<Callout, 'tone'> | null = null;
   if (!tribe)
     blocker = {
-      text: 'Only players in a tribe have a worker. The organizer assigns players to tribes.',
+      text: 'Only players in a tribe can make things. The organizer assigns players to tribes.',
       title: 'You need a tribe to make this',
     };
   else if (!canPlay)
@@ -123,7 +123,7 @@ const Order = ({
     const site = underway(state, tribe, facility);
     blocker = site
       ? {
-          text: `${worker(site.user_id)} building one, ready around ${time(site.end_at)}. ${sentence(a(name))} can be made as soon as it stands.`,
+          text: `${maker(site.user_id)} building one, ready around ${time(site.end_at)}. ${sentence(a(name))} can be made as soon as it stands.`,
           title: `${sentence(a(label(facility).toLowerCase()))} is on its way`,
         }
       : {
@@ -148,7 +148,7 @@ const Order = ({
     };
   else if (coming)
     status = {
-      text: `${worker(coming.user_id)} making one, ready around ${time(coming.end_at)}. One is all your tribe needs.`,
+      text: `${maker(coming.user_id)} making one, ready around ${time(coming.end_at)}. One is all your tribe needs.`,
       title: `${sentence(a(name))} is on its way to the warehouse`,
       tone: 'gold',
     };
@@ -185,7 +185,7 @@ const Order = ({
 
   let warning: ReactNode = '';
   if (finish > now + catalog.queue_seconds * 1000)
-    warning = `This would push your worker past ${Math.round(catalog.queue_seconds / 3600)} hours of queued work.`;
+    warning = `This would take your queue past ${Math.round(catalog.queue_seconds / 3600)} hours of work.`;
   else if (amount && finish > new Date(state.tournament.ends_at).getTime())
     warning = 'This would finish after the final battle.';
   else if (missing.length)
@@ -241,7 +241,7 @@ const Order = ({
         </span>
         <div>
           <h3>{label(recipe)}</h3>
-          <p>{ITEM_NOTES[recipe] ?? 'Made by your worker.'}</p>
+          <p>{ITEM_NOTES[recipe] ?? 'Made by hand.'}</p>
         </div>
       </S.DetailHead>
       <S.Facts>
@@ -387,7 +387,7 @@ const Order = ({
               {warning ||
                 (amount ? (
                   <>
-                    Takes <strong>{duration(seconds)}</strong> of worker time. Done around{' '}
+                    Takes you <strong>{duration(seconds)}</strong>. Done around{' '}
                     <strong>{time(new Date(finish).toISOString())}</strong>.
                   </>
                 ) : (
@@ -401,7 +401,7 @@ const Order = ({
   );
 };
 
-// The recipe book: everything a worker makes in numbers. Which page is open and which recipe was last looked at on each page are kept by the caller, so
+// The recipe book: everything a player makes in numbers. Which page is open and which recipe was last looked at on each page are kept by the caller, so
 // they outlive this section being taken off the page.
 const Workshop = ({
   book,

@@ -62,7 +62,7 @@ export const underway = (state: TribesState, tribe: Tribe | undefined, item: str
     )
     .sort((a, b) => new Date(a.end_at).getTime() - new Date(b.end_at).getTime())[0];
 
-// When the viewer's worker is free: now, or when the last thing queued for it ends
+// When the viewer is free: now, or when the last thing they queued ends
 export const queueEnd = (state: TribesState, now: number) =>
   Math.max(
     now,
@@ -142,7 +142,7 @@ export const tribesInRange = (state: TribesState, tribe: Tribe | undefined, plot
   );
 
 // The plots a soldier or a defense can be made on, each with what choosing it means. Goods need no plot: they are
-// made wherever the worker is and go straight into a pack or the warehouse.
+// made wherever the player is and go straight into a pack or the warehouse.
 export const spotsFor = (state: TribesState, tribe: Tribe | undefined, recipe: string): Spot[] => {
   const {catalog} = state;
   const owned = ownedPlots(state, tribe);

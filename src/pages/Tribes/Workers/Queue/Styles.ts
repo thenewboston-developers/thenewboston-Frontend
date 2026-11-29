@@ -143,6 +143,23 @@ export const Idle = styled.div`
   }
 `;
 
+// The player whose work this is: their picture beside the title
+export const Me = styled.div`
+  align-items: center;
+  display: flex;
+  gap: 12px;
+  min-width: 0;
+
+  > div {
+    min-width: 0;
+  }
+
+  p {
+    margin-bottom: 2px;
+    overflow-wrap: anywhere;
+  }
+`;
+
 export const Nudge = styled.button`
   align-items: center;
   background: ${palette.white};

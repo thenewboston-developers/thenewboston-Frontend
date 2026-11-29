@@ -1,84 +1,36 @@
 import styled from 'styled-components';
 
-import {easing, fonts, palette, shadows} from '../theme';
+import {easing, palette, shadows} from '../theme';
 
 export * from '../Styles';
 
-// The viewer's own tribe, in its color, at the head of its list of members
-export const Crest = styled.div<{$color: string}>`
+export const Member = styled.li`
   align-items: center;
-  background:
-    linear-gradient(110deg, ${({$color}) => $color}d9 0%, ${({$color}) => $color}40 34%, transparent 64%),
-    linear-gradient(160deg, ${palette.forest} 0%, ${palette.ink} 100%);
-  color: ${palette.white};
+  border-bottom: 1px solid ${palette.lineSoft};
   display: flex;
-  flex-wrap: wrap;
-  gap: 14px 16px;
-  padding: 20px;
+  font-size: 13.5px;
+  gap: 8px;
+  padding: 8px 0;
 
-  > div {
+  &:last-child {
+    border-bottom: 0;
+  }
+
+  > div:first-child {
+    flex: 1;
     min-width: 0;
   }
 
-  h2 {
-    color: ${palette.white};
-    font-family: ${fonts.display};
-    font-size: 24px;
-    font-weight: 600;
-    letter-spacing: -0.02em;
-    line-height: 1.1;
-    margin: 0;
-    overflow-wrap: anywhere;
-  }
-
-  em {
-    color: rgba(255, 255, 255, 0.78);
-    display: block;
-    font-size: 13px;
-    margin-top: 5px;
+  strong {
     overflow-wrap: anywhere;
   }
 `;
 
-export const CrestAction = styled.div`
-  flex-basis: 100%;
-
-  button {
-    background: rgba(255, 255, 255, 0.12);
-    border-color: rgba(255, 255, 255, 0.3);
-    box-shadow: none;
-    color: ${palette.white};
-  }
-`;
-
-export const CrestBody = styled.div`
-  padding: 6px 20px 18px;
-
-  > p {
-    margin-top: 12px;
-  }
-`;
-
-export const Slot = styled.span`
-  border: 1.5px dashed #d2c9b1;
-  border-radius: 50%;
-  display: inline-block;
-  flex-shrink: 0;
-  height: 28px;
-  margin-left: -6px;
-  width: 28px;
-`;
-
-export const Slots = styled.div`
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  padding-left: 6px;
-  row-gap: 4px;
-
-  > a {
-    margin-left: -6px;
-  }
+export const Members = styled.ul`
+  border-top: 1px solid ${palette.lineSoft};
+  list-style: none;
+  margin: 0;
+  padding: 0;
 `;
 
 export const TribeCard = styled.article<{$color: string; $own?: boolean}>`
@@ -141,11 +93,15 @@ export const TribeCard = styled.article<{$color: string; $own?: boolean}>`
 
 export const TribeFooter = styled.div`
   align-items: center;
+  color: ${palette.faint};
   display: flex;
   flex-wrap: wrap;
+  font-size: 12px;
+  font-weight: 600;
   gap: 10px;
   justify-content: space-between;
   margin-top: auto;
+  min-height: 34px;
 `;
 
 export const TribeHead = styled.div`
@@ -158,6 +114,13 @@ export const TribeHead = styled.div`
     flex: 1;
     min-width: 0;
   }
+`;
+
+// Tribes share the width evenly, however many there are
+export const Tribes = styled.div`
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
 `;
 
 export const TribeStats = styled.div`
@@ -173,4 +136,10 @@ export const TribeStats = styled.div`
     display: inline-flex;
     gap: 5px;
   }
+`;
+
+export const Vacant = styled.li`
+  color: ${palette.faint};
+  font-size: 13px;
+  padding: 10px 0 2px;
 `;

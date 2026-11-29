@@ -21,7 +21,7 @@ const GROUPS = [
 
 export const PLACES: Record<S.Place, string> = {pack: 'your pack', warehouse: 'the warehouse'};
 
-// Notes every change in a count for a moment, whether the player moved the goods or a worker just delivered them
+// Notes every change in a count for a moment, whether the player moved the goods or their work just delivered them
 const useDelta = (value: number) => {
   const [delta, setDelta] = useState<{amount: number; id: number} | null>(null);
   const previous = useRef(value);

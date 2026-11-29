@@ -69,14 +69,14 @@ const SECTIONS: {icon: LucideIcon; id: string; text: string}[] = [
 
 // Shown for a moment after the server confirms an action, so every move gets an answer
 const CONFIRMATIONS: Record<string, string> = {
-  cancel_job: 'Assignment cancelled. Unused materials came back.',
+  cancel_job: 'Work cancelled. Unused materials came back.',
   cancel_listing: 'Listing cancelled and escrow returned.',
   create_listing: 'Your listing is on the market.',
   deploy: 'Deployment saved.',
   fill_listing: 'Trade complete.',
   fill_listings: 'Trade complete.',
   purchase_land: 'The land is yours.',
-  queue: 'Your worker has new orders.',
+  queue: 'Added to your queue.',
   transfer_items: 'Goods moved.',
   transfer_unit: 'Units handed over.',
   treasury_deposit: 'Deposited into the treasury.',
@@ -297,7 +297,7 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
     // The conversations and the activity record live on the overview, whichever page stands in for it in this phase
     // of the tournament
     const messages = current === 'home' && tribe ? <Messages {...props} /> : null;
-    const record = current === 'home' && tribe ? <Activity state={state} /> : null;
+    const record = current === 'home' && tribe ? <Activity now={now} state={state} /> : null;
     switch (selected) {
       case 'rosters':
         return (

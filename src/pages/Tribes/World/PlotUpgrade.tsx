@@ -12,8 +12,14 @@ import {a} from '../Workers/words';
 import * as S from './Styles';
 
 /** The parent keys this component by tournament, viewer and plot so a selection never reuses another order. */
-const PlotUpgrade = ({plot, upgrade, ...props}: TribesPanelProps & {plot: TribesPlot; upgrade: Structure}) => {
-  const [opened, setOpened] = useState(false);
+const PlotUpgrade = ({
+  plot,
+  startOpen = false,
+  upgrade,
+  ...props
+}: TribesPanelProps & {plot: TribesPlot; startOpen?: boolean; upgrade: Structure}) => {
+  // Open from the start when the player was sent here to order this very upgrade
+  const [opened, setOpened] = useState(startOpen && upgrade.state === 'none');
   const [queued, setQueued] = useState(false);
   const {busy, canPlay, state, tribe} = props;
   const name = label(upgrade.item).toLowerCase();
@@ -55,7 +61,7 @@ const PlotUpgrade = ({plot, upgrade, ...props}: TribesPanelProps & {plot: Tribes
         <Check aria-hidden size={20} />
         <div>
           <strong>{label(upgrade.item)} queued</strong>
-          Your worker will build it on {plotName(plot)}. Follow its progress in Production.
+          You will build it on {plotName(plot)}. Follow its progress in Production.
         </div>
       </S.UpgradeSuccess>
     );

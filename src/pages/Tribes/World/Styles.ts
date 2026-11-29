@@ -2,10 +2,102 @@ import styled from 'styled-components';
 
 import {breakpoints} from 'styles';
 
-import {palette} from '../theme';
+import {palette, shadows} from '../theme';
 import {BuildPanel as UBuildPanel} from '../Workers/Styles';
 
 export * from '../Styles';
+
+// The tribe's own plots under the map: a tap selects the plot on the map and opens its card
+export const Land = styled.div`
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 14px 18px 16px;
+`;
+
+export const LandHead = styled.p`
+  align-items: baseline;
+  color: ${palette.goldBright};
+  display: flex;
+  font-size: 11px;
+  font-weight: 750;
+  gap: 10px;
+  justify-content: space-between;
+  letter-spacing: 0.12em;
+  margin: 0 0 10px;
+  text-transform: uppercase;
+
+  small {
+    color: #a9bfb1;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+`;
+
+export const LandPlot = styled.button`
+  align-items: center;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  color: ${palette.white};
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 650;
+  gap: 8px;
+  padding: 6px 12px 6px 8px;
+  text-align: left;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+
+  small {
+    align-items: center;
+    color: #a9bfb1;
+    display: flex;
+    font-size: 11px;
+    font-weight: 500;
+    gap: 4px;
+  }
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.11);
+  }
+
+  &:focus-visible {
+    box-shadow: ${shadows.focus};
+    outline: none;
+  }
+
+  &[aria-pressed='true'] {
+    background: rgba(246, 200, 101, 0.16);
+    border-color: ${palette.goldBright};
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+`;
+
+export const LandPlots = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  /* On a phone a long list would push the plot's own card far down, so the plots run in one row that swipes */
+  @media (max-width: ${breakpoints.mobile}) {
+    flex-wrap: nowrap;
+    margin: 0 -18px;
+    overflow-x: auto;
+    padding: 2px 18px 6px;
+    scrollbar-width: none;
+
+    > button {
+      flex-shrink: 0;
+    }
+  }
+`;
 
 export const Legend = styled.div`
   display: flex;
@@ -75,6 +167,11 @@ export const PlotHead = styled.div`
   h2 {
     margin: 0;
   }
+`;
+
+// A value with a line of detail under it, set against the right edge like the other values of the card
+export const RowValue = styled.span`
+  text-align: right;
 `;
 
 export const Structures = styled.span`

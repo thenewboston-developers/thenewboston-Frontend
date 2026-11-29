@@ -139,7 +139,7 @@ test.each([
   expect(container).toHaveTextContent('Meet your tribe.');
   expect(container).toHaveTextContent('One simultaneous battle.');
   expect(container).toHaveTextContent('Land and what it yields');
-  expect(container).toHaveTextContent('Everything your worker can make');
+  expect(container).toHaveTextContent('Everything you can make');
   expect(container.querySelector('table')).toHaveTextContent('Lumber');
   expect(getTribesCatalog).toHaveBeenCalledTimes(1);
   expect(getTribesState).not.toHaveBeenCalled();
@@ -174,7 +174,7 @@ test('signed-out visitors can independently expand all six rule panels even when
   expect(panels).toHaveLength(6);
   const importantRules = [
     ['The organizer enrolls players and assigns tribes', 'Every member has equal economic permissions'],
-    ['queue up to 24 hours', 'Completed work is retained when you cancel'],
+    ['queue up to 24 hours', 'Completed work is kept when you cancel a job'],
     [
       'All prices use actual TNB',
       'Every member can spend or withdraw',
@@ -213,13 +213,13 @@ test('signed-out visitors can independently expand all six rule panels even when
 test('catalog errors keep all rules available and can be retried independently of a game', async () => {
   jest.mocked(getTribesCatalog).mockRejectedValueOnce(new Error('offline'));
   await render('/tribes/guide');
-  expect(container).toHaveTextContent('Your worker keeps going.');
+  expect(container).toHaveTextContent('Your work carries on.');
   expect(container).toHaveTextContent('The resource and recipe catalog could not be loaded');
   const retry = Array.from(container.querySelectorAll('button')).find(
     (button) => button.textContent?.trim() === 'Retry catalog',
   )!;
   await act(async () => retry.click());
-  expect(container).toHaveTextContent('Everything your worker can make');
+  expect(container).toHaveTextContent('Everything you can make');
   expect(container).not.toHaveTextContent('could not be loaded');
   expect(getTribesState).not.toHaveBeenCalled();
   expect(getTribesTournaments).not.toHaveBeenCalled();
@@ -227,7 +227,7 @@ test('catalog errors keep all rules available and can be retried independently o
 
 test('the in-game guide retains its explicit tournament scope', async () => {
   await render('/tribes/tournaments/25/guide');
-  expect(container).toHaveTextContent('Your worker keeps going.');
+  expect(container).toHaveTextContent('Your work carries on.');
   expect(getTribesState).toHaveBeenLastCalledWith(25, expect.any(AbortSignal));
   expect(getTribesCatalog).not.toHaveBeenCalled();
 });

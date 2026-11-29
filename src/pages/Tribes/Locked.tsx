@@ -40,12 +40,12 @@ const COPY: Record<string, {icons: string[]; points: string[]; text: string; tit
   production: {
     icons: ['worker', 'pickaxe', 'workshop'],
     points: [
-      'One worker each, up to 24 hours of queued work',
+      'One job at a time, with up to 24 hours of work lined up',
       'Gather six resources and refine them into materials',
       'Upgrade your land, and build a furnace and a workshop for the tribe',
     ],
-    text: 'Your worker starts when the tournament does, and keeps going while you are away.',
-    title: 'Your worker is waiting',
+    text: 'Work starts when the tournament does, and carries on while you are away.',
+    title: 'No work to do yet',
   },
   world: {
     icons: ['forest', 'iron_deposit', 'plains'],

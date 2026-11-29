@@ -1,4 +1,4 @@
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {Pickaxe} from 'lucide-react';
 
 import {TribesPanelProps} from 'types/tribes';
@@ -6,13 +6,12 @@ import {TribesPanelProps} from 'types/tribes';
 import ItemIcon from '../art/ItemIcon';
 import {AccountField, ActionForm, count, itemKind, label, ownedPlots} from '../common';
 import EmptyState from '../components/EmptyState';
+import {clearRequestedPlot, requestedPlot, requestPlot} from '../plotRequest';
 
 import {useBook} from './book';
 import Facilities from './Facilities';
-import Land from './Land';
 import {WorkerQueue} from './Queue';
 import {gatherRate, hasTool, TOOL_GOODS, toolFor, upgradeStatus} from './rules';
-import {clearRequestedSite, requestedSite, Site} from './site';
 import * as S from './Styles';
 import {a, sentence} from './words';
 import Workshop from './Workshop';
@@ -20,6 +19,8 @@ import Workshop from './Workshop';
 export {WorkerQueue};
 
 const HOURS = [1, 2, 4, 8, 12];
+// Where a pinned card rests: just under the section tabs, which stay at the top of the window
+const PINNED_TOP = 76;
 
 const Gather = ({
   act,
@@ -32,7 +33,8 @@ const Gather = ({
 }: TribesPanelProps & {onOpen: (item: string) => void; onUpgrade: (plotId: number) => void}) => {
   const owned = ownedPlots(state, tribe);
   const [hours, setHours] = useState(4);
-  const [plotId, setPlotId] = useState<number | undefined>(owned[0]?.id);
+  // The world map can send the player here to gather on the plot they were looking at
+  const [plotId, setPlotId] = useState<number | undefined>(() => requestedPlot('gather') ?? owned[0]?.id);
   const plot = owned.find((entry) => entry.id === plotId) ?? owned[0];
   const resource = plot ? state.catalog.land[plot.terrain]?.resource : undefined;
   const tool = resource ? toolFor(resource) : null;
@@ -41,14 +43,14 @@ const Gather = ({
   // The plot's own upgrade is offered the same way, while the plot does not have it
   const upgrade = plot && canPlay ? upgradeStatus(state, tribe, plot) : null;
   return (
-    <S.Card>
+    <S.Card id="gather">
       <S.Eyebrow>
-        <Pickaxe size={14} /> Put your worker to work
+        <Pickaxe size={14} /> On your tribe’s land
       </S.Eyebrow>
       <h2>Gather resources</h2>
       <S.Muted>
-        Choose one of your tribe’s plots and an assignment length. Resources arrive a little at a time; the right tool,
-        an upgrade on the plot and experience all speed it up.
+        Choose one of your tribe’s plots and how long to gather there. Resources arrive a little at a time; the right
+        tool, an upgrade on the plot and experience all speed it up.
       </S.Muted>
       {!owned.length && (
         <EmptyState scene="land" title="No land to work yet">
@@ -96,8 +98,8 @@ const Gather = ({
           </S.FieldGroup>
         )}
         <S.InlineFields>
-          <S.FieldGroup aria-label="Assignment length" role="radiogroup">
-            Assignment length
+          <S.FieldGroup aria-label="Gather for" role="radiogroup">
+            Gather for
             <S.Segmented>
               {HOURS.map((option) => (
                 <S.Segment key={option}>
@@ -151,35 +153,48 @@ const Gather = ({
 const reveal = (id: string, block: ScrollLogicalPosition = 'start') =>
   document.getElementById(id)?.scrollIntoView?.({behavior: 'smooth', block});
 
-const siteId = (site: Site) => ('facility' in site ? 'facilities' : `land-${site.plotId}`);
-
 const Workers = (props: TribesPanelProps) => {
-  const {state} = props;
+  const {go, state} = props;
   const [book, setBook] = useBook(state.viewer?.id, state.tournament.id);
-  // The building form that is open, if any. Another section can ask for one before sending the player here.
-  const [site, setSite] = useState<Site | null>(requestedSite);
+  // The facility whose building form is open, if any
+  const [facility, setFacility] = useState<string | null>(null);
+  const aside = useRef<HTMLDivElement>(null);
+
+  // The player's own work stays in view beside the long recipe book. A queue taller than the window is pinned by
+  // its foot instead of its head, so scrolling down still reaches its last job.
+  useEffect(() => {
+    const element = aside.current;
+    if (!element || typeof ResizeObserver === 'undefined') return undefined;
+    const pin = () => {
+      const top = Math.min(PINNED_TOP, window.innerHeight - element.offsetHeight - 16);
+      element.style.setProperty('--pinned-top', `${top}px`);
+    };
+    const observer = new ResizeObserver(pin);
+    observer.observe(element);
+    window.addEventListener('resize', pin);
+    pin();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', pin);
+    };
+  }, []);
 
   useEffect(() => {
-    const asked = requestedSite();
-    if (!asked) return undefined;
-    // The section first settles at its own top; the form is brought into view after that
+    if (requestedPlot('gather') === null) return undefined;
+    // The section first settles at its own top; the gathering form is brought into view after that
     const timer = window.setTimeout(() => {
-      clearRequestedSite();
-      reveal(siteId(asked), 'center');
+      clearRequestedPlot();
+      reveal('gather', 'nearest');
     }, 80);
     return () => window.clearTimeout(timer);
   }, []);
-
-  const handleSite = (next: Site) => {
-    setSite(next);
-    reveal(siteId(next), 'facility' in next ? 'start' : 'center');
-  };
 
   // Opens the recipe book at a recipe, on whichever page it is listed. A facility is not in the book: it is built
   // from the tribe's facilities, so that form opens instead.
   const handleOpen = (item: string) => {
     if (state.catalog.buildings[item]) {
-      handleSite({facility: item});
+      setFacility(item);
+      reveal('facilities');
       return;
     }
     const page = itemKind(state.catalog, item);
@@ -192,26 +207,23 @@ const Workers = (props: TribesPanelProps) => {
     if (!state.catalog.buildings[item]) reveal('recipes');
   };
 
+  // A plot is upgraded where the land is: the world map opens on the plot with the upgrade ready to order
+  const handleUpgrade = (plotId: number) => {
+    requestPlot(plotId, 'upgrade');
+    go?.('world');
+  };
+
   return (
     <S.Stack>
-      <Facilities
-        {...props}
-        onOpen={(item) => setSite(item ? {facility: item} : null)}
-        open={site && 'facility' in site ? site.facility : null}
-      />
+      <Facilities {...props} onOpen={setFacility} open={facility} />
       <S.Grid>
         <S.Stack>
-          <Gather {...props} onOpen={handleReveal} onUpgrade={(plotId) => handleSite({plotId})} />
+          <Gather {...props} onOpen={handleReveal} onUpgrade={handleUpgrade} />
           <Workshop {...props} book={book} onBook={setBook} onOpen={handleOpen} />
         </S.Stack>
-        <S.Stack>
+        <S.Aside ref={aside}>
           <WorkerQueue {...props} />
-          <Land
-            {...props}
-            onOpen={(plotId) => setSite(plotId === null ? null : {plotId})}
-            open={site && 'plotId' in site ? site.plotId : null}
-          />
-        </S.Stack>
+        </S.Aside>
       </S.Grid>
     </S.Stack>
   );

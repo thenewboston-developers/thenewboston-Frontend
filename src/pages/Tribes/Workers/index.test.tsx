@@ -3,8 +3,9 @@ import {createRoot, Root} from 'react-dom/client';
 
 import {TribesState} from 'types/tribes';
 
+import {clearRequestedPlot, requestedPlot, requestPlot} from '../plotRequest';
+
 import Workers from './index';
-import {clearRequestedSite, requestSite} from './site';
 
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
 const now = new Date('2026-11-26T12:00:00Z').getTime();
@@ -139,8 +140,7 @@ const reopen = async () => {
 const book = () => container.querySelector('#recipes') as HTMLElement;
 const facilities = () => container.querySelector('#facilities') as HTMLElement;
 const facility = (item: string) => container.querySelector(`[data-facility="${item}"]`) as HTMLElement;
-const land = () => container.querySelector('#land') as HTMLElement;
-const plotRow = (id: number) => container.querySelector(`#land-${id}`) as HTMLElement;
+const gather = () => container.querySelector('#gather') as HTMLElement;
 const buttonWith = (text: string, within: HTMLElement = container) =>
   Array.from(within.querySelectorAll('button')).find((entry) => entry.textContent!.trim() === text)!;
 const click = async (text: string, within?: HTMLElement) => act(async () => buttonWith(text, within).click());
@@ -179,7 +179,7 @@ const submit = async () =>
 
 beforeEach(() => {
   localStorage.clear();
-  clearRequestedSite();
+  clearRequestedPlot();
   action.mockReset();
   action.mockResolvedValue(true);
   go.mockReset();
@@ -422,77 +422,39 @@ it('says what each plot means for a weapon and suggests the one in range of an e
   ]);
 });
 
-it('upgrades land plot by plot, from the plot itself', async () => {
+it('leaves land to the world map: the page is the facilities, gathering, the recipe book and the player’s own work', async () => {
   await render();
-  expect(land()).toHaveTextContent('0 of 2 upgraded');
-  expect(plotRow(1)).toHaveTextContent('Plains (1, 1)Home');
-  expect(plotRow(1)).toHaveTextContent('Wheat · 10 an hour, 20 with a farm');
-  expect(plotRow(2)).toHaveTextContent('Timber · 10 an hour, 20 with a lumber camp');
-  expect(plotRow(2)).toHaveTextContent('The workshop stands here');
-  expect(plotRow(3)).toHaveTextContent('No upgrade for this land');
-  expect(plotRow(3).querySelector('button')).toBeNull();
-  await click('Add a farm');
-  const form = plotRow(1).querySelector('form') as HTMLFormElement;
-  expect(plotRow(1)).toHaveTextContent('Add a farm to Plains (1, 1)');
-  expect(plotRow(1)).toHaveTextContent('Gathering wheat here goes from 10 to 20 an hour for you');
-  // The plot is the one the form was opened on, so it is not asked for
-  expect(form.querySelector('[name="plot_id"]')).toBeNull();
-  // Only one form is open at a time
-  await click('Add a lumber camp');
-  expect(plotRow(1).querySelector('form')).toBeNull();
-  await send(plotRow(2).querySelector('form') as HTMLFormElement);
-  expect(action).toHaveBeenCalledWith('queue', {
-    item: 'lumber_camp',
-    kind: 'build',
-    plot_id: 2,
-    quantity: 1,
-    source: 'tribe',
-  });
-  expect(land().querySelector('form')).toBeNull();
-  // An upgrade that stands or is on its way takes the place of the button
-  state.plots[0].buildings = ['farm'];
-  state.jobs = [
-    {
-      completed: 0,
-      destination: 'tribe',
-      end_at: '2026-11-26T13:00:00Z',
-      id: 8,
-      item: 'lumber_camp',
-      kind: 'build',
-      plot_id: 2,
-      quantity: 1,
-      source: 'tribe',
-      start_at: '2026-11-26T12:00:00Z',
-      status: 'working',
-      tribe_id: 1,
-      user_id: 8,
-    },
-  ];
-  await render();
-  expect(land()).toHaveTextContent('1 of 2 upgraded');
-  expect(plotRow(1)).toHaveTextContent('Wheat · 20 an hour');
-  expect(plotRow(1)).toHaveTextContent('Farm +10 an hour');
-  expect(plotRow(2)).toHaveTextContent('Lumber camp alex ·');
-  expect(land().querySelector('button[aria-expanded]')).toBeNull();
-  await click('Open the world map');
-  expect(go).toHaveBeenCalledWith('world');
+  expect(Array.from(container.querySelectorAll('h2')).map((entry) => entry.textContent)).toEqual([
+    'Tribe facilities',
+    'Gather resources',
+    'Craft and manufacture',
+    'Your work',
+  ]);
+  expect(container).not.toHaveTextContent('Your land');
+  expect(container.querySelector('#land')).toBeNull();
+  // Every plot can still be chosen to gather on, with what it yields an hour
+  expect(
+    Array.from(gather().querySelectorAll('[name="plot_id"]')).map((entry) => entry.closest('label')!.textContent),
+  ).toEqual(['Wheat1, 1 · 10/h', 'Timber2, 1 · 10/h', 'Stone4, 1 · 10/h']);
 });
 
-it('offers the upgrade of the plot being gathered on and opens a form asked for from another section', async () => {
+it('sends the upgrade of the plot being gathered on to the world map and gathers on a plot the map asked for', async () => {
   await render();
   expect(container).toHaveTextContent(
     'This plot has no farm yet. A farm adds +10 wheat an hour here for every member.',
   );
   await click('Upgrade this plot');
-  expect(plotRow(1).querySelector('form')).not.toBeNull();
+  // The map opens on that plot with the upgrade ready to order
+  expect(requestedPlot('upgrade')).toBe(1);
+  expect(go).toHaveBeenCalledWith('world');
   // The quarry has no upgrade in this tournament, so nothing is offered for it
   await act(async () => (container.querySelector('[name="plot_id"][value="3"]') as HTMLInputElement).click());
   expect(container).not.toHaveTextContent('Upgrade this plot');
-  // The world map sends the player here with the form of a plot already open
-  requestSite({plotId: 2});
+  // The world map sends the player here to gather on the plot they were looking at
+  requestPlot(2, 'gather');
   await reopen();
-  expect(plotRow(2).querySelector('form')).not.toBeNull();
-  expect(plotRow(1).querySelector('form')).toBeNull();
+  expect(gather().querySelector<HTMLInputElement>('[name="plot_id"]:checked')!.value).toBe('2');
+  expect(gather()).toHaveTextContent('About 40 timber over 4 hours');
 });
 
 it('makes one tool for the whole tribe unless more are asked for', async () => {
@@ -581,7 +543,6 @@ it('tells a spectator why nothing can be ordered', async () => {
   expect(book()).toHaveTextContent('You need a tribe to make this');
   expect(order()).toBeNull();
   expect(facilities()).toBeNull();
-  expect(land().querySelector('button')).toBeNull();
 });
 
 it('leaves the building buttons off once production has closed', async () => {
@@ -592,6 +553,5 @@ it('leaves the building buttons off once production has closed', async () => {
   );
   expect(facility('furnace')).toHaveTextContent('Not built');
   expect(facilities().querySelector('button')).toBeNull();
-  expect(plotRow(1)).toHaveTextContent('No farm');
-  expect(land().querySelector('button')).toBeNull();
+  expect(container).not.toHaveTextContent('Upgrade this plot');
 });

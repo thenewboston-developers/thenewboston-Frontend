@@ -50,7 +50,7 @@ const Build = ({
   else if (plot.buildings.length + reserved.length >= catalog.building_capacity)
     warning = 'This plot has no building space left.';
   else if (finish > now + catalog.queue_seconds * 1000)
-    warning = `This would push your worker past ${Math.round(catalog.queue_seconds / 3600)} hours of queued work.`;
+    warning = `This would take your queue past ${Math.round(catalog.queue_seconds / 3600)} hours of work.`;
   else if (finish > new Date(state.tournament.ends_at).getTime()) warning = 'This would finish after the final battle.';
   else if (missing.length)
     warning = (
@@ -104,7 +104,7 @@ const Build = ({
         <S.Estimate>
           <Clock size={18} />
           <span>
-            Takes <strong>{duration(definition.seconds)}</strong> of your worker’s time. Done around{' '}
+            Takes you <strong>{duration(definition.seconds)}</strong>. Done around{' '}
             <strong>{time(new Date(finish).toISOString())}</strong>.
           </span>
         </S.Estimate>

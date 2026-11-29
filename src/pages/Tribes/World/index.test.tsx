@@ -5,6 +5,8 @@ import {MemoryRouter} from 'react-router-dom';
 import {TribesPanelProps, TribesState} from 'types/tribes';
 import {captureAnalyticsEvent} from 'utils/analytics';
 
+import {clearRequestedPlot, requestedPlot, requestPlot} from '../plotRequest';
+
 import World from './index';
 
 jest.mock('utils/analytics', () => ({captureAnalyticsEvent: jest.fn()}));
@@ -119,6 +121,7 @@ const submit = async () =>
 
 beforeEach(() => {
   jest.clearAllMocks();
+  clearRequestedPlot();
   action.mockReset();
   action.mockResolvedValue(true);
   go.mockReset();
@@ -172,7 +175,7 @@ it('opens the selected plot’s upgrade inline and keeps it separate from the tr
   expect(container.querySelector('#world-upgrade-1 form')).not.toBeNull();
   expect(container).toHaveTextContent('Gather wheat here at 20 an hour instead of 10');
   expect(container).toHaveTextContent('Materials15 Timber');
-  expect(container).toHaveTextContent('Takes 1h 0m of your worker’s time');
+  expect(container).toHaveTextContent('Takes you 1h 0m. Done around');
   expect(container).not.toHaveTextContent('Put your worker here');
   expect(go).not.toHaveBeenCalled();
 
@@ -188,6 +191,70 @@ it('opens the selected plot’s upgrade inline and keeps it separate from the tr
   await select(4);
   expect(container).toHaveTextContent('Land upgradeNone yet');
   expect(buttonWith('Add a lumber camp')).toBeUndefined();
+});
+
+it('lists the tribe’s own land under the map and says what each plot yields, has and could take', async () => {
+  const land = () => Array.from(container.querySelectorAll<HTMLButtonElement>('[data-land]'));
+  state.jobs = [
+    {
+      completed: 0,
+      destination: null,
+      end_at: '2026-11-26T14:00:00Z',
+      id: 8,
+      item: 'quarry_building',
+      kind: 'build',
+      plot_id: 6,
+      quantity: 1,
+      source: 'tribe',
+      start_at: '2026-11-26T13:00:00Z',
+      status: 'queued',
+      tribe_id: 1,
+      user_id: 7,
+    },
+  ];
+  await render();
+  expect(container).toHaveTextContent('Your tribe’s land1 of 3 upgraded');
+  expect(land().map((entry) => entry.textContent)).toEqual([
+    'Plains (1, 1) Can take a farm',
+    'Forest (2, 1) Lumber camp',
+    'Wilderness (1, 2)No upgrade for this land',
+    'Quarry (3, 2) Quarry on its way',
+  ]);
+  // The home plot is the one selected to begin with
+  expect(land()[0]).toHaveAttribute('aria-pressed', 'true');
+  expect(container.querySelector('#plot')).toHaveTextContent('You gather10 wheat an hour20 with a farm');
+  // A plot picked from the list is selected on the map and opens in the card beside it
+  await act(async () => land()[3].click());
+  expect(container.querySelector('button[data-plot="6"]')).toHaveAttribute('aria-pressed', 'true');
+  expect(container.querySelector('#plot')).toHaveTextContent('Land upgradeQuarry on its way');
+  expect(container.querySelector('#plot')).toHaveTextContent('You have it queued · ready around');
+  await act(async () => land()[1].click());
+  expect(container.querySelector('#plot')).toHaveTextContent('You gather20 timber an hour');
+  expect(container.querySelector('#plot')).not.toHaveTextContent('with a lumber camp');
+  // From the plot's card the player goes straight to gathering on it
+  await click('Gather timber here');
+  expect(requestedPlot('gather')).toBe(2);
+  expect(go).toHaveBeenCalledWith('production');
+  // Someone else's land, and a viewer who cannot play, get neither the rate nor the shortcut
+  await select(4);
+  expect(container.querySelector('#plot')).not.toHaveTextContent('You gather');
+  await render({canPlay: false});
+  await act(async () => land()[1].click());
+  expect(buttonWith('Gather timber here')).toBeUndefined();
+});
+
+it('opens on the plot another section asked to upgrade, with the order ready', async () => {
+  requestPlot(6, 'upgrade');
+  await render();
+  expect(container.querySelector('button[data-plot="6"]')).toHaveAttribute('aria-pressed', 'true');
+  expect(container.querySelector('#world-upgrade-6 form')).not.toBeNull();
+  expect(container).toHaveTextContent('Add a quarry');
+  // Looking at another plot and coming back starts closed again
+  await select(1);
+  expect(container.querySelector('form')).toBeNull();
+  await select(6);
+  expect(container.querySelector('form')).toBeNull();
+  expect(buttonWith('Add a quarry')).toBeDefined();
 });
 
 it('explains that connecting land must be purchased before a distant plot', async () => {
@@ -219,7 +286,7 @@ it('queues the quarry on the selected plot using the chosen materials source wit
   });
   expect(container.querySelector('form')).toBeNull();
   expect(container).toHaveTextContent('Quarry queued');
-  expect(container).toHaveTextContent('Your worker will build it on Quarry (3, 2)');
+  expect(container).toHaveTextContent('You will build it on Quarry (3, 2)');
   expect(go).not.toHaveBeenCalled();
   expect(
     (captureAnalyticsEvent as jest.Mock).mock.calls.filter(([event]) => event === 'game_upgrade_cancelled'),
@@ -380,7 +447,7 @@ it.each(['queue', 'battle', 'capacity'] as const)(
     const warning = {
       battle: 'finish after the final battle',
       capacity: 'no building space left',
-      queue: '24 hours of queued work',
+      queue: 'take your queue past 24 hours of work',
     };
     expect(container).toHaveTextContent(warning[limit]);
     await submit();
