@@ -1,6 +1,6 @@
-import {Tribe, TribesJob, TribesPlot, TribesState} from 'types/tribes';
+import {Tribe, TribesInventory, TribesJob, TribesPlot, TribesState} from 'types/tribes';
 
-import {count, distance, label, ownedPlots} from '../common';
+import {count, distance, isFacility, label, ownedPlots} from '../common';
 
 // These mirror the server's rules so the forms can say what an order will do before it is sent
 
@@ -8,6 +8,16 @@ const MINED = ['iron_ore', 'coal'];
 
 // What each tool speeds up, in the words used on the page
 export const TOOL_GOODS: Record<string, string> = {axe: 'timber', pickaxe: 'ore, coal and stone'};
+
+// A building of the viewer's tribe: standing, on its way, or not there yet
+export interface Structure {
+  item: string;
+  // The unfinished job, while it is on its way
+  job?: TribesJob;
+  // Where it stands or will stand
+  plot?: TribesPlot;
+  state: 'built' | 'none' | 'rising';
+}
 
 export interface Spot {
   blocked?: string;
@@ -52,6 +62,64 @@ export const underway = (state: TribesState, tribe: Tribe | undefined, item: str
     )
     .sort((a, b) => new Date(a.end_at).getTime() - new Date(b.end_at).getTime())[0];
 
+// When the viewer's worker is free: now, or when the last thing queued for it ends
+export const queueEnd = (state: TribesState, now: number) =>
+  Math.max(
+    now,
+    ...state.jobs
+      .filter((job) => job.user_id === state.viewer?.id && open(job))
+      .map((job) => new Date(job.end_at).getTime()),
+  );
+
+// What a store lacks for an order, in words: "3 timber", "10 stone"
+export const shortage = (inputs: [string, number][], stock: TribesInventory, basis = 1) =>
+  inputs
+    .filter(([item, each]) => (stock[item] ?? 0) < each * basis)
+    .map(([item, each]) => `${count(each * basis - (stock[item] ?? 0))} ${label(item).toLowerCase()}`);
+
+// The facilities a tribe can have, in the order the game lists them
+export const facilityItems = (catalog: TribesState['catalog']) =>
+  Object.keys(catalog.buildings).filter((item) => isFacility(catalog, item));
+
+// A facility counts for the whole tribe wherever it stands, so it is looked for on every plot
+export const facilityStatus = (state: TribesState, tribe: Tribe | undefined, item: string): Structure => {
+  const owned = ownedPlots(state, tribe);
+  const plot = owned.find((entry) => entry.buildings.includes(item));
+  if (plot) return {item, plot, state: 'built'};
+  const job = underway(state, tribe, item);
+  if (job) return {item, job, plot: owned.find((entry) => entry.id === job.plot_id), state: 'rising'};
+  return {item, state: 'none'};
+};
+
+// Where a new facility goes. Its plot makes no difference to anyone, so the player is not asked: it stands on the
+// home plot, or on the first plot that still has room.
+export const facilitySite = (state: TribesState, tribe: Tribe | undefined, item: string) => {
+  const {catalog} = state;
+  const free = ownedPlots(state, tribe).filter((plot) => {
+    if (!catalog.buildings[item]?.land.includes(plot.terrain) || plot.buildings.includes(item)) return false;
+    const sites = state.jobs.filter((job) => job.plot_id === plot.id && job.kind === 'build' && open(job));
+    return plot.buildings.length + sites.length < catalog.building_capacity;
+  });
+  return free.find((plot) => plot.price === 0) ?? free[0];
+};
+
+// The upgrade a kind of land can take: the building that speeds up gathering there. Some land has none.
+export const upgradeFor = (catalog: TribesState['catalog'], terrain: string) =>
+  Object.keys(catalog.buildings).find(
+    (item) => !isFacility(catalog, item) && catalog.buildings[item].land.includes(terrain) && !!catalog.recipes[item],
+  );
+
+// The upgrade of one plot. It works only on the plot it stands on, so only that plot is looked at.
+export const upgradeStatus = (state: TribesState, tribe: Tribe | undefined, plot: TribesPlot): Structure | null => {
+  const item = upgradeFor(state.catalog, plot.terrain);
+  if (!item) return null;
+  if (plot.buildings.includes(item)) return {item, plot, state: 'built'};
+  const job = state.jobs
+    .filter((entry) => entry.tribe_id === tribe?.id && entry.plot_id === plot.id && entry.item === item && open(entry))
+    .sort((a, b) => new Date(a.end_at).getTime() - new Date(b.end_at).getTime())[0];
+  return job ? {item, job, plot, state: 'rising'} : {item, plot, state: 'none'};
+};
+
 // Soldiers and defenses share the space of the plot they stand on, including those still being made or up for sale
 export const plotRoom = (state: TribesState, plotId: number) => {
   const military = (item: string) => !!state.catalog.units[item] || state.catalog.defenses[item] !== undefined;
@@ -73,34 +141,11 @@ export const tribesInRange = (state: TribesState, tribe: Tribe | undefined, plot
       state.plots.some((entry) => entry.tribe_id === team.id && distance(entry, plot) <= range),
   );
 
-// The plots an order can use, each with what choosing it means. Goods need no plot: they are made wherever the
-// worker is and go straight into a pack or the warehouse.
+// The plots a soldier or a defense can be made on, each with what choosing it means. Goods need no plot: they are
+// made wherever the worker is and go straight into a pack or the warehouse.
 export const spotsFor = (state: TribesState, tribe: Tribe | undefined, recipe: string): Spot[] => {
   const {catalog} = state;
   const owned = ownedPlots(state, tribe);
-  const building = catalog.buildings[recipe];
-  const name = label(recipe).toLowerCase();
-  if (building) {
-    return owned
-      .filter((plot) => building.land.includes(plot.terrain))
-      .map((plot) => {
-        const sites = state.jobs.filter((job) => job.plot_id === plot.id && job.kind === 'build' && open(job));
-        let blocked: string | undefined;
-        if (plot.buildings.includes(recipe)) blocked = `Already has a ${name}`;
-        else if (sites.some((job) => job.item === recipe)) blocked = `A ${name} is being built here`;
-        else if (plot.buildings.length + sites.length >= catalog.building_capacity) blocked = 'No room to build';
-        const rate = gatherRate(state, tribe, plot);
-        return {
-          blocked,
-          note: building.resource
-            ? `${count(rate)} an hour now, ${count(rate + 10)} with it`
-            : plot.buildings.map(label).join(', ') || 'No buildings yet',
-          plot,
-          // A facility is as good on one plot as on another; the home plot is simply the familiar place for it
-          score: !building.resource && plot.price === 0 ? 1 : 0,
-        };
-      });
-  }
   const unit = catalog.units[recipe];
   if (unit) {
     return owned.map((plot) => {

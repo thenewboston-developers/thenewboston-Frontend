@@ -1,34 +1,34 @@
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import {Pickaxe} from 'lucide-react';
 
 import {TribesPanelProps} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
-import {
-  AccountField,
-  ActionForm,
-  count,
-  duration,
-  itemKind,
-  label,
-  ownedPlots,
-  plotName,
-  plural,
-  time,
-} from '../common';
+import {AccountField, ActionForm, count, itemKind, label, ownedPlots} from '../common';
 
 import {useBook} from './book';
-import Infrastructure from './Infrastructure';
+import Facilities from './Facilities';
+import Land from './Land';
 import {WorkerQueue} from './Queue';
-import {gatherRate, hasTool, TOOL_GOODS, toolFor} from './rules';
+import {gatherRate, hasTool, TOOL_GOODS, toolFor, upgradeStatus} from './rules';
+import {clearRequestedSite, requestedSite, Site} from './site';
 import * as S from './Styles';
+import {a, sentence} from './words';
 import Workshop from './Workshop';
 
 export {WorkerQueue};
 
 const HOURS = [1, 2, 4, 8, 12];
 
-const Gather = ({act, busy, canPlay, onOpen, state, tribe}: TribesPanelProps & {onOpen: (item: string) => void}) => {
+const Gather = ({
+  act,
+  busy,
+  canPlay,
+  onOpen,
+  onUpgrade,
+  state,
+  tribe,
+}: TribesPanelProps & {onOpen: (item: string) => void; onUpgrade: (plotId: number) => void}) => {
   const owned = ownedPlots(state, tribe);
   const [hours, setHours] = useState(4);
   const [plotId, setPlotId] = useState<number | undefined>(owned[0]?.id);
@@ -37,6 +37,8 @@ const Gather = ({act, busy, canPlay, onOpen, state, tribe}: TribesPanelProps & {
   const tool = resource ? toolFor(resource) : null;
   // Only said when the recipe exists in this tournament and the tribe would actually gain from it
   const missingTool = tool && state.catalog.recipes[tool] && !hasTool(state, tribe, tool) ? tool : null;
+  // The plot's own upgrade is offered the same way, while the plot does not have it
+  const upgrade = plot && canPlay ? upgradeStatus(state, tribe, plot) : null;
   return (
     <S.Card>
       <S.Eyebrow>
@@ -44,8 +46,8 @@ const Gather = ({act, busy, canPlay, onOpen, state, tribe}: TribesPanelProps & {
       </S.Eyebrow>
       <h2>Gather resources</h2>
       <S.Muted>
-        Choose a tribal plot and an assignment length. Resources arrive progressively; tools, facilities, and experience
-        improve production.
+        Choose one of your tribe’s plots and an assignment length. Resources arrive a little at a time; the right tool,
+        an upgrade on the plot and experience all speed it up.
       </S.Muted>
       {!owned.length && <S.Empty>Your tribe has no land to work yet.</S.Empty>}
       <ActionForm
@@ -127,16 +129,54 @@ const Gather = ({act, busy, canPlay, onOpen, state, tribe}: TribesPanelProps & {
           </S.TextButton>
         </S.Hint>
       )}
+      {plot && resource && upgrade?.state === 'none' && (
+        <S.Hint style={{marginTop: missingTool ? 6 : 10}}>
+          This plot has no {label(upgrade.item).toLowerCase()} yet. {sentence(a(label(upgrade.item).toLowerCase()))}{' '}
+          adds +10 {label(resource).toLowerCase()} an hour here for every member.{' '}
+          <S.TextButton onClick={() => onUpgrade(plot.id)} type="button">
+            Upgrade this plot
+          </S.TextButton>
+        </S.Hint>
+      )}
     </S.Card>
   );
 };
 
+// Brings a part of the section into view
+const reveal = (id: string, block: ScrollLogicalPosition = 'start') =>
+  document.getElementById(id)?.scrollIntoView?.({behavior: 'smooth', block});
+
+const siteId = (site: Site) => ('facility' in site ? 'facilities' : `land-${site.plotId}`);
+
 const Workers = (props: TribesPanelProps) => {
   const {state} = props;
   const [book, setBook] = useBook(state.viewer?.id, state.tournament.id);
+  // The building form that is open, if any. Another section can ask for one before sending the player here.
+  const [site, setSite] = useState<Site | null>(requestedSite);
 
-  // Opens the recipe book at a recipe, on whichever page it is listed
+  useEffect(() => {
+    const asked = requestedSite();
+    if (!asked) return undefined;
+    // The section first settles at its own top; the form is brought into view after that
+    const timer = window.setTimeout(() => {
+      clearRequestedSite();
+      reveal(siteId(asked), 'center');
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const handleSite = (next: Site) => {
+    setSite(next);
+    reveal(siteId(next), 'facility' in next ? 'start' : 'center');
+  };
+
+  // Opens the recipe book at a recipe, on whichever page it is listed. A facility is not in the book: it is built
+  // from the tribe's facilities, so that form opens instead.
   const handleOpen = (item: string) => {
+    if (state.catalog.buildings[item]) {
+      handleSite({facility: item});
+      return;
+    }
     const page = itemKind(state.catalog, item);
     setBook({items: {...book.items, [page]: item}, page});
   };
@@ -144,20 +184,31 @@ const Workers = (props: TribesPanelProps) => {
   // From elsewhere on the page the book is also brought into view
   const handleReveal = (item: string) => {
     handleOpen(item);
-    document.getElementById('workshop')?.scrollIntoView?.({behavior: 'smooth', block: 'start'});
+    if (!state.catalog.buildings[item]) reveal('recipes');
   };
 
   return (
-    <S.Grid>
-      <S.Stack>
-        <Gather {...props} onOpen={handleReveal} />
-        <Workshop {...props} book={book} onBook={setBook} onOpen={handleOpen} />
-      </S.Stack>
-      <S.Stack>
-        <WorkerQueue {...props} />
-        <Infrastructure {...props} />
-      </S.Stack>
-    </S.Grid>
+    <S.Stack>
+      <Facilities
+        {...props}
+        onOpen={(item) => setSite(item ? {facility: item} : null)}
+        open={site && 'facility' in site ? site.facility : null}
+      />
+      <S.Grid>
+        <S.Stack>
+          <Gather {...props} onOpen={handleReveal} onUpgrade={(plotId) => handleSite({plotId})} />
+          <Workshop {...props} book={book} onBook={setBook} onOpen={handleOpen} />
+        </S.Stack>
+        <S.Stack>
+          <WorkerQueue {...props} />
+          <Land
+            {...props}
+            onOpen={(plotId) => setSite(plotId === null ? null : {plotId})}
+            open={site && 'plotId' in site ? site.plotId : null}
+          />
+        </S.Stack>
+      </S.Grid>
+    </S.Stack>
   );
 };
 

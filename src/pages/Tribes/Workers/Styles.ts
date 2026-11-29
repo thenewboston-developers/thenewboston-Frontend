@@ -1,6 +1,6 @@
 import styled from 'styled-components';
 
-import {easing, palette, shadows} from '../theme';
+import {easing, fadeUp, palette, shadows} from '../theme';
 
 export * from '../Styles';
 
@@ -9,6 +9,42 @@ const CALLOUTS = {
   green: {background: '#eef5ea', border: '#d3e4cd', color: '#2a6248'},
   neutral: {background: palette.white, border: palette.line, color: palette.muted},
 };
+
+// How far along a building is: standing, on its way, or not there yet
+type Stage = 'built' | 'none' | 'rising';
+
+const STAGES: Record<Stage, {background: string; border: string; color: string}> = {
+  built: {background: '#f2f8ef', border: '#cfe2cb', color: '#2a6248'},
+  none: {background: '#faf7ee', border: palette.line, color: palette.faint},
+  rising: {background: palette.goldWash, border: '#efdcae', color: palette.goldDeep},
+};
+
+export const BuildNote = styled.p`
+  color: ${palette.muted};
+  font-size: 13px;
+  line-height: 1.55;
+  margin: 0 0 12px;
+`;
+
+// The order form of one building, opened under the facility or the plot it is for
+export const BuildPanel = styled.div`
+  animation: ${fadeUp} 0.28s ${easing.out} both;
+  background: #faf7ee;
+  border: 1px solid ${palette.line};
+  border-radius: 14px;
+  margin-top: 12px;
+  padding: 16px;
+
+  h3 {
+    font-size: 15px;
+    letter-spacing: -0.01em;
+    margin: 0 0 4px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+`;
 
 // A fact about the recipe that changes what is worth doing: it is locked, already owned, or only needed once
 export const Callout = styled.div<{$tone: keyof typeof CALLOUTS}>`
@@ -109,6 +145,82 @@ export const Estimate = styled.div<{$warning?: boolean}>`
 
   strong {
     font-weight: 750;
+  }
+`;
+
+export const Facilities = styled.div`
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+`;
+
+// One facility of the tribe. What it looks like says whether the tribe has it before a word is read.
+export const Facility = styled.div<{$stage: Stage}>`
+  align-items: center;
+  background: ${({$stage}) => STAGES[$stage].background};
+  border: 1px ${({$stage}) => ($stage === 'built' ? 'solid' : 'dashed')} ${({$stage}) => STAGES[$stage].border};
+  border-radius: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 12px 14px;
+
+  > button {
+    flex-shrink: 0;
+  }
+`;
+
+export const FacilityArt = styled.span<{$stage: Stage}>`
+  align-items: center;
+  background: ${palette.white};
+  border: 1px solid ${({$stage}) => STAGES[$stage].border};
+  border-radius: 14px;
+  display: inline-flex;
+  flex-shrink: 0;
+  height: 60px;
+  justify-content: center;
+  width: 60px;
+
+  svg {
+    filter: ${({$stage}) => ($stage === 'none' ? 'grayscale(1)' : 'none')};
+    opacity: ${({$stage}) => ($stage === 'built' ? 1 : 0.55)};
+  }
+`;
+
+export const FacilityBody = styled.div`
+  flex: 1 1 170px;
+  min-width: 0;
+
+  p {
+    color: ${palette.muted};
+    font-size: 13px;
+    line-height: 1.45;
+    margin: 3px 0 0;
+  }
+
+  small {
+    color: ${palette.faint};
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.45;
+    margin-top: 2px;
+  }
+`;
+
+export const FacilityName = styled.div`
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+
+  strong {
+    font-size: 15px;
+    letter-spacing: -0.01em;
+  }
+
+  span {
+    padding: 4px 8px;
   }
 `;
 
@@ -237,6 +349,35 @@ export const Option = styled.label`
   }
 `;
 
+// One plot of the tribe with its upgrade
+export const Plot = styled.div`
+  border-bottom: 1px solid ${palette.lineSoft};
+  padding: 12px 0;
+
+  &:last-of-type {
+    border-bottom: 0;
+    padding-bottom: 2px;
+  }
+`;
+
+export const PlotLine = styled.div`
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 13.5px;
+  gap: 8px 12px;
+  justify-content: space-between;
+
+  small {
+    color: ${palette.faint};
+    display: block;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.5;
+    margin-top: 2px;
+  }
+`;
+
 export const Recipe = styled.button<{$selected: boolean}>`
   align-items: center;
   background: ${({$selected}) => ($selected ? '#f2f8ef' : palette.white)};
@@ -305,12 +446,6 @@ export const Recipes = styled.div`
   margin-top: 12px;
 `;
 
-export const Structure = styled.div`
-  align-items: center;
-  display: flex;
-  gap: 4px;
-`;
-
 // The store an order draws from is the one written in full strength
 export const Stock = styled.span<{$used: boolean}>`
   color: ${({$used}) => ($used ? 'inherit' : palette.faint)};
@@ -329,6 +464,36 @@ export const Tag = styled.em`
   margin-left: 6px;
   padding: 1px 6px;
   white-space: nowrap;
+`;
+
+// The upgrade of a plot: standing, on its way, or missing
+export const Upgrade = styled.span<{$stage: Stage}>`
+  align-items: center;
+  background: ${({$stage}) => STAGES[$stage].background};
+  border: 1px ${({$stage}) => ($stage === 'built' ? 'solid' : 'dashed')} ${({$stage}) => STAGES[$stage].border};
+  border-radius: 10px;
+  color: ${({$stage}) => ($stage === 'none' ? palette.faint : palette.text)};
+  display: inline-flex;
+  flex-shrink: 0;
+  font-size: 12.5px;
+  font-weight: 650;
+  gap: 8px;
+  line-height: 1.25;
+  padding: ${({$stage}) => ($stage === 'none' ? '7px 10px' : '5px 10px 5px 6px')};
+
+  svg {
+    flex-shrink: 0;
+  }
+
+  small {
+    align-items: center;
+    color: ${({$stage}) => STAGES[$stage].color};
+    display: flex;
+    font-size: 11px;
+    font-weight: 650;
+    gap: 3px;
+    margin-top: 1px;
+  }
 `;
 
 // A link-like button for a small step that belongs to the sentence it sits in

@@ -42,7 +42,7 @@ const COPY: Record<string, {icons: string[]; points: string[]; text: string; tit
     points: [
       'One worker each, up to 24 hours of queued work',
       'Gather six resources and refine them into materials',
-      'Build camps, mines and workshops to produce faster',
+      'Upgrade your land, and build a furnace and a workshop for the tribe',
     ],
     text: 'Your worker starts when the tournament does, and keeps going while you are away.',
     title: 'Your worker is waiting',

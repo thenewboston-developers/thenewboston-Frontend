@@ -598,11 +598,13 @@ it('names the pack, warehouse, wallet and treasury the same way in every form, w
   expect(container).toHaveTextContent('TreasuryShared by the tribe200 TNB');
 });
 
-it('shows a building on its plot from the moment it is queued', async () => {
+it('shows a facility with the tribe from the moment a member starts building it', async () => {
   state.plots[0].buildings = [];
   await render('/tribes/tournaments/1/production');
-  expect(container).toHaveTextContent('They are not kept in a pack or the warehouse.');
-  expect(container).toHaveTextContent('Forest (1, 1)No buildings yet0/3');
+  const workshop = () => container.querySelector('[data-facility="workshop"]');
+  expect(container).toHaveTextContent('0 of 1 built');
+  expect(workshop()).toHaveTextContent('Not built');
+  expect(workshop()).toHaveTextContent('Needed to make: catapult.');
   act(() => root.unmount());
   root = createRoot(container);
   state.jobs = [
@@ -623,7 +625,8 @@ it('shows a building on its plot from the moment it is queued', async () => {
     },
   ];
   await render('/tribes/tournaments/1/production');
-  expect(container).toHaveTextContent('Forest (1, 1)Workshop (under construction)1/3');
+  expect(workshop()).toHaveTextContent('On its way');
+  expect(workshop()).toHaveTextContent('alex is building it · ready around');
 });
 
 it('keeps the conversations on the overview, in every phase, and sends an old messages address there', async () => {

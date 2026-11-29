@@ -23,15 +23,15 @@ import {
 } from '../common';
 
 import {Book} from './book';
-import {spotsFor, suggestedSpot, TOOL_GOODS, tribesInRange, underway} from './rules';
+import {queueEnd, shortage, spotsFor, suggestedSpot, TOOL_GOODS, tribesInRange, underway} from './rules';
 import * as S from './Styles';
+import {a, list, sentence} from './words';
 
 const CATEGORIES: [ItemKind, string][] = [
   ['material', 'Materials'],
   ['tool', 'Tools'],
   ['unit', 'Military'],
   ['defense', 'Defenses'],
-  ['building', 'Buildings'],
 ];
 
 interface Callout {
@@ -41,13 +41,9 @@ interface Callout {
   tone: 'gold' | 'green' | 'neutral';
 }
 
-const a = (word: string) => `${/^[aeiou]/i.test(word) ? 'an' : 'a'} ${word}`;
-const list = (words: string[], joiner: string) =>
-  words.length > 1 ? `${words.slice(0, -1).join(', ')} ${joiner} ${words[words.length - 1]}` : (words[0] ?? '');
-const sentence = (text: string) => text.replace(/^./, (char) => char.toUpperCase());
-
 // One recipe: what it is, what it takes, and the order form. It is mounted afresh for every recipe, so a quantity or
-// a plot chosen for one recipe never carries over to the next.
+// a plot chosen for one recipe never carries over to the next. Buildings are not recipes of the book: a facility is
+// built from the tribe's facilities and a land upgrade from the plot it is for.
 const Order = ({
   act,
   busy,
@@ -72,7 +68,6 @@ const Order = ({
   const pack = state.viewer?.inventory ?? {};
   const unit = catalog.units[recipe];
   const warehouse = tribe?.inventory ?? {};
-  const building = kind === 'building';
   const goods = kind === 'material' || kind === 'tool';
   const tool = kind === 'tool';
 
@@ -84,20 +79,13 @@ const Order = ({
   const lacking = tool && !shared && !coming && !carried;
   const single = lacking && !extra;
 
-  // A furnace or a workshop serves every member from any plot, so a second one has no use either
-  const serving = building && !catalog.buildings[recipe].resource;
-  const standing = serving ? owned.find((plot) => plot.buildings.includes(recipe)) : undefined;
-  const rising = serving && !standing ? underway(state, tribe, recipe) : undefined;
-
-  const amount = building || single ? 1 : Number(quantity) || 0;
+  const amount = single ? 1 : Number(quantity) || 0;
   // Until a quantity is entered the recipe is shown for a single item
   const basis = Math.max(1, amount);
   const inputs = Object.entries(definition.inputs);
   const stock = source === 'tribe' ? warehouse : pack;
   const other = source === 'tribe' ? pack : warehouse;
-  const missing = inputs
-    .filter(([item, each]) => (stock[item] ?? 0) < each * basis)
-    .map(([item, each]) => `${count(each * basis - (stock[item] ?? 0))} ${label(item).toLowerCase()}`);
+  const missing = shortage(inputs, stock, basis);
   const otherCovers = inputs.every(([item, each]) => (other[item] ?? 0) >= each * basis);
 
   const spots = spotsFor(state, tribe, recipe);
@@ -112,16 +100,9 @@ const Order = ({
   const plot = goods ? (workplace ?? owned[0]) : spot?.plot;
   const targets = unit && plot ? tribesInRange(state, tribe, plot, unit.range) : [];
 
-  const queueEnd = Math.max(
-    now,
-    ...state.jobs
-      .filter((job) => job.user_id === state.viewer?.id && ['working', 'queued'].includes(job.status))
-      .map((job) => new Date(job.end_at).getTime()),
-  );
   const seconds = definition.seconds * amount;
-  const finish = queueEnd + seconds * 1000;
+  const finish = queueEnd(state, now) + seconds * 1000;
   const maximum = Math.max(1, Math.floor(catalog.queue_seconds / definition.seconds));
-  const terrains = building ? catalog.buildings[recipe].land.map((terrain) => label(terrain).toLowerCase()) : [];
   const world = {run: () => go?.('world'), text: 'Open the world map'};
   const worker = (userId: number) => (userId === state.viewer?.id ? 'You are' : `${memberName(state, userId)} is`);
 
@@ -146,24 +127,12 @@ const Order = ({
           title: `${sentence(a(label(facility).toLowerCase()))} is on its way`,
         }
       : {
-          action: {run: () => onOpen(facility), text: `Show the ${label(facility).toLowerCase()} recipe`},
+          action: {run: () => onOpen(facility), text: `Build ${a(label(facility).toLowerCase())}`},
           text: `${sentence(a(name))} is made in ${a(label(facility).toLowerCase())}, and your tribe does not have one yet. One ${label(facility).toLowerCase()} serves every member, wherever it stands.`,
           title: `Build ${a(label(facility).toLowerCase())} first`,
         };
   } else if (!owned.length)
     blocker = {action: world, text: 'Work is queued on land your tribe owns.', title: 'Your tribe has no land yet'};
-  else if (building && !spots.length)
-    blocker = {
-      action: world,
-      text: `${sentence(a(name))} can only stand on ${list(terrains, 'or')}, and your tribe owns none. Buy that land first.`,
-      title: `No ${list(terrains, 'or')} to build on`,
-    };
-  else if (building && !best)
-    blocker = {
-      action: world,
-      text: `Every ${list(terrains, 'and')} plot your tribe owns already has ${a(name)} or one on the way. Buy more land to build another.`,
-      title: 'Nowhere left to build this',
-    };
   else if (!goods && !best)
     blocker = {
       text: `Each plot holds ${count(catalog.unit_capacity)} soldiers and defenses, and all of yours are full. Buy more land or sell units to make room.`,
@@ -201,30 +170,9 @@ const Order = ({
       title: `One ${name} is enough for the whole tribe`,
       tone: 'neutral',
     };
-  else if (standing)
-    status = {
-      text: `It stands on ${plotName(standing)} and serves every member. A second one adds nothing.`,
-      title: `Your tribe already has ${a(name)}`,
-      tone: 'green',
-    };
-  else if (rising)
-    status = {
-      text: `${worker(rising.user_id)} building it, ready around ${time(rising.end_at)}. One serves every member, so a second adds nothing.`,
-      title: `${sentence(a(name))} is already on its way`,
-      tone: 'gold',
-    };
 
   let place = {hint: '', title: ''};
-  if (building) {
-    const {resource} = catalog.buildings[recipe];
-    const gathered = resource === 'mining' ? 'ore or coal' : label(resource ?? '').toLowerCase();
-    place = {
-      hint: resource
-        ? `It adds +10 ${gathered} an hour to gathering on the plot it stands on, and only there.`
-        : `Any plot will do: ${a(name)} serves the whole tribe wherever it stands.`,
-      title: 'Build on',
-    };
-  } else if (unit)
+  if (unit)
     place = {
       hint: `It attacks from the plot it stands on and reaches ${plural(unit.range, 'plot')}, so station it where enemy land is in range. You can move it later in Military.`,
       title: 'Station at',
@@ -256,8 +204,7 @@ const Order = ({
       </>
     );
 
-  let submit = building ? 'Queue construction' : 'Queue production';
-  if (single) submit = `Make ${a(name)} for the tribe`;
+  const submit = single ? `Make ${a(name)} for the tribe` : 'Queue production';
 
   const renderCallout = ({action, text, title, tone}: Callout, locked = false) => {
     let icon = <Info size={18} />;
@@ -299,7 +246,7 @@ const Order = ({
       </S.DetailHead>
       <S.Facts>
         <S.Badge $tone="neutral">
-          <Clock size={12} /> {duration(definition.seconds)} {building ? 'to build' : 'each'}
+          <Clock size={12} /> {duration(definition.seconds)} each
         </S.Badge>
         {facility && (
           <S.Badge $tone={workplace ? 'green' : 'ember'}>
@@ -341,16 +288,15 @@ const Order = ({
         </S.Ingredients>
       </S.FieldGroup>
       {blocker && renderCallout({...blocker, tone: 'gold'}, true)}
-      {!blocker && !standing && !rising && (
+      {!blocker && (
         <ActionForm
           act={act}
           action="queue"
           disabled={busy}
           fixed={{
             item: recipe,
-            kind: building ? 'build' : 'craft',
-            ...(building || single ? {quantity: 1} : {}),
-            ...(single ? {destination: 'tribe'} : {}),
+            kind: 'craft',
+            ...(single ? {destination: 'tribe', quantity: 1} : {}),
             ...(goods && plot ? {plot_id: plot.id} : {}),
           }}
           icon={<Hammer size={16} />}
@@ -359,7 +305,7 @@ const Order = ({
           submit={submit}
         >
           <S.InlineFields>
-            {!building && !single && (
+            {!single && (
               <S.Field>
                 {tool ? 'How many' : 'Quantity'}
                 <input
@@ -411,7 +357,7 @@ const Order = ({
                       <ItemIcon item={entry.plot.terrain} size={30} />
                       <span>
                         {plotName(entry.plot)}
-                        {entry === best && better && !serving && <S.Tag>Suggested</S.Tag>}
+                        {entry === best && better && <S.Tag>Suggested</S.Tag>}
                         <small>{entry.blocked ?? entry.note}</small>
                       </span>
                     </S.ChoiceBody>
@@ -455,7 +401,7 @@ const Order = ({
   );
 };
 
-// The recipe book. Which page is open and which recipe was last looked at on each page are kept by the caller, so
+// The recipe book: everything a worker makes in numbers. Which page is open and which recipe was last looked at on each page are kept by the caller, so
 // they outlive this section being taken off the page.
 const Workshop = ({
   book,
@@ -478,11 +424,11 @@ const Workshop = ({
   };
 
   return (
-    <S.Card id="workshop">
+    <S.Card id="recipes">
       <S.Eyebrow>
-        <Hammer size={14} /> The workshop
+        <Hammer size={14} /> The recipe book
       </S.Eyebrow>
-      <h2>Craft, build, and manufacture</h2>
+      <h2>Craft and manufacture</h2>
       <S.Muted>Pick a recipe to see what it takes. Materials are set aside the moment you queue the work.</S.Muted>
       <S.Segmented aria-label="Recipe category" role="tablist">
         {pages.map(([kind, text]) => (
