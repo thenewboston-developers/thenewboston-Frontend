@@ -131,13 +131,24 @@ export const Control = styled.button`
   }
 `;
 
-export const Controls = styled.div`
-  bottom: 12px;
+export const Controls = styled.div<{$compact?: boolean}>`
+  bottom: ${({$compact}) => ($compact ? 8 : 12)}px;
   display: flex;
-  gap: 6px;
+  gap: ${({$compact}) => ($compact ? 5 : 6)}px;
   position: absolute;
-  right: 12px;
+  right: ${({$compact}) => ($compact ? 8 : 12)}px;
   z-index: 5;
+
+  ${({$compact}) =>
+    $compact &&
+    `
+    button {
+      border-radius: 9px;
+      height: 32px;
+      min-width: 32px;
+      padding: 0 7px;
+    }
+  `}
 `;
 
 export const Hit = styled.button`
@@ -156,10 +167,19 @@ export const Stage = styled.div`
   position: absolute;
   top: 0;
   transform-origin: 0 0;
-  will-change: transform;
+
+  /* Only while the map is moving: a layer kept at rest stays at the sharpness it was first drawn with */
+  &[data-moving='true'] {
+    will-change: transform;
+  }
 
   &[data-animate='true'] {
     transition: transform 0.45s ${easing.out};
+
+    .banner,
+    .label {
+      transition: transform 0.45s ${easing.out};
+    }
   }
 
   svg {
@@ -171,10 +191,48 @@ export const Stage = styled.div`
     animation: ${rise} 0.6s ${easing.out} both;
   }
 
+  /* The flags, the labels and the border lines keep a readable size on screen while the land is zoomed */
+  .banner {
+    transform: scale(var(--banner-scale, 1));
+  }
+
+  .label {
+    transform: scale(var(--label-scale, 1));
+  }
+
+  .border-edge {
+    stroke-width: calc(4.5px * var(--line-scale, 1));
+  }
+
+  .border-line {
+    stroke-width: calc(2.6px * var(--line-scale, 1));
+  }
+
+  .range {
+    stroke-width: calc(2.6px * var(--line-scale, 1));
+  }
+
+  .outline-glow {
+    stroke-width: calc(7px * var(--line-scale, 1));
+  }
+
+  .outline-hint {
+    stroke-width: calc(1.6px * var(--line-scale, 1));
+  }
+
+  .outline-hover {
+    stroke-width: calc(2px * var(--line-scale, 1));
+  }
+
   .flag {
     animation: ${wave} 2.6s ease-in-out infinite;
     transform-box: fill-box;
     transform-origin: 0 50%;
+  }
+
+  /* What a mine brings up depends on the land it stands on */
+  [data-terrain='coal_deposit'] .load {
+    fill: #23272b;
   }
 
   .smoke {
@@ -191,6 +249,7 @@ export const Stage = styled.div`
 
   .selected {
     animation: ${ring} 1.6s ease-in-out infinite;
+    stroke-width: calc(3px * var(--line-scale, 1));
   }
 
   .hint {
@@ -206,6 +265,11 @@ export const Stage = styled.div`
   @media (prefers-reduced-motion: reduce) {
     &[data-animate='true'] {
       transition: none;
+
+      .banner,
+      .label {
+        transition: none;
+      }
     }
 
     .tile,
@@ -215,6 +279,11 @@ export const Stage = styled.div`
     .selected,
     .hint {
       animation: none;
+    }
+
+    /* Smoke that does not rise would sit on the chimney as a white ball */
+    .smoke {
+      opacity: 0.4;
     }
   }
 `;
