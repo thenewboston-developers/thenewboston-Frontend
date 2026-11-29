@@ -7,6 +7,7 @@ import Activity from '../Activity';
 import ItemIcon from '../art/ItemIcon';
 import {count, distance, label, plural, sum, tribeName} from '../common';
 import Emblem from '../components/Emblem';
+import EmptyState from '../components/EmptyState';
 import Messages from '../Messages';
 import {WorkerQueue} from '../Workers';
 import WorldMap from '../WorldMap';
@@ -195,7 +196,11 @@ const Dashboard = (props: TribesPanelProps) => {
             </S.Eyebrow>
             <h2>Powers of the world</h2>
             <S.Muted>Armies are public. What they are aimed at is not.</S.Muted>
-            {!powers.length && <S.Empty>No tribes joined this tournament.</S.Empty>}
+            {!powers.length && (
+              <EmptyState scene="banners" title="No banners raised yet">
+                Tribes appear here once the organizer assigns players to them.
+              </EmptyState>
+            )}
             {powers.map(({attack, defense, land, team}) => (
               <S.Power $own={team.id === tribe?.id} key={team.id}>
                 <Emblem color={team.color} emblem={team.emblem} image={team.emblem_image} size={30} />
@@ -223,7 +228,11 @@ const Dashboard = (props: TribesPanelProps) => {
               </S.Eyebrow>
               <h2>Military intelligence</h2>
               <S.Muted>Potential enemy damage within reach of your land. Their actual targets remain secret.</S.Muted>
-              {!threats.length && <S.Empty>No enemy weapons currently threaten your territory.</S.Empty>}
+              {!threats.length && (
+                <EmptyState scene="watch" title="All quiet on the border">
+                  No enemy weapon can reach your land right now.
+                </EmptyState>
+              )}
               {threats.map((threat) => (
                 <S.Row key={threat.team.id}>
                   <S.RowMain>
@@ -246,7 +255,11 @@ const Dashboard = (props: TribesPanelProps) => {
                 <Target size={14} /> For our eyes only
               </S.Eyebrow>
               <h2>Our targeting plan</h2>
-              {!plans.length && <S.Muted>Your first military units will appear here.</S.Muted>}
+              {!plans.length && (
+                <EmptyState scene="range" title="No weapons to aim yet">
+                  Your first military units will appear here, with the tribe each one is aimed at.
+                </EmptyState>
+              )}
               {plans.map((unit) => (
                 <S.Row key={unit.id}>
                   <S.RowMain>

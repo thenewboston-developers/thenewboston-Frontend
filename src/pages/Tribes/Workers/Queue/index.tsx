@@ -5,6 +5,7 @@ import {TribesPanelProps} from 'types/tribes';
 
 import ItemIcon from '../../art/ItemIcon';
 import {duration, plural, time} from '../../common';
+import EmptyState from '../../components/EmptyState';
 import Progress from '../../components/Progress';
 import {easing} from '../../theme';
 
@@ -201,10 +202,9 @@ export const WorkerQueue = ({act, busy, canPlay, now, state}: TribesPanelProps) 
         <Progress color="#e6aa3c" label="Worker time booked" max={state.catalog.queue_seconds} value={booked} />
       </S.Meter>
       {!jobs.length && (
-        <S.Empty>
-          <ItemIcon item="worker" size={44} />
-          Your worker is ready. Gather resources or queue a recipe to contribute.
-        </S.Empty>
+        <EmptyState scene="camp" title="Your worker is ready">
+          Gather resources or queue a recipe to contribute.
+        </EmptyState>
       )}
       {!!working.length && <S.QueueLabel>Now</S.QueueLabel>}
       {working.map((job) => {

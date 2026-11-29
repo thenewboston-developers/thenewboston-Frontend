@@ -1,6 +1,12 @@
 export type TribesAccount = 'personal' | 'tribe';
 export type TribesInventory = Record<string, number>;
-export type TribesActionData = Record<string, string | number | null>;
+// One line of a market order: how many to take from a listing, and where a batch of soldiers or defenses will stand
+export interface TribesOrderLine {
+  listing_id: number;
+  plot_id?: number;
+  quantity: number;
+}
+export type TribesActionData = Record<string, string | number | null | TribesOrderLine[]>;
 export interface TribesTournament {
   cover_image?: string | null;
   id: number;

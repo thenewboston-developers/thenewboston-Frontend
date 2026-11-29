@@ -72,6 +72,7 @@ const STRINGS = {
     'create_listing',
     'cancel_listing',
     'fill_listing',
+    'fill_listings',
     'deploy',
     'transfer_unit',
     'message',

@@ -6,6 +6,7 @@ import ItemIcon from '../art/ItemIcon';
 import {count, label, memberName, tribeName} from '../common';
 import AnimatedNumber from '../components/AnimatedNumber';
 import Emblem from '../components/Emblem';
+import EmptyState from '../components/EmptyState';
 
 import * as S from './Styles';
 
@@ -36,11 +37,10 @@ const History = ({state, tribe}: TribesPanelProps) => {
           </S.Muted>
         </S.Intro>
         {!state.battle ? (
-          <S.Empty $dark style={{marginTop: 20}}>
-            <ItemIcon item="catapult" size={48} />
+          <EmptyState dark scene="podium" title="The podium is waiting">
             The final leaderboard appears when this tournament ends. Open a finished tournament from the tournament list
             to revisit its story.
-          </S.Empty>
+          </EmptyState>
         ) : (
           <S.Podium>
             {podium.map((row, index) => {
@@ -180,7 +180,9 @@ const History = ({state, tribe}: TribesPanelProps) => {
           <h2>The targeting reveal</h2>
           <S.Muted>Every valid attack, revealed together. No online advantage at the cutoff.</S.Muted>
           {!state.battle.attacks.length ? (
-            <S.Empty>No military units had valid targets at the final cutoff.</S.Empty>
+            <EmptyState scene="truce" title="Not a single shot was fired">
+              No military units had valid targets at the final cutoff.
+            </EmptyState>
           ) : (
             state.battle.attacks.map((attack) => {
               const attacker = team(attack.tribe_id);
@@ -232,7 +234,9 @@ const History = ({state, tribe}: TribesPanelProps) => {
           <h2>Your economic contribution</h2>
           <S.Muted>Total goods produced by your worker this tournament.</S.Muted>
           {!Object.keys(state.viewer.production).length && (
-            <S.Empty>Your completed production will be recorded here.</S.Empty>
+            <EmptyState scene="camp" title="Nothing produced yet">
+              Your completed production will be recorded here.
+            </EmptyState>
           )}
           <S.Cards $min={190}>
             {Object.entries(state.viewer.production).map(([item, quantity]) => (

@@ -9,6 +9,17 @@ import {captureGameplayEvent, createGameplayStateTracker, getGameplayFailureReas
 
 // A new namespace deliberately excludes receipts saved by the retired game model.
 const pendingKey = (userId: number, tournamentId: number) => `tribes:tournaments:pending:${userId}:${tournamentId}`;
+// A market order lists the listings it fills. Nothing else in a saved action may be anything but plain text or a number.
+const isOrder = (field: unknown) =>
+  Array.isArray(field) &&
+  field.every(
+    (line) =>
+      line &&
+      typeof line === 'object' &&
+      !Array.isArray(line) &&
+      Object.values(line).every((value) => Number.isSafeInteger(value)),
+  );
+
 const readPending = (userId: number | null, tournamentId: number): TribesActionData | null => {
   if (!userId) return null;
   try {
@@ -23,7 +34,13 @@ const readPending = (userId: number | null, tournamentId: number): TribesActionD
       value.tournament_id === tournamentId &&
       typeof value.request_id === 'string' &&
       /^[a-f\d]{8}(-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(value.request_id) &&
-      Object.values(value).every((field) => field === null || typeof field === 'string' || typeof field === 'number')
+      Object.entries(value).every(
+        ([key, field]) =>
+          field === null ||
+          typeof field === 'string' ||
+          typeof field === 'number' ||
+          (key === 'orders' && isOrder(field)),
+      )
     )
       return value;
   } catch {

@@ -6,6 +6,7 @@ import {Tribe, TribesPanelProps} from 'types/tribes';
 import {count, Player, plural} from '../common';
 import Emblem from '../components/Emblem';
 import EmblemPicker, {PickedEmblem} from '../components/EmblemPicker';
+import EmptyState from '../components/EmptyState';
 import PlayerAvatar from '../components/PlayerAvatar';
 
 import * as S from './Styles';
@@ -58,7 +59,11 @@ const Rosters = ({busy, state, tribe, uploadEmblem}: TribesPanelProps) => {
         <S.Muted>
           The organizer enrolls players and assigns tribes. Each player belongs to one tribe in this tournament.
         </S.Muted>
-        {!teams.length && <S.Empty>Teams have not been assigned yet. Check back for the tournament roster.</S.Empty>}
+        {!teams.length && (
+          <EmptyState scene="banners" title="The banners are still blank">
+            Teams have not been assigned yet. Check back for the tournament roster.
+          </EmptyState>
+        )}
         <S.Cards $min={270}>
           {teams.map((team) => (
             <S.TribeCard $color={team.color} $own={team.id === tribe?.id} key={team.id}>

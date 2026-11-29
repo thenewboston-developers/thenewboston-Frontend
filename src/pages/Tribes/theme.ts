@@ -108,6 +108,21 @@ export const fadeIn = keyframes`
   }
 `;
 
+export const flicker = keyframes`
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+
+  30% {
+    transform: scale(0.94, 1.08);
+  }
+
+  65% {
+    transform: scale(1.05, 0.95);
+  }
+`;
+
 export const pop = keyframes`
   0% {
     opacity: 0;
@@ -159,6 +174,30 @@ export const stripes = keyframes`
 
   to {
     background-position: 28px 0;
+  }
+`;
+
+export const sway = keyframes`
+  0%,
+  100% {
+    transform: skewY(0deg) scaleX(1);
+  }
+
+  50% {
+    transform: skewY(-7deg) scaleX(0.94);
+  }
+`;
+
+export const twinkle = keyframes`
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 0.35;
+    transform: scale(0.7);
   }
 `;
 

@@ -459,6 +459,11 @@ export const ThreadHead = styled.div`
   }
 `;
 
+// Centers the invitation to write in a conversation that has no messages yet
+export const ThreadEmpty = styled.div`
+  margin: auto 0;
+`;
+
 export const ThreadPane = styled.div`
   display: flex;
   flex-direction: column;

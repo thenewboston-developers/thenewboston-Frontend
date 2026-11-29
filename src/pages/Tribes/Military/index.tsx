@@ -19,6 +19,7 @@ import {
   tribeName,
 } from '../common';
 import Emblem from '../components/Emblem';
+import EmptyState from '../components/EmptyState';
 import PlayerAvatar from '../components/PlayerAvatar';
 import WorldMap from '../WorldMap';
 
@@ -373,10 +374,9 @@ const Military = (props: TribesPanelProps) => {
             ))}
           </S.Cards>
           {!units.length && (
-            <S.Empty>
-              <ItemIcon item="catapult" size={48} />
+            <EmptyState scene="range" title="No army yet">
               Your story is still being written. Manufacture units in Production to prepare for battle.
-            </S.Empty>
+            </EmptyState>
           )}
         </S.Stack>
         <S.Stack>

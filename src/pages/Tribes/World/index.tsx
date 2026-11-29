@@ -7,6 +7,7 @@ import {captureGameplayEvent} from 'utils/gameplayAnalytics';
 import ItemIcon from '../art/ItemIcon';
 import {count, distance, isFacility, label, memberName, plotName, plural, tribeName} from '../common';
 import Emblem from '../components/Emblem';
+import EmptyState from '../components/EmptyState';
 import {upgradeFor, upgradeStatus} from '../Workers/rules';
 import WorldMap from '../WorldMap';
 
@@ -101,11 +102,9 @@ const World = (props: TribesPanelProps) => {
         </S.MapHead>
         {!state.plots.length ? (
           <S.MapFrame style={{paddingBottom: 18}}>
-            <S.Empty $dark>
-              <ItemIcon item="forest" size={48} />
-              <strong>No land to show yet</strong>
+            <EmptyState dark scene="map" title="No land to show yet">
               The world is generated when the tournament starts. Every tribe starts with comparable surroundings.
-            </S.Empty>
+            </EmptyState>
           </S.MapFrame>
         ) : (
           <>
@@ -257,7 +256,11 @@ const World = (props: TribesPanelProps) => {
               <h2>{owner.name}</h2>
             </S.PlotHead>
             <S.Muted>{owner.motto || owner.description}</S.Muted>
-            {!units.length && !production.length && <S.Empty>No military production reported.</S.Empty>}
+            {!units.length && !production.length && (
+              <EmptyState scene="watch" title="No army in sight">
+                This tribe has no military units or production to report.
+              </EmptyState>
+            )}
             {units.map((unit) => (
               <S.Row key={unit.id}>
                 <S.RowMain>

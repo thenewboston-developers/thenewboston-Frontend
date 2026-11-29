@@ -5,6 +5,7 @@ import {getTribesActivity} from 'api/tribes';
 import {TribesPanelProps, TribesState} from 'types/tribes';
 import {isCancellationError} from 'utils/errors';
 
+import EmptyState from './components/EmptyState';
 import PlayerAvatar from './components/PlayerAvatar';
 import {date, memberName, tribeName} from './common';
 import {useAlert} from './notices';
@@ -112,7 +113,11 @@ const Activity = ({state}: Pick<TribesPanelProps, 'state'>) => {
       </S.Eyebrow>
       <h2>Tribe activity</h2>
       <S.Muted>A permanent record of your team's decisions.</S.Muted>
-      {!entries.length && <S.Empty>Your tribe's story starts here.</S.Empty>}
+      {!entries.length && (
+        <EmptyState scene="scroll" title="Your tribe’s story starts here">
+          Every decision your team makes is written into this record.
+        </EmptyState>
+      )}
       {!!entries.length && (
         <S.Feed>
           {entries.map((entry) => (

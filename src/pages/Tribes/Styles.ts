@@ -3,7 +3,22 @@ import styled, {css} from 'styled-components';
 
 import {breakpoints, pagePadding} from 'styles';
 
-import {easing, fadeIn, fadeUp, fonts, palette, pop, pulse, shadows, spin, stagger, stripes} from './theme';
+import {
+  easing,
+  fadeIn,
+  fadeUp,
+  flicker,
+  fonts,
+  palette,
+  pop,
+  pulse,
+  shadows,
+  spin,
+  stagger,
+  stripes,
+  sway,
+  twinkle,
+} from './theme';
 
 export type Tone = 'dark' | 'ember' | 'gold' | 'green' | 'neutral' | 'sky';
 
@@ -559,7 +574,9 @@ export const EmblemPicker = styled.div`
   gap: 8px;
 `;
 
-export const Empty = styled.div<{$dark?: boolean}>`
+// An empty panel drawn as a small scene with a headline. The scene is alive in small ways: a pennant moves in the
+// wind, a fire flickers, a star twinkles. None of it moves for a player who asked for less motion.
+export const EmptyScene = styled.div<{$dark?: boolean}>`
   align-items: center;
   background: ${({$dark}) => ($dark ? 'rgba(255, 255, 255, 0.04)' : '#faf7ee')};
   border: 1px dashed ${({$dark}) => ($dark ? 'rgba(255, 255, 255, 0.18)' : '#dcd3bb')};
@@ -568,20 +585,71 @@ export const Empty = styled.div<{$dark?: boolean}>`
   display: flex;
   flex-direction: column;
   font-size: 13.5px;
-  gap: 10px;
+  gap: 2px;
   line-height: 1.6;
   margin: 10px 0;
-  padding: 26px 20px;
+  padding: 22px 20px 20px;
   text-align: center;
 
   > svg {
-    opacity: 0.9;
+    animation: ${pop} 0.5s ${easing.spring} both;
+    margin-bottom: 8px;
   }
 
   strong {
     color: ${({$dark}) => ($dark ? palette.white : palette.text)};
-    display: block;
     font-size: 14.5px;
+    font-weight: 700;
+    letter-spacing: -0.005em;
+  }
+
+  p {
+    margin: 0;
+    max-width: 44ch;
+  }
+
+  .flame,
+  .glow,
+  .sway,
+  .twinkle {
+    transform-box: fill-box;
+  }
+
+  .flame {
+    animation: ${flicker} 1.5s ease-in-out infinite;
+    transform-origin: 50% 100%;
+  }
+
+  .glow {
+    animation: ${pulse} 4s ease-in-out infinite;
+  }
+
+  .sway {
+    animation: ${sway} 3.6s ease-in-out infinite;
+    transform-origin: 0 50%;
+  }
+
+  .twinkle {
+    animation: ${twinkle} 3.2s ease-in-out infinite;
+    transform-origin: 50% 50%;
+  }
+
+  .twinkle:nth-of-type(2n) {
+    animation-delay: -1.3s;
+  }
+
+  .twinkle:nth-of-type(3n) {
+    animation-delay: -2.2s;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    > svg,
+    .flame,
+    .glow,
+    .sway,
+    .twinkle {
+      animation: none;
+    }
   }
 `;
 

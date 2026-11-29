@@ -4,6 +4,7 @@ import {TribesPanelProps} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
 import {count, isFacility, label, memberName, ownedPlots, plotName, time} from '../common';
+import EmptyState from '../components/EmptyState';
 
 import Build from './Build';
 import {gatherRate, upgradeStatus} from './rules';
@@ -42,7 +43,11 @@ const Land = ({
       <S.Muted>
         Each plot can take one upgrade. It adds +10 an hour to gathering on that plot, for every member who works there.
       </S.Muted>
-      {!owned.length && <S.Empty>Purchase land from the world map to develop your economy.</S.Empty>}
+      {!owned.length && (
+        <EmptyState scene="land" title="No land to upgrade yet">
+          Purchase land from the world map to develop your economy.
+        </EmptyState>
+      )}
       {owned.map((plot, index) => {
         const upgrade = upgrades[index];
         const resource = catalog.land[plot.terrain]?.resource ?? '';

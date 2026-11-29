@@ -7,6 +7,7 @@ import {isCancellationError} from 'utils/errors';
 
 import {ActionForm, tribeName} from '../common';
 import Emblem from '../components/Emblem';
+import EmptyState from '../components/EmptyState';
 import {useAlert} from '../notices';
 
 import Message, {MessageMenu} from './Message';
@@ -244,12 +245,18 @@ const Messages = ({act, busy, now, state, tribe}: TribesPanelProps) => {
               </S.Button>
             )}
             {!messages.length && (
-              <S.Empty style={{margin: 'auto 0'}}>
-                {other && <Emblem color={other.color} emblem={other.emblem} image={other.emblem_image} size={44} />}
-                {recipient === 'tribe'
-                  ? 'Say hello. Share a plan. Build something together.'
-                  : 'Open a conversation. An ally may be one message away.'}
-              </S.Empty>
+              <S.ThreadEmpty>
+                <EmptyState
+                  scene={recipient === 'tribe' ? 'camp' : 'letter'}
+                  title={
+                    recipient === 'tribe' ? 'The campfire is lit' : `No letters with ${other?.name ?? 'this tribe'} yet`
+                  }
+                >
+                  {recipient === 'tribe'
+                    ? 'Say hello. Share a plan. Build something together.'
+                    : 'Open a conversation. An ally may be one message away.'}
+                </EmptyState>
+              </S.ThreadEmpty>
             )}
             {messages.map((message) => (
               <Message

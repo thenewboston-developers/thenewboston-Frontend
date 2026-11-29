@@ -9,6 +9,7 @@ import {analyticsArea} from 'utils/analyticsAttributes';
 import {getAuthenticationPath} from 'utils/authentication';
 
 import HeroScene from './art/HeroScene';
+import EmptyState from './components/EmptyState';
 import {date, plural} from './common';
 import * as S from './DiscoveryStyles';
 import TournamentCover from './TournamentCover';
@@ -85,8 +86,9 @@ const Tournaments = () => {
         {loading && <S.Loading role="status">Loading tournaments…</S.Loading>}
         {!loading && !error && !tournaments.length && (
           <S.Card>
-            <h2>No tournaments yet</h2>
-            <S.Muted>New tournaments will appear here when an organizer schedules them.</S.Muted>
+            <EmptyState scene="banners" title="No tournaments yet">
+              New tournaments will appear here when an organizer schedules them.
+            </EmptyState>
           </S.Card>
         )}
         {GROUPS.map(({status, title, label, tone}) => {
