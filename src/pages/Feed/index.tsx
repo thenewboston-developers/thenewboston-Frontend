@@ -25,7 +25,7 @@ const Feed: SFC = ({className}) => {
   const isLoading = useSelector(isLoadingPosts);
   const posts = useSelector(getPosts);
 
-  const postList = useMemo(() => Object.values(posts), [posts]);
+  const postList = useMemo(() => Object.values(posts).filter((post) => !post.recipient), [posts]);
 
   useEffect(() => {
     const abortController = new AbortController();
@@ -34,7 +34,7 @@ const Feed: SFC = ({className}) => {
     (async () => {
       try {
         dispatch(_resetPosts());
-        await dispatch(_getPosts(undefined, abortController.signal));
+        await dispatch(_getPosts({is_transfer: false}, abortController.signal));
       } catch (error: any) {
         if (!isCancellationError(error)) {
           displayErrorToast('Error fetching posts');
@@ -50,7 +50,7 @@ const Feed: SFC = ({className}) => {
   const fetchMorePosts = async () => {
     if (!isLoading && abortControllerRef.current) {
       try {
-        await dispatch(_getPosts(undefined, abortControllerRef.current.signal));
+        await dispatch(_getPosts({is_transfer: false}, abortControllerRef.current.signal));
       } catch (error: any) {
         if (!isCancellationError(error)) {
           displayErrorToast('Error fetching more posts');
