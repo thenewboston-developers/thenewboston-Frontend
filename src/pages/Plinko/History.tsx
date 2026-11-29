@@ -33,7 +33,8 @@ const Receipt = ({bet, userId}: {bet: CasinoBet; userId: number}) => {
         {bet.profit.toLocaleString()} TNB
       </S.Note>
       <S.Note>
-        Verify the revealed seed against the pre-bet commitment, then recompute all twelve steps and your payout.
+        Verify the revealed seed against the pre-bet commitment, then recompute all {bet.result.path?.length ?? 0} steps
+        and your payout.
       </S.Note>
       <S.Button disabled={isVerifying} onClick={handleVerify} type="button">
         {isVerifying ? 'Verifying…' : 'Verify receipt'}

@@ -1,17 +1,30 @@
 import {CasinoBet} from 'types/casino';
 
-export type SlotSymbolId = 'cherry' | 'lemon' | 'bell' | 'bar' | 'diamond' | 'seven';
+export type SlotSymbolId = 'cherry' | 'lemon' | 'bell' | 'bar' | 'star' | 'diamond' | 'seven' | 'crown' | 'gold_seven';
 
 // Lowest to highest paying, the order the backend publishes for losing lines.
-export const SLOT_SYMBOLS: SlotSymbolId[] = ['cherry', 'lemon', 'bell', 'bar', 'diamond', 'seven'];
+export const SLOT_SYMBOLS: SlotSymbolId[] = [
+  'cherry',
+  'lemon',
+  'bell',
+  'bar',
+  'star',
+  'diamond',
+  'seven',
+  'crown',
+  'gold_seven',
+];
 
 export const SYMBOL_DETAILS: Record<SlotSymbolId, {multiplier: number; name: string; plural: string}> = {
   bar: {multiplier: 10, name: 'Bar', plural: 'bars'},
   bell: {multiplier: 5, name: 'Bell', plural: 'bells'},
   cherry: {multiplier: 1, name: 'Cherry', plural: 'cherries'},
+  crown: {multiplier: 250, name: 'Crown', plural: 'crowns'},
   diamond: {multiplier: 50, name: 'Diamond', plural: 'diamonds'},
+  gold_seven: {multiplier: 1000, name: 'Gold seven', plural: 'gold sevens'},
   lemon: {multiplier: 2, name: 'Lemon', plural: 'lemons'},
   seven: {multiplier: 100, name: 'Seven', plural: 'sevens'},
+  star: {multiplier: 25, name: 'Star', plural: 'stars'},
 };
 
 export const IDLE_LINE: SlotSymbolId[] = ['bell', 'seven', 'diamond'];
@@ -33,8 +46,8 @@ export const isSlotSymbol = (value: unknown): value is SlotSymbolId => SLOT_SYMB
 export const symbolForMultiplier = (multiplier: number) =>
   SLOT_SYMBOLS.find((symbol) => SYMBOL_DETAILS[symbol].multiplier === multiplier);
 
-export const winTier = (multiplier: number): WinTier => {
-  if (multiplier >= 100) return 'jackpot';
+export const winTier = (multiplier: number, version = 2): WinTier => {
+  if (multiplier >= (version >= 3 ? 1000 : 100)) return 'jackpot';
   if (multiplier >= 50) return 'huge';
   if (multiplier >= 10) return 'big';
   if (multiplier >= 5) return 'nice';
@@ -108,7 +121,11 @@ export const buildReelColumns = (line: SlotSymbolId[], seed: string): ReelColumn
   // Rotating the payline itself always satisfies the rule when every attempt above was unlucky.
   return line.map((symbol, reel) => {
     const index = SLOT_SYMBOLS.indexOf(symbol);
-    return [SLOT_SYMBOLS[(index + 1 + reel) % 6], symbol, SLOT_SYMBOLS[(index + 4 + reel) % 6]];
+    return [
+      SLOT_SYMBOLS[(index + 1 + reel) % SLOT_SYMBOLS.length],
+      symbol,
+      SLOT_SYMBOLS[(index + 4 + reel) % SLOT_SYMBOLS.length],
+    ];
   });
 };
 

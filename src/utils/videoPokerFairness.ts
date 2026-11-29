@@ -19,8 +19,14 @@ export const VIDEO_POKER_PAY_TABLE: {hand: VideoPokerCategory; multiplier: numbe
   {hand: 'jacks_or_better', multiplier: 1, name: 'Jacks or Better'},
 ];
 
-export const videoPokerMultiplier = (category: VideoPokerCategory) =>
-  VIDEO_POKER_PAY_TABLE.find((row) => row.hand === category)?.multiplier ?? 0;
+export const VIDEO_POKER_PAY_TABLE_V2 = VIDEO_POKER_PAY_TABLE.map((row) =>
+  row.hand === 'royal_flush' ? {...row, multiplier: 800} : {...row},
+);
+export const getVideoPokerPayTable = (version = 1) =>
+  version === 2 ? VIDEO_POKER_PAY_TABLE_V2 : VIDEO_POKER_PAY_TABLE;
+
+export const videoPokerMultiplier = (category: VideoPokerCategory, version = 1) =>
+  getVideoPokerPayTable(version).find((row) => row.hand === category)?.multiplier ?? 0;
 
 /** What five different cards make. An ace is high in 10-J-Q-K-A and low in A-2-3-4-5; straights never wrap. */
 export const evaluateVideoPokerHand = (cards: string[]): VideoPokerCategory => {
@@ -58,7 +64,7 @@ const hex = (buffer: ArrayBuffer) =>
 export const verifyVideoPokerReceipt = async (bet: CasinoBet, observedHash?: string): Promise<string> => {
   if (
     bet.game !== 'video_poker' ||
-    bet.rules_version !== 1 ||
+    ![1, 2].includes(bet.rules_version) ||
     bet.fairness.algorithm !== 'hmac-sha256-v1' ||
     bet.status !== 'settled'
   ) {
@@ -137,7 +143,7 @@ export const verifyVideoPokerReceipt = async (bet: CasinoBet, observedHash?: str
     return deck[cursor - 1];
   });
   const category = evaluateVideoPokerHand(hand);
-  const multiplier = videoPokerMultiplier(category);
+  const multiplier = videoPokerMultiplier(category, bet.rules_version);
   if (
     JSON.stringify(result.dealt) !== JSON.stringify(dealt) ||
     JSON.stringify(result.hand) !== JSON.stringify(hand) ||

@@ -4,7 +4,7 @@ import {createRoot, Root} from 'react-dom/client';
 import {CasinoBet} from 'types/casino';
 
 import Board from './Board';
-import {DROP_DURATION, POCKET_Y} from './utils';
+import {boardGeometry, DROP_DURATION, POCKET_Y} from './utils';
 
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
 let container: HTMLDivElement;
@@ -105,6 +105,23 @@ it('finishes reduced-motion drops once and renders recovered receipts without cu
   render([], false, bet);
   expect(complete).toHaveBeenCalledTimes(1);
   expect(peg).not.toHaveBeenCalled();
+});
+
+it('renders and lands a sixteen-step jackpot on the matching board', () => {
+  const standard = {...bet, rules_version: 2, result: {draw: 0, path: Array(16).fill(0), slot: 0, multiplier: 1000}};
+  act(() =>
+    root.render(<Board animate bets={[standard]} lastBet={null} onComplete={complete} onPeg={peg} rulesVersion={2} />),
+  );
+  expect(container.querySelector('svg')).toHaveAttribute('aria-label', '16 rows of pegs above 17 payout pockets');
+  expect(container.querySelectorAll('title')).toHaveLength(17);
+  advance(0);
+  advance(DROP_DURATION);
+  expect(complete).toHaveBeenCalledWith(standard);
+  expect(container.querySelector('[data-ball-id="first"] circle')).toHaveAttribute('cx', '62');
+  expect(container.querySelector('[data-ball-id="first"] circle')).toHaveAttribute(
+    'cy',
+    String(boardGeometry(16).pocketY - 9),
+  );
 });
 
 it('cancels every currently scheduled ball frame on unmount', () => {

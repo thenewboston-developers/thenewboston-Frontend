@@ -58,6 +58,25 @@ beforeAll(() => {
   Object.defineProperty(globalThis, 'TextEncoder', {configurable: true, value: TextEncoder});
 });
 
+it('replays a v2 straight with the standard paytable while retaining v1 receipts', async () => {
+  const standard = receipt(
+    'vector-320',
+    {rules_version: 2, payout: 54, profit: 45},
+    {
+      cards: ['8S', 'QS', '9D'],
+      community: ['JH', 'TS'],
+      decisions: ['ride', 'ride'],
+      hand: 'straight',
+      odds: 5,
+      riding: 3,
+    },
+  );
+  await expect(verifyLetItRideReceipt(standard, hash)).resolves.toContain('Verified:');
+  await expect(verifyLetItRideReceipt({...standard, result: {...standard.result, odds: 6}}, hash)).rejects.toThrow(
+    'hand',
+  );
+});
+
 it('reproduces the backend deals and pays each riding bet', async () => {
   await expect(verifyLetItRideReceipt(loss, hash)).resolves.toContain('all five cards, your decisions, and the payout');
   await expect(verifyLetItRideReceipt(straight, hash)).resolves.toContain('Verified:');
@@ -119,7 +138,7 @@ it('rejects a payout that the verified hand does not pay', async () => {
 
 it('rejects receipts it cannot replay', async () => {
   await expect(verifyLetItRideReceipt({...straight, status: 'open'}, hash)).rejects.toThrow('not settled');
-  await expect(verifyLetItRideReceipt({...straight, rules_version: 2}, hash)).rejects.toThrow('unsupported');
+  await expect(verifyLetItRideReceipt({...straight, rules_version: 3}, hash)).rejects.toThrow('unsupported');
   await expect(verifyLetItRideReceipt({...straight, game: 'blackjack'}, hash)).rejects.toThrow('unsupported');
   await expect(verifyLetItRideReceipt({...straight, amount: 10, total_stake: 10}, hash)).rejects.toThrow('wager');
   await expect(verifyLetItRideReceipt({...straight, total_stake: 12}, hash)).rejects.toThrow('wager');

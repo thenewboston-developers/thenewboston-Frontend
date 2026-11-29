@@ -13,6 +13,7 @@ import {
 import Casino from 'pages/Casino';
 import {CasinoBet, CasinoSummary} from 'types/casino';
 import {readPendingCasinoBet, savePendingCasinoBet} from 'utils/casino';
+import {PLINKO_RULES} from 'utils/plinkoRules';
 
 import Plinko from './index';
 import {DROP_DURATION, MAX_BALLS, MULTIPLIERS, POCKET_WEIGHTS} from './utils';
@@ -196,6 +197,42 @@ it('shows the board, full rules and funded wager limits', async () => {
   act(() => changeAmount('1.5'));
   expect(button('Drop ball')).toBeDisabled();
   expect(placeCasinoBet).not.toHaveBeenCalled();
+});
+
+it('loads the 16-row board and only permits multiples of five, including quick bets', async () => {
+  const rules = PLINKO_RULES[2];
+  (getCasino as jest.Mock).mockResolvedValue({
+    ...summary,
+    games: [
+      {
+        ...summary.games[0],
+        bet_increment: 5,
+        min_bet: 5,
+        max_bet: 25,
+        max_multiplier: 1000,
+        rows: 16,
+        rules_version: 2,
+        payout_table: rules.multipliers.map((multiplier, slot) => ({
+          slot,
+          multiplier,
+          probability: rules.weights[slot] / rules.bound,
+        })),
+      },
+    ],
+  });
+  await render();
+  expect(container).toHaveTextContent('16 rows · 17 pockets');
+  expect(container).toHaveTextContent('1,000×');
+  expect(container.querySelector('#plinko-bet-amount')).toHaveValue(5);
+  expect(button('Drop ball')).toBeEnabled();
+  act(() => changeAmount('6'));
+  expect(button('Drop ball')).toBeDisabled();
+  act(() => changeAmount('15'));
+  act(() => (container.querySelector('[aria-label="Halve bet"]') as HTMLButtonElement).click());
+  expect(container.querySelector('#plinko-bet-amount')).toHaveValue(5);
+  act(() => button('Max').click());
+  expect(container.querySelector('#plinko-bet-amount')).toHaveValue(25);
+  expect(button('Drop ball')).toBeEnabled();
 });
 
 it('places one server-authoritative wager and reveals its recorded pocket and receipt', async () => {

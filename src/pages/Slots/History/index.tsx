@@ -28,7 +28,7 @@ const History = ({bets, isAuthenticated, onSelect, selectedId}: HistoryProps) =>
       <S.List>
         {bets.slice(0, 10).map((bet) => {
           const line = receiptLine(bet);
-          const tier = winTier(bet.result.multiplier);
+          const tier = winTier(bet.result.multiplier, bet.rules_version);
           return (
             <S.Item data-selected={bet.request_id === selectedId || undefined} data-tier={tier} key={bet.request_id}>
               <S.Line>

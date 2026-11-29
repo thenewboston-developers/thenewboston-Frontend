@@ -1,5 +1,5 @@
 import {CasinoGame, VideoPokerCategory} from 'types/casino';
-import {VIDEO_POKER_PAY_TABLE} from 'utils/videoPokerFairness';
+import {getVideoPokerPayTable} from 'utils/videoPokerFairness';
 
 import * as S from './Styles';
 
@@ -11,6 +11,7 @@ interface PayTableProps {
   game?: CasinoGame;
   // The hand on screen, lit softly while it can still change and flashing once it has been paid.
   lit?: VideoPokerCategory;
+  rulesVersion?: number;
   won?: boolean;
 }
 
@@ -20,8 +21,10 @@ const SCREEN_NAMES: Partial<Record<VideoPokerCategory, string>> = {
   three_of_a_kind: '3 of a Kind',
 };
 
-const PayTable = ({coins, coinValue, columns, game, lit, won = false}: PayTableProps) => {
-  const rows = game?.pay_table?.length ? game.pay_table : VIDEO_POKER_PAY_TABLE;
+const PayTable = ({coins, coinValue, columns, game, lit, rulesVersion, won = false}: PayTableProps) => {
+  const version = rulesVersion ?? game?.rules_version ?? 1;
+  const rows =
+    game?.rules_version === version && game.pay_table?.length ? game.pay_table : getVideoPokerPayTable(version);
   const counts = Array.from({length: columns}, (_, index) => index + 1);
   return (
     <S.PayTable>

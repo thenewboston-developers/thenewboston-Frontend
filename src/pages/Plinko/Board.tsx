@@ -1,21 +1,17 @@
 import {useEffect, useRef} from 'react';
 
 import {CasinoBet} from 'types/casino';
+import {getPlinkoRules, PLINKO_RULES} from 'utils/plinkoRules';
 
 import * as S from './Styles';
 import {
   ballPosition,
+  boardGeometry,
   CENTER,
   DROP_DURATION,
   isPlinkoResult,
-  MULTIPLIERS,
   pathPoints,
-  POCKET_WEIGHTS,
-  POCKET_Y,
   pocketColor,
-  ROW_HEIGHT,
-  ROWS,
-  SPACING,
   TOP,
 } from './utils';
 
@@ -25,14 +21,8 @@ interface BoardProps {
   lastBet: CasinoBet | null;
   onComplete(bet: CasinoBet): void;
   onPeg(row: number): void;
+  rulesVersion?: number;
 }
-
-const PEGS = Array.from({length: ROWS}, (_, row) =>
-  Array.from({length: row + 1}, (__, column) => ({
-    x: CENTER + (column - row / 2) * SPACING,
-    y: TOP + row * ROW_HEIGHT,
-  })),
-).flat();
 
 interface BallProps {
   animate: boolean;
@@ -74,7 +64,7 @@ const Ball = ({animate, bet, onComplete, onPeg}: BallProps) => {
       const passed = route.slice(0, step + 1);
       trail.current?.setAttribute('points', [...passed, position].map(({x, y}) => `${x},${y}`).join(' '));
       // Skip missed ticks after a hidden tab resumes instead of playing a backlog of peg sounds.
-      const peg = Math.min(ROWS, step);
+      const peg = Math.min(bet.result.path.length, step);
       if (peg > lastPeg && progress < 1) callbacks.current.onPeg(peg - 1);
       lastPeg = peg;
       if (progress < 1) frame = requestAnimationFrame(tick);
@@ -109,14 +99,27 @@ const Ball = ({animate, bet, onComplete, onPeg}: BallProps) => {
   );
 };
 
-const Board = ({animate, bets, lastBet, onComplete, onPeg}: BoardProps) => {
+const Board = ({animate, bets, lastBet, onComplete, onPeg, rulesVersion = 1}: BoardProps) => {
+  const rules = getPlinkoRules(rulesVersion) ?? PLINKO_RULES[1];
+  const {pocketY, rowHeight, spacing} = boardGeometry(rules.rows);
+  const pocketWidth = spacing - 6;
+  const pegs = Array.from({length: rules.rows}, (_, row) =>
+    Array.from({length: row + 1}, (__, column) => ({
+      x: CENTER + (column - row / 2) * spacing,
+      y: TOP + row * rowHeight,
+    })),
+  ).flat();
   const validBet = isPlinkoResult(lastBet) ? lastBet : null;
   const points = validBet ? pathPoints(validBet.result.path) : null;
   const landing = points?.[points.length - 1] ?? {x: CENTER, y: TOP - 34};
 
   return (
     <S.Board aria-busy={bets.length > 0} aria-label="Plinko board">
-      <svg aria-label="Twelve rows of pegs above thirteen payout pockets" role="img" viewBox="0 0 700 510">
+      <svg
+        aria-label={`${rules.rows} rows of pegs above ${rules.rows + 1} payout pockets`}
+        role="img"
+        viewBox="0 0 700 510"
+      >
         <defs>
           <radialGradient cx="30%" cy="25%" id="plinko-ball">
             <stop offset="0" stopColor="#fff8ce" />
@@ -134,7 +137,7 @@ const Board = ({animate, bets, lastBet, onComplete, onPeg}: BoardProps) => {
         </defs>
         <path d="M324 20 V34 Q350 55 376 34 V20" fill="none" stroke="#57858b" strokeWidth="3" />
         <path d="M306 80 L26 430 M394 80 L674 430" fill="none" opacity="0.25" stroke="#6ce0c4" />
-        {PEGS.map(({x, y}, index) => (
+        {pegs.map(({x, y}, index) => (
           <g key={index}>
             <circle cx={x} cy={y + 3} fill="#000" opacity="0.22" r="5.4" />
             <circle cx={x} cy={y} fill="url(#plinko-peg)" r="4" />
@@ -149,21 +152,21 @@ const Board = ({animate, bets, lastBet, onComplete, onPeg}: BoardProps) => {
           strokeLinecap="round"
           strokeWidth="3"
         />
-        {MULTIPLIERS.map((multiplier, slot) => {
-          const x = CENTER + (slot - ROWS / 2) * SPACING;
+        {rules.multipliers.map((multiplier, slot) => {
+          const x = CENTER + (slot - rules.rows / 2) * spacing;
           const selected = validBet?.result.slot === slot;
           return (
             <g data-selected={selected || undefined} key={slot}>
-              <title>{`Pocket ${slot + 1}: ${multiplier}× total return, ${((POCKET_WEIGHTS[slot] / 4096) * 100).toFixed(3)}% chance`}</title>
+              <title>{`Pocket ${slot + 1}: ${multiplier}× total return, ${((rules.weights[slot] / rules.bound) * 100).toFixed(3)}% chance`}</title>
               {selected && (
                 <rect
                   fill={pocketColor(multiplier)}
                   filter="url(#plinko-glow)"
                   height="40"
                   rx="7"
-                  width="42"
-                  x={x - 21}
-                  y={POCKET_Y - 2}
+                  width={pocketWidth + 2}
+                  x={x - pocketWidth / 2 - 1}
+                  y={pocketY - 2}
                 />
               )}
               <rect
@@ -172,19 +175,19 @@ const Board = ({animate, bets, lastBet, onComplete, onPeg}: BoardProps) => {
                 rx="6"
                 stroke={selected ? '#fff4d9' : 'transparent'}
                 strokeWidth="2"
-                width="40"
-                x={x - 20}
-                y={POCKET_Y}
+                width={pocketWidth}
+                x={x - pocketWidth / 2}
+                y={pocketY}
               />
               <text
-                fill={multiplier ? '#10272f' : '#b5cbd0'}
-                fontSize="20"
+                fill={multiplier >= 1 ? '#10272f' : '#b5cbd0'}
+                fontSize={rules.rows === 16 ? 13 : 20}
                 fontWeight="800"
                 textAnchor="middle"
                 x={x}
-                y={POCKET_Y + 24}
+                y={pocketY + 24}
               >
-                {multiplier}×
+                {multiplier >= 1000 ? `${multiplier / 1000}k` : multiplier}×
               </text>
             </g>
           );

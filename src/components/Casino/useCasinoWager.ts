@@ -68,11 +68,12 @@ const useCasinoWager = ({gameId, maxBet: maxBetOverride, selection, validSelecti
   const typeMaxBet = selection ? (betType?.max_bet ?? 0) : (game?.max_bet ?? 0);
   const maxBet = maxBetOverride ?? typeMaxBet;
   const minBet = game?.min_bet ?? 1;
+  const betIncrement = game?.bet_increment ?? 1;
   const stake = Number(amount);
   const wallet = Object.values(wallets).find((item) => item.currency.ticker === 'TNB' && item.owner === self.id);
   const walletRef = useRef(wallet);
   walletRef.current = wallet;
-  const validAmount = Number.isSafeInteger(stake) && stake >= minBet && stake <= maxBet;
+  const validAmount = Number.isSafeInteger(stake) && stake >= minBet && stake <= maxBet && stake % betIncrement === 0;
   const available = !!summary?.fund.enabled && !!game?.enabled && maxBet >= minBet && !loadError;
   const canPlace =
     available && validAmount && validSelection && !isSubmitting && !storageError && !!wallet && stake <= wallet.balance;
@@ -276,6 +277,7 @@ const useCasinoWager = ({gameId, maxBet: maxBetOverride, selection, validSelecti
     amount,
     availability,
     available,
+    betIncrement,
     canPlace,
     error,
     game,

@@ -7,12 +7,13 @@ import useCasinoWager from 'components/Casino/useCasinoWager';
 import useMotion from 'pages/Slots/useMotion';
 import {CasinoBet} from 'types/casino';
 import {captureGameplayEvent} from 'utils/gameplayAnalytics';
+import {getPlinkoRules, PLINKO_RULES} from 'utils/plinkoRules';
 
 import Board from './Board';
 import History from './History';
 import * as S from './Styles';
 import usePlinkoSounds from './usePlinkoSounds';
-import {isPlinkoResult, MAX_BALLS, MULTIPLIERS, POCKET_WEIGHTS} from './utils';
+import {isPlinkoResult, MAX_BALLS} from './utils';
 
 const PlinkoGame = () => {
   const [activeBets, setActiveBets] = useState<CasinoBet[]>([]);
@@ -22,6 +23,7 @@ const PlinkoGame = () => {
     amount,
     availability,
     available,
+    betIncrement,
     canPlace,
     error,
     game,
@@ -49,18 +51,27 @@ const PlinkoGame = () => {
   const inFlight = useRef(false);
   const live = useRef(true);
   const processedRequests = useRef(new Set<string>());
+  const wagerInitialized = useRef(false);
   const {playDrop, playLanding, playPeg, soundEnabled, toggleSound, unlockSound} = usePlinkoSounds();
+  const rules = getPlinkoRules(game?.rules_version ?? 1) ?? PLINKO_RULES[1];
   const supportedRules =
-    game?.rules_version === 1 &&
-    game.rows === 12 &&
-    game.payout_table?.length === 13 &&
+    !!game &&
+    !!getPlinkoRules(game.rules_version) &&
+    game.rows === rules.rows &&
+    (game.bet_increment ?? 1) === rules.betIncrement &&
+    game.payout_table?.length === rules.multipliers.length &&
     game.payout_table.every(
       (item, slot) =>
-        item.slot === slot && item.multiplier === MULTIPLIERS[slot] && item.probability === POCKET_WEIGHTS[slot] / 4096,
+        item.slot === slot &&
+        item.multiplier === rules.multipliers[slot] &&
+        item.probability === rules.weights[slot] / rules.bound,
     );
+  const finishingPreviousBoard = activeBets.some((bet) => bet.rules_version !== game?.rules_version);
   const displayedBalance = wallet?.balance;
   const atCapacity = activeBets.length >= MAX_BALLS;
   const lastResult = isPlinkoResult(revealed) ? revealed : null;
+  const boardVersion = activeBets[0]?.rules_version ?? rules.version;
+  const boardRules = getPlinkoRules(boardVersion) ?? rules;
   const recentBets = history.filter(
     (bet) => bet.game === 'plinko' && !activeBets.some((active) => active.request_id === bet.request_id),
   );
@@ -78,6 +89,13 @@ const PlinkoGame = () => {
   );
 
   useEffect(() => {
+    if (game && !wagerInitialized.current) {
+      wagerInitialized.current = true;
+      setAmount((current) => (Number(current) < minBet ? String(minBet) : current));
+    }
+  }, [game, minBet, setAmount]);
+
+  useEffect(() => {
     live.current = true;
     return () => {
       live.current = false;
@@ -93,7 +111,11 @@ const PlinkoGame = () => {
 
   const handleDrop = async (event?: FormEvent) => {
     event?.preventDefault();
-    if (inFlight.current || activeBetsRef.current.length >= MAX_BALLS || (!pending && (!canPlace || !supportedRules)))
+    if (
+      inFlight.current ||
+      activeBetsRef.current.length >= MAX_BALLS ||
+      (!pending && (!canPlace || !supportedRules || finishingPreviousBoard))
+    )
       return;
     inFlight.current = true;
     setBusy(true);
@@ -114,10 +136,10 @@ const PlinkoGame = () => {
   };
 
   const handleQuickBet = (value: number) => {
-    setAmount(String(Math.max(minBet, Math.min(maxBet, value))));
+    setAmount(String(Math.max(minBet, Math.floor(Math.min(maxBet, value) / betIncrement) * betIncrement)));
   };
 
-  let resultTitle = 'One ball. Twelve bounces.';
+  let resultTitle = `One ball. ${rules.rows} bounces.`;
   let resultDetail = 'Choose your wager and let it drop.';
   if (revealed) {
     resultTitle = `${revealed.payout.toLocaleString()} TNB returned`;
@@ -186,7 +208,7 @@ const PlinkoGame = () => {
                     min={minBet}
                     onChange={(event) => setAmount(event.target.value)}
                     required
-                    step={1}
+                    step={betIncrement}
                     type="number"
                     value={amount}
                   />
@@ -220,11 +242,14 @@ const PlinkoGame = () => {
                   </S.QuickBets>
                   <S.Note id="plinko-bet-limit">
                     {game
-                      ? `Minimum ${minBet.toLocaleString()} · Maximum ${maxBet.toLocaleString()} TNB`
+                      ? `Minimum ${minBet.toLocaleString()} · Maximum ${maxBet.toLocaleString()} TNB${betIncrement > 1 ? ` · Multiples of ${betIncrement}` : ''}`
                       : 'Loading bet limits…'}
                   </S.Note>
                 </S.Field>
-                <S.DropButton disabled={busy || atCapacity || !canPlace || !supportedRules} type="submit">
+                <S.DropButton
+                  disabled={busy || atCapacity || !canPlace || !supportedRules || finishingPreviousBoard}
+                  type="submit"
+                >
                   <ArrowDown aria-hidden size={18} />
                   {busy ? 'Confirming…' : 'Drop ball'}
                   {!busy && validStake && <span>{stake.toLocaleString()} TNB</span>}
@@ -245,21 +270,24 @@ const PlinkoGame = () => {
               {atCapacity && <S.Note>Eight balls are in play. Wait for one to land before dropping another.</S.Note>}
               <S.Stat>
                 <span>Rows</span>
-                <strong>12</strong>
+                <strong>{rules.rows}</strong>
               </S.Stat>
               <S.Stat>
                 <span>Top total return</span>
-                <strong>50×</strong>
+                <strong>{Math.max(...rules.multipliers).toLocaleString()}×</strong>
               </S.Stat>
               <S.Stat>
                 <span>Return to player</span>
-                <strong>95.166%</strong>
+                <strong>{(rules.rtp * 100).toFixed(3)}%</strong>
               </S.Stat>
               <S.Note>Whole TNB wagers. Payouts include your stake. Each drop is independent.</S.Note>
             </S.Stats>
             <div>
               {isAuthenticated && !pending && !busy && available && !validAmount && (
-                <S.Alert role="alert">Enter a whole TNB amount within the current limits.</S.Alert>
+                <S.Alert role="alert">
+                  Enter a whole TNB amount within the current limits
+                  {betIncrement > 1 ? `, in multiples of ${betIncrement}` : ''}.
+                </S.Alert>
               )}
               {isAuthenticated && !pending && !busy && wallet && stake > wallet.balance && (
                 <S.Alert role="alert">Your TNB wallet does not have enough coins for this wager.</S.Alert>
@@ -287,7 +315,9 @@ const PlinkoGame = () => {
           </S.Controls>
           <S.BoardColumn>
             <S.BoardHeader>
-              <span>12 rows · 13 pockets</span>
+              <span>
+                {boardRules.rows} rows · {boardRules.rows + 1} pockets
+              </span>
               <span>
                 <ShieldCheck aria-hidden size={14} /> Provably fair
               </span>
@@ -301,7 +331,14 @@ const PlinkoGame = () => {
                 Sound {soundEnabled ? 'on' : 'off'}
               </S.SoundButton>
             </S.BoardToolbar>
-            <Board animate={animate} bets={activeBets} lastBet={revealed} onComplete={handleComplete} onPeg={playPeg} />
+            <Board
+              animate={animate}
+              bets={activeBets}
+              lastBet={lastResult?.rules_version === boardVersion ? lastResult : null}
+              onComplete={handleComplete}
+              onPeg={playPeg}
+              rulesVersion={boardVersion}
+            />
             <S.Result aria-label="Plinko result" data-won={!!lastResult && lastResult.profit > 0} role="status">
               <strong>{resultTitle}</strong>
               <span>{resultDetail}</span>
@@ -315,7 +352,7 @@ const PlinkoGame = () => {
             <h2>Every bounce has a 50/50 chance.</h2>
             <S.Note>
               The ball moves left or right at each peg. Its final pocket sets your total return: wager × multiplier. A
-              0× pocket returns nothing; 1× returns your stake.
+              multiplier below 1× returns part of your stake; 1× returns your stake.
             </S.Note>
             <S.Details
               onToggle={(event) =>
@@ -325,7 +362,9 @@ const PlinkoGame = () => {
               }
             >
               <summary>All pockets, payouts &amp; probabilities</summary>
-              <S.Note>Pockets run left to right. The displayed multipliers apply to rules version 1.</S.Note>
+              <S.Note>
+                Pockets run left to right. The displayed multipliers apply to the current {rules.rows}-row board.
+              </S.Note>
               <S.Table>
                 <thead>
                   <tr>
@@ -335,17 +374,17 @@ const PlinkoGame = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {MULTIPLIERS.map((multiplier, slot) => (
+                  {rules.multipliers.map((multiplier, slot) => (
                     <tr key={slot}>
                       <td>{slot + 1}</td>
                       <td>{multiplier}×</td>
-                      <td>{((POCKET_WEIGHTS[slot] / 4096) * 100).toFixed(3)}%</td>
+                      <td>{((rules.weights[slot] / rules.bound) * 100).toFixed(3)}%</td>
                     </tr>
                   ))}
                 </tbody>
               </S.Table>
               <S.Note>
-                The theoretical return is 3,898 / 4,096 (95.166015625%). The house edge is 4.833984375%. These are
+                The theoretical return is {rules.rtp * 100}%. The house edge is {(1 - rules.rtp) * 100}%. These are
                 long-run averages, not a promise for a session.
               </S.Note>
             </S.Details>
@@ -354,7 +393,7 @@ const PlinkoGame = () => {
               <S.Note>
                 The casino commits to a secret seed before you bet. Your browser adds a fresh seed, then the casino
                 reveals its seed with the settled receipt. Open any receipt to independently check the commitment, all
-                twelve steps, and payout.
+                steps, and payout.
               </S.Note>
               <S.Note>
                 The outcome is settled before the animation begins. The animation follows the recorded path and never

@@ -1,19 +1,33 @@
 import {CasinoBet} from 'types/casino';
 import {verifyBlackjackReceipt} from 'utils/blackjackFairness';
 import {verifyLetItRideReceipt} from 'utils/letItRideFairness';
+import {getPlinkoRules} from 'utils/plinkoRules';
 import {verifyVideoPokerReceipt} from 'utils/videoPokerFairness';
 
 const RED_NUMBERS = [1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36];
 const SLOT_SYMBOL_ORDER = ['cherry', 'lemon', 'bell', 'bar', 'diamond', 'seven'];
 // Slots rules v2 show a losing draw d as line d % 120 of every ordered line of three different symbols, enumerated
 // like Python's itertools.permutations(SLOT_SYMBOL_ORDER, 3).
-const SLOT_LOSING_LINES = SLOT_SYMBOL_ORDER.flatMap((first) =>
-  SLOT_SYMBOL_ORDER.filter((second) => second !== first).flatMap((second) =>
-    SLOT_SYMBOL_ORDER.filter((third) => third !== first && third !== second).map((third) => [first, second, third]),
-  ),
-);
-// Immutable Plinko v1: 12 fair binary steps, with a whole-TNB return for every pocket.
-const PLINKO_MULTIPLIERS = [50, 18, 8, 3, 1, 0, 0, 0, 1, 3, 8, 18, 50];
+const losingLines = (symbols: string[]) =>
+  symbols.flatMap((first) =>
+    symbols
+      .filter((second) => second !== first)
+      .flatMap((second) =>
+        symbols.filter((third) => third !== first && third !== second).map((third) => [first, second, third]),
+      ),
+  );
+const SLOT_LOSING_LINES = losingLines(SLOT_SYMBOL_ORDER);
+const SLOT_LOSING_LINES_V3 = losingLines([
+  'cherry',
+  'lemon',
+  'bell',
+  'bar',
+  'star',
+  'diamond',
+  'seven',
+  'crown',
+  'gold_seven',
+]);
 const ROULETTE_MULTIPLIERS: Record<string, number> = {
   black: 2,
   column: 3,
@@ -25,7 +39,7 @@ const ROULETTE_MULTIPLIERS: Record<string, number> = {
   odd: 2,
   red: 2,
 };
-const SUPPORTED_RULES: Record<string, number[]> = {plinko: [1], roulette: [1, 2], slots: [1, 2]};
+const SUPPORTED_RULES: Record<string, number[]> = {plinko: [1, 2], roulette: [1, 2], slots: [1, 2, 3]};
 const SLOT_OUTCOMES = [
   {multiplier: 0, symbols: ['cherry', 'lemon', 'bar'], weight: 5885},
   {multiplier: 1, symbols: ['cherry', 'cherry', 'cherry'], weight: 1600},
@@ -34,6 +48,18 @@ const SLOT_OUTCOMES = [
   {multiplier: 10, symbols: ['bar', 'bar', 'bar'], weight: 100},
   {multiplier: 50, symbols: ['diamond', 'diamond', 'diamond'], weight: 10},
   {multiplier: 100, symbols: ['seven', 'seven', 'seven'], weight: 5},
+];
+const SLOT_OUTCOMES_V3 = [
+  {multiplier: 0, symbols: [], weight: 68055},
+  {multiplier: 1, symbols: ['cherry', 'cherry', 'cherry'], weight: 14000},
+  {multiplier: 2, symbols: ['lemon', 'lemon', 'lemon'], weight: 12000},
+  {multiplier: 5, symbols: ['bell', 'bell', 'bell'], weight: 4000},
+  {multiplier: 10, symbols: ['bar', 'bar', 'bar'], weight: 1500},
+  {multiplier: 25, symbols: ['star', 'star', 'star'], weight: 300},
+  {multiplier: 50, symbols: ['diamond', 'diamond', 'diamond'], weight: 100},
+  {multiplier: 100, symbols: ['seven', 'seven', 'seven'], weight: 30},
+  {multiplier: 250, symbols: ['crown', 'crown', 'crown'], weight: 10},
+  {multiplier: 1000, symbols: ['gold_seven', 'gold_seven', 'gold_seven'], weight: 5},
 ];
 
 const hex = (buffer: ArrayBuffer) =>
@@ -58,7 +84,11 @@ export const verifyCasinoReceipt = async (bet: CasinoBet, observedHash?: string)
   }
   const keyBytes = new Uint8Array(bet.fairness.server_seed.match(/../g)!.map((byte) => parseInt(byte, 16)));
   const key = await crypto.subtle.importKey('raw', keyBytes, {name: 'HMAC', hash: 'SHA-256'}, false, ['sign']);
-  const bounds = {plinko: 4096, roulette: 37, slots: 10000};
+  const bounds = {
+    plinko: getPlinkoRules(bet.rules_version)?.bound ?? 4096,
+    roulette: 37,
+    slots: bet.rules_version === 3 ? 100000 : 10000,
+  };
   const bound = BigInt(bounds[bet.game]);
   const range = BigInt(2) ** BigInt(64);
   const threshold = range - (range % bound);
@@ -88,22 +118,30 @@ export const verifyCasinoReceipt = async (bet: CasinoBet, observedHash?: string)
   let payout: number | null = null;
   if (bet.game === 'slots') {
     let boundary = 0;
-    const outcome = SLOT_OUTCOMES.find((item) => {
+    const outcomes = bet.rules_version === 3 ? SLOT_OUTCOMES_V3 : SLOT_OUTCOMES;
+    const lines = bet.rules_version === 3 ? SLOT_LOSING_LINES_V3 : SLOT_LOSING_LINES;
+    const outcome = outcomes.find((item) => {
       boundary += item.weight;
       return draw! < boundary;
     })!;
     multiplier = outcome.multiplier;
-    const symbols =
-      bet.rules_version === 2 && multiplier === 0
-        ? SLOT_LOSING_LINES[draw % SLOT_LOSING_LINES.length]
-        : outcome.symbols;
+    const symbols = bet.rules_version >= 2 && multiplier === 0 ? lines[draw % lines.length] : outcome.symbols;
     if (bet.result.draw !== draw || JSON.stringify(bet.result.symbols) !== JSON.stringify(symbols)) {
       throw new Error('The slot outcome does not match the committed result.');
     }
   } else if (bet.game === 'plinko') {
-    const path = Array.from({length: 12}, (_, index) => Math.floor(draw! / 2 ** (11 - index)) % 2);
+    const rules = getPlinkoRules(bet.rules_version);
+    if (
+      !Number.isSafeInteger(bet.amount) ||
+      bet.amount < rules.betIncrement ||
+      bet.amount % rules.betIncrement !== 0 ||
+      bet.total_stake !== bet.amount
+    ) {
+      throw new Error('The receipt contains an invalid Plinko wager.');
+    }
+    const path = Array.from({length: rules.rows}, (_, index) => Math.floor(draw! / 2 ** (rules.rows - 1 - index)) % 2);
     const slot = path.reduce((sum, direction) => sum + direction, 0);
-    multiplier = PLINKO_MULTIPLIERS[slot];
+    multiplier = rules.multipliers[slot];
     if (
       bet.result.draw !== draw ||
       bet.result.slot !== slot ||
@@ -157,7 +195,10 @@ export const verifyCasinoReceipt = async (bet: CasinoBet, observedHash?: string)
   } else throw new Error('Unsupported game.');
   if (payout === null) {
     if (bet.result.multiplier !== multiplier) throw new Error('The payout does not match the verified outcome.');
-    payout = bet.amount * multiplier;
+    payout =
+      bet.game === 'plinko' && bet.rules_version === 2
+        ? (bet.amount / 5) * Math.round(multiplier * 5)
+        : bet.amount * multiplier;
   }
   if (bet.payout !== payout || bet.profit !== bet.payout - bet.total_stake) {
     throw new Error('The payout does not match the verified outcome.');

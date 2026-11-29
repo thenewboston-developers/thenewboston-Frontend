@@ -111,7 +111,7 @@ const SlotsGame = () => {
   const {playSound, soundEnabled, toggleSound, unlockSound} = useSlotSounds();
   const chips = betChips(minBet, maxBet);
   // Win effects belong to slots spins only; a recovered roulette bet just reports its result.
-  const tier = revealed?.game === 'slots' ? winTier(revealed.result.multiplier) : null;
+  const tier = revealed?.game === 'slots' ? winTier(revealed.result.multiplier, revealed.rules_version) : null;
   const validStake = Number.isSafeInteger(stake) && stake > 0;
   const won = !!tier && tier !== 'loss' && tier !== 'push';
 
@@ -141,14 +141,14 @@ const SlotsGame = () => {
     const symbols = receiptLine(receipt);
     if (symbols) {
       reels.current?.set(buildReelColumns(symbols, receipt.request_id));
-      reels.current?.highlight(winTier(receipt.result.multiplier) !== 'loss');
+      reels.current?.highlight(winTier(receipt.result.multiplier, receipt.rules_version) !== 'loss');
       setLine(symbols);
     }
     setRevealed(receipt);
   }, [receipt]);
 
   const celebrate = (bet: CasinoBet) => {
-    const betTier = winTier(bet.result.multiplier);
+    const betTier = winTier(bet.result.multiplier, bet.rules_version);
     if (betTier === 'loss') return;
     reels.current?.highlight(true);
     if (betTier === 'push') {

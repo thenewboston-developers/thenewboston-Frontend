@@ -47,7 +47,7 @@ const Hero = () => (
       <S.Note>Played with TNB. Every accepted hand has its payout covered.</S.Note>
       <S.Facts aria-label="Game features">
         <li>Pull back two of three bets</li>
-        <li>Up to 100 to 1</li>
+        <li>Royal flush tops the paytable</li>
         <li>Provably fair deals</li>
       </S.Facts>
     </S.Content>

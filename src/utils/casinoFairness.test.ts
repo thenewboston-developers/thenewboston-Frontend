@@ -33,6 +33,47 @@ it('reproduces the independent backend slot vector and validates the observed pr
   await expect(verifyCasinoReceipt(bet, hash)).resolves.toContain('pre-bet commitment, result, and payout all match');
 });
 
+it.each([
+  ['test-client', 56701, 0, ['star', 'diamond', 'lemon']],
+  ['v3-win-25', 99184, 10, ['bar', 'bar', 'bar']],
+  ['v3-jackpot-48417', 99996, 1000, ['gold_seven', 'gold_seven', 'gold_seven']],
+] as const)('verifies the backend Slots v3 vector %s', async (clientSeed, draw, multiplier, symbols) => {
+  const receipt = {
+    ...bet,
+    fairness: {...bet.fairness, client_seed: clientSeed},
+    payout: bet.amount * multiplier,
+    profit: bet.amount * multiplier - bet.amount,
+    result: {draw, multiplier, symbols: [...symbols]},
+    rules_version: 3,
+  };
+  await expect(verifyCasinoReceipt(receipt, hash)).resolves.toContain('Verified:');
+  await expect(verifyCasinoReceipt({...receipt, payout: receipt.payout + 1}, hash)).rejects.toThrow('payout');
+});
+
+it.each([
+  ['test-client', 5544, 6, 0.2, [0, 0, 0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 0, 0]],
+  ['v2-edge-34163', 0, 0, 1000, Array(16).fill(0)],
+] as const)(
+  'verifies exact Plinko v2 partial and jackpot returns for %s',
+  async (clientSeed, draw, slot, multiplier, path) => {
+    const receipt: CasinoBet = {
+      ...bet,
+      amount: 5,
+      total_stake: 5,
+      game: 'plinko',
+      fairness: {...bet.fairness, client_seed: clientSeed},
+      payout: 5 * multiplier,
+      profit: 5 * multiplier - 5,
+      result: {draw, multiplier, path: [...path], slot},
+      rules_version: 2,
+    };
+    await expect(verifyCasinoReceipt(receipt, hash)).resolves.toContain('Verified:');
+    await expect(verifyCasinoReceipt({...receipt, amount: 6, total_stake: 6}, hash)).rejects.toThrow(
+      'invalid Plinko wager',
+    );
+  },
+);
+
 it('reproduces the independent roulette vector and verifies its selection payout', async () => {
   const roulette = {
     ...bet,
@@ -69,7 +110,7 @@ it('reproduces independent backend slot vectors for rules v2, including its vari
     result: {draw: 8368, multiplier: 2, symbols: ['lemon', 'lemon', 'lemon']},
   };
   await expect(verifyCasinoReceipt(win, hash)).resolves.toContain('Verified:');
-  await expect(verifyCasinoReceipt({...win, rules_version: 3}, hash)).rejects.toThrow('unsupported rules version');
+  await expect(verifyCasinoReceipt({...win, rules_version: 4}, hash)).rejects.toThrow('unsupported rules version');
 });
 
 const plinko = {
@@ -135,7 +176,7 @@ it.each([
 });
 
 it('rejects unsupported Plinko rules and substituted pre-bet commitments', async () => {
-  await expect(verifyCasinoReceipt({...plinko, rules_version: 2}, hash)).rejects.toThrow('unsupported rules version');
+  await expect(verifyCasinoReceipt({...plinko, rules_version: 3}, hash)).rejects.toThrow('unsupported rules version');
   await expect(verifyCasinoReceipt(plinko, 'ff'.repeat(32))).rejects.toThrow('committed hash');
 });
 
