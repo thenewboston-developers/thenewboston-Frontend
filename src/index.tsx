@@ -10,6 +10,7 @@ import * as Sentry from '@sentry/react';
 import {PersistGate} from 'redux-persist/integration/react';
 
 import GoogleAnalyticsPageViewTracker from 'components/GoogleAnalyticsPageViewTracker';
+import PageTitle from 'components/PageTitle';
 import PostHogTracker from 'components/PostHogTracker';
 import App from 'containers/App';
 import {persistor, store} from 'store';
@@ -40,6 +41,7 @@ root.render(
       <ToastifyStyle />
       <SkeletonTheme baseColor={colors.whiteSmoke} highlightColor={colors.palette.gray[300]}>
         <BrowserRouter>
+          <PageTitle />
           <GoogleAnalyticsPageViewTracker />
           <PostHogTracker />
           <Sentry.ErrorBoundary fallback={<p>An error has occurred. Please refresh the page.</p>}>
