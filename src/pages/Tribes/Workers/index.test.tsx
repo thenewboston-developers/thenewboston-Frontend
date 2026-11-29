@@ -109,7 +109,6 @@ const makeState = (): TribesState => ({
     username: 'maya',
     wallet_balance: 500,
   },
-  work_orders: [],
 });
 
 let container: HTMLDivElement;

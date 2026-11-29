@@ -5,6 +5,7 @@ import {Tribe, TribesPanelProps} from 'types/tribes';
 
 import {count, Player, plural} from '../common';
 import Emblem from '../components/Emblem';
+import EmblemPicker, {PickedEmblem} from '../components/EmblemPicker';
 import PlayerAvatar from '../components/PlayerAvatar';
 
 import * as S from './Styles';
@@ -22,7 +23,10 @@ const Roster = ({maximum, team}: {maximum: number; team: Tribe}) => (
   </S.Slots>
 );
 
-const Rosters = ({state, tribe}: TribesPanelProps) => {
+const Rosters = ({busy, state, tribe, uploadEmblem}: TribesPanelProps) => {
+  // The captain can change the emblem until the tournament is over, long after the rest of the identity is locked
+  const canChangeEmblem =
+    !!tribe && !!uploadEmblem && tribe.founder_id === state.viewer?.id && state.tournament.status !== 'finished';
   const maximum = state.catalog.max_members;
   const participantMessage =
     state.tournament.status === 'upcoming'
@@ -33,6 +37,12 @@ const Rosters = ({state, tribe}: TribesPanelProps) => {
       ? 'You can explore this tournament as a spectator. Contact the organizer to request a place.'
       : 'You are viewing this tournament as a spectator. Rosters are locked.';
   const teams = [...state.tribes].sort((a, b) => Number(b.id === tribe?.id) - Number(a.id === tribe?.id));
+
+  const handlePick = ({file, preview}: PickedEmblem) => {
+    URL.revokeObjectURL(preview);
+    uploadEmblem?.(file);
+  };
+
   return (
     <S.Grid>
       <S.Card>
@@ -106,11 +116,26 @@ const Rosters = ({state, tribe}: TribesPanelProps) => {
         </S.Cards>
       </S.Card>
       <S.Stack>
-        <S.Card>
-          <h2>{tribe ? 'Your roster' : 'Your participation'}</h2>
-          {tribe ? (
-            <>
-              <S.Muted>Your teammates in this tournament.</S.Muted>
+        {tribe ? (
+          <S.Card $flush>
+            <S.Crest $color={tribe.color}>
+              <Emblem color={tribe.color} emblem={tribe.emblem} image={tribe.emblem_image} size={56} />
+              <div>
+                <S.Eyebrow $light>Your tribe</S.Eyebrow>
+                <h2>{tribe.name}</h2>
+                {tribe.motto && <em>{tribe.motto}</em>}
+              </div>
+              {canChangeEmblem && (
+                <S.CrestAction>
+                  <EmblemPicker
+                    disabled={busy}
+                    onPick={handlePick}
+                    text={tribe.emblem_image ? 'Change emblem' : 'Upload emblem'}
+                  />
+                </S.CrestAction>
+              )}
+            </S.Crest>
+            <S.CrestBody>
               {tribe.members.map((member) => (
                 <S.Row key={member.id}>
                   <Player avatar={member.avatar} id={member.id} name={member.username} />
@@ -120,11 +145,15 @@ const Rosters = ({state, tribe}: TribesPanelProps) => {
                   </S.Badge>
                 </S.Row>
               ))}
-            </>
-          ) : (
+              <S.Hint>Every member has an equal say over the warehouse and the treasury.</S.Hint>
+            </S.CrestBody>
+          </S.Card>
+        ) : (
+          <S.Card>
+            <h2>Your participation</h2>
             <S.Muted>{state.viewer?.is_participant ? participantMessage : spectatorMessage}</S.Muted>
-          )}
-        </S.Card>
+          </S.Card>
+        )}
         <S.Banner $tone="green">
           <Users size={18} />
           <div>
