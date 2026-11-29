@@ -14,7 +14,6 @@ import {
   LogIn,
   LucideIcon,
   Map as MapIcon,
-  MessagesSquare,
   Package,
   RefreshCw,
   ScrollText,
@@ -65,7 +64,6 @@ const SECTIONS: {icon: LucideIcon; id: string; text: string}[] = [
   {icon: Shield, id: 'tribe', text: 'Tribe'},
   {icon: Store, id: 'market', text: 'Marketplace'},
   {icon: Swords, id: 'military', text: 'Military'},
-  {icon: MessagesSquare, id: 'messages', text: 'Messages'},
   {icon: ScrollText, id: 'history', text: 'History'},
   {icon: BookOpen, id: 'guide', text: 'How to play'},
 ];
@@ -112,6 +110,7 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
   const panel = useRef<HTMLDivElement>(null);
   const sequence = useRef(0);
   const {act, busy, error, loading, now, pending, refresh, retry, retrying, state, unconfirmed, uploadEmblem} = game;
+  const loaded = !!state;
   const working = busy && !unconfirmed;
 
   const tab = SECTIONS.some((entry) => entry.id === section) ? section! : 'home';
@@ -262,6 +261,13 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
     if (element && element.getBoundingClientRect().top < 0) element.scrollIntoView?.({block: 'start'});
   }, [tab]);
 
+  // The conversations used to be a section of their own. An address from then opens the overview at the messages.
+  useEffect(() => {
+    if (section !== 'messages' || !loaded) return;
+    document.getElementById('messages')?.scrollIntoView?.({block: 'start'});
+    navigate(`/tribes/tournaments/${tournamentId}/home`, {replace: true});
+  }, [loaded, navigate, section, tournamentId]);
+
   const renderPanel = () => {
     if (tab === 'guide') return <Guide catalog={state?.catalog} />;
     if (!state) return null;
@@ -276,9 +282,16 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
       uploadEmblem: handleUploadEmblem,
     };
     const waiting = state.tournament.status === 'upcoming';
+    // The conversations live on the overview, whichever page stands in for it in this phase of the tournament
+    const messages = current === 'home' && tribe ? <Messages {...props} /> : null;
     switch (selected) {
       case 'rosters':
-        return <Rosters {...props} />;
+        return (
+          <>
+            <Rosters {...props} />
+            {messages}
+          </>
+        );
       case 'world':
         return waiting ? <Locked {...props} section="world" /> : <World {...props} />;
       case 'production':
@@ -291,10 +304,13 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
         return waiting ? <Locked {...props} section="market" /> : <Market {...props} />;
       case 'military':
         return waiting ? <Locked {...props} section="military" /> : <Military {...props} />;
-      case 'messages':
-        return <Messages {...props} />;
       case 'history':
-        return <History {...props} />;
+        return (
+          <>
+            <History {...props} />
+            {messages}
+          </>
+        );
       default:
         return <Dashboard {...props} />;
     }

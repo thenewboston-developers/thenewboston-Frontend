@@ -29,7 +29,7 @@ const CHAPTERS: {art: string; category: string; summary: string; text: string[];
     summary:
       'Queue up to 24 hours of work. Turn raw resources into the tools, buildings, and supplies your tribe needs.',
     text: [
-      'Each player has one worker and can queue up to 24 hours of gathering, crafting, or construction. Gather from owned land. Refine materials, build facilities, and manufacture tools to improve production. Completed work is retained when you cancel an assignment.',
+      'Each player has one worker and can queue up to 24 hours of gathering, crafting, or construction. Gather from owned land. Refine materials, build facilities, and manufacture tools to improve production. A tool in the warehouse works for every member, and one furnace or workshop serves the whole tribe, so a tribe needs only one of each. Completed work is retained when you cancel an assignment.',
     ],
     title: 'Your worker keeps going.',
   },
@@ -58,7 +58,7 @@ const CHAPTERS: {art: string; category: string; summary: string; text: string[];
     summary: 'Share supplies, organize work, and plan in private. A coordinated tribe can make every resource count.',
     text: [
       'Goods you gather and craft go into your pack, which only you can use, or into the warehouse, which every member can use. Move them between the two in Inventory, hand them to a teammate, or send them to another tribe.',
-      'Create work orders and coordinate in private tribe chat. Other tribes can exchange letters with your whole team. Alliances and promises are informal. Military production and placement are public; attack targets remain secret to your tribe.',
+      'Create work orders and coordinate in private tribe chat, which sits on the Overview. Other tribes can exchange letters with your whole team. Alliances and promises are informal. Military production and placement are public; attack targets remain secret to your tribe.',
     ],
     title: 'Cooperation is your advantage.',
   },

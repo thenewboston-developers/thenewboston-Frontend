@@ -4,6 +4,53 @@ import {easing, palette, shadows} from '../theme';
 
 export * from '../Styles';
 
+const CALLOUTS = {
+  gold: {background: palette.goldWash, border: '#efdcae', color: palette.goldDeep},
+  green: {background: '#eef5ea', border: '#d3e4cd', color: '#2a6248'},
+  neutral: {background: palette.white, border: palette.line, color: palette.muted},
+};
+
+// A fact about the recipe that changes what is worth doing: it is locked, already owned, or only needed once
+export const Callout = styled.div<{$tone: keyof typeof CALLOUTS}>`
+  align-items: flex-start;
+  background: ${({$tone}) => CALLOUTS[$tone].background};
+  border: 1px solid ${({$tone}) => CALLOUTS[$tone].border};
+  border-radius: 12px;
+  display: flex;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 12px 14px;
+
+  > svg {
+    color: ${({$tone}) => CALLOUTS[$tone].color};
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  > div {
+    flex: 1;
+    min-width: 0;
+  }
+
+  strong {
+    color: ${palette.text};
+    display: block;
+    font-size: 13.5px;
+    line-height: 1.35;
+  }
+
+  p {
+    color: ${palette.muted};
+    font-size: 13px;
+    line-height: 1.5;
+    margin: 2px 0 0;
+  }
+
+  button {
+    margin-top: 10px;
+  }
+`;
+
 export const Detail = styled.div`
   background: #faf7ee;
   border: 1px solid ${palette.line};
@@ -87,7 +134,8 @@ export const Ingredient = styled.span<{$short: boolean}>`
     color: ${({$short}) => ($short ? palette.emberDeep : palette.faint)};
     display: block;
     font-size: 11px;
-    font-weight: 600;
+    font-weight: 500;
+    margin-top: 1px;
   }
 `;
 
@@ -159,6 +207,36 @@ export const Meter = styled.div`
   }
 `;
 
+// A choice that is off unless the player asks for it
+export const Option = styled.label`
+  align-items: flex-start;
+  color: ${palette.text};
+  cursor: pointer;
+  display: flex;
+  font-size: 13px;
+  font-weight: 600;
+  gap: 9px;
+  line-height: 1.35;
+
+  input {
+    accent-color: ${palette.moss};
+    cursor: pointer;
+    flex-shrink: 0;
+    height: 16px;
+    margin: 1px 0 0;
+    width: 16px;
+  }
+
+  small {
+    color: ${palette.faint};
+    display: block;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.5;
+    margin-top: 1px;
+  }
+`;
+
 export const Recipe = styled.button<{$selected: boolean}>`
   align-items: center;
   background: ${({$selected}) => ($selected ? '#f2f8ef' : palette.white)};
@@ -176,6 +254,7 @@ export const Recipe = styled.button<{$selected: boolean}>`
   line-height: 1.2;
   min-width: 0;
   padding: 12px 6px 10px;
+  position: relative;
   text-align: center;
   transition:
     border-color 0.15s ease,
@@ -203,6 +282,22 @@ export const Recipe = styled.button<{$selected: boolean}>`
   }
 `;
 
+// Marks a recipe whose facility the tribe has not built yet
+export const RecipeLock = styled.span`
+  align-items: center;
+  background: ${palette.goldWash};
+  border: 1px solid #efdcae;
+  border-radius: 999px;
+  color: ${palette.goldDeep};
+  display: inline-flex;
+  height: 20px;
+  justify-content: center;
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  width: 20px;
+`;
+
 export const Recipes = styled.div`
   display: grid;
   gap: 8px;
@@ -214,4 +309,48 @@ export const Structure = styled.div`
   align-items: center;
   display: flex;
   gap: 4px;
+`;
+
+// The store an order draws from is the one written in full strength
+export const Stock = styled.span<{$used: boolean}>`
+  color: ${({$used}) => ($used ? 'inherit' : palette.faint)};
+  font-weight: ${({$used}) => ($used ? 700 : 500)};
+`;
+
+export const Tag = styled.em`
+  background: #e8f2e6;
+  border: 1px solid #cfe2cb;
+  border-radius: 999px;
+  color: #2a6248;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  margin-left: 6px;
+  padding: 1px 6px;
+  white-space: nowrap;
+`;
+
+// A link-like button for a small step that belongs to the sentence it sits in
+export const TextButton = styled.button`
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  color: ${palette.moss};
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+
+  &:focus-visible {
+    box-shadow: ${shadows.focus};
+    outline: none;
+  }
 `;

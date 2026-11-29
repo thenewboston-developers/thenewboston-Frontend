@@ -1,63 +1,42 @@
 import {useState} from 'react';
-import {Check, Clock, Hammer, Pickaxe, Target, TriangleAlert, X} from 'lucide-react';
+import {Pickaxe} from 'lucide-react';
 
-import {Tribe, TribesAccount, TribesPanelProps, TribesPlot, TribesState} from 'types/tribes';
+import {TribesPanelProps} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
 import {
   AccountField,
   ActionForm,
   count,
-  distance,
   duration,
-  ITEM_NOTES,
-  ItemKind,
   itemKind,
   label,
   ownedPlots,
   plotName,
+  plural,
   time,
-  tribeLabel,
-  wholeNumber,
 } from '../common';
 
+import {useBook} from './book';
 import Infrastructure from './Infrastructure';
 import {WorkerQueue} from './Queue';
+import {gatherRate, hasTool, TOOL_GOODS, toolFor} from './rules';
 import * as S from './Styles';
+import Workshop from './Workshop';
 
 export {WorkerQueue};
 
-const CATEGORIES: [ItemKind, string][] = [
-  ['material', 'Materials'],
-  ['tool', 'Tools'],
-  ['unit', 'Military'],
-  ['defense', 'Defenses'],
-  ['building', 'Buildings'],
-];
 const HOURS = [1, 2, 4, 8, 12];
-const MINED = ['iron_ore', 'coal'];
 
-// Mirrors the server's hourly gathering rate so the form can show what an assignment will bring in
-const gatherRate = (state: TribesState, tribe: Tribe | undefined, plot: TribesPlot) => {
-  const item = state.catalog.land[plot.terrain]?.resource ?? '';
-  let rate = state.catalog.gather_rate + Math.min(5, Math.floor((state.viewer?.experience?.[item] ?? 0) / 100));
-  let tool: string | null = null;
-  if (item === 'timber') tool = 'axe';
-  if ([...MINED, 'stone'].includes(item)) tool = 'pickaxe';
-  if (tool && ((state.viewer?.inventory?.[tool] ?? 0) > 0 || (tribe?.inventory?.[tool] ?? 0) > 0)) rate += 5;
-  const boosted = plot.buildings.some((building) => {
-    const resource = state.catalog.buildings[building]?.resource;
-    return resource === item || (resource === 'mining' && MINED.includes(item));
-  });
-  return boosted ? rate + 10 : rate;
-};
-
-const Gather = ({act, busy, canPlay, state, tribe}: TribesPanelProps) => {
+const Gather = ({act, busy, canPlay, onOpen, state, tribe}: TribesPanelProps & {onOpen: (item: string) => void}) => {
   const owned = ownedPlots(state, tribe);
   const [hours, setHours] = useState(4);
   const [plotId, setPlotId] = useState<number | undefined>(owned[0]?.id);
   const plot = owned.find((entry) => entry.id === plotId) ?? owned[0];
   const resource = plot ? state.catalog.land[plot.terrain]?.resource : undefined;
+  const tool = resource ? toolFor(resource) : null;
+  // Only said when the recipe exists in this tournament and the tribe would actually gain from it
+  const missingTool = tool && state.catalog.recipes[tool] && !hasTool(state, tribe, tool) ? tool : null;
   return (
     <S.Card>
       <S.Eyebrow>
@@ -139,259 +118,47 @@ const Gather = ({act, busy, canPlay, state, tribe}: TribesPanelProps) => {
           </S.Estimate>
         )}
       </ActionForm>
-    </S.Card>
-  );
-};
-
-const Workshop = ({act, busy, canPlay, now, state, tribe}: TribesPanelProps) => {
-  const recipes = Object.keys(state.catalog.recipes);
-  const [category, setCategory] = useState<ItemKind>('material');
-  const [location, setLocation] = useState('');
-  const [quantity, setQuantity] = useState('');
-  const [recipe, setRecipe] = useState(recipes.includes('lumber') ? 'lumber' : recipes[0]);
-  const [source, setSource] = useState<TribesAccount>('tribe');
-  const owned = ownedPlots(state, tribe);
-  const definition = state.catalog.recipes[recipe];
-  const building = !!state.catalog.buildings[recipe];
-  const unit = state.catalog.units[recipe];
-  // Buildings, soldiers and defenses stand on the plot they are made on. Only goods go into a pack or the warehouse.
-  const placed = building || !!unit || !!state.catalog.defenses[recipe];
-  const amount = building ? 1 : Number(quantity) || 0;
-  // Until a quantity is entered the recipe is shown for a single item
-  const basis = Math.max(1, amount);
-  const eligible = building
-    ? owned.filter(
-        (plot) => state.catalog.buildings[recipe].land.includes(plot.terrain) && !plot.buildings.includes(recipe),
-      )
-    : owned;
-  const origin = eligible.find((plot) => plot.id === Number(location));
-  const targets =
-    unit && origin
-      ? state.tribes.filter(
-          (team) =>
-            team.id !== tribe?.id &&
-            state.plots.some((plot) => plot.tribe_id === team.id && distance(plot, origin) <= unit.range),
-        )
-      : [];
-  const stock = (source === 'tribe' ? tribe?.inventory : state.viewer?.inventory) ?? {};
-  const facility = definition?.facility;
-  const hasFacility = !facility || owned.some((plot) => plot.buildings.includes(facility));
-  const short = definition
-    ? Object.entries(definition.inputs).some(([item, needed]) => (stock[item] ?? 0) < needed * basis)
-    : false;
-  const queueEnd = Math.max(
-    now,
-    ...state.jobs
-      .filter((job) => job.user_id === state.viewer?.id && ['working', 'queued'].includes(job.status))
-      .map((job) => new Date(job.end_at).getTime()),
-  );
-  const seconds = (definition?.seconds ?? 0) * amount;
-  const finish = queueEnd + seconds * 1000;
-  const overbooked = finish > now + state.catalog.queue_seconds * 1000;
-  const maximum = definition ? Math.max(1, Math.floor(state.catalog.queue_seconds / definition.seconds)) : 1;
-  const options = recipes.filter((item) => itemKind(state.catalog, item) === category);
-
-  const handleRecipe = (item: string) => {
-    setRecipe(item);
-    setQuantity('');
-    setLocation('');
-  };
-
-  let warning = '';
-  if (!hasFacility) warning = `Your tribe needs a ${label(facility ?? '').toLowerCase()} before it can make this.`;
-  else if (overbooked) warning = 'This would push your worker past 24 hours of queued work.';
-  else if (short)
-    warning = `Not enough materials in ${source === 'tribe' ? 'the warehouse' : 'your pack'} for this order.`;
-
-  return (
-    <S.Card>
-      <S.Eyebrow>
-        <Hammer size={14} /> The workshop
-      </S.Eyebrow>
-      <h2>Craft, build, and manufacture</h2>
-      <S.Muted>Materials are reserved when you queue work. Your tribe must own the required facility.</S.Muted>
-      <S.Segmented aria-label="Recipe category" role="tablist">
-        {CATEGORIES.filter(([kind]) => recipes.some((item) => itemKind(state.catalog, item) === kind)).map(
-          ([kind, text]) => (
-            <S.Segment key={kind}>
-              <input
-                checked={kind === category}
-                name="recipe-category"
-                onChange={() => setCategory(kind)}
-                type="radio"
-                value={kind}
-              />
-              <span>{text}</span>
-            </S.Segment>
-          ),
-        )}
-      </S.Segmented>
-      <S.Recipes>
-        {options.map((item) => (
-          <S.Recipe
-            $selected={item === recipe}
-            aria-pressed={item === recipe}
-            key={item}
-            onClick={() => handleRecipe(item)}
-            type="button"
-          >
-            <ItemIcon item={item} size={38} />
-            {label(item)}
-            <small>{duration(state.catalog.recipes[item].seconds)}</small>
-          </S.Recipe>
-        ))}
-      </S.Recipes>
-      {definition && (
-        <S.Detail key={recipe}>
-          <S.DetailHead>
-            <span>
-              <ItemIcon item={recipe} size={52} />
-            </span>
-            <div>
-              <h3>{label(recipe)}</h3>
-              <p>{ITEM_NOTES[recipe] ?? 'Made by your worker.'}</p>
-            </div>
-          </S.DetailHead>
-          <S.Facts>
-            <S.Badge $tone="neutral">
-              <Clock size={12} /> {duration(definition.seconds)} each
-            </S.Badge>
-            {facility && (
-              <S.Badge $tone={hasFacility ? 'green' : 'ember'}>
-                {hasFacility ? <Check size={12} strokeWidth={3} /> : <X size={12} strokeWidth={3} />}
-                Needs a {label(facility).toLowerCase()}
-              </S.Badge>
-            )}
-            {unit && (
-              <S.Badge $tone="ember">
-                {unit.damage} damage · range {unit.range}
-              </S.Badge>
-            )}
-            {state.catalog.defenses[recipe] && (
-              <S.Badge $tone="sky">Absorbs {state.catalog.defenses[recipe]} damage</S.Badge>
-            )}
-          </S.Facts>
-          <S.FieldGroup as="div" style={{marginTop: 12}}>
-            Ingredients{basis > 1 ? ` for ${count(basis)}` : ' per item'}
-            <S.Ingredients>
-              {Object.entries(definition.inputs).map(([item, needed]) => {
-                const have = stock[item] ?? 0;
-                return (
-                  <S.Ingredient $short={have < needed * basis} key={item}>
-                    <ItemIcon item={item} size={26} />
-                    <span>
-                      {count(needed * basis)} {label(item)}
-                      <small>{count(have)} on hand</small>
-                    </span>
-                  </S.Ingredient>
-                );
-              })}
-            </S.Ingredients>
-          </S.FieldGroup>
-          <ActionForm
-            act={act}
-            action="queue"
-            disabled={busy || !canPlay || !eligible.length || !hasFacility}
-            fixed={{item: recipe, kind: building ? 'build' : 'craft', ...(building ? {quantity: 1} : {})}}
-            icon={<Hammer size={16} />}
-            onSuccess={() => setQuantity('')}
-            resetOnSuccess={false}
-            submit={building ? 'Queue construction' : 'Queue production'}
-          >
-            <S.InlineFields>
-              <S.Field>
-                {building && 'Build on'}
-                {placed && !building && 'Station at'}
-                {!placed && 'Location'}
-                <select
-                  name="plot_id"
-                  onChange={(event) => setLocation(event.target.value)}
-                  required
-                  value={origin ? location : ''}
-                >
-                  <option value="">{eligible.length ? 'Choose an owned plot' : 'No suitable plot'}</option>
-                  {eligible.map((plot) => (
-                    <option key={plot.id} value={plot.id}>
-                      {plotName(plot)}
-                    </option>
-                  ))}
-                </select>
-              </S.Field>
-              {!building && (
-                <S.Field>
-                  Quantity
-                  <input
-                    inputMode="numeric"
-                    max={maximum}
-                    min={1}
-                    name="quantity"
-                    onChange={(event) => setQuantity(wholeNumber(event.target.value, maximum))}
-                    required
-                    step="1"
-                    type="number"
-                    value={quantity}
-                  />
-                </S.Field>
-              )}
-            </S.InlineFields>
-            {placed && (
-              <S.Hint>
-                {building
-                  ? 'Buildings stand on the plot you choose. They never go into a pack or the warehouse: find them under Your infrastructure.'
-                  : 'Soldiers and defenses stand on the plot you choose. They never go into a pack or the warehouse: find them under Military.'}
-              </S.Hint>
-            )}
-            {unit && (
-              <S.Field>
-                <span>
-                  <Target size={12} style={{verticalAlign: '-1px'}} /> Initial secret target
-                </span>
-                <select key={location} name="target_id">
-                  <option value="">Unassigned · choose later</option>
-                  {targets.map((team) => (
-                    <option key={team.id} value={team.id}>
-                      {tribeLabel(team)}
-                    </option>
-                  ))}
-                </select>
-              </S.Field>
-            )}
-            <S.InlineFields>
-              <AccountField label="Use materials from" mode="goods" name="source" onChange={setSource} value={source} />
-              {!placed && <AccountField label="Deposit output into" mode="goods" name="destination" />}
-            </S.InlineFields>
-            <S.Estimate $warning={!!warning}>
-              {warning ? <TriangleAlert size={18} /> : <Clock size={18} />}
-              <span>
-                {warning ||
-                  (amount ? (
-                    <>
-                      Takes <strong>{duration(seconds)}</strong> of worker time. Done around{' '}
-                      <strong>{time(new Date(finish).toISOString())}</strong>.
-                    </>
-                  ) : (
-                    'Enter a quantity to see how long it takes.'
-                  ))}
-              </span>
-            </S.Estimate>
-          </ActionForm>
-        </S.Detail>
+      {missingTool && (
+        <S.Hint style={{marginTop: 10}}>
+          Your tribe has no {label(missingTool).toLowerCase()} yet. One in the warehouse adds +5{' '}
+          {TOOL_GOODS[missingTool]} an hour for every member.{' '}
+          <S.TextButton onClick={() => onOpen(missingTool)} type="button">
+            See the recipe
+          </S.TextButton>
+        </S.Hint>
       )}
     </S.Card>
   );
 };
 
-const Workers = (props: TribesPanelProps) => (
-  <S.Grid>
-    <S.Stack>
-      <Gather {...props} />
-      <Workshop {...props} />
-    </S.Stack>
-    <S.Stack>
-      <WorkerQueue {...props} />
-      <Infrastructure {...props} />
-    </S.Stack>
-  </S.Grid>
-);
+const Workers = (props: TribesPanelProps) => {
+  const {state} = props;
+  const [book, setBook] = useBook(state.viewer?.id, state.tournament.id);
+
+  // Opens the recipe book at a recipe, on whichever page it is listed
+  const handleOpen = (item: string) => {
+    const page = itemKind(state.catalog, item);
+    setBook({items: {...book.items, [page]: item}, page});
+  };
+
+  // From elsewhere on the page the book is also brought into view
+  const handleReveal = (item: string) => {
+    handleOpen(item);
+    document.getElementById('workshop')?.scrollIntoView?.({behavior: 'smooth', block: 'start'});
+  };
+
+  return (
+    <S.Grid>
+      <S.Stack>
+        <Gather {...props} onOpen={handleReveal} />
+        <Workshop {...props} book={book} onBook={setBook} onOpen={handleOpen} />
+      </S.Stack>
+      <S.Stack>
+        <WorkerQueue {...props} />
+        <Infrastructure {...props} />
+      </S.Stack>
+    </S.Grid>
+  );
+};
 
 export default Workers;

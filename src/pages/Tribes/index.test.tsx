@@ -174,6 +174,7 @@ const submit = async (text: string) =>
   );
 
 beforeEach(() => {
+  localStorage.clear();
   mockUserId = 7;
   state = makeState();
   action.mockClear();
@@ -597,36 +598,6 @@ it('names the pack, warehouse, wallet and treasury the same way in every form, w
   expect(container).toHaveTextContent('TreasuryShared by the tribe200 TNB');
 });
 
-it('builds on a plot and stations soldiers on one, without asking which store the result goes into', async () => {
-  state.catalog.recipes.workshop = {facility: null, inputs: {timber: 30}, seconds: 3600};
-  state.plots[0].buildings = [];
-  await render('/tribes/tournaments/1/production');
-  expect(button('Queue production').closest('form')!.querySelector('[name="destination"]')).not.toBeNull();
-  await radio('recipe-category', 'Buildings');
-  await click('Workshop1h 0m');
-  const build = button('Queue construction').closest('form')!;
-  expect(build).toHaveTextContent('Build on');
-  expect(build).toHaveTextContent('Buildings stand on the plot you choose.');
-  expect(build).not.toHaveTextContent('Deposit output into');
-  expect(build.querySelector('[name="destination"]')).toBeNull();
-  (build.querySelector('[name="plot_id"]') as HTMLSelectElement).value = '1';
-  await submit('Queue construction');
-  expect(action).toHaveBeenCalledWith('queue', {
-    item: 'workshop',
-    kind: 'build',
-    plot_id: 1,
-    quantity: 1,
-    source: 'tribe',
-  });
-  state.plots[0].buildings = ['workshop'];
-  await radio('recipe-category', 'Military');
-  await click('Catapult2h 0m');
-  const station = button('Queue production').closest('form')!;
-  expect(station).toHaveTextContent('Station at');
-  expect(station).toHaveTextContent('Soldiers and defenses stand on the plot you choose.');
-  expect(station.querySelector('[name="destination"]')).toBeNull();
-});
-
 it('shows a building on its plot from the moment it is queued', async () => {
   state.plots[0].buildings = [];
   await render('/tribes/tournaments/1/production');
@@ -653,6 +624,43 @@ it('shows a building on its plot from the moment it is queued', async () => {
   ];
   await render('/tribes/tournaments/1/production');
   expect(container).toHaveTextContent('Forest (1, 1)Workshop (under construction)1/3');
+});
+
+it('keeps the conversations on the overview, in every phase, and sends an old messages address there', async () => {
+  const sections = () =>
+    Array.from(container.querySelectorAll('nav[aria-label="Tribes sections"] button')).map(
+      (entry) => entry.textContent,
+    );
+  const messages = () => container.querySelector('#messages');
+  await render();
+  expect(sections()).not.toContain('Messages');
+  expect(messages()).toHaveTextContent('Talk with your tribe and the world');
+  expect(messages()).toHaveTextContent('Around the campfire');
+  const form = button('Send message').closest('form')!;
+  (form.querySelector('[name="text"]') as HTMLTextAreaElement).value = 'Meet at the forge';
+  await submit('Send message');
+  expect(action).toHaveBeenCalledWith('message', {text: 'Meet at the forge', to_tribe_id: 1});
+  await click('Production');
+  expect(messages()).toBeNull();
+  act(() => root.unmount());
+  root = createRoot(container);
+  await render('/tribes/tournaments/1/messages');
+  expect(pathname).toBe('/tribes/tournaments/1/home');
+  expect(button('Overview')).toHaveAttribute('aria-current', 'page');
+  expect(messages()).not.toBeNull();
+  // Before kickoff the lobby is the overview, and a tribe that is already formed can talk there
+  act(() => root.unmount());
+  root = createRoot(container);
+  startUpcoming();
+  await render();
+  expect(container).toHaveTextContent('The tribes of this tournament');
+  expect(messages()).not.toBeNull();
+  // Conversations belong to tribes, so a player without one is not shown an empty chat
+  act(() => root.unmount());
+  root = createRoot(container);
+  state.viewer = {...state.viewer!, tribe_id: null};
+  await render();
+  expect(messages()).toBeNull();
 });
 
 it('falls back to the overview for an address that is not a section', async () => {
