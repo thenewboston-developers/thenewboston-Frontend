@@ -120,7 +120,6 @@ const NUMBER_FIELDS = new Set([
   'listing_id',
   'job_id',
   'to_tribe_id',
-  'work_order_id',
 ]);
 
 export const ActionForm = ({

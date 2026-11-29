@@ -87,16 +87,6 @@ export interface TribesMessage {
   text: string;
   created_at: string;
 }
-export interface TribesWorkOrder {
-  id: number;
-  tribe_id: number;
-  title: string;
-  item: string;
-  quantity: number;
-  contributed: number;
-  description: string;
-  status: 'open' | 'completed' | 'cancelled';
-}
 export interface TribesAttack {
   unit_id: number;
   tribe_id: number;
@@ -129,7 +119,6 @@ export interface TribesState {
     items: string[];
     trade_items: string[];
     market_items?: string[];
-    work_order_items?: string[];
     max_members: number;
     queue_seconds: number;
     gather_capacity: number;
@@ -155,7 +144,6 @@ export interface TribesState {
   units: TribesUnit[];
   listings: TribesListing[];
   messages: TribesMessage[];
-  work_orders: TribesWorkOrder[];
   activity: {
     id: number;
     tribe_id: number;

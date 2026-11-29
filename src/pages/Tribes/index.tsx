@@ -17,7 +17,6 @@ import {
   Package,
   RefreshCw,
   ScrollText,
-  Shield,
   Store,
   Swords,
   TriangleAlert,
@@ -36,8 +35,8 @@ import ItemIcon from './art/ItemIcon';
 import AnimatedNumber from './components/AnimatedNumber';
 import Countdown from './components/Countdown';
 import Emblem from './components/Emblem';
+import Activity from './Activity';
 import {date, day, plural} from './common';
-import Community from './Community';
 import Dashboard from './Dashboard';
 import Guide from './Guide';
 import History from './History';
@@ -61,7 +60,6 @@ const SECTIONS: {icon: LucideIcon; id: string; text: string}[] = [
   {icon: MapIcon, id: 'world', text: 'World'},
   {icon: Hammer, id: 'production', text: 'Production'},
   {icon: Package, id: 'inventory', text: 'Inventory'},
-  {icon: Shield, id: 'tribe', text: 'Tribe'},
   {icon: Store, id: 'market', text: 'Marketplace'},
   {icon: Swords, id: 'military', text: 'Military'},
   {icon: ScrollText, id: 'history', text: 'History'},
@@ -72,10 +70,7 @@ const SECTIONS: {icon: LucideIcon; id: string; text: string}[] = [
 const CONFIRMATIONS: Record<string, string> = {
   cancel_job: 'Assignment cancelled. Unused materials came back.',
   cancel_listing: 'Listing cancelled and escrow returned.',
-  cancel_work_order: 'Project cancelled and supplies released.',
-  contribute_work_order: 'Supplies contributed to the project.',
   create_listing: 'Your listing is on the market.',
-  create_work_order: 'Project created for the tribe.',
   deploy: 'Deployment saved.',
   fill_listing: 'Trade complete.',
   purchase_land: 'The land is yours.',
@@ -89,6 +84,8 @@ const CONFIRMATIONS: Record<string, string> = {
 
 const ALERT_TIME = 8000;
 const DAY = 86400000;
+// Sections that were folded into another one. An address from then opens the section that took them in.
+const MOVED: Record<string, string> = {tribe: 'rosters'};
 // A move that takes longer than this to be answered says so, so a slow connection never looks like a dead button
 const SLOW = 900;
 // The landscape only changes with the tournament's phase, not with the clock
@@ -113,7 +110,9 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
   const loaded = !!state;
   const working = busy && !unconfirmed;
 
-  const tab = SECTIONS.some((entry) => entry.id === section) ? section! : 'home';
+  const moved = section ? MOVED[section] : undefined;
+  const requested = moved ?? section;
+  const tab = SECTIONS.some((entry) => entry.id === requested) ? requested! : 'home';
   const tribe = state?.tribes.find((entry) => entry.id === state.viewer?.tribe_id);
   const status = state?.tournament.status;
   const startsAt = state ? new Date(state.tournament.starts_at).getTime() : 0;
@@ -268,6 +267,11 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
     navigate(`/tribes/tournaments/${tournamentId}/home`, {replace: true});
   }, [loaded, navigate, section, tournamentId]);
 
+  // The tribe page was folded into the rosters. An address from then is rewritten to where its contents went.
+  useEffect(() => {
+    if (moved) navigate(`/tribes/tournaments/${tournamentId}/${moved}`, {replace: true});
+  }, [moved, navigate, tournamentId]);
+
   const renderPanel = () => {
     if (tab === 'guide') return <Guide catalog={state?.catalog} />;
     if (!state) return null;
@@ -282,14 +286,17 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
       uploadEmblem: handleUploadEmblem,
     };
     const waiting = state.tournament.status === 'upcoming';
-    // The conversations live on the overview, whichever page stands in for it in this phase of the tournament
+    // The conversations and the activity record live on the overview, whichever page stands in for it in this phase
+    // of the tournament
     const messages = current === 'home' && tribe ? <Messages {...props} /> : null;
+    const record = current === 'home' && tribe ? <Activity state={state} /> : null;
     switch (selected) {
       case 'rosters':
         return (
           <>
             <Rosters {...props} />
             {messages}
+            {record}
           </>
         );
       case 'world':
@@ -298,8 +305,6 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
         return waiting ? <Locked {...props} section="production" /> : <Workers {...props} />;
       case 'inventory':
         return waiting ? <Locked {...props} section="inventory" /> : <Inventory {...props} />;
-      case 'tribe':
-        return tribe || !waiting ? <Community {...props} /> : <Locked {...props} section="tribe" />;
       case 'market':
         return waiting ? <Locked {...props} section="market" /> : <Market {...props} />;
       case 'military':
@@ -309,6 +314,7 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
           <>
             <History {...props} />
             {messages}
+            {record}
           </>
         );
       default:
