@@ -1,10 +1,10 @@
 import {CSSProperties, useCallback, useEffect, useRef, useState} from 'react';
-import {ArrowDownToLine, ArrowLeft, ArrowLeftRight, ArrowRight, ArrowUpFromLine, Hand, Lock, Send} from 'lucide-react';
+import {ArrowDownToLine, ArrowLeft, ArrowLeftRight, ArrowRight, ArrowUpFromLine, Hand, Lock} from 'lucide-react';
 
 import {TribesAction, TribesActionData, TribesInventory, TribesPanelProps} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
-import {ActionForm, count, NumberField, sum, tribeLabel} from '../common';
+import {ActionForm, count, NumberField, sum} from '../common';
 import AnimatedNumber from '../components/AnimatedNumber';
 import Emblem from '../components/Emblem';
 import PlayerAvatar from '../components/PlayerAvatar';
@@ -105,7 +105,6 @@ const Inventory = ({act, busy, canPlay, state, tribe}: TribesPanelProps) => {
       const amount = Number(data?.amount) || 1;
       if (success && action === 'treasury_deposit') handleLaunch('tnb', 'wallet', 'treasury', amount);
       if (success && action === 'treasury_withdraw') handleLaunch('tnb', 'treasury', 'wallet', amount);
-      if (success && action === 'transfer_tnb') handleLaunch('tnb', 'treasury', null, amount);
       return success;
     },
     [act, handleLaunch],
@@ -432,35 +431,6 @@ const Inventory = ({act, busy, canPlay, state, tribe}: TribesPanelProps) => {
                 at tournament end.
               </S.Hint>
             </S.Paper>
-            <S.Disclosure>
-              <summary>
-                <Send size={15} /> Send TNB to another tribe
-              </summary>
-              <div>
-                <ActionForm
-                  act={handleCoins}
-                  action="transfer_tnb"
-                  disabled={busy || !canPlay || !rivals.length}
-                  icon={<Send size={15} />}
-                  secondary
-                  submit="Send TNB"
-                >
-                  <S.InlineFields>
-                    <S.Field>
-                      Recipient tribe
-                      <select name="recipient_tribe_id" required>
-                        {rivals.map((team) => (
-                          <option key={team.id} value={team.id}>
-                            {tribeLabel(team)}
-                          </option>
-                        ))}
-                      </select>
-                    </S.Field>
-                    <NumberField label="TNB from the treasury" max={Math.max(1, tribe?.treasury ?? 0)} name="amount" />
-                  </S.InlineFields>
-                </ActionForm>
-              </div>
-            </S.Disclosure>
           </S.TimberBody>
         </S.Timber>
       </S.Stores>

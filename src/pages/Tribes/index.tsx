@@ -77,7 +77,6 @@ const CONFIRMATIONS: Record<string, string> = {
   purchase_land: 'The land is yours.',
   queue: 'Your worker has new orders.',
   transfer_items: 'Goods moved.',
-  transfer_tnb: 'TNB sent.',
   transfer_unit: 'Units handed over.',
   treasury_deposit: 'Deposited into the treasury.',
   treasury_withdraw: 'Withdrawn to your wallet.',
