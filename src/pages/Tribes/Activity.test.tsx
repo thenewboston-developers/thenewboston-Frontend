@@ -81,6 +81,8 @@ it('rewords records that still carry internal account codes and leaves every oth
   expect(shown('Order #5 filled by Golden Owls: 4 timber for 12 TNB (personal).')).toBe(
     'Order #5 filled by Golden Owls: 4 timber for 12 TNB (using the owner’s pack and wallet).',
   );
+  expect(shown('Created a tribal work order.')).toBe('Started a project.');
+  expect(shown('Completed production work order: Prepare catapults.')).toBe('Completed a project: Prepare catapults.');
   const current = 'Stored 12 iron ore from their pack in the warehouse.';
   expect(shown(current)).toBe(current);
   expect(shown('Purchased land (3, 4) for 40 TNB.')).toBe('Purchased land (3, 4) for 40 TNB.');
