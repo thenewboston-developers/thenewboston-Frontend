@@ -1,32 +1,40 @@
-import {KeyboardEvent, useEffect, useRef, useState} from 'react';
+import {KeyboardEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {Lock, MessagesSquare, Send} from 'lucide-react';
 
 import {getTribesMessages} from 'api/tribes';
-import {TribesPanelProps, TribesState} from 'types/tribes';
+import {TribesActionData, TribesPanelProps, TribesState} from 'types/tribes';
 import {isCancellationError} from 'utils/errors';
 
-import {ActionForm, date, tribeName} from '../common';
+import {ActionForm, tribeName} from '../common';
 import Emblem from '../components/Emblem';
-import PlayerAvatar from '../components/PlayerAvatar';
 import {useAlert} from '../notices';
 
+import Message, {MessageMenu} from './Message';
 import * as S from './Styles';
 
+// No emoji to offer until the server names them
+const NO_REACTIONS: string[] = [];
+
 const Messages = ({act, busy, now, state, tribe}: TribesPanelProps) => {
+  const [editing, setEditing] = useState<number | null>(null);
   const [history, setHistory] = useState<{scope: string; rows: TribesState['messages']; before: number | null} | null>(
     null,
   );
   const [loading, setLoading] = useState(false);
+  const [menu, setMenu] = useState<{id: number; kind: MessageMenu} | null>(null);
   const [recipient, setRecipient] = useState('tribe');
   const alert = useAlert();
   const controller = useRef<AbortController | null>(null);
   const thread = useRef<HTMLDivElement>(null);
+  // Whether the thread is showing its latest line, so that it keeps doing so when a message grows
+  const following = useRef(true);
   const scope = `${state.tournament.id}:${state.viewer?.id}:${state.viewer?.tribe_id}`;
   const activeScope = useRef(scope);
   activeScope.current = scope;
   const older = history?.scope === scope ? history : null;
+  // The state holds the current version of its messages, so it goes last and wins over an earlier copy
   const records = Array.from(
-    new Map([...state.messages, ...(older?.rows ?? [])].map((entry) => [entry.id, entry])).values(),
+    new Map([...(older?.rows ?? []), ...state.messages].map((entry) => [entry.id, entry])).values(),
   ).sort((a, b) => a.id - b.id);
   const canLoad = older ? older.before !== null : state.messages.length >= 200;
   const recipientId = recipient === 'tribe' ? tribe?.id : Number(recipient);
@@ -46,12 +54,52 @@ const Messages = ({act, busy, now, state, tribe}: TribesPanelProps) => {
   const others = state.tribes.filter((team) => team.id !== tribe?.id);
   const other = others.find((team) => team.id === recipientId);
   const latest = messages[messages.length - 1]?.id;
+  const names = useMemo(
+    () => new Map(state.tribes.flatMap((team) => team.members).map((member) => [member.id, member.username])),
+    [state.tribes],
+  );
+  // Everything that can make a message taller or shorter after it was sent
+  const shape = messages
+    .map((entry) => `${entry.id}:${entry.edited_at ?? ''}:${entry.deleted_at ?? ''}:${entry.reactions?.length ?? 0}`)
+    .join(',');
+
+  // An action answers with the latest 200 messages only. After a change to an earlier one, the page that holds it
+  // is read again so that the copy kept here shows the change.
+  const refreshEarlier = async (messageId: number) => {
+    if (!older) return;
+    try {
+      const page = await getTribesMessages(state.tournament.id, messageId + 1);
+      if (activeScope.current !== scope) return;
+      const fresh = new Map(page.results.map((entry) => [entry.id, entry]));
+      setHistory((current) =>
+        current?.scope === scope ? {...current, rows: current.rows.map((row) => fresh.get(row.id) ?? row)} : current,
+      );
+    } catch {
+      // The earlier copy stays until the conversation is opened again
+    }
+  };
+  const latestAct = useRef(act);
+  latestAct.current = act;
+  const latestRefresh = useRef(refreshEarlier);
+  latestRefresh.current = refreshEarlier;
+
+  const change = useCallback(async (action: string, data: TribesActionData) => {
+    const done = await latestAct.current(action, data);
+    if (done) latestRefresh.current(Number(data.message_id));
+    return done;
+  }, []);
+
+  const handleEdit = useCallback((id: number | null) => setEditing(id), []);
+
+  const handleMenu = useCallback((id: number, kind: MessageMenu | null) => setMenu(kind ? {id, kind} : null), []);
 
   useEffect(() => {
     controller.current?.abort();
     controller.current = null;
+    setEditing(null);
     setHistory(null);
     setLoading(false);
+    setMenu(null);
     setRecipient('tribe');
     return () => {
       controller.current?.abort();
@@ -63,12 +111,36 @@ const Messages = ({act, busy, now, state, tribe}: TribesPanelProps) => {
   useEffect(() => {
     const element = thread.current;
     if (element) element.scrollTop = element.scrollHeight;
+    following.current = true;
   }, [latest, recipient]);
+
+  // A reaction or an edit can make the last messages taller. A reader at the latest line stays there.
+  useLayoutEffect(() => {
+    const element = thread.current;
+    if (element && following.current) element.scrollTop = element.scrollHeight;
+  }, [shape]);
+
+  // Whatever a message has open closes with a click or tap anywhere else
+  useEffect(() => {
+    if (!menu) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target as Element | null;
+      if (!target?.closest?.(`[data-message="${menu.id}"]`)) setMenu(null);
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => document.removeEventListener('pointerdown', handlePointerDown);
+  }, [menu]);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
     event.preventDefault();
     event.currentTarget.form?.requestSubmit();
+  };
+
+  const handleConversation = (next: string) => {
+    setEditing(null);
+    setMenu(null);
+    setRecipient(next);
   };
 
   const handleLoad = async () => {
@@ -91,13 +163,18 @@ const Messages = ({act, busy, now, state, tribe}: TribesPanelProps) => {
     }
   };
 
+  const handleScroll = () => {
+    const element = thread.current;
+    if (element) following.current = element.scrollHeight - element.scrollTop - element.clientHeight < 24;
+  };
+
   const renderPreview = (otherId: number | undefined, fallback: string) => {
     const lines = between(otherId);
     const last = lines[lines.length - 1];
     return last ? (
       <>
         <S.ConversationProfileLink to={`/profile/${last.user_id}`}>{last.username}</S.ConversationProfileLink>
-        {`: ${last.text}`}
+        {last.deleted_at ? ' deleted a message' : `: ${last.text}`}
       </>
     ) : (
       fallback
@@ -128,7 +205,7 @@ const Messages = ({act, busy, now, state, tribe}: TribesPanelProps) => {
             <div>
               <S.ConversationButton
                 aria-pressed={recipient === 'tribe'}
-                onClick={() => setRecipient('tribe')}
+                onClick={() => handleConversation('tribe')}
                 type="button"
               >
                 <strong>Around the campfire</strong>
@@ -143,7 +220,7 @@ const Messages = ({act, busy, now, state, tribe}: TribesPanelProps) => {
               <div>
                 <S.ConversationButton
                   aria-pressed={recipient === String(team.id)}
-                  onClick={() => setRecipient(String(team.id))}
+                  onClick={() => handleConversation(String(team.id))}
                   type="button"
                 >
                   <strong>{team.name}</strong>
@@ -160,7 +237,7 @@ const Messages = ({act, busy, now, state, tribe}: TribesPanelProps) => {
               <Lock size={11} /> {recipient === 'tribe' ? 'Only your teammates' : 'Private correspondence'}
             </S.Badge>
           </S.ThreadHead>
-          <S.Thread ref={thread}>
+          <S.Thread onScroll={handleScroll} ref={thread}>
             {canLoad && (
               <S.Button $secondary $size="small" disabled={loading} onClick={handleLoad} style={{alignSelf: 'center'}}>
                 {loading ? 'Loading correspondence…' : 'Load earlier correspondence'}
@@ -174,28 +251,23 @@ const Messages = ({act, busy, now, state, tribe}: TribesPanelProps) => {
                   : 'Open a conversation. An ally may be one message away.'}
               </S.Empty>
             )}
-            {messages.map((message) => {
-              const own = message.user_id === state.viewer?.id;
-              return (
-                <S.Bubble $own={own} key={message.id}>
-                  <S.AvatarLink aria-hidden="true" tabIndex={-1} to={`/profile/${message.user_id}`}>
-                    <PlayerAvatar avatar={message.avatar} name={message.username} size={28} />
-                  </S.AvatarLink>
-                  <div>
-                    <header>
-                      <S.ProfileLink to={`/profile/${message.user_id}`}>{message.username}</S.ProfileLink>
-                      {recipient !== 'tribe' && (
-                        <S.Badge $tone={own ? 'dark' : 'neutral'} style={{fontSize: 10, padding: '3px 7px'}}>
-                          {tribeName(state, message.from_tribe_id)}
-                        </S.Badge>
-                      )}
-                    </header>
-                    <p>{message.text}</p>
-                    <small>{date(message.created_at)}</small>
-                  </div>
-                </S.Bubble>
-              );
-            })}
+            {messages.map((message) => (
+              <Message
+                busy={busy}
+                canChange={canMessage}
+                change={change}
+                editing={editing === message.id}
+                emoji={state.catalog.reactions ?? NO_REACTIONS}
+                key={message.id}
+                menu={menu?.id === message.id ? menu.kind : null}
+                message={message}
+                names={names}
+                onEdit={handleEdit}
+                onMenu={handleMenu}
+                tribe={recipient === 'tribe' ? null : tribeName(state, message.from_tribe_id)}
+                viewerId={state.viewer?.id}
+              />
+            ))}
           </S.Thread>
           <S.Composer>
             <ActionForm
@@ -222,8 +294,10 @@ const Messages = ({act, busy, now, state, tribe}: TribesPanelProps) => {
             </ActionForm>
             <S.Hint style={{marginTop: 8}}>
               {canMessage
-                ? `Press Enter to send, Shift and Enter for a new line.${
-                    recipient === 'tribe' ? '' : ' Promises and alliances are not enforced by the game.'
+                ? `Press Enter to send, Shift and Enter for a new line. Point at a message or tap it to react, or to edit or delete your own.${
+                    recipient === 'tribe'
+                      ? ''
+                      : ' Promises and alliances are not enforced by the game, and a letter can be reworded or taken back.'
                   }`
                 : disabledMessage}
             </S.Hint>

@@ -77,6 +77,10 @@ export interface TribesListing {
   // Soldiers and defenses put up for sale keep their place on the plot they were standing on
   escrow_unit?: {controller_id: number; plot_id: number};
 }
+export interface TribesReaction {
+  emoji: string;
+  user_ids: number[];
+}
 export interface TribesMessage {
   id: number;
   from_tribe_id: number;
@@ -86,6 +90,12 @@ export interface TribesMessage {
   avatar?: string | null;
   text: string;
   created_at: string;
+  // When the author last changed the words
+  edited_at?: string | null;
+  // When the author took the message back. The entry stays in the conversation, but its text is empty.
+  deleted_at?: string | null;
+  // Each emoji in the order it was first used, with the players who chose it
+  reactions?: TribesReaction[];
 }
 export interface TribesWorkOrder {
   id: number;
@@ -137,6 +147,8 @@ export interface TribesState {
     building_capacity: number;
     currency: string;
     gather_rate: number;
+    // The emoji a player can put on a chat message
+    reactions?: string[];
   };
   viewer: null | {
     id: number;
