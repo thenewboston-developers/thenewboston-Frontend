@@ -52,7 +52,8 @@ export interface TribesJob {
   end_at: string;
   status: 'queued' | 'working' | 'completed' | 'cancelled';
   source: TribesAccount;
-  destination: TribesAccount;
+  // Null for buildings, soldiers and defenses: they stand on the job's plot and never enter a pack or warehouse
+  destination: TribesAccount | null;
 }
 export interface TribesUnit {
   id: number;

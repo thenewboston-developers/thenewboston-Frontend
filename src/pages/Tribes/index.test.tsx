@@ -597,6 +597,64 @@ it('names the pack, warehouse, wallet and treasury the same way in every form, w
   expect(container).toHaveTextContent('TreasuryShared by the tribe200 TNB');
 });
 
+it('builds on a plot and stations soldiers on one, without asking which store the result goes into', async () => {
+  state.catalog.recipes.workshop = {facility: null, inputs: {timber: 30}, seconds: 3600};
+  state.plots[0].buildings = [];
+  await render('/tribes/tournaments/1/production');
+  expect(button('Queue production').closest('form')!.querySelector('[name="destination"]')).not.toBeNull();
+  await radio('recipe-category', 'Buildings');
+  await click('Workshop1h 0m');
+  const build = button('Queue construction').closest('form')!;
+  expect(build).toHaveTextContent('Build on');
+  expect(build).toHaveTextContent('Buildings stand on the plot you choose.');
+  expect(build).not.toHaveTextContent('Deposit output into');
+  expect(build.querySelector('[name="destination"]')).toBeNull();
+  (build.querySelector('[name="plot_id"]') as HTMLSelectElement).value = '1';
+  await submit('Queue construction');
+  expect(action).toHaveBeenCalledWith('queue', {
+    item: 'workshop',
+    kind: 'build',
+    plot_id: 1,
+    quantity: 1,
+    source: 'tribe',
+  });
+  state.plots[0].buildings = ['workshop'];
+  await radio('recipe-category', 'Military');
+  await click('Catapult2h 0m');
+  const station = button('Queue production').closest('form')!;
+  expect(station).toHaveTextContent('Station at');
+  expect(station).toHaveTextContent('Soldiers and defenses stand on the plot you choose.');
+  expect(station.querySelector('[name="destination"]')).toBeNull();
+});
+
+it('shows a building on its plot from the moment it is queued', async () => {
+  state.plots[0].buildings = [];
+  await render('/tribes/tournaments/1/production');
+  expect(container).toHaveTextContent('They are not kept in a pack or the warehouse.');
+  expect(container).toHaveTextContent('Forest (1, 1)No buildings yet0/3');
+  act(() => root.unmount());
+  root = createRoot(container);
+  state.jobs = [
+    {
+      completed: 0,
+      destination: null,
+      end_at: '2026-11-26T13:00:00Z',
+      id: 60,
+      item: 'workshop',
+      kind: 'build',
+      plot_id: 1,
+      quantity: 1,
+      source: 'tribe',
+      start_at: '2026-11-26T12:00:00Z',
+      status: 'working',
+      tribe_id: 1,
+      user_id: 8,
+    },
+  ];
+  await render('/tribes/tournaments/1/production');
+  expect(container).toHaveTextContent('Forest (1, 1)Workshop (under construction)1/3');
+});
+
 it('falls back to the overview for an address that is not a section', async () => {
   await render('/tribes/tournaments/1/nowhere');
   expect(button('Overview')).toHaveAttribute('aria-current', 'page');

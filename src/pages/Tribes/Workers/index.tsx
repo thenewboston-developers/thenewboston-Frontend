@@ -16,14 +16,16 @@ import {
   label,
   ownedPlots,
   plotName,
-  plural,
   time,
   tribeLabel,
   wholeNumber,
 } from '../common';
-import Progress from '../components/Progress';
 
+import Infrastructure from './Infrastructure';
+import {WorkerQueue} from './Queue';
 import * as S from './Styles';
+
+export {WorkerQueue};
 
 const CATEGORIES: [ItemKind, string][] = [
   ['material', 'Materials'],
@@ -48,89 +50,6 @@ const gatherRate = (state: TribesState, tribe: Tribe | undefined, plot: TribesPl
     return resource === item || (resource === 'mining' && MINED.includes(item));
   });
   return boosted ? rate + 10 : rate;
-};
-
-export const WorkerQueue = ({act, busy, canPlay, now, state}: TribesPanelProps) => {
-  const jobs = state.jobs.filter(
-    (job) => job.user_id === state.viewer?.id && ['working', 'queued'].includes(job.status),
-  );
-  const booked = Math.max(0, ...jobs.map((job) => (new Date(job.end_at).getTime() - now) / 1000));
-  return (
-    <S.Card>
-      <S.PanelTitle>
-        <div>
-          <S.Eyebrow>
-            <Pickaxe size={14} /> One worker
-          </S.Eyebrow>
-          <h2>Your worker</h2>
-        </div>
-        <S.Badge $tone={jobs.length ? 'gold' : 'green'}>
-          {jobs.length ? plural(jobs.length, 'assignment') : 'Available'}
-        </S.Badge>
-      </S.PanelTitle>
-      <S.Muted>One worker. Up to 24 hours of queued work. Production continues while you are away.</S.Muted>
-      <S.Meter>
-        <div>
-          <span>Time booked</span>
-          <strong>
-            {duration(booked, true)} of {Math.round(state.catalog.queue_seconds / 3600)}h
-          </strong>
-        </div>
-        <Progress color="#e6aa3c" label="Worker time booked" max={state.catalog.queue_seconds} value={booked} />
-      </S.Meter>
-      {!jobs.length && (
-        <S.Empty>
-          <ItemIcon item="worker" size={44} />
-          Your worker is ready. Gather resources or queue a recipe to contribute.
-        </S.Empty>
-      )}
-      {jobs.map((job) => {
-        const start = new Date(job.start_at).getTime();
-        const end = new Date(job.end_at).getTime();
-        const working = job.status === 'working';
-        return (
-          <S.Job key={job.id}>
-            <S.JobHead>
-              <S.RowMain>
-                <S.JobIcon $working={working}>
-                  <ItemIcon item={job.item} size={30} />
-                </S.JobIcon>
-                <div>
-                  <strong>
-                    {label(job.kind)} · {label(job.item)}
-                  </strong>
-                  <small>
-                    {working ? `${duration((end - now) / 1000, true)} remaining` : `Starts ${time(job.start_at)}`}
-                  </small>
-                </div>
-              </S.RowMain>
-              <S.Button
-                $size="small"
-                $variant="danger"
-                disabled={busy || !canPlay}
-                onClick={() => act('cancel_job', {job_id: job.id})}
-              >
-                Cancel remaining
-              </S.Button>
-            </S.JobHead>
-            <Progress
-              active={working}
-              label={`${label(job.item)} progress`}
-              max={working ? end - start : Math.max(job.quantity, 1)}
-              value={working ? now - start : job.completed}
-            />
-            <S.Hint>
-              {count(job.completed)} / {count(job.quantity)} completed · goes to{' '}
-              {job.destination === 'tribe' ? 'the warehouse' : 'your pack'}
-            </S.Hint>
-          </S.Job>
-        );
-      })}
-      <S.Hint style={{marginTop: 10}}>
-        Completed output is retained. Cancelling returns materials reserved for unfinished items.
-      </S.Hint>
-    </S.Card>
-  );
 };
 
 const Gather = ({act, busy, canPlay, state, tribe}: TribesPanelProps) => {
@@ -235,6 +154,8 @@ const Workshop = ({act, busy, canPlay, now, state, tribe}: TribesPanelProps) => 
   const definition = state.catalog.recipes[recipe];
   const building = !!state.catalog.buildings[recipe];
   const unit = state.catalog.units[recipe];
+  // Buildings, soldiers and defenses stand on the plot they are made on. Only goods go into a pack or the warehouse.
+  const placed = building || !!unit || !!state.catalog.defenses[recipe];
   const amount = building ? 1 : Number(quantity) || 0;
   // Until a quantity is entered the recipe is shown for a single item
   const basis = Math.max(1, amount);
@@ -379,7 +300,9 @@ const Workshop = ({act, busy, canPlay, now, state, tribe}: TribesPanelProps) => 
           >
             <S.InlineFields>
               <S.Field>
-                {building ? 'Build on' : 'Location'}
+                {building && 'Build on'}
+                {placed && !building && 'Station at'}
+                {!placed && 'Location'}
                 <select
                   name="plot_id"
                   onChange={(event) => setLocation(event.target.value)}
@@ -411,6 +334,13 @@ const Workshop = ({act, busy, canPlay, now, state, tribe}: TribesPanelProps) => 
                 </S.Field>
               )}
             </S.InlineFields>
+            {placed && (
+              <S.Hint>
+                {building
+                  ? 'Buildings stand on the plot you choose. They never go into a pack or the warehouse: find them under Your infrastructure.'
+                  : 'Soldiers and defenses stand on the plot you choose. They never go into a pack or the warehouse: find them under Military.'}
+              </S.Hint>
+            )}
             {unit && (
               <S.Field>
                 <span>
@@ -428,7 +358,7 @@ const Workshop = ({act, busy, canPlay, now, state, tribe}: TribesPanelProps) => 
             )}
             <S.InlineFields>
               <AccountField label="Use materials from" mode="goods" name="source" onChange={setSource} value={source} />
-              <AccountField label="Deposit output into" mode="goods" name="destination" />
+              {!placed && <AccountField label="Deposit output into" mode="goods" name="destination" />}
             </S.InlineFields>
             <S.Estimate $warning={!!warning}>
               {warning ? <TriangleAlert size={18} /> : <Clock size={18} />}
@@ -451,46 +381,17 @@ const Workshop = ({act, busy, canPlay, now, state, tribe}: TribesPanelProps) => 
   );
 };
 
-const Workers = (props: TribesPanelProps) => {
-  const {state, tribe} = props;
-  const owned = ownedPlots(state, tribe);
-  return (
-    <S.Grid>
-      <S.Stack>
-        <Gather {...props} />
-        <Workshop {...props} />
-      </S.Stack>
-      <S.Stack>
-        <WorkerQueue {...props} />
-        <S.Card>
-          <S.PanelTitle>
-            <h2>Your infrastructure</h2>
-            <S.Badge $tone="neutral">{plural(owned.length, 'plot')}</S.Badge>
-          </S.PanelTitle>
-          {!owned.length && <S.Empty>Purchase land from the world map to develop your economy.</S.Empty>}
-          {owned.map((plot) => (
-            <S.Row key={plot.id}>
-              <S.RowMain>
-                <ItemIcon item={plot.terrain} size={32} />
-                <div>
-                  <strong>{plotName(plot)}</strong>
-                  <small>{plot.buildings.map(label).join(' · ') || 'No buildings yet'}</small>
-                </div>
-              </S.RowMain>
-              <S.Structure>
-                {plot.buildings.map((entry) => (
-                  <ItemIcon item={entry} key={entry} size={24} title={label(entry)} />
-                ))}
-                <S.Badge $tone="neutral">
-                  {plot.buildings.length}/{state.catalog.building_capacity}
-                </S.Badge>
-              </S.Structure>
-            </S.Row>
-          ))}
-        </S.Card>
-      </S.Stack>
-    </S.Grid>
-  );
-};
+const Workers = (props: TribesPanelProps) => (
+  <S.Grid>
+    <S.Stack>
+      <Gather {...props} />
+      <Workshop {...props} />
+    </S.Stack>
+    <S.Stack>
+      <WorkerQueue {...props} />
+      <Infrastructure {...props} />
+    </S.Stack>
+  </S.Grid>
+);
 
 export default Workers;
