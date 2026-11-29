@@ -4,8 +4,11 @@ import {ArrowRight, Eye, Globe, Lock} from 'lucide-react';
 import {TribesPanelProps} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
-import {count, distance, label, memberName, plotName, plural, tribeName} from '../common';
+import {count, distance, isFacility, label, memberName, plotName, plural, tribeName} from '../common';
 import Emblem from '../components/Emblem';
+import {upgradeFor, upgradeStatus} from '../Workers/rules';
+import {requestSite} from '../Workers/site';
+import {a} from '../Workers/words';
 import WorldMap from '../WorldMap';
 
 import * as S from './Styles';
@@ -32,6 +35,12 @@ const World = ({act, busy, canPlay, go, state, tribe}: TribesPanelProps) => {
       .map((entry) => state.catalog.units[entry.item]?.range ?? 0),
   );
   const resource = plot ? state.catalog.land[plot.terrain]?.resource : undefined;
+  // A plot carries two sorts of building: the one upgrade its land can take, and any facility of the tribe
+  const upgrade = plot ? upgradeFor(state.catalog, plot.terrain) : undefined;
+  const upgraded = !!plot && !!upgrade && plot.buildings.includes(upgrade);
+  const facilities = plot ? plot.buildings.filter((building) => isFacility(state.catalog, building)) : [];
+  // Only the viewer's own tribe is known to be building something
+  const ownUpgrade = plot && owner && owner.id === tribe?.id ? upgradeStatus(state, tribe, plot) : null;
   const plotId = plot?.id;
   const ranges = useMemo(
     () => (plotId !== undefined && reach ? [{plotId, radius: reach}] : undefined),
@@ -133,20 +142,33 @@ const World = ({act, busy, canPlay, go, state, tribe}: TribesPanelProps) => {
               </S.RowMain>
             </S.Row>
             <S.Row>
-              <span>Infrastructure</span>
-              {plot.buildings.length ? (
+              <span>Land upgrade</span>
+              {upgrade && upgraded && (
                 <S.Structures>
-                  {plot.buildings.map((building) => (
+                  <span>
+                    <ItemIcon item={upgrade} size={20} />
+                    {label(upgrade)} · +10 an hour
+                  </span>
+                </S.Structures>
+              )}
+              {upgrade && !upgraded && (
+                <strong>{ownUpgrade?.state === 'rising' ? `${label(upgrade)} on its way` : 'None yet'}</strong>
+              )}
+              {!upgrade && <strong>None for this land</strong>}
+            </S.Row>
+            {!!facilities.length && (
+              <S.Row>
+                <span>Tribe facilities</span>
+                <S.Structures>
+                  {facilities.map((building) => (
                     <span key={building}>
                       <ItemIcon item={building} size={20} />
                       {label(building)}
                     </span>
                   ))}
                 </S.Structures>
-              ) : (
-                <strong>Undeveloped</strong>
-              )}
-            </S.Row>
+              </S.Row>
+            )}
             {!!reach && (
               <S.Row>
                 <span>Weapons here reach</span>
@@ -182,6 +204,19 @@ const World = ({act, busy, canPlay, go, state, tribe}: TribesPanelProps) => {
             {owner && owner.id === tribe?.id && canPlay && (
               <S.Button $block $secondary onClick={() => go?.('production')} style={{marginTop: 14}}>
                 Put your worker here <ArrowRight size={15} />
+              </S.Button>
+            )}
+            {canPlay && ownUpgrade?.state === 'none' && (
+              <S.Button
+                $block
+                $secondary
+                onClick={() => {
+                  requestSite({plotId: plot.id});
+                  go?.('production');
+                }}
+                style={{marginTop: 8}}
+              >
+                Add {a(label(ownUpgrade.item).toLowerCase())} <ArrowRight size={15} />
               </S.Button>
             )}
           </S.Card>

@@ -9,7 +9,7 @@ import workerArt from 'assets/tribes-guide/worker.webp';
 import {TribesState} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
-import {duration, itemKind, label} from '../common';
+import {duration, kindName, label} from '../common';
 
 import * as S from './Styles';
 
@@ -29,7 +29,7 @@ const CHAPTERS: {art: string; category: string; summary: string; text: string[];
     summary:
       'Queue up to 24 hours of work. Turn raw resources into the tools, buildings, and supplies your tribe needs.',
     text: [
-      'Each player has one worker and can queue up to 24 hours of gathering, crafting, or construction. Gather from owned land. Refine materials, build facilities, and manufacture tools to improve production. A tool in the warehouse works for every member, and one furnace or workshop serves the whole tribe, so a tribe needs only one of each. Completed work is retained when you cancel an assignment.',
+      'Each player has one worker and can queue up to 24 hours of gathering, crafting, or construction. Gather from owned land, refine materials, and make tools to gather faster. A tribe has two facilities, a furnace and a workshop: one of each serves every member wherever it stands, so a tribe builds each only once. A tool in the warehouse works for every member too. Completed work is retained when you cancel an assignment.',
     ],
     title: 'Your worker keeps going.',
   },
@@ -46,9 +46,9 @@ const CHAPTERS: {art: string; category: string; summary: string; text: string[];
   {
     art: landArt,
     category: 'Explore & expand',
-    summary: 'Grow your territory, uncover resources, and invest in the infrastructure that powers your next move.',
+    summary: 'Grow your territory, uncover resources, and upgrade the land that powers your next move.',
     text: [
-      'Buy plots next to your territory, including diagonals. Different plots supply timber, iron ore, coal, wheat, hides, or stone. Infrastructure improves production. Weapons must be placed on owned land; range uses the greatest horizontal or vertical tile distance.',
+      'Buy plots next to your territory, including diagonals. Different plots supply timber, iron ore, coal, wheat, hides, or stone. Most plots can take one land upgrade (a lumber camp, mine, farm, or quarry building) that adds +10 an hour to gathering on that plot. Weapons must be placed on owned land; range uses the greatest horizontal or vertical tile distance.',
     ],
     title: 'Land creates opportunity.',
   },
@@ -141,8 +141,8 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => (
           <S.Eyebrow>The codex</S.Eyebrow>
           <h2>Land and what it yields</h2>
           <S.Muted>
-            A worker gathers about {catalog.gather_rate} an hour, more with experience, the right tool and a matching
-            building. Up to {catalog.gather_capacity} workers can share a plot.
+            A worker gathers about {catalog.gather_rate} an hour, more with experience, the right tool and an upgrade on
+            the plot. Up to {catalog.gather_capacity} workers can share a plot.
           </S.Muted>
           <S.Cards $min={210}>
             {Object.entries(catalog.land).map(([terrain, land]) => (
@@ -181,7 +181,7 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => (
                         <ItemIcon item={item} size={32} />
                         <div>
                           <strong style={{whiteSpace: 'nowrap'}}>{label(item)}</strong>
-                          <small style={{color: '#8d978f', fontSize: 11.5}}>{label(itemKind(catalog, item))}</small>
+                          <small style={{color: '#8d978f', fontSize: 11.5}}>{kindName(catalog, item)}</small>
                         </div>
                       </S.RowMain>
                     </td>

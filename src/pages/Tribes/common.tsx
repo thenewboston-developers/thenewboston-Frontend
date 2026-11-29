@@ -64,6 +64,19 @@ export const itemKind = (catalog: TribesState['catalog'], item: string): ItemKin
   return catalog.recipes[item] ? 'material' : 'resource';
 };
 
+// Buildings come in two sorts. A facility (the furnace, the workshop) serves the whole tribe from whichever plot it
+// stands on, so a tribe has one of each. Every other building is a land upgrade: it speeds up gathering on the plot
+// it stands on, and every such plot can have its own.
+export const isFacility = (catalog: TribesState['catalog'], item: string) =>
+  !!catalog.buildings[item] && !catalog.buildings[item].resource;
+
+// What an item is called by its sort, for the places that list everything a worker can make
+export const kindName = (catalog: TribesState['catalog'], item: string) => {
+  const kind = itemKind(catalog, item);
+  if (kind !== 'building') return label(kind);
+  return isFacility(catalog, item) ? 'Tribe facility' : 'Land upgrade';
+};
+
 export const ITEM_NOTES: Record<string, string> = {
   animal_hide: 'Gathered in the wilderness. Tanned into leather.',
   axe: 'Adds +5 timber an hour to gathering. One in the warehouse works for the whole tribe.',
@@ -71,25 +84,25 @@ export const ITEM_NOTES: Record<string, string> = {
   bread: 'Rations for your soldiers.',
   catapult: 'Siege engine. 80 damage, reaches 2 plots.',
   coal: 'Dug from coal deposits. Fuels the furnace.',
-  farm: 'Built on plains. +10 wheat an hour on that plot.',
+  farm: 'A land upgrade for plains. +10 wheat an hour on its plot.',
   flour: 'Milled wheat. Baked into bread.',
-  furnace: 'Smelts ore and coal into iron ingots. One serves the whole tribe.',
+  furnace: 'A tribe facility. Smelts ore and coal into iron ingots for every member.',
   infantry: 'Foot soldiers. 10 damage each, reach 1 plot.',
   iron_ingot: 'Smelted in a furnace. The backbone of tools and weapons.',
   iron_ore: 'Mined from iron deposits. Smelted into ingots.',
   leather: 'Tanned hide for armor and siege slings.',
   lumber: 'Sawn timber. Needed for almost everything.',
-  lumber_camp: 'Built on forest. +10 timber an hour on that plot.',
-  mine: 'Built on iron or coal deposits. +10 an hour on that plot.',
+  lumber_camp: 'A land upgrade for forest. +10 timber an hour on its plot.',
+  mine: 'A land upgrade for iron and coal deposits. +10 an hour on its plot.',
   pickaxe: 'Adds +5 ore, coal and stone an hour to gathering. One in the warehouse works for the whole tribe.',
-  quarry_building: 'Built on a quarry. +10 stone an hour on that plot.',
+  quarry_building: 'A land upgrade for a quarry. +10 stone an hour on its plot.',
   stone: 'Cut from quarries. Shaped into blocks and foundations.',
   stone_block: 'Dressed stone for walls.',
   stone_wall: 'A proper wall. Each one absorbs 100 incoming damage.',
   timber: 'Felled in forests. Sawn into lumber.',
   trebuchet: 'The heaviest weapon. 200 damage, reaches 3 plots.',
   wheat: 'Grown on plains. Milled into flour.',
-  workshop: 'Unlocks tools, soldiers and siege engines. One serves the whole tribe.',
+  workshop: 'A tribe facility. Lets every member make tools, soldiers and siege engines.',
 };
 
 const NUMBER_FIELDS = new Set([

@@ -4,10 +4,12 @@ import {createRoot, Root} from 'react-dom/client';
 import {TribesState} from 'types/tribes';
 
 import Workers from './index';
+import {clearRequestedSite, requestSite} from './site';
 
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
 const now = new Date('2026-11-26T12:00:00Z').getTime();
-// The viewer's tribe owns a home plot, a forest with the workshop and a quarry near the only rival plot
+// The viewer's tribe owns a home plot, a forest with the workshop and a quarry near the only rival plot. Plains and
+// forest can be upgraded; this catalog has no upgrade for a quarry.
 const makeState = (): TribesState => ({
   activity: [],
   battle: null,
@@ -15,6 +17,8 @@ const makeState = (): TribesState => ({
     building_capacity: 3,
     buildings: {
       farm: {land: ['plains'], resource: 'wheat'},
+      furnace: {land: ['forest', 'plains', 'quarry'], resource: null},
+      lumber_camp: {land: ['forest'], resource: 'timber'},
       workshop: {land: ['forest', 'plains', 'quarry'], resource: null},
     },
     currency: 'TNB',
@@ -37,6 +41,8 @@ const makeState = (): TribesState => ({
       catapult: {inputs: {lumber: 20}, seconds: 7200, facility: 'workshop'},
       barricade: {inputs: {lumber: 5}, seconds: 900, facility: null},
       farm: {inputs: {timber: 15}, seconds: 3600, facility: null},
+      furnace: {inputs: {stone: 30}, seconds: 3600, facility: null},
+      lumber_camp: {inputs: {timber: 20}, seconds: 3600, facility: null},
       workshop: {inputs: {timber: 30}, seconds: 3600, facility: null},
     },
     trade_items: ['timber', 'wheat', 'stone', 'lumber', 'flour', 'pickaxe', 'axe'],
@@ -131,10 +137,16 @@ const reopen = async () => {
   root = createRoot(container);
   await render();
 };
-const book = () => container.querySelector('#workshop') as HTMLElement;
-const buttonWith = (text: string) =>
-  Array.from(container.querySelectorAll('button')).find((entry) => entry.textContent!.trim() === text)!;
-const click = async (text: string) => act(async () => buttonWith(text).click());
+const book = () => container.querySelector('#recipes') as HTMLElement;
+const facilities = () => container.querySelector('#facilities') as HTMLElement;
+const facility = (item: string) => container.querySelector(`[data-facility="${item}"]`) as HTMLElement;
+const land = () => container.querySelector('#land') as HTMLElement;
+const plotRow = (id: number) => container.querySelector(`#land-${id}`) as HTMLElement;
+const buttonWith = (text: string, within: HTMLElement = container) =>
+  Array.from(within.querySelectorAll('button')).find((entry) => entry.textContent!.trim() === text)!;
+const click = async (text: string, within?: HTMLElement) => act(async () => buttonWith(text, within).click());
+const send = async (form: HTMLFormElement) =>
+  act(async () => form.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true})));
 const openPage = async (text: string) =>
   act(async () =>
     Array.from(book().querySelectorAll<HTMLInputElement>('input[name="recipe-category"]'))
@@ -168,6 +180,7 @@ const submit = async () =>
 
 beforeEach(() => {
   localStorage.clear();
+  clearRequestedSite();
   action.mockReset();
   action.mockResolvedValue(true);
   go.mockReset();
@@ -236,7 +249,7 @@ it('says which store is short and offers the one that has enough', async () => {
   expect(action).toHaveBeenCalledWith('queue', expect.objectContaining({quantity: 100, source: 'personal'}));
 });
 
-it('explains a recipe whose facility is missing and leads to it, with no control left unusable', async () => {
+it('explains a recipe whose facility is missing and leads to where it is built, with no control left unusable', async () => {
   state.plots[1].buildings = [];
   await render();
   await open('Military', 'Catapult');
@@ -244,16 +257,13 @@ it('explains a recipe whose facility is missing and leads to it, with no control
   expect(book()).toHaveTextContent('A catapult is made in a workshop, and your tribe does not have one yet.');
   expect(order()).toBeNull();
   expect(book().querySelector('input:disabled, select:disabled, fieldset:disabled, button:disabled')).toBeNull();
-  await click('Show the workshop recipe');
-  expect(openPageName()).toBe('building');
-  expect(openRecipeName()).toMatch(/^Workshop/);
-  expect(choices('Build on')).toEqual([
-    'Plains (1, 1)No buildings yet',
-    'Forest (2, 1)No buildings yet',
-    'Quarry (4, 1)No buildings yet',
-  ]);
-  expect(book()).toHaveTextContent('Any plot will do: a workshop serves the whole tribe wherever it stands.');
-  await submit();
+  expect(facilities().querySelector('form')).toBeNull();
+  await click('Build a workshop', book());
+  // A facility is built from the tribe's facilities, and the game picks its plot
+  const form = facilities().querySelector('form') as HTMLFormElement;
+  expect(facilities()).toHaveTextContent('It will stand on your home plot.');
+  expect(form.querySelector('[name="plot_id"]')).toBeNull();
+  await send(form);
   expect(action).toHaveBeenCalledWith('queue', {
     item: 'workshop',
     kind: 'build',
@@ -261,7 +271,8 @@ it('explains a recipe whose facility is missing and leads to it, with no control
     quantity: 1,
     source: 'tribe',
   });
-  // Once a teammate has started one, the recipe says when it will be there
+  expect(facilities().querySelector('form')).toBeNull();
+  // Once a teammate has started one, the facility and the recipe both say when it will be there
   state.jobs = [
     {
       completed: 0,
@@ -280,11 +291,72 @@ it('explains a recipe whose facility is missing and leads to it, with no control
     },
   ];
   await render();
-  expect(book()).toHaveTextContent('A workshop is already on its way');
-  expect(order()).toBeNull();
-  await open('Military', 'Catapult');
+  expect(facility('workshop')).toHaveTextContent('On its way');
+  expect(facility('workshop')).toHaveTextContent('alex is building it · ready around');
+  expect(facility('workshop').querySelector('button')).toBeNull();
   expect(book()).toHaveTextContent('A workshop is on its way');
   expect(book()).toHaveTextContent('alex is building one');
+});
+
+it('shows at the top which facilities the tribe has and builds a missing one only once', async () => {
+  await render();
+  expect(container.firstElementChild!.firstElementChild).toBe(facilities());
+  expect(facilities()).toHaveTextContent('1 of 2 built');
+  expect(facility('workshop')).toHaveTextContent('Built');
+  expect(facility('workshop')).toHaveTextContent('Every member can make: pickaxe, axe and catapult.');
+  expect(facility('workshop')).toHaveTextContent('Stands on Forest (2, 1)');
+  expect(facility('workshop').querySelector('button')).toBeNull();
+  expect(facility('furnace')).toHaveTextContent('Not built');
+  expect(facility('furnace')).toHaveTextContent('Your tribe does not have one yet');
+  // Neither store has the stone, and the form says so without hiding the order
+  await click('Build a furnace');
+  expect(facilities()).toHaveTextContent('The warehouse is short 30 stone.');
+  await click('Close');
+  expect(facilities().querySelector('form')).toBeNull();
+  // The pack pays when only the pack can
+  state.viewer!.inventory = {stone: 40};
+  await render();
+  await click('Build a furnace');
+  expect(facilities()).not.toHaveTextContent('is short');
+  await send(facilities().querySelector('form') as HTMLFormElement);
+  expect(action).toHaveBeenLastCalledWith('queue', {
+    item: 'furnace',
+    kind: 'build',
+    plot_id: 1,
+    quantity: 1,
+    source: 'personal',
+  });
+  // A facility the viewer queued is theirs to wait for
+  state.jobs = [
+    {
+      completed: 0,
+      destination: 'tribe',
+      end_at: '2026-11-26T15:00:00Z',
+      id: 9,
+      item: 'furnace',
+      kind: 'build',
+      plot_id: 1,
+      quantity: 1,
+      source: 'personal',
+      start_at: '2026-11-26T14:00:00Z',
+      status: 'queued',
+      tribe_id: 1,
+      user_id: 7,
+    },
+  ];
+  await render();
+  expect(facility('furnace')).toHaveTextContent('You have it queued · ready around');
+  expect(facility('furnace').querySelector('button')).toBeNull();
+});
+
+it('keeps buildings out of the recipe book', async () => {
+  await render();
+  expect(
+    Array.from(book().querySelectorAll('input[name="recipe-category"]')).map(
+      (entry) => entry.closest('label')!.textContent,
+    ),
+  ).toEqual(['Materials', 'Tools', 'Military', 'Defenses']);
+  expect(book()).not.toHaveTextContent('Farm');
 });
 
 it('says what each plot means for a weapon and suggests the one in range of an enemy', async () => {
@@ -351,22 +423,77 @@ it('says what each plot means for a weapon and suggests the one in range of an e
   ]);
 });
 
-it('offers only the plots a building can stand on and says why one is taken', async () => {
+it('upgrades land plot by plot, from the plot itself', async () => {
   await render();
-  await open('Buildings', 'Farm');
-  expect(book()).toHaveTextContent('It adds +10 wheat an hour to gathering on the plot it stands on, and only there.');
-  expect(choices('Build on')).toEqual(['Plains (1, 1)10 an hour now, 20 with it']);
+  expect(land()).toHaveTextContent('0 of 2 upgraded');
+  expect(plotRow(1)).toHaveTextContent('Plains (1, 1)Home');
+  expect(plotRow(1)).toHaveTextContent('Wheat · 10 an hour, 20 with a farm');
+  expect(plotRow(2)).toHaveTextContent('Timber · 10 an hour, 20 with a lumber camp');
+  expect(plotRow(2)).toHaveTextContent('The workshop stands here');
+  expect(plotRow(3)).toHaveTextContent('No upgrade for this land');
+  expect(plotRow(3).querySelector('button')).toBeNull();
+  await click('Add a farm');
+  const form = plotRow(1).querySelector('form') as HTMLFormElement;
+  expect(plotRow(1)).toHaveTextContent('Add a farm to Plains (1, 1)');
+  expect(plotRow(1)).toHaveTextContent('Gathering wheat here goes from 10 to 20 an hour for you');
+  // The plot is the one the form was opened on, so it is not asked for
+  expect(form.querySelector('[name="plot_id"]')).toBeNull();
+  // Only one form is open at a time
+  await click('Add a lumber camp');
+  expect(plotRow(1).querySelector('form')).toBeNull();
+  await send(plotRow(2).querySelector('form') as HTMLFormElement);
+  expect(action).toHaveBeenCalledWith('queue', {
+    item: 'lumber_camp',
+    kind: 'build',
+    plot_id: 2,
+    quantity: 1,
+    source: 'tribe',
+  });
+  expect(land().querySelector('form')).toBeNull();
+  // An upgrade that stands or is on its way takes the place of the button
   state.plots[0].buildings = ['farm'];
+  state.jobs = [
+    {
+      completed: 0,
+      destination: 'tribe',
+      end_at: '2026-11-26T13:00:00Z',
+      id: 8,
+      item: 'lumber_camp',
+      kind: 'build',
+      plot_id: 2,
+      quantity: 1,
+      source: 'tribe',
+      start_at: '2026-11-26T12:00:00Z',
+      status: 'working',
+      tribe_id: 1,
+      user_id: 8,
+    },
+  ];
   await render();
-  expect(book()).toHaveTextContent('Nowhere left to build this');
-  expect(order()).toBeNull();
+  expect(land()).toHaveTextContent('1 of 2 upgraded');
+  expect(plotRow(1)).toHaveTextContent('Wheat · 20 an hour');
+  expect(plotRow(1)).toHaveTextContent('Farm +10 an hour');
+  expect(plotRow(2)).toHaveTextContent('Lumber camp alex ·');
+  expect(land().querySelector('button[aria-expanded]')).toBeNull();
   await click('Open the world map');
   expect(go).toHaveBeenCalledWith('world');
-  // A facility serves every member, so the one the tribe has is all it needs
-  await openRecipe('Workshop');
-  expect(book()).toHaveTextContent('Your tribe already has a workshop');
-  expect(book()).toHaveTextContent('It stands on Forest (2, 1) and serves every member. A second one adds nothing.');
-  expect(order()).toBeNull();
+});
+
+it('offers the upgrade of the plot being gathered on and opens a form asked for from another section', async () => {
+  await render();
+  expect(container).toHaveTextContent(
+    'This plot has no farm yet. A farm adds +10 wheat an hour here for every member.',
+  );
+  await click('Upgrade this plot');
+  expect(plotRow(1).querySelector('form')).not.toBeNull();
+  // The quarry has no upgrade in this tournament, so nothing is offered for it
+  await act(async () => (container.querySelector('[name="plot_id"][value="3"]') as HTMLInputElement).click());
+  expect(container).not.toHaveTextContent('Upgrade this plot');
+  // The world map sends the player here with the form of a plot already open
+  requestSite({plotId: 2});
+  await reopen();
+  expect(plotRow(2).querySelector('form')).not.toBeNull();
+  expect(plotRow(1).querySelector('form')).toBeNull();
 });
 
 it('makes one tool for the whole tribe unless more are asked for', async () => {
@@ -454,4 +581,18 @@ it('tells a spectator why nothing can be ordered', async () => {
   await render();
   expect(book()).toHaveTextContent('You need a tribe to make this');
   expect(order()).toBeNull();
+  expect(facilities()).toBeNull();
+  expect(land().querySelector('button')).toBeNull();
+});
+
+it('leaves the building buttons off once production has closed', async () => {
+  await act(async () =>
+    root.render(
+      <Workers act={action} busy={false} canPlay={false} go={go} now={now} state={state} tribe={state.tribes[0]} />,
+    ),
+  );
+  expect(facility('furnace')).toHaveTextContent('Not built');
+  expect(facilities().querySelector('button')).toBeNull();
+  expect(plotRow(1)).toHaveTextContent('No farm');
+  expect(land().querySelector('button')).toBeNull();
 });
