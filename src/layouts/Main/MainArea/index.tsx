@@ -32,33 +32,36 @@ import {
   PATH_VIDEO_POKER,
   PATH_WALLETS,
 } from 'constants/paths';
-import Backgammon from 'pages/Backgammon';
-import Battleship from 'pages/Battleship';
-import Blackjack from 'pages/Blackjack';
-import Casino from 'pages/Casino';
-import Checkers from 'pages/Checkers';
-import ConnectFive from 'pages/ConnectFive';
-import Currencies from 'pages/Currencies';
-import DotsAndBoxes from 'pages/DotsAndBoxes';
-import Exchange from 'pages/Exchange';
 import Feed from 'pages/Feed';
 import Games from 'pages/Games';
-import Hex from 'pages/Hex';
-import LetItRide from 'pages/LetItRide';
-import Mancala from 'pages/Mancala';
-import Notifications from 'pages/Notifications';
-import Plinko from 'pages/Plinko';
-import PostDetail from 'pages/PostDetail';
-import Profile from 'pages/Profile';
-import Reversi from 'pages/Reversi';
-import Roulette from 'pages/Roulette';
-import Slots from 'pages/Slots';
-import Tribes from 'pages/Tribes';
-import VideoPoker from 'pages/VideoPoker';
-import Wallets from 'pages/Wallets';
 import {SFC} from 'types';
 
+import lazyPage from './lazyPage';
 import * as S from './Styles';
+
+// Keep the feed and games directory ready immediately; load each full product only when it is opened.
+const Backgammon = lazyPage(() => import('pages/Backgammon'));
+const Battleship = lazyPage(() => import('pages/Battleship'));
+const Blackjack = lazyPage(() => import('pages/Blackjack'));
+const Casino = lazyPage(() => import('pages/Casino'));
+const Checkers = lazyPage(() => import('pages/Checkers'));
+const ConnectFive = lazyPage(() => import('pages/ConnectFive'));
+const Currencies = lazyPage(() => import('pages/Currencies'));
+const DotsAndBoxes = lazyPage(() => import('pages/DotsAndBoxes'));
+const Exchange = lazyPage(() => import('pages/Exchange'));
+const Hex = lazyPage(() => import('pages/Hex'));
+const LetItRide = lazyPage(() => import('pages/LetItRide'));
+const Mancala = lazyPage(() => import('pages/Mancala'));
+const Notifications = lazyPage(() => import('pages/Notifications'));
+const Plinko = lazyPage(() => import('pages/Plinko'));
+const PostDetail = lazyPage(() => import('pages/PostDetail'));
+const Profile = lazyPage(() => import('pages/Profile'));
+const Reversi = lazyPage(() => import('pages/Reversi'));
+const Roulette = lazyPage(() => import('pages/Roulette'));
+const Slots = lazyPage(() => import('pages/Slots'));
+const Tribes = lazyPage(() => import('pages/Tribes'));
+const VideoPoker = lazyPage(() => import('pages/VideoPoker'));
+const Wallets = lazyPage(() => import('pages/Wallets'));
 
 const MainArea: SFC = ({className}) => {
   return (

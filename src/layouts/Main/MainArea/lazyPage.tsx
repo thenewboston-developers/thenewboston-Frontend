@@ -1,0 +1,38 @@
+import {ComponentType, lazy, Suspense} from 'react';
+import {ErrorBoundary} from '@sentry/react';
+
+import Loader from 'components/Loader';
+
+import * as S from './Styles';
+
+/** Each route owns its boundary, so failed downloads leave navigation available and other pages usable. */
+const lazyPage = (load: () => Promise<{default: ComponentType}>) => {
+  const Page = lazy(load);
+  const DeferredPage = () => (
+    <ErrorBoundary
+      fallback={
+        <S.StatusPanel role="alert">
+          <S.StatusHeading>We couldn't open this page</S.StatusHeading>
+          <p>Check your connection and reload to try again.</p>
+          {/* A document navigation also picks up new assets after a deployment. Never reload automatically. */}
+          <S.ReloadLink href={window.location.href}>Reload page</S.ReloadLink>
+        </S.StatusPanel>
+      }
+    >
+      <Suspense
+        fallback={
+          <S.StatusPanel aria-live="polite" role="status">
+            <Loader size={24} />
+            <p>Loading page…</p>
+          </S.StatusPanel>
+        }
+      >
+        <Page />
+      </Suspense>
+    </ErrorBoundary>
+  );
+
+  return DeferredPage;
+};
+
+export default lazyPage;
