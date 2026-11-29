@@ -1,4 +1,4 @@
-import {useMemo} from 'react';
+import {useEffect, useMemo, useRef} from 'react';
 import {useDispatch} from 'react-redux';
 import {useLocation} from 'react-router-dom';
 import {Form, Formik} from 'formik';
@@ -22,6 +22,8 @@ const CreateAccountForm: SFC = () => {
   const [privacyPolicyModalIsOpen, togglePrivacyPolicyModal] = useToggle(false);
   const [termsModalIsOpen, toggleTermsModal] = useToggle(false);
   const dispatch = useDispatch<AppDispatch>();
+  const formStartedRef = useRef(false);
+  const formViewedRef = useRef(false);
   const location = useLocation();
 
   const initialValues = {
@@ -33,6 +35,12 @@ const CreateAccountForm: SFC = () => {
   };
 
   type FormValues = typeof initialValues;
+
+  const handleFormChange = () => {
+    if (formStartedRef.current) return;
+    formStartedRef.current = true;
+    captureAnalyticsEvent('signup_form_started');
+  };
 
   const handleSubmit = async (values: FormValues, helpers: any): Promise<void> => {
     captureAnalyticsEvent('signup_started');
@@ -92,13 +100,19 @@ const CreateAccountForm: SFC = () => {
     return yup.object().shape(schema);
   }, []);
 
+  useEffect(() => {
+    if (formViewedRef.current) return;
+    formViewedRef.current = true;
+    captureAnalyticsEvent('signup_form_viewed');
+  }, []);
+
   return (
     <>
       <S.Heading>Create Account</S.Heading>
       <S.Panel>
         <Formik initialValues={initialValues} onSubmit={handleSubmit} validationSchema={validationSchema}>
           {({dirty, errors, isSubmitting, touched, isValid}) => (
-            <Form>
+            <Form onChange={handleFormChange}>
               <FormField>
                 <S.Input errors={errors} label="Username" name="username" touched={touched} />
               </FormField>
