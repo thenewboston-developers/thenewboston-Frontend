@@ -3,9 +3,11 @@ import {createRoot, Root} from 'react-dom/client';
 
 import {getTribesState, performTribesAction, uploadTribeEmblem} from 'api/tribes';
 import {TribesState} from 'types/tribes';
+import {captureAnalyticsEvent} from 'utils/analytics';
 
 import {useTribes} from './useTribes';
 
+jest.mock('utils/analytics', () => ({captureAnalyticsEvent: jest.fn()}));
 jest.mock('api/tribes', () => ({
   getTribesState: jest.fn(),
   performTribesAction: jest.fn(),
@@ -392,4 +394,62 @@ test('a late emblem upload cannot update a different tournament', async () => {
   });
   expect(api.state?.tournament.id).toBe(2);
   expect(api.busy).toBe(false);
+});
+
+test('observed state is deduplicated across polling and a failed action retry is not a new attempt', async () => {
+  await render();
+  await act(async () => {
+    await api.refresh();
+    await api.refresh();
+  });
+  expect(
+    (captureAnalyticsEvent as jest.Mock).mock.calls.filter(([name]) => name === 'game_context_loaded'),
+  ).toHaveLength(1);
+  expect(
+    (captureAnalyticsEvent as jest.Mock).mock.calls.filter(([name]) => name === 'game_queue_state_changed'),
+  ).toHaveLength(1);
+  postAction.mockRejectedValueOnce(new Error('private network detail'));
+  await act(async () => {
+    await api.act('queue', {item: 'private-payload', amount: 123});
+  });
+  postAction.mockRejectedValueOnce({isAxiosError: true, response: {status: 409}});
+  await act(async () => {
+    await api.retry();
+  });
+  const {calls} = (captureAnalyticsEvent as jest.Mock).mock;
+  expect(calls.filter(([name]) => name === 'game_action_requested')).toHaveLength(1);
+  expect(calls.filter(([name]) => name === 'game_action_retried')).toHaveLength(1);
+  expect(captureAnalyticsEvent).toHaveBeenCalledWith('game_recovery_state_changed', {
+    game: 'tribes',
+    activity_type: 'observation',
+    recovery_state: 'rejected',
+  });
+  expect(captureAnalyticsEvent).not.toHaveBeenCalledWith(
+    'game_recovery_state_changed',
+    expect.objectContaining({recovery_state: 'recovered'}),
+  );
+  expect(JSON.stringify(calls)).not.toContain('private');
+});
+
+test('a late emblem rejection is not attributed to another account', async () => {
+  let rejectUpload!: (error: Error) => void;
+  postEmblem.mockReturnValue(
+    new Promise((resolve, reject) => {
+      rejectUpload = reject;
+    }),
+  );
+  await render();
+  let upload!: Promise<boolean>;
+  await act(async () => {
+    upload = api.uploadEmblem(new File(['picture'], 'emblem.png'));
+  });
+  getState.mockResolvedValue(snapshot(1000, 2));
+  await render(2);
+  (captureAnalyticsEvent as jest.Mock).mockClear();
+  await act(async () => {
+    rejectUpload(new Error('Private upload error'));
+    expect(await upload).toBe(false);
+  });
+  expect(api.error).toBe('');
+  expect((captureAnalyticsEvent as jest.Mock).mock.calls.some(([event]) => event === 'game_action_failed')).toBe(false);
 });

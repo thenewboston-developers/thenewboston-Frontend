@@ -29,6 +29,7 @@ import {getSelf} from 'selectors/state';
 import {TribesAction, TribesEmblemUpload, TribesPanelProps} from 'types/tribes';
 import {analyticsArea, analyticsTarget} from 'utils/analyticsAttributes';
 import {getAuthenticationPath} from 'utils/authentication';
+import {captureGameplayEvent} from 'utils/gameplayAnalytics';
 
 import HeroScene, {HeroPhase} from './art/HeroScene';
 import ItemIcon from './art/ItemIcon';
@@ -98,6 +99,7 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
   const [indicator, setIndicator] = useState<{left: number; width: number} | null>(null);
   const [slow, setSlow] = useState(false);
   const [toast, setToast] = useState<{id: number; text: string} | null>(null);
+  const lastViewedSection = useRef('');
   const location = useLocation();
   const navigate = useNavigate();
   const self = useSelector(getSelf);
@@ -209,6 +211,12 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
     },
     [uploadEmblem],
   );
+
+  useEffect(() => {
+    if (lastViewedSection.current === tab) return;
+    lastViewedSection.current = tab;
+    captureGameplayEvent('game_section_viewed', 'tribes', {section: tab});
+  }, [tab]);
 
   useEffect(() => {
     if (!toast) return undefined;

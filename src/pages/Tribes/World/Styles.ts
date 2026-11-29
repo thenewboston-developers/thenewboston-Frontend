@@ -3,6 +3,7 @@ import styled from 'styled-components';
 import {breakpoints} from 'styles';
 
 import {palette} from '../theme';
+import {BuildPanel as UBuildPanel} from '../Workers/Styles';
 
 export * from '../Styles';
 
@@ -92,5 +93,45 @@ export const Structures = styled.span`
     font-weight: 650;
     gap: 5px;
     padding: 3px 8px 3px 4px;
+  }
+`;
+
+export const UpgradeHead = styled.div`
+  align-items: flex-start;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  margin-bottom: 12px;
+
+  small {
+    color: ${palette.muted};
+    display: block;
+    font-size: 12px;
+  }
+`;
+
+export const UpgradePanel = styled(UBuildPanel)`
+  margin-top: 16px;
+`;
+
+export const UpgradeSuccess = styled.div`
+  align-items: flex-start;
+  background: #eef5ea;
+  border: 1px solid #d3e4cd;
+  border-radius: 12px;
+  color: #2a6248;
+  display: flex;
+  font-size: 13px;
+  gap: 10px;
+  line-height: 1.5;
+  margin-top: 16px;
+  padding: 14px;
+
+  > svg {
+    flex-shrink: 0;
+  }
+
+  strong {
+    display: block;
   }
 `;

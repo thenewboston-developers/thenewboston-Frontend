@@ -1,3 +1,5 @@
+import {captureGameplayEvent} from 'utils/gameplayAnalytics';
+
 import * as S from './Styles';
 
 const VALUES = [
@@ -7,7 +9,14 @@ const VALUES = [
 ];
 
 const Rules = () => (
-  <S.Rules id="blackjack-rules">
+  <S.Rules
+    id="blackjack-rules"
+    onToggle={(event) =>
+      captureGameplayEvent(event.currentTarget.open ? 'game_help_opened' : 'game_help_closed', 'blackjack', {
+        help_topic: 'rules',
+      })
+    }
+  >
     <summary>How Blackjack works</summary>
     <ol>
       <li>

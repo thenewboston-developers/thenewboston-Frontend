@@ -1,7 +1,9 @@
+import {captureGameRulesToggle} from 'utils/gameHelpAnalytics';
+
 import * as S from './Styles';
 
 const Rules = ({className}: {className?: string}) => (
-  <S.Rules className={className}>
+  <S.Rules className={className} onToggle={(event) => captureGameRulesToggle('backgammon', event)}>
     <summary>How to play backgammon</summary>
     <ol>
       <li>

@@ -10,6 +10,7 @@ import {
   getCasinoBets,
   placeCasinoBet,
 } from 'api/casino';
+import useCasinoTelemetry from 'components/Casino/useCasinoTelemetry';
 import {getAllUserWallets} from 'dispatchers/wallets';
 import {useIsAuthenticated} from 'hooks';
 import {getSelf, getWallets} from 'selectors/state';
@@ -101,6 +102,22 @@ const useLetItRide = () => {
     !pendingBet &&
     !pendingAction &&
     receipt?.status !== 'open';
+
+  const telemetry = useCasinoTelemetry({
+    available,
+    game: 'let_it_ride',
+    hasWallet: !!wallet,
+    insufficientBalance: !!wallet && stake > wallet.balance,
+    isAuthenticated,
+    isBusy,
+    loaded: !!summary,
+    openHand: receipt?.status === 'open',
+    pending: !!pendingBet || !!pendingAction,
+    ready: isReady,
+    storageError,
+    supported: isSupported,
+    validWager: validUnit,
+  });
 
   const accept = useCallback(
     (bet: CasinoBet) => {
@@ -238,7 +255,10 @@ const useLetItRide = () => {
 
   // Decides the next bet, or repeats the decision still awaiting confirmation. Resolves with the hand it produced
   const act = async (action?: LetItRideAction): Promise<CasinoBet | null> => {
-    if (!self.id || !isAuthenticated || lock.current || storageError) return null;
+    if (!self.id || !isAuthenticated || lock.current || storageError) {
+      telemetry.blocked(action || 'other');
+      return null;
+    }
     const userId = self.id;
     const version = epoch.current;
     lock.current = true;
@@ -247,13 +267,18 @@ const useLetItRide = () => {
     let saved: PendingLetItRideAction | null = null;
     try {
       saved = readPendingLetItRideAction(userId) ?? pendingAction;
+      if (saved) telemetry.requested(saved.payload.action, true);
       if (!saved) {
-        if (!hand || hand.status !== 'open' || !action || !hand.result.available_actions.includes(action)) return null;
+        if (!hand || hand.status !== 'open' || !action || !hand.result.available_actions.includes(action)) {
+          telemetry.blocked(action || 'other');
+          return null;
+        }
+        telemetry.requested(action, false);
         saved = {
           payload: {action, action_id: crypto.randomUUID(), expected_revision: hand.result.revision},
           requestId: hand.request_id,
         };
-        savePendingLetItRideAction(userId, saved);
+        telemetry.persist(action, () => savePendingLetItRideAction(userId, saved!));
       }
       setPendingAction(saved);
       const bet = await actOnCasinoBet(saved.requestId, saved.payload);
@@ -265,6 +290,7 @@ const useLetItRide = () => {
       return bet;
     } catch (caught) {
       if (epoch.current !== version) return null;
+      telemetry.failed(saved?.payload.action || action || 'other', caught);
       const {response} = caught as {response?: {status?: number}};
       let message = casinoErrorMessage(
         caught,
@@ -275,6 +301,7 @@ const useLetItRide = () => {
         try {
           const recovered = await getCasinoBet(saved.requestId);
           if (epoch.current !== version) return null;
+          telemetry.rejected();
           accept(recovered);
           clearPendingLetItRideAction(userId, saved.requestId);
           setPendingAction(null);
@@ -295,7 +322,10 @@ const useLetItRide = () => {
 
   // Places the three bets and deals, or repeats the deal still awaiting confirmation
   const deal = async (): Promise<CasinoBet | null> => {
-    if (!self.id || !isAuthenticated || lock.current || storageError || (!pendingBet && !canDeal)) return null;
+    if (!self.id || !isAuthenticated || lock.current || storageError || (!pendingBet && !canDeal)) {
+      telemetry.blocked('deal');
+      return null;
+    }
     const userId = self.id;
     const version = epoch.current;
     lock.current = true;
@@ -304,6 +334,7 @@ const useLetItRide = () => {
     let saved: PendingCasinoBet | null = null;
     try {
       saved = readPendingCasinoBet(userId) ?? pendingBet;
+      telemetry.requested('deal', !!saved);
       if (!saved) {
         const commitment = await createCasinoCommitment();
         if (epoch.current !== version) return null;
@@ -318,7 +349,7 @@ const useLetItRide = () => {
           },
           serverSeedHash: commitment.server_seed_hash,
         };
-        savePendingCasinoBet(userId, saved);
+        telemetry.persist('deal', () => savePendingCasinoBet(userId, saved!));
       }
       setPendingBet(saved);
       const bet = await placeCasinoBet(saved.payload);
@@ -328,7 +359,9 @@ const useLetItRide = () => {
       return bet;
     } catch (caught) {
       if (epoch.current !== version) return null;
+      telemetry.failed('deal', caught);
       if (saved && isDefiniteCasinoRejection(caught)) {
+        telemetry.rejected();
         clearPendingCasinoBet(userId, saved.payload.request_id);
         setPendingBet(null);
         refresh();
@@ -365,6 +398,7 @@ const useLetItRide = () => {
 
   const reconnect = async () => {
     if (lock.current) return;
+    telemetry.requested('reconnect', true);
     const version = epoch.current;
     lock.current = true;
     setIsBusy(true);

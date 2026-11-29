@@ -1,12 +1,14 @@
 import {FormEvent, ReactNode, useState} from 'react';
 
 import {Tribe, TribesAccount, TribesAction, TribesActionData, TribesPlot, TribesState} from 'types/tribes';
+import {captureGameplayEvent} from 'utils/gameplayAnalytics';
 
 import ItemIcon from './art/ItemIcon';
 import PlayerAvatar from './components/PlayerAvatar';
 import * as S from './Styles';
 
-export const label = (value: string) => value.replace(/_/g, ' ').replace(/^./, (char) => char.toUpperCase());
+export const label = (value: string) =>
+  value === 'quarry_building' ? 'Quarry' : value.replace(/_/g, ' ').replace(/^./, (char) => char.toUpperCase());
 export const count = (value: number | null | undefined) => (value ?? 0).toLocaleString();
 // "1 tribe" but "2 tribes": counts are shown all over the game and a lone item reads wrong in the plural
 export const plural = (value: number, noun: string) => `${count(value)} ${noun}${value === 1 ? '' : 's'}`;
@@ -135,6 +137,7 @@ export const ActionForm = ({
   resetOnSuccess = true,
   secondary,
   submit,
+  submitDisabled,
   transform,
 }: {
   action: string;
@@ -149,14 +152,24 @@ export const ActionForm = ({
   resetOnSuccess?: boolean;
   secondary?: boolean;
   submit: string;
+  // Keep form controls usable when a choice can resolve the blocker, such as choosing another materials source.
+  submitDisabled?: boolean;
   transform?: (data: TribesActionData) => TribesActionData;
 }) => {
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (disabled) return;
+    if (disabled) {
+      captureGameplayEvent('game_action_blocked', 'tribes', {action, reason: 'permission_denied'});
+      return;
+    }
+    if (submitDisabled) {
+      captureGameplayEvent('game_action_blocked', 'tribes', {action, reason: 'validation'});
+      return;
+    }
     const form = event.currentTarget;
     // Fields start empty, so a submit that slipped past the browser's own check must not send a blank amount
     if (!form.checkValidity()) {
+      captureGameplayEvent('game_action_blocked', 'tribes', {action, reason: 'validation'});
       form.reportValidity();
       return;
     }
@@ -173,7 +186,7 @@ export const ActionForm = ({
     <S.Form onSubmit={handleSubmit}>
       <S.Fieldset $inline={inline} disabled={disabled}>
         {children}
-        <S.Button $block={!inline} $secondary={secondary} disabled={disabled} type="submit">
+        <S.Button $block={!inline} $secondary={secondary} disabled={disabled || submitDisabled} type="submit">
           {icon}
           {submit}
         </S.Button>

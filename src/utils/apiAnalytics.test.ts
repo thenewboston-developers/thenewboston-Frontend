@@ -229,4 +229,43 @@ describe('API analytics', () => {
 
     expect(captureAnalyticsEvent).not.toHaveBeenCalled();
   });
+
+  it.each(['slots', 'roulette', 'plinko', 'blackjack', 'let_it_ride', 'video_poker'])(
+    'classifies %s failures without transmitting wager data or double-counting successful writes',
+    async (game) => {
+      const {onRejected, onRequest, onResponse} = getInterceptors();
+      const config = onRequest({
+        method: 'post',
+        url: `${API_URL}/api/casino/bets`,
+        data: {game, amount: 99, client_seed: 'private seed'},
+      });
+      expect(captureAnalyticsEvent).not.toHaveBeenCalled();
+      onResponse({config, status: 201});
+      expect(captureAnalyticsEvent).not.toHaveBeenCalled();
+      onRequest(config);
+      const error = {config, isAxiosError: true, response: {status: 429, data: {detail: 'private error'}}};
+      await expect(onRejected(error)).rejects.toBe(error);
+      expect(captureAnalyticsEvent).toHaveBeenCalledWith('game_request_failed', {
+        game,
+        activity_type: 'observation',
+        reason: 'rate_limited',
+        status: 429,
+        elapsed_ms: expect.any(Number),
+      });
+      expect(JSON.stringify((captureAnalyticsEvent as jest.Mock).mock.calls)).not.toMatch(/private|amount|client_seed/);
+    },
+  );
+
+  it('normalizes casino receipt UUIDs and never captures a retry token', async () => {
+    const {onRejected, onRequest} = getInterceptors();
+    const id = '936159ae-aa51-4d25-918a-74bfedbd29bd';
+    const config = onRequest({method: 'get', url: `${API_URL}/api/casino/bets/${id}`});
+    const error = {config, isAxiosError: true, response: {status: 503}};
+    await expect(onRejected(error)).rejects.toBe(error);
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith(
+      'api_operation_failed',
+      expect.objectContaining({endpoint: '/casino/bets/:id', operation: 'casino_receipt_load'}),
+    );
+    expect(JSON.stringify((captureAnalyticsEvent as jest.Mock).mock.calls)).not.toContain(id);
+  });
 });

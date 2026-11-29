@@ -2,10 +2,31 @@ import axios, {AxiosRequestConfig, InternalAxiosRequestConfig} from 'axios';
 
 import {captureAnalyticsEvent, getAnalyticsHeaders} from 'utils/analytics';
 import {captureGameStartRequest, getGameAttributionHeaders} from 'utils/gameAnalytics';
+import {
+  captureGameplayEvent,
+  GAMEPLAY_GAMES,
+  GameplayGame,
+  getGameplayContext,
+  getGameplayFailureReason,
+} from 'utils/gameplayAnalytics';
 
 // Only these method/path pairs may become analytics properties. Numeric IDs are normalized before lookup;
 // request bodies, query strings, headers, response data, and error messages never enter an event.
 const API_OPERATIONS: Record<string, string> = {
+  'GET /casino': 'casino_load',
+  'GET /casino/bets': 'casino_history_load',
+  'GET /casino/bets/active': 'casino_active_hand_load',
+  'GET /casino/bets/:id': 'casino_receipt_load',
+  'POST /casino/commitments': 'casino_commitment_create',
+  'POST /casino/bets': 'casino_wager',
+  'POST /casino/bets/:id/actions': 'casino_action',
+  'GET /tribes/catalog': 'tribes_catalog_load',
+  'GET /tribes/tournaments': 'tribes_tournaments_load',
+  'GET /tribes/state': 'tribes_state_load',
+  'GET /tribes/activity': 'tribes_activity_load',
+  'GET /tribes/messages': 'tribes_messages_load',
+  'POST /tribes/actions': 'tribes_action',
+  'POST /tribes/emblem': 'tribes_emblem_upload',
   'DELETE /comments/:id': 'comment_delete',
   'DELETE /currencies/:id': 'currency_delete',
   'DELETE /followers/:id': 'member_unfollow',
@@ -152,6 +173,7 @@ const API_OPERATIONS: Record<string, string> = {
 
 interface RequestAnalytics {
   endpoint: string;
+  game: GameplayGame | null;
   method: string;
   operation: string;
   startedAt: number;
@@ -170,6 +192,7 @@ const getApiEndpoint = (config: AxiosRequestConfig): string | null => {
     if (requestUrl.origin !== apiRoot.origin || !requestUrl.pathname.startsWith(apiRoot.pathname)) return null;
 
     return `/${requestUrl.pathname.slice(apiRoot.pathname.length)}`
+      .replace(/^(\/casino\/bets)\/[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}(?=\/|$)/i, '$1/:id')
       .replace(/\/\d+(?=\/|$)/g, '/:id')
       .replace(/\/$/, '');
   } catch {
@@ -197,12 +220,23 @@ export const registerApiAnalytics = (): (() => void) => {
     const method = (config.method || 'GET').toUpperCase();
     const operation = API_OPERATIONS[`${method} ${endpoint}`];
     if (operation) {
+      const endpointGame = endpoint.split('/')[1].replace(/-/g, '_');
+      const payloadGame = config.data && typeof config.data === 'object' ? config.data.game : null;
+      let game: GameplayGame | null = null;
+      if ((GAMEPLAY_GAMES as readonly string[]).includes(endpointGame)) game = endpointGame as GameplayGame;
+      else if (endpointGame === 'casino') {
+        game = (GAMEPLAY_GAMES as readonly string[]).includes(payloadGame)
+          ? payloadGame
+          : getGameplayContext(window.location.pathname)?.game || null;
+      }
       const request = {
         endpoint,
+        game,
         method,
         operation,
         startedAt: Date.now(),
-        trackSuccess: method !== 'GET' || operation === 'user_search',
+        // Casino/Tribes intent is recorded once where a logical action is created, rather than again on retries.
+        trackSuccess: !['casino', 'tribes'].includes(endpointGame) && (method !== 'GET' || operation === 'user_search'),
       };
       requests.set(config, request);
       if (request.trackSuccess) {
@@ -220,7 +254,14 @@ export const registerApiAnalytics = (): (() => void) => {
     requests.delete(config);
     if (!request.trackSuccess && outcome !== 'failed') return;
 
-    const {endpoint, method, operation, startedAt} = request;
+    const {endpoint, game, method, operation, startedAt} = request;
+    if (outcome === 'failed' && game) {
+      captureGameplayEvent('game_request_failed', game, {
+        elapsed_ms: Math.max(0, Date.now() - startedAt),
+        reason: getGameplayFailureReason({response: status ? {status} : undefined}),
+        ...(status ? {status} : {}),
+      });
+    }
     captureAnalyticsEvent(`api_operation_${outcome}`, {
       duration_ms: Math.max(0, Date.now() - startedAt),
       endpoint,

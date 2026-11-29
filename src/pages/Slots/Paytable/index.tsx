@@ -1,4 +1,6 @@
+import useAnalyticsExposure from 'hooks/useAnalyticsExposure';
 import {CasinoGame} from 'types/casino';
+import {captureGameplayEvent} from 'utils/gameplayAnalytics';
 
 import * as P from '../Panel';
 import {SlotSymbol} from '../Symbols';
@@ -14,6 +16,9 @@ interface PaytableProps {
 }
 
 const Paytable = ({game, lit, stake}: PaytableProps) => {
+  const exposure = useAnalyticsExposure<HTMLElement>('slots_paytable', () =>
+    captureGameplayEvent('game_help_viewed', 'slots', {help_topic: 'paytable'}),
+  );
   const rows = [...(game?.payout_table ?? [])]
     .filter((row) => row.multiplier > 0)
     .sort((first, second) => second.multiplier - first.multiplier);
@@ -21,7 +26,7 @@ const Paytable = ({game, lit, stake}: PaytableProps) => {
   const rtp = game?.house_edge != null ? Math.round((1 - game.house_edge) * 10000) / 100 : null;
 
   return (
-    <P.Card aria-labelledby="slots-paytable-heading">
+    <P.Card aria-labelledby="slots-paytable-heading" ref={exposure}>
       <P.CardHeader>
         <P.CardTitle id="slots-paytable-heading">Paytable</P.CardTitle>
         {rtp !== null && <P.Badge>{rtp}% RTP</P.Badge>}

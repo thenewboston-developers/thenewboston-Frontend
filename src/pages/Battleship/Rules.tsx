@@ -1,9 +1,10 @@
 import {SFC} from 'types';
+import {captureGameRulesToggle} from 'utils/gameHelpAnalytics';
 
 import * as S from './Styles';
 
 const Rules: SFC = ({className}) => (
-  <S.Rules className={className}>
+  <S.Rules className={className} onToggle={(event) => captureGameRulesToggle('battleship', event)}>
     <summary>How to play Battleship</summary>
     <ol>
       <li>

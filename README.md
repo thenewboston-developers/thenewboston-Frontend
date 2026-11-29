@@ -33,6 +33,23 @@ Signed-in visitors use their numeric account ID as the analytics identity. Logou
 
 Session replay is enabled for a 10% sample with 30-day retention in the PostHog project settings; analytics events are not sampled. Project settings mask all text and inputs, block media, disable console/network capture, and anonymize IPs. Keep these safeguards when adjusting replay sampling. The SDK also masks attributes and strips replay URLs. The project token is public ingestion configuration; keep administrative credentials out of source control and frontend environment variables. Browser traffic uses the PostHog-managed reverse proxy to reduce ad-blocker gaps while preserving the existing Do Not Track and opt-out handling ([PostHog proxy documentation](https://posthog.com/docs/advanced/proxy)).
 
+### Coverage across all games
+
+The shared gameplay events cover all eight board games, all six casino games, and Tribes. `game_ready` means the lazy route rendered, not that its API data finished loading. `game_load_failed` records a failed route render/download without sending exception text. `game_exited` records an observed departure from a game context; moving among tabs in the same Tribes tournament does not count. `game_resumed` means a previously visible game tab became visible again after being hidden. Neither event proves abandonment or next-day retention, and elapsed time is wall-clock time, not active play time. No unload handler tries to infer a completed game or abandonment.
+
+| Signal | Events and interpretation |
+| --- | --- |
+| Help | `game_help_opened`, `game_help_closed`, `game_help_viewed`: existing rules, guide and paytable interactions. Static instructions have no artificial open event. |
+| Intent and recovery | `game_action_requested`, `game_action_retried`, `game_action_blocked`, `game_action_failed`, `game_recovery_state_changed`: casino and Tribes commands, fixed blockers and uncertain receipt recovery. A retry is not another successful action. |
+| API failures | `game_request_failed` classifies failed game API requests with bounded reasons/status; no URL IDs, payloads, response bodies or error messages. |
+| Loaded context | `game_context_loaded`, `game_section_viewed`: Tribes eligibility/phase/viewer role and section navigation; casino loaded state. Use these to separate spectators from eligible players. |
+| Queue and visible blockers | `game_queue_state_changed` reports changed Tribes queue snapshots; `game_blocker_presented` reports casino availability/recovery blockers; `game_action_blocker_viewed` reports a selected plot's purchase blocker, including non-adjacent land or treasury funds. These observations are not attempted actions. |
+| Map upgrades | `game_upgrade_opened`, `game_upgrade_cancelled` record explicit interactions with the inline plot-upgrade panel. Use server `tribes_work_queued` filtered to `work_kind=build` for successful queueing. |
+
+`activity_type` separates direct player interactions, navigation and observed state. Identical polls do not repeat state events; changed background state is still an observation, never proof of a return. Server-owned `tribes_action_succeeded`, `tribes_first_productive_action`, `tribes_work_queued`/`tribes_work_completed`, and `casino_round_started`/`casino_round_completed` are documented in the backend's `DEPLOY.md`. Server background and organizer events must be excluded from active-player retention. New browser metadata uses runtime value allowlists and contains no chat, tribe names, cards, seeds, amounts or receipt IDs. Existing replay masking and opt-out behavior remain in effect.
+
+Suggested reports: board-game view → start → engage → complete; eligible Tribes context → first productive action → queued work, then a later player visit/action after completion; casino ready → round start → round completion. Break down blockers by game/reason and Tribes phase/viewer role, inspect masked replays for context, and measure unique people returning on later days. Exclude `internal_traffic=true`, use fixed conversion windows, and start comparisons at the deployment date: no historical events are backfilled.
+
 ## Available Scripts
 
 In the project directory, you can run:
@@ -93,6 +110,8 @@ To learn React, check out the [React documentation](https://reactjs.org/).
 ## Tribes
 
 Tribes is a weekly multiplayer strategy game at `/tribes/home`, linked from Games. Players recruit teams of up to eight, purchase adjacent land, queue offline production, trade resources and military batches, coordinate shared projects, and privately target a simultaneous final battle. The interface includes public world intelligence, private tribe and diplomatic messages, immutable activity history, and archived season reports.
+
+World-map upgrades open inside the selected plot's card. The form shows gathering benefits, required materials, warehouse/pack selection, and build timing before queueing through the existing receipt-safe action flow. It stays on the map after success and resets when the selected plot changes. Resource, queue, deadline, ownership and building-capacity blockers disable confirmation while material-source selection remains usable. Distant land says "Buy connecting plots first" and explains that diagonal neighbors count; the former worker shortcut has been removed.
 
 Every section has its own address (`/tribes/world`, `/tribes/production`, `/tribes/inventory`, `/tribes/tribe`, `/tribes/market`, `/tribes/military`, `/tribes/messages`, `/tribes/history`, `/tribes/guide` and `/tribes/recruitment`), so the browser's back button and shared links work. The page is built from a few pieces in `src/pages/Tribes`: `theme.ts` (one palette and the shared animations), `Styles.ts` (the shared interface kit, re-exported by each section's own `Styles.ts`), `art/` (the animated hero landscape and the illustrated icon for every resource, building and unit), and `WorldMap/` (the isometric map with territory borders, attack reach, zoom, drag and arrow-key navigation). Motion is switched off for visitors who ask their system to reduce it.
 

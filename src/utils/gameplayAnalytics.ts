@@ -1,0 +1,243 @@
+import {captureAnalyticsEvent} from 'utils/analytics';
+
+export const GAMEPLAY_GAMES = [
+  'backgammon',
+  'battleship',
+  'blackjack',
+  'checkers',
+  'connect_five',
+  'dots_and_boxes',
+  'hex',
+  'let_it_ride',
+  'mancala',
+  'plinko',
+  'reversi',
+  'roulette',
+  'slots',
+  'tribes',
+  'video_poker',
+] as const;
+
+export type GameplayGame = (typeof GAMEPLAY_GAMES)[number];
+export type GameplaySection = 'lobby' | 'match' | 'game';
+
+const EVENTS = [
+  'game_ready',
+  'game_resumed',
+  'game_exited',
+  'game_help_opened',
+  'game_help_closed',
+  'game_load_failed',
+  'game_upgrade_opened',
+  'game_upgrade_cancelled',
+  'game_action_requested',
+  'game_action_retried',
+  'game_action_blocked',
+  'game_action_failed',
+  'game_request_failed',
+  'game_recovery_state_changed',
+  'game_queue_state_changed',
+  'game_context_loaded',
+  'game_section_viewed',
+  'game_help_viewed',
+  'game_blocker_presented',
+  'game_action_blocker_viewed',
+] as const;
+export type GameplayEvent = (typeof EVENTS)[number];
+
+// Values, rather than just property names, are bounded. No server text, payload, receipt ID, seed, amount,
+// chat message, member name or user-entered action can accidentally enter these events.
+const STRINGS = {
+  action: [
+    'wager',
+    'deal',
+    'hit',
+    'stand',
+    'double',
+    'surrender',
+    'insurance',
+    'decline_insurance',
+    'pull',
+    'ride',
+    'draw',
+    'reconnect',
+    'upload_emblem',
+    'queue',
+    'cancel_job',
+    'move_job',
+    'purchase_land',
+    'transfer_items',
+    'transfer_tnb',
+    'treasury_deposit',
+    'treasury_withdraw',
+    'create_listing',
+    'cancel_listing',
+    'fill_listing',
+    'deploy',
+    'transfer_unit',
+    'message',
+    'edit_message',
+    'delete_message',
+    'react_message',
+    'update_tribe',
+    'create_tribe',
+    'join_tribe',
+    'leave_tribe',
+    'other',
+  ],
+  reason: [
+    'visibility_return',
+    'route_exit',
+    'render_failure',
+    'authentication_required',
+    'permission_denied',
+    'not_found',
+    'conflict',
+    'validation',
+    'rate_limited',
+    'server_error',
+    'network_error',
+    'request_failed',
+    'storage_unavailable',
+    'pending_receipt',
+    'request_in_flight',
+    'state_unavailable',
+    'invalid_action',
+    'invalid_wager',
+    'invalid_selection',
+    'insufficient_balance',
+    'wallet_missing',
+    'game_unavailable',
+    'unfinished_hand',
+    'unsupported_rules',
+    'not_ready',
+    'spectator',
+    'unassigned',
+    'upcoming',
+    'finished',
+    'cutoff_passed',
+    'queue_full',
+    'animation_in_progress',
+    'none',
+    'non_adjacent_land',
+    'treasury_balance',
+  ],
+  auth_state: ['authenticated', 'guest'],
+  section: [
+    'lobby',
+    'match',
+    'game',
+    'home',
+    'guide',
+    'rosters',
+    'world',
+    'production',
+    'inventory',
+    'market',
+    'military',
+    'history',
+    'messages',
+  ],
+  help_topic: ['rules', 'paytable', 'guide'],
+  phase: ['upcoming', 'active', 'finished', 'cutoff_passed'],
+  viewer_role: ['guest', 'spectator', 'unassigned', 'member'],
+  recovery_state: ['pending', 'retrying', 'recovered', 'rejected', 'storage_unavailable', 'open_hand', 'clear'],
+  queue_state: ['empty', 'queued', 'working', 'full'],
+} as const;
+type StringProperty = keyof typeof STRINGS;
+type NumberProperty = 'elapsed_ms' | 'status' | 'queued_count' | 'working_count' | 'completed_count';
+export type GameplayProperties = Partial<Record<StringProperty, string> & Record<NumberProperty, number>>;
+const NUMBER_PROPERTIES: NumberProperty[] = [
+  'elapsed_ms',
+  'status',
+  'queued_count',
+  'working_count',
+  'completed_count',
+];
+
+export const captureGameplayEvent = (event: GameplayEvent, game: GameplayGame, properties: GameplayProperties = {}) => {
+  if (!(EVENTS as readonly string[]).includes(event) || !(GAMEPLAY_GAMES as readonly string[]).includes(game)) return;
+  try {
+    let activityType = 'observation';
+    if (['game_ready', 'game_resumed', 'game_exited', 'game_section_viewed'].includes(event))
+      activityType = 'navigation';
+    else if (
+      [
+        'game_action_requested',
+        'game_action_retried',
+        'game_action_blocked',
+        'game_action_failed',
+        'game_help_opened',
+        'game_help_closed',
+        'game_upgrade_opened',
+        'game_upgrade_cancelled',
+      ].includes(event)
+    )
+      activityType = 'player';
+    const safe: Record<string, string | number> = {game, activity_type: activityType};
+    Object.entries(properties || {}).forEach(([key, value]) => {
+      if (
+        key in STRINGS &&
+        typeof value === 'string' &&
+        (STRINGS[key as StringProperty] as readonly string[]).includes(value)
+      )
+        safe[key] = value;
+      else if (
+        NUMBER_PROPERTIES.includes(key as NumberProperty) &&
+        typeof value === 'number' &&
+        Number.isFinite(value) &&
+        value >= 0
+      )
+        safe[key] = Math.round(value);
+    });
+    captureAnalyticsEvent(event, safe);
+  } catch {
+    // Telemetry must never prevent play, navigation, or receipt recovery.
+  }
+};
+
+export const getGameplayContext = (pathname: string): {game: GameplayGame; section: GameplaySection} | null => {
+  const match = /^\/([a-z-]+)(?:\/(.*?))?\/?$/.exec(pathname);
+  if (!match) return null;
+  const game = match[1].replace(/-/g, '_') as GameplayGame;
+  if (!(GAMEPLAY_GAMES as readonly string[]).includes(game)) return null;
+  const suffix = match[2] || '';
+  if (game === 'tribes') {
+    if (['', 'home', 'guide'].includes(suffix)) return {game, section: 'lobby'};
+    if (
+      /^tournaments\/[1-9]\d*(?:\/(?:home|guide|rosters|world|production|inventory|market|military|history|messages|tribe))?$/.test(
+        suffix,
+      )
+    )
+      return {game, section: 'game'};
+    return null;
+  }
+  if (['blackjack', 'let_it_ride', 'plinko', 'roulette', 'slots', 'video_poker'].includes(game))
+    return suffix === 'home' ? {game, section: 'game'} : null;
+  if (suffix === 'home') return {game, section: 'lobby'};
+  if (/^matches\/[1-9]\d*$/.test(suffix)) return {game, section: 'match'};
+  return null;
+};
+
+export const getGameplayFailureReason = (failure: unknown): string => {
+  const status = (failure as {response?: {status?: number}} | null)?.response?.status;
+  if (status === 401) return 'authentication_required';
+  if (status === 403) return 'permission_denied';
+  if (status === 404) return 'not_found';
+  if (status === 409) return 'conflict';
+  if (status === 429) return 'rate_limited';
+  if (status === 400 || status === 422) return 'validation';
+  if (status && status >= 500) return 'server_error';
+  return status ? 'request_failed' : 'network_error';
+};
+
+/** Transition events are snapshots of loaded state, never a visit/return count or a polling heartbeat. */
+export const createGameplayStateTracker = (game: GameplayGame) => {
+  const previous = new Map<GameplayEvent, string>();
+  return (event: GameplayEvent, properties: GameplayProperties) => {
+    const signature = JSON.stringify(properties);
+    if (previous.get(event) === signature) return;
+    previous.set(event, signature);
+    captureGameplayEvent(event, game, properties);
+  };
+};

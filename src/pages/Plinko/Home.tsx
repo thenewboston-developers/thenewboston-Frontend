@@ -6,6 +6,7 @@ import CasinoSession from 'components/Casino/Session';
 import useCasinoWager from 'components/Casino/useCasinoWager';
 import useMotion from 'pages/Slots/useMotion';
 import {CasinoBet} from 'types/casino';
+import {captureGameplayEvent} from 'utils/gameplayAnalytics';
 
 import Board from './Board';
 import History from './History';
@@ -316,7 +317,13 @@ const PlinkoGame = () => {
               The ball moves left or right at each peg. Its final pocket sets your total return: wager × multiplier. A
               0× pocket returns nothing; 1× returns your stake.
             </S.Note>
-            <S.Details>
+            <S.Details
+              onToggle={(event) =>
+                captureGameplayEvent(event.currentTarget.open ? 'game_help_opened' : 'game_help_closed', 'plinko', {
+                  help_topic: 'rules',
+                })
+              }
+            >
               <summary>All pockets, payouts &amp; probabilities</summary>
               <S.Note>Pockets run left to right. The displayed multipliers apply to rules version 1.</S.Note>
               <S.Table>

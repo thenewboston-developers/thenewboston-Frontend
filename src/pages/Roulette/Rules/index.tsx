@@ -1,3 +1,5 @@
+import {captureGameplayEvent} from 'utils/gameplayAnalytics';
+
 import * as S from './Styles';
 
 const PAYOUTS = [
@@ -7,7 +9,14 @@ const PAYOUTS = [
 ];
 
 const Rules = () => (
-  <S.Rules id="roulette-rules">
+  <S.Rules
+    id="roulette-rules"
+    onToggle={(event) =>
+      captureGameplayEvent(event.currentTarget.open ? 'game_help_opened' : 'game_help_closed', 'roulette', {
+        help_topic: 'rules',
+      })
+    }
+  >
     <summary>How Roulette works</summary>
     <ol>
       <li>

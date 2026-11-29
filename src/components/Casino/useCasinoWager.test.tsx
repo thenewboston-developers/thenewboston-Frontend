@@ -7,10 +7,12 @@ import {createCasinoCommitment, getCasino, getCasinoBet, getCasinoBets, placeCas
 import walletsReducer, {setWallet} from 'store/wallets';
 import {Wallet} from 'types';
 import {CasinoBet, CasinoSummary} from 'types/casino';
+import {captureAnalyticsEvent} from 'utils/analytics';
 import {readPendingCasinoBet, savePendingCasinoBet} from 'utils/casino';
 
 import useCasinoWager, {CasinoWager} from './useCasinoWager';
 
+jest.mock('utils/analytics', () => ({captureAnalyticsEvent: jest.fn()}));
 jest.mock('api/casino', () => ({
   createCasinoCommitment: jest.fn(),
   getCasino: jest.fn(),
@@ -233,4 +235,31 @@ it('keeps a newer uncertain wager recoverable when an earlier automatic recovery
   expect(wager.pending).toEqual(uncertain);
   expect(wager.error).toBe(previousError);
   expect(wager.wallet?.balance).toBe(0);
+});
+
+it('reports a rejected retry without inventing receipt recovery or another action attempt', async () => {
+  (placeCasinoBet as jest.Mock)
+    .mockRejectedValueOnce(new Error('Response interrupted'))
+    .mockRejectedValueOnce({response: {status: 409, data: {code: 'casino_closed'}}});
+  await render();
+  await act(async () => {
+    await wager.place();
+  });
+  expect(wager.pending).not.toBeNull();
+  await act(async () => {
+    await wager.place();
+  });
+  expect(wager.pending).toBeNull();
+  const {calls} = (captureAnalyticsEvent as jest.Mock).mock;
+  expect(calls.filter(([name]) => name === 'game_action_requested')).toHaveLength(1);
+  expect(calls.filter(([name]) => name === 'game_action_retried')).toHaveLength(1);
+  expect(captureAnalyticsEvent).toHaveBeenCalledWith('game_recovery_state_changed', {
+    game: 'plinko',
+    activity_type: 'observation',
+    recovery_state: 'rejected',
+  });
+  expect(captureAnalyticsEvent).not.toHaveBeenCalledWith(
+    'game_recovery_state_changed',
+    expect.objectContaining({recovery_state: 'recovered'}),
+  );
 });

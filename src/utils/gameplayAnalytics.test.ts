@@ -1,0 +1,68 @@
+import {captureAnalyticsEvent} from 'utils/analytics';
+
+import {
+  captureGameplayEvent,
+  createGameplayStateTracker,
+  GAMEPLAY_GAMES,
+  getGameplayContext,
+  getGameplayFailureReason,
+} from './gameplayAnalytics';
+
+jest.mock('utils/analytics', () => ({captureAnalyticsEvent: jest.fn()}));
+
+it.each(GAMEPLAY_GAMES)('recognizes the canonical %s game route', (game) => {
+  expect(getGameplayContext(`/${game.replace(/_/g, '-')}/home`)?.game).toBe(game);
+});
+
+it('recognizes real Tribes sections without treating arbitrary URLs as games', () => {
+  expect(getGameplayContext('/tribes/tournaments/12/production')).toEqual({game: 'tribes', section: 'game'});
+  expect(getGameplayContext('/checkers/matches/9')).toEqual({game: 'checkers', section: 'match'});
+  expect(getGameplayContext('/tribes/tournaments/12/private-text')).toBeNull();
+  expect(getGameplayContext('/casino/private-value')).toBeNull();
+  expect(getGameplayContext('/private-value/home')).toBeNull();
+});
+
+it('allows only fixed properties and values, discarding financial and user-controlled data', () => {
+  captureGameplayEvent('game_action_requested', 'tribes', {
+    action: 'queue',
+    amount: 200,
+    message: 'private message',
+    request_id: 'secret receipt',
+    client_seed: 'private seed',
+    section: 'private section',
+    reason: 'private error',
+    elapsed_ms: 12.7,
+  } as any);
+  expect(captureAnalyticsEvent).toHaveBeenCalledWith('game_action_requested', {
+    game: 'tribes',
+    activity_type: 'player',
+    action: 'queue',
+    elapsed_ms: 13,
+  });
+});
+
+it('classifies only status, never server details or messages', () => {
+  expect(getGameplayFailureReason({response: {status: 403, data: {detail: 'private message'}}})).toBe(
+    'permission_denied',
+  );
+  expect(getGameplayFailureReason({response: {status: 429}})).toBe('rate_limited');
+  expect(getGameplayFailureReason(new Error('private network address'))).toBe('network_error');
+});
+
+it('deduplicates unchanged polling state and distinguishes observations from player activity', () => {
+  const record = createGameplayStateTracker('tribes');
+  record('game_context_loaded', {phase: 'active', viewer_role: 'member'});
+  record('game_context_loaded', {phase: 'active', viewer_role: 'member'});
+  record('game_context_loaded', {phase: 'finished', viewer_role: 'member'});
+  const events = (captureAnalyticsEvent as jest.Mock).mock.calls.filter(([name]) => name === 'game_context_loaded');
+  expect(events).toHaveLength(2);
+  expect(events[0][1]).toEqual({game: 'tribes', activity_type: 'observation', phase: 'active', viewer_role: 'member'});
+});
+
+it('does not let malformed metadata or capture failures break gameplay', () => {
+  expect(() => captureGameplayEvent('game_ready', 'tribes', null as any)).not.toThrow();
+  (captureAnalyticsEvent as jest.Mock).mockImplementationOnce(() => {
+    throw new Error('blocked');
+  });
+  expect(() => captureGameplayEvent('game_ready', 'tribes')).not.toThrow();
+});

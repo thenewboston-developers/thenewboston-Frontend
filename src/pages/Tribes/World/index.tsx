@@ -1,20 +1,22 @@
-import {useMemo, useState} from 'react';
-import {ArrowRight, Eye, Globe, Lock} from 'lucide-react';
+import {useEffect, useMemo, useRef, useState} from 'react';
+import {Eye, Globe, Lock} from 'lucide-react';
 
 import {TribesPanelProps} from 'types/tribes';
+import {captureGameplayEvent} from 'utils/gameplayAnalytics';
 
 import ItemIcon from '../art/ItemIcon';
 import {count, distance, isFacility, label, memberName, plotName, plural, tribeName} from '../common';
 import Emblem from '../components/Emblem';
 import {upgradeFor, upgradeStatus} from '../Workers/rules';
-import {requestSite} from '../Workers/site';
-import {a} from '../Workers/words';
 import WorldMap from '../WorldMap';
 
+import PlotUpgrade from './PlotUpgrade';
 import * as S from './Styles';
 
-const World = ({act, busy, canPlay, go, state, tribe}: TribesPanelProps) => {
+const World = (props: TribesPanelProps) => {
   const [selected, setSelected] = useState<number | null>(null);
+  const {act, busy, canPlay, state, tribe} = props;
+  const lastBlocker = useRef('');
   const plot =
     state.plots.find((entry) => entry.id === selected) ??
     state.plots.find((entry) => entry.tribe_id === tribe?.id && entry.price === 0) ??
@@ -46,6 +48,35 @@ const World = ({act, busy, canPlay, go, state, tribe}: TribesPanelProps) => {
     () => (plotId !== undefined && reach ? [{plotId, radius: reach}] : undefined),
     [plotId, reach],
   );
+  const phase = state.tournament.status === 'active' && !canPlay && !!tribe ? 'cutoff_passed' : state.tournament.status;
+  let viewerRole = 'member';
+  if (!state.viewer) viewerRole = 'guest';
+  else if (!state.viewer.is_participant) viewerRole = 'spectator';
+  else if (!tribe) viewerRole = 'unassigned';
+  let purchaseBlocker: string | null = null;
+  if (plot && !owner) {
+    if (!state.viewer) purchaseBlocker = 'authentication_required';
+    else if (!state.viewer.is_participant) purchaseBlocker = 'spectator';
+    else if (!tribe) purchaseBlocker = 'unassigned';
+    else if (!canPlay) purchaseBlocker = phase;
+    else if (!adjacent) purchaseBlocker = 'non_adjacent_land';
+    else if ((tribe.treasury ?? 0) < plot.price) purchaseBlocker = 'treasury_balance';
+  }
+
+  useEffect(() => {
+    // The selected plot and fixed reason define an exposure; fresh polling snapshots do not repeat it.
+    const key = `${plotId ?? ''}:${purchaseBlocker ?? ''}:${phase}:${viewerRole}`;
+    if (key === lastBlocker.current) return;
+    lastBlocker.current = key;
+    if (purchaseBlocker)
+      captureGameplayEvent('game_action_blocker_viewed', 'tribes', {
+        action: 'purchase_land',
+        phase,
+        viewer_role: viewerRole,
+        reason: purchaseBlocker,
+        section: 'world',
+      });
+  }, [phase, plotId, purchaseBlocker, viewerRole]);
 
   return (
     <S.Grid $wide>
@@ -192,8 +223,13 @@ const World = ({act, busy, canPlay, go, state, tribe}: TribesPanelProps) => {
                   disabled={busy || !canPlay || !adjacent || (tribe?.treasury ?? 0) < plot.price}
                   onClick={() => act('purchase_land', {plot_id: plot.id})}
                 >
-                  {adjacent ? 'Purchase land' : 'Expand from adjacent land'}
+                  {adjacent ? 'Purchase land' : 'Buy connecting plots first'}
                 </S.Button>
+                {!adjacent && (
+                  <S.Hint style={{marginTop: 8}}>
+                    Your tribe must own a plot touching this one before you can buy it. Diagonal neighbors count.
+                  </S.Hint>
+                )}
                 {canPlay && adjacent && (tribe?.treasury ?? 0) < plot.price && (
                   <S.Hint style={{marginTop: 8}}>
                     The treasury holds {count(tribe?.treasury)} TNB. Deposit more in Inventory to afford this plot.
@@ -201,23 +237,13 @@ const World = ({act, busy, canPlay, go, state, tribe}: TribesPanelProps) => {
                 )}
               </>
             )}
-            {owner && owner.id === tribe?.id && canPlay && (
-              <S.Button $block $secondary onClick={() => go?.('production')} style={{marginTop: 14}}>
-                Put your worker here <ArrowRight size={15} />
-              </S.Button>
-            )}
-            {canPlay && ownUpgrade?.state === 'none' && (
-              <S.Button
-                $block
-                $secondary
-                onClick={() => {
-                  requestSite({plotId: plot.id});
-                  go?.('production');
-                }}
-                style={{marginTop: 8}}
-              >
-                Add {a(label(ownUpgrade.item).toLowerCase())} <ArrowRight size={15} />
-              </S.Button>
+            {ownUpgrade && (
+              <PlotUpgrade
+                {...props}
+                key={`${state.tournament.id}:${state.viewer?.id}:${tribe?.id}:${plot.id}`}
+                plot={plot}
+                upgrade={ownUpgrade}
+              />
             )}
           </S.Card>
         )}
