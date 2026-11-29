@@ -1,3 +1,4 @@
+import {Link as ULink} from 'react-router-dom';
 import styled from 'styled-components';
 
 import UAuthButtons from 'components/AuthButtons';
@@ -166,6 +167,39 @@ export const LogoStack = styled.div`
     transform: translate(32px, -32px);
     z-index: -1;
   }
+`;
+
+export const PlayLink = styled(ULink)`
+  align-items: center;
+  background: ${colors.accent};
+  border: 1px solid ${colors.accent};
+  border-radius: 8px;
+  color: ${colors.white};
+  display: inline-flex;
+  font-size: 14px;
+  font-weight: ${fonts.weight.bold};
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 20px;
+
+  &:hover {
+    background: ${colors.accentHover};
+    border-color: ${colors.accentHover};
+    color: ${colors.white};
+    text-decoration: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid ${colors.white};
+    outline-offset: 4px;
+  }
+`;
+
+export const PlayNote = styled.p`
+  color: #b8bac5;
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 8px 0 20px;
 `;
 
 export const Text = styled.p`

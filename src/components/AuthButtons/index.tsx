@@ -2,7 +2,7 @@ import {useLocation, useNavigate} from 'react-router-dom';
 
 import Button, {ButtonColor} from 'components/Button';
 import {PATH_AUTHENTICATION} from 'constants/paths';
-import {GenericVoidFunction, SFC} from 'types';
+import {SFC} from 'types';
 import {getAuthenticationPath, getLocationPath} from 'utils/authentication';
 import {captureGameSignupClick, GameAnalyticsSource} from 'utils/gameAnalytics';
 
@@ -10,7 +10,7 @@ import * as S from './Styles';
 
 export interface AuthButtonsProps {
   analyticsSource?: GameAnalyticsSource;
-  onNavigate?: GenericVoidFunction;
+  onNavigate?(authenticationPath: string): void;
 }
 
 /**
@@ -23,7 +23,7 @@ const AuthButtons: SFC<AuthButtonsProps> = ({analyticsSource, className, onNavig
 
   const handleClick = (authenticationPath: string) => {
     if (authenticationPath === PATH_AUTHENTICATION.CREATE_ACCOUNT) captureGameSignupClick(analyticsSource);
-    onNavigate?.();
+    onNavigate?.(authenticationPath);
     navigate(getAuthenticationPath(authenticationPath, getLocationPath(location)));
   };
 

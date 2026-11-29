@@ -41,7 +41,7 @@ export const authorizationProtocols = (accessToken: string): string[] => {
 
 /**
  * Builds the path of a sign in or create account page that returns the visitor to nextPath once they are
- * authenticated. The home page is left out, it is where a visitor ends up without being asked to.
+ * authenticated. The home page is left out so the authentication flow can choose its default destination.
  */
 export const getAuthenticationPath = (authenticationPath: string, nextPath: string | null): string => {
   if (!nextPath || nextPath === PATH_HOME) return authenticationPath;
