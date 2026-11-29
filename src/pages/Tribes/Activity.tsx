@@ -15,7 +15,8 @@ type Entry = TribesState['activity'][number];
 const USING: Record<string, string> = {personal: 'their pack and wallet', tribe: 'the warehouse and treasury'};
 
 // Entries recorded before the pack and warehouse had settled names carry the internal account codes ("personal",
-// "tribe"). They are reworded as they are shown, so the record reads the same from its first line to its last.
+// "tribe"), and the ones from when projects were still called work orders say so. They are reworded as they are
+// shown, so the record reads the same from its first line to its last.
 export const reword = (entry: Entry, state: TribesState) => {
   const {text} = entry;
   const transfer = text.match(/^Transferred (\d+) (\S+) to (.+) \((personal|tribe), player (\d+)\)\.$/);
@@ -48,7 +49,9 @@ export const reword = (entry: Entry, state: TribesState) => {
     .replace(
       /^(Order #\d+ filled by .+ TNB) \((personal|tribe)\)\.$/,
       (_, start, account) => `${start} (using ${account === 'tribe' ? USING.tribe : 'the owner’s pack and wallet'}).`,
-    );
+    )
+    .replace(/^Created a tribal work order\.$/, 'Started a project.')
+    .replace(/^Completed production work order: /, 'Completed a project: ');
 };
 
 const Activity = ({state}: Pick<TribesPanelProps, 'state'>) => {

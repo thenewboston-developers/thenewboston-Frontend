@@ -1,6 +1,6 @@
-import styled from 'styled-components';
+import styled, {css, keyframes} from 'styled-components';
 
-import {fonts, palette} from '../theme';
+import {easing, fadeUp, fonts, palette} from '../theme';
 
 export * from '../Styles';
 
@@ -85,7 +85,22 @@ export const CrestStats = styled.div`
   }
 `;
 
-export const Project = styled.div`
+// A project that has just been started lights up once, so it is easy to see where it landed
+const arrive = keyframes`
+  from {
+    background: ${palette.goldWash};
+    border-color: ${palette.gold};
+    box-shadow: 0 0 0 3px rgba(230, 170, 60, 0.3);
+  }
+
+  to {
+    background: #faf7ee;
+    border-color: ${palette.line};
+    box-shadow: 0 0 0 3px rgba(230, 170, 60, 0);
+  }
+`;
+
+export const Project = styled.div<{$closed?: boolean; $fresh?: boolean}>`
   background: #faf7ee;
   border: 1px solid ${palette.line};
   border-radius: 14px;
@@ -96,6 +111,56 @@ export const Project = styled.div`
     font-size: 15px;
     margin: 0;
     overflow-wrap: anywhere;
+  }
+
+  ${({$closed}) =>
+    $closed &&
+    css`
+      background: transparent;
+
+      h3 {
+        color: ${palette.muted};
+      }
+    `}
+
+  ${({$fresh}) =>
+    $fresh &&
+    css`
+      animation: ${arrive} 1.8s ${easing.out} both;
+
+      @media (prefers-reduced-motion: reduce) {
+        animation: none;
+      }
+    `}
+`;
+
+// The form for a new project opens inside the card, where the project itself will appear
+export const ProjectForm = styled.div`
+  animation: ${fadeUp} 0.3s ${easing.out} both;
+  background: ${palette.goldWash};
+  border: 1px solid #efdcae;
+  border-radius: 14px;
+  margin-top: 12px;
+  padding: 16px;
+  /* Clear of the pinned section navigation when the form is scrolled into view */
+  scroll-margin: 78px 0 16px;
+
+  h3 {
+    font-size: 15px;
+    margin: 0;
+  }
+
+  form {
+    margin-top: 4px;
+  }
+
+  /* The explanation under the goal is part of the decision, so it is as dark as body text on the tinted panel */
+  form p {
+    color: ${palette.muted};
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
   }
 `;
 
