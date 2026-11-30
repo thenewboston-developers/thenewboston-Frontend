@@ -5,10 +5,23 @@ import {TribesPanelProps} from 'types/tribes';
 import {captureGameplayEvent} from 'utils/gameplayAnalytics';
 
 import ItemIcon from '../art/ItemIcon';
-import {count, distance, isFacility, label, memberName, ownedPlots, plotName, plural, time, tribeName} from '../common';
+import {
+  count,
+  distance,
+  duration,
+  isFacility,
+  label,
+  memberName,
+  ownedPlots,
+  plotName,
+  plural,
+  time,
+  tribeName,
+} from '../common';
 import Emblem from '../components/Emblem';
 import EmptyState from '../components/EmptyState';
 import {clearRequestedPlot, requestedPlot, requestPlot} from '../plotRequest';
+import {queueTime} from '../Workers/Queue/Teammates';
 import {gatherRate, upgradeFor, upgradeStatus} from '../Workers/rules';
 import {a} from '../Workers/words';
 import WorldMap from '../WorldMap';
@@ -19,7 +32,7 @@ import * as S from './Styles';
 const World = (props: TribesPanelProps) => {
   // Production can send the player here to upgrade a plot: the map opens on it with the order ready
   const [selected, setSelected] = useState<number | null>(() => requestedPlot('upgrade'));
-  const {act, busy, canPlay, go, state, tribe} = props;
+  const {act, busy, canPlay, go, now, state, tribe} = props;
   const lastBlocker = useRef('');
   const upgrading = useRef(requestedPlot('upgrade'));
   const plot =
@@ -28,6 +41,19 @@ const World = (props: TribesPanelProps) => {
     state.plots.find((entry) => entry.tribe_id === tribe?.id) ??
     state.plots[0];
   const owner = state.tribes.find((entry) => entry.id === plot?.tribe_id);
+  const costs = plot?.claim_costs ?? {};
+  const materialsMissing = Object.entries(costs).some(([item, quantity]) => (tribe?.inventory?.[item] ?? 0) < quantity);
+  const pendingClaim = state.plots.find((entry) => entry.claim?.tribe_id === tribe?.id && entry.claim);
+  const settlementSeconds = plot?.settlement_seconds ?? state.catalog.balance?.settlement_seconds ?? 0;
+  const queueEnds = Math.max(
+    now,
+    ...state.jobs
+      .filter((job) => job.user_id === state.viewer?.id && ['working', 'queued'].includes(job.status))
+      .map((job) => Date.parse(job.end_at)),
+  );
+  const settlementEnds = queueEnds + settlementSeconds * 1000;
+  const queueFull =
+    settlementEnds > Math.min(now + state.catalog.queue_seconds * 1000, Date.parse(state.tournament.ends_at));
   const adjacent = !!plot && state.plots.some((entry) => entry.tribe_id === tribe?.id && distance(entry, plot) === 1);
   const units = state.units.filter((entry) => entry.tribe_id === owner?.id);
   const production = state.jobs.filter(
@@ -69,8 +95,12 @@ const World = (props: TribesPanelProps) => {
     else if (!state.viewer.is_participant) purchaseBlocker = 'spectator';
     else if (!tribe) purchaseBlocker = 'unassigned';
     else if (!canPlay) purchaseBlocker = phase;
+    else if (plot.claim) purchaseBlocker = 'land_reserved';
+    else if (pendingClaim) purchaseBlocker = 'settlement_in_progress';
     else if (!adjacent) purchaseBlocker = 'non_adjacent_land';
     else if ((tribe.treasury ?? 0) < plot.price) purchaseBlocker = 'treasury_balance';
+    else if (materialsMissing) purchaseBlocker = 'warehouse_balance';
+    else if (queueFull) purchaseBlocker = 'worker_queue_full';
   }
 
   useEffect(() => {
@@ -133,13 +163,14 @@ const World = (props: TribesPanelProps) => {
           </S.PanelTitle>
           <S.Muted $dark style={{margin: 0}}>
             Select a plot to inspect its resources, owner, and military. Expansion must touch your existing land,
-            including diagonals.
+            including diagonals. Reserved land becomes usable only when settlement finishes.
           </S.Muted>
         </S.MapHead>
         {!state.plots.length ? (
           <S.MapFrame style={{paddingBottom: 18}}>
             <EmptyState dark scene="map" title="No land to show yet">
-              The world is generated when the tournament starts. Every tribe starts with comparable surroundings.
+              The world is generated when the tournament starts. Every tribe receives comparable shared plots with
+              access to essential resources.
             </EmptyState>
           </S.MapFrame>
         ) : (
@@ -206,7 +237,7 @@ const World = (props: TribesPanelProps) => {
                   <span>
                     {label(terrain)}
                     <small>
-                      {label(entry.resource)} · {entry.price} TNB
+                      {label(entry.resource)} · {state.catalog.balance?.land_costs.tnb ?? entry.price} TNB + materials
                     </small>
                   </span>
                 </S.LegendItem>
@@ -242,7 +273,7 @@ const World = (props: TribesPanelProps) => {
                   <strong>{owner.name}</strong>
                 </S.RowMain>
               ) : (
-                <strong>Unclaimed</strong>
+                <strong>{plot.claim ? 'Settlement reserved' : 'Unclaimed'}</strong>
               )}
             </S.Row>
             <S.Row>
@@ -304,28 +335,92 @@ const World = (props: TribesPanelProps) => {
                 <strong>{plural(reach, 'plot')}</strong>
               </S.Row>
             )}
-            {!owner && (
+            {!owner && plot.claim && (
+              <S.Banner $tone="gold" style={{marginTop: 12}}>
+                <div>
+                  <strong>{tribeName(state, plot.claim.tribe_id)} is settling this plot.</strong>
+                  <p>
+                    Estimated finish {queueTime(plot.claim.end_at)}. This land cannot be used or extend territory until
+                    then.
+                  </p>
+                  {plot.claim.tribe_id === tribe?.id && (
+                    <S.Hint>
+                      {memberName(state, plot.claim.user_id)}’s worker is assigned. Cancellation returns the reserved
+                      TNB and materials and releases the plot.
+                    </S.Hint>
+                  )}
+                  {canPlay && plot.claim.user_id === state.viewer?.id && (
+                    <S.Button
+                      $size="small"
+                      $variant="danger"
+                      disabled={busy}
+                      onClick={() => act('cancel_job', {job_id: plot.claim!.job_id})}
+                      type="button"
+                    >
+                      Cancel settlement
+                    </S.Button>
+                  )}
+                </div>
+              </S.Banner>
+            )}
+            {!owner && !plot.claim && (
               <>
                 <S.Row>
-                  <span>Purchase price</span>
+                  <span>Settlement cost</span>
                   <S.RowMain style={{flex: 'none'}}>
                     <ItemIcon item="tnb" size={20} />
                     <strong>{count(plot.price)} TNB</strong>
                   </S.RowMain>
                 </S.Row>
+                {Object.entries(costs).map(([item, quantity]) => (
+                  <S.Row key={item}>
+                    <S.RowMain>
+                      <ItemIcon item={item} size={22} />
+                      <span>{label(item)}</span>
+                    </S.RowMain>
+                    <S.RowValue>
+                      <strong>{count(quantity)}</strong>
+                      <small>{count(tribe?.inventory?.[item])} in warehouse</small>
+                    </S.RowValue>
+                  </S.Row>
+                ))}
                 <S.Muted style={{marginTop: 12}}>
-                  Paid from your shared treasury. Land belongs to your tribe until the tournament ends.
+                  Reserve TNB from the treasury and materials from the warehouse. Settlement takes{' '}
+                  {duration(settlementSeconds)} in your worker queue. The whole tribe can use the plot once it finishes.
                 </S.Muted>
+                {canPlay && adjacent && !pendingClaim && (
+                  <S.Hint style={{marginBottom: 10}}>
+                    Estimated finish {queueTime(new Date(settlementEnds).toISOString())}
+                  </S.Hint>
+                )}
                 <S.Button
                   $block
-                  disabled={busy || !canPlay || !adjacent || (tribe?.treasury ?? 0) < plot.price}
+                  disabled={busy || !!purchaseBlocker}
                   onClick={() => act('purchase_land', {plot_id: plot.id})}
                 >
-                  {adjacent ? 'Purchase land' : 'Buy connecting plots first'}
+                  {adjacent ? 'Queue settlement' : 'Settle connecting plots first'}
                 </S.Button>
+                {pendingClaim && (
+                  <S.Hint style={{marginTop: 8}}>
+                    Your tribe already has a settlement underway. Finish or cancel it before claiming another plot.
+                  </S.Hint>
+                )}
                 {!adjacent && (
                   <S.Hint style={{marginTop: 8}}>
-                    Your tribe must own a plot touching this one before you can buy it. Diagonal neighbors count.
+                    Your tribe must own a plot touching this one before you can settle it. Diagonal neighbors count.
+                    Pending claims do not count as owned land.
+                  </S.Hint>
+                )}
+                {canPlay && materialsMissing && (
+                  <S.Hint style={{marginTop: 8}}>
+                    The warehouse needs more settlement materials. Gather, craft or deposit them before claiming this
+                    plot.
+                  </S.Hint>
+                )}
+                {canPlay && queueFull && (
+                  <S.Hint style={{marginTop: 8}}>
+                    Settlement must fit within your worker queue and finish before the tournament ends. Complete or
+                    cancel some work first.
                   </S.Hint>
                 )}
                 {canPlay && adjacent && (tribe?.treasury ?? 0) < plot.price && (

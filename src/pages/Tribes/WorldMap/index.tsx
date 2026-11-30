@@ -394,7 +394,7 @@ const WorldMap = ({canExpand, compact, onSelect, ranges, selectedId, state, trib
       found.defense += (state.catalog.defenses[unit.item] ?? 0) * unit.quantity;
     });
     state.jobs.forEach((job) => {
-      if (job.status !== 'working' || job.tribe_id !== tribe?.id || job.kind === 'build') return;
+      if (job.status !== 'working' || job.tribe_id !== tribe?.id || ['build', 'settle'].includes(job.kind)) return;
       let item = job.item === 'timber' ? 'axe' : 'pickaxe';
       if (job.kind !== 'gather') item = 'workshop';
       const found = entry(job.plot_id);
@@ -407,10 +407,11 @@ const WorldMap = ({canExpand, compact, onSelect, ranges, selectedId, state, trib
 
   const frontier = useMemo(
     () =>
-      canExpand && tribe
+      canExpand && tribe && !plots.some((plot) => plot.claim?.tribe_id === tribe.id)
         ? plots.filter(
             (plot) =>
               plot.tribe_id === null &&
+              !plot.claim &&
               plots.some((entry) => entry.tribe_id === tribe.id && distance(entry, plot) === 1),
           )
         : [],
@@ -769,6 +770,19 @@ const WorldMap = ({canExpand, compact, onSelect, ranges, selectedId, state, trib
               transform={`translate(${geometry.position(tip).join(' ')})`}
             />
           )}
+          {plots
+            .filter((plot) => plot.claim)
+            .map((plot) => (
+              <g
+                data-settlement={plot.id}
+                key={`settlement-${plot.id}`}
+                transform={`translate(${geometry.position(plot).join(' ')})`}
+              >
+                <path d={DIAMOND} fill="rgba(230, 170, 60, 0.12)" stroke={palette.goldBright} strokeDasharray="3 4" />
+                <circle cx="0" cy="0" fill={palette.goldBright} r="10" />
+                <path d="M0 -6V0L4 3" fill="none" stroke={palette.ink} strokeLinecap="round" strokeWidth="2" />
+              </g>
+            ))}
           {selected && (
             <g transform={`translate(${geometry.position(selected).join(' ')})`}>
               <path
@@ -879,7 +893,7 @@ const WorldMap = ({canExpand, compact, onSelect, ranges, selectedId, state, trib
             const owner = plot.tribe_id === null ? undefined : owners.get(plot.tribe_id);
             return (
               <S.Hit
-                aria-label={`${plotName(plot)} · ${owner?.name ?? 'Unowned'} · ${plot.price} TNB`}
+                aria-label={`${plotName(plot)} · ${owner?.name ?? (plot.claim ? 'Settlement reserved' : 'Unowned')} · ${plot.price} TNB`}
                 aria-pressed={plot.id === selected?.id}
                 data-plot={plot.id}
                 key={plot.id}
@@ -914,10 +928,14 @@ const WorldMap = ({canExpand, compact, onSelect, ranges, selectedId, state, trib
           </strong>
           <span>
             {tipOwner && tipOwner.id === tribe?.id && 'Your land · '}
-            {tipOwner ? tribeLabel(tipOwner) : 'Unclaimed land'}
+            {tipOwner && tribeLabel(tipOwner)}
+            {!tipOwner && tip.claim && `Settlement reserved by ${owners.get(tip.claim.tribe_id)?.name ?? 'a tribe'}`}
+            {!tipOwner && !tip.claim && 'Unclaimed land'}
             {tip.buildings.length ? ` · ${tip.buildings.map(label).join(', ')}` : ''}
           </span>
-          {!tipOwner && <em>{count(tip.price)} TNB</em>}
+          {!tipOwner && (
+            <em>{tip.claim ? 'Not usable until settlement finishes' : `${count(tip.price)} TNB + materials`}</em>
+          )}
         </S.Tooltip>
       )}
       {zoomable && (

@@ -176,9 +176,9 @@ test('signed-out visitors can independently expand all six rule panels even when
     ['The organizer enrolls players and assigns tribes', 'Every member has equal economic permissions'],
     ['queue up to 24 hours', 'Completed work is kept when you cancel a job'],
     [
-      'All prices use actual TNB',
+      'TNB is the app’s virtual play currency',
       'Every member can spend or withdraw',
-      'no starting coin grants, wallet resets, or guaranteed tournament payouts',
+      'Market purchases share one allowance per resource across your entire tribe',
       'Cancel an unfilled order to return its escrow',
     ],
     ['including diagonals', 'Weapons must be placed on owned land'],

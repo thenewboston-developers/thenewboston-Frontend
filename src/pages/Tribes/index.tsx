@@ -76,7 +76,7 @@ const CONFIRMATIONS: Record<string, string> = {
   deploy: 'Deployment saved.',
   fill_listing: 'Trade complete.',
   fill_listings: 'Trade complete.',
-  purchase_land: 'The land is yours.',
+  purchase_land: 'Settlement queued. The plot becomes usable when your worker finishes.',
   queue: 'Added to your queue.',
   transfer_items: 'Goods moved.',
   transfer_unit: 'Units handed over.',

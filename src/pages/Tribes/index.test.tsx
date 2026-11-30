@@ -384,6 +384,34 @@ it('buys everything typed into the list as one order with one account', async ()
   });
 });
 
+it('shares the resource allowance across listings and both payment accounts, then refills it', async () => {
+  state.market_allowances = {
+    timber: {available: 10, capacity: 100, full_at: '2026-11-26T13:30:00Z', refill_per_hour: 60},
+  };
+  state.listings.push({...state.listings[0], id: 41, price: 3});
+  await render('/tribes/tournaments/1/market');
+  expect(container.querySelector('[aria-label="Shared market purchase allowances"]')).toHaveTextContent('10 / 100');
+  await type(quantityOf('How many timber to buy at 2 TNB each'), '8');
+  await type(quantityOf('How many timber to buy at 3 TNB each'), '8');
+  expect(button('Buy')).toBeDisabled();
+  expect(order()).toHaveTextContent('Your tribe can buy 10 more timber now');
+  await submit('Buy');
+  expect(action).not.toHaveBeenCalled();
+  await act(async () => (sheet().querySelector('[name="order-account"][value="tribe"]') as HTMLInputElement).click());
+  expect(button('Buy')).toBeDisabled();
+  game.now = now + 6 * 60000;
+  await render();
+  expect(button('Buy')).toBeEnabled();
+  await submit('Buy');
+  expect(action).toHaveBeenCalledWith('fill_listings', {
+    account: 'tribe',
+    orders: [
+      {listing_id: 40, quantity: 8},
+      {listing_id: 41, quantity: 8},
+    ],
+  });
+});
+
 it('says when an order costs more than the chosen account holds and offers the other one', async () => {
   state.viewer!.wallet_balance = 30;
   state.tribes[0].treasury = 150;
@@ -1078,7 +1106,7 @@ it('marks the selected plot on the map and lets an adjacent unowned plot be purc
   const plot = container.querySelector('[data-plot="3"]') as HTMLButtonElement;
   await act(async () => plot.click());
   expect(plot).toHaveAttribute('aria-pressed', 'true');
-  await click('Purchase land');
+  await click('Queue settlement');
   expect(action).toHaveBeenCalledWith('purchase_land', {plot_id: 3});
 });
 
