@@ -32,7 +32,8 @@ export interface SendModalProps {
 
 const SendModal: SFC<SendModalProps> = ({className, close, onSuccess, recipient}) => {
   const [selectedRecipient, setSelectedRecipient] = useState<UserReadSerializer | null>(recipient || null);
-  const {addImages, images, removeImage, uploadImages, uploadProgress} = usePostImages();
+  const {addImages, failedImageKey, images, moveImage, removeImage, uploadedImageKeys, uploadImages, uploadProgress} =
+    usePostImages();
   const dispatch = useDispatch<AppDispatch>();
   const isLoading = useSelector(isLoadingWallets);
   const manager = useSelector(getManager);
@@ -234,9 +235,12 @@ const SendModal: SFC<SendModalProps> = ({className, close, onSuccess, recipient}
 
               <PostImagesInput
                 disabled={isSubmitting}
+                failedImageKey={failedImageKey}
                 images={images}
                 onAdd={addImages}
+                onMove={moveImage}
                 onRemove={removeImage}
+                uploadedImageKeys={uploadedImageKeys}
                 uploadProgress={uploadProgress}
               />
             </S.ModalBody>

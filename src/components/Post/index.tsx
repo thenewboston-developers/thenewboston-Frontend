@@ -14,6 +14,7 @@ import {AppDispatch, Post as TPost, SFC} from 'types';
 import {analyticsArea, analyticsTarget} from 'utils/analyticsAttributes';
 import {shortDate} from 'utils/dates';
 import {displayErrorToast, displayToast} from 'utils/toasts';
+import {extractYouTubeVideoId} from 'utils/youtube';
 
 import Comments from './Comments';
 import PostImages from './PostImages';
@@ -27,48 +28,6 @@ export interface PostProps {
 }
 
 const CONTENT_PREVIEW_LENGTH = 400;
-
-const extractYouTubeVideoId = (text: string): string | null => {
-  const urlPattern = /https?:\/\/(?:www\.)?(?:youtube\.com|youtu\.be)[^\s]+/gi;
-  const matches = text.match(urlPattern);
-
-  if (!matches) return null;
-
-  for (const match of matches) {
-    let url: URL | null = null;
-
-    try {
-      url = new URL(match);
-    } catch (error) {
-      url = null;
-    }
-
-    if (url) {
-      const host = url.host.replace(/^www\./, '');
-      const pathParts = url.pathname.split('/').filter(Boolean);
-
-      if (host === 'youtu.be' && pathParts[0]) {
-        return pathParts[0];
-      }
-
-      if (host === 'youtube.com' || host.endsWith('.youtube.com')) {
-        if (url.searchParams.get('v')) {
-          return url.searchParams.get('v');
-        }
-
-        if (pathParts[0] === 'embed' && pathParts[1]) {
-          return pathParts[1];
-        }
-
-        if (pathParts[0] === 'shorts' && pathParts[1]) {
-          return pathParts[1];
-        }
-      }
-    }
-  }
-
-  return null;
-};
 
 const Post: SFC<PostProps> = ({className, highlightedCommentId, post}) => {
   const [animateLike, setAnimateLike] = useState(false);
@@ -204,26 +163,29 @@ const Post: SFC<PostProps> = ({className, highlightedCommentId, post}) => {
             recipient={recipient!}
           />
         )}
-        <S.Content>
-          <S.TextContent>
-            <ContentWithMentions
-              content={
-                isLongContent && !showFullContent ? content.substring(0, CONTENT_PREVIEW_LENGTH) + '...' : content
-              }
-              mentionedUsers={mentioned_users || []}
-            />
-            {isLongContent && (
-              <S.TextLink
-                {...analyticsTarget('see_more')}
-                aria-expanded={showFullContent}
-                onClick={toggleShowFullContent}
-                type="button"
-              >
-                {showFullContent ? 'See less' : 'See more'}
-              </S.TextLink>
-            )}
-          </S.TextContent>
-        </S.Content>
+        {/* A post can be only images */}
+        {content ? (
+          <S.Content>
+            <S.TextContent>
+              <ContentWithMentions
+                content={
+                  isLongContent && !showFullContent ? content.substring(0, CONTENT_PREVIEW_LENGTH) + '...' : content
+                }
+                mentionedUsers={mentioned_users || []}
+              />
+              {isLongContent && (
+                <S.TextLink
+                  {...analyticsTarget('see_more')}
+                  aria-expanded={showFullContent}
+                  onClick={toggleShowFullContent}
+                  type="button"
+                >
+                  {showFullContent ? 'See less' : 'See more'}
+                </S.TextLink>
+              )}
+            </S.TextContent>
+          </S.Content>
+        ) : null}
         {youtubeVideoId ? (
           <S.VideoWrapper>
             <S.VideoPlayer
@@ -274,7 +236,14 @@ const Post: SFC<PostProps> = ({className, highlightedCommentId, post}) => {
         </S.ActionsContainer>
         {isOpenCommentBox && <Comments highlightedCommentId={highlightedCommentId} postId={post.id} />}
       </S.Container>
-      {likesModalIsOpen ? <PostLikesModal close={toggleLikesModal} postId={post.id} /> : null}
+      {likesModalIsOpen ? (
+        <PostLikesModal
+          close={toggleLikesModal}
+          likeCount={like_count}
+          onLike={is_liked ? undefined : handleLikeClick}
+          postId={post.id}
+        />
+      ) : null}
       {postModalIsOpen ? <PostModal close={togglePostModal} post={post} /> : null}
     </>
   );

@@ -1,23 +1,30 @@
 import styled, {css} from 'styled-components';
 
-import {breakpoints, colors, fonts, inputStyle} from 'styles';
+import {breakpoints, colors, fonts, inputStyle, shadows} from 'styles';
 
-export const Container = styled.div<{$displayMode: 'textarea' | 'inline'}>`
-  ${({$displayMode}) =>
-    $displayMode === 'textarea'
-      ? css`
-          margin-top: 6px;
-        `
-      : css`
-          position: relative;
-        `}
+type DisplayMode = 'inline' | 'textarea' | 'toolbar';
+
+export const Container = styled.div<{$displayMode: DisplayMode}>`
+  ${({$displayMode}) => {
+    if ($displayMode === 'textarea') {
+      return css`
+        margin-top: 6px;
+      `;
+    }
+
+    if ($displayMode === 'toolbar') return '';
+
+    return css`
+      position: relative;
+    `;
+  }}
 
   @media (max-width: ${breakpoints.mini}) {
     display: none;
   }
 `;
 
-export const EmojiPicker = styled.div<{$displayMode: 'textarea' | 'inline'}>`
+export const EmojiPicker = styled.div<{$displayMode: DisplayMode}>`
   background: ${colors.white};
   border: 1px solid ${colors.border};
   border-radius: 8px;
@@ -30,20 +37,20 @@ export const EmojiPicker = styled.div<{$displayMode: 'textarea' | 'inline'}>`
   z-index: 1000;
 
   ${({$displayMode}) =>
-    $displayMode === 'textarea'
+    $displayMode === 'inline'
       ? css`
+          right: -50px;
+          top: 40px;
+        `
+      : css`
           left: 0;
           top: 100%;
           margin-top: 8px;
-        `
-      : css`
-          right: -50px;
-          top: 40px;
         `}
 `;
 
 export const EmojiButton = styled.button<{
-  $displayMode: 'textarea' | 'inline';
+  $displayMode: DisplayMode;
   $isOpenEmojiPicker?: boolean | false;
 }>`
   align-items: center;
@@ -57,25 +64,56 @@ export const EmojiButton = styled.button<{
   outline: none;
   transition: color 0.2s;
 
-  ${({$displayMode}) =>
-    $displayMode === 'textarea'
-      ? css`
-          height: 32px;
-          width: 32px;
+  &:disabled {
+    cursor: default;
+    opacity: 0.4;
+  }
 
-          &:hover {
+  ${({$displayMode}) => {
+    if ($displayMode === 'textarea') {
+      return css`
+        height: 32px;
+        width: 32px;
+
+        &:hover {
+          color: ${colors.palette.blue[500]};
+        }
+      `;
+    }
+
+    // One of a row of round tool buttons
+    if ($displayMode === 'toolbar') {
+      return css`
+        border-radius: 50%;
+        height: 36px;
+        transition:
+          background 0.15s ease,
+          color 0.2s;
+        width: 36px;
+
+        &:focus-visible {
+          box-shadow: ${shadows.focusRing};
+        }
+
+        @media (hover: hover) {
+          &:hover:not(:disabled) {
+            background: ${colors.palette.blue[50]};
             color: ${colors.palette.blue[500]};
           }
-        `
-      : css`
-          height: 40px;
-          position: relative;
-          width: 40px;
+        }
+      `;
+    }
 
-          &:hover {
-            color: ${colors.palette.blue[500]};
-          }
-        `}
+    return css`
+      height: 40px;
+      position: relative;
+      width: 40px;
+
+      &:hover {
+        color: ${colors.palette.blue[500]};
+      }
+    `;
+  }}
 `;
 
 export const EmojiGrid = styled.div`

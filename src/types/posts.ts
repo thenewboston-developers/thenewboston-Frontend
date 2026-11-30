@@ -24,6 +24,8 @@ export interface PostImageDraft {
 
 export interface PostImageUploadProgress {
   current: number;
+  // The image that is being uploaded
+  key: string;
   total: number;
 }
 
@@ -48,5 +50,7 @@ export interface Posts extends Pagination {
 
 export interface PostLike extends CreatedModified {
   id: number;
+  // Whether the viewer follows the user who liked the post
+  self_following?: boolean;
   user: UserReadSerializer;
 }

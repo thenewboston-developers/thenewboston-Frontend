@@ -113,6 +113,61 @@ describe('usePostImages', () => {
     expect(displayErrorToast).toHaveBeenCalledWith('Error uploading image 1');
   });
 
+  it('moves an image to the place of another one', () => {
+    renderForm(existingImages);
+    act(() => hook.addImages([makeFile('new.png')]));
+    const [first, second, third] = hook.images.map(({key}) => key);
+
+    act(() => hook.moveImage(third, 0));
+    expect(hook.images.map(({key}) => key)).toEqual([third, first, second]);
+    expect(hook.hasImageChanges).toBe(true);
+
+    // Past the ends is the end, and an image that is not there moves nothing
+    act(() => hook.moveImage(third, 99));
+    act(() => hook.moveImage('missing', 0));
+    act(() => hook.moveImage(first, -5));
+    expect(hook.images.map(({key}) => key)).toEqual([first, second, third]);
+  });
+
+  it('remembers which images are uploaded and which one failed', async () => {
+    upload.mockResolvedValueOnce({id: 7, image: 'https://example.test/media/images/7.png'});
+    upload.mockRejectedValueOnce(new Error('Network Error'));
+    renderForm();
+    act(() => hook.addImages([makeFile('first.png'), makeFile('second.png')]));
+    const [first, second] = hook.images.map(({key}) => key);
+
+    await act(async () => {
+      await hook.uploadImages();
+    });
+
+    expect(hook.uploadedImageKeys).toEqual([first]);
+    expect(hook.failedImageKey).toBe(second);
+
+    // Removing the image that failed leaves nothing to point at
+    act(() => hook.removeImage(second));
+    expect(hook.failedImageKey).toBeNull();
+  });
+
+  it('forgets the failed image when the form is submitted again', async () => {
+    upload.mockRejectedValueOnce(new Error('Network Error'));
+    upload.mockResolvedValueOnce({id: 7, image: 'https://example.test/media/images/7.png'});
+    renderForm();
+    act(() => hook.addImages([makeFile('only.png')]));
+
+    await act(async () => {
+      await hook.uploadImages();
+    });
+    expect(hook.failedImageKey).toBe(hook.images[0].key);
+
+    let imageIds: number[] | null = null;
+    await act(async () => {
+      imageIds = await hook.uploadImages();
+    });
+
+    expect(imageIds).toEqual([7]);
+    expect(hook.failedImageKey).toBeNull();
+  });
+
   it('cancels the upload and the submission when the form is closed meanwhile', async () => {
     upload.mockImplementation(
       (_file, signal) =>
