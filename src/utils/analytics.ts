@@ -199,18 +199,15 @@ export const analyticsConfig: Partial<PostHogConfig> = {
   // The window never scrolls. A page scrolls in its own marked container, or else in the main area.
   scroll_root_selector: [ANALYTICS_SCROLL_ROOT_SELECTOR, '#main-scrollable-area', 'html'],
   session_recording: {
-    blockSelector:
-      'img, svg image, canvas, video, audio, iframe, object, embed, input[type="file"], [data-private], .ph-no-capture',
+    // Explicit values override older project-wide masking settings as well as SDK defaults.
+    blockSelector: '[data-private], .ph-no-capture',
+    captureCanvas: {recordCanvas: true},
     captureJsonLd: false,
-    maskAllInputs: true,
-    maskAttributeFn: (name, value) => {
-      if (name === 'class' || name === 'type' || name === 'role') return value;
-      if (name === 'style') return value.replace(/url\([^)]*\)/gi, 'none');
-      if (name === 'href' || name === 'src') return sanitizeAnalyticsUrl(value);
-      return '';
-    },
+    maskAllElementAttributes: false,
+    maskAllInputs: false,
     maskCapturedNetworkRequestFn: () => null,
-    maskTextSelector: '*',
+    maskInputOptions: {password: true},
+    maskTextSelector: '.ph-mask',
     recordBody: false,
     recordCrossOriginIframes: false,
     recordHeaders: false,

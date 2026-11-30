@@ -416,25 +416,37 @@ describe('analytics data sanitization', () => {
     expect(sanitized?.properties.$current_url).toBe(`${window.location.origin}/posts/:id`);
   });
 
-  it('masks replay inputs, text, sensitive media, and arbitrary attribute values', () => {
+  it('records page text, ordinary inputs, media, and rendering attributes', () => {
     const config = analytics.analyticsConfig;
     const replay = config.session_recording!;
-    expect(replay.maskAllInputs).toBe(true);
-    expect(replay.maskTextSelector).toBe('*');
+    expect(replay.maskAllInputs).toBe(false);
+    expect(replay.maskAllElementAttributes).toBe(false);
+    expect(replay.maskAttributeFn).toBeUndefined();
+    expect(replay.captureCanvas?.recordCanvas).toBe(true);
+    const heading = document.createElement('h1');
+    heading.textContent = 'Your game is ready';
+    expect(heading.matches(replay.maskTextSelector!)).toBe(false);
+    for (const tagName of ['img', 'canvas', 'video', 'audio', 'iframe', 'object', 'embed', 'input', 'textarea']) {
+      expect(document.createElement(tagName).matches(replay.blockSelector!)).toBe(false);
+    }
+  });
+
+  it('still protects passwords and explicitly private elements and excludes network payloads', () => {
+    const config = analytics.analyticsConfig;
+    const replay = config.session_recording!;
+    expect(replay.maskInputOptions).toEqual({password: true});
     expect(replay.recordBody).toBe(false);
     expect(replay.recordHeaders).toBe(false);
     expect(config.enable_recording_console_log).toBe(false);
     expect(config.capture_exceptions).toBe(false);
-    expect(replay.maskAttributeFn?.('data-private', 'private-value')).toBe('');
-    expect(
-      replay.maskAttributeFn?.('style', 'background-image: url(https://example.test/private); color: red;'),
-    ).not.toContain('private');
-    for (const tagName of ['img', 'canvas', 'video', 'audio', 'iframe']) {
-      expect(document.createElement(tagName).matches(replay.blockSelector!)).toBe(true);
+    for (const attribute of ['data-private', 'class']) {
+      const element = document.createElement('div');
+      element.setAttribute(attribute, 'ph-no-capture');
+      expect(element.matches(replay.blockSelector!)).toBe(true);
     }
-    const fileInput = document.createElement('input');
-    fileInput.type = 'file';
-    expect(fileInput.matches(replay.blockSelector!)).toBe(true);
+    const maskedText = document.createElement('span');
+    maskedText.className = 'ph-mask';
+    expect(maskedText.matches(replay.maskTextSelector!)).toBe(true);
   });
 });
 

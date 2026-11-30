@@ -73,13 +73,14 @@ const PrivacyPolicyModal: SFC<PrivacyPolicyModalProps> = ({className, close}) =>
             parties. However, we reserve the right to disclose information if required by law.
           </S.Paragraph>
           <S.Paragraph>
-            <S.Bold>Analytics Providers:</S.Bold> We use PostHog to process product analytics and masked session replays
-            on our behalf. Replays help us understand navigation and interaction problems. Our PostHog integration masks
-            input values and page text and blocks images and other media. It does not intentionally send passwords,
-            authentication tokens, wallet signing keys, account numbers, balances, message contents, or request and
-            response bodies to PostHog. Game analytics includes game activity, signup attribution, public account
-            identifiers, and game reward and community fund contribution amounts to understand participation and whether
-            rewards encourage users to join.
+            <S.Bold>Analytics Providers:</S.Bold> We use PostHog to process product analytics and session replays on our
+            behalf. Replays help us understand navigation and interaction problems by recording visible page content,
+            images, game animations, and non-password form inputs. This can include usernames, account numbers,
+            balances, posts, and messages displayed or entered on the page. Password fields remain masked, and elements
+            explicitly marked private are excluded. We do not capture console logs or network request and response
+            headers or bodies in replays. Browser Do Not Track and analytics opt-out are respected. Game analytics
+            includes game activity, signup attribution, public account identifiers, and game reward and community fund
+            contribution amounts to understand participation and whether rewards encourage users to join.
           </S.Paragraph>
         </S.Section>
 
