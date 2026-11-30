@@ -15,6 +15,8 @@ import MentionField, {Taggable} from './MentionField';
 import Message, {MessageMenu} from './Message';
 import * as S from './Styles';
 
+// How long the message a notification led to stays marked
+const HIGHLIGHT_TIME = 3000;
 // A message that is not being reworded has nobody to offer for tagging
 const NO_PEOPLE: Taggable[] = [];
 // No emoji to offer until the server names them
@@ -147,14 +149,18 @@ const Messages = ({act, busy, now, state, tribe}: TribesPanelProps) => {
 
   // Once that conversation is drawn, the page is brought to the messages and the conversation to the message
   useEffect(() => {
-    if (highlight === null) return;
+    if (highlight === null) return undefined;
     const pane = thread.current;
     const element = pane?.querySelector<HTMLElement>(`[data-message="${highlight}"]`);
-    if (!pane || !element) return;
+    if (!pane || !element) return undefined;
     pane.closest('#messages')?.scrollIntoView?.({block: 'start'});
     const offset = element.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop;
     pane.scrollTop = offset - (pane.clientHeight - element.offsetHeight) / 2;
     following.current = pane.scrollHeight - pane.scrollTop - pane.clientHeight < 24;
+    // The mark is for finding the message once. It is taken off so it does not flash again when the conversation
+    // is opened another time.
+    const timer = window.setTimeout(() => setHighlight(null), HIGHLIGHT_TIME);
+    return () => window.clearTimeout(timer);
   }, [highlight, recipient]);
 
   // A reaction or an edit can make the last messages taller. A reader at the latest line stays there.

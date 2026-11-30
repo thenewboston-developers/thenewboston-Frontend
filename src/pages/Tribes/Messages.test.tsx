@@ -484,3 +484,19 @@ it('opens the conversation of the message a notification names and marks that me
   expect(container.querySelector('[aria-pressed="true"]')).toHaveTextContent('Around the campfire');
   expect(marked()).toEqual([]);
 });
+
+it('takes the mark off the message again, so it does not flash each time the conversation is opened', async () => {
+  jest.useFakeTimers();
+  try {
+    await render(team(), jest.fn(), '/?message=302');
+    expect(container.querySelectorAll('article[data-highlighted]')).toHaveLength(1);
+    await act(async () => {
+      jest.advanceTimersByTime(3000);
+    });
+    expect(container.querySelectorAll('article[data-highlighted]')).toHaveLength(0);
+    // The conversation stays open on the letter
+    expect(container.querySelector('[aria-pressed="true"]')).toHaveTextContent('Golden Owls');
+  } finally {
+    jest.useRealTimers();
+  }
+});

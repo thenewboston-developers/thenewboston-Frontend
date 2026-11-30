@@ -146,9 +146,10 @@ const Facilities = ({
           const made = facilityGoods(catalog, item).map(lower);
           const gains = facilityGains(catalog, item);
           const opened = open === item && buildable(facility);
-          // A facility whose recipes are made of another facility's goods is of little use before that one stands
+          // A facility whose recipes are made of another facility's goods is of little use before that one stands.
+          // One that is already on its way needs no reminder.
           const waits = facilityNeeds(catalog, item).filter(
-            (other) => facilities.find((entry) => entry.item === other)?.state !== 'built',
+            (other) => facilities.find((entry) => entry.item === other)?.state === 'none',
           );
           const first = stage === 'none' && next === item;
           return (

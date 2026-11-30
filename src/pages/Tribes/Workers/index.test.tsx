@@ -634,6 +634,39 @@ it('says what to build first, marks how far the tribe has come and opens the ste
   expect(go).toHaveBeenLastCalledWith('world');
 });
 
+it('reminds a tribe to build the furnace before the workshop only while the furnace is not on its way', async () => {
+  // The rules of the real game: the workshop's goods are made of the furnace's ingots
+  state.catalog.recipes.iron_ingot = {facility: 'furnace', inputs: {stone: 1}, seconds: 180};
+  state.catalog.recipes.pickaxe = {facility: 'workshop', inputs: {iron_ingot: 3}, seconds: 1800};
+  state.plots[1].buildings = [];
+  await render();
+  expect(facility('furnace')).toHaveTextContent('Build this first');
+  expect(facility('workshop')).toHaveTextContent(
+    'What is made here is made of iron ingots from a furnace, so build the furnace first.',
+  );
+  expect(facility('workshop')).not.toHaveTextContent('Build this');
+  state.jobs = [
+    {
+      completed: 0,
+      destination: null,
+      end_at: '2026-11-26T13:00:00Z',
+      id: 40,
+      item: 'furnace',
+      kind: 'build',
+      plot_id: 1,
+      quantity: 1,
+      source: 'tribe',
+      start_at: '2026-11-26T12:00:00Z',
+      status: 'working',
+      tribe_id: 1,
+      user_id: 8,
+    },
+  ];
+  await render();
+  expect(facility('workshop')).toHaveTextContent('Build this next');
+  expect(facility('workshop')).not.toHaveTextContent('build the furnace first');
+});
+
 it('steps aside once the tribe has been through its opening', async () => {
   state.plots[0].buildings = ['furnace', 'farm'];
   state.tribes[0].inventory = {axe: 1, pickaxe: 1};
