@@ -197,3 +197,41 @@ it('gives a plot one label: its armies on one plate and one marker for each sort
     'workshop',
   ]);
 });
+
+it('lights the viewer’s own land and draws its border apart from every other tribe’s', async () => {
+  const rival = {...tribe, color: '#b65b45', id: 2, name: 'Frost Foxes'};
+  const world = {
+    ...state,
+    plots: [
+      ...state.plots.slice(0, 2).map((entry) => ({...entry, tribe_id: 1})),
+      ...state.plots.slice(2).map((entry) => ({...entry, tribe_id: 2})),
+    ],
+    tribes: [tribe, rival],
+  } as unknown as TribesState;
+  await act(async () => root.render(<WorldMap state={world} tribe={tribe} />));
+  const lit = () =>
+    Array.from(container.querySelectorAll('[data-own-land]')).map((entry) => entry.getAttribute('data-own-land'));
+  const border = () => container.querySelectorAll('[data-own-border] .border-own-line');
+  // Plots 1 and 2 are side by side: the edge between them is not a border, the six around them are
+  expect(lit()).toEqual(['1', '2']);
+  expect(border()).toHaveLength(6);
+  expect(container.querySelectorAll('[data-own-border] .border-own-edge')).toHaveLength(6);
+  // The rival's two plots do not touch each other, so each is outlined whole in the tribe's color
+  expect(container.querySelectorAll('.border-line')).toHaveLength(8);
+  expect(container.querySelector('.border-line')).toHaveAttribute('stroke', '#b65b45');
+  // Hovering says whose land it is
+  await act(async () => plot(1).focus());
+  expect(container).toHaveTextContent('Your land · 🐺 Iron Wolves');
+  await act(async () => plot(4).focus());
+  expect(container).toHaveTextContent('🐺 Frost Foxes');
+  expect(container).not.toHaveTextContent('Your land');
+
+  // The same world seen by the rival: their land is the one lit, and a spectator has none
+  await act(async () => root.render(<WorldMap state={world} tribe={rival} />));
+  expect(lit()).toEqual(['3', '4']);
+  expect(border()).toHaveLength(8);
+  await act(async () => root.render(<WorldMap state={world} />));
+  expect(lit()).toEqual([]);
+  expect(border()).toHaveLength(0);
+  expect(container.querySelectorAll('.border-line')).toHaveLength(14);
+});

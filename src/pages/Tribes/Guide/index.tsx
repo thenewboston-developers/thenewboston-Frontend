@@ -1,4 +1,4 @@
-import {ArrowRight, BookOpen, ChevronDown, Clock} from 'lucide-react';
+import {ArrowRight, BookOpen, ChevronDown, Clock, ListOrdered} from 'lucide-react';
 
 import battleArt from 'assets/tribes-guide/battle.webp';
 import cooperationArt from 'assets/tribes-guide/cooperation.webp';
@@ -31,6 +31,7 @@ const CHAPTERS: {art: string; category: string; summary: string; text: string[];
       'Queue up to 24 hours of work. Turn raw resources into the tools, buildings, and supplies your tribe needs.',
     text: [
       'You do one thing at a time and can queue up to 24 hours of gathering, crafting, or construction, which carries on while you are away. Gather from owned land, refine materials, and make tools to gather faster. A tribe has two facilities, a furnace and a workshop: one of each serves every member wherever it stands, so a tribe builds each only once. A tool in the warehouse works for every member too. Completed work is kept when you cancel a job.',
+      'Build the furnace first, then the workshop. The furnace smelts iron ore and coal into iron ingots, and everything the workshop makes (the axe and pickaxe, soldiers and siege weapons) is made of ingots. Both are built from timber and stone: gather them on a forest and a quarry, or buy them on the marketplace. Production shows what each costs and what your tribe still lacks.',
     ],
     title: 'Your work carries on.',
   },
@@ -59,7 +60,7 @@ const CHAPTERS: {art: string; category: string; summary: string; text: string[];
     summary: 'Share supplies, organize work, and plan in private. A coordinated tribe can make every resource count.',
     text: [
       'Goods you gather and craft go into your pack, which only you can use, or into the warehouse, which every member can use. Move them between the two in Inventory, hand them to a teammate, or send them to another tribe.',
-      'Say what the tribe needs and agree on who does what in the private tribe chat on the Overview. The activity record, also on the Overview, shows every move a member makes. Other tribes can exchange letters with your whole team. Anyone in a conversation can react to a message, and its author can edit or delete it until the tournament ends: an edit is marked, and a deleted message leaves an empty entry behind. Alliances and promises are informal. Military production and placement are public; attack targets remain secret to your tribe.',
+      'Say what the tribe needs and agree on who does what in the private tribe chat on the Overview. The activity record, also on the Overview, shows every move a member makes. Other tribes can exchange letters with your whole team. Type @ and a name to tag a teammate, or in a letter a member of either tribe: they get a notification that opens the message. Anyone in a conversation can react to a message, and its author can edit or delete it until the tournament ends: an edit is marked, and a deleted message leaves an empty entry behind. Alliances and promises are informal. Military production and placement are public; attack targets remain secret to your tribe.',
     ],
     title: 'Cooperation is your advantage.',
   },
@@ -75,6 +76,35 @@ const CHAPTERS: {art: string; category: string; summary: string; text: string[];
   },
 ];
 
+// The order worth building in, for a player who has not seen a tournament yet
+const OPENING: [string, string, string][] = [
+  [
+    'furnace',
+    'The furnace',
+    'It smelts iron ore and coal into iron ingots. Every tool, soldier and siege weapon is made of ingots. It costs stone and timber.',
+  ],
+  [
+    'workshop',
+    'The workshop',
+    'It turns ingots into tools, soldiers and siege weapons. Until a furnace stands it has nothing to work with.',
+  ],
+  [
+    'pickaxe',
+    'An axe and a pickaxe',
+    'One of each in the warehouse adds +5 an hour for every member who gathers with it.',
+  ],
+  [
+    'lumber_camp',
+    'Land upgrades',
+    'A lumber camp, mine, farm or quarry adds +10 an hour on its plot. Start with the plots you gather on most.',
+  ],
+  [
+    'infantry',
+    'An army and defenses',
+    'Only what stands at the cutoff counts in the final battle. Everything before this is how a tribe gets it faster.',
+  ],
+];
+
 const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => (
   <S.Stack>
     <S.Card $dark>
@@ -88,6 +118,28 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => (
           when the tournament ends.
         </S.Muted>
       </S.Intro>
+    </S.Card>
+    <S.Card>
+      <S.Eyebrow>
+        <ListOrdered size={14} /> Where to start
+      </S.Eyebrow>
+      <h2>What to build first</h2>
+      <S.Muted>
+        A new tribe has land, hands and nothing else. This order gets it to an army fastest, and Production marks how
+        far your own tribe has come.
+      </S.Muted>
+      <S.Opening>
+        {OPENING.map(([icon, title, text], index) => (
+          <li key={title}>
+            <span>{index + 1}</span>
+            <ItemIcon item={icon} size={34} />
+            <div>
+              <strong>{title}</strong>
+              {text}
+            </div>
+          </li>
+        ))}
+      </S.Opening>
     </S.Card>
     <S.ChapterGrid aria-label="The six foundations of Tribes">
       {CHAPTERS.map((chapter, index) => (

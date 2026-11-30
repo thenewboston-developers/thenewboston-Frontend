@@ -158,11 +158,10 @@ const World = (props: TribesPanelProps) => {
               <S.Land>
                 <S.LandHead>
                   <span id="world-land">Your tribe’s land</span>
-                  {!!upgradable && (
-                    <small>
-                      {upgraded} of {upgradable} upgraded
-                    </small>
-                  )}
+                  <small>
+                    Outlined in gold on the map
+                    {!!upgradable && ` · ${upgraded} of ${upgradable} upgraded`}
+                  </small>
                 </S.LandHead>
                 <S.LandPlots aria-labelledby="world-land" role="group">
                   {land.map(({plot: entry, upgrade: status}) => (

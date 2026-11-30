@@ -213,7 +213,7 @@ it('lists the tribe’s own land under the map and says what each plot yields, h
     },
   ];
   await render();
-  expect(container).toHaveTextContent('Your tribe’s land1 of 3 upgraded');
+  expect(container).toHaveTextContent('Your tribe’s landOutlined in gold on the map · 1 of 3 upgraded');
   expect(land().map((entry) => entry.textContent)).toEqual([
     'Plains (1, 1) Can take a farm',
     'Forest (2, 1) Lumber camp',

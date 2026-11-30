@@ -6,10 +6,13 @@ import {TribesPanelProps} from 'types/tribes';
 import ItemIcon from '../art/ItemIcon';
 import {AccountField, ActionForm, count, itemKind, label, ownedPlots} from '../common';
 import EmptyState from '../components/EmptyState';
+import {clearRequestedItem, requestedItem} from '../itemRequest';
 import {clearRequestedPlot, requestedPlot, requestPlot} from '../plotRequest';
 
 import {useBook} from './book';
+import BuildOrder from './BuildOrder';
 import Facilities from './Facilities';
+import {Step} from './opening';
 import {WorkerQueue} from './Queue';
 import {gatherRate, hasTool, TOOL_GOODS, toolFor, upgradeStatus} from './rules';
 import * as S from './Styles';
@@ -158,6 +161,8 @@ const Workers = (props: TribesPanelProps) => {
   const [book, setBook] = useBook(state.viewer?.id, state.tournament.id);
   // The facility whose building form is open, if any
   const [facility, setFacility] = useState<string | null>(null);
+  // The overview can send the player here to build or make one thing
+  const [wanted] = useState(requestedItem);
   const aside = useRef<HTMLDivElement>(null);
 
   // The player's own work stays in view beside the long recipe book. A queue taller than the window is pinned by
@@ -207,14 +212,34 @@ const Workers = (props: TribesPanelProps) => {
     if (!state.catalog.buildings[item]) reveal('recipes');
   };
 
+  // A step of the build order opens what it is about: a facility's form, a recipe, or another section
+  const handleStep = (step: Step) => {
+    if (step.action.item) handleReveal(step.action.item);
+    else if (step.action.section) go?.(step.action.section);
+  };
+
   // A plot is upgraded where the land is: the world map opens on the plot with the upgrade ready to order
   const handleUpgrade = (plotId: number) => {
     requestPlot(plotId, 'upgrade');
     go?.('world');
   };
 
+  const latestReveal = useRef(handleReveal);
+  latestReveal.current = handleReveal;
+
+  useEffect(() => {
+    if (!wanted) return undefined;
+    // The section first settles at its own top; what was asked for is opened and brought into view after that
+    const timer = window.setTimeout(() => {
+      clearRequestedItem();
+      latestReveal.current(wanted);
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [wanted]);
+
   return (
     <S.Stack>
+      <BuildOrder {...props} onStep={handleStep} />
       <Facilities {...props} onOpen={setFacility} open={facility} />
       <S.Grid>
         <S.Stack>

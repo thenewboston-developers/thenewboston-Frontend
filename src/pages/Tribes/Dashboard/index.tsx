@@ -5,18 +5,25 @@ import {TribesPanelProps} from 'types/tribes';
 
 import Activity from '../Activity';
 import ItemIcon from '../art/ItemIcon';
-import {count, distance, label, plural, sum, tribeName} from '../common';
+import {count, distance, label, plural, tribeName} from '../common';
 import Emblem from '../components/Emblem';
 import EmptyState from '../components/EmptyState';
 import PlayerAvatar from '../components/PlayerAvatar';
+import {requestItem} from '../itemRequest';
 import Messages from '../Messages';
 import {WorkerQueue} from '../Workers';
+import {buildOrder} from '../Workers/opening';
 import WorldMap from '../WorldMap';
 
 import * as S from './Styles';
 
 const Dashboard = (props: TribesPanelProps) => {
   const {canPlay, go, now, state, tribe} = props;
+  // A move about one thing to build or make opens Production on that thing
+  const handleMove = (section: string, item?: string) => {
+    if (item) requestItem(item);
+    go?.(section);
+  };
   const handleOpenWorld = useCallback(() => go?.('world'), [go]);
   const damage = (item: string) => state.catalog.units[item]?.damage ?? 0;
   const threats = state.tribes
@@ -53,7 +60,18 @@ const Dashboard = (props: TribesPanelProps) => {
   );
   const cheapest = Math.min(...frontier.map((plot) => plot.price));
   const incoming = threats.reduce((total, entry) => total + entry.damage, 0);
-  const moves: {action: string; detail: string; icon: string; section: string; text: string}[] = [];
+  const moves: {action: string; detail: string; icon: string; item?: string; section: string; text: string}[] = [];
+  // What to build comes before everything else until the tribe has been through its opening
+  const step = buildOrder(state, tribe).find((entry) => entry.stage === 'now');
+  if (step)
+    moves.push({
+      action: step.action.text,
+      detail: step.why,
+      icon: step.icon,
+      item: step.action.item,
+      section: step.action.section ?? 'production',
+      text: step.headline,
+    });
   if (!working)
     moves.push({
       action: 'Queue work',
@@ -123,7 +141,7 @@ const Dashboard = (props: TribesPanelProps) => {
                   <small>{move.detail}</small>
                 </div>
                 {canPlay && (
-                  <S.Button $size="small" $variant="accent" onClick={() => go?.(move.section)}>
+                  <S.Button $size="small" $variant="accent" onClick={() => handleMove(move.section, move.item)}>
                     {move.action} <ArrowRight size={14} />
                   </S.Button>
                 )}
@@ -159,42 +177,6 @@ const Dashboard = (props: TribesPanelProps) => {
           {tribe && <Activity now={now} state={state} />}
         </S.Stack>
         <S.Stack>
-          {tribe && (
-            <S.Card>
-              <S.PanelTitle>
-                <div>
-                  <S.Eyebrow>Stock check</S.Eyebrow>
-                  <h2>What we hold</h2>
-                </div>
-                <S.Button $secondary $size="small" onClick={() => go?.('inventory')}>
-                  Open inventory <ArrowRight size={14} />
-                </S.Button>
-              </S.PanelTitle>
-              {(
-                [
-                  ['pack', 'My pack', 'Yours alone', `${count(sum(state.viewer?.inventory))} goods`],
-                  ['warehouse', 'Warehouse', 'Shared by the tribe', `${count(sum(tribe.inventory))} goods`],
-                  ['tnb', 'My wallet', 'Yours alone', `${count(state.viewer?.wallet_balance)} TNB`],
-                  ['treasury', 'Treasury', 'Shared by the tribe', `${count(tribe.treasury)} TNB`],
-                ] as const
-              ).map(([icon, name, owner, amount]) => (
-                <S.Row key={name}>
-                  <S.RowMain>
-                    <ItemIcon item={icon} size={30} />
-                    <div>
-                      <strong>{name}</strong>
-                      <small>{owner}</small>
-                    </div>
-                  </S.RowMain>
-                  <strong>{amount}</strong>
-                </S.Row>
-              ))}
-              <S.Row>
-                <span>Territory</span>
-                <strong>{plural(state.plots.filter((plot) => plot.tribe_id === tribe.id).length, 'plot')}</strong>
-              </S.Row>
-            </S.Card>
-          )}
           <S.Card>
             <S.Eyebrow>
               <Swords size={14} /> Balance of power

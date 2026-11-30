@@ -3,6 +3,7 @@ import {createRoot, Root} from 'react-dom/client';
 
 import {TribesState} from 'types/tribes';
 
+import {clearRequestedItem, requestItem} from '../itemRequest';
 import {clearRequestedPlot, requestedPlot, requestPlot} from '../plotRequest';
 
 import Workers from './index';
@@ -138,6 +139,8 @@ const reopen = async () => {
   await render();
 };
 const book = () => container.querySelector('#recipes') as HTMLElement;
+const buildOrder = () => container.querySelector('#build-order') as HTMLElement;
+const step = (id: string) => container.querySelector(`[data-step="${id}"]`) as HTMLElement;
 const facilities = () => container.querySelector('#facilities') as HTMLElement;
 const facility = (item: string) => container.querySelector(`[data-facility="${item}"]`) as HTMLElement;
 const gather = () => container.querySelector('#gather') as HTMLElement;
@@ -179,6 +182,7 @@ const submit = async () =>
 
 beforeEach(() => {
   localStorage.clear();
+  clearRequestedItem();
   clearRequestedPlot();
   action.mockReset();
   action.mockResolvedValue(true);
@@ -299,14 +303,21 @@ it('explains a recipe whose facility is missing and leads to where it is built, 
 
 it('shows at the top which facilities the tribe has and builds a missing one only once', async () => {
   await render();
-  expect(container.firstElementChild!.firstElementChild).toBe(facilities());
+  // Only the order to build in comes before them
+  expect(Array.from(container.firstElementChild!.children).slice(0, 2)).toEqual([buildOrder(), facilities()]);
   expect(facilities()).toHaveTextContent('1 of 2 built');
   expect(facility('workshop')).toHaveTextContent('Built');
   expect(facility('workshop')).toHaveTextContent('Every member can make: pickaxe, axe and catapult.');
   expect(facility('workshop')).toHaveTextContent('Stands on Forest (2, 1)');
   expect(facility('workshop').querySelector('button')).toBeNull();
   expect(facility('furnace')).toHaveTextContent('Not built');
-  expect(facility('furnace')).toHaveTextContent('Your tribe does not have one yet');
+  // What it takes is said on the facility itself, before any form is opened
+  expect(facility('furnace')).toHaveTextContent('What it costs30 stone1h 0m of work');
+  expect(facility('furnace')).toHaveTextContent(
+    'The warehouse is short 30 stone. Stone comes from a quarry. Gather more below, or buy it on the marketplace.',
+  );
+  await click('buy it on the marketplace');
+  expect(go).toHaveBeenLastCalledWith('market');
   // Neither store has the stone, and the form says so without hiding the order
   await click('Build a furnace');
   expect(facilities()).toHaveTextContent('The warehouse is short 30 stone.');
@@ -315,6 +326,7 @@ it('shows at the top which facilities the tribe has and builds a missing one onl
   // The pack pays when only the pack can
   state.viewer!.inventory = {stone: 40};
   await render();
+  expect(facility('furnace')).toHaveTextContent('Your pack has all of it. Ready to build.');
   await click('Build a furnace');
   expect(facilities()).not.toHaveTextContent('is short');
   await send(facilities().querySelector('form') as HTMLFormElement);
@@ -425,6 +437,7 @@ it('says what each plot means for a weapon and suggests the one in range of an e
 it('leaves land to the world map: the page is the facilities, gathering, the recipe book and the player’s own work', async () => {
   await render();
   expect(Array.from(container.querySelectorAll('h2')).map((entry) => entry.textContent)).toEqual([
+    'What to build first',
     'Tribe facilities',
     'Gather resources',
     'Craft and manufacture',
@@ -554,4 +567,135 @@ it('leaves the building buttons off once production has closed', async () => {
   expect(facility('furnace')).toHaveTextContent('Not built');
   expect(facilities().querySelector('button')).toBeNull();
   expect(container).not.toHaveTextContent('Upgrade this plot');
+});
+
+it('says what to build first, marks how far the tribe has come and opens the step it names', async () => {
+  const steps = () =>
+    Array.from(buildOrder().querySelectorAll('[data-step]')).map((entry) => [
+      entry.getAttribute('data-step'),
+      entry.querySelector('small')!.textContent,
+    ]);
+  await render();
+  // This tribe built its workshop before a furnace, so the furnace is what it is sent to build
+  expect(steps()).toEqual([
+    ['furnace', 'Do this now'],
+    ['workshop', 'Done'],
+    ['tools', 'Later'],
+    ['upgrade', 'Later'],
+    ['army', 'Later'],
+  ]);
+  expect(step('furnace')).toHaveAttribute('aria-current', 'step');
+  expect(buildOrder()).toHaveTextContent('1 of 5 done');
+  expect(buildOrder()).toHaveTextContent('Build the furnace first. It costs 30 stone.');
+  expect(facility('furnace')).toHaveTextContent('Build this first');
+  expect(facility('workshop')).not.toHaveTextContent('Build this');
+  await click('Build the furnace');
+  expect(facilities().querySelector('form')).not.toBeNull();
+  expect(facilities()).toHaveTextContent('Build a furnace');
+
+  // With both facilities up the tools are next, and the step opens their recipe
+  state.plots[0].buildings = ['furnace'];
+  await render();
+  expect(steps().slice(0, 3)).toEqual([
+    ['furnace', 'Done'],
+    ['workshop', 'Done'],
+    ['tools', 'Do this now'],
+  ]);
+  expect(buildOrder()).toHaveTextContent('Make an axe and a pickaxe for the warehouse.');
+  await click('See the recipe');
+  expect(openPageName()).toBe('tool');
+  expect(openRecipeName()).toMatch(/^Axe/);
+
+  // A tool that is being made counts as on its way, and the step after it becomes the one to do
+  state.tribes[0].inventory = {...state.tribes[0].inventory, pickaxe: 1};
+  state.jobs = [
+    {
+      completed: 0,
+      destination: 'tribe',
+      end_at: '2026-11-26T12:30:00Z',
+      id: 31,
+      item: 'axe',
+      kind: 'craft',
+      plot_id: 1,
+      quantity: 1,
+      source: 'tribe',
+      start_at: '2026-11-26T12:00:00Z',
+      status: 'working',
+      tribe_id: 1,
+      user_id: 8,
+    },
+  ];
+  await render();
+  expect(steps().slice(2, 4)).toEqual([
+    ['tools', 'On its way'],
+    ['upgrade', 'Do this now'],
+  ]);
+  await click('Open the map');
+  expect(go).toHaveBeenLastCalledWith('world');
+});
+
+it('reminds a tribe to build the furnace before the workshop only while the furnace is not on its way', async () => {
+  // The rules of the real game: the workshop's goods are made of the furnace's ingots
+  state.catalog.recipes.iron_ingot = {facility: 'furnace', inputs: {stone: 1}, seconds: 180};
+  state.catalog.recipes.pickaxe = {facility: 'workshop', inputs: {iron_ingot: 3}, seconds: 1800};
+  state.plots[1].buildings = [];
+  await render();
+  expect(facility('furnace')).toHaveTextContent('Build this first');
+  expect(facility('workshop')).toHaveTextContent(
+    'What is made here is made of iron ingots from a furnace, so build the furnace first.',
+  );
+  expect(facility('workshop')).not.toHaveTextContent('Build this');
+  state.jobs = [
+    {
+      completed: 0,
+      destination: null,
+      end_at: '2026-11-26T13:00:00Z',
+      id: 40,
+      item: 'furnace',
+      kind: 'build',
+      plot_id: 1,
+      quantity: 1,
+      source: 'tribe',
+      start_at: '2026-11-26T12:00:00Z',
+      status: 'working',
+      tribe_id: 1,
+      user_id: 8,
+    },
+  ];
+  await render();
+  expect(facility('workshop')).toHaveTextContent('Build this next');
+  expect(facility('workshop')).not.toHaveTextContent('build the furnace first');
+});
+
+it('steps aside once the tribe has been through its opening', async () => {
+  state.plots[0].buildings = ['furnace', 'farm'];
+  state.tribes[0].inventory = {axe: 1, pickaxe: 1};
+  state.units = [
+    {controller_id: 7, id: 20, item: 'catapult', plot_id: 1, quantity: 1, tribe_id: 1, valid_target_ids: []},
+  ];
+  await render();
+  expect(buildOrder()).toBeNull();
+  expect(container.firstElementChild!.firstElementChild).toBe(facilities());
+  expect(facilities()).toHaveTextContent('2 of 2 built');
+});
+
+it('opens what the overview sent the player to build', async () => {
+  jest.useFakeTimers();
+  try {
+    requestItem('furnace');
+    await render();
+    expect(facilities().querySelector('form')).toBeNull();
+    await act(async () => {
+      jest.advanceTimersByTime(100);
+    });
+    expect(facilities().querySelector('form')).not.toBeNull();
+    // The request is spent: coming back to the section later opens nothing
+    await reopen();
+    await act(async () => {
+      jest.advanceTimersByTime(100);
+    });
+    expect(facilities().querySelector('form')).toBeNull();
+  } finally {
+    jest.useRealTimers();
+  }
 });

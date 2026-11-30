@@ -16,7 +16,6 @@ import {
   Map as MapIcon,
   Package,
   RefreshCw,
-  ScrollText,
   Store,
   Swords,
   TriangleAlert,
@@ -55,15 +54,17 @@ import {useTribes} from './useTribes';
 import Workers from './Workers';
 import World from './World';
 
+// The sections a player works in come first. The rosters are looked at now and then, so they follow those. The
+// battle report has no section of its own: it is the overview once the battle is fought, and before that there is
+// nothing in it to do.
 const SECTIONS: {icon: LucideIcon; id: string; text: string}[] = [
   {icon: LayoutDashboard, id: 'home', text: 'Overview'},
-  {icon: Users, id: 'rosters', text: 'Rosters'},
   {icon: MapIcon, id: 'world', text: 'World'},
   {icon: Hammer, id: 'production', text: 'Production'},
   {icon: Package, id: 'inventory', text: 'Inventory'},
   {icon: Store, id: 'market', text: 'Marketplace'},
   {icon: Swords, id: 'military', text: 'Military'},
-  {icon: ScrollText, id: 'history', text: 'History'},
+  {icon: Users, id: 'rosters', text: 'Rosters'},
   {icon: BookOpen, id: 'guide', text: 'How to play'},
 ];
 
@@ -86,7 +87,7 @@ const CONFIRMATIONS: Record<string, string> = {
 const ALERT_TIME = 8000;
 const DAY = 86400000;
 // Sections that were folded into another one. An address from then opens the section that took them in.
-const MOVED: Record<string, string> = {tribe: 'rosters'};
+const MOVED: Record<string, string> = {history: 'home', tribe: 'rosters'};
 // A move that takes longer than this to be answered says so, so a slow connection never looks like a dead button
 const SLOW = 900;
 // The landscape only changes with the tournament's phase, not with the clock
@@ -126,10 +127,7 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
   if (tab === 'home' && status === 'finished') selected = 'history';
   let current = tab;
   if (status === 'upcoming' && tab === 'rosters') current = 'home';
-  if (status === 'finished' && tab === 'history') current = 'home';
-  const sections = SECTIONS.filter(
-    (entry) => !(status === 'upcoming' && entry.id === 'rosters') && !(status === 'finished' && entry.id === 'history'),
-  );
+  const sections = SECTIONS.filter((entry) => !(status === 'upcoming' && entry.id === 'rosters'));
 
   let phase: HeroPhase = 'upcoming';
   if (status === 'active') phase = endsAt - now < DAY ? 'final' : 'active';
@@ -275,7 +273,8 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
     navigate(`/tribes/tournaments/${tournamentId}/home`, {replace: true});
   }, [loaded, navigate, section, tournamentId]);
 
-  // The tribe page was folded into the rosters. An address from then is rewritten to where its contents went.
+  // The tribe page was folded into the rosters and the battle report into the overview. An address from then is
+  // rewritten to where its contents went.
   useEffect(() => {
     if (moved) navigate(`/tribes/tournaments/${tournamentId}/${moved}`, {replace: true});
   }, [moved, navigate, tournamentId]);

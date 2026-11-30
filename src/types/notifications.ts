@@ -150,6 +150,19 @@ export interface DotsAndBoxesChallengePayload {
   time_limit_seconds: number;
 }
 
+// A player was tagged in a Tribes conversation: the chat of their own tribe (both tribes are then the same) or a
+// letter between two tribes. A tribe that was removed since has no id.
+export interface TribesMentionPayload {
+  from_tribe: {id: number | null; name: string};
+  mentioner: Pick<UserReadSerializer, 'id' | 'username' | 'avatar'>;
+  message_id: number;
+  message_preview: string;
+  notification_type: NotificationType.TRIBES_MENTION;
+  to_tribe: {id: number | null; name: string};
+  tournament_id: number;
+  tournament_title: string;
+}
+
 export type NotificationPayload =
   | BackgammonChallengePayload
   | BattleshipChallengePayload
@@ -165,7 +178,8 @@ export type NotificationPayload =
   | PostLikePayload
   | PostMentionPayload
   | ProfileFollowPayload
-  | ReversiChallengePayload;
+  | ReversiChallengePayload
+  | TribesMentionPayload;
 
 export interface Notification extends CreatedModified {
   id: number;

@@ -1,7 +1,8 @@
-import styled, {css} from 'styled-components';
+import {Link} from 'react-router-dom';
+import styled, {css, keyframes} from 'styled-components';
 
 import {Card as UCard, ProfileLink as UProfileLink} from '../Styles';
-import {easing, fadeUp, palette, pop, shadows} from '../theme';
+import {easing, fadeUp, fonts, palette, pop, shadows} from '../theme';
 
 export * from '../Styles';
 
@@ -20,6 +21,17 @@ const floating = css<{$own: boolean}>`
 
   @media (prefers-reduced-motion: reduce) {
     animation: none;
+  }
+`;
+
+// Draws the eye to the message a notification led to, then lets go of it
+const flash = keyframes`
+  0%, 55% {
+    box-shadow: 0 0 0 4px rgba(230, 170, 60, 0.55), 0 0 0 9px rgba(230, 170, 60, 0.16);
+  }
+
+  100% {
+    box-shadow: 0 0 0 4px rgba(230, 170, 60, 0), 0 0 0 9px rgba(230, 170, 60, 0);
   }
 `;
 
@@ -45,9 +57,29 @@ export const Bubble = styled.article<{$open: boolean; $own: boolean}>`
   }
 `;
 
-export const BubbleBody = styled.div<{$deleted: boolean; $editing: boolean; $own: boolean}>`
-  background: ${({$own}) => ($own ? palette.forest : palette.white)};
-  border: 1px solid ${({$own}) => ($own ? palette.forest : palette.line)};
+// A message that tags the viewer is edged in gold, so it is found again in a long conversation
+export const BubbleBody = styled.div<{
+  $deleted: boolean;
+  $editing: boolean;
+  $flash?: boolean;
+  $own: boolean;
+  $tagged?: boolean;
+}>`
+  animation: ${({$flash}) =>
+    $flash
+      ? css`
+          ${flash} 2.6s ease-out both
+        `
+      : 'none'};
+  background: ${({$own, $tagged}) => {
+    if ($own) return palette.forest;
+    return $tagged ? palette.goldWash : palette.white;
+  }};
+  border: 1px solid
+    ${({$own, $tagged}) => {
+      if ($own) return palette.forest;
+      return $tagged ? palette.gold : palette.line;
+    }};
   border-radius: ${({$own}) => ($own ? '16px 16px 4px 16px' : '16px 16px 16px 4px')};
   box-shadow: 0 1px 2px rgba(28, 43, 37, 0.06);
   color: ${({$own}) => ($own ? palette.white : palette.text)};
@@ -107,6 +139,10 @@ export const BubbleBody = styled.div<{$deleted: boolean; $editing: boolean; $own
         color: ${palette.faint};
       }
     `}
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
 `;
 
 export const Chat = styled.div`
@@ -371,6 +407,76 @@ export const EmojiButton = styled.button<{$mine: boolean}>`
 `;
 
 // One row where the thread is wide enough for it, so that it covers little of the message; two rows otherwise
+// A player tagged in a message. The viewer's own name is set apart from the names of others.
+export const Mention = styled(Link)<{$me: boolean; $own: boolean}>`
+  background: ${({$me, $own}) => {
+    if (!$me) return 'transparent';
+    return $own ? 'rgba(246, 200, 101, 0.22)' : 'rgba(230, 170, 60, 0.32)';
+  }};
+  border-radius: 5px;
+  color: ${({$own}) => ($own ? palette.goldBright : palette.moss)};
+  font-weight: 700;
+  padding: ${({$me}) => ($me ? '1px 4px' : 0)};
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    box-shadow: ${shadows.focus};
+    outline: none;
+  }
+`;
+
+// The people who can be tagged, offered while a name is typed after an @. It is pinned to the window beside the
+// field, so it covers the page instead of pushing it.
+export const MentionList = styled.div`
+  animation: ${pop} 0.14s ${easing.out} both;
+  background: ${palette.white};
+  border: 1px solid ${palette.line};
+  border-radius: 12px;
+  box-shadow: ${shadows.lifted};
+  color: ${palette.text};
+  font-family: ${fonts.ui};
+  max-height: 252px;
+  overflow-y: auto;
+  padding: 4px;
+  position: fixed;
+  z-index: 1200;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+`;
+
+export const MentionOption = styled.div<{$active: boolean}>`
+  align-items: center;
+  background: ${({$active}) => ($active ? palette.sand : 'transparent')};
+  border-radius: 8px;
+  cursor: pointer;
+  display: flex;
+  font-size: 13.5px;
+  gap: 8px;
+  min-height: 38px;
+  padding: 6px 8px;
+
+  strong {
+    font-weight: 700;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  small {
+    color: ${palette.faint};
+    font-size: 11.5px;
+    margin-left: auto;
+    white-space: nowrap;
+  }
+`;
+
 export const Palette = styled.div<{$own: boolean}>`
   ${floating};
   display: grid;

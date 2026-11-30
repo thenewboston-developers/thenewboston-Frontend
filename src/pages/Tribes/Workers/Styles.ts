@@ -19,6 +19,16 @@ const STAGES: Record<Stage, {background: string; border: string; color: string}>
   rising: {background: palette.goldWash, border: '#efdcae', color: palette.goldDeep},
 };
 
+// The steps of the opening: finished, being worked on, the one to do now, or one for later
+type StepStage = 'done' | 'later' | 'now' | 'rising';
+
+const STEPS: Record<StepStage, {background: string; border: string; color: string; mark: string}> = {
+  done: {background: '#f2f8ef', border: '#cfe2cb', color: '#2a6248', mark: '#3f8a63'},
+  later: {background: 'transparent', border: palette.line, color: palette.faint, mark: '#b9b3a2'},
+  now: {background: palette.goldWash, border: palette.gold, color: palette.goldDeep, mark: palette.gold},
+  rising: {background: palette.goldWash, border: '#efdcae', color: palette.goldDeep, mark: '#d2a857'},
+};
+
 // The column beside the forms. On a wide screen it follows the page; --pinned-top is set from its measured height.
 export const Aside = styled.div`
   min-width: 0;
@@ -159,16 +169,18 @@ export const Estimate = styled.div<{$warning?: boolean}>`
 `;
 
 export const Facilities = styled.div`
+  align-items: start;
   display: grid;
   gap: 10px;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
 `;
 
 // One facility of the tribe. What it looks like says whether the tribe has it before a word is read.
-export const Facility = styled.div<{$stage: Stage}>`
-  align-items: center;
-  background: ${({$stage}) => STAGES[$stage].background};
-  border: 1px ${({$stage}) => ($stage === 'built' ? 'solid' : 'dashed')} ${({$stage}) => STAGES[$stage].border};
+export const Facility = styled.div<{$first?: boolean; $stage: Stage}>`
+  align-items: flex-start;
+  background: ${({$first, $stage}) => ($first ? palette.goldWash : STAGES[$stage].background)};
+  border: 1px ${({$first, $stage}) => ($stage === 'built' || $first ? 'solid' : 'dashed')}
+    ${({$first, $stage}) => ($first ? palette.gold : STAGES[$stage].border)};
   border-radius: 14px;
   display: flex;
   flex-wrap: wrap;
@@ -218,6 +230,52 @@ export const FacilityBody = styled.div`
   }
 `;
 
+// What a facility that is not built yet takes: its materials, the time, and whether the tribe has them
+export const FacilityCost = styled.div`
+  border-top: 1px solid rgba(28, 43, 37, 0.08);
+  margin-top: 9px;
+  padding-top: 8px;
+
+  h4 {
+    color: ${palette.muted};
+    font-size: 11px;
+    font-weight: 750;
+    letter-spacing: 0.08em;
+    margin: 0;
+    text-transform: uppercase;
+  }
+
+  p {
+    font-size: 12.5px;
+    margin-top: 6px;
+  }
+`;
+
+export const FacilityCostChips = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+`;
+
+export const FacilityCostChip = styled.span<{$short?: boolean}>`
+  align-items: center;
+  background: ${({$short}) => ($short ? palette.emberWash : palette.white)};
+  border: 1px solid ${({$short}) => ($short ? '#f0cabf' : palette.line)};
+  border-radius: 999px;
+  color: ${({$short}) => ($short ? palette.emberDeep : palette.text)};
+  display: inline-flex;
+  font-size: 12.5px;
+  font-weight: 650;
+  gap: 5px;
+  padding: 3px 10px 3px 5px;
+  white-space: nowrap;
+
+  svg {
+    flex-shrink: 0;
+  }
+`;
+
 export const FacilityName = styled.div`
   align-items: center;
   display: flex;
@@ -231,6 +289,29 @@ export const FacilityName = styled.div`
 
   span {
     padding: 4px 8px;
+  }
+`;
+
+// What the tribe gains from a facility, one gain a line
+export const FacilityGains = styled.ul`
+  display: grid;
+  gap: 3px;
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+
+  li {
+    color: ${palette.text};
+    display: flex;
+    font-size: 13px;
+    gap: 7px;
+    line-height: 1.45;
+  }
+
+  svg {
+    color: #3f8a63;
+    flex-shrink: 0;
+    margin-top: 3px;
   }
 `;
 
@@ -428,6 +509,98 @@ export const Recipes = styled.div`
 `;
 
 // The store an order draws from is the one written in full strength
+// The step to take now, said in full under the row of steps
+export const NextStep = styled.div`
+  align-items: center;
+  background: ${palette.goldWash};
+  border: 1px solid #efdcae;
+  border-radius: 12px;
+  color: ${palette.text};
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 13.5px;
+  gap: 10px 14px;
+  line-height: 1.55;
+  margin-top: 10px;
+  padding: 10px 14px;
+
+  > div {
+    flex: 1 1 280px;
+    min-width: 0;
+  }
+
+  strong {
+    font-weight: 750;
+  }
+`;
+
+export const Step = styled.li<{$stage: StepStage}>`
+  align-items: center;
+  background: ${({$stage}) => STEPS[$stage].background};
+  border: 1px ${({$stage}) => ($stage === 'later' ? 'dashed' : 'solid')} ${({$stage}) => STEPS[$stage].border};
+  border-radius: 12px;
+  box-shadow: ${({$stage}) => ($stage === 'now' ? '0 0 0 3px rgba(230, 170, 60, 0.18)' : 'none')};
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 10px;
+
+  > svg {
+    filter: ${({$stage}) => ($stage === 'later' ? 'grayscale(1)' : 'none')};
+    flex-shrink: 0;
+    opacity: ${({$stage}) => ($stage === 'later' ? 0.6 : 1)};
+  }
+
+  > div {
+    min-width: 0;
+  }
+
+  strong {
+    color: ${({$stage}) => ($stage === 'later' ? palette.muted : palette.text)};
+    display: block;
+    font-size: 13px;
+    letter-spacing: -0.01em;
+    line-height: 1.25;
+  }
+
+  small {
+    color: ${({$stage}) => STEPS[$stage].color};
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.3;
+    margin-top: 1px;
+  }
+`;
+
+export const StepMark = styled.span<{$stage: StepStage}>`
+  align-items: center;
+  background: ${({$stage}) => STEPS[$stage].mark};
+  border-radius: 50%;
+  color: ${palette.white};
+  display: inline-flex;
+  flex-shrink: 0;
+  font-size: 11.5px;
+  font-weight: 800;
+  height: 22px;
+  justify-content: center;
+  width: 22px;
+`;
+
+export const Steps = styled.ol`
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  /* Two steps a row on a phone, so the order does not fill the screen before the facilities are reached */
+  @media (max-width: 480px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+`;
+
 export const Stock = styled.span<{$used: boolean}>`
   color: ${({$used}) => ($used ? 'inherit' : palette.faint)};
   font-weight: ${({$used}) => ($used ? 700 : 500)};

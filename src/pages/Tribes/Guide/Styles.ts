@@ -221,3 +221,52 @@ export const Land = styled.div`
     font-size: 12px;
   }
 `;
+
+// The steps of a good opening, numbered in the order to take them
+export const Opening = styled.ol`
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li {
+    align-items: flex-start;
+    background: #faf7ee;
+    border: 1px solid ${palette.line};
+    border-radius: 14px;
+    color: ${palette.muted};
+    display: flex;
+    font-size: 13px;
+    gap: 10px;
+    line-height: 1.5;
+    padding: 12px 14px;
+  }
+
+  li > span {
+    align-items: center;
+    background: ${palette.gold};
+    border-radius: 50%;
+    color: ${palette.white};
+    display: inline-flex;
+    flex-shrink: 0;
+    font-size: 12px;
+    font-weight: 800;
+    height: 22px;
+    justify-content: center;
+    margin-top: 6px;
+    width: 22px;
+  }
+
+  li > svg {
+    flex-shrink: 0;
+  }
+
+  strong {
+    color: ${palette.text};
+    display: block;
+    font-size: 14px;
+    letter-spacing: -0.01em;
+  }
+`;

@@ -1,4 +1,5 @@
 import {KeyboardEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
+import {useLocation} from 'react-router-dom';
 import {Lock, MessagesSquare, Send} from 'lucide-react';
 
 import {getTribesMessages} from 'api/tribes';
@@ -10,14 +11,21 @@ import Emblem from '../components/Emblem';
 import EmptyState from '../components/EmptyState';
 import {useAlert} from '../notices';
 
+import MentionField, {Taggable} from './MentionField';
 import Message, {MessageMenu} from './Message';
 import * as S from './Styles';
 
+// How long the message a notification led to stays marked
+const HIGHLIGHT_TIME = 3000;
+// A message that is not being reworded has nobody to offer for tagging
+const NO_PEOPLE: Taggable[] = [];
 // No emoji to offer until the server names them
 const NO_REACTIONS: string[] = [];
 
 const Messages = ({act, busy, now, state, tribe}: TribesPanelProps) => {
   const [editing, setEditing] = useState<number | null>(null);
+  // The message a notification led to
+  const [highlight, setHighlight] = useState<number | null>(null);
   const [history, setHistory] = useState<{scope: string; rows: TribesState['messages']; before: number | null} | null>(
     null,
   );
@@ -26,6 +34,10 @@ const Messages = ({act, busy, now, state, tribe}: TribesPanelProps) => {
   const [recipient, setRecipient] = useState('tribe');
   const alert = useAlert();
   const controller = useRef<AbortController | null>(null);
+  const location = useLocation();
+  // The address a notification opens names the message that tags the viewer
+  const wanted = Number(new URLSearchParams(location.search).get('message')) || null;
+  const shown = useRef<number | null>(null);
   const thread = useRef<HTMLDivElement>(null);
   // Whether the thread is showing its latest line, so that it keeps doing so when a message grows
   const following = useRef(true);
@@ -55,6 +67,15 @@ const Messages = ({act, busy, now, state, tribe}: TribesPanelProps) => {
   const others = state.tribes.filter((team) => team.id !== tribe?.id);
   const other = others.find((team) => team.id === recipientId);
   const latest = messages[messages.length - 1]?.id;
+  // Whoever takes part in the open conversation can be tagged in it: teammates, and in a letter the other tribe
+  // too. A letter is written to the other tribe, so its members are offered first.
+  const people: Taggable[] = [
+    ...(other?.members ?? []).map((member) => ({...member, tribe: other?.name})),
+    ...(tribe?.members ?? []).map((member) => (other ? {...member, tribe: tribe?.name} : member)),
+  ].filter((member) => member.id !== state.viewer?.id);
+  const linked = wanted === null ? undefined : records.find((entry) => entry.id === wanted);
+  const linkedConversation =
+    linked && String(linked.from_tribe_id === tribe?.id ? linked.to_tribe_id : linked.from_tribe_id);
   const names = useMemo(
     () => new Map(state.tribes.flatMap((team) => team.members).map((member) => [member.id, member.username])),
     [state.tribes],
@@ -114,6 +135,33 @@ const Messages = ({act, busy, now, state, tribe}: TribesPanelProps) => {
     if (element) element.scrollTop = element.scrollHeight;
     following.current = true;
   }, [latest, recipient]);
+
+  // A notification about a tag opens the conversation the message is in. This runs after the conversation was
+  // set back to the tribe's own for a newly opened tournament, so it has the last word.
+  useEffect(() => {
+    if (wanted === null || shown.current === wanted || !linkedConversation) return;
+    shown.current = wanted;
+    setEditing(null);
+    setMenu(null);
+    setRecipient(linkedConversation === String(tribe?.id) ? 'tribe' : linkedConversation);
+    setHighlight(wanted);
+  }, [linkedConversation, tribe?.id, wanted]);
+
+  // Once that conversation is drawn, the page is brought to the messages and the conversation to the message
+  useEffect(() => {
+    if (highlight === null) return undefined;
+    const pane = thread.current;
+    const element = pane?.querySelector<HTMLElement>(`[data-message="${highlight}"]`);
+    if (!pane || !element) return undefined;
+    pane.closest('#messages')?.scrollIntoView?.({block: 'start'});
+    const offset = element.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop;
+    pane.scrollTop = offset - (pane.clientHeight - element.offsetHeight) / 2;
+    following.current = pane.scrollHeight - pane.scrollTop - pane.clientHeight < 24;
+    // The mark is for finding the message once. It is taken off so it does not flash again when the conversation
+    // is opened another time.
+    const timer = window.setTimeout(() => setHighlight(null), HIGHLIGHT_TIME);
+    return () => window.clearTimeout(timer);
+  }, [highlight, recipient]);
 
   // A reaction or an edit can make the last messages taller. A reader at the latest line stays there.
   useLayoutEffect(() => {
@@ -265,12 +313,14 @@ const Messages = ({act, busy, now, state, tribe}: TribesPanelProps) => {
                 change={change}
                 editing={editing === message.id}
                 emoji={state.catalog.reactions ?? NO_REACTIONS}
+                highlighted={highlight === message.id}
                 key={message.id}
                 menu={menu?.id === message.id ? menu.kind : null}
                 message={message}
                 names={names}
                 onEdit={handleEdit}
                 onMenu={handleMenu}
+                taggable={editing === message.id ? people : NO_PEOPLE}
                 tribe={recipient === 'tribe' ? null : tribeName(state, message.from_tribe_id)}
                 viewerId={state.viewer?.id}
               />
@@ -289,11 +339,12 @@ const Messages = ({act, busy, now, state, tribe}: TribesPanelProps) => {
             >
               <S.Field>
                 <span className="sr-only">Your message</span>
-                <textarea
+                <MentionField
                   aria-label="Your message"
                   maxLength={2000}
                   name="text"
                   onKeyDown={handleKeyDown}
+                  people={people}
                   placeholder={recipient === 'tribe' ? 'What should we work on next?' : 'Write a letter to this tribe…'}
                   required
                 />
@@ -301,7 +352,9 @@ const Messages = ({act, busy, now, state, tribe}: TribesPanelProps) => {
             </ActionForm>
             <S.Hint style={{marginTop: 8}}>
               {canMessage
-                ? `Press Enter to send, Shift and Enter for a new line. Point at a message or tap it to react, or to edit or delete your own.${
+                ? `Press Enter to send, Shift and Enter for a new line. Type @ and a name to tag ${
+                    recipient === 'tribe' ? 'a teammate' : 'a member of either tribe'
+                  }, who is then notified. Point at a message or tap it to react, or to edit or delete your own.${
                     recipient === 'tribe'
                       ? ''
                       : ' Promises and alliances are not enforced by the game, and a letter can be reworded or taken back.'

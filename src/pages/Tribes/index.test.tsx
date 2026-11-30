@@ -641,15 +641,16 @@ it('has no tribe page and no shared projects, and sends an old tribe address to 
       (entry) => entry.textContent,
     );
   await render();
+  // The rosters are looked at now and then, so they come after the sections a player works in. The battle report
+  // has no section while there is no battle to report.
   expect(sections()).toEqual([
     'Overview',
-    'Rosters',
     'World',
     'Production',
     'Inventory',
     'Marketplace',
     'Military',
-    'History',
+    'Rosters',
     'How to play',
   ]);
   expect(container).not.toHaveTextContent(/project/i);
@@ -841,11 +842,42 @@ it('names the pack, warehouse, wallet and treasury the same way in every form, w
   await click('Marketplace');
   expect(names('Pay from')).toEqual(['My wallet', 'Treasury']);
   expect(names('Sell from')).toEqual(['My pack', 'Warehouse']);
-  await click('Overview');
-  expect(container).toHaveTextContent('My packYours alone12 goods');
-  expect(container).toHaveTextContent('WarehouseShared by the tribe30 goods');
-  expect(container).toHaveTextContent('My walletYours alone500 TNB');
-  expect(container).toHaveTextContent('TreasuryShared by the tribe200 TNB');
+});
+
+it('leaves what the tribe holds to the inventory and the header instead of repeating it on the overview', async () => {
+  await render();
+  expect(container).not.toHaveTextContent('What we hold');
+  expect(container).not.toHaveTextContent('Stock check');
+  // The two TNB balances a player keeps an eye on stay in the header of every section
+  const stats = Array.from(container.querySelectorAll('small'))
+    .filter((entry) => entry.textContent === 'TNB')
+    .map((entry) => entry.parentElement!.querySelector('span')!.textContent);
+  expect(stats).toEqual(['Wallet', 'Treasury']);
+});
+
+it('has no history section: its old address opens the overview, which is the battle report once there is one', async () => {
+  await render('/tribes/tournaments/1/history');
+  expect(pathname).toBe('/tribes/tournaments/1/home');
+  expect(button('Overview')).toHaveAttribute('aria-current', 'page');
+  expect(button('History')).toBeUndefined();
+  expect(container).toHaveTextContent('Make your next hour count.');
+  expect(container).not.toHaveTextContent('The podium is waiting');
+  // Before kickoff there is no battle to report either
+  act(() => root.unmount());
+  root = createRoot(container);
+  startUpcoming();
+  await render('/tribes/tournaments/1/history');
+  expect(button('History')).toBeUndefined();
+  expect(container).toHaveTextContent('The tribes of this tournament');
+  // After the battle the report is the overview
+  act(() => root.unmount());
+  root = createRoot(container);
+  state.tournament.status = 'finished';
+  await render('/tribes/tournaments/1/history');
+  expect(pathname).toBe('/tribes/tournaments/1/home');
+  expect(button('Overview')).toHaveAttribute('aria-current', 'page');
+  expect(button('History')).toBeUndefined();
+  expect(container).toHaveTextContent('Tournament 1 / The Great War');
 });
 
 it('shows a facility with the tribe from the moment a member starts building it', async () => {
@@ -854,7 +886,7 @@ it('shows a facility with the tribe from the moment a member starts building it'
   const workshop = () => container.querySelector('[data-facility="workshop"]');
   expect(container).toHaveTextContent('0 of 1 built');
   expect(workshop()).toHaveTextContent('Not built');
-  expect(workshop()).toHaveTextContent('Needed to make: catapult.');
+  expect(workshop()).toHaveTextContent('Lets every member make catapult.');
   act(() => root.unmount());
   root = createRoot(container);
   state.jobs = [
@@ -1058,4 +1090,39 @@ it('writes a lone tribe, player and plot in the singular', async () => {
   expect(container).toHaveTextContent('1 player');
   expect(container).not.toHaveTextContent('1 tribes');
   expect(container).not.toHaveTextContent('1 players');
+});
+
+it('puts what to build first at the head of the overview and opens Production on it', async () => {
+  // A tribe with no workshop yet, in a tournament whose rules have a recipe for one
+  state.catalog.recipes.workshop = {facility: null, inputs: {timber: 30}, seconds: 3600};
+  state.plots[0].buildings = [];
+  await render();
+  expect(container).toHaveTextContent(
+    'Build the workshop first.It lets every member make catapult. It costs 30 timber.',
+  );
+  const first = Array.from(container.querySelectorAll('strong')).find(
+    (entry) => entry.textContent === 'Build the workshop first.',
+  )!;
+  const nothingQueued = Array.from(container.querySelectorAll('strong')).find(
+    (entry) => entry.textContent === 'You have nothing queued.',
+  )!;
+  // eslint-disable-next-line no-bitwise
+  expect(first.compareDocumentPosition(nothingQueued) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  jest.useFakeTimers();
+  try {
+    await act(async () =>
+      Array.from(container.querySelectorAll('button'))
+        .find((entry) => entry.textContent!.trim() === 'Build the workshop')!
+        .click(),
+    );
+    expect(pathname).toBe('/tribes/tournaments/1/production');
+    await act(async () => {
+      jest.advanceTimersByTime(100);
+    });
+    // The form for the workshop is open, with nothing else to find first
+    expect(container.querySelector('#facilities form')).not.toBeNull();
+    expect(container.querySelector('#facilities h3')).toHaveTextContent('Build a workshop');
+  } finally {
+    jest.useRealTimers();
+  }
 });
