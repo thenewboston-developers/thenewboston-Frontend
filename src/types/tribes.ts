@@ -177,6 +177,7 @@ export interface TribesState {
   units: TribesUnit[];
   listings: TribesListing[];
   messages: TribesMessage[];
+  activity_start_id?: number | null;
   activity: {
     id: number;
     tribe_id: number;

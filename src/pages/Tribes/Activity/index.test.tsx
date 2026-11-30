@@ -122,7 +122,58 @@ it('loads older permanent records with the oldest cursor and avoids duplicating 
   expect(container.querySelectorAll('article')).toHaveLength(401);
 });
 
-it.each(['account', 'tournament', 'tribe'])(
+it.each(['restart boundary', 'start time'])('clears loaded history after the %s changes', async (change) => {
+  const state = stateFor();
+  jest.mocked(getTribesActivity).mockResolvedValue({
+    results: [{...state.activity[199], id: 199, text: 'Earlier treasury transfer'}],
+    next_before: null,
+  });
+  await render(state);
+  await load();
+  expect(container).toHaveTextContent(/earlier treasury transfer/i);
+  await render({
+    ...state,
+    activity_start_id: change === 'restart boundary' ? 401 : undefined,
+    activity: [{...state.activity[0], id: 401, text: 'Tournament restarted'}],
+    tournament: {
+      ...state.tournament,
+      starts_at: change === 'start time' ? '2026-11-30T23:00:00Z' : state.tournament.starts_at,
+    },
+  });
+  expect(container).not.toHaveTextContent(/earlier treasury transfer/i);
+  expect(container).not.toHaveTextContent(/action 400/i);
+  expect(container).toHaveTextContent(/tournament restarted/i);
+  expect(container.querySelectorAll('article')).toHaveLength(1);
+  expect(loader()).toBeUndefined();
+});
+
+it('filters the initial activity at the restart boundary', async () => {
+  const state = {...stateFor(), activity_start_id: 350};
+  await render(state);
+  expect(container).toHaveTextContent(/action 350/i);
+  expect(container).not.toHaveTextContent(/action 349/i);
+  expect(container.querySelectorAll('article')).toHaveLength(51);
+  expect(loader()).toBeUndefined();
+});
+
+it('keeps the restart boundary entry and rejects older page records and cursors', async () => {
+  const state = {...stateFor(), activity_start_id: 200};
+  jest.mocked(getTribesActivity).mockResolvedValue({
+    results: [
+      {...state.activity[199], id: 200, text: 'Tournament restarted'},
+      {...state.activity[199], id: 199, text: 'Before restart'},
+    ],
+    next_before: 199,
+  });
+  await render(state);
+  await load();
+  expect(container).toHaveTextContent(/tournament restarted/i);
+  expect(container).not.toHaveTextContent(/before restart/i);
+  expect(container.querySelectorAll('article')).toHaveLength(201);
+  expect(loader()).toBeUndefined();
+});
+
+it.each(['account', 'tournament', 'tribe', 'restart boundary', 'start time'])(
   'discards a private history response after the %s changes',
   async (change) => {
     let resolve!: (value: Awaited<ReturnType<typeof getTribesActivity>>) => void;
@@ -137,7 +188,10 @@ it.each(['account', 'tournament', 'tribe'])(
     await load();
     const fresh = stateFor(change === 'account' ? 8 : 7, change === 'tournament' ? 2 : 1, change === 'tribe' ? 2 : 1);
     fresh.activity = [];
+    if (change === 'restart boundary') fresh.activity_start_id = 401;
+    if (change === 'start time') fresh.tournament.starts_at = '2026-11-30T23:00:00Z';
     await render(fresh);
+    expect(jest.mocked(getTribesActivity).mock.calls[0][2]?.aborted).toBe(true);
     await act(async () =>
       resolve({results: [{...old.activity[0], id: 199, text: 'Private old treasury transfer'}], next_before: null}),
     );
