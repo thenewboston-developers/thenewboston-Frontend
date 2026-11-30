@@ -30,8 +30,8 @@ export const releasePostImageDraft = (draft: PostImageDraft): void => {
  *
  * Images are uploaded one request at a time, so the size of a request does not grow with the number of images. The
  * ids of finished uploads are kept in uploadedImageIds, so submitting the form again after a failure does not upload
- * the same file twice. The error that is thrown when an upload fails has a message that can be shown to the user.
- * Aborting the signal stops the uploads with a cancellation error.
+ * the same file twice. The error that is thrown when an upload fails has a message that can be shown to the user and
+ * the key of the image that failed (imageKey). Aborting the signal stops the uploads with a cancellation error.
  */
 export const uploadPostImages = async (
   drafts: PostImageDraft[],
@@ -48,7 +48,7 @@ export const uploadPostImages = async (
 
     if (imageId === undefined) {
       current += 1;
-      onProgress({current, total});
+      onProgress({current, key: draft.key, total});
 
       try {
         // eslint-disable-next-line no-await-in-loop
@@ -60,8 +60,11 @@ export const uploadPostImages = async (
         const errorData = error?.response?.data;
         const imageMessage = extractErrorMessage(errorData?.image);
         const message = imageMessage ? `Image ${index + 1}: ${imageMessage}` : null;
-        throw new Error(
-          message || extractErrorMessage(errorData?.non_field_errors) || `Error uploading image ${index + 1}`,
+        throw Object.assign(
+          new Error(
+            message || extractErrorMessage(errorData?.non_field_errors) || `Error uploading image ${index + 1}`,
+          ),
+          {imageKey: draft.key},
         );
       }
 

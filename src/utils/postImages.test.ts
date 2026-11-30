@@ -41,7 +41,10 @@ describe('uploadPostImages', () => {
       [first.file, undefined],
       [second.file, undefined],
     ]);
-    expect(onProgress.mock.calls).toEqual([[{current: 1, total: 2}], [{current: 2, total: 2}]]);
+    expect(onProgress.mock.calls).toEqual([
+      [{current: 1, key: 'first', total: 2}],
+      [{current: 2, key: 'second', total: 2}],
+    ]);
     expect(Array.from(uploadedImageIds)).toEqual([
       ['first', 11],
       ['second', 12],
@@ -55,7 +58,11 @@ describe('uploadPostImages', () => {
     upload.mockResolvedValueOnce({id: 1, image: 'https://example.test/media/images/1.png'});
     upload.mockRejectedValueOnce(new Error('Network Error'));
 
-    await expect(uploadPostImages(drafts, uploadedImageIds, jest.fn())).rejects.toThrow('Error uploading image 2');
+    // The error names the image that failed, so the form can mark it
+    await expect(uploadPostImages(drafts, uploadedImageIds, jest.fn())).rejects.toMatchObject({
+      imageKey: 'second',
+      message: 'Error uploading image 2',
+    });
     expect(upload).toHaveBeenCalledTimes(2);
 
     upload.mockResolvedValueOnce({id: 2, image: 'https://example.test/media/images/2.png'});
@@ -70,7 +77,10 @@ describe('uploadPostImages', () => {
       'second.png',
       'third.png',
     ]);
-    expect(onProgress.mock.calls).toEqual([[{current: 1, total: 2}], [{current: 2, total: 2}]]);
+    expect(onProgress.mock.calls).toEqual([
+      [{current: 1, key: 'second', total: 2}],
+      [{current: 2, key: 'third', total: 2}],
+    ]);
   });
 
   it('reports the reason the API gives for rejecting an image and the position of that image in the form', async () => {

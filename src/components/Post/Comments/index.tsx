@@ -179,7 +179,6 @@ const Comments: SFC<CommentsProps> = ({className, highlightedCommentId, postId})
             <S.CommentForm>
               <S.MentionTextareaWrapper>
                 <MentionTextarea
-                  dropdownYOffset={36}
                   errors={errors}
                   label=""
                   name="content"

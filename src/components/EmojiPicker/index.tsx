@@ -1,23 +1,37 @@
-import {CSSProperties, useEffect, useLayoutEffect, useRef, useState} from 'react';
+import {CSSProperties, RefObject, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {mdiEmoticonOutline} from '@mdi/js';
 import Icon from '@mdi/react';
 
 import {SFC} from 'types';
+import {insertText, moveCaret} from 'utils/textFields';
 
 import {emojiData} from './emojiData';
 import * as S from './Styles';
 
+export type EmojiPickerDisplayMode = 'inline' | 'textarea' | 'toolbar';
+
 interface EmojiPickerProps {
+  disabled?: boolean;
+  displayMode?: EmojiPickerDisplayMode;
   field: string;
+  // The field the emoji goes into. With it an emoji lands where the cursor is, without it at the end of the text.
+  inputRef?: RefObject<HTMLInputElement | HTMLTextAreaElement | null>;
   setFieldValue: (field: string, value: string) => void;
   value: string;
-  displayMode?: 'textarea' | 'inline';
 }
 
 const dropDownRoot = document.getElementById('dropdown-root') as HTMLElement;
 
-const EmojiPicker: SFC<EmojiPickerProps> = ({field, setFieldValue, value, displayMode = 'inline'}) => {
+const EmojiPicker: SFC<EmojiPickerProps> = ({
+  className,
+  disabled = false,
+  displayMode = 'inline',
+  field,
+  inputRef,
+  setFieldValue,
+  value,
+}) => {
   const [emojiPickerPosition, setEmojiPickerPosition] = useState<CSSProperties | undefined>(undefined);
   const [isOpenEmojiPicker, setIsOpenEmojiPicker] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -46,11 +60,19 @@ const EmojiPicker: SFC<EmojiPickerProps> = ({field, setFieldValue, value, displa
       const viewportOffset = 8;
 
       const preferredTop = buttonRect.bottom + viewportOffset;
-      const top =
-        preferredTop + pickerRect.height <= viewportHeight
-          ? preferredTop
-          : Math.max(viewportOffset, buttonRect.top - pickerRect.height - viewportOffset);
-      const desiredLeft = displayMode === 'textarea' ? buttonRect.left : buttonRect.right + 50 - pickerRect.width;
+      const fitsBelow = preferredTop + pickerRect.height <= viewportHeight;
+      // A toolbar sits under the text it belongs to, so a picker that opened above it would hide what is being
+      // written. Without room below, that picker opens beside its button instead, at the bottom of the window.
+      const opensBeside = displayMode === 'toolbar' && !fitsBelow;
+
+      let top = preferredTop;
+      if (opensBeside) top = Math.max(viewportOffset, viewportHeight - pickerRect.height - viewportOffset);
+      else if (!fitsBelow) top = Math.max(viewportOffset, buttonRect.top - pickerRect.height - viewportOffset);
+
+      let desiredLeft = buttonRect.left;
+      if (displayMode === 'inline') desiredLeft = buttonRect.right + 50 - pickerRect.width;
+      else if (opensBeside) desiredLeft = buttonRect.right + viewportOffset;
+
       const maxLeft = viewportWidth - pickerRect.width - viewportOffset;
       const left = Math.min(Math.max(viewportOffset, desiredLeft), Math.max(viewportOffset, maxLeft));
 
@@ -75,6 +97,8 @@ const EmojiPicker: SFC<EmojiPickerProps> = ({field, setFieldValue, value, displa
   }, [displayMode, isOpenEmojiPicker]);
 
   useEffect(() => {
+    if (!isOpenEmojiPicker) return;
+
     const handleClickOutside = (event: MouseEvent) => {
       if (
         emojiPickerRef.current &&
@@ -85,12 +109,22 @@ const EmojiPicker: SFC<EmojiPickerProps> = ({field, setFieldValue, value, displa
         setIsOpenEmojiPicker(false);
       }
     };
-    if (isOpenEmojiPicker) {
-      document.addEventListener('mousedown', handleClickOutside);
-      return () => {
-        document.removeEventListener('mousedown', handleClickOutside);
-      };
-    }
+
+    // Escape closes the picker and nothing behind it, such as the modal the picker was opened from
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      setIsOpenEmojiPicker(false);
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown, true);
+
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown, true);
+    };
   }, [isOpenEmojiPicker]);
 
   const getFilteredEmojis = () => {
@@ -113,28 +147,40 @@ const EmojiPicker: SFC<EmojiPickerProps> = ({field, setFieldValue, value, displa
   };
 
   const handleEmojiClick = (emoji: string) => {
-    const updatedValue = value + emoji;
-    setFieldValue(field, updatedValue);
+    if (!inputRef) {
+      setFieldValue(field, value + emoji);
+      return;
+    }
+
+    const insertion = insertText(inputRef.current, value, emoji);
+    setFieldValue(field, insertion.value);
+    moveCaret(() => inputRef.current, insertion.caret);
   };
 
   const filteredEmojis = getFilteredEmojis();
 
   return (
-    <S.Container $displayMode={displayMode}>
+    <S.Container $displayMode={displayMode} className={className}>
       <S.EmojiButton
         $displayMode={displayMode}
         $isOpenEmojiPicker={isOpenEmojiPicker}
+        aria-expanded={isOpenEmojiPicker}
+        aria-label="Add an emoji"
+        disabled={disabled}
         onClick={handleEmojiButtonClick}
         ref={emojiButtonRef}
+        title="Add an emoji"
         type="button"
       >
-        <Icon path={mdiEmoticonOutline} size="24px" />
+        <Icon path={mdiEmoticonOutline} size={displayMode === 'toolbar' ? '22px' : '24px'} />
       </S.EmojiButton>
       {isOpenEmojiPicker &&
+        !disabled &&
         createPortal(
           <S.EmojiPicker $displayMode={displayMode} ref={emojiPickerRef} style={emojiPickerPosition}>
             <S.SearchContainer>
               <S.SearchInput
+                aria-label="Search emojis"
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search emojis..."
                 type="text"
@@ -147,6 +193,7 @@ const EmojiPicker: SFC<EmojiPickerProps> = ({field, setFieldValue, value, displa
                 {emojiData.map((group, index) => (
                   <S.GroupTab
                     $isActive={selectedGroup === index}
+                    aria-label={group.name}
                     key={group.name}
                     onClick={() => setSelectedGroup(index)}
                     type="button"

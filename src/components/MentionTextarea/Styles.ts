@@ -2,36 +2,39 @@ import {Field as UField} from 'formik';
 import styled from 'styled-components';
 
 import UUserLabel from 'components/UserLabel';
-import {colors, formLabel, inputStyle} from 'styles';
+import {colors, formLabel, inputStyle, radii, shadows} from 'styles';
 
 export const Container = styled.div`
   position: relative;
   width: 100%;
 `;
 
+// Drawn over the page (and over a modal), hidden until it has been placed under the text being typed
 export const Dropdown = styled.div`
   background: ${colors.white};
-  border: 1px solid ${colors.border};
-  border-radius: 12px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  max-height: 300px;
+  border: 1px solid ${colors.borderSubtle};
+  border-radius: ${radii.medium};
+  box-shadow: ${shadows.popover};
+  max-height: min(264px, calc(100vh - 16px));
+  max-width: calc(100vw - 16px);
+  min-width: 220px;
   overflow-y: auto;
-  position: absolute;
-  z-index: 1000;
+  padding: 4px;
+  position: fixed;
+  visibility: hidden;
+  z-index: 1102;
 `;
 
 export const DropdownItem = styled.div<{$isSelected?: boolean}>`
   background: ${({$isSelected}) => ($isSelected ? colors.palette.gray[100] : 'transparent')};
+  border-radius: ${radii.small};
   cursor: pointer;
-  padding: 12px;
-  transition: background 0.2s;
+  padding: 8px 10px;
 
-  &:hover {
-    background: ${colors.palette.gray[100]};
-  }
-
-  &:not(:last-child) {
-    border-bottom: 1px solid ${colors.border};
+  @media (hover: hover) {
+    &:hover {
+      background: ${colors.palette.gray[100]};
+    }
   }
 `;
 
@@ -47,7 +50,8 @@ export const Field = styled(UField)`
   border-radius: 12px;
   display: block;
   height: auto;
-  resize: vertical;
+  overflow-y: ${({$autoGrow}) => ($autoGrow ? 'hidden' : 'auto')};
+  resize: ${({$autoGrow}) => ($autoGrow ? 'none' : 'vertical')};
   width: 100%;
 `;
 
