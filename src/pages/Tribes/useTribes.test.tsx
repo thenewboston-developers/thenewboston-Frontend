@@ -1,7 +1,7 @@
 import {act} from 'react';
 import {createRoot, Root} from 'react-dom/client';
 
-import {getTribesState, performTribesAction, uploadTribeEmblem} from 'api/tribes';
+import {getTribesState, markTribesMessagesRead, performTribesAction, uploadTribeEmblem} from 'api/tribes';
 import {TribesState} from 'types/tribes';
 import {captureAnalyticsEvent} from 'utils/analytics';
 
@@ -10,6 +10,7 @@ import {useTribes} from './useTribes';
 jest.mock('utils/analytics', () => ({captureAnalyticsEvent: jest.fn()}));
 jest.mock('api/tribes', () => ({
   getTribesState: jest.fn(),
+  markTribesMessagesRead: jest.fn(),
   performTribesAction: jest.fn(),
   uploadTribeEmblem: jest.fn(),
 }));
@@ -17,6 +18,7 @@ jest.mock('axios', () => ({isAxiosError: (error: {isAxiosError?: boolean}) => !!
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
 
 const getState = getTribesState as jest.MockedFunction<typeof getTribesState>;
+const markRead = markTribesMessagesRead as jest.MockedFunction<typeof markTribesMessagesRead>;
 const postAction = performTribesAction as jest.MockedFunction<typeof performTribesAction>;
 const postEmblem = uploadTribeEmblem as jest.MockedFunction<typeof uploadTribeEmblem>;
 const requestId = '9f5a7200-4297-4f6e-98c6-714bc3e36c29';
@@ -506,4 +508,196 @@ test('a late emblem rejection is not attributed to another account', async () =>
   });
   expect(api.error).toBe('');
   expect((captureAnalyticsEvent as jest.Mock).mock.calls.some(([event]) => event === 'game_action_failed')).toBe(false);
+});
+
+const chatSnapshot = (userId = 1, tournamentId = 1): TribesState => ({
+  ...snapshot(1000, userId, tournamentId),
+  viewer: {...snapshot(1000, userId, tournamentId).viewer!, tribe_id: 4, username: 'maya'},
+  messages: [],
+  diplomacy_unread: [{tribe_id: 5, unread_count: 2, latest_message_id: 20}],
+});
+
+const confirmedMessage = (receipt = requestId) => ({
+  id: 21,
+  request_id: receipt,
+  from_tribe_id: 4,
+  to_tribe_id: 4,
+  user_id: 1,
+  username: 'maya',
+  text: 'Build together',
+  created_at: '2026-11-26T13:00:00Z',
+});
+
+test('chat appears immediately while the send waits, then becomes one confirmed message', async () => {
+  getState.mockResolvedValue(chatSnapshot());
+  await render();
+  const response = deferred<TribesState>();
+  postAction.mockReturnValueOnce(response.promise);
+  let sent!: Promise<boolean>;
+  await act(async () => {
+    sent = api.act('message', {text: 'Build together', to_tribe_id: 4});
+  });
+  expect(api.state?.messages).toEqual([
+    expect.objectContaining({text: 'Build together', delivery_status: 'sending', user_id: 1, request_id: requestId}),
+  ]);
+  const delivered = {...chatSnapshot(), messages: [confirmedMessage()]};
+  getState.mockResolvedValue(delivered);
+  await act(async () => {
+    response.resolve(delivered);
+    expect(await sent).toBe(true);
+  });
+  expect(api.state?.messages).toEqual([confirmedMessage()]);
+  expect(api.pending).toBeNull();
+});
+
+test('definitive chat rejection removes the optimistic bubble and releases the receipt', async () => {
+  getState.mockResolvedValue(chatSnapshot());
+  await render();
+  postAction.mockRejectedValueOnce({isAxiosError: true, response: {status: 400, data: {detail: 'Wait a moment.'}}});
+  await act(async () => {
+    expect(await api.act('message', {text: 'Build together', to_tribe_id: 4})).toBe(false);
+  });
+  expect(api.state?.messages).toEqual([]);
+  expect(api.error).toBe('Wait a moment.');
+  expect(api.pending).toBeNull();
+});
+
+test('an uncertain message survives remount and retries its exact receipt without a second bubble', async () => {
+  getState.mockResolvedValue(chatSnapshot());
+  await render();
+  postAction.mockRejectedValueOnce({isAxiosError: true});
+  await act(async () => {
+    await api.act('message', {text: 'Build together', to_tribe_id: 4});
+  });
+  const payload = postAction.mock.calls[0][0];
+  expect(api.state?.messages).toHaveLength(1);
+  expect(api.state?.messages[0].delivery_status).toBe('unconfirmed');
+  await act(async () => root.unmount());
+  root = createRoot(container);
+  await render();
+  expect(api.state?.messages).toHaveLength(1);
+  expect(api.state?.messages[0].delivery_status).toBe('unconfirmed');
+  const response = deferred<TribesState>();
+  postAction.mockReturnValueOnce(response.promise);
+  let retry!: Promise<boolean>;
+  await act(async () => {
+    retry = api.retry();
+  });
+  expect(postAction).toHaveBeenLastCalledWith(payload);
+  expect(api.state?.messages).toHaveLength(1);
+  expect(api.state?.messages[0].delivery_status).toBe('sending');
+  const delivered = {...chatSnapshot(), messages: [confirmedMessage()]};
+  getState.mockResolvedValue(delivered);
+  await act(async () => {
+    response.resolve(delivered);
+    await retry;
+  });
+  expect(api.state?.messages).toEqual([confirmedMessage()]);
+});
+
+test('a poll confirms a lost send response by receipt, never by identical message text', async () => {
+  getState.mockResolvedValue(chatSnapshot());
+  await render();
+  postAction.mockRejectedValueOnce({isAxiosError: true});
+  getState.mockResolvedValue({...chatSnapshot(), messages: [confirmedMessage('an-earlier-receipt')]});
+  await act(async () => {
+    await api.act('message', {text: 'Build together', to_tribe_id: 4});
+  });
+  expect(api.state?.messages).toHaveLength(2);
+  expect(api.unconfirmed).toBe(true);
+  const delivered = {...chatSnapshot(), messages: [confirmedMessage()]};
+  getState.mockResolvedValue(delivered);
+  await act(async () => {
+    await api.refresh();
+  });
+  expect(api.state?.messages).toEqual([confirmedMessage()]);
+  expect(api.pending).toBeNull();
+  expect(api.unconfirmed).toBe(false);
+  expect(api.error).toBe('');
+  expect(localStorage.getItem('tribes:tournaments:pending:1:1')).toBeNull();
+});
+
+test.each([
+  [2, 1],
+  [1, 2],
+])('optimistic chat never appears in account %s tournament %s', async (userId, tournamentId) => {
+  getState.mockResolvedValue(chatSnapshot());
+  await render();
+  const response = deferred<TribesState>();
+  postAction.mockReturnValueOnce(response.promise);
+  let sent!: Promise<boolean>;
+  await act(async () => {
+    sent = api.act('message', {text: 'Private message', to_tribe_id: 4});
+  });
+  getState.mockResolvedValue(chatSnapshot(userId, tournamentId));
+  await render(userId, tournamentId);
+  expect(api.state?.messages).toEqual([]);
+  await act(async () => {
+    response.resolve({...chatSnapshot(), messages: [confirmedMessage()]});
+    expect(await sent).toBe(false);
+  });
+  expect(api.state?.messages).toEqual([]);
+});
+
+test('read acknowledgments clear the count without locking game actions or resurrecting it on a stale snapshot', async () => {
+  getState.mockResolvedValue(chatSnapshot());
+  await render();
+  const response = deferred<Awaited<ReturnType<typeof markTribesMessagesRead>>>();
+  markRead.mockReturnValueOnce(response.promise);
+  let read!: Promise<void>;
+  await act(async () => {
+    read = api.markMessagesRead(5, 20);
+  });
+  expect(markRead).toHaveBeenCalledWith(1, 5, 20);
+  expect(api.busy).toBe(false);
+  await act(async () => {
+    response.resolve({diplomacy_unread: [{tribe_id: 5, unread_count: 0, latest_message_id: 20}]});
+    await read;
+  });
+  expect(api.state?.diplomacy_unread?.[0].unread_count).toBe(0);
+  await act(async () => {
+    await api.refresh();
+  });
+  expect(api.state?.diplomacy_unread?.[0].unread_count).toBe(0);
+  getState.mockResolvedValue({
+    ...chatSnapshot(),
+    diplomacy_unread: [{tribe_id: 5, unread_count: 1, latest_message_id: 22}],
+  });
+  await act(async () => {
+    await api.refresh();
+  });
+  expect(api.state?.diplomacy_unread?.[0].unread_count).toBe(1);
+});
+
+test('a late read acknowledgment keeps newer incoming messages and ignores a different tournament', async () => {
+  getState.mockResolvedValue(chatSnapshot());
+  await render();
+  const response = deferred<Awaited<ReturnType<typeof markTribesMessagesRead>>>();
+  markRead.mockReturnValueOnce(response.promise);
+  let read!: Promise<void>;
+  await act(async () => {
+    read = api.markMessagesRead(5, 20);
+  });
+  getState.mockResolvedValue({
+    ...chatSnapshot(),
+    diplomacy_unread: [{tribe_id: 5, unread_count: 1, latest_message_id: 22}],
+  });
+  await act(async () => {
+    await api.refresh();
+    response.resolve({diplomacy_unread: [{tribe_id: 5, unread_count: 0, latest_message_id: 20}]});
+    await read;
+  });
+  expect(api.state?.diplomacy_unread?.[0]).toEqual({tribe_id: 5, unread_count: 1, latest_message_id: 22});
+  const oldRead = deferred<Awaited<ReturnType<typeof markTribesMessagesRead>>>();
+  markRead.mockReturnValueOnce(oldRead.promise);
+  await act(async () => {
+    read = api.markMessagesRead(5, 22);
+  });
+  getState.mockResolvedValue(chatSnapshot(1, 2));
+  await render(1, 2);
+  await act(async () => {
+    oldRead.resolve({diplomacy_unread: [{tribe_id: 5, unread_count: 0, latest_message_id: 22}]});
+    await read;
+  });
+  expect(api.state?.diplomacy_unread?.[0].unread_count).toBe(2);
 });

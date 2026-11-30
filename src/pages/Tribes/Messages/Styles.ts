@@ -228,9 +228,12 @@ export const Confirm = styled.div<{$own: boolean}>`
   }
 `;
 
-export const Conversation = styled.div<{$active: boolean}>`
+export const Conversation = styled.div<{$active: boolean; $unread?: boolean}>`
   align-items: center;
-  background: ${({$active}) => ($active ? palette.white : 'transparent')};
+  background: ${({$active, $unread}) => {
+    if ($active) return palette.white;
+    return $unread ? palette.goldWash : 'transparent';
+  }};
   border: 1px solid ${({$active}) => ($active ? palette.line : 'transparent')};
   border-radius: 12px;
   box-shadow: ${({$active}) => ($active ? shadows.card : 'none')};
@@ -279,15 +282,21 @@ export const Conversation = styled.div<{$active: boolean}>`
 `;
 
 export const ConversationButton = styled.button`
+  align-items: center;
   background: none;
   border: 0;
   color: inherit;
   cursor: pointer;
-  display: block;
+  display: flex;
   font: inherit;
+  gap: 8px;
   padding: 0;
   text-align: left;
   width: 100%;
+
+  strong {
+    flex: 1;
+  }
 
   &::after {
     border-radius: 12px;
@@ -303,6 +312,22 @@ export const ConversationButton = styled.button`
   &:focus-visible::after {
     box-shadow: ${shadows.focus};
   }
+`;
+
+export const UnreadBadge = styled.span`
+  align-items: center;
+  background: ${palette.emberDeep};
+  border-radius: 999px;
+  color: ${palette.white};
+  display: inline-flex;
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 800;
+  justify-content: center;
+  line-height: 1;
+  min-height: 20px;
+  min-width: 20px;
+  padding: 3px 6px;
 `;
 
 export const ConversationProfileLink = styled(UProfileLink)`

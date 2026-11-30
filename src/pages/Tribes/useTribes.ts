@@ -1,8 +1,8 @@
-import {useCallback, useEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import axios from 'axios';
 
-import {getTribesState, performTribesAction, uploadTribeEmblem} from 'api/tribes';
-import {TribesActionData, TribesState} from 'types/tribes';
+import {getTribesState, markTribesMessagesRead, performTribesAction, uploadTribeEmblem} from 'api/tribes';
+import {TribesActionData, TribesMessage, TribesState} from 'types/tribes';
 import {isCancellationError} from 'utils/errors';
 import {extractErrorMessage} from 'utils/forms';
 import {captureGameplayEvent, createGameplayStateTracker, getGameplayFailureReason} from 'utils/gameplayAnalytics';
@@ -85,6 +85,10 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
   const [now, setNow] = useState(Date.now());
   const [pending, setPending] = useState<TribesActionData | null>(() => readPending(userId, tournamentId));
   const [readError, setReadError] = useState('');
+  const [readMessages, setReadMessages] = useState<{scope: string; cursors: Record<number, number>}>({
+    scope: '',
+    cursors: {},
+  });
   const [state, setState] = useState<TribesState | null>(null);
   // True once an attempt at the pending action has ended without an answer (or it was left over from an earlier
   // visit). While the first attempt is still on its way there is nothing to warn about yet.
@@ -95,8 +99,12 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
   const generation = useRef(0);
   const inflight = useRef<{generation: number; requestId: string} | null>(null);
   const offset = useRef(0);
+  const optimistic = useRef<{key: string; message: TribesMessage} | null>(null);
   const readSequence = useRef(0);
   const telemetry = useRef(createGameplayStateTracker('tribes'));
+  const messageScope = `${scope}:${state?.viewer?.tribe_id}:${state?.tournament.starts_at}`;
+  const activeMessageScope = useRef(messageScope);
+  activeMessageScope.current = messageScope;
 
   const refresh = useCallback(
     async (signal?: AbortSignal) => {
@@ -116,6 +124,18 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
         offset.current = new Date(snapshot.server_time).getTime() - Date.now();
         setNow(Date.now() + offset.current);
         setState(snapshot);
+        // Seeing the exact send receipt in a poll proves delivery even if the POST response was lost.
+        const saved = readPending(userId, tournamentId);
+        if (
+          userId &&
+          saved?.action === 'message' &&
+          snapshot.messages?.some((message) => message.user_id === userId && message.request_id === saved.request_id)
+        ) {
+          removePending(userId, tournamentId, saved);
+          setPending(null);
+          setUnconfirmed(false);
+          setError('');
+        }
         setReadError('');
         setLoading(false);
       } catch (failure) {
@@ -125,7 +145,41 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
         }
       }
     },
-    [tournamentId],
+    [tournamentId, userId],
+  );
+
+  const markMessagesRead = useCallback(
+    async (tribeId: number, messageId: number): Promise<void> => {
+      if (!userId || account.current !== scope) return;
+      const version = generation.current;
+      const readingScope = activeMessageScope.current;
+      readSequence.current += 1;
+      const result = await markTribesMessagesRead(tournamentId, tribeId, messageId);
+      if (version !== generation.current || account.current !== scope || activeMessageScope.current !== readingScope)
+        return;
+      // A poll begun before this acknowledgment must not put its old unread count back.
+      readSequence.current += 1;
+      setReadMessages((current) => {
+        const cursors = current.scope === readingScope ? current.cursors : {};
+        return {scope: readingScope, cursors: {...cursors, [tribeId]: Math.max(cursors[tribeId] ?? 0, messageId)}};
+      });
+      setState((current) => {
+        if (!current) return current;
+        const updated = result.diplomacy_unread.find((entry) => entry.tribe_id === tribeId);
+        if (!updated) return current;
+        const previous = current.diplomacy_unread?.find((entry) => entry.tribe_id === tribeId);
+        // Keep arrivals from a newer snapshot; the cursor below still suppresses acknowledged counts.
+        if (previous && previous.latest_message_id > updated.latest_message_id) return current;
+        return {
+          ...current,
+          diplomacy_unread: [
+            ...(current.diplomacy_unread ?? []).filter((entry) => entry.tribe_id !== tribeId),
+            updated,
+          ],
+        };
+      });
+    },
+    [scope, tournamentId, userId],
   );
 
   const send = useCallback(
@@ -344,17 +398,59 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
     return () => window.clearInterval(timer);
   }, []);
 
+  // The server state stays authoritative. One local bubble is layered over it until its receipt is settled.
+  const visibleState = useMemo<TribesState | null>(() => {
+    if (!accountMatches || !state) return null;
+    let {messages} = state;
+    const {viewer} = state;
+    if (pending?.action === 'message' && viewer?.tribe_id && typeof pending.text === 'string') {
+      const key = `${scope}:${pending.request_id}`;
+      if (optimistic.current?.key !== key) {
+        optimistic.current = {
+          key,
+          message: {
+            id: -1,
+            request_id: String(pending.request_id),
+            from_tribe_id: viewer.tribe_id,
+            to_tribe_id: Number(pending.to_tribe_id),
+            user_id: viewer.id,
+            username: viewer.username,
+            avatar: viewer.avatar,
+            text: pending.text.trim(),
+            created_at: state.server_time,
+          },
+        };
+      }
+      const local = optimistic.current.message;
+      if (
+        local.from_tribe_id === viewer.tribe_id &&
+        !(messages ?? []).some((message) => message.user_id === viewer.id && message.request_id === pending.request_id)
+      ) {
+        messages = [...(messages ?? []), {...local, delivery_status: unconfirmed && !busy ? 'unconfirmed' : 'sending'}];
+      }
+    } else {
+      optimistic.current = null;
+    }
+    const diplomacy = state.diplomacy_unread?.map((entry) =>
+      readMessages.scope === messageScope && entry.latest_message_id <= (readMessages.cursors[entry.tribe_id] ?? 0)
+        ? {...entry, unread_count: 0}
+        : entry,
+    );
+    return {...state, messages, diplomacy_unread: diplomacy};
+  }, [accountMatches, busy, messageScope, pending, readMessages, scope, state, unconfirmed]);
+
   return {
     act,
     busy: accountMatches && (busy || !!pending),
     error: accountMatches ? error || readError : '',
     loading: !accountMatches || loading,
+    markMessagesRead,
     now,
     pending: accountMatches ? pending : null,
     refresh,
     retry: () => (accountMatches && pending ? send(pending, true) : Promise.resolve(false)),
     retrying: accountMatches && busy,
-    state: accountMatches ? state : null,
+    state: visibleState,
     unconfirmed: accountMatches && unconfirmed && !!pending,
     uploadEmblem,
   };

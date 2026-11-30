@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-import {TribesActionData, TribesState, TribesTournament} from 'types/tribes';
+import {TribesActionData, TribesDiplomacyUnread, TribesState, TribesTournament} from 'types/tribes';
 import {authorizationHeaders} from 'utils/authentication';
 
 const BASE_URL = `${process.env.REACT_APP_API_URL}/api/tribes`;
@@ -57,13 +57,27 @@ export const getTribesActivity = async (
 
 export const getTribesMessages = async (
   tournamentId: number,
-  before: number,
+  before?: number,
   signal?: AbortSignal,
+  tribeId?: number,
 ): Promise<{results: TribesState['messages']; next_before: number | null}> => {
   const response = await axios.get(`${BASE_URL}/messages`, {
     ...authorizationHeaders(),
-    params: {tournament_id: tournamentId, before},
+    params: {tournament_id: tournamentId, before, ...(tribeId === undefined ? {} : {tribe_id: tribeId})},
     signal,
   });
+  return response.data;
+};
+
+export const markTribesMessagesRead = async (
+  tournamentId: number,
+  tribeId: number,
+  messageId: number,
+): Promise<{diplomacy_unread: TribesDiplomacyUnread[]}> => {
+  const response = await axios.post(
+    `${BASE_URL}/messages/read`,
+    {tournament_id: tournamentId, tribe_id: tribeId, message_id: messageId},
+    authorizationHeaders(),
+  );
   return response.data;
 };

@@ -6,6 +6,7 @@ import {
   getTribesMessages,
   getTribesState,
   getTribesTournaments,
+  markTribesMessagesRead,
   performTribesAction,
   uploadTribeEmblem,
 } from './tribes';
@@ -64,4 +65,33 @@ test('an action and emblem upload retain explicit tournament scope', async () =>
   expect(Array.from(form.keys()).sort()).toEqual(['image', 'tournament_id']);
   expect(form.get('tournament_id')).toBe('14');
   expect(form.get('image')).toBe(image);
+});
+
+test('opens and paginates one private tribe conversation with authentication', async () => {
+  const {signal} = new AbortController();
+  const page = {results: [{id: 41}], next_before: 41};
+  jest.mocked(axios.get).mockResolvedValue({data: page});
+  expect(await getTribesMessages(8, undefined, signal, 3)).toEqual(page);
+  expect(axios.get).toHaveBeenLastCalledWith(expect.stringMatching(/\/tribes\/messages$/), {
+    headers: {Authorization: 'Bearer test'},
+    params: {tournament_id: 8, tribe_id: 3, before: undefined},
+    signal,
+  });
+  await getTribesMessages(8, 41, signal, 3);
+  expect(axios.get).toHaveBeenLastCalledWith(expect.stringMatching(/\/tribes\/messages$/), {
+    headers: {Authorization: 'Bearer test'},
+    params: {tournament_id: 8, tribe_id: 3, before: 41},
+    signal,
+  });
+});
+
+test('acknowledges only the specified incoming message and returns updated unread counts', async () => {
+  const result = {diplomacy_unread: [{tribe_id: 4, unread_count: 2, latest_message_id: 52}]};
+  jest.mocked(axios.post).mockResolvedValue({data: result});
+  expect(await markTribesMessagesRead(8, 3, 41)).toEqual(result);
+  expect(axios.post).toHaveBeenCalledWith(
+    expect.stringMatching(/\/tribes\/messages\/read$/),
+    {tournament_id: 8, tribe_id: 3, message_id: 41},
+    {headers: {Authorization: 'Bearer test'}},
+  );
 });
