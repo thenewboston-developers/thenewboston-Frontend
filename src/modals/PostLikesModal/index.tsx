@@ -4,6 +4,7 @@ import {Heart} from 'lucide-react';
 
 import {createFollower, deleteFollower} from 'api/followers';
 import {getPostLikes} from 'api/postLikes';
+import FollowButton from 'components/FollowButton';
 import Loader from 'components/Loader';
 import Skeleton from 'components/Skeleton';
 import {getUserStats} from 'dispatchers/userStats';
@@ -34,8 +35,6 @@ const PostLikesModal: SFC<PostLikesModalProps> = ({className, close, likeCount, 
   const [hasMore, setHasMore] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
-  // The user who was followed with the pointer still on the button, which does not offer to unfollow until it leaves
-  const [justFollowedUserId, setJustFollowedUserId] = useState<number | null>(null);
   const [likes, setLikes] = useState<PostLike[]>([]);
   const [page, setPage] = useState(1);
   const [pendingUserIds, setPendingUserIds] = useState<number[]>([]);
@@ -120,7 +119,6 @@ const PostLikesModal: SFC<PostLikesModalProps> = ({className, close, likeCount, 
 
     // Shown at once and taken back if the request fails
     setFollowChanges((current) => ({...current, [user.id]: !isFollowing}));
-    setJustFollowedUserId(isFollowing ? null : user.id);
     setPendingUserIds((current) => [...current, user.id]);
 
     try {
@@ -173,26 +171,12 @@ const PostLikesModal: SFC<PostLikesModalProps> = ({className, close, likeCount, 
     const isFollowing = followChanges[user.id] ?? !!like.self_following;
 
     return (
-      <S.FollowButton
-        {...analyticsTarget(isFollowing ? 'unfollow' : 'follow')}
-        $isFollowing={isFollowing}
-        $offersUnfollow={isFollowing && justFollowedUserId !== user.id}
-        aria-label={`${isFollowing ? 'Unfollow' : 'Follow'} ${user.username}`}
-        aria-pressed={isFollowing}
+      <FollowButton
         disabled={pendingUserIds.includes(user.id)}
+        isFollowing={isFollowing}
         onClick={() => handleFollowClick(like, isFollowing)}
-        onPointerLeave={() => setJustFollowedUserId((current) => (current === user.id ? null : current))}
-        type="button"
-      >
-        {isFollowing ? (
-          <>
-            <S.FollowingText>Following</S.FollowingText>
-            <S.UnfollowText>Unfollow</S.UnfollowText>
-          </>
-        ) : (
-          'Follow'
-        )}
-      </S.FollowButton>
+        username={user.username}
+      />
     );
   };
 

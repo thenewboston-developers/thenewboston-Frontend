@@ -2,12 +2,11 @@ import {useEffect, useState} from 'react';
 import {useDispatch, useSelector} from 'react-redux';
 import {useParams} from 'react-router-dom';
 
-import {getFollowers} from 'api/followers';
+import {createFollower, deleteFollower, getFollowers} from 'api/followers';
 import DefaultAvatar from 'assets/default-avatar.svg';
 import logo from 'assets/logo192.png';
 import {ButtonColor} from 'components/Button';
 import SocialLinks from 'components/SocialLinks';
-import {createFollower, deleteFollower} from 'dispatchers/followers';
 import {getUserStats} from 'dispatchers/userStats';
 import {useRequireAuthentication, useToggle, useUser} from 'hooks';
 import FullScreenImageModal from 'modals/FullScreenImageModal';
@@ -69,7 +68,7 @@ const UserDetails: SFC = ({className}) => {
 
     if (selfFollowing) {
       try {
-        await dispatch(deleteFollower(userId));
+        await deleteFollower(userId);
         setSelfFollowing(false);
         await updateUserStats();
       } catch (error) {
@@ -77,7 +76,7 @@ const UserDetails: SFC = ({className}) => {
       }
     } else {
       try {
-        await dispatch(createFollower({following: userId}));
+        await createFollower({following: userId});
         setSelfFollowing(true);
         await updateUserStats();
       } catch (error) {

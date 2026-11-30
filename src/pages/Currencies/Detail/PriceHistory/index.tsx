@@ -5,9 +5,9 @@ import {getTradePriceHistory} from 'api/tradePriceHistory';
 import Skeleton from 'components/Skeleton';
 import {DEFAULT_CURRENCY_TICKER} from 'constants/general';
 import {SFC, TradePriceHistory} from 'types';
+import {formatAmount} from 'utils/currencies';
 import {getTimeAgo, longDate} from 'utils/dates';
 
-import {formatAmount} from '../../Home/utils';
 import HistoryChart, {CHART_HEIGHT} from '../HistoryChart';
 import {getHistoryPoints} from '../utils';
 

@@ -12,8 +12,6 @@ export const getConnectFiveMatchesById = (state: RootState) => state.connectFive
 export const getConnectFiveOutgoingChallenges = (state: RootState) => state.connectFive.outgoingChallenges;
 export const getCurrencies = (state: RootState) => state.currencies.byId;
 export const getExchangeOrders = (state: RootState) => state.exchangeOrders.exchangeOrders;
-export const getFollowers = (state: RootState) => state.followers;
-export const getFollowings = (state: RootState) => state.followings;
 export const getFrontendDeployments = (state: RootState) => state.frontendDeployments;
 export const getInvitationLimits = (state: RootState) => state.invitationLimits;
 export const getInvitations = (state: RootState) => state.invitations;

@@ -6,7 +6,7 @@ import {Img} from 'components/CurrencyLogo/Styles';
 import {Container as UserLabelContainer, Username} from 'components/UserLabel/Styles';
 import {cardStyle, colors, eyebrowStyle, fonts, radii, shadows} from 'styles';
 
-type BadgeTone = 'blue' | 'gray' | 'green';
+export type BadgeTone = 'blue' | 'gray' | 'green';
 
 const BADGE_TONES: Record<BadgeTone, ReturnType<typeof css>> = {
   blue: css`
@@ -77,17 +77,6 @@ export const Container = styled.article`
   }
 `;
 
-export const Created = styled.div`
-  color: ${colors.secondary};
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.4;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-`;
-
 export const CurrencyLogo = styled(UCurrencyLogo)`
   ${Img} {
     background: ${colors.white};
@@ -119,6 +108,18 @@ export const Footer = styled.div`
   justify-content: space-between;
   margin-top: 14px;
   min-height: 28px;
+`;
+
+// The line at the bottom of the card, next to the way to the trading desk
+export const Footnote = styled.div`
+  color: ${colors.secondary};
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 `;
 
 // A soft wash of the colors of the logo behind the top of the card, which gives every currency a look of its own.

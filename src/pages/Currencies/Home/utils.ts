@@ -26,6 +26,9 @@ export interface CurrencyQuery {
 
 export type CurrencyPage = PaginatedResponse<CurrencyListing>;
 
+// Tells the page of the currency that it was opened from the list, so its way back can return to the same spot
+export const CURRENCY_LIST_LINK_STATE = {fromCurrencyList: true};
+
 export const CURRENCY_SCOPE_OPTIONS = [
   {label: 'All', value: CurrencyScope.ALL},
   {label: 'Holding', value: CurrencyScope.HELD},
@@ -51,9 +54,7 @@ export const DEFAULT_QUERY: CurrencyQuery = {
 // Fills the last row at two, three and four cards per row
 export const PAGE_SIZE = 24;
 
-const COMPACT_AMOUNT_THRESHOLD = 1_000_000;
 const MAX_REMEMBERED_PAGES = 40;
-const NEW_CURRENCY_DAYS = 30;
 
 const ORDERINGS: Record<CurrencySort, string> = {
   [CurrencySort.HOLDERS]: '-holder_count',
@@ -88,12 +89,6 @@ export const clearRememberedPages = () => {
   rememberedScroll = null;
 };
 
-// Large supplies are rounded ("1.5M"), everything a card has room for is written out
-export const formatAmount = (value: number): string => {
-  if (value < COMPACT_AMOUNT_THRESHOLD) return value.toLocaleString();
-  return new Intl.NumberFormat(undefined, {maximumFractionDigits: 1, notation: 'compact'}).format(value);
-};
-
 export const getRememberedPage = (key: string): CurrencyPage | null => rememberedPages.get(key) || null;
 
 export const getRequestKey = (params: GetCurrenciesParams): string => JSON.stringify(params);
@@ -115,11 +110,6 @@ export const getSummary = (count: number, {scope, search}: CurrencyQuery): strin
   if (scope === CurrencyScope.HELD) return `${currencies} in your wallets${matching}`;
   if (search) return `${currencies}${matching}`;
   return `${currencies} created by the community`;
-};
-
-export const isNewCurrency = (createdDate: Date | string, now: Date = new Date()): boolean => {
-  const days = (now.getTime() - new Date(createdDate).getTime()) / (24 * 60 * 60 * 1000);
-  return days < NEW_CURRENCY_DAYS;
 };
 
 // Anything the address does not say, or says wrong, falls back to the default. The scopes that are about the member

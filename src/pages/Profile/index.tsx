@@ -1,6 +1,6 @@
-import {useEffect} from 'react';
+import {useEffect, useLayoutEffect, useRef} from 'react';
 import {useDispatch, useSelector} from 'react-redux';
-import {Route, useParams} from 'react-router-dom';
+import {Route, useNavigationType, useParams} from 'react-router-dom';
 
 import SentryRoutes from 'components/SentryRoutes';
 import {getInvitationLimit} from 'dispatchers/invitationLimits';
@@ -22,9 +22,23 @@ import * as S from './Styles';
 
 const Profile: SFC = ({className}) => {
   const {id} = useParams();
+  const containerRef = useRef<HTMLDivElement>(null);
   const dispatch = useDispatch<AppDispatch>();
+  const navigationType = useNavigationType();
   const self = useSelector(getSelf);
   const userId = id ? parseInt(id, 10) : null;
+
+  // A profile that is opened starts at its top. The main area keeps its scroll position from page to page, which
+  // would open a member who was picked far down a list in the middle of their posts. On the way back the position is
+  // left to the page that is returned to
+  useLayoutEffect(() => {
+    if (navigationType === 'POP') return;
+
+    const scrollRoot = containerRef.current?.closest<HTMLElement>('#main-scrollable-area');
+    if (scrollRoot) scrollRoot.scrollTop = 0;
+    // Only another profile counts, moving between the tabs of one leaves the page where it is
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId]);
 
   useEffect(() => {
     (async () => {
@@ -46,7 +60,7 @@ const Profile: SFC = ({className}) => {
   }, [dispatch, self.id, userId]);
 
   return (
-    <S.Container className={className}>
+    <S.Container className={className} ref={containerRef}>
       <SentryRoutes>
         <Route element={<Layout />}>
           {/* TODO: replace hardcoded paths with constants */}

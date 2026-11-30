@@ -8,9 +8,9 @@ import SocialLinks from 'components/SocialLinks';
 import UserLabel from 'components/UserLabel';
 import {DEFAULT_CURRENCY_TICKER} from 'constants/general';
 import {Currency, CurrencyListing, SFC} from 'types';
+import {isNewCurrency} from 'utils/currencies';
 import {getTimeAgo, longDate} from 'utils/dates';
 
-import {isNewCurrency} from '../../Home/utils';
 import {hasStats} from '../utils';
 
 import * as S from './Styles';

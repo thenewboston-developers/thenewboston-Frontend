@@ -1,9 +1,9 @@
 import {CreatedModified} from 'types/createdModified';
-import {Currency} from 'types/currencies';
+import {CurrencyListing} from 'types/currencies';
 
 export interface UserWallet extends CreatedModified {
   balance: number;
-  currency: Currency;
+  currency: CurrencyListing;
   id: number;
   is_owner: boolean;
   rank: number;
