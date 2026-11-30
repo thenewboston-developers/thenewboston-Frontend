@@ -92,6 +92,10 @@ export interface TribesReaction {
 }
 export interface TribesMessage {
   id: number;
+  // Matches the durable send receipt, including after a lost response and a retry.
+  request_id?: string | null;
+  // Only local messages awaiting their receipt have a delivery status.
+  delivery_status?: 'sending' | 'unconfirmed';
   from_tribe_id: number;
   to_tribe_id: number;
   user_id: number;
@@ -128,7 +132,13 @@ export interface TribesStanding {
   rank: number;
   attacks: TribesAttack[];
 }
+export interface TribesDiplomacyUnread {
+  tribe_id: number;
+  unread_count: number;
+  latest_message_id: number;
+}
 export interface TribesState {
+  diplomacy_unread?: TribesDiplomacyUnread[];
   tournament: TribesTournament;
   server_time: string;
   catalog: {
@@ -196,6 +206,7 @@ export interface TribesPanelProps {
   busy: boolean;
   canPlay: boolean;
   go?: (section: string) => void;
+  markMessagesRead?: (tribeId: number, messageId: number) => Promise<void>;
   now: number;
   state: TribesState;
   tribe?: Tribe;

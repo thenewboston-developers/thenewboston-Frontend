@@ -35,6 +35,7 @@ import ItemIcon from './art/ItemIcon';
 import AnimatedNumber from './components/AnimatedNumber';
 import Countdown from './components/Countdown';
 import Emblem from './components/Emblem';
+import {UnreadBadge} from './Messages/Styles';
 import Activity from './Activity';
 import {date, day, plural} from './common';
 import Dashboard from './Dashboard';
@@ -117,6 +118,7 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
   const requested = moved ?? section;
   const tab = SECTIONS.some((entry) => entry.id === requested) ? requested! : 'home';
   const tribe = state?.tribes.find((entry) => entry.id === state.viewer?.tribe_id);
+  const unreadLetters = state?.diplomacy_unread?.reduce((total, entry) => total + entry.unread_count, 0) ?? 0;
   const status = state?.tournament.status;
   const startsAt = state ? new Date(state.tournament.starts_at).getTime() : 0;
   const endsAt = state ? new Date(state.tournament.ends_at).getTime() : 0;
@@ -251,7 +253,7 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
     if (scroller && item && scroller.scrollWidth > scroller.clientWidth) {
       scroller.scrollTo?.({behavior: 'smooth', left: item.offsetLeft - (scroller.clientWidth - item.offsetWidth) / 2});
     }
-  }, [current, handleMeasure, sections.length]);
+  }, [current, handleMeasure, sections.length, unreadLetters]);
 
   // Labels change width when the window resizes or the interface font finishes loading
   useEffect(() => {
@@ -270,8 +272,8 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
   useEffect(() => {
     if (section !== 'messages' || !loaded) return;
     document.getElementById('messages')?.scrollIntoView?.({block: 'start'});
-    navigate(`/tribes/tournaments/${tournamentId}/home`, {replace: true});
-  }, [loaded, navigate, section, tournamentId]);
+    navigate(`/tribes/tournaments/${tournamentId}/home${location.search}`, {replace: true});
+  }, [loaded, location.search, navigate, section, tournamentId]);
 
   // The tribe page was folded into the rosters and the battle report into the overview. An address from then is
   // rewritten to where its contents went.
@@ -287,6 +289,7 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
       busy,
       canPlay: !!(active && tribe),
       go: handleGo,
+      markMessagesRead: game.markMessagesRead,
       now,
       state,
       tribe,
@@ -475,10 +478,31 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
               >
                 <Icon size={16} strokeWidth={2.2} />
                 {text}
+                {id === 'home' && unreadLetters > 0 && (
+                  <UnreadBadge aria-label={`${unreadLetters} unread diplomacy messages`} role="status">
+                    {unreadLetters}
+                  </UnreadBadge>
+                )}
               </S.NavItem>
             ))}
           </S.NavScroller>
         </S.Nav>
+        {unreadLetters > 0 && (
+          <S.Banner $tone="sky">
+            <Info size={18} />
+            <div>{plural(unreadLetters, 'unread diplomacy message')} from other tribes.</div>
+            <S.Button
+              $size="small"
+              onClick={() =>
+                handleGo(
+                  `messages?conversation=${state?.diplomacy_unread?.find((entry) => entry.unread_count > 0)?.tribe_id}`,
+                )
+              }
+            >
+              Read letters
+            </S.Button>
+          </S.Banner>
+        )}
         {state?.tournament.status === 'finished' && (
           <S.Banner $tone="sky">
             <Info size={18} />

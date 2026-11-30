@@ -139,8 +139,8 @@ const Message = ({
   const tagged = message.mentions ?? [];
   // Whether the message tags the viewer
   const forViewer = !deleted && viewerId !== undefined && tagged.some((mention) => mention.id === viewerId);
-  const canEdit = canChange && own && !deleted;
-  const canReact = canChange && !deleted && emoji.length > 0;
+  const canEdit = canChange && own && !deleted && !message.delivery_status;
+  const canReact = canChange && !deleted && !message.delivery_status && emoji.length > 0;
   const hasActions = (canEdit || canReact) && !editing;
 
   // A picker or question that opens takes the keyboard focus, and hands it back to the buttons when it is dismissed.
@@ -337,7 +337,13 @@ const Message = ({
         </header>
         {renderText()}
         <small>
-          {date(message.created_at)}
+          {message.delivery_status ? (
+            <span role="status">
+              {message.delivery_status === 'sending' ? 'Sending…' : 'Not confirmed · retry above'}
+            </span>
+          ) : (
+            date(message.created_at)
+          )}
           {message.edited_at && !deleted && <span title={`Edited ${date(message.edited_at)}`}> · edited</span>}
         </small>
         {hasActions && renderActions()}

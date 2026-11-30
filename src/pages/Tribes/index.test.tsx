@@ -2,6 +2,7 @@ import {act} from 'react';
 import {createRoot, Root} from 'react-dom/client';
 import {MemoryRouter, Route, Routes, useLocation} from 'react-router-dom';
 
+import {getTribesMessages} from 'api/tribes';
 import {TribesState} from 'types/tribes';
 
 import Tribes from './index';
@@ -182,6 +183,7 @@ beforeEach(() => {
     busy: false,
     error: '',
     loading: false,
+    markMessagesRead: jest.fn().mockResolvedValue(undefined),
     now,
     pending: null,
     refresh: jest.fn(),
@@ -1153,4 +1155,21 @@ it('puts what to build first at the head of the overview and opens Production on
   } finally {
     jest.useRealTimers();
   }
+});
+
+it('shows unread diplomacy on every game section and leads back to the letters', async () => {
+  state.diplomacy_unread = [{tribe_id: 2, unread_count: 3, latest_message_id: 40}];
+  jest.mocked(getTribesMessages).mockResolvedValue({results: [], next_before: null});
+  await render('/tribes/tournaments/1/production');
+  const navigation = container.querySelector('[aria-label="Tribes sections"]')!;
+  expect(navigation.querySelector('[aria-label="3 unread diplomacy messages"]')).toHaveTextContent('3');
+  expect(container).toHaveTextContent('3 unread diplomacy messages from other tribes.');
+  expect(container.querySelector('#messages')).toBeNull();
+  await click('Read letters');
+  expect(pathname).toBe('/tribes/tournaments/1/home');
+  expect(container.querySelector('#messages')).not.toBeNull();
+  expect(container.querySelector('[aria-label="3 unread messages from Golden Owls"]')).toHaveTextContent('3');
+  expect(container.querySelector('[aria-label="Conversations"] [aria-pressed="true"]')).toHaveTextContent(
+    'Golden Owls',
+  );
 });
