@@ -50,6 +50,12 @@ describe('getNotificationPath', () => {
     expect(path({notification_type: NotificationType.CONNECT_FIVE_CHALLENGE})).toBe('/connect-five/home');
   });
 
+  it('opens the tournament at the message a player was tagged in', () => {
+    expect(path({message_id: 110, notification_type: NotificationType.TRIBES_MENTION, tournament_id: 2})).toBe(
+      '/tribes/tournaments/2/home?message=110',
+    );
+  });
+
   it('opens the orders of a filled exchange order and nothing for unknown types', () => {
     expect(path({notification_type: NotificationType.EXCHANGE_ORDER_FILLED})).toBe('/exchange/orders');
     expect(path({notification_type: 'SOMETHING_NEW'})).toBeNull();

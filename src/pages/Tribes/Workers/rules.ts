@@ -81,6 +81,26 @@ export const shortage = (inputs: [string, number][], stock: TribesInventory, bas
 export const facilityItems = (catalog: TribesState['catalog']) =>
   Object.keys(catalog.buildings).filter((item) => isFacility(catalog, item));
 
+// What a facility is for: the goods that can only be made by a tribe that has it
+export const facilityGoods = (catalog: TribesState['catalog'], item: string) =>
+  Object.keys(catalog.recipes).filter((recipe) => catalog.recipes[recipe].facility === item);
+
+// The facilities this one waits for: what is made here is made of their goods. A workshop turns iron ingots into
+// tools and weapons, and ingots come out of a furnace, so a workshop without a furnace has nothing to work with.
+export const facilityNeeds = (catalog: TribesState['catalog'], item: string) => {
+  const inputs = new Set(facilityGoods(catalog, item).flatMap((recipe) => Object.keys(catalog.recipes[recipe].inputs)));
+  return facilityItems(catalog).filter(
+    (other) => other !== item && facilityGoods(catalog, other).some((good) => inputs.has(good)),
+  );
+};
+
+// The facilities in the order worth building them: one that another waits for comes first
+export const facilityOrder = (catalog: TribesState['catalog']) =>
+  [...facilityItems(catalog)].sort(
+    (first, second) =>
+      Number(facilityNeeds(catalog, first).includes(second)) - Number(facilityNeeds(catalog, second).includes(first)),
+  );
+
 // A facility counts for the whole tribe wherever it stands, so it is looked for on every plot
 export const facilityStatus = (state: TribesState, tribe: Tribe | undefined, item: string): Structure => {
   const owned = ownedPlots(state, tribe);

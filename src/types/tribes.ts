@@ -102,6 +102,8 @@ export interface TribesMessage {
   deleted_at?: string | null;
   // Each emoji in the order it was first used, with the players who chose it
   reactions?: TribesReaction[];
+  // The players tagged in the text with an @ and their name, in the order they are first tagged
+  mentions?: {id: number; username: string}[];
 }
 export interface TribesAttack {
   unit_id: number;

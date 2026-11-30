@@ -1,25 +1,29 @@
 import {Check, Clock, Landmark, X} from 'lucide-react';
 
-import {TribesPanelProps} from 'types/tribes';
+import {TribesInventory, TribesPanelProps} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
-import {label, memberName, plotName, time} from '../common';
+import {count, duration, label, memberName, ownedPlots, plotName, time} from '../common';
 
 import Build from './Build';
-import {facilityItems, facilitySite, facilityStatus, Structure} from './rules';
+import {buildOrder, facilityGains} from './opening';
+import {facilityGoods, facilityNeeds, facilityOrder, facilitySite, facilityStatus, Structure} from './rules';
 import * as S from './Styles';
 import {a, list} from './words';
 
+const lower = (item: string) => label(item).toLowerCase();
+
 // The buildings a tribe has one of. They are shown before anything else in the section because they decide which
-// recipes can be made at all, and each one is built from here, where it can be seen whether the tribe has it.
+// recipes can be made at all, and each one is built from here, where it can be seen whether the tribe has it. One
+// that is not built yet says what it would give the tribe and what it takes, without a form having to be opened.
 const Facilities = ({
   onOpen,
   open,
   ...props
 }: TribesPanelProps & {onOpen: (item: string | null) => void; open: string | null}) => {
-  const {canPlay, state, tribe} = props;
+  const {canPlay, go, state, tribe} = props;
   const {catalog} = state;
-  const items = facilityItems(catalog);
+  const items = facilityOrder(catalog);
   if (!tribe || !items.length) return null;
   const facilities = items.map((item) => facilityStatus(state, tribe, item));
   const built = facilities.filter((facility) => facility.state === 'built').length;
@@ -27,10 +31,90 @@ const Facilities = ({
   const buildable = (facility: Structure) => facility.state === 'none' && canPlay && !!catalog.recipes[facility.item];
   const chosen = facilities.find((facility) => facility.item === open && buildable(facility));
   const site = chosen ? facilitySite(state, tribe, chosen.item) : undefined;
+  const owned = ownedPlots(state, tribe);
+  const pack = state.viewer?.inventory ?? {};
+  const warehouse = tribe.inventory ?? {};
+  // The facility the tribe does well to build now, and whether it is the very first
+  const steps = buildOrder(state, tribe);
+  const next = steps.find((step) => step.stage === 'now' && items.includes(step.id))?.id;
+
+  const renderCost = (item: string) => {
+    const recipe = catalog.recipes[item];
+    if (!recipe) return null;
+    const inputs = Object.entries(recipe.inputs);
+    const lack = (stock: TribesInventory) =>
+      inputs.reduce((total, [input, need]) => total + Math.max(0, need - (stock[input] ?? 0)), 0);
+    // One store pays for a building. The one that is nearer to having everything is the one spoken about.
+    const fromPack = lack(pack) < lack(warehouse);
+    const stock = fromPack ? pack : warehouse;
+    const short = inputs.filter(([input, need]) => (stock[input] ?? 0) < need);
+    // Where a missing raw material is gathered, for the ones that come from land
+    const sources = short
+      .map(([input]) => ({
+        input,
+        terrain: Object.keys(catalog.land).find((land) => catalog.land[land].resource === input),
+      }))
+      .filter((source): source is {input: string; terrain: string} => !!source.terrain);
+    const landless = sources.some(({terrain}) => !owned.some((plot) => plot.terrain === terrain));
+    return (
+      <S.FacilityCost>
+        <h4>What it costs</h4>
+        <S.FacilityCostChips>
+          {inputs.map(([input, need]) => (
+            <S.FacilityCostChip $short={(stock[input] ?? 0) < need} key={input}>
+              <ItemIcon item={input} size={20} />
+              {count(need)} {lower(input)}
+            </S.FacilityCostChip>
+          ))}
+          <S.FacilityCostChip>
+            <Clock size={14} style={{marginLeft: 4}} />
+            {duration(recipe.seconds)} of work
+          </S.FacilityCostChip>
+        </S.FacilityCostChips>
+        {short.length ? (
+          <p>
+            {fromPack ? 'Your pack' : 'The warehouse'} is short{' '}
+            {list(
+              short.map(([input, need]) => `${count(need - (stock[input] ?? 0))} ${lower(input)}`),
+              'and',
+            )}
+            .{' '}
+            {!!sources.length && (
+              <>
+                {list(
+                  sources.map(
+                    ({input, terrain}, index) =>
+                      `${index ? lower(input) : label(input)} ${index ? '' : 'comes '}from ${a(lower(terrain))}`,
+                  ),
+                  'and',
+                )}
+                .{' '}
+              </>
+            )}
+            {landless ? (
+              <>
+                <S.TextButton onClick={() => go?.('world')} type="button">
+                  Buy that land on the map
+                </S.TextButton>{' '}
+                and gather there, or{' '}
+              </>
+            ) : (
+              'Gather more below, or '
+            )}
+            <S.TextButton onClick={() => go?.('market')} type="button">
+              buy {short.length > 1 ? 'them' : 'it'} on the marketplace
+            </S.TextButton>
+            .
+          </p>
+        ) : (
+          <p>{fromPack ? 'Your pack' : 'The warehouse'} has all of it. Ready to build.</p>
+        )}
+      </S.FacilityCost>
+    );
+  };
 
   const renderWhere = ({job, plot, state: stage}: Structure) => {
-    if (stage === 'built') return plot ? `Stands on ${plotName(plot)}` : 'Built';
-    if (stage === 'none' || !job) return 'Your tribe does not have one yet';
+    if (stage === 'built' || !job) return plot ? `Stands on ${plotName(plot)}` : 'Built';
     const mine = job.user_id === state.viewer?.id;
     const who = mine ? 'You' : memberName(state, job.user_id);
     let doing = mine ? 'have it queued' : 'has it queued';
@@ -58,13 +142,17 @@ const Facilities = ({
       <S.Facilities>
         {facilities.map((facility) => {
           const {item, state: stage} = facility;
-          const name = label(item).toLowerCase();
-          const made = Object.keys(catalog.recipes)
-            .filter((recipe) => catalog.recipes[recipe].facility === item)
-            .map((recipe) => label(recipe).toLowerCase());
+          const name = lower(item);
+          const made = facilityGoods(catalog, item).map(lower);
+          const gains = facilityGains(catalog, item);
           const opened = open === item && buildable(facility);
+          // A facility whose recipes are made of another facility's goods is of little use before that one stands
+          const waits = facilityNeeds(catalog, item).filter(
+            (other) => facilities.find((entry) => entry.item === other)?.state !== 'built',
+          );
+          const first = stage === 'none' && next === item;
           return (
-            <S.Facility $stage={stage} data-facility={item} key={item}>
+            <S.Facility $first={first} $stage={stage} data-facility={item} key={item}>
               <S.FacilityArt $stage={stage}>
                 <ItemIcon item={item} size={40} />
               </S.FacilityArt>
@@ -86,17 +174,37 @@ const Facilities = ({
                       <X size={11} strokeWidth={3} /> Not built
                     </S.Badge>
                   )}
+                  {first && (
+                    <S.Badge $tone="gold">{item === items[0] ? 'Build this first' : 'Build this next'}</S.Badge>
+                  )}
                 </S.FacilityName>
-                {!!made.length && (
+                {stage === 'built' && !!made.length && <p>Every member can make: {list(made, 'and')}.</p>}
+                {stage !== 'built' && !!gains.length && (
+                  <S.FacilityGains aria-label={`What ${a(name)} gives your tribe`}>
+                    {gains.map((gain) => (
+                      <li key={gain}>
+                        <Check size={13} strokeWidth={3} />
+                        {gain}
+                      </li>
+                    ))}
+                  </S.FacilityGains>
+                )}
+                {stage === 'none' && !!waits.length && (
                   <p>
-                    {stage === 'built' ? 'Every member can make:' : 'Needed to make:'} {list(made, 'and')}.
+                    What is made here is made of{' '}
+                    {list(
+                      waits.flatMap((other) => facilityGoods(catalog, other)).map((good) => `${lower(good)}s`),
+                      'and',
+                    )}{' '}
+                    from {a(lower(waits[0]))}, so build the {lower(waits[0])} first.
                   </p>
                 )}
-                <small>{renderWhere(facility)}</small>
+                {buildable(facility) && renderCost(item)}
+                {stage !== 'none' && <small>{renderWhere(facility)}</small>}
               </S.FacilityBody>
               {buildable(facility) && (
                 <S.Button
-                  $secondary={opened}
+                  $secondary={opened || !first}
                   $size="small"
                   aria-expanded={opened}
                   onClick={() => onOpen(opened ? null : item)}
@@ -111,7 +219,7 @@ const Facilities = ({
       </S.Facilities>
       {chosen && site && (
         <S.BuildPanel key={chosen.item}>
-          <h3>Build {a(label(chosen.item).toLowerCase())}</h3>
+          <h3>Build {a(lower(chosen.item))}</h3>
           <Build
             {...props}
             item={chosen.item}
@@ -123,7 +231,7 @@ const Facilities = ({
             }
             onDone={() => onOpen(null)}
             plot={site}
-            submit={`Build the ${label(chosen.item).toLowerCase()}`}
+            submit={`Build the ${lower(chosen.item)}`}
           />
         </S.BuildPanel>
       )}

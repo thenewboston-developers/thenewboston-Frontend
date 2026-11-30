@@ -236,6 +236,25 @@ const Notification: SFC<NotificationProps> = ({className, notification}) => {
           badge: {icon: mdiAccountPlus, kind: 'neutral'},
           summary: 'started following you',
         };
+      case NotificationType.TRIBES_MENTION: {
+        const {from_tribe, mentioner, message_preview, to_tribe, tournament_title} = payload;
+        const isTribeChat = from_tribe.id === to_tribe.id;
+
+        return {
+          actor: mentioner,
+          badge: {icon: mdiAt, kind: 'mention'},
+          body: (
+            <>
+              {renderComment({content: message_preview, tip: null}, false)}
+              {renderDetails([
+                `Tribes · ${tournament_title}`,
+                isTribeChat ? `${from_tribe.name} tribe chat` : `${from_tribe.name} to ${to_tribe.name}`,
+              ])}
+            </>
+          ),
+          summary: isTribeChat ? 'mentioned you in your tribe’s chat' : 'mentioned you in a letter between tribes',
+        };
+      }
       default:
         return null;
     }

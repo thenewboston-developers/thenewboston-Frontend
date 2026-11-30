@@ -2,10 +2,12 @@ import {FormEvent, KeyboardEvent, memo, MouseEvent, useEffect, useLayoutEffect, 
 import {Pencil, SmilePlus, Trash2} from 'lucide-react';
 
 import {TribesActionData, TribesMessage} from 'types/tribes';
+import {splitMentions} from 'utils/strings';
 
 import {date} from '../common';
 import PlayerAvatar from '../components/PlayerAvatar';
 
+import MentionField, {Taggable} from './MentionField';
 import * as S from './Styles';
 
 // What a message has open on top of it: its row of buttons (kept open after a tap), the emoji to choose from, or
@@ -19,11 +21,15 @@ export interface MessageProps {
   change: (action: string, data: TribesActionData) => Promise<boolean>;
   editing: boolean;
   emoji: string[];
+  // True for the message a notification led to: it is marked for a moment so it is found at a glance
+  highlighted?: boolean;
   menu: MessageMenu | null;
   message: TribesMessage;
   names: Map<number, string>;
   onEdit: (id: number | null) => void;
   onMenu: (id: number, menu: MessageMenu | null) => void;
+  // Who can be tagged while this message is reworded
+  taggable: Taggable[];
   // The sender's tribe, named on letters between tribes
   tribe: string | null;
   viewerId: number | undefined;
@@ -36,11 +42,13 @@ const Editor = ({
   busy,
   onCancel,
   onSave,
+  people,
   text,
 }: {
   busy: boolean;
   onCancel: () => void;
   onSave: (text: string) => void;
+  people: Taggable[];
   text: string;
 }) => {
   const [draft, setDraft] = useState(text);
@@ -81,12 +89,14 @@ const Editor = ({
     <S.Editor onSubmit={handleSubmit}>
       <S.Field>
         <span className="sr-only">Edit your message</span>
-        <textarea
+        <MentionField
           aria-label="Edit your message"
+          field={field}
           maxLength={2000}
           onChange={(event) => setDraft(event.target.value)}
+          onInsert={setDraft}
           onKeyDown={handleKeyDown}
-          ref={field}
+          people={people}
           required
           rows={1}
           value={draft}
@@ -111,11 +121,13 @@ const Message = ({
   change,
   editing,
   emoji,
+  highlighted,
   menu,
   message,
   names,
   onEdit,
   onMenu,
+  taggable,
   tribe,
   viewerId,
 }: MessageProps) => {
@@ -124,6 +136,9 @@ const Message = ({
   const deleted = !!message.deleted_at;
   const own = message.user_id === viewerId;
   const reactions = message.reactions ?? [];
+  const tagged = message.mentions ?? [];
+  // Whether the message tags the viewer
+  const forViewer = !deleted && viewerId !== undefined && tagged.some((mention) => mention.id === viewerId);
   const canEdit = canChange && own && !deleted;
   const canReact = canChange && !deleted && emoji.length > 0;
   const hasActions = (canEdit || canReact) && !editing;
@@ -265,19 +280,49 @@ const Message = ({
 
   const renderText = () => {
     if (deleted) return <p>{own ? 'You deleted this message.' : 'This message was deleted.'}</p>;
-    if (editing) return <Editor busy={busy} onCancel={() => onEdit(null)} onSave={handleSave} text={message.text} />;
-    return <p>{message.text}</p>;
+    if (editing)
+      return (
+        <Editor busy={busy} onCancel={() => onEdit(null)} onSave={handleSave} people={taggable} text={message.text} />
+      );
+    return <p>{renderWords()}</p>;
+  };
+
+  // The names the server recorded as tagged stand out and lead to that player; any other @ is plain text
+  const renderWords = () => {
+    if (!tagged.length) return message.text;
+    const ids = new Map(tagged.map((mention) => [mention.username.toLowerCase(), mention.id]));
+    return splitMentions(
+      message.text,
+      tagged.map((mention) => mention.username),
+    ).map((part, index) => {
+      const id = part.isMention ? ids.get(part.text.slice(1).toLowerCase()) : undefined;
+      return id === undefined ? (
+        part.text
+      ) : (
+        <S.Mention $me={id === viewerId} $own={own} key={index} to={`/profile/${id}`}>
+          {part.text}
+        </S.Mention>
+      );
+    });
   };
 
   return (
-    <S.Bubble $open={!!menu} $own={own} data-message={message.id}>
+    <S.Bubble
+      $open={!!menu}
+      $own={own}
+      data-highlighted={highlighted || undefined}
+      data-message={message.id}
+      data-tagged={forViewer || undefined}
+    >
       <S.AvatarLink aria-hidden="true" tabIndex={-1} to={`/profile/${message.user_id}`}>
         <PlayerAvatar avatar={message.avatar} name={message.username} size={28} />
       </S.AvatarLink>
       <S.BubbleBody
         $deleted={deleted}
         $editing={editing}
+        $flash={highlighted}
         $own={own}
+        $tagged={forViewer}
         onClick={handleBodyClick}
         onKeyDown={handleBodyKeyDown}
         ref={body}

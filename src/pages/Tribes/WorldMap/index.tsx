@@ -76,6 +76,11 @@ const GROUND: Record<string, [string, string]> = {
   wilderness: ['#86b46c', '#7fad66'],
 };
 
+// The viewer's own land: sunlit ground inside a gold line on a dark edge, which reads on every kind of ground and
+// whatever color the tribe was given
+const OWN_LIGHT = 'rgba(255, 238, 160, 0.5)';
+const OWN_EDGE = 'rgba(13, 31, 26, 0.92)';
+
 const hex = (color: string | undefined) => (color && /^#[0-9a-f]{6}$/i.test(color) ? color : '#46634a');
 
 // Which building stands on which quarter of a plot (back, left, right, front). The back is left to the land. A
@@ -103,11 +108,14 @@ interface Geometry {
 const Terrain = memo(
   ({
     geometry,
+    ownId,
     owners,
     plots,
     size,
   }: {
     geometry: Geometry;
+    // The viewer's tribe, whose land is lit instead of tinted
+    ownId: number | undefined;
     owners: Map<number, Tribe>;
     plots: TribesPlot[];
     size: {columns: number; rows: number};
@@ -149,7 +157,10 @@ const Terrain = memo(
                   stroke="rgba(13, 31, 26, 0.16)"
                   strokeWidth="1"
                 />
-                {owner && <path d={DIAMOND} fill={hex(owner.color)} opacity="0.3" />}
+                {/* Land of another tribe takes that tribe's color. The viewer's own is lit up instead: a tint in the
+                    tribe's color can be next to invisible on ground of nearly the same color. */}
+                {owner && owner.id !== ownId && <path d={DIAMOND} fill={hex(owner.color)} opacity="0.3" />}
+                {owner && owner.id === ownId && <path d={DIAMOND} data-own-land={plot.id} fill={OWN_LIGHT} />}
               </g>
             </g>
           );
@@ -341,7 +352,7 @@ const WorldMap = ({canExpand, compact, onSelect, ranges, selectedId, state, trib
   );
 
   const borders = useMemo(() => {
-    const segments: {color: string; d: string; key: string}[] = [];
+    const segments: {color: string; d: string; key: string; own: boolean}[] = [];
     plots.forEach((plot) => {
       if (plot.tribe_id === null) return;
       const [x, y] = geometry.position(plot);
@@ -360,11 +371,13 @@ const WorldMap = ({canExpand, compact, onSelect, ranges, selectedId, state, trib
       ];
       edges.forEach(([dx, dy, from, to]) => {
         if (lookup.get(`${plot.x + dx}:${plot.y + dy}`)?.tribe_id === plot.tribe_id) return;
-        segments.push({color, d: `M${from}L${to}`, key: `${plot.id}:${dx}:${dy}`});
+        segments.push({color, d: `M${from}L${to}`, key: `${plot.id}:${dx}:${dy}`, own: plot.tribe_id === tribe?.id});
       });
     });
     return segments;
-  }, [geometry, lookup, owners, plots]);
+  }, [geometry, lookup, owners, plots, tribe?.id]);
+  const ownBorders = useMemo(() => borders.filter((segment) => segment.own), [borders]);
+  const otherBorders = useMemo(() => borders.filter((segment) => !segment.own), [borders]);
 
   // One label a plot: the attack and defense standing on it, and one marker for each sort of work under way there,
   // however many members are at it
@@ -689,13 +702,25 @@ const WorldMap = ({canExpand, compact, onSelect, ranges, selectedId, state, trib
             fill="rgba(0, 0, 0, 0.3)"
           />
           {/* Ground markings sit beneath all scenery, including objects on neighboring tiles. */}
-          <Terrain geometry={geometry} owners={owners} plots={orderedPlots} size={grid} />
+          <Terrain geometry={geometry} ownId={tribe?.id} owners={owners} plots={orderedPlots} size={grid} />
           <g fill="none" strokeLinecap="round">
-            {borders.map((segment) => (
+            {otherBorders.map((segment) => (
               <path className="border-edge" d={segment.d} key={segment.key} stroke="rgba(255, 253, 246, 0.85)" />
             ))}
-            {borders.map((segment) => (
+            {otherBorders.map((segment) => (
               <path className="border-line" d={segment.d} key={segment.key} stroke={segment.color} />
+            ))}
+          </g>
+          {/* The viewer's own border is drawn last and heaviest, so no neighbor's line runs over it */}
+          <g data-own-border fill="none" strokeLinecap="round">
+            {ownBorders.map((segment) => (
+              <path className="border-own-glow" d={segment.d} key={segment.key} stroke={palette.goldBright} />
+            ))}
+            {ownBorders.map((segment) => (
+              <path className="border-own-edge" d={segment.d} key={segment.key} stroke={OWN_EDGE} />
+            ))}
+            {ownBorders.map((segment) => (
+              <path className="border-own-line" d={segment.d} key={segment.key} stroke={palette.goldBright} />
             ))}
           </g>
           {(ranges ?? []).map((range) => {
@@ -888,6 +913,7 @@ const WorldMap = ({canExpand, compact, onSelect, ranges, selectedId, state, trib
             {label(tip.terrain)} · {tip.x + 1}, {tip.y + 1}
           </strong>
           <span>
+            {tipOwner && tipOwner.id === tribe?.id && 'Your land · '}
             {tipOwner ? tribeLabel(tipOwner) : 'Unclaimed land'}
             {tip.buildings.length ? ` · ${tip.buildings.map(label).join(', ')}` : ''}
           </span>

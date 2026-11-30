@@ -40,6 +40,8 @@ export const getNotificationPath = (payload: NotificationPayload): string | null
       return getPostDetailPath(payload.post_id);
     case NotificationType.PROFILE_FOLLOW:
       return `/profile/${payload.follower.id}`;
+    case NotificationType.TRIBES_MENTION:
+      return `/tribes/tournaments/${payload.tournament_id}/home?message=${payload.message_id}`;
     default:
       return null;
   }

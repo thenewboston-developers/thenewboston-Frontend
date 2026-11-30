@@ -208,6 +208,20 @@ export const Stage = styled.div`
     stroke-width: calc(2.6px * var(--line-scale, 1));
   }
 
+  /* The viewer's own land: a gold line on a dark edge inside a soft glow, heavier than any other border */
+  .border-own-edge {
+    stroke-width: calc(6.8px * var(--line-scale, 1));
+  }
+
+  .border-own-glow {
+    opacity: 0.5;
+    stroke-width: calc(16px * var(--line-scale, 1));
+  }
+
+  .border-own-line {
+    stroke-width: calc(5px * var(--line-scale, 1));
+  }
+
   .range {
     stroke-width: calc(2.6px * var(--line-scale, 1));
   }
