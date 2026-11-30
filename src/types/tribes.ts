@@ -44,12 +44,15 @@ export interface TribesPlot {
   tribe_id: number | null;
   price: number;
   buildings: string[];
+  claim_costs?: TribesInventory;
+  settlement_seconds?: number;
+  claim?: null | {tribe_id: number; user_id: number; job_id: number; start_at: string; end_at: string};
 }
 export interface TribesJob {
   id: number;
   user_id: number;
   tribe_id: number;
-  kind: 'gather' | 'craft' | 'build';
+  kind: 'gather' | 'craft' | 'build' | 'settle';
   item: string;
   quantity: number;
   completed: number;
@@ -129,6 +132,12 @@ export interface TribesState {
   tournament: TribesTournament;
   server_time: string;
   catalog: {
+    balance?: {
+      land_costs: {tnb: number; lumber: number; stone: number; bread: number};
+      settlement_seconds: number;
+      starting_territory: string[];
+      market_allowances: Record<string, {capacity: number; refill_per_hour: number}>;
+    };
     land: Record<string, {resource: string; price: number}>;
     recipes: Record<string, {inputs: TribesInventory; seconds: number; facility: string | null}>;
     units: Record<string, {damage: number; range: number}>;
@@ -147,6 +156,10 @@ export interface TribesState {
     // The emoji a player can put on a chat message
     reactions?: string[];
   };
+  market_allowances?: null | Record<
+    string,
+    {available: number; capacity: number; refill_per_hour: number; full_at: string}
+  >;
   viewer: null | {
     id: number;
     username: string;

@@ -131,6 +131,51 @@ beforeEach(() => {
   root = createRoot(container);
 });
 
+it('reserves material and TNB costs through a timed settlement instead of immediate ownership', async () => {
+  state.plots[3].claim_costs = {lumber: 20, stone: 20, bread: 10};
+  state.plots[3].settlement_seconds = 7200;
+  await render();
+  await select(4);
+  expect(buttonWith('Queue settlement')).toBeDisabled();
+  expect(container).toHaveTextContent('The warehouse needs more settlement materials');
+  state.tribes[0].inventory = {lumber: 20, stone: 20, bread: 10};
+  await render();
+  expect(buttonWith('Queue settlement')).toBeEnabled();
+  expect(container).toHaveTextContent('Settlement takes 2h 0m in your worker queue');
+  await click('Queue settlement');
+  expect(action).toHaveBeenCalledWith('purchase_land', {plot_id: 4});
+  state.plots[3].claim = {
+    tribe_id: 1,
+    user_id: 7,
+    job_id: 50,
+    start_at: state.server_time,
+    end_at: '2026-11-26T14:00:00Z',
+  };
+  await render();
+  expect(buttonWith('Queue settlement')).toBeUndefined();
+  expect(container).toHaveTextContent('This land cannot be used or extend territory until then');
+  expect(buttonWith('Gather timber here')).toBeUndefined();
+  await click('Cancel settlement');
+  expect(action).toHaveBeenLastCalledWith('cancel_job', {job_id: 50});
+});
+
+it('blocks another tribe claim until its first settlement is finished or cancelled', async () => {
+  state.plots.push({
+    id: 8,
+    x: 0,
+    y: 2,
+    terrain: 'forest',
+    tribe_id: null,
+    price: 40,
+    buildings: [],
+    claim: {tribe_id: 1, user_id: 7, job_id: 50, start_at: state.server_time, end_at: '2026-11-26T14:00:00Z'},
+  });
+  await render();
+  await select(4);
+  expect(buttonWith('Queue settlement')).toBeDisabled();
+  expect(container).toHaveTextContent('Your tribe already has a settlement underway');
+});
+
 it('records the selected land blocker once per state change without capturing the plot or treasury', async () => {
   state.plots.push({id: 5, x: 9, y: 9, terrain: 'forest', tribe_id: null, price: 40, buildings: []});
   await render();
@@ -261,7 +306,7 @@ it('explains that connecting land must be purchased before a distant plot', asyn
   state.plots.push({id: 5, x: 9, y: 9, terrain: 'forest', tribe_id: null, price: 40, buildings: []});
   await render();
   await select(5);
-  expect(buttonWith('Buy connecting plots first')).toBeDisabled();
+  expect(buttonWith('Settle connecting plots first')).toBeDisabled();
   expect(container).toHaveTextContent('Your tribe must own a plot touching this one');
   expect(container).toHaveTextContent('Diagonal neighbors count');
   expect(container).not.toHaveTextContent('Expand from adjacent land');

@@ -13,6 +13,7 @@ import {requestItem} from '../itemRequest';
 import Messages from '../Messages';
 import {WorkerQueue} from '../Workers';
 import {buildOrder} from '../Workers/opening';
+import TeammateQueues from '../Workers/Queue/Teammates';
 import WorldMap from '../WorldMap';
 
 import * as S from './Styles';
@@ -56,6 +57,7 @@ const Dashboard = (props: TribesPanelProps) => {
   const frontier = state.plots.filter(
     (plot) =>
       plot.tribe_id === null &&
+      !plot.claim &&
       state.plots.some((entry) => entry.tribe_id === tribe?.id && distance(entry, plot) === 1),
   );
   const cheapest = Math.min(...frontier.map((plot) => plot.price));
@@ -88,10 +90,14 @@ const Dashboard = (props: TribesPanelProps) => {
       section: 'military',
       text: `${untargeted} of your weapon ${untargeted === 1 ? 'batch has' : 'batches have'} no target.`,
     });
-  if (frontier.length && (tribe?.treasury ?? 0) >= cheapest)
+  if (
+    frontier.length &&
+    !state.plots.some((plot) => plot.claim?.tribe_id === tribe?.id && plot.claim) &&
+    (tribe?.treasury ?? 0) >= cheapest
+  )
     moves.push({
       action: 'Expand',
-      detail: `Neighboring land starts at ${count(cheapest)} TNB and the treasury holds ${count(tribe?.treasury)} TNB.`,
+      detail: `Settlement needs TNB, lumber, stone, bread and time in your worker queue. Neighboring land starts at ${count(cheapest)} TNB.`,
       icon: 'forest',
       section: 'world',
       text: 'There is land within reach.',
@@ -174,6 +180,7 @@ const Dashboard = (props: TribesPanelProps) => {
             </S.Card>
           )}
           {tribe && <WorkerQueue {...props} />}
+          <TeammateQueues state={state} tribe={tribe} />
           {tribe && <Activity now={now} state={state} />}
         </S.Stack>
         <S.Stack>

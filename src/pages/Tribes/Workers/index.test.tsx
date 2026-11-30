@@ -192,6 +192,59 @@ beforeEach(() => {
   document.body.appendChild(container);
   root = createRoot(container);
 });
+
+it('shows every teammate job in queue order with quantities and completion times without sharing or editing controls', async () => {
+  const common = {
+    completed: 0,
+    destination: 'tribe' as const,
+    kind: 'craft' as const,
+    plot_id: 1,
+    source: 'tribe' as const,
+    status: 'queued' as const,
+    tribe_id: 1,
+    user_id: 8,
+  };
+  state.jobs = [
+    {...common, id: 52, item: 'lumber', quantity: 20, start_at: '2026-11-26T13:00:00Z', end_at: '2026-11-26T13:40:00Z'},
+    {
+      ...common,
+      id: 51,
+      item: 'flour',
+      quantity: 10,
+      completed: 5,
+      status: 'working',
+      start_at: '2026-11-26T11:55:00Z',
+      end_at: '2026-11-26T12:05:00Z',
+    },
+    {...common, id: 53, item: 'pickaxe', quantity: 1, start_at: '2026-11-26T13:40:00Z', end_at: '2026-11-26T14:10:00Z'},
+    {
+      ...common,
+      id: 54,
+      item: 'axe',
+      quantity: 1,
+      tribe_id: 2,
+      user_id: 9,
+      start_at: '2026-11-26T14:10:00Z',
+      end_at: '2026-11-26T14:40:00Z',
+    },
+  ];
+  await render();
+  const team = container.querySelector('[aria-label="Teammate production queues"]')!;
+  expect(Array.from(team.querySelectorAll('li strong')).map((entry) => entry.textContent)).toEqual([
+    '1. Craft · Flour',
+    '2. Craft · Lumber',
+    '3. Craft · Pickaxe',
+  ]);
+  expect(team).toHaveTextContent('Working now');
+  expect(team).toHaveTextContent('5 / 10 completed');
+  expect(team.querySelectorAll('li')).toHaveLength(3);
+  Array.from(team.querySelectorAll('li')).forEach((entry) => expect(entry).toHaveTextContent('Estimated finish'));
+  expect(team.querySelectorAll('button')).toHaveLength(0);
+  expect(team).not.toHaveTextContent('sam');
+  state.viewer!.tribe_id = null;
+  await render();
+  expect(container.querySelector('[aria-label="Teammate production queues"]')).toBeNull();
+});
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
@@ -442,6 +495,7 @@ it('leaves land to the world map: the page is the facilities, gathering, the rec
     'Gather resources',
     'Craft and manufacture',
     'Your work',
+    'Your teammates’ work',
   ]);
   expect(container).not.toHaveTextContent('Your land');
   expect(container.querySelector('#land')).toBeNull();

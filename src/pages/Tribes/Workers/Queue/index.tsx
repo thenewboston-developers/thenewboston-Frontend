@@ -12,6 +12,7 @@ import {easing} from '../../theme';
 
 import {idleSeconds, jobTitle, moved, outcome, ownQueue, timetable} from './schedule';
 import * as S from './Styles';
+import {queueTime} from './Teammates';
 
 type Control = 'down' | 'grip' | 'up';
 
@@ -218,11 +219,12 @@ export const WorkerQueue = ({act, busy, canPlay, now, state}: TribesPanelProps) 
             <S.JobHead>
               <S.RowMain>
                 <S.JobIcon $working>
-                  <ItemIcon item={job.item} size={30} />
+                  <ItemIcon item={job.kind === 'settle' ? 'plains' : job.item} size={30} />
                 </S.JobIcon>
                 <div>
                   <strong>{jobTitle(job)}</strong>
                   <small>{duration((end - now) / 1000, true)} remaining</small>
+                  <small>Estimated finish {queueTime(job.end_at)}</small>
                 </div>
               </S.RowMain>
               <S.Button
@@ -279,7 +281,7 @@ export const WorkerQueue = ({act, busy, canPlay, now, state}: TribesPanelProps) 
                   </S.Grip>
                 )}
                 <S.JobIcon $working={false}>
-                  <ItemIcon item={job.item} size={30} />
+                  <ItemIcon item={job.kind === 'settle' ? 'plains' : job.item} size={30} />
                 </S.JobIcon>
                 <div>
                   <strong>{title}</strong>
@@ -287,6 +289,7 @@ export const WorkerQueue = ({act, busy, canPlay, now, state}: TribesPanelProps) 
                     Starts {clock(start)} · {duration((end - start) / 1000)}
                   </small>
                   <small>{outcome(job, state, false)}</small>
+                  <small>Estimated finish {queueTime(new Date(end).toISOString())}</small>
                 </div>
               </S.EntryMain>
               <S.EntryActions>
@@ -339,7 +342,7 @@ export const WorkerQueue = ({act, busy, canPlay, now, state}: TribesPanelProps) 
       <S.Announcement aria-live="polite">{announcement}</S.Announcement>
       <S.Hint style={{marginTop: 10}}>
         Completed output is retained. Cancelling returns materials reserved for unfinished items and moves later work
-        up.
+        up. Cancelling settlement releases the plot and returns its reserved materials and TNB to the tribe.
       </S.Hint>
     </S.Card>
   );

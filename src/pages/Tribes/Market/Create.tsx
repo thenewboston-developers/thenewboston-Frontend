@@ -27,7 +27,8 @@ const Create = ({act, busy, canPlay, state}: TribesPanelProps) => {
       <h2>Create a listing</h2>
       <S.Muted>
         A sell order sets your goods aside until they are bought. A buy order sets the full TNB amount aside until
-        someone supplies the goods. To sell military units, open your arsenal in Military.
+        someone supplies the goods. A buy order uses your tribe’s resource allowance when filled, so suppliers may need
+        to wait for it to refill. To sell military units, open your arsenal in Military.
       </S.Muted>
       <ActionForm
         act={act}

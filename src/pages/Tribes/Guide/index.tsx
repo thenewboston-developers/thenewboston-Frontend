@@ -30,7 +30,7 @@ const CHAPTERS: {art: string; category: string; summary: string; text: string[];
     summary:
       'Queue up to 24 hours of work. Turn raw resources into the tools, buildings, and supplies your tribe needs.',
     text: [
-      'You do one thing at a time and can queue up to 24 hours of gathering, crafting, or construction, which carries on while you are away. Gather from owned land, refine materials, and make tools to gather faster. A tribe has two facilities, a furnace and a workshop: one of each serves every member wherever it stands, so a tribe builds each only once. A tool in the warehouse works for every member too. Completed work is kept when you cancel a job.',
+      'You do one thing at a time and can queue up to 24 hours of gathering, crafting, construction, or settlement, which carries on while you are away. Gather from owned land, refine materials, and make tools to gather faster. A tribe has two facilities, a furnace and a workshop: one of each serves every member wherever it stands, so a tribe builds each only once. A tool in the warehouse works for every member too. Completed work is kept when you cancel a job. Everyone in your tribe can see your current job and full ordered queue, including quantities and estimated finish times.',
       'Build the furnace first, then the workshop. The furnace smelts iron ore and coal into iron ingots, and everything the workshop makes (the axe and pickaxe, soldiers and siege weapons) is made of ingots. Both are built from timber and stone: gather them on a forest and a quarry, or buy them on the marketplace. Production shows what each costs and what your tribe still lacks.',
     ],
     title: 'Your work carries on.',
@@ -38,19 +38,20 @@ const CHAPTERS: {art: string; category: string; summary: string; text: string[];
   {
     art: economyArt,
     category: 'Trade & treasury',
-    summary: 'Buy land and trade with real TNB. Your treasury is shared: every member can spend or withdraw its coins.',
+    summary:
+      'Settle land and trade with app TNB. Your treasury is shared: every member can spend or withdraw its coins.',
     text: [
-      "All prices use actual TNB from your thenewboston wallet. Deposit coins in your tribe's treasury to buy land, or trade from your wallet or the treasury. Every member can spend or withdraw what is in the treasury. There are no starting coin grants, wallet resets, or guaranteed tournament payouts.",
-      'Opening market stock is finite. Player sell orders reserve goods and buy orders reserve TNB. Cancel an unfilled order to return its escrow. Your existing wallet wealth can fund gameplay.',
+      "TNB is the app’s virtual play currency, taken from your thenewboston wallet. Deposit coins in your tribe's treasury to settle land, or trade from your wallet or the treasury. Every member can spend or withdraw what is in the treasury. Organizer grants and playtest payments, if offered, are separate from the game’s economy.",
+      'Opening market stock is finite. Player sell orders reserve goods and buy orders reserve TNB. Cancel an unfilled order to return its escrow. Market purchases share one allowance per resource across your entire tribe, including personal wallets and the treasury. Allowances refill gradually and accumulate up to a cap. Buy orders use allowance when filled, not when posted. Check the market for your tribe’s current limits.',
     ],
-    title: 'A real shared economy.',
+    title: 'A shared economy.',
   },
   {
     art: landArt,
     category: 'Explore & expand',
     summary: 'Grow your territory, uncover resources, and upgrade the land that powers your next move.',
     text: [
-      'Buy plots next to your territory, including diagonals. Different plots supply timber, iron ore, coal, wheat, hides, or stone. Most plots can take one land upgrade (a lumber camp, mine, farm, or quarry building) that adds +10 an hour to gathering on that plot. Weapons must be placed on owned land; range uses the greatest horizontal or vertical tile distance.',
+      'Each tribe starts with a comparable set of shared plots covering essential resources. Every teammate can build or gather on any plot the tribe owns. Settle plots next to your owned territory, including diagonals: reserve TNB from the treasury and lumber, stone and bread from the warehouse, then complete a timed settlement job in your worker queue. Only one unfinished claim is allowed per tribe. Reserved land is not owned or usable and cannot support further expansion until settlement finishes. Cancel the job to release the plot and refund all reserved costs. Different plots supply timber, iron ore, coal, wheat, hides, or stone. Most plots can take one land upgrade (a lumber camp, mine, farm, or quarry building) that adds +10 an hour to gathering on that plot. Weapons must be placed on owned land; range uses the greatest horizontal or vertical tile distance.',
     ],
     title: 'Land creates opportunity.',
   },
@@ -114,7 +115,7 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => (
         </S.Eyebrow>
         <h2>Your tribe. Your world. One battle.</h2>
         <S.Muted $dark style={{marginBottom: 0}}>
-          Build an economy with your assigned tribe using real TNB, and decide in secret who your weapons will strike
+          Build an economy with your assigned tribe using app TNB, and decide in secret who your weapons will strike
           when the tournament ends.
         </S.Muted>
       </S.Intro>
@@ -125,8 +126,8 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => (
       </S.Eyebrow>
       <h2>What to build first</h2>
       <S.Muted>
-        A new tribe has land, hands and nothing else. This order gets it to an army fastest, and Production marks how
-        far your own tribe has come.
+        A new tribe shares a balanced set of starting plots, with the resources needed to get going. This order gets it
+        to an army fastest, and Production marks how far your own tribe has come.
       </S.Muted>
       <S.Opening>
         {OPENING.map(([icon, title, text], index) => (
@@ -194,6 +195,23 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => (
         reports, and your contributions remain in history.
       </div>
     </S.Banner>
+    {catalog?.balance && (
+      <S.Card>
+        <S.Eyebrow>This tournament’s balance</S.Eyebrow>
+        <h2>Starting land and expansion</h2>
+        <S.Muted>
+          Each tribe starts with {catalog.balance.starting_territory.map(label).join(', ')}. These plots are shared by
+          everyone in the tribe.
+        </S.Muted>
+        <S.Muted>
+          Each additional plot takes {duration(catalog.balance.settlement_seconds)} of worker time and costs{' '}
+          {Object.entries(catalog.balance.land_costs)
+            .map(([item, amount]) => `${amount} ${item === 'tnb' ? 'TNB' : label(item).toLowerCase()}`)
+            .join(', ')}
+          . Only one unfinished claim is allowed per tribe.
+        </S.Muted>
+      </S.Card>
+    )}
     {catalog && (
       <>
         <S.Card>
@@ -210,7 +228,8 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => (
                 <div>
                   <strong>{label(terrain)}</strong>
                   <small>
-                    Yields {label(land.resource).toLowerCase()} · {land.price} TNB a plot
+                    Yields {label(land.resource).toLowerCase()} · {catalog.balance?.land_costs.tnb ?? land.price} TNB +
+                    materials to settle
                   </small>
                 </div>
                 <ItemIcon item={land.resource} size={30} />

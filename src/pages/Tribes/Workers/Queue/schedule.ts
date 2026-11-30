@@ -54,12 +54,14 @@ export const idleSeconds = (working: TribesJob[], waiting: TribesJob[], now: num
   return idle / 1000;
 };
 
-export const jobTitle = (job: TribesJob) => `${label(job.kind)} · ${label(job.item)}`;
+export const jobTitle = (job: TribesJob) =>
+  job.kind === 'settle' ? 'Settle · Land' : `${label(job.kind)} · ${label(job.item)}`;
 
 // What a player is doing while a job is under way: "Gathering stone", "Making 2 bread", "Building a farm"
 export const jobDoing = (job: TribesJob) => {
   const name = label(job.item).toLowerCase();
   if (job.kind === 'gather') return `Gathering ${name}`;
+  if (job.kind === 'settle') return 'Settling land';
   return job.kind === 'build' ? `Building ${a(name)}` : `Making ${count(job.quantity)} ${name}`;
 };
 
@@ -69,6 +71,7 @@ export const outcome = (job: TribesJob, state: TribesState, working: boolean) =>
   const kind = itemKind(state.catalog, job.item);
   const plot = state.plots.find((entry) => entry.id === job.plot_id);
   const place = plot ? plotName(plot) : 'its plot';
+  if (job.kind === 'settle') return `${place} joins your tribe when settlement finishes`;
   if (kind === 'building') return working ? `Being built on ${place}` : `Built on ${place}`;
   if (kind === 'unit' || kind === 'defense')
     return working

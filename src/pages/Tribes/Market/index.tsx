@@ -21,6 +21,7 @@ import {
 import EmptyState from '../components/EmptyState';
 import PlayerAvatar from '../components/PlayerAvatar';
 
+import {marketAllowance} from './allowance';
 import Create from './Create';
 import * as S from './Styles';
 
@@ -66,7 +67,7 @@ const Market = (props: TribesPanelProps) => {
   const [item, setItem] = useState('all');
   const [stations, setStations] = useState<Record<number, string>>({});
   const [view, setView] = useState<View>('sale');
-  const {act, busy, canPlay, state, tribe} = props;
+  const {act, busy, canPlay, now, state, tribe} = props;
   const copy = COPY[view];
   const catalog = state.catalog.market_items ?? state.catalog.trade_items;
   const other: TribesAccount = account === 'personal' ? 'tribe' : 'personal';
@@ -96,7 +97,11 @@ const Market = (props: TribesPanelProps) => {
     if (entry.account === 'tribe' && entry.tribe_id === state.viewer?.tribe_id) return 'Your tribe’s listing';
     return '';
   };
-  const limit = (entry: TribesListing) => (selling ? Math.min(entry.quantity, held(entry.item)) : entry.quantity);
+  const allowance = (resource: string) => marketAllowance(state, resource, now);
+  const limit = (entry: TribesListing) =>
+    selling
+      ? Math.min(entry.quantity, held(entry.item))
+      : Math.min(entry.quantity, allowance(entry.item)?.available ?? entry.quantity);
   // Soldiers and defenses stand on a plot, so buying a batch means saying where it will stand
   const military = (entry: TribesListing) =>
     !!(entry.escrow_unit || state.catalog.units[entry.item] || state.catalog.defenses[entry.item]);
@@ -119,6 +124,13 @@ const Market = (props: TribesPanelProps) => {
       )
     : undefined;
   const short = selling ? 0 : Math.max(0, total - funds(account));
+  const limited = selling
+    ? undefined
+    : Array.from(new Set(lines.map((line) => line.listing.item))).find(
+        (resource) =>
+          lines.filter((line) => line.listing.item === resource).reduce((sum, line) => sum + line.quantity, 0) >
+          (allowance(resource)?.available ?? Infinity),
+      );
 
   const handleAmount = (entry: TribesListing, text: string) =>
     setAmounts((value) => ({...value, [entry.id]: wholeNumber(text, limit(entry))}));
@@ -126,6 +138,7 @@ const Market = (props: TribesPanelProps) => {
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
+    if (limited || lacking || short) return;
     if (!lines.length) {
       // Nothing was asked for yet: point at the first place a quantity goes instead of sending an empty order
       captureGameplayEvent('game_action_blocked', 'tribes', {action: 'fill_listings', reason: 'validation'});
@@ -152,6 +165,13 @@ const Market = (props: TribesPanelProps) => {
   };
 
   const renderNote = () => {
+    if (limited)
+      return (
+        <S.OrderNote $short>
+          Your tribe can buy {count(allowance(limited)?.available)} more {label(limited).toLowerCase()} now, across all
+          listings and payment accounts.
+        </S.OrderNote>
+      );
     if (lacking)
       return (
         <S.OrderNote $short>
@@ -226,6 +246,7 @@ const Market = (props: TribesPanelProps) => {
     if (!canPlay) return null;
     if (owner(entry)) return <S.Own>{owner(entry)}</S.Own>;
     if (selling && !held(entry.item)) return <S.Own>None in {ACCOUNT_NAMES.goods[account]}</S.Own>;
+    if (!selling && allowance(entry.item)?.available === 0) return <S.Own>Tribe allowance refilling</S.Own>;
     const quantity = Number(amounts[entry.id]) || 0;
     return (
       <>
@@ -375,7 +396,9 @@ const Market = (props: TribesPanelProps) => {
                   <strong>{total ? `${count(total)} TNB` : '—'}</strong>
                   {renderNote()}
                 </S.OrderTotal>
-                <S.Button type="submit">{selling ? 'Sell' : 'Buy'}</S.Button>
+                <S.Button disabled={!!limited || !!lacking || !!short} type="submit">
+                  {selling ? 'Sell' : 'Buy'}
+                </S.Button>
                 <S.AccountHint>
                   {selling
                     ? `TNB goes into ${ACCOUNT_NAMES.tnb[account]}`
@@ -387,6 +410,35 @@ const Market = (props: TribesPanelProps) => {
         </form>
       </S.Sheet>
       <S.Stack>
+        {state.market_allowances && (
+          <S.Card aria-label="Shared market purchase allowances">
+            <S.Eyebrow>Shared by your whole tribe</S.Eyebrow>
+            <h2>Purchase allowances</h2>
+            <S.Muted>
+              Resources and tools use these shared allowances, whether paid from a personal wallet or the treasury.
+              Allowances refill over time up to their cap. Buy orders use allowance when someone fills them.
+            </S.Muted>
+            {Object.keys(state.market_allowances)
+              .filter((resource) => item === 'all' || resource === item)
+              .map((resource) => {
+                const value = allowance(resource)!;
+                return (
+                  <S.Row key={resource}>
+                    <S.RowMain>
+                      <ItemIcon item={resource} size={26} />
+                      <div>
+                        <strong>{label(resource)}</strong>
+                        <small>Refills {count(value.refill_per_hour)} per hour</small>
+                      </div>
+                    </S.RowMain>
+                    <strong>
+                      {count(value.available)} / {count(value.capacity)}
+                    </strong>
+                  </S.Row>
+                );
+              })}
+          </S.Card>
+        )}
         <Create {...props} />
         <S.Banner>
           <Tag size={18} />

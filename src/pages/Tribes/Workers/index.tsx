@@ -9,6 +9,7 @@ import EmptyState from '../components/EmptyState';
 import {clearRequestedItem, requestedItem} from '../itemRequest';
 import {clearRequestedPlot, requestedPlot, requestPlot} from '../plotRequest';
 
+import TeammateQueues from './Queue/Teammates';
 import {useBook} from './book';
 import BuildOrder from './BuildOrder';
 import Facilities from './Facilities';
@@ -57,7 +58,8 @@ const Gather = ({
       </S.Muted>
       {!owned.length && (
         <EmptyState scene="land" title="No land to work yet">
-          Work is queued on land your tribe owns. Buy a plot from the world map to get started.
+          Work is queued on land your tribe owns. Starting plots arrive when the tournament opens; settlements must
+          finish before new plots can be used.
         </EmptyState>
       )}
       <ActionForm
@@ -157,7 +159,7 @@ const reveal = (id: string, block: ScrollLogicalPosition = 'start') =>
   document.getElementById(id)?.scrollIntoView?.({behavior: 'smooth', block});
 
 const Workers = (props: TribesPanelProps) => {
-  const {go, state} = props;
+  const {go, state, tribe} = props;
   const [book, setBook] = useBook(state.viewer?.id, state.tournament.id);
   // The facility whose building form is open, if any
   const [facility, setFacility] = useState<string | null>(null);
@@ -250,6 +252,7 @@ const Workers = (props: TribesPanelProps) => {
           <WorkerQueue {...props} />
         </S.Aside>
       </S.Grid>
+      <TeammateQueues state={state} tribe={tribe} />
     </S.Stack>
   );
 };
