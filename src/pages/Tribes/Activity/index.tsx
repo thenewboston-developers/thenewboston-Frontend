@@ -60,20 +60,24 @@ const Activity = ({now, state}: Pick<TribesPanelProps, 'now' | 'state'>) => {
   // The record can be narrowed to one teammate, to one sort of entry, or to both
   const [topic, setTopic] = useState<Topic | null>(null);
   const [who, setWho] = useState<number | null>(null);
+  const activityStartId = state.activity_start_id ?? 0;
   const alert = useAlert();
   const controller = useRef<AbortController | null>(null);
-  const scope = `${state.tournament.id}:${state.viewer?.id}:${state.viewer?.tribe_id}`;
+  const scope = `${state.tournament.id}:${state.viewer?.id}:${state.viewer?.tribe_id}:${state.tournament.starts_at}:${activityStartId}`;
   const activeScope = useRef(scope);
   activeScope.current = scope;
   const older = history?.scope === scope ? history : null;
   const lines = useMemo(
     () =>
       Array.from(new Map([...state.activity, ...(older?.rows ?? [])].map((entry) => [entry.id, entry])).values())
+        .filter((entry) => entry.id >= activityStartId)
         .sort((a, b) => b.id - a.id)
         .map((entry) => ({entry, line: describe(entry, state)})),
-    [older, state],
+    [activityStartId, older, state],
   );
-  const canLoad = older ? older.before !== null : state.activity.length >= 200;
+  const initialBefore = lines.length >= 200 ? lines[lines.length - 1].entry.id : null;
+  const before = older ? older.before : initialBefore;
+  const canLoad = before !== null && before > activityStartId;
   const members = state.tribes?.find((tribe) => tribe.id === state.viewer?.tribe_id)?.members ?? [];
   const playing = state.tournament.status === 'active';
   const shown = lines.filter(
@@ -95,18 +99,18 @@ const Activity = ({now, state}: Pick<TribesPanelProps, 'now' | 'state'>) => {
   }, [scope]);
 
   const handleLoad = async () => {
-    if (controller.current || !lines.length) return;
+    if (controller.current || !canLoad) return;
     const request = new AbortController();
     controller.current = request;
     setLoading(true);
     try {
-      const page = await getTribesActivity(
-        state.tournament.id,
-        older?.before ?? lines[lines.length - 1].entry.id,
-        request.signal,
-      );
+      const page = await getTribesActivity(state.tournament.id, before, request.signal);
       if (!request.signal.aborted && activeScope.current === scope)
-        setHistory({scope, rows: [...lines.map(({entry}) => entry), ...page.results], before: page.next_before});
+        setHistory({
+          scope,
+          rows: [...lines.map(({entry}) => entry), ...page.results.filter((entry) => entry.id >= activityStartId)],
+          before: page.next_before,
+        });
     } catch (failure) {
       if (!isCancellationError(failure) && activeScope.current === scope)
         alert('Earlier activity could not be loaded. Please try again.');
