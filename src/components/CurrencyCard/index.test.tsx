@@ -4,7 +4,7 @@ import {MemoryRouter} from 'react-router-dom';
 
 import {CurrencyListing} from 'types';
 
-import CurrencyCard from './index';
+import CurrencyCard, {CurrencyCardProps} from './index';
 
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
 let container: HTMLDivElement;
@@ -27,11 +27,11 @@ const makeCurrency = (overrides: Partial<CurrencyListing> = {}): CurrencyListing
     ...overrides,
   }) as unknown as CurrencyListing;
 
-const render = async (currency: CurrencyListing) => {
+const render = async (currency: CurrencyListing, props: Partial<CurrencyCardProps> = {}) => {
   await act(async () =>
     root.render(
       <MemoryRouter>
-        <CurrencyCard currency={currency} />
+        <CurrencyCard currency={currency} {...props} />
       </MemoryRouter>,
     ),
   );
@@ -122,4 +122,27 @@ it('shows what the member holds, and nothing for an empty or missing wallet', as
 
   await render(makeCurrency({user_balance: null}));
   expect(container.querySelector('[aria-label^="You hold"]')).toBeNull();
+});
+
+it('shows other figures, another badge and another line at the bottom where a page asks for them', async () => {
+  await render(makeCurrency({user_balance: 22025}), {
+    badge: {label: 'Creator', tone: 'blue'},
+    footnote: 'Last price 50 TNB',
+    hideHolding: true,
+    stats: [
+      {label: 'Balance', title: '2,000,000 BNSI', value: '2M'},
+      {label: 'Rank', unit: 'of 18', value: '#2'},
+      {isEmpty: true, label: 'Share', value: '—'},
+    ],
+  });
+
+  expect(stats()).toEqual({Balance: '2M', Rank: '#2 of 18', Share: '—'});
+  expect(container.querySelector('[title="2,000,000 BNSI"]')).not.toBeNull();
+  expect(container.textContent).toContain('Creator');
+  expect(container.textContent).toContain('Last price 50 TNB');
+  expect(container.textContent).not.toContain('Created');
+  expect(container.querySelector('[aria-label^="You hold"]')).toBeNull();
+  // The rest of the card stays what it is everywhere
+  expect(container.querySelector('a[aria-label="BNSI currency details"]')!.getAttribute('href')).toBe('/currencies/7');
+  expect(tradeLink()!.getAttribute('href')).toBe('/exchange/trade/12');
 });

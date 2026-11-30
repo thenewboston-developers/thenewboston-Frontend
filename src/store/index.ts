@@ -25,8 +25,6 @@ import connectFiveReducer from 'store/connectFive';
 import currenciesReducer from 'store/currencies';
 import dotsAndBoxesReducer from 'store/dotsAndBoxes';
 import exchangeOrdersReducer from 'store/exchangeOrders';
-import followersReducer from 'store/followers';
-import followingsReducer from 'store/followings';
 import frontendDeploymentsReducer from 'store/frontendDeployments';
 import hexReducer from 'store/hex';
 import invitationLimitsReducer from 'store/invitationLimits';
@@ -60,8 +58,6 @@ const rootReducer = combineReducers({
   currencies: currenciesReducer,
   dotsAndBoxes: dotsAndBoxesReducer,
   exchangeOrders: exchangeOrdersReducer,
-  followers: followersReducer,
-  followings: followingsReducer,
   frontendDeployments: frontendDeploymentsReducer,
   hex: hexReducer,
   invitationLimits: invitationLimitsReducer,

@@ -12,6 +12,8 @@ import {
 import MdiIcon from '@mdi/react';
 
 import {getCurrencies as getCurrencyCount} from 'api/currencies';
+import CurrencyCard from 'components/CurrencyCard';
+import CurrencyCardSkeleton from 'components/CurrencyCardSkeleton';
 import {getCurrencies} from 'dispatchers/currencies';
 import {useIsAuthenticated, useRequireAuthentication, useToggle} from 'hooks';
 import CurrencyModal from 'modals/CurrencyModal';
@@ -21,12 +23,11 @@ import {ANALYTICS_SCROLL_ROOT_SELECTOR} from 'utils/analyticsAttributes';
 import {displayErrorToast} from 'utils/toasts';
 
 import CreateCurrencyBanner from './CreateCurrencyBanner';
-import CurrencyCard from './CurrencyCard';
-import CurrencyCardSkeleton from './CurrencyCardSkeleton';
 import FeaturedCurrency from './FeaturedCurrency';
 import * as S from './Styles';
 import {
   buildSearchParams,
+  CURRENCY_LIST_LINK_STATE,
   CURRENCY_SCOPE_OPTIONS,
   CURRENCY_SORT_OPTIONS,
   CurrencyPage,
@@ -328,7 +329,7 @@ const Home: SFC = ({className}) => {
         {results.length ? (
           <S.CardsContainer>
             {results.map((currency) => (
-              <CurrencyCard currency={currency} key={currency.id} />
+              <CurrencyCard currency={currency} key={currency.id} linkState={CURRENCY_LIST_LINK_STATE} />
             ))}
           </S.CardsContainer>
         ) : (

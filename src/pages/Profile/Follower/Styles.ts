@@ -1,19 +1,49 @@
-import styled from 'styled-components';
+import UMdiIcon from '@mdi/react';
+import styled, {css} from 'styled-components';
 
-import {breakpoints, colors, fonts} from 'styles';
+import {breakpoints, cardStyle, colors, controlStyle, fonts, shadows} from 'styles';
 
-export const ButtonContainer = styled.div`
-  display: flex;
-  justify-content: flex-end;
+// The rows fill the card to its rounded corners, which clip their backgrounds
+export const Card = styled.div`
+  ${cardStyle};
+  overflow: hidden;
 `;
 
+export const ClearSearchButton = styled.button`
+  align-items: center;
+  background: none;
+  border: none;
+  border-radius: 50%;
+  color: ${colors.secondary};
+  cursor: pointer;
+  display: flex;
+  height: 28px;
+  justify-content: center;
+  outline: none;
+  padding: 0;
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+  width: 28px;
+
+  &:focus-visible {
+    box-shadow: ${shadows.focusRing};
+  }
+
+  &:hover {
+    background: ${colors.whiteHover};
+    color: ${colors.primary};
+  }
+`;
+
+// On a phone the page has no padding of its own, the gutters line the tab up with the top of the profile
 export const Container = styled.div`
-  background: ${colors.white};
-  border-radius: 14px;
-  box-shadow: 0 2px 4px rgb(0 0 0 / 8%);
   margin: 0 auto;
   max-width: 720px;
-  padding: 20px 24px;
   width: 100%;
 
   @media (max-width: ${breakpoints.mini}) {
@@ -21,76 +51,70 @@ export const Container = styled.div`
   }
 `;
 
-export const Counter = styled.div`
-  align-items: center;
-  color: ${colors.palette.gray[600]};
-  display: flex;
-  font-size: 13px;
-  font-weight: ${fonts.weight.medium};
-`;
-
-export const FollowerContainer = styled.div`
-  align-items: center;
-  border-bottom: 1px solid ${colors.border};
-  display: flex;
-  justify-content: space-between;
-  padding: 8px 0;
-
-  &:first-child {
-    padding-top: 20px;
-  }
-
-  &:last-child {
-    border-bottom: none;
-    padding-bottom: 20px;
-  }
-`;
-
-export const Grid = styled.div`
-  align-items: center;
-  display: grid;
-  grid-template-columns: 24px 8px 1fr 16px auto;
+export const MoreButton = styled.button`
+  background: none;
+  border: none;
+  border-top: 1px solid ${colors.borderSubtle};
+  color: ${colors.primary};
+  cursor: pointer;
+  font-family: ${fonts.family.default};
+  font-size: 14px;
+  font-weight: ${fonts.weight.semiBold};
+  min-height: 48px;
+  outline: none;
   width: 100%;
 
-  & > :nth-child(1) {
-    grid-column: 1;
+  &:focus-visible {
+    box-shadow: inset ${shadows.focusRing};
   }
 
-  & > :nth-child(2) {
-    grid-column: 3;
-  }
-
-  & > :nth-child(3) {
-    grid-column: 5;
+  &:hover {
+    background: ${colors.palette.gray[50]};
   }
 `;
 
-export const Header = styled.div`
-  display: flex;
-  justify-content: space-between;
-  padding-bottom: 15px;
+// The rows of the previous search stay in place while the next ones are on their way
+export const Results = styled.div<{$isLoading: boolean}>`
+  transition: opacity 0.15s ease;
+
+  ${({$isLoading}) =>
+    $isLoading &&
+    css`
+      opacity: 0.5;
+      pointer-events: none;
+    `}
 `;
 
-export const Heading = styled.div`
-  color: ${colors.palette.gray[600]};
-  font-size: 18px;
-  font-weight: ${fonts.weight.semiBold};
+export const Rows = styled.ul<{$isContinued?: boolean}>`
+  border-top: ${({$isContinued}) => ($isContinued ? `1px solid ${colors.borderSubtle}` : 'none')};
+  list-style: none;
+  margin: 0;
+  padding: 0;
+`;
 
-  & span {
-    color: ${colors.black};
+export const Search = styled.div`
+  min-width: 0;
+  position: relative;
+  width: 260px;
+
+  @media (max-width: ${breakpoints.mini}) {
+    width: 100%;
   }
 `;
 
-export const LoaderContainer = styled.div`
-  align-items: center;
-  display: flex;
-  justify-content: center;
-  padding: 32px 16px;
+export const SearchIcon = styled(UMdiIcon)`
+  color: ${colors.secondary};
+  left: 12px;
+  pointer-events: none;
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
 `;
 
-export const LoaderWrapper = styled.div`
-  align-items: center;
-  display: flex;
-  justify-content: center;
-  padding: 16px 0;
+export const SearchInput = styled.input<{$hasValue: boolean}>`
+  ${controlStyle};
+  height: 40px;
+  padding: ${({$hasValue}) => ($hasValue ? '0 38px' : '0 14px 0 38px')};
+  text-overflow: ellipsis;
+  width: 100%;
 `;

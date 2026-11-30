@@ -5,6 +5,7 @@ import useIsMobile from 'hooks/useIsMobile';
 import usePostImages from 'hooks/usePostImages';
 import useRequireAuthentication from 'hooks/useRequireAuthentication';
 import useResizeObserver from 'hooks/useResizeObserver';
+import useScrollRestoration from 'hooks/useScrollRestoration';
 import useToggle from 'hooks/useToggle';
 import useUser from 'hooks/useUser';
 import useWindowSize from 'hooks/useWindowSize';
@@ -17,6 +18,7 @@ export {
   usePostImages,
   useRequireAuthentication,
   useResizeObserver,
+  useScrollRestoration,
   useToggle,
   useUser,
   useWindowSize,

@@ -44,7 +44,6 @@ import {
 import {CreatedModified} from 'types/createdModified';
 import {Currencies, Currency, CurrencyListing} from 'types/currencies';
 import {ExchangeOrder, ExchangeOrderPaginatedResponse, ExchangeOrders, ExchangeOrdersState} from 'types/exchangeOrders';
-import {Follower, Followers} from 'types/follower';
 import {SelectOption} from 'types/forms';
 import {
   FrontendDeployment,
@@ -117,9 +116,7 @@ export {
   ExchangeOrderPaginatedResponse,
   ExchangeOrders,
   ExchangeOrdersState,
-  Follower,
   FollowerReadSerializer,
-  Followers,
   FrontendDeployment,
   FrontendDeploymentStatus,
   FrontendDeploymentWebSocketMessage,
