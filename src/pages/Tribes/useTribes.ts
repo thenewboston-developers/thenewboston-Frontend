@@ -1,8 +1,14 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import axios from 'axios';
 
-import {getTribesState, markTribesMessagesRead, performTribesAction, uploadTribeEmblem} from 'api/tribes';
-import {TribesActionData, TribesMessage, TribesState} from 'types/tribes';
+import {
+  getTribesState,
+  markTribesMessagesRead,
+  performTribesAction,
+  uploadTribeEmblem,
+  uploadTribesMessageImage,
+} from 'api/tribes';
+import {TribesActionData, TribesMessage, TribesMessageImage, TribesState} from 'types/tribes';
 import {isCancellationError} from 'utils/errors';
 import {extractErrorMessage} from 'utils/forms';
 import {captureGameplayEvent, createGameplayStateTracker, getGameplayFailureReason} from 'utils/gameplayAnalytics';
@@ -22,6 +28,9 @@ const isOrder = (field: unknown) =>
       !Array.isArray(line) &&
       Object.values(line).every((value) => Number.isSafeInteger(value)),
   );
+// A message lists the pictures uploaded for it by their ids
+const isImageList = (field: unknown) =>
+  Array.isArray(field) && field.length > 0 && field.every((id) => Number.isSafeInteger(id) && id > 0);
 
 const readPending = (userId: number | null, tournamentId: number): TribesActionData | null => {
   if (!userId) return null;
@@ -42,7 +51,8 @@ const readPending = (userId: number | null, tournamentId: number): TribesActionD
           field === null ||
           typeof field === 'string' ||
           typeof field === 'number' ||
-          (key === 'orders' && isOrder(field)),
+          (key === 'orders' && isOrder(field)) ||
+          (key === 'image_ids' && isImageList(field)),
       )
     )
       return value;
@@ -105,6 +115,8 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
   const optimistic = useRef<{key: string; message: TribesMessage} | null>(null);
   const readSequence = useRef(0);
   const telemetry = useRef(createGameplayStateTracker('tribes'));
+  // The pictures uploaded on this visit, by id: a message on its way is drawn with them before its receipt arrives
+  const uploads = useRef(new Map<number, TribesMessageImage>());
   const messageScope = `${scope}:${state?.viewer?.tribe_id}:${state?.tournament.starts_at}`;
   const activeMessageScope = useRef(messageScope);
   activeMessageScope.current = messageScope;
@@ -335,9 +347,27 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
     [refresh, scope, tournamentId, state, userId],
   );
 
+  // A picture is a file, so it travels on its own request before the message that lists it. Nothing in the game
+  // changes until that message is sent, which is why an upload neither waits for nor blocks an action.
+  const uploadMessageImage = useCallback(
+    async (image: File, signal?: AbortSignal): Promise<TribesMessageImage> => {
+      try {
+        const uploaded = await uploadTribesMessageImage(tournamentId, image, signal);
+        uploads.current.set(uploaded.id, uploaded);
+        return uploaded;
+      } catch (failure) {
+        // A cancelled upload stays one. Any other failure is handed on in words the player can be shown.
+        if (isCancellationError(failure)) throw failure;
+        throw new Error(errorMessage(failure));
+      }
+    },
+    [tournamentId],
+  );
+
   useEffect(() => {
     account.current = scope;
     telemetry.current = createGameplayStateTracker('tribes');
+    uploads.current = new Map();
     generation.current += 1;
     const controller = new AbortController();
     setState(null);
@@ -438,6 +468,10 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
             avatar: viewer.avatar,
             text: pending.text.trim(),
             created_at: state.server_time,
+            // A picture uploaded on an earlier visit has no address here; its place is kept until the receipt
+            images: (Array.isArray(pending.image_ids) ? pending.image_ids : []).map(
+              (id) => uploads.current.get(Number(id)) ?? {height: 0, id: Number(id), image: '', width: 0},
+            ),
           },
         };
       }
@@ -473,5 +507,6 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
     state: visibleState,
     unconfirmed: accountMatches && unconfirmed && !!pending,
     uploadEmblem,
+    uploadMessageImage,
   };
 };

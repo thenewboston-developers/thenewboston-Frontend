@@ -8,7 +8,7 @@ export interface TribesOrderLine {
   tile_y?: number;
   quantity: number;
 }
-export type TribesActionData = Record<string, string | number | null | TribesOrderLine[]>;
+export type TribesActionData = Record<string, string | number | null | number[] | TribesOrderLine[]>;
 export interface TribesTournament {
   cover_image?: string | null;
   id: number;
@@ -112,6 +112,20 @@ export interface TribesReaction {
   emoji: string;
   user_ids: number[];
 }
+// A picture of a chat message. Its size is known before it loads, so the page keeps room for it.
+export interface TribesMessageImage {
+  id: number;
+  // Empty while the picture belongs to a message whose sending began on an earlier visit
+  image: string;
+  width: number;
+  height: number;
+}
+// Who pinned a message to the top of its conversation, and when
+export interface TribesPin {
+  at: string;
+  user_id: number;
+  username: string;
+}
 export interface TribesMessage {
   id: number;
   // Matches the durable send receipt, including after a lost response and a retry.
@@ -133,6 +147,10 @@ export interface TribesMessage {
   reactions?: TribesReaction[];
   // The players tagged in the text with an @ and their name, in the order they are first tagged
   mentions?: {id: number; username: string}[];
+  // The pictures sent with the message, in the order they are shown
+  images?: TribesMessageImage[];
+  // Set while the message is pinned. Everyone in the conversation sees the same pins.
+  pinned?: TribesPin | null;
 }
 export interface TribesAttack {
   unit_id: number;
@@ -184,6 +202,10 @@ export interface TribesState {
     gather_rate: number;
     // The emoji a player can put on a chat message
     reactions?: string[];
+    // The most pictures one chat message can show. A server that leaves it out takes no pictures.
+    message_images?: number;
+    // The most messages one conversation can keep pinned. A server that leaves it out has no pins.
+    pinned_messages?: number;
   };
   viewer: null | {
     id: number;
@@ -205,6 +227,8 @@ export interface TribesState {
   units: TribesUnit[];
   listings: TribesListing[];
   messages: TribesMessage[];
+  // Every pinned message of the viewer's conversations. `messages` holds the latest ones only.
+  pinned_messages?: TribesMessage[];
   activity_start_id?: number | null;
   activity: {
     id: number;
@@ -219,6 +243,9 @@ export interface TribesState {
 }
 export type TribesAction = (action: string, data?: TribesActionData) => Promise<boolean>;
 export type TribesEmblemUpload = (image: File) => Promise<boolean>;
+// Stores one picture for a message that is about to be sent. When the picture is refused it throws an error whose
+// message says why.
+export type TribesMessageImageUpload = (image: File, signal?: AbortSignal) => Promise<TribesMessageImage>;
 export interface TribesPanelProps {
   act: TribesAction;
   busy: boolean;
@@ -229,6 +256,7 @@ export interface TribesPanelProps {
   state: TribesState;
   tribe?: Tribe;
   uploadEmblem?: TribesEmblemUpload;
+  uploadMessageImage?: TribesMessageImageUpload;
 }
 
 export interface TribesCapacity {

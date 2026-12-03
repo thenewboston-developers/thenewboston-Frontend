@@ -1,7 +1,13 @@
 import {act} from 'react';
 import {createRoot, Root} from 'react-dom/client';
 
-import {getTribesState, markTribesMessagesRead, performTribesAction, uploadTribeEmblem} from 'api/tribes';
+import {
+  getTribesState,
+  markTribesMessagesRead,
+  performTribesAction,
+  uploadTribeEmblem,
+  uploadTribesMessageImage,
+} from 'api/tribes';
 import {TribesState} from 'types/tribes';
 import {captureAnalyticsEvent} from 'utils/analytics';
 
@@ -13,6 +19,7 @@ jest.mock('api/tribes', () => ({
   markTribesMessagesRead: jest.fn(),
   performTribesAction: jest.fn(),
   uploadTribeEmblem: jest.fn(),
+  uploadTribesMessageImage: jest.fn(),
 }));
 jest.mock('axios', () => ({isAxiosError: (error: {isAxiosError?: boolean}) => !!error?.isAxiosError}));
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
@@ -21,6 +28,7 @@ const getState = getTribesState as jest.MockedFunction<typeof getTribesState>;
 const markRead = markTribesMessagesRead as jest.MockedFunction<typeof markTribesMessagesRead>;
 const postAction = performTribesAction as jest.MockedFunction<typeof performTribesAction>;
 const postEmblem = uploadTribeEmblem as jest.MockedFunction<typeof uploadTribeEmblem>;
+const postPicture = uploadTribesMessageImage as jest.MockedFunction<typeof uploadTribesMessageImage>;
 const requestId = '9f5a7200-4297-4f6e-98c6-714bc3e36c29';
 const snapshot = (balance: number, userId = 1, tournamentId = 1) =>
   ({
@@ -734,3 +742,87 @@ test('a late read acknowledgment keeps newer incoming messages and ignores a dif
   });
   expect(api.state?.diplomacy_unread?.[0].unread_count).toBe(2);
 });
+
+test('a picture travels on its own request, and the message on its way is drawn with it', async () => {
+  getState.mockResolvedValue(chatSnapshot());
+  await render();
+  const stored = {height: 600, id: 31, image: '/media/31.jpg', width: 800};
+  const upload = deferred<typeof stored>();
+  postPicture.mockReturnValueOnce(upload.promise);
+  const picture = new File(['x'], 'camp.jpg', {type: 'image/jpeg'});
+  const {signal} = new AbortController();
+  let uploading!: Promise<typeof stored>;
+  await act(async () => {
+    uploading = api.uploadMessageImage(picture, signal);
+  });
+  expect(postPicture).toHaveBeenCalledWith(1, picture, signal);
+  // An upload changes nothing in the game, so it does not hold up an action
+  expect(api.busy).toBe(false);
+  await act(async () => {
+    upload.resolve(stored);
+    expect(await uploading).toEqual(stored);
+  });
+  postAction.mockReturnValueOnce(deferred<TribesState>().promise);
+  await act(async () => {
+    api.act('message', {image_ids: [31, 32], text: '', to_tribe_id: 4});
+  });
+  expect(postAction.mock.calls[0][0]).toMatchObject({action: 'message', image_ids: [31, 32], text: ''});
+  // The second picture was uploaded on an earlier visit: its place is kept until the message arrives
+  expect(api.state?.messages).toEqual([
+    expect.objectContaining({
+      delivery_status: 'sending',
+      images: [stored, {height: 0, id: 32, image: '', width: 0}],
+      text: '',
+    }),
+  ]);
+});
+
+test('a refused picture says why, and a cancelled upload stays a cancellation', async () => {
+  getState.mockResolvedValue(chatSnapshot());
+  await render();
+  const picture = new File(['x'], 'camp.gif', {type: 'image/gif'});
+  postPicture.mockRejectedValueOnce({
+    isAxiosError: true,
+    response: {data: {image: [{code: 'invalid', message: 'Choose a JPEG, PNG, or WebP image.'}]}, status: 400},
+  });
+  await expect(api.uploadMessageImage(picture)).rejects.toThrow('Choose a JPEG, PNG, or WebP image.');
+  const cancellation = {code: 'ERR_CANCELED'};
+  postPicture.mockRejectedValueOnce(cancellation);
+  await expect(api.uploadMessageImage(picture)).rejects.toBe(cancellation);
+  expect(api.error).toBe('');
+});
+
+test('an interrupted message keeps the list of its pictures for the retry', async () => {
+  const saved = {
+    action: 'message',
+    image_ids: [31, 32],
+    request_id: requestId,
+    text: '',
+    to_tribe_id: 4,
+    tournament_id: 1,
+  };
+  localStorage.setItem('tribes:tournaments:pending:1:1', JSON.stringify(saved));
+  getState.mockResolvedValue(chatSnapshot());
+  await render();
+  expect(api.pending).toEqual(saved);
+  await act(async () => {
+    await api.retry();
+  });
+  expect(postAction).toHaveBeenLastCalledWith(saved);
+});
+
+test.each([[['31']], [[]], [[0]], [[1.5]], [[[31]]]])(
+  'a saved list of pictures with anything but their ids is never submitted: %j',
+  async (imageIds) => {
+    localStorage.setItem(
+      'tribes:tournaments:pending:1:1',
+      JSON.stringify({action: 'message', image_ids: imageIds, request_id: requestId, text: '', tournament_id: 1}),
+    );
+    await render();
+    expect(api.pending).toBeNull();
+    await act(async () => {
+      await api.retry();
+    });
+    expect(postAction).not.toHaveBeenCalled();
+  },
+);

@@ -3,6 +3,7 @@ import axios from 'axios';
 import {
   TribesActionData,
   TribesDiplomacyUnread,
+  TribesMessageImage,
   TribesPlotDetail,
   TribesState,
   TribesTournament,
@@ -55,6 +56,19 @@ export const uploadTribeEmblem = async (tournamentId: number, image: File): Prom
   data.append('tournament_id', String(tournamentId));
   data.append('image', image);
   const response = await axios.post(`${BASE_URL}/emblem`, data, authorizationHeaders());
+  return response.data;
+};
+
+// A picture travels on its own request before the message that shows it. The message then lists the answered id.
+export const uploadTribesMessageImage = async (
+  tournamentId: number,
+  image: File,
+  signal?: AbortSignal,
+): Promise<TribesMessageImage> => {
+  const data = new FormData();
+  data.append('tournament_id', String(tournamentId));
+  data.append('image', image);
+  const response = await axios.post(`${BASE_URL}/message-images`, data, {...authorizationHeaders(), signal});
   return response.data;
 };
 

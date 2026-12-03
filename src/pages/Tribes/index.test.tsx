@@ -259,6 +259,7 @@ beforeEach(() => {
     state,
     unconfirmed: false,
     uploadEmblem: jest.fn(),
+    uploadMessageImage: jest.fn(),
     markMessagesRead: jest.fn(),
   }));
   jest.mocked(getTribesPlot).mockResolvedValue({

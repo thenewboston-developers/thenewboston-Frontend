@@ -299,6 +299,7 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
       state,
       tribe,
       uploadEmblem: handleUploadEmblem,
+      uploadMessageImage: game.uploadMessageImage,
     };
     const waiting = state.tournament.status === 'upcoming';
     // The conversations and the activity record live on the overview, whichever page stands in for it in this phase

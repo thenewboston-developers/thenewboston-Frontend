@@ -87,6 +87,8 @@ const STRINGS = {
     'edit_message',
     'delete_message',
     'react_message',
+    'pin_message',
+    'unpin_message',
     'other',
   ],
   reason: [
