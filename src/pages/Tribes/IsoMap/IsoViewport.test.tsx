@@ -5,7 +5,7 @@ import {Cell, FrameSize, NO_INSET, openPart, ScreenPoint} from '../mapGeometry';
 import {ZOOM_STEP} from '../useMapGestures';
 
 import {PlotMarks, PlotSceneData} from './scenes/types';
-import {northBearing, Side, SideLabel, sideLabels, SIDES} from './compass';
+import {Side, SIDE_LETTERS, SideLabel, sideLabels, SIDES} from './compass';
 import IsoViewport, {IsoViewportProps, MapPick} from './IsoViewport';
 import {PickBox, PickGrid, pickTarget} from './picking';
 import {arrowStep, Bounds, fitBounds, IsoView, project, screenBox, unproject} from './projection';
@@ -90,16 +90,29 @@ const tooltip = () =>
   );
 // The view the renderer was last asked to draw
 const lastView = () => mockRuntime.views[mockRuntime.views.length - 1];
-// The name written beside one side of the map, if it is
-const sideName = (side: Side) =>
+// The compass's letter beside one side of the map, if the side is marked
+const sideLetter = (side: Side) =>
   Array.from(frame().querySelectorAll<HTMLElement>('div')).find(
-    (element) => element.textContent === side && !!element.style.transform,
+    (element) => element.textContent === SIDE_LETTERS[side] && !!element.style.transform,
   );
-// Where a side's name belongs in the view drawn last, and the place that gives its element
+const sidesMarked = () => SIDES.filter((side) => sideLetter(side));
+// Where a side's letter belongs in the view drawn last, and the place that gives its element
 const sidePlace = (side: Side, open: FrameSize) =>
   sideLabels(lastView(), SIZE, BOUNDS, open).find((label) => label.side === side)!;
-const placedAt = ({angle, x, y}: SideLabel) =>
-  `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -50%) rotate(${angle}deg)`;
+const placedAt = ({x, y}: SideLabel) => `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -50%)`;
+// The compass, if the map shows one: its plate, where each of its letters stands from the plate's middle, and the
+// point of the needle's gold half
+const compassPlate = () => frame().querySelector('svg text')?.closest('svg') ?? null;
+const compassLetter = (side: Side) => {
+  const letter = Array.from(compassPlate()!.querySelectorAll('text')).find(
+    (text) => text.textContent === SIDE_LETTERS[side],
+  )!;
+  return {x: Number(letter.getAttribute('x')), y: Number(letter.getAttribute('y'))};
+};
+const needlePoint = () => {
+  const [x, y] = compassPlate()!.querySelectorAll('polygon')[1].getAttribute('points')!.split(' ')[0].split(',');
+  return {x: Number(x), y: Number(y)};
+};
 // The middle of a tile lies clear of the frame's edges, as the keyboard cursor must
 const inside = ({x, y}: Cell, size: FrameSize = SIZE) => {
   const at = project(lastView(), size, x + 0.5, y + 0.5);
@@ -958,40 +971,51 @@ test('puts a pin’s buttons under what is pinned where the bar over the map lea
   expect(top).toBeGreaterThanOrEqual(Math.floor(box.bottom));
 });
 
-test('names the map’s four sides beside them, for the eye only, and turns the names with the view', async () => {
+test('shows a compass and marks the map’s four sides with its letters, for the eye only, and turns both with the view', async () => {
   layOutButtons(COLUMN);
   await render({compass: true});
-  // The names keep to the part of the frame the column of buttons leaves open
+  // The letters keep to the part of the frame the column of buttons leaves open
   const open = openPart(SIZE, {bottom: 0, right: 48});
   SIDES.forEach((side) => {
-    const name = sideName(side)!;
-    expect(name.style.transform).toBe(placedAt(sidePlace(side, open)));
-    expect(name.closest('[aria-hidden="true"]')).not.toBeNull();
+    const letter = sideLetter(side)!;
+    expect(letter.style.transform).toBe(placedAt(sidePlace(side, open)));
+    expect(letter.getAttribute('aria-hidden')).toBe('true');
   });
-  // North alone carries an arrow, which points north across the ground whichever way its name runs
-  const arrow = () => sideName('north')!.querySelector<SVGElement>('svg')!;
-  expect(SIDES.filter((side) => sideName(side)!.querySelector('svg'))).toEqual(['north']);
-  expect(arrow().style.transform).toBe(`rotate(${northBearing(0) - sidePlace('north', open).angle}deg)`);
-  // A quarter turn carries north from the right of the plot to its left
+  // The compass lies flat on the ground: its N stands up and to the right, as the plot's north side does, with S
+  // across from it, and the needle's gold half points at the N
+  expect(compassPlate()!.getAttribute('aria-hidden')).toBe('true');
+  expect(compassLetter('north').x).toBeGreaterThan(0);
+  expect(compassLetter('north').y).toBeLessThan(0);
+  expect(compassLetter('south')).toEqual({x: -compassLetter('north').x, y: -compassLetter('north').y});
+  expect(compassLetter('east').x).toBeGreaterThan(0);
+  expect(compassLetter('east').y).toBeGreaterThan(0);
+  expect(needlePoint().x / needlePoint().y).toBeCloseTo(compassLetter('north').x / compassLetter('north').y);
+  expect(needlePoint().x).toBeGreaterThan(0);
+  // A quarter turn carries north from the right of the plot to its left, on the plot and on the compass
   const before = sidePlace('north', open);
   await keys([{key: ']'}]);
   const after = sidePlace('north', open);
   expect(after.x).toBeLessThan(before.x - 100);
-  expect(sideName('north')!.style.transform).toBe(placedAt(after));
-  expect(arrow().style.transform).toBe(`rotate(${northBearing(1) - after.angle}deg)`);
-  // Far in on the middle of the plot no side is in the frame, so none is named
+  expect(sideLetter('north')!.style.transform).toBe(placedAt(after));
+  expect(compassLetter('north').x).toBeLessThan(0);
+  expect(compassLetter('north').y).toBeLessThan(0);
+  expect(needlePoint().x).toBeLessThan(0);
+  // Far in on the middle of the plot no side is in the frame, so none is marked, and the compass still shows north
   await keys(Array.from({length: 8}, () => ({key: '+'})));
-  expect(SIDES.filter((side) => sideName(side))).toEqual([]);
+  expect(sidesMarked()).toEqual([]);
+  expect(compassLetter('north').x).toBeLessThan(0);
   await keys([{key: 'Home'}]);
-  expect(SIDES.filter((side) => sideName(side))).toEqual(SIDES);
+  expect(sidesMarked()).toEqual(SIDES);
 });
 
-test('writes no side names on a map that was not asked for them, or that could not be drawn', async () => {
+test('shows no compass and marks no side on a map that was not asked for them, or that could not be drawn', async () => {
   await render();
-  expect(SIDES.filter((side) => sideName(side))).toEqual([]);
+  expect(sidesMarked()).toEqual([]);
+  expect(compassPlate()).toBeNull();
   await render({compass: true});
-  expect(SIDES.filter((side) => sideName(side))).toEqual(SIDES);
-  // The drawing stops, and the names go with it
+  expect(sidesMarked()).toEqual(SIDES);
+  expect(compassPlate()).not.toBeNull();
+  // The drawing stops, and the compass and the letters go with it
   jest.useFakeTimers();
   await act(async () => {
     container.querySelector('canvas')!.dispatchEvent(new Event('webglcontextlost'));
@@ -999,5 +1023,6 @@ test('writes no side names on a map that was not asked for them, or that could n
   });
   jest.useRealTimers();
   expect(container).toHaveTextContent('The map stopped drawing.');
-  expect(SIDES.filter((side) => sideName(side))).toEqual([]);
+  expect(sidesMarked()).toEqual([]);
+  expect(compassPlate()).toBeNull();
 });

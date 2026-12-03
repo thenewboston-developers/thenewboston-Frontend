@@ -4,12 +4,44 @@ import {breakpoints} from 'styles';
 
 import {easing, fadeIn, fonts, palette, shimmer} from '../theme';
 
+import {COMPASS_PLATE} from './compass';
+
 export const Canvas = styled.canvas`
   display: block;
   height: 100%;
   inset: 0;
   position: absolute;
   width: 100%;
+`;
+
+// The compass in the map's top left corner, on a plate like the buttons'. It takes no pointer, so the map under it
+// stays in reach, and a tooltip there shows over it.
+export const Compass = styled.svg`
+  background: rgba(13, 31, 26, 0.74);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  height: ${COMPASS_PLATE.height}px;
+  left: ${COMPASS_PLATE.left}px;
+  pointer-events: none;
+  position: absolute;
+  top: ${COMPASS_PLATE.top}px;
+  width: ${COMPASS_PLATE.width}px;
+  z-index: 1;
+`;
+
+export const CompassDial = styled.ellipse`
+  fill: rgba(255, 255, 255, 0.05);
+  stroke: rgba(244, 239, 226, 0.3);
+  stroke-width: 1;
+`;
+
+export const CompassLetter = styled.text<{$north: boolean}>`
+  fill: ${({$north}) => ($north ? palette.goldBright : 'rgba(244, 239, 226, 0.62)')};
+  font: ${({$north}) => ($north ? 700 : 600)} 9px/1 ${fonts.ui};
+`;
+
+export const CompassNeedle = styled.polygon<{$north: boolean}>`
+  fill: ${({$north}) => ($north ? palette.goldBright : 'rgba(244, 239, 226, 0.5)')};
 `;
 
 export const ControlButton = styled.button`
@@ -293,8 +325,8 @@ export const PinNote = styled.span`
   padding: 0 4px 0 9px;
 `;
 
-// What is being placed and how, over the top left of the plot map. Phones keep only its name and the button that stops
-// placing, so little of the plot is covered.
+// What is being placed and how, over the top left of the plot map, under its compass. Phones keep only its name and
+// the button that stops placing, beside the compass, so little of the plot is covered.
 export const Placing = styled.div`
   align-items: center;
   animation: ${fadeIn} 0.18s ${easing.out} both;
@@ -305,12 +337,18 @@ export const Placing = styled.div`
   color: ${palette.sand};
   display: flex;
   gap: 10px;
-  left: 12px;
+  left: ${COMPASS_PLATE.left}px;
   max-width: min(360px, calc(100% - 72px));
   padding: 7px 7px 7px 10px;
   position: absolute;
-  top: 12px;
+  top: ${COMPASS_PLATE.top + COMPASS_PLATE.height + 8}px;
   z-index: 1;
+
+  @media (max-width: ${breakpoints.mini}) {
+    left: ${COMPASS_PLATE.left + COMPASS_PLATE.width + 8}px;
+    max-width: calc(100% - ${COMPASS_PLATE.left + COMPASS_PLATE.width + 20}px);
+    top: ${COMPASS_PLATE.top}px;
+  }
 
   @media (prefers-reduced-motion: reduce) {
     animation: none;
@@ -341,21 +379,15 @@ export const PlacingText = styled.div`
   }
 `;
 
-// The name of one side of the map, written along that side. North stands out, as it does on any map.
-export const SideName = styled.div<{$north: boolean}>`
-  align-items: center;
-  color: ${({$north}) => ($north ? palette.goldBright : 'rgba(244, 239, 226, 0.78)')};
-  display: flex;
+// The compass's letter for one side of the map, faint beside that side: there for a player who looks for it, and out
+// of the way of one who does not. North has the gold of the compass's needle.
+export const SideLetter = styled.div<{$north: boolean}>`
+  color: ${({$north}) => ($north ? 'rgba(246, 200, 101, 0.82)' : 'rgba(244, 239, 226, 0.5)')};
   font: 600 11px/1 ${fonts.ui};
-  gap: 4px;
   left: 0;
-  letter-spacing: 0.16em;
   pointer-events: none;
   position: absolute;
-  text-shadow: 0 1px 3px rgba(13, 31, 26, 0.85);
-  text-transform: uppercase;
   top: 0;
-  white-space: nowrap;
   will-change: transform;
 `;
 
