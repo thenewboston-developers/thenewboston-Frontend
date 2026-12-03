@@ -122,8 +122,15 @@ const resize = async (height: number, width: number) => {
     window.dispatchEvent(new Event('resize'));
   });
 };
-const wheel = (x: number, y: number, deltaY = -40) =>
+// A trackpad pinch everywhere but in Safari: wheel steps with Ctrl set though no key is down, which add up to 100 each
+// time the fingers spread by a factor of e
+const trackpadPinch = (x: number, y: number, deltaY: number) =>
   new WheelEvent('wheel', {bubbles: true, cancelable: true, clientX: x, clientY: y, ctrlKey: true, deltaY});
+// Ctrl and the wheel. The key goes down first, which is what tells the wheel from a trackpad pinch.
+const wheel = (x: number, y: number, deltaY = -40) => {
+  document.dispatchEvent(new KeyboardEvent('keydown', {ctrlKey: true, key: 'Control'}));
+  return trackpadPinch(x, y, deltaY);
+};
 // jsdom lays nothing out. This lays the map's buttons out as the page does, in a column of three 36 pixel buttons 12
 // pixels in from the top right corner of the frame, and leaves every other element without a place or a size. A row
 // lays the same buttons out side by side 12 pixels in from the bottom right corner instead, as phones do with the
@@ -314,6 +321,70 @@ test('wheel steps that arrive before the map redraws add up', async () => {
     frame().dispatchEvent(wheel(400, 200));
   });
   expect(view().zoom).toBeCloseTo(before * Math.exp(2 * 40 * 0.0022));
+});
+
+test('a trackpad pinch zooms further than the fingers spread, around the pointer', async () => {
+  await render();
+  const before = view();
+  const under = toWorld(before, size, 400, 200);
+  // The fingers spread by a fifth: e to the power of 0.2
+  await act(async () => {
+    frame().dispatchEvent(trackpadPinch(400, 200, -12));
+    frame().dispatchEvent(trackpadPinch(400, 200, -8));
+  });
+  expect(view().zoom).toBeCloseTo(before.zoom * Math.exp(0.2 * 1.5));
+  expect(toWorld(view(), size, 400, 200).x).toBeCloseTo(under.x, 6);
+  expect(toWorld(view(), size, 400, 200).y).toBeCloseTo(under.y, 6);
+  // Closing them again by as much brings the map back
+  await act(async () => {
+    frame().dispatchEvent(trackpadPinch(400, 200, 20));
+  });
+  expect(view().zoom).toBeCloseTo(before.zoom);
+});
+
+test('a notch of a wheel taken for a pinch zooms no further than the largest step of a pinch', async () => {
+  await render();
+  const before = view().zoom;
+  await act(async () => {
+    frame().dispatchEvent(trackpadPinch(400, 200, -100));
+  });
+  expect(view().zoom).toBeCloseTo(before * Math.exp(40 * 0.015));
+});
+
+test('a pinch is told from Ctrl and the wheel by the Ctrl key, until it is let go or the window loses the keyboard', async () => {
+  await render();
+  const step = async (event: WheelEvent) => {
+    const before = view().zoom;
+    await act(async () => {
+      frame().dispatchEvent(event);
+    });
+    return view().zoom / before;
+  };
+  // With Ctrl held the wheel zooms at its own, slower rate
+  expect(await step(wheel(400, 200, -20))).toBeCloseTo(Math.exp(20 * 0.0022));
+  expect(await step(trackpadPinch(400, 200, -20))).toBeCloseTo(Math.exp(20 * 0.0022));
+  // Let go, the same steps are a pinch
+  document.dispatchEvent(new KeyboardEvent('keyup', {key: 'Control'}));
+  expect(await step(trackpadPinch(400, 200, -20))).toBeCloseTo(Math.exp(20 * 0.015));
+  // Ctrl goes down and is let go in another window, which this one never hears
+  document.dispatchEvent(new KeyboardEvent('keydown', {ctrlKey: true, key: 'Control'}));
+  window.dispatchEvent(new Event('blur'));
+  expect(await step(trackpadPinch(400, 200, -20))).toBeCloseTo(Math.exp(20 * 0.015));
+  // ⌘ and the wheel never come from a pinch
+  const command = new WheelEvent('wheel', {bubbles: true, cancelable: true, clientX: 400, clientY: 200, deltaY: -20});
+  Object.defineProperty(command, 'metaKey', {value: true});
+  expect(await step(command)).toBeCloseTo(Math.exp(20 * 0.0022));
+  // A wheel that counts in lines is a real wheel, whatever the keys say
+  const lines = new WheelEvent('wheel', {
+    bubbles: true,
+    cancelable: true,
+    clientX: 400,
+    clientY: 200,
+    ctrlKey: true,
+    deltaMode: 1,
+    deltaY: -3,
+  });
+  expect(await step(lines)).toBeCloseTo(Math.exp(3 * 0.05));
 });
 
 test('the keyboard tooltip stays inside the frame at the edge of the world', async () => {
@@ -555,7 +626,8 @@ test('a trackpad pinch in Safari over the map’s buttons zooms but outlines no 
   });
   // The map zooms around the pointer, and Safari does not magnify the page
   expect(pinch.map((event) => event.defaultPrevented)).toEqual([true, true]);
-  expect(view().zoom).toBeCloseTo(zoom * 1.25);
+  // The map zooms further than the fingers spread
+  expect(view().zoom).toBeCloseTo(zoom * 1.25 ** 1.5);
   const after = toWorld(view(), size, 770, 30);
   expect(after.x).toBeCloseTo(under.x, 6);
   expect(after.y).toBeCloseTo(under.y, 6);
