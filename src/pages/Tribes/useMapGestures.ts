@@ -1,6 +1,7 @@
 // Pointer, touch and wheel input shared by the Tribes maps. A press that stays put is a tap, one that moves past a
 // small threshold pans, two fingers pinch, and Ctrl or ⌘ with the wheel (or a trackpad pinch) zooms while a plain
-// wheel keeps scrolling the page. Each map keeps its own view and turns these into moves of its own camera.
+// wheel keeps scrolling the page. A trackpad pinch zooms further than the fingers spread, so one pinch crosses most
+// of a map's range. Each map keeps its own view and turns these into moves of its own camera.
 
 import {PointerEvent as ReactPointerEvent, RefObject, useEffect, useLayoutEffect, useRef, useState} from 'react';
 
@@ -10,6 +11,18 @@ import {FrameInset, FrameSize, NO_INSET, ScreenPoint} from './mapGeometry';
 const DRAG_THRESHOLD: Record<string, number> = {mouse: 4, pen: 6, touch: 9};
 // Presses anywhere on the page, so focus that follows one is not taken for keyboard focus
 const PRESS_EVENTS = ['mousedown', 'pointerdown', 'touchstart'];
+
+// How much further a trackpad pinch zooms than the fingers spread: twice the spread zooms in nearly three times
+const PINCH_GAIN = 1.5;
+// Browsers other than Safari report a trackpad pinch as wheel steps that add up to 100 each time the spread grows by
+// a factor of e, so Math.exp(-deltaY / 100) is how far the fingers moved apart
+const PINCH_RATE = PINCH_GAIN / 100;
+// The most one step of a pinch counts for. A pinch arrives in steps far smaller than this, so it only holds back a
+// notch of a mouse wheel that was taken for a pinch.
+const PINCH_STEP_LIMIT = 40;
+// Ctrl or ⌘ with the wheel: how far one line and one pixel of the wheel zoom
+const WHEEL_LINE_RATE = 0.05;
+const WHEEL_PIXEL_RATE = 0.0022;
 
 export const ZOOM_STEP = 1.4;
 
@@ -114,6 +127,9 @@ export const useFrameSize = (frameRef: RefObject<HTMLElement | null>) => {
 
 export const useMapGestures = <V>(options: MapGestureOptions<V>) => {
   const [dragging, setDragging] = useState(false);
+  // The Ctrl key is down. A trackpad pinch arrives as a wheel with Ctrl set though no key is held, and that is all
+  // that tells it from Ctrl with a real wheel.
+  const controlHeld = useRef(false);
   const gesture = useRef<Gesture<V> | null>(null);
   // The last kind of input anywhere on the page. Focus is keyboard focus only when a key came last: after a tap on a
   // touch screen focus arrives well after the press, and in Safari a click on one of the map's buttons focuses the map
@@ -223,16 +239,28 @@ export const useMapGestures = <V>(options: MapGestureOptions<V>) => {
   });
 
   useEffect(() => {
-    const handleKey = () => {
+    // A key released in another window is never heard, so Ctrl counts as let go once this one loses the keyboard
+    const handleBlur = () => {
+      controlHeld.current = false;
+    };
+    const handleKey = (event: KeyboardEvent) => {
+      controlHeld.current = event.ctrlKey;
       lastInput.current = 'key';
+    };
+    const handleKeyUp = (event: KeyboardEvent) => {
+      controlHeld.current = event.ctrlKey;
     };
     const handlePress = () => {
       lastInput.current = 'pointer';
     };
     document.addEventListener('keydown', handleKey, true);
+    document.addEventListener('keyup', handleKeyUp, true);
+    window.addEventListener('blur', handleBlur);
     PRESS_EVENTS.forEach((type) => document.addEventListener(type, handlePress, {capture: true, passive: true}));
     return () => {
       document.removeEventListener('keydown', handleKey, true);
+      document.removeEventListener('keyup', handleKeyUp, true);
+      window.removeEventListener('blur', handleBlur);
       PRESS_EVENTS.forEach((type) => document.removeEventListener(type, handlePress, true));
     };
   }, []);
@@ -253,8 +281,12 @@ export const useMapGestures = <V>(options: MapGestureOptions<V>) => {
         return;
       }
       event.preventDefault();
-      const factor = Math.exp(-event.deltaY * (event.deltaMode === 1 ? 0.05 : 0.0022));
-      latest.current.onWheelZoom(factor, at(event), onButton(event));
+      // A pinch is always counted in pixels
+      const pinch = event.ctrlKey && !controlHeld.current && event.deltaMode === 0;
+      const step = pinch
+        ? Math.max(-PINCH_STEP_LIMIT, Math.min(PINCH_STEP_LIMIT, event.deltaY)) * PINCH_RATE
+        : event.deltaY * (event.deltaMode === 1 ? WHEEL_LINE_RATE : WHEEL_PIXEL_RATE);
+      latest.current.onWheelZoom(Math.exp(-step), at(event), onButton(event));
     };
     // Safari reports a pinch on a trackpad as a gesture of its own, with the spread since the pinch began, and
     // magnifies the page unless it is stopped. On a touch screen the fingers are already followed as pointers, so
@@ -267,7 +299,7 @@ export const useMapGestures = <V>(options: MapGestureOptions<V>) => {
       event.preventDefault();
       const {scale} = event as Event & {scale?: number};
       if (pointers.current.size || !scale) return;
-      latest.current.onWheelZoom(scale / spread, at(event as MouseEvent), onButton(event));
+      latest.current.onWheelZoom((scale / spread) ** PINCH_GAIN, at(event as MouseEvent), onButton(event));
       spread = scale;
     };
     frame.addEventListener('wheel', handleWheel, {passive: false});
