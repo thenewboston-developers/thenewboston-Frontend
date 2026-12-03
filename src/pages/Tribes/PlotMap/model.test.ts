@@ -137,13 +137,15 @@ test('covers the tiles the catalog gives a building, a weapon or a defense', () 
   // Its own copy of the rules, so the changes here stay out of the other tests
   const rules = testState().catalog;
   rules.defenses = {barricade: 30, fortress: 400, stone_wall: 100};
-  rules.defense_sizes = {barricade: 2, fortress: 2, stone_wall: 1};
+  rules.defense_sizes = {barricade: 1, fortress: 2, stone_wall: 1};
   expect(footprintSize(rules, 'house')).toBe(2);
   expect(footprintSize(rules, 'catapult')).toBe(3);
+  expect(footprintSize(rules, 'barricade')).toBe(1);
   expect(footprintSize(rules, 'stone_wall')).toBe(1);
   expect(footprintSize(rules, 'fortress')).toBe(2);
   // A defense the catalog gives no size covers 2 × 2, as every defense did before the catalog said
   delete rules.defense_sizes;
+  expect(footprintSize(rules, 'barricade')).toBe(2);
   expect(footprintSize(rules, 'stone_wall')).toBe(2);
 });
 

@@ -1,6 +1,7 @@
-// Walls on neighbouring tiles are drawn as one wall. A piece's links name the sides on which it carries on into the
-// next tile, as on the plot's compass: north is the row above and east the next column. They are written as the
-// sides' letters in the order n, e, s, w, so a wall between two others in its row has the links "ew".
+// Stone walls on neighbouring tiles are drawn as one wall, and barricades as one barricade. A piece's links name the
+// sides on which it carries on into the next tile, as on the plot's compass: north is the row above and east the next
+// column. They are written as the sides' letters in the order n, e, s, w, so a wall between two others in its row has
+// the links "ew".
 
 import {Cell} from '../mapGeometry';
 
@@ -13,8 +14,8 @@ const SIDES: {dx: number; dy: number; side: LinkSide}[] = [
   {dx: -1, dy: 0, side: 'w'},
 ];
 
-// What joins its own kind on the next tile
-const JOINING = ['stone_wall'];
+// What joins its own kind on the next tile. A barricade does not join a stone wall.
+const JOINING = ['barricade', 'stone_wall'];
 
 export interface Piece extends Cell {
   item: string;
@@ -41,7 +42,7 @@ const ACROSS: Record<LinkSide, LinkSide> = {e: 'w', n: 's', s: 'n', w: 'e'};
 // How a wall with these links is laid out on its tile. It runs to the tile's edge on the sides it is `joined` on and
 // stops short, closed by a pier, on its `open` sides: a wall alone is a short stretch from west to east, and a wall
 // joined on one side only ends opposite that side. Where it turns or meets a third wall, a `tower` stands in the
-// middle.
+// middle. A barricade is laid out the same way, with sacks for a pier and a post for a tower.
 export const wallShape = (links: string) => {
   const joined = SIDES.map(({side}) => side).filter((side) => links.includes(side));
   let open: LinkSide[] = [];

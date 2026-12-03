@@ -35,9 +35,22 @@ test('only walls of a single tile link, and only to each other', () => {
   // A footprint of several tiles is no wall segment, whatever it is called
   expect(linksOf(middle, [wall(5, 4, {size: 2})])).toBe('');
   expect(linksOf(wall(4, 4, {size: 2}), [wall(6, 4)])).toBe('');
-  expect(linksOf(wall(4, 4, {item: 'barricade'}), [wall(5, 4, {item: 'barricade'})])).toBe('');
+  expect(linksOf(wall(4, 4, {item: 'scorpion'}), [wall(5, 4, {item: 'scorpion'})])).toBe('');
   expect(joins(middle)).toBe(true);
   expect(joins({item: 'fortress', size: 2})).toBe(false);
+  expect(joins({item: 'scorpion', size: 1})).toBe(false);
+});
+
+test('barricades link to the barricades beside them, and never to a stone wall', () => {
+  const barricade = (x: number, y: number, overrides: Partial<Piece> = {}) =>
+    wall(x, y, {item: 'barricade', ...overrides});
+  const middle = barricade(4, 4);
+  expect(joins(middle)).toBe(true);
+  expect(linksOf(middle, [barricade(4, 3), barricade(5, 4), barricade(4, 5), barricade(3, 4)])).toBe('nesw');
+  expect(linksOf(middle, [barricade(5, 4), wall(3, 4), barricade(5, 5)])).toBe('e');
+  // A barricade from before they shrank to one tile stands apart
+  expect(linksOf(middle, [barricade(5, 4, {size: 2})])).toBe('');
+  expect(linksOf(barricade(4, 4, {size: 2}), [barricade(6, 4)])).toBe('');
 });
 
 test('a wall alone is a short stretch from west to east, closed at both ends', () => {

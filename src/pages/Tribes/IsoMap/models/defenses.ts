@@ -12,58 +12,7 @@ const sack = ([x, z, h]: Sack) => [
   blob(0.04, 0.035, 0.04, 'rope', x, 0.04 + h, z),
 ];
 
-// A field barricade: rough planks of mixed lengths along the +x and +z edges, braced by a rail, crossed pairs of
-// sharpened stakes bristling out in front, sacks of earth heaped at the corner and the open ends, and the country's
-// pennant behind it
-export const barricade: ModelBuilder = ({color, seed}) => {
-  const line = 1.5;
-  const planks = [0.46, 0.68, 0.9, 1.12, 1.34].flatMap((position, index) => {
-    const tall = 0.33 + jitter(seed, index) * 0.09;
-    const across = 0.34 + jitter(seed, index + 5) * 0.09;
-    const paint = index % 2 ? 'woodLight' : 'plank';
-    return [
-      box(0.05, tall, 0.2, paint, line, 0.03, position),
-      box(0.2, across, 0.05, index % 2 ? 'plank' : 'woodLight', position, 0.03, line),
-    ];
-  });
-  // Two stakes planted at the foot of the planks, crossed and leaning out with pale sharpened points; `out` runs
-  // away from the planks and `shift` along them
-  const cross = (position: number, along: 'x' | 'z') =>
-    [-1, 1].flatMap((side) => {
-      const at = (out: number, y: number, shift: number): Point =>
-        along === 'z' ? [line + out, y, position + side * shift] : [position + side * shift, y, line + out];
-      const top = at(0.3, 0.42, -0.09);
-      return [beam(0.06, 'timber', at(0.07, 0, 0.11), top), beam(0.036, 'woodCut', top, at(0.35, 0.51, -0.13))];
-    });
-  const stakes = [0.52, 0.92, 1.32].flatMap((position) => [...cross(position, 'z'), ...cross(position, 'x')]);
-  const sacks: Sack[] = [
-    // Heaped against the corner
-    [1.66, 1.64, 0.17],
-    [1.82, 1.7, 0.15],
-    [1.68, 1.82, 0.14],
-    // Closing the open ends
-    [line - 0.02, 0.26, 0.16],
-    [line + 0.11, 0.17, 0.14],
-    [0.26, line - 0.02, 0.16],
-    [0.17, line + 0.11, 0.14],
-  ];
-  return group(
-    box(1.86, 0.03, 1.86, 'soil', 1, 0, 1),
-    ...planks,
-    box(0.1, 0.44, 0.1, 'timber', line, 0.03, line),
-    box(0.03, 0.05, 1.1, 'timber', line + 0.04, 0.2, 0.9),
-    box(1.1, 0.05, 0.03, 'timber', 0.9, 0.2, line + 0.04),
-    ...stakes,
-    ...sacks.flatMap(sack),
-    // Spare stakes piled inside, ready to be sharpened
-    roller(0.05, 0.62, 'wood', 0.56, 0.08, 0.5, 'x', 7),
-    roller(0.05, 0.58, 'wood', 0.58, 0.08, 0.6, 'x', 7),
-    roller(0.05, 0.6, 'woodLight', 0.57, 0.165, 0.55, 'x', 7),
-    pennant(color, 1.22, 0.03, 1.04, 0.56),
-  );
-};
-
-// A side of a wall's tile: the axis the wall runs along to reach it, and which way
+// A side of a wall's or a barricade's tile: the axis the line runs along to reach it, and which way
 interface WallSide {
   axis: 'x' | 'z';
   sign: -1 | 1;
@@ -76,35 +25,124 @@ const WALL_SIDES: Record<LinkSide, WallSide> = {
   w: {axis: 'x', sign: -1},
 };
 
+// The sides of the tile that the two faces of a line look out on: the face `off` below the line's centre, then the
+// face above it
+const FACES: Record<WallSide['axis'], [LinkSide, LinkSide]> = {x: ['n', 's'], z: ['w', 'e']};
+
+// The middle of a single tile, which a wall or a barricade runs through
+const MIDDLE = 0.5;
+
+// Where a point on the way to `side` stands, as [x, z]: `along` from the middle of the tile and `off` to one side of
+// the line's centre
+const spot = (side: WallSide, along: number, off = 0): [number, number] =>
+  side.axis === 'x' ? [MIDDLE + side.sign * along, MIDDLE + off] : [MIDDLE + off, MIDDLE + side.sign * along];
+
+// A block of a wall or a barricade on its way to `side`. It runs from `from` to `to`, both measured from the middle of
+// the tile, is `across` wide, and `off` moves it sideways off the line's centre.
+const part = (
+  side: WallSide,
+  across: number,
+  h: number,
+  from: number,
+  to: number,
+  paint: Paint,
+  y: number,
+  off = 0,
+) => {
+  const [x, z] = spot(side, (from + to) / 2, off);
+  return side.axis === 'x' ? box(to - from, h, across, paint, x, y, z) : box(across, h, to - from, paint, x, y, z);
+};
+
+// A field barricade on a single tile: rough planks of mixed heights standing in a line, braced by a rail on each face,
+// with crossed pairs of sharpened stakes bristling out of both faces. It runs to the tile's edge on every side where
+// another barricade stands (`links`), so barricades on neighbouring tiles read as one. An open end is closed by sacks
+// of earth, and a turn or a junction gets a stout post flying the country's pennant. No stakes point into the inside
+// of a turn, where they would cross the next stretch's. A barricade standing alone is a short stretch from west to
+// east with sacks at each end.
+export const barricade: ModelBuilder = ({color, links = '', seed}) => {
+  const {joined, open, tower: post} = wallShape(links);
+  // How far from the middle of the tile the planks of an open end reach, before the sacks that close it
+  const end = 0.36;
+
+  // Two stakes planted at the foot of the planks, crossed and leaning out of a face with pale sharpened points; `out`
+  // runs away from the planks and `shift` along them
+  const cross = (side: WallSide, at: number, face: number) =>
+    [-1, 1].flatMap((lean) => {
+      const point = (out: number, y: number, shift: number): Point => {
+        const [x, z] = spot(side, at + lean * shift, face * out);
+        return [x, y, z];
+      };
+      const top = point(0.3, 0.42, -0.09);
+      return [beam(0.06, 'timber', point(0.07, 0, 0.11), top), beam(0.036, 'woodCut', top, point(0.35, 0.51, -0.13))];
+    });
+
+  const arm = (name: LinkSide, index: number) => {
+    const side = WALL_SIDES[name];
+    const closed = open.includes(name);
+    const reach = closed ? end : 0.5;
+    // Eight planks to a tile, an eighth of a tile apart, so their rhythm carries on from one tile to the next. A post
+    // takes the place of the innermost one and the sacks the place of the outermost one.
+    const planks = [0.0625, 0.1875, 0.3125, 0.4375]
+      .filter((at) => at < reach && !(post && at < 0.125))
+      .map((at, order) => {
+        const salt = index * 4 + order;
+        const tall = 0.31 + jitter(seed, salt) * 0.11;
+        return part(side, 0.05, tall, at - 0.0575, at + 0.0575, (index + order) % 2 ? 'woodLight' : 'plank', 0.03);
+      });
+    // Stakes only on the faces that look out of the barricade, not into the inside of a turn
+    const stakes = FACES[side.axis].flatMap((looksOn, order) =>
+      joined.includes(looksOn) ? [] : cross(side, closed ? 0.2 : 0.25, order ? 1 : -1),
+    );
+    const sacks: Sack[] = closed
+      ? [
+          [...spot(side, 0.385, -0.085), 0.16],
+          [...spot(side, 0.395, 0.085), 0.14],
+        ]
+      : [];
+    return [
+      ...planks,
+      ...[-1, 1].map((face) => part(side, 0.03, 0.05, post ? 0.06 : 0, reach, 'timber', 0.2, face * 0.04)),
+      ...stakes,
+      ...sacks.flatMap(sack),
+    ];
+  };
+
+  // A barricade without a post flies its pennant from its east or south end, so a run of barricades flies one pennant,
+  // not one at each end
+  const renderPennant = () => {
+    const name = open.find((side) => side === 'e' || side === 's');
+    if (!name) return [];
+    const [x, z] = spot(WALL_SIDES[name], 0.4);
+    return [pennant(color, x, 0.03, z, 0.6)];
+  };
+
+  // Trodden soil under the barricade, running on into the next tile wherever the barricade does
+  const inset = (side: LinkSide) => (joined.includes(side) ? 0 : 0.03);
+  const west = inset('w');
+  const east = 1 - inset('e');
+  const north = inset('n');
+  const south = 1 - inset('s');
+
+  return group(
+    box(east - west, 0.03, south - north, 'soil', (west + east) / 2, 0, (north + south) / 2),
+    ...[...joined, ...open].flatMap(arm),
+    ...(post
+      ? [box(0.13, 0.5, 0.13, 'timber', MIDDLE, 0.03, MIDDLE), pennant(color, MIDDLE, 0.53, MIDDLE, 0.36)]
+      : renderPennant()),
+  );
+};
+
 // A stone wall on a single tile: a dark footing, a dressed cap and merlons along the top. It runs to the tile's edge
 // on every side where another wall stands (`links`), so walls on neighbouring tiles read as one. A straight stretch
 // carries on unbroken, a turn or a junction gets a round tower flying the country's pennant, and an open end is closed
 // by a squared pier. A wall standing alone is a short stretch from west to east with a pier at each end.
 export const stoneWall: ModelBuilder = ({color, links = '', seed}) => {
-  const mid = 0.5;
+  const mid = MIDDLE;
   const thick = 0.3;
   const top = 0.42;
   // How far from the middle of the tile the pier closing an open end stands
   const pier = 0.37;
   const {joined, open, tower} = wallShape(links);
-
-  // A block of the wall on its way to `side`. It runs from `from` to `to`, both measured from the middle of the tile,
-  // is `across` wide, and `off` moves it sideways off the wall's centre line.
-  const part = (
-    side: WallSide,
-    across: number,
-    h: number,
-    from: number,
-    to: number,
-    paint: Paint,
-    y: number,
-    off = 0,
-  ) => {
-    const along = mid + (side.sign * (from + to)) / 2;
-    return side.axis === 'x'
-      ? box(to - from, h, across, paint, along, y, mid + off)
-      : box(across, h, to - from, paint, mid + off, y, along);
-  };
 
   const arm = (name: LinkSide, index: number) => {
     const side = WALL_SIDES[name];
