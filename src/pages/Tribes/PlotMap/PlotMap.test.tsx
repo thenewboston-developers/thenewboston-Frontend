@@ -78,7 +78,7 @@ test('keeps the footprint under the mouse when another item is chosen after a sm
   expect(ghost()).toMatchObject({size: 2, x: 5, y: 4});
 });
 
-test('asks the map to name the plot’s sides by compass direction', async () => {
+test('asks the map for a compass', async () => {
   await render('house');
   expect(mockViewport.props!.compass).toBe(true);
 });

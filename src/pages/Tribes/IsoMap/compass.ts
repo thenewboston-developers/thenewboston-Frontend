@@ -2,8 +2,10 @@
 // run east and rows run south. So the side along the first row is the north side, whichever way the view is turned.
 //
 // The plot is drawn as a diamond, with a corner at the top of the screen instead of a side, so nothing on screen says
-// which way is up. The map therefore writes each side's name beside it. A name runs along its side, just clear of the
-// plot, and stays on the part of its side the frame shows for as long as there is room for it there.
+// which way is up. The map therefore shows a compass in a corner of its frame, and marks each side of the plot faintly
+// with the compass's letter for it. A letter stands beside its side, just clear of the plot, and stays on the part of
+// its side the frame shows for as long as there is room for it there. The compass is always there, also when the view
+// is too far in to show any side.
 
 import {clamp, FrameSize, ScreenPoint} from '../mapGeometry';
 
@@ -12,22 +14,23 @@ import {basis, Bounds, GroundPoint, IsoView, project, PROJECTION, Rotation} from
 export type Side = 'east' | 'north' | 'south' | 'west';
 
 export interface SideLabel {
-  // How far the name turns, in degrees clockwise, to run along its side. It always reads from left to right.
-  angle: number;
   side: Side;
-  // Where the middle of the name goes
+  // Where the middle of the letter goes
   x: number;
   y: number;
 }
 
+// The compass's plate, at the top left of the map's frame
+export const COMPASS_PLATE = {height: 42, left: 12, top: 12, width: 68};
+export const SIDE_LETTERS: Record<Side, string> = {east: 'E', north: 'N', south: 'S', west: 'W'};
 export const SIDES: Side[] = ['north', 'east', 'south', 'west'];
 
-// From the edge of the plot to the middle of the name beside it
+// From the edge of the plot to the middle of the letter beside it
 const GAP = 15;
-// The room a name takes along its side: the longest one, with its arrow
-const LENGTH = 72;
-// How near the ends of a name may come to the edge of the frame
-const MARGIN = 12;
+// How near a letter may come to the edge of the frame, and to the compass
+const MARGIN = 14;
+// The room a letter takes along its side
+const ROOM = 18;
 
 // The way out of the plot through each side, on the ground
 const OUTWARD: Record<Side, GroundPoint> = {
@@ -83,14 +86,19 @@ const partInside = (
   return crosses && low <= high ? {high, low} : null;
 };
 
-// How far an arrow that points up the screen turns, in degrees clockwise, to point north across the ground
-export const northBearing = (rotation: Rotation) => {
-  const north = onScreen(OUTWARD.north, rotation);
-  return (Math.atan2(north.x, -north.y) * 180) / Math.PI;
+// The corner of the frame the compass keeps to itself: everything left of `x` that is also above `y`
+const COMPASS_CORNER = {
+  x: COMPASS_PLATE.left + COMPASS_PLATE.width + MARGIN,
+  y: COMPASS_PLATE.top + COMPASS_PLATE.height + MARGIN,
 };
 
-// Where each side's name goes. `open` is the part of the frame the map's buttons leave open, which starts at the
-// frame's top left. A side with no room for its name in that part goes unnamed.
+// Where a compass that lies flat on the ground has each direction, as the camera draws it: a step of one unit from
+// the compass's middle, `x` to the right and `y` down. The four of them stand on the 2:1 oval the camera makes of a
+// circle on the ground, and the lines between opposite ones run the way the plot's sides do.
+export const compassPoint = (side: Side, rotation: Rotation): ScreenPoint => onScreen(OUTWARD[side], rotation);
+
+// Where each side's letter goes. `open` is the part of the frame the map's buttons leave open, which starts at the
+// frame's top left. A side with no room for its letter in that part, clear of the compass, goes unmarked.
 export const sideLabels = (
   view: IsoView,
   viewport: FrameSize,
@@ -101,14 +109,14 @@ export const sideLabels = (
   return SIDES.flatMap((side) => {
     const [from, to] = ends(side, bounds);
     const outward = onScreen(OUTWARD[side], view.rotation);
-    // The name stays clear of the plot as it is drawn. A side that faces the camera shows the cut earth beneath it, so
-    // its name goes below that. Whatever stands along a side at the back rises over that side's edge on screen, so its
-    // name goes above the tallest thing the plot makes room for.
+    // The letter stays clear of the plot as it is drawn. A side that faces the camera shows the cut earth beneath it,
+    // so its letter goes below that. Whatever stands along a side at the back rises over that side's edge on screen,
+    // so its letter goes above the tallest thing the plot makes room for.
     const h = (outward.y > 0 ? bounds.minH : bounds.maxH) ?? 0;
     const start = project(view, viewport, from.x, from.y, h);
     const end = project(view, viewport, to.x, to.y, h);
     const length = Math.hypot(end.x - start.x, end.y - start.y);
-    if (length < LENGTH) return [];
+    if (length < ROOM) return [];
     const along = {x: (end.x - start.x) / length, y: (end.y - start.y) / length};
     // Square to the side on screen, on the side of it that leads away from the plot
     const away = Math.sign(-along.y * outward.x + along.x * outward.y) || 1;
@@ -116,13 +124,17 @@ export const sideLabels = (
     const first = {x: start.x + shift.x, y: start.y + shift.y};
     const last = {x: end.x + shift.x, y: end.y + shift.y};
     const part = partInside(first, last, box);
-    const half = LENGTH / 2 / length;
+    const half = ROOM / 2 / length;
     if (!part || part.high - part.low < half * 2) return [];
+    const at = (share: number) => ({x: first.x + (last.x - first.x) * share, y: first.y + (last.y - first.y) * share});
+    const clear = ({x, y}: ScreenPoint) => x >= COMPASS_CORNER.x - 1e-6 || y >= COMPASS_CORNER.y - 1e-6;
     // The middle of the side while the frame shows it, and otherwise as near to it as the frame allows
-    const share = clamp(0.5, part.low + half, part.high - half);
-    let angle = (Math.atan2(along.y, along.x) * 180) / Math.PI;
-    if (angle > 90) angle -= 180;
-    else if (angle <= -90) angle += 180;
-    return [{angle, side, x: first.x + (last.x - first.x) * share, y: first.y + (last.y - first.y) * share}];
+    const wanted = clamp(0.5, part.low + half, part.high - half);
+    if (clear(at(wanted))) return [{side, ...at(wanted)}];
+    // The compass is in the way, so the letter moves along its side to the nearest place past the compass's corner
+    const past = [(COMPASS_CORNER.x - first.x) / (last.x - first.x), (COMPASS_CORNER.y - first.y) / (last.y - first.y)]
+      .filter((share) => share >= part.low + half && share <= part.high - half)
+      .sort((one, other) => Math.abs(one - wanted) - Math.abs(other - wanted));
+    return past.length ? [{side, ...at(past[0])}] : [];
   });
 };
