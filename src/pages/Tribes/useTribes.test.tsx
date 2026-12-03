@@ -142,6 +142,39 @@ test('out-of-order polls keep the newer response', async () => {
   expect(api.state?.viewer?.wallet_balance).toBe(600);
 });
 
+test('reads again a second after an election closes instead of waiting for the next poll', async () => {
+  const world = (closed: boolean, serverTime: string) =>
+    ({
+      ...snapshot(1000),
+      server_time: serverTime,
+      tribes: [
+        {
+          elections: [
+            {closed, closes_at: '2026-11-26T13:00:05Z', id: 1, opens_at: '2026-11-26T12:00:00Z'},
+            {closed: false, closes_at: '2026-11-27T13:00:00Z', id: 2, opens_at: '2026-11-27T12:00:00Z'},
+          ],
+        },
+      ],
+    }) as unknown as TribesState;
+  getState
+    .mockResolvedValueOnce(world(false, '2026-11-26T13:00:00Z'))
+    .mockResolvedValue(world(true, '2026-11-26T13:00:06Z'));
+  await render();
+  await act(async () => {
+    jest.advanceTimersByTime(5000);
+  });
+  expect(getState).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    jest.advanceTimersByTime(1500);
+  });
+  expect(getState).toHaveBeenCalledTimes(2);
+  expect(api.state?.tribes[0].elections?.[0].closed).toBe(true);
+  await act(async () => {
+    jest.advanceTimersByTime(7000);
+  });
+  expect(getState).toHaveBeenCalledTimes(2);
+});
+
 test('an interrupted payment survives remount and retries its exact receipt', async () => {
   await render();
   postAction.mockRejectedValueOnce({isAxiosError: true});
@@ -423,7 +456,7 @@ test('retired receipts and receipts filed under the wrong tournament are never r
   expect(postAction).not.toHaveBeenCalled();
   localStorage.setItem(
     'tribes:tournaments:pending:1:2',
-    JSON.stringify({action: 'queue', tournament_id: 1, request_id: requestId}),
+    JSON.stringify({action: 'queue_job', tournament_id: 1, request_id: requestId}),
   );
   getState.mockResolvedValue(snapshot(1000, 1, 2));
   await render(1, 2);
@@ -466,7 +499,7 @@ test('observed state is deduplicated across polling and a failed action retry is
   ).toHaveLength(1);
   postAction.mockRejectedValueOnce(new Error('private network detail'));
   await act(async () => {
-    await api.act('queue', {item: 'private-payload', amount: 123});
+    await api.act('queue_job', {item: 'private-payload', amount: 123});
   });
   postAction.mockRejectedValueOnce({isAxiosError: true, response: {status: 409}});
   await act(async () => {

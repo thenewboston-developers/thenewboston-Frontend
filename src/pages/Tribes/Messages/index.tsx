@@ -7,8 +7,8 @@ import {TribesActionData, TribesPanelProps, TribesState} from 'types/tribes';
 import {isCancellationError} from 'utils/errors';
 
 import {ActionForm, tribeName} from '../common';
-import Emblem from '../components/Emblem';
 import EmptyState from '../components/EmptyState';
+import Flag from '../components/Flag';
 import {useAlert} from '../notices';
 
 import MentionField, {Taggable} from './MentionField';
@@ -396,12 +396,7 @@ const Messages = ({act, busy, markMessagesRead, now, state, tribe}: TribesPanelP
         <S.Conversations aria-label="Conversations">
           <p>Your tribe</p>
           <S.Conversation $active={recipient === 'tribe'}>
-            <Emblem
-              color={tribe?.color ?? '#46634a'}
-              emblem={tribe?.emblem ?? '🛡️'}
-              image={tribe?.emblem_image}
-              size={30}
-            />
+            <Flag code={tribe?.country_code} name={tribe?.name} size={32} />
             <div>
               <S.ConversationButton
                 aria-pressed={recipient === 'tribe'}
@@ -416,7 +411,7 @@ const Messages = ({act, busy, markMessagesRead, now, state, tribe}: TribesPanelP
           {!!others.length && <p>Diplomacy</p>}
           {others.map((team) => (
             <S.Conversation $active={recipient === String(team.id)} $unread={!!unread.get(team.id)} key={team.id}>
-              <Emblem color={team.color} emblem={team.emblem} image={team.emblem_image} size={30} />
+              <Flag code={team.country_code} name={team.name} size={32} />
               <div>
                 <S.ConversationButton
                   aria-pressed={recipient === String(team.id)}

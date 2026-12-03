@@ -1,167 +1,44 @@
 import styled, {css, keyframes} from 'styled-components';
 
-import {ChoiceBody as UChoiceBody, ProfileLink as UProfileLink} from '../Styles';
-import {art, easing, fadeUp, fonts, palette, pop, shadows} from '../theme';
+import {easing, fadeUp, palette, shadows} from '../theme';
+
+import {Place} from './model';
 
 export * from '../Styles';
 
-export type Place = 'pack' | 'warehouse';
+// Each place keeps one color everywhere it appears: leather for the player's own pack, slate for the country's
+// warehouse and wheat for the country's silo. Fills keep at least 3:1 against the meter track; text colors keep 4.5:1.
+export const PLACE_COLORS: Record<Place, {fill: string; light: string; line: string; text: string; wash: string}> = {
+  pack: {fill: '#a4673a', light: '#e2b48a', line: '#ecd6bf', text: '#7a4a26', wash: '#f8efe4'},
+  silo: {fill: '#a8761c', light: '#e9c77a', line: '#efdcae', text: '#7d5710', wash: '#fbf3df'},
+  warehouse: {fill: '#4f6b7a', light: '#a9bfcb', line: '#d3e0e6', text: '#34505e', wash: '#edf3f6'},
+};
 
-// Two materials carry the whole page: leather is what one player owns, timber is what the tribe shares
-const CANVAS = '#f8efdc';
-const CREAM = '#fff4de';
-const LEATHER_DEEP = '#7d4c2a';
-const PLANK = '#b98755';
-const PLANK_SEAM = '#a97847';
-const ROOF = '#55707f';
-const ROOF_DARK = '#3f5766';
-const SHELF = '#2c1d10';
-const SHELF_LIT = '#4a321d';
-const STACKED = '760px';
-const STITCH = 'rgba(255, 238, 208, 0.42)';
-
-const arrive = keyframes`
-  0% {
-    opacity: 0;
-    transform: translateY(-10px) scale(0.7);
-  }
-
-  70% {
-    opacity: 1;
-    transform: translateY(2px) scale(1.04);
-  }
-
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-`;
-
-const beckon = keyframes`
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 rgba(246, 200, 101, 0.75);
-  }
-
-  50% {
-    box-shadow: 0 0 0 5px rgba(246, 200, 101, 0);
-  }
-`;
-
-const bump = keyframes`
-  0% {
-    transform: scale(1);
-  }
-
-  35% {
-    transform: scale(1.28) rotate(-6deg);
-  }
-
-  70% {
-    transform: scale(0.94) rotate(3deg);
-  }
-
-  100% {
-    transform: scale(1);
-  }
-`;
-
-const flyAcross = keyframes`
-  to {
-    transform: translateX(var(--dx));
-  }
-`;
-
-const flyArc = keyframes`
-  0% {
-    opacity: 0;
-    transform: translateY(0) scale(0.6);
-  }
-
-  14% {
-    opacity: 1;
-  }
-
-  50% {
-    transform: translateY(calc(var(--dy) * 0.5 - var(--lift))) scale(1.3) rotate(-12deg);
-  }
-
-  86% {
-    opacity: 1;
-  }
-
-  100% {
-    opacity: 0;
-    transform: translateY(var(--dy)) scale(0.72) rotate(8deg);
-  }
-`;
-
-const flyAway = keyframes`
-  0% {
-    opacity: 0;
-    transform: translateY(0) scale(0.6);
-  }
-
-  18% {
-    opacity: 1;
-  }
-
-  100% {
-    opacity: 0;
-    transform: translateY(var(--dy)) scale(1.15) rotate(-14deg);
-  }
-`;
-
-const march = keyframes`
-  from {
-    background-position: 0 0;
-  }
-
-  to {
-    background-position: 18px 0;
-  }
-`;
-
-const marchDown = keyframes`
-  from {
-    background-position: 0 0;
-  }
-
-  to {
-    background-position: 0 18px;
-  }
-`;
-
-const nudge = keyframes`
-  0%,
-  100% {
-    transform: translateX(-2px);
-  }
-
-  50% {
-    transform: translateX(3px);
-  }
-`;
+const FULL = {fill: palette.ember, text: palette.emberDeep, wash: palette.emberWash};
+const ROW_COLUMNS = 'minmax(0, 1fr) 84px 104px 22px';
+const ROW_COLUMNS_NARROW = 'minmax(0, 1fr) 56px 78px 16px';
+// The goods list narrows its columns once a section is this thin, wherever the list sits on the page
+const NARROW = '520px';
 
 const rise = keyframes`
   0% {
     opacity: 0;
-    transform: translateY(8px) scale(0.8);
+    transform: translateY(6px) scale(0.85);
   }
 
-  18% {
+  15% {
     opacity: 1;
-    transform: translateY(-3px) scale(1.06);
+    transform: translateY(-2px) scale(1.05);
   }
 
-  78% {
+  80% {
     opacity: 1;
-    transform: translateY(-14px) scale(1);
+    transform: translateY(-10px) scale(1);
   }
 
   100% {
     opacity: 0;
-    transform: translateY(-22px) scale(0.96);
+    transform: translateY(-14px) scale(0.96);
   }
 `;
 
@@ -172,188 +49,177 @@ const still = css`
   }
 `;
 
-// A drop target lights up while something is being carried toward it
-const targeted = css<{$over?: boolean; $target?: boolean}>`
-  ${({$target}) =>
-    $target &&
-    css`
-      outline: 3px dashed rgba(246, 200, 101, 0.9);
-      outline-offset: 5px;
-    `}
+const listedPattern = (place: Place) =>
+  `repeating-linear-gradient(135deg, ${PLACE_COLORS[place].fill} 0 3px, ${PLACE_COLORS[place].light} 3px 6px)`;
 
-  ${({$over}) =>
-    $over &&
-    css`
-      outline-style: solid;
-      transform: scale(1.012);
-    `}
-`;
+const reservedPattern = (place: Place) =>
+  `repeating-linear-gradient(45deg, ${PLACE_COLORS[place].light} 0 2px, ${palette.white} 2px 5px)`;
 
-export const Bay = styled.div<{$kind: Place}>`
-  padding: 9px 8px 12px;
-  position: relative;
+const partBackground = (place: Place, part: 'available' | 'listed' | 'reserved', full?: boolean) => {
+  if (part === 'listed') return listedPattern(place);
+  if (part === 'reserved') return reservedPattern(place);
+  return full ? FULL.fill : PLACE_COLORS[place].fill;
+};
 
-  ${({$kind}) =>
-    $kind === 'pack'
-      ? css`
-          background: ${CANVAS};
-          border: 1.5px dashed rgba(143, 87, 48, 0.5);
-          border-radius: 18px;
-          box-shadow:
-            inset 0 3px 8px -2px rgba(107, 66, 38, 0.3),
-            0 1px 0 rgba(255, 255, 255, 0.22);
-        `
-      : css`
-          background: linear-gradient(180deg, ${SHELF} 0%, ${SHELF_LIT} 100%);
-          border-radius: 12px 12px 4px 4px;
-          box-shadow:
-            inset 0 10px 14px -8px rgba(0, 0, 0, 0.7),
-            inset 0 0 0 1px rgba(0, 0, 0, 0.3);
-          margin-bottom: 9px;
-          padding-bottom: 8px;
+export const About = styled.div`
+  color: ${palette.muted};
+  display: grid;
+  font-size: 13px;
+  gap: 8px;
+  line-height: 1.55;
 
-          /* The plank the goods stand on */
-          &::after {
-            background: linear-gradient(180deg, #ecc48f 0%, ${art.woodCut} 42%, ${art.woodLight} 100%);
-            border-radius: 3px;
-            bottom: -9px;
-            box-shadow: 0 5px 6px -3px rgba(0, 0, 0, 0.5);
-            content: '';
-            height: 9px;
-            left: -4px;
-            position: absolute;
-            right: -4px;
-          }
-        `}
-`;
-
-export const BayLabel = styled.h3<{$kind: Place}>`
-  color: ${({$kind}) => ($kind === 'pack' ? art.hideDark : '#e5c594')};
-  font-size: 10.5px;
-  font-weight: 750;
-  letter-spacing: 0.1em;
-  line-height: 1.3;
-  margin: 0 2px 8px;
-  text-transform: uppercase;
-`;
-
-export const Bridge = styled.div<{$direction?: 'backward' | 'forward'}>`
-  align-items: center;
-  display: flex;
-  justify-content: center;
-  min-height: 46px;
-  position: relative;
-
-  /* The trail goods travel along */
-  &::before {
-    background-image: radial-gradient(circle, #c9b98f 2px, transparent 2.6px);
-    background-size: 9px 6px;
-    content: '';
-    height: 6px;
-    left: 4px;
-    position: absolute;
-    right: 4px;
-    top: 50%;
-    translate: 0 -50%;
-
-    ${({$direction}) =>
-      $direction &&
-      css`
-        animation: ${march} 0.7s linear infinite;
-        animation-direction: ${$direction === 'forward' ? 'normal' : 'reverse'};
-        background-image: radial-gradient(circle, ${palette.gold} 2px, transparent 2.6px);
-      `}
-
-    ${still};
-  }
-
-  @container (max-width: ${STACKED}) {
-    &::before {
-      background-size: 6px 9px;
-      bottom: 2px;
-      height: auto;
-      left: 50%;
-      right: auto;
-      top: 2px;
-      translate: -50% 0;
-      width: 6px;
-
-      ${({$direction}) =>
-        $direction &&
-        css`
-          animation-name: ${marchDown};
-        `}
-    }
+  p {
+    margin: 0;
   }
 `;
 
-export const BridgeBadge = styled.span<{$direction?: 'backward' | 'forward'}>`
-  align-items: center;
-  background: ${({$direction}) =>
-    $direction ? `linear-gradient(180deg, ${palette.goldBright} 0%, ${palette.gold} 100%)` : palette.paper};
-  border: 1px solid ${({$direction}) => ($direction ? '#c98f25' : palette.line)};
-  border-radius: 50%;
-  box-shadow: ${({$direction}) => ($direction ? shadows.glow : shadows.card)};
-  color: ${({$direction}) => ($direction ? '#2b1e05' : palette.muted)};
+export const Aside = styled.div`
+  align-content: start;
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+`;
+
+export const Balance = styled.div<{$place: Place}>`
+  background: ${({$place}) => PLACE_COLORS[$place].wash};
+  border: 1px solid ${({$place}) => PLACE_COLORS[$place].line};
+  border-radius: 14px;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px 14px;
+
+  > span {
+    align-items: center;
+    color: ${({$place}) => PLACE_COLORS[$place].text};
+    display: flex;
+    font-size: 12.5px;
+    font-weight: 700;
+    gap: 7px;
+    min-width: 0;
+  }
+
+  strong {
+    color: ${palette.text};
+    font-feature-settings: 'tnum';
+    font-size: 22px;
+    font-weight: 750;
+    letter-spacing: -0.03em;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  strong small {
+    color: ${palette.muted};
+    font-size: 12px;
+    font-weight: 650;
+    letter-spacing: 0;
+    margin-left: 4px;
+  }
+
+  > small {
+    color: ${palette.muted};
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+`;
+
+export const Balances = styled.div`
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+`;
+
+export const Chevron = styled.span<{$open: boolean}>`
+  color: ${palette.faint};
   display: inline-flex;
-  height: 38px;
   justify-content: center;
-  position: relative;
-  transition:
-    background 0.25s ease,
-    box-shadow 0.25s ease,
-    color 0.25s ease;
-  width: 38px;
-  z-index: 1;
-
-  svg {
-    ${({$direction}) =>
-      $direction &&
-      css`
-        animation: ${nudge} 0.9s ease-in-out infinite;
-        animation-direction: ${$direction === 'forward' ? 'normal' : 'reverse'};
-      `}
-
-    ${still};
-  }
-
-  @container (max-width: ${STACKED}) {
-    rotate: 90deg;
-  }
+  rotate: ${({$open}) => ($open ? '180deg' : '0deg')};
+  transition: rotate 0.25s ${easing.out};
 
   ${still};
 `;
 
-export const Buckle = styled.span`
-  background: linear-gradient(180deg, ${LEATHER_DEEP} 0%, ${art.woodDark} 100%);
-  border-radius: 0 0 6px 6px;
-  bottom: -17px;
-  box-shadow: 0 4px 5px -2px rgba(60, 30, 10, 0.6);
-  height: 32px;
-  left: 50%;
-  position: absolute;
-  translate: -50% 0;
-  width: 18px;
+export const Closed = styled.p`
+  align-items: center;
+  background: #f6f1e4;
+  border: 1px solid ${palette.line};
+  border-radius: 12px;
+  color: ${palette.muted};
+  display: flex;
+  font-size: 13px;
+  font-weight: 600;
+  gap: 9px;
+  line-height: 1.5;
+  margin: 14px 0 0;
+  padding: 10px 12px;
 
-  &::after {
-    background: ${art.woodDark};
-    border: 4px solid ${palette.goldBright};
-    border-radius: 7px;
-    bottom: 4px;
-    box-shadow:
-      0 1px 0 ${palette.goldDeep},
-      inset 0 1px 0 ${palette.goldDeep};
-    content: '';
-    height: 20px;
-    left: 50%;
-    position: absolute;
-    translate: -50% 0;
-    width: 30px;
+  svg {
+    color: ${palette.goldDeep};
+    flex-shrink: 0;
   }
 `;
 
+export const Coins = styled.form`
+  display: grid;
+  gap: 12px;
+`;
+
+export const ColumnLabel = styled.span<{$place: Place}>`
+  align-items: center;
+  color: ${({$place}) => PLACE_COLORS[$place].text};
+  display: flex;
+  font-size: 11px;
+  font-weight: 750;
+  gap: 5px;
+  justify-content: flex-end;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  min-width: 0;
+  text-align: right;
+  text-transform: uppercase;
+
+  > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Icons and flags set their own display, so hiding them needs the override */
+  @container (max-width: ${NARROW}) {
+    letter-spacing: 0.03em;
+
+    > :not(:last-child) {
+      display: none !important;
+    }
+  }
+`;
+
+export const Composer = styled.form`
+  container-type: inline-size;
+  display: grid;
+  gap: 14px;
+`;
+
+export const ComposerGrid = styled.div`
+  display: grid;
+  gap: 14px 22px;
+
+  @container (min-width: 600px) {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+`;
+
+export const ComposerColumn = styled.div`
+  align-content: start;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+`;
+
 export const Delta = styled.span<{$gain: boolean}>`
-  animation: ${rise} 1.5s ${easing.out} both;
+  animation: ${rise} 1.6s ${easing.out} both;
   background: ${({$gain}) => ($gain ? '#2a6248' : palette.emberDeep)};
   border-radius: 999px;
   box-shadow: 0 4px 10px -4px rgba(13, 31, 26, 0.6);
@@ -365,10 +231,10 @@ export const Delta = styled.span<{$gain: boolean}>`
   padding: 4px 7px;
   pointer-events: none;
   position: absolute;
-  right: -4px;
-  top: -9px;
+  right: -2px;
+  top: -12px;
   white-space: nowrap;
-  z-index: 3;
+  z-index: 2;
 
   @media (prefers-reduced-motion: reduce) {
     animation: none;
@@ -376,220 +242,379 @@ export const Delta = styled.span<{$gain: boolean}>`
   }
 `;
 
-export const DragGhost = styled.span`
-  align-items: center;
-  background: #fffaf0;
-  border: 1px solid ${palette.gold};
-  border-radius: 16px;
-  box-shadow:
-    ${shadows.glow},
-    0 18px 30px -12px rgba(13, 31, 26, 0.5);
-  color: ${palette.text};
-  display: flex;
-  flex-direction: column;
-  font-feature-settings: 'tnum';
-  font-size: 13px;
-  font-weight: 750;
-  gap: 1px;
-  left: 0;
-  padding: 8px 12px 6px;
-  pointer-events: none;
-  position: absolute;
-  rotate: -5deg;
-  top: 0;
-  will-change: transform;
-  z-index: 20;
-`;
+export const Details = styled.div`
+  animation: ${fadeUp} 0.3s ${easing.out} both;
+  background: #fbf8f1;
+  border: 1px solid ${palette.line};
+  border-radius: 14px;
+  display: grid;
+  gap: 14px;
+  margin: 2px 0 10px;
+  padding: 14px 16px 16px;
 
-export const Flight = styled.span<{$away: boolean}>`
-  animation: ${flyAcross} 0.78s cubic-bezier(0.45, 0, 0.55, 1) both;
-  left: 0;
-  pointer-events: none;
-  position: absolute;
-  top: 0;
-  z-index: 19;
-
-  > span {
-    animation: ${({$away}) => ($away ? flyAway : flyArc)} 0.78s ${easing.out} both;
-    animation-delay: inherit;
-    display: block;
-    filter: drop-shadow(0 8px 6px rgba(13, 31, 26, 0.3));
-  }
-`;
-
-export const Leather = styled.section<{$handle?: boolean; $over?: boolean; $target?: boolean}>`
-  animation: ${fadeUp} 0.5s ${easing.out} both;
-  background: linear-gradient(168deg, #cb8e5b 0%, ${art.hide} 36%, #9b6137 100%);
-  border-radius: ${({$handle}) => ($handle ? '34px 34px 28px 28px' : '28px')};
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.24),
-    inset 0 -14px 26px -14px rgba(74, 40, 16, 0.6),
-    0 2px 4px rgba(107, 66, 38, 0.2),
-    0 24px 44px -26px rgba(107, 66, 38, 0.8);
-  container-type: inline-size;
-  display: flex;
-  flex-direction: column;
-  margin-top: ${({$handle}) => ($handle ? '26px' : 0)};
-  min-width: 0;
-  position: relative;
-  transition:
-    outline-color 0.2s ease,
-    transform 0.2s ${easing.out};
-
-  ${({$handle}) =>
-    $handle &&
-    css`
-      /* The carry handle */
-      &::before {
-        border: 10px solid ${art.woodDark};
-        border-bottom: 0;
-        border-radius: 46px 46px 0 0;
-        content: '';
-        height: 32px;
-        left: 50%;
-        position: absolute;
-        top: -26px;
-        translate: -50% 0;
-        width: 128px;
-      }
-    `}
-
-  /* Stitching along the seam */
-  &::after {
-    border: 2px dashed ${STITCH};
-    border-radius: ${({$handle}) => ($handle ? '27px 27px 21px 21px' : '21px')};
-    content: '';
-    inset: 7px;
-    pointer-events: none;
-    position: absolute;
+  @media (max-width: 480px) {
+    padding: 12px;
   }
 
-  ${targeted};
   ${still};
 `;
 
-export const LeatherBody = styled.div`
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 10px;
-  padding: 26px 15px 18px;
-`;
-
-export const LeatherFlap = styled.header<{$handle?: boolean}>`
+export const Fact = styled.span`
   align-items: center;
-  background: linear-gradient(180deg, ${LEATHER_DEEP} 0%, ${art.woodDark} 100%);
-  border-radius: ${({$handle}) => ($handle ? '34px 34px' : '28px 28px')} 50% 50% /
-    ${({$handle}) => ($handle ? '34px 34px' : '28px 28px')} 24px 24px;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    0 8px 12px -6px rgba(60, 30, 10, 0.6);
-  color: ${CREAM};
-  display: flex;
-  gap: 12px;
-  padding: 20px 22px 30px;
-  position: relative;
-  z-index: 1;
-
-  @container (max-width: 420px) {
-    padding: 18px 16px 28px;
-  }
-`;
-
-export const Lintel = styled.header<{$roofless?: boolean}>`
-  align-items: center;
-  background: linear-gradient(180deg, ${art.wood} 0%, #744a2a 100%);
-  border: 5px solid ${art.woodDark};
-  border-bottom: 0;
-  border-radius: ${({$roofless}) => ($roofless ? '22px 22px 0 0' : 0)};
-  border-top-width: ${({$roofless}) => ($roofless ? '5px' : 0)};
-  box-shadow: inset 0 -8px 10px -8px rgba(40, 22, 8, 0.7);
-  color: ${CREAM};
-  display: flex;
-  gap: 12px;
-  margin: ${({$roofless}) => ($roofless ? 0 : '0 8px')};
-  padding: ${({$roofless}) => ($roofless ? '16px 16px 18px' : '14px 14px 16px')};
-  position: relative;
-`;
-
-export const Locked = styled.div`
-  align-items: center;
-  background: rgba(20, 12, 5, 0.55);
-  border: 1px dashed rgba(255, 238, 208, 0.35);
-  border-radius: 14px;
-  color: ${CREAM};
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  font-size: 13.5px;
-  gap: 10px;
-  justify-content: center;
-  line-height: 1.6;
-  min-height: 180px;
-  padding: 24px 20px;
-  text-align: center;
-
-  strong {
-    font-family: ${fonts.display};
-    font-size: 20px;
-    font-weight: 600;
-  }
-`;
-
-export const MouseOnly = styled.span`
-  @media (hover: none) {
-    display: none;
-  }
-`;
-
-export const Paper = styled.div`
-  background: ${palette.paper};
-  border: 1px solid #ead9b6;
-  border-radius: 16px;
-  box-shadow: 0 12px 24px -16px rgba(60, 30, 10, 0.7);
+  background: ${palette.white};
+  border: 1px solid ${palette.lineSoft};
+  border-radius: 999px;
   color: ${palette.text};
-  display: grid;
-  gap: 12px;
-  padding: 14px;
-
-  form {
-    margin-top: 0;
-  }
-
-  h3 {
-    color: ${palette.text};
-    font-size: 14px;
-    font-weight: 700;
-    margin: 0;
-  }
+  display: inline-flex;
+  font-size: 12px;
+  font-weight: 600;
+  gap: 5px;
+  line-height: 1.2;
+  padding: 3px 9px 3px 4px;
 `;
 
-export const Quantity = styled.div`
+export const Facts = styled.div`
   align-items: center;
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  font-size: 12px;
+  gap: 6px;
+
+  > b {
+    color: ${palette.muted};
+    font-size: 11px;
+    font-weight: 750;
+    letter-spacing: 0.06em;
+    margin-right: 2px;
+    text-transform: uppercase;
+  }
 `;
 
-export const QuickPick = styled.button<{$active: boolean}>`
-  background: ${({$active}) => ($active ? '#f2f8ef' : palette.white)};
-  border: 1px solid ${({$active}) => ($active ? palette.moss : palette.line)};
-  border-radius: 999px;
-  color: ${({$active}) => ($active ? palette.text : palette.muted)};
-  cursor: pointer;
-  font: inherit;
+export const GroupLabel = styled.span`
+  color: ${palette.muted};
+  display: block;
   font-size: 12px;
   font-weight: 650;
-  min-height: 34px;
-  padding: 4px 12px;
+  letter-spacing: 0.01em;
+  margin-bottom: 6px;
+`;
+
+export const Inventory = styled.div`
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+`;
+
+export const ItemCell = styled.span`
+  align-items: center;
+  display: flex;
+  gap: 11px;
+  min-width: 0;
+
+  @container (max-width: ${NARROW}) {
+    gap: 9px;
+
+    > svg {
+      height: 28px;
+      width: 28px;
+    }
+  }
+`;
+
+export const ItemText = styled.span`
+  display: grid;
+  min-width: 0;
+
+  strong {
+    color: ${palette.text};
+    font-size: 14px;
+    font-weight: 650;
+    line-height: 1.3;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  small {
+    color: ${palette.muted};
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.35;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* A thin list has no room for the use on one line, so it may take two */
+  @container (max-width: ${NARROW}) {
+    small {
+      -webkit-box-orient: vertical;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      white-space: normal;
+    }
+  }
+`;
+
+export const Layout = styled.div`
+  align-items: start;
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1fr);
+
+  @container (min-width: 1000px) {
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 380px);
+  }
+`;
+
+export const Lead = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  justify-content: space-between;
+
+  > div {
+    flex: 1 1 340px;
+    min-width: 0;
+  }
+
+  h2 {
+    margin-bottom: 4px;
+  }
+
+  p:last-child {
+    margin-bottom: 0;
+  }
+`;
+
+export const LedgerHead = styled.div`
+  align-items: flex-end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  justify-content: space-between;
+  margin-bottom: 6px;
+
+  > div:first-child {
+    flex: 1 1 240px;
+    min-width: 0;
+  }
+
+  p {
+    margin-bottom: 0;
+  }
+`;
+
+export const Legend = styled.ul`
+  color: ${palette.muted};
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 12px;
+  font-weight: 600;
+  gap: 4px 12px;
+  line-height: 1.4;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li {
+    align-items: center;
+    display: inline-flex;
+    gap: 6px;
+  }
+
+  b {
+    color: ${palette.text};
+    font-feature-settings: 'tnum';
+    font-weight: 700;
+  }
+`;
+
+export const Level = styled.span<{$level: 'full' | 'high'}>`
+  background: ${({$level}) => ($level === 'full' ? FULL.wash : palette.goldWash)};
+  border: 1px solid ${({$level}) => ($level === 'full' ? '#f0cabf' : '#efdcae')};
+  border-radius: 999px;
+  color: ${({$level}) => ($level === 'full' ? FULL.text : palette.goldDeep)};
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  padding: 4px 8px;
+  white-space: nowrap;
+`;
+
+export const Meter = styled.div`
+  background: #ece6d6;
+  border-radius: 999px;
+  display: flex;
+  gap: 2px;
+  height: 10px;
+  overflow: hidden;
+  width: 100%;
+`;
+
+export const MeterPart = styled.span<{$full?: boolean; $part: 'available' | 'listed' | 'reserved'; $place: Place}>`
+  background: ${({$full, $part, $place}) => partBackground($place, $part, $full)};
+  display: block;
+  flex-shrink: 0;
+  height: 100%;
+  transition: width 0.6s ${easing.out};
+
+  &:last-child {
+    border-radius: 0 999px 999px 0;
+  }
+
+  ${still};
+`;
+
+export const MoreToggle = styled.button`
+  align-items: center;
+  background: none;
+  border: 1px dashed ${palette.line};
+  border-radius: 10px;
+  color: ${palette.moss};
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 10px;
+  min-height: 40px;
+  padding: 8px 12px;
+  width: 100%;
+
+  &:hover {
+    background: #faf6ec;
+    color: ${palette.forest};
+  }
+
+  &:focus-visible {
+    box-shadow: ${shadows.focus};
+    outline: none;
+  }
+`;
+
+export const Option = styled.label<{$place?: Place}>`
+  cursor: pointer;
+  display: block;
+  min-width: 0;
+  position: relative;
+
+  input {
+    cursor: pointer;
+    height: 100%;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    position: absolute;
+    width: 100%;
+    z-index: 1;
+  }
+
+  input:disabled {
+    cursor: not-allowed;
+  }
+
+  > span {
+    align-items: center;
+    background: ${palette.white};
+    border: 1px solid ${palette.line};
+    border-radius: 11px;
+    color: ${palette.text};
+    display: flex;
+    font-size: 13px;
+    font-weight: 650;
+    gap: 8px;
+    height: 100%;
+    line-height: 1.25;
+    min-height: 44px;
+    padding: 7px 10px;
+    transition:
+      background 0.15s ease,
+      border-color 0.15s ease,
+      box-shadow 0.15s ease;
+  }
+
+  > span > span {
+    min-width: 0;
+  }
+
+  small {
+    color: ${palette.muted};
+    display: block;
+    font-feature-settings: 'tnum';
+    font-size: 11.5px;
+    font-weight: 600;
+  }
+
+  &:hover input:enabled:not(:checked) + span {
+    border-color: #cfc6ae;
+  }
+
+  input:checked + span {
+    background: ${({$place}) => ($place ? PLACE_COLORS[$place].wash : '#eef5ef')};
+    border-color: ${({$place}) => ($place ? PLACE_COLORS[$place].fill : palette.moss)};
+    box-shadow: inset 0 0 0 1px ${({$place}) => ($place ? PLACE_COLORS[$place].fill : palette.moss)};
+  }
+
+  input:focus-visible + span {
+    box-shadow:
+      inset 0 0 0 1px ${({$place}) => ($place ? PLACE_COLORS[$place].fill : palette.moss)},
+      ${shadows.focus};
+  }
+
+  input:disabled + span {
+    background: #f6f3ea;
+    color: ${palette.faint};
+  }
+`;
+
+export const Options = styled.div<{$min?: number}>`
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(${({$min = 128}) => $min}px, 100%), 1fr));
+`;
+
+export const Owner = styled.span<{$place: Place}>`
+  align-items: center;
+  color: ${({$place}) => PLACE_COLORS[$place].text};
+  display: inline-flex;
+  font-size: 12px;
+  font-weight: 650;
+  gap: 5px;
+  line-height: 1.3;
+  min-width: 0;
+`;
+
+// Teammates to give goods to. A big country scrolls inside the list instead of pushing the form down.
+export const People = styled(Options)`
+  max-height: 196px;
+  overflow-y: auto;
+  padding: 2px;
+`;
+
+export const Pick = styled.button<{$active?: boolean}>`
+  background: ${({$active}) => ($active ? '#eef5ef' : palette.white)};
+  border: 1px solid ${({$active}) => ($active ? palette.moss : palette.line)};
+  border-radius: 999px;
+  color: ${({$active}) => ($active ? palette.forest : palette.text)};
+  cursor: pointer;
+  font: inherit;
+  font-feature-settings: 'tnum';
+  font-size: 12.5px;
+  font-weight: 650;
+  min-height: 32px;
+  padding: 5px 12px;
   transition:
     background 0.15s ease,
-    border-color 0.15s ease,
-    transform 0.12s ease;
+    border-color 0.15s ease;
 
   &:hover:enabled {
-    border-color: ${palette.moss};
-    transform: translateY(-1px);
+    border-color: #cfc6ae;
   }
 
   &:focus-visible {
@@ -601,263 +626,233 @@ export const QuickPick = styled.button<{$active: boolean}>`
     cursor: not-allowed;
     opacity: 0.5;
   }
-
-  ${still};
 `;
 
-export const QuickPicks = styled.div`
-  display: flex;
-  gap: 6px;
-`;
-
-export const RecipientChoice = styled(UChoiceBody)<{$selected: boolean}>`
-  background: ${({$selected}) => ($selected ? '#f2f8ef' : palette.white)};
-  border-color: ${({$selected}) => ($selected ? palette.moss : palette.line)};
-  min-width: 0;
-
-  input {
-    accent-color: ${palette.moss};
-    cursor: pointer;
-    flex-shrink: 0;
-    margin: 0;
-  }
-`;
-
-export const RecipientProfileLink = styled(UProfileLink)`
-  align-items: center;
-  display: inline-flex;
-  gap: 8px;
-  min-width: 0;
-  overflow-wrap: anywhere;
-`;
-
-export const Recipients = styled.div`
+export const Picks = styled.div`
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 `;
 
-export const Roof = styled.div`
-  height: 76px;
+// A count in a goods row. Narrow rows note listed and reserved goods by icon and number, and the words stay for screen
+// readers.
+export const Qty = styled.span<{$place: Place; $zero: boolean}>`
+  display: grid;
+  justify-items: end;
+  min-width: 0;
   position: relative;
-  z-index: 1;
+  text-align: right;
 
-  > svg {
-    display: block;
-    filter: drop-shadow(0 7px 6px rgba(40, 26, 12, 0.4));
-    height: 100%;
-    width: 100%;
-  }
-`;
-
-export const RoofEmblem = styled.span`
-  align-items: center;
-  background: ${CREAM};
-  border: 3px solid ${ROOF_DARK};
-  border-radius: 50%;
-  bottom: 10px;
-  box-shadow: 0 3px 6px -2px rgba(13, 31, 26, 0.5);
-  display: inline-flex;
-  height: 42px;
-  justify-content: center;
-  left: 50%;
-  overflow: hidden;
-  position: absolute;
-  translate: -50% 0;
-  width: 42px;
-`;
-
-export const SectionLabel = styled.div`
-  align-items: baseline;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  padding: 0 4px;
-
-  h2 {
-    color: ${palette.text};
-    font-family: ${fonts.display};
-    font-size: 24px;
-    font-weight: 600;
-    letter-spacing: -0.02em;
-    line-height: 1.2;
-    margin: 0;
+  > strong {
+    color: ${({$place, $zero}) => ($zero ? palette.faint : PLACE_COLORS[$place].text)};
+    font-feature-settings: 'tnum';
+    font-size: 15px;
+    font-weight: ${({$zero}) => ($zero ? 500 : 750)};
+    letter-spacing: -0.01em;
+    line-height: 1.3;
   }
 
-  p {
+  > small {
+    align-items: center;
     color: ${palette.muted};
-    font-size: 13.5px;
-    line-height: 1.6;
-    margin: 0;
-  }
-`;
-
-export const Slot = styled.button<{$fresh?: boolean; $held: boolean; $kind: Place; $selected?: boolean}>`
-  -webkit-tap-highlight-color: transparent;
-  align-items: center;
-  background: none;
-  border: 0;
-  color: inherit;
-  cursor: ${({$held}) => ($held ? 'pointer' : 'default')};
-  display: flex;
-  flex-direction: column;
-  font: inherit;
-  gap: 5px;
-  min-width: 0;
-  padding: 0;
-  position: relative;
-  text-align: center;
-  user-select: none;
-
-  &:focus-visible {
-    outline: none;
+    display: inline-flex;
+    font-feature-settings: 'tnum';
+    font-size: 11.5px;
+    font-weight: 600;
+    gap: 3px;
+    line-height: 1.3;
+    white-space: nowrap;
   }
 
-  &:focus-visible > span:first-of-type {
-    box-shadow: ${shadows.focus};
-  }
-
-  ${({$fresh}) =>
-    $fresh &&
-    css`
-      animation: ${arrive} 0.45s ${easing.spring} both;
-      animation-delay: calc(var(--order, 0) * 28ms + 120ms);
-    `}
-
-  ${({$held, $selected}) =>
-    $held &&
-    !$selected &&
-    css`
-      button&:hover > span:first-of-type {
-        box-shadow:
-          inset 0 1px 0 rgba(255, 255, 255, 0.9),
-          0 12px 16px -8px rgba(60, 30, 10, 0.6);
-        transform: translateY(-3px);
-      }
-
-      button&:hover svg {
-        transform: scale(1.1) rotate(-5deg);
-      }
-
-      button&:active > span:first-of-type {
-        transform: translateY(-1px) scale(0.97);
-      }
-    `}
-
-  ${still};
-`;
-
-export const SlotCount = styled.span<{$long?: boolean}>`
-  color: ${palette.text};
-  font-feature-settings: 'tnum';
-  font-size: ${({$long}) => ($long ? '11px' : '14px')};
-  font-weight: 750;
-  letter-spacing: -0.01em;
-  line-height: 1.15;
-`;
-
-export const SlotIcon = styled.span<{$bump?: boolean}>`
-  display: block;
-
-  ${({$bump}) =>
-    $bump &&
-    css`
-      animation: ${bump} 0.55s ${easing.out} both;
-    `}
-
-  svg {
-    transition: transform 0.2s ${easing.spring};
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
-
-    svg {
-      transition: none;
+  @container (max-width: ${NARROW}) {
+    > small > span {
+      clip-path: inset(50%);
+      height: 1px;
+      overflow: hidden;
+      position: absolute;
+      white-space: nowrap;
+      width: 1px;
     }
   }
 `;
 
-export const SlotName = styled.span<{$held: boolean; $kind: Place}>`
-  color: ${({$kind}) => ($kind === 'pack' ? '#6f4f33' : '#ecd9b6')};
-  font-size: 10.5px;
-  font-weight: 650;
-  line-height: 1.2;
-  min-height: 2.4em;
-  opacity: ${({$held}) => ($held ? 1 : 0.62)};
-  overflow-wrap: anywhere;
-`;
-
-export const SlotTile = styled.span<{$held: boolean; $kind: Place; $selected?: boolean; $twin?: boolean}>`
-  align-items: center;
-  border-radius: 14px;
+export const Reason = styled.p`
+  align-items: flex-start;
+  color: ${palette.muted};
   display: flex;
-  flex-direction: column;
-  gap: 1px;
-  justify-content: center;
-  min-height: 70px;
-  padding: 8px 4px 6px;
-  position: relative;
-  transition:
-    border-color 0.18s ease,
-    box-shadow 0.18s ease,
-    transform 0.18s ${easing.out};
-  width: 100%;
+  font-size: 12.5px;
+  font-weight: 600;
+  gap: 6px;
+  line-height: 1.45;
+  margin: 0;
 
-  ${({$held, $kind}) =>
-    $held
-      ? css`
-          background: linear-gradient(180deg, #fffdf7 0%, #fbf1dc 100%);
-          border: 1px solid ${$kind === 'pack' ? '#e3cda3' : '#c99e62'};
-          box-shadow:
-            inset 0 1px 0 rgba(255, 255, 255, 0.9),
-            0 4px 7px -4px rgba(60, 30, 10, 0.55);
-        `
-      : css`
-          border: 1.5px dashed ${$kind === 'pack' ? 'rgba(143, 87, 48, 0.3)' : 'rgba(236, 217, 182, 0.24)'};
-
-          svg {
-            filter: grayscale(1) ${$kind === 'pack' ? '' : 'brightness(1.5)'};
-            opacity: ${$kind === 'pack' ? 0.3 : 0.26};
-          }
-        `}
-
-  ${({$selected}) =>
-    $selected &&
-    css`
-      border-color: ${palette.gold};
-      box-shadow:
-        ${shadows.glow},
-        0 14px 18px -10px rgba(60, 30, 10, 0.6);
-      transform: translateY(-4px);
-    `}
-
-  ${({$twin}) =>
-    $twin &&
-    css`
-      animation: ${beckon} 1.3s ease-out infinite;
-      border-color: ${palette.goldBright};
-      border-style: dashed;
-    `}
-
-  ${still};
-`;
-
-export const Slots = styled.div`
-  display: grid;
-  gap: 8px 4px;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-
-  @container (min-width: 430px) {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+  svg {
+    flex-shrink: 0;
+    margin-top: 2px;
   }
 `;
 
-export const Stepper = styled.div`
+export const Route = styled.p`
+  align-items: center;
+  color: ${palette.muted};
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  font-weight: 600;
+  gap: 6px 8px;
+  line-height: 1.4;
+  margin: 0;
+
+  > svg {
+    color: ${palette.faint};
+    flex-shrink: 0;
+  }
+`;
+
+export const RouteEnd = styled.span<{$place?: Place}>`
+  align-items: center;
+  background: ${({$place}) => ($place ? PLACE_COLORS[$place].wash : palette.white)};
+  border: 1px solid ${({$place}) => ($place ? PLACE_COLORS[$place].line : palette.line)};
+  border-radius: 999px;
+  color: ${({$place}) => ($place ? PLACE_COLORS[$place].text : palette.text)};
+  display: inline-flex;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 3px 10px 3px 4px;
+
+  > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+`;
+
+export const RowButton = styled.button<{$open: boolean}>`
+  align-items: center;
+  background: ${({$open}) => ($open ? '#f7f2e6' : 'transparent')};
+  border: 0;
+  border-radius: 12px;
+  color: inherit;
+  column-gap: 14px;
+  cursor: pointer;
+  display: grid;
+  font: inherit;
+  grid-template-columns: ${ROW_COLUMNS};
+  min-height: 58px;
+  padding: 8px 10px;
+  text-align: left;
+  transition: background 0.15s ease;
+  width: 100%;
+
+  &:hover {
+    background: ${({$open}) => ($open ? '#f4eedf' : '#faf6ec')};
+  }
+
+  &:hover ${Chevron} {
+    color: ${palette.muted};
+  }
+
+  &:focus-visible {
+    box-shadow: ${shadows.focus};
+    outline: none;
+  }
+
+  @container (max-width: ${NARROW}) {
+    column-gap: 8px;
+    grid-template-columns: ${ROW_COLUMNS_NARROW};
+    padding: 8px 6px;
+  }
+`;
+
+export const RowItem = styled.li<{$empty?: boolean}>`
+  border-top: 1px solid ${palette.lineSoft};
+  opacity: ${({$empty}) => ($empty ? 0.62 : 1)};
+  padding: 3px 0;
+`;
+
+export const Rows = styled.ul`
+  list-style: none;
+  margin: 0;
+  padding: 0;
+`;
+
+export const Section = styled.section`
+  container-type: inline-size;
+  margin-top: 14px;
+`;
+
+export const SectionHead = styled.div`
+  align-items: end;
+  column-gap: 14px;
+  display: grid;
+  grid-template-columns: ${ROW_COLUMNS};
+  padding: 0 10px 8px;
+
+  h3 {
+    align-items: baseline;
+    color: ${palette.text};
+    display: flex;
+    font-size: 14px;
+    font-weight: 700;
+    gap: 8px;
+    letter-spacing: -0.005em;
+    margin: 0;
+    min-width: 0;
+  }
+
+  h3 > span {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  h3 small {
+    color: ${palette.muted};
+    font-size: 12px;
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  @container (max-width: ${NARROW}) {
+    column-gap: 8px;
+    grid-template-columns: ${ROW_COLUMNS_NARROW};
+    padding: 0 6px 8px;
+
+    h3 small {
+      display: none;
+    }
+  }
+`;
+
+export const Status = styled.p<{$tone: 'error' | 'info' | 'success' | 'warning'}>`
+  align-items: flex-start;
+  color: ${({$tone}) => {
+    if ($tone === 'error') return palette.emberDeep;
+    if ($tone === 'success') return '#2a6248';
+    if ($tone === 'warning') return palette.goldDeep;
+    return palette.muted;
+  }};
+  display: flex;
+  font-size: 12.5px;
+  font-weight: ${({$tone}) => ($tone === 'info' ? 500 : 650)};
+  gap: 7px;
+  line-height: 1.5;
+  margin: 0;
+  min-height: 38px;
+
+  > svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+`;
+
+export const Stepper = styled.div<{$invalid?: boolean}>`
   align-items: stretch;
   background: ${palette.white};
-  border: 1px solid ${palette.line};
-  border-radius: 10px;
+  border: 1px solid ${({$invalid}) => ($invalid ? '#e8b4a6' : palette.line)};
+  border-radius: 11px;
   display: flex;
   overflow: hidden;
   transition:
@@ -871,18 +866,23 @@ export const Stepper = styled.div`
 
   button {
     align-items: center;
-    background: #f6f1e4;
+    background: #f8f5ec;
     border: 0;
     color: ${palette.text};
     cursor: pointer;
     display: inline-flex;
+    flex-shrink: 0;
     justify-content: center;
-    transition: background 0.15s ease;
-    width: 38px;
+    width: 44px;
   }
 
   button:hover:enabled {
-    background: #ece4cf;
+    background: #efe9d9;
+  }
+
+  button:focus-visible {
+    box-shadow: inset ${shadows.focus};
+    outline: none;
   }
 
   button:disabled {
@@ -891,213 +891,173 @@ export const Stepper = styled.div`
   }
 
   input {
-    -moz-appearance: textfield;
+    appearance: textfield;
     background: none;
     border: 0;
+    border-left: 1px solid ${palette.lineSoft};
+    border-right: 1px solid ${palette.lineSoft};
     color: ${palette.text};
+    flex: 1;
     font: inherit;
     font-feature-settings: 'tnum';
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 700;
-    min-height: 40px;
+    min-height: 44px;
     min-width: 0;
     outline: none;
-    padding: 0 4px;
+    padding: 0 10px;
     text-align: center;
-    width: 84px;
+  }
+
+  input::placeholder {
+    color: ${palette.faint};
+    font-size: 13px;
+    font-weight: 500;
   }
 
   input::-webkit-inner-spin-button,
   input::-webkit-outer-spin-button {
-    -webkit-appearance: none;
+    appearance: none;
     margin: 0;
   }
 `;
 
-export const Storage = styled.div<{$carrying?: boolean}>`
-  container-type: inline-size;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-width: 0;
-  position: relative;
-
-  ${({$carrying}) =>
-    $carrying &&
-    css`
-      cursor: grabbing;
-      user-select: none;
-
-      * {
-        cursor: grabbing !important;
-      }
-    `}
-`;
-
-export const StoreIcon = styled.span`
-  align-items: center;
-  background: rgba(255, 244, 222, 0.12);
-  border: 1px solid rgba(255, 244, 222, 0.2);
+export const Store = styled.section<{$place: Place}>`
+  background: ${palette.white};
+  border: 1px solid ${palette.line};
   border-radius: 16px;
-  display: inline-flex;
-  flex-shrink: 0;
-  height: 56px;
-  justify-content: center;
-  width: 56px;
-
-  @container (max-width: 420px) {
-    border-radius: 14px;
-    height: 46px;
-    width: 46px;
-
-    svg {
-      height: 34px;
-      width: 34px;
-    }
-  }
-`;
-
-export const StoreName = styled.div`
-  flex: 1;
-  min-width: 0;
-
-  h2 {
-    color: ${CREAM};
-    font-family: ${fonts.display};
-    font-size: 24px;
-    font-weight: 600;
-    letter-spacing: -0.02em;
-    line-height: 1.15;
-    margin: 0;
-  }
-
-  p {
-    align-items: center;
-    color: rgba(255, 244, 222, 0.78);
-    display: flex;
-    flex-wrap: wrap;
-    font-size: 12.5px;
-    font-weight: 500;
-    gap: 3px 6px;
-    line-height: 1.4;
-    margin: 3px 0 0;
-  }
-
-  @container (max-width: 420px) {
-    h2 {
-      font-size: 21px;
-    }
-  }
-`;
-
-export const Stores = styled.div`
-  align-items: stretch;
+  box-shadow: inset 0 3px 0 ${({$place}) => PLACE_COLORS[$place].fill};
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 58px minmax(0, 1fr);
-
-  @container (max-width: ${STACKED}) {
-    grid-template-columns: minmax(0, 1fr);
-  }
+  gap: 10px;
+  min-width: 0;
+  padding: 15px 16px 14px;
 `;
 
-export const Tally = styled.div`
-  flex-shrink: 0;
-  text-align: right;
+export const StoreCount = styled.p`
+  align-items: baseline;
+  color: ${palette.muted};
+  display: flex;
+  flex-wrap: wrap;
+  font-feature-settings: 'tnum';
+  font-size: 12.5px;
+  font-weight: 600;
+  gap: 2px 10px;
+  justify-content: space-between;
+  margin: 2px 0 -4px;
 
   strong {
-    color: ${palette.white};
-    display: block;
-    font-feature-settings: 'tnum';
-    font-size: 26px;
+    color: ${palette.text};
+    font-size: 22px;
     font-weight: 750;
-    letter-spacing: -0.035em;
-    line-height: 1.05;
+    letter-spacing: -0.02em;
+  }
+`;
+
+export const StoreHead = styled.div`
+  align-items: center;
+  display: grid;
+  gap: 11px;
+  grid-template-columns: auto minmax(0, 1fr);
+
+  h3 {
+    color: ${palette.text};
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.25;
+    margin: 0 0 2px;
+  }
+`;
+
+export const StoreIcon = styled.span<{$place: Place}>`
+  align-items: center;
+  background: ${({$place}) => PLACE_COLORS[$place].wash};
+  border: 1px solid ${({$place}) => PLACE_COLORS[$place].line};
+  border-radius: 12px;
+  display: inline-flex;
+  flex-shrink: 0;
+  height: 46px;
+  justify-content: center;
+  width: 46px;
+`;
+
+export const StoreNote = styled.p<{$tone?: 'alert' | 'plain'}>`
+  align-items: center;
+  border-top: 1px solid ${palette.lineSoft};
+  color: ${({$tone}) => ($tone === 'alert' ? palette.emberDeep : palette.muted)};
+  display: flex;
+  font-size: 12.5px;
+  font-weight: ${({$tone}) => ($tone === 'alert' ? 650 : 500)};
+  gap: 7px;
+  line-height: 1.45;
+  margin: 2px 0 0;
+  padding-top: 9px;
+
+  svg {
+    flex-shrink: 0;
+  }
+`;
+
+export const StoreLocked = styled.div`
+  color: ${palette.muted};
+  display: grid;
+  font-size: 13px;
+  gap: 8px;
+  line-height: 1.5;
+`;
+
+// One column on a phone. In between, the player's pack spans the top and the country's warehouse and silo share the
+// row below it. Once there is room, all three stand side by side.
+export const Stores = styled.div`
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 16px;
+
+  @container (min-width: 560px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    > :first-child:nth-last-child(3) {
+      grid-column: 1 / -1;
+    }
   }
 
-  small {
-    color: ${palette.goldBright};
-    font-size: 10.5px;
-    font-weight: 750;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-  }
+  @container (min-width: 900px) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
 
-  @container (max-width: 420px) {
-    strong {
-      font-size: 22px;
+    > :first-child:nth-last-child(3) {
+      grid-column: auto;
     }
   }
 `;
 
-export const Timber = styled.section<{$over?: boolean; $target?: boolean}>`
-  animation: ${fadeUp} 0.5s ${easing.out} 0.08s both;
-  border-radius: 22px 22px 16px 16px;
-  container-type: inline-size;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  position: relative;
-  transition:
-    outline-color 0.2s ease,
-    transform 0.2s ${easing.out};
-
-  ${targeted};
-  ${still};
+export const Swatch = styled.i<{$full?: boolean; $part: 'available' | 'free' | 'listed' | 'reserved'; $place: Place}>`
+  background: ${({$full, $part, $place}) => ($part === 'free' ? '#ece6d6' : partBackground($place, $part, $full))};
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgba(28, 43, 37, 0.08);
+  display: inline-block;
+  flex-shrink: 0;
+  height: 10px;
+  width: 10px;
 `;
 
-export const TimberBody = styled.div<{$roofless?: boolean}>`
-  background: repeating-linear-gradient(90deg, ${PLANK} 0 38px, ${PLANK_SEAM} 38px 40px);
-  border: 5px solid ${art.woodDark};
-  border-bottom: 11px solid ${art.stoneDark};
-  border-radius: 0 0 16px 16px;
-  border-top: 0;
-  box-shadow:
-    inset 0 12px 14px -10px rgba(40, 22, 8, 0.55),
-    0 24px 44px -26px rgba(74, 48, 22, 0.85);
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 10px;
-  margin: ${({$roofless}) => ($roofless ? 0 : '0 8px')};
-  padding: 14px 10px 16px;
-`;
-
-export const Tray = styled.div<{$open: boolean}>`
-  display: grid;
-  grid-template-rows: ${({$open}) => ($open ? '1fr' : '0fr')};
-  opacity: ${({$open}) => ($open ? 1 : 0)};
-  scroll-margin: 90px 0 96px;
-  transition:
-    grid-template-rows 0.34s ${easing.out},
-    opacity 0.25s ease;
-
-  > div {
-    min-height: 0;
-    overflow: hidden;
-  }
-
-  ${still};
-`;
-
-export const TrayClose = styled.button`
+export const TextButton = styled.button`
   align-items: center;
   background: none;
   border: 0;
-  border-radius: 8px;
-  color: ${palette.faint};
+  border-radius: 6px;
+  color: ${palette.moss};
   cursor: pointer;
   display: inline-flex;
-  flex-shrink: 0;
-  height: 30px;
-  justify-content: center;
-  transition:
-    background 0.15s ease,
-    color 0.15s ease;
-  width: 30px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  gap: 5px;
+  padding: 2px 0;
 
   &:hover {
-    background: #f1ede2;
-    color: ${palette.text};
+    color: ${palette.forest};
+    text-decoration: underline;
   }
 
   &:focus-visible {
@@ -1106,88 +1066,8 @@ export const TrayClose = styled.button`
   }
 `;
 
-export const TrayHead = styled.div`
-  align-items: flex-start;
+export const TextButtons = styled.div`
   display: flex;
-  gap: 12px;
-
-  > span {
-    align-items: center;
-    animation: ${pop} 0.4s ${easing.spring} both;
-    background: ${palette.goldWash};
-    border: 1px solid #efdcae;
-    border-radius: 14px;
-    display: inline-flex;
-    flex-shrink: 0;
-    height: 52px;
-    justify-content: center;
-    width: 52px;
-  }
-
-  > div {
-    flex: 1;
-    min-width: 0;
-  }
-
-  strong {
-    color: ${palette.text};
-    display: block;
-    font-size: 15.5px;
-    font-weight: 700;
-    letter-spacing: -0.01em;
-  }
-
-  small {
-    color: ${palette.muted};
-    display: block;
-    font-size: 12.5px;
-    line-height: 1.5;
-  }
-
-  em {
-    color: ${palette.faint};
-    display: block;
-    font-size: 12px;
-    font-style: normal;
-    line-height: 1.5;
-    margin-top: 2px;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    > span {
-      animation: none;
-    }
-  }
+  flex-wrap: wrap;
+  gap: 6px 18px;
 `;
-
-export const TrayHint = styled.p`
-  align-items: center;
-  color: rgba(255, 244, 222, 0.9);
-  display: flex;
-  font-size: 12.5px;
-  font-weight: 500;
-  gap: 8px;
-  line-height: 1.5;
-  margin: 2px 4px 0;
-  text-shadow: 0 1px 1px rgba(40, 22, 8, 0.45);
-
-  svg {
-    flex-shrink: 0;
-    opacity: 0.9;
-  }
-`;
-
-export const WalletLink = styled.span`
-  margin: 0 4px;
-
-  a {
-    color: ${CREAM};
-    text-shadow: 0 1px 1px rgba(40, 22, 8, 0.45);
-  }
-
-  a:hover {
-    color: ${palette.white};
-  }
-`;
-
-export const roofColors = {dark: ROOF_DARK, light: '#6d8a99', main: ROOF};

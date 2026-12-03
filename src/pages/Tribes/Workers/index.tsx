@@ -1,260 +1,266 @@
-import {useEffect, useRef, useState} from 'react';
-import {Pickaxe} from 'lucide-react';
+import {useState} from 'react';
+import {ArrowDown, ArrowUp, Hammer, Timer, TriangleAlert} from 'lucide-react';
 
-import {TribesPanelProps} from 'types/tribes';
+import {TribesAccount, TribesPanelProps} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
-import {AccountField, ActionForm, count, itemKind, label, ownedPlots} from '../common';
-import EmptyState from '../components/EmptyState';
-import {clearRequestedItem, requestedItem} from '../itemRequest';
-import {clearRequestedPlot, requestedPlot, requestPlot} from '../plotRequest';
+import {AccountField, ActionForm, count, duration, label, ownedPlots, PlotField} from '../common';
+import {availableRoom} from '../economy';
+import * as S from '../Styles';
 
-import TeammateQueues from './Queue/Teammates';
-import {useBook} from './book';
-import BuildOrder from './BuildOrder';
-import Facilities from './Facilities';
-import {Step} from './opening';
-import {WorkerQueue} from './Queue';
-import {gatherRate, hasTool, TOOL_GOODS, toolFor, upgradeStatus} from './rules';
-import * as S from './Styles';
-import {a, sentence} from './words';
-import Workshop from './Workshop';
-
-export {WorkerQueue};
-
-const HOURS = [1, 2, 4, 8, 12];
-// Where a pinned card rests: just under the section tabs, which stay at the top of the window
-const PINNED_TOP = 76;
-
-const Gather = ({
-  act,
-  busy,
-  canPlay,
-  onOpen,
-  onUpgrade,
-  state,
-  tribe,
-}: TribesPanelProps & {onOpen: (item: string) => void; onUpgrade: (plotId: number) => void}) => {
-  const owned = ownedPlots(state, tribe);
-  const [hours, setHours] = useState(4);
-  // The world map can send the player here to gather on the plot they were looking at
-  const [plotId, setPlotId] = useState<number | undefined>(() => requestedPlot('gather') ?? owned[0]?.id);
-  const plot = owned.find((entry) => entry.id === plotId) ?? owned[0];
-  const resource = plot ? state.catalog.land[plot.terrain]?.resource : undefined;
-  const tool = resource ? toolFor(resource) : null;
-  // Only said when the recipe exists in this tournament and the tribe would actually gain from it
-  const missingTool = tool && state.catalog.recipes[tool] && !hasTool(state, tribe, tool) ? tool : null;
-  // The plot's own upgrade is offered the same way, while the plot does not have it
-  const upgrade = plot && canPlay ? upgradeStatus(state, tribe, plot) : null;
+export const WorkerQueue = ({act, busy, canPlay, now, state}: TribesPanelProps) => {
+  const [speedAccount, setSpeedAccount] = useState<TribesAccount>('personal');
+  const jobs = state.jobs
+    .filter((job) => job.user_id === state.viewer?.id && ['queued', 'working'].includes(job.status))
+    .sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at) || a.id - b.id);
+  const queued = jobs.filter((job) => job.status === 'queued' && Date.parse(job.start_at) > now);
   return (
-    <S.Card id="gather">
+    <S.Card>
       <S.Eyebrow>
-        <Pickaxe size={14} /> On your tribe’s land
+        <Timer size={14} /> Your work
       </S.Eyebrow>
-      <h2>Gather resources</h2>
+      <h2>Work queue</h2>
       <S.Muted>
-        Choose one of your tribe’s plots and how long to gather there. Resources arrive a little at a time; the right
-        tool, an upgrade on the plot and experience all speed it up.
+        You do one job at a time. Materials reserved for queued work still occupy their original storage.
       </S.Muted>
-      {!owned.length && (
-        <EmptyState scene="land" title="No land to work yet">
-          Work is queued on land your tribe owns. Starting plots arrive when the tournament opens; settlements must
-          finish before new plots can be used.
-        </EmptyState>
+      {canPlay && jobs.some((job) => ['build', 'upgrade'].includes(job.kind)) && (
+        <AccountField
+          label="Pay for construction speed-ups from"
+          mode="tnb"
+          onChange={setSpeedAccount}
+          value={speedAccount}
+        />
       )}
-      <ActionForm
-        act={act}
-        action="queue"
-        disabled={busy || !canPlay || !owned.length}
-        fixed={{kind: 'gather'}}
-        icon={<Pickaxe size={16} />}
-        resetOnSuccess={false}
-        submit="Queue gathering"
-      >
-        {!!owned.length && (
-          <S.FieldGroup aria-label="Location" role="radiogroup">
-            Location
-            <S.Choices $min={140} style={{maxHeight: 276, overflowY: 'auto', padding: 3}}>
-              {owned.map((entry) => {
-                const item = state.catalog.land[entry.terrain]?.resource ?? '';
-                return (
-                  <S.Choice $block key={entry.id}>
-                    <input
-                      checked={entry.id === plot?.id}
-                      name="plot_id"
-                      onChange={() => setPlotId(entry.id)}
-                      required
-                      type="radio"
-                      value={entry.id}
-                    />
-                    <S.ChoiceBody>
-                      <ItemIcon item={item} size={30} />
-                      <span>
-                        {label(item)}
-                        <small>
-                          {entry.x + 1}, {entry.y + 1} · {gatherRate(state, tribe, entry)}/h
-                        </small>
-                      </span>
-                    </S.ChoiceBody>
-                  </S.Choice>
-                );
-              })}
-            </S.Choices>
-          </S.FieldGroup>
-        )}
-        <S.InlineFields>
-          <S.FieldGroup aria-label="Gather for" role="radiogroup">
-            Gather for
-            <S.Segmented>
-              {HOURS.map((option) => (
-                <S.Segment key={option}>
-                  <input
-                    checked={option === hours}
-                    name="hours"
-                    onChange={() => setHours(option)}
-                    type="radio"
-                    value={option}
-                  />
-                  <span>{option}h</span>
-                </S.Segment>
-              ))}
-            </S.Segmented>
-          </S.FieldGroup>
-          <AccountField label="Deposit output into" mode="goods" name="destination" />
-        </S.InlineFields>
-        {plot && resource && (
-          <S.Estimate>
-            <ItemIcon item={resource} size={26} />
-            <span>
-              About <strong>{count(gatherRate(state, tribe, plot) * hours)}</strong> {label(resource).toLowerCase()}{' '}
-              over {hours} hour{hours > 1 ? 's' : ''}, arriving a little at a time.
-            </span>
-          </S.Estimate>
-        )}
-      </ActionForm>
-      {missingTool && (
-        <S.Hint style={{marginTop: 10}}>
-          Your tribe has no {label(missingTool).toLowerCase()} yet. One in the warehouse adds +5{' '}
-          {TOOL_GOODS[missingTool]} an hour for every member.{' '}
-          <S.TextButton onClick={() => onOpen(missingTool)} type="button">
-            See the recipe
-          </S.TextButton>
-        </S.Hint>
-      )}
-      {plot && resource && upgrade?.state === 'none' && (
-        <S.Hint style={{marginTop: missingTool ? 6 : 10}}>
-          This plot has no {label(upgrade.item).toLowerCase()} yet. {sentence(a(label(upgrade.item).toLowerCase()))}{' '}
-          adds +10 {label(resource).toLowerCase()} an hour here for every member.{' '}
-          <S.TextButton onClick={() => onUpgrade(plot.id)} type="button">
-            Upgrade this plot
-          </S.TextButton>
-        </S.Hint>
-      )}
+      {!jobs.length && <S.Hint>No work queued. Gather or craft below, or place buildings on the world map.</S.Hint>}
+      {jobs.map((job) => (
+        <S.Row key={job.id}>
+          <S.RowMain>
+            <ItemIcon item={job.item} size={30} />
+            <div>
+              <strong>{label(job.item)}</strong>
+              <small>
+                {label(job.kind)} ·{' '}
+                {job.kind === 'gather'
+                  ? `About ${count(job.expected_amount)} expected`
+                  : `${count(job.completed)} / ${count(job.quantity)}`}{' '}
+                · {duration(Math.max(0, Date.parse(job.end_at) - now) / 1000)} left
+              </small>
+              {job.storage_warning && (
+                <S.Hint role="status">The destination may overflow; excess output will be lost.</S.Hint>
+              )}
+            </div>
+          </S.RowMain>
+          {canPlay && (
+            <S.Actions>
+              {queued.includes(job) && (
+                <>
+                  <S.Button
+                    $secondary
+                    aria-label={`Move ${label(job.item).toLowerCase()} earlier`}
+                    disabled={busy || queued.indexOf(job) === 0}
+                    onClick={() =>
+                      act('move_job', {job_id: job.id, before_job_id: queued[queued.indexOf(job) - 1]?.id ?? null})
+                    }
+                  >
+                    <ArrowUp size={16} />
+                  </S.Button>
+                  <S.Button
+                    $secondary
+                    aria-label={`Move ${label(job.item).toLowerCase()} later`}
+                    disabled={busy || queued.indexOf(job) === queued.length - 1}
+                    onClick={() =>
+                      act('move_job', {job_id: job.id, before_job_id: queued[queued.indexOf(job) + 2]?.id ?? null})
+                    }
+                  >
+                    <ArrowDown size={16} />
+                  </S.Button>
+                </>
+              )}
+              <S.Button $secondary disabled={busy} onClick={() => act('cancel_job', {job_id: job.id})}>
+                Cancel
+              </S.Button>
+              {['build', 'upgrade'].includes(job.kind) &&
+                !state.catalog.units[job.item] &&
+                !state.catalog.defenses[job.item] && (
+                  <S.Button
+                    disabled={busy || !job.speed_up_price}
+                    onClick={() => act('speed_up', {job_id: job.id, account: speedAccount})}
+                  >
+                    Finish · {count(job.speed_up_price)} TNB
+                  </S.Button>
+                )}
+            </S.Actions>
+          )}
+        </S.Row>
+      ))}
+      <S.Hint>
+        Cancelling your own work returns unused materials. Paid speed-ups are final. Gathering, crafting, weapons and
+        defenses cannot be sped up.
+      </S.Hint>
     </S.Card>
   );
 };
 
-// Brings a part of the section into view
-const reveal = (id: string, block: ScrollLogicalPosition = 'start') =>
-  document.getElementById(id)?.scrollIntoView?.({behavior: 'smooth', block});
-
 const Workers = (props: TribesPanelProps) => {
-  const {go, state, tribe} = props;
-  const [book, setBook] = useBook(state.viewer?.id, state.tournament.id);
-  // The facility whose building form is open, if any
-  const [facility, setFacility] = useState<string | null>(null);
-  // The overview can send the player here to build or make one thing
-  const [wanted] = useState(requestedItem);
-  const aside = useRef<HTMLDivElement>(null);
-
-  // The player's own work stays in view beside the long recipe book. A queue taller than the window is pinned by
-  // its foot instead of its head, so scrolling down still reaches its last job.
-  useEffect(() => {
-    const element = aside.current;
-    if (!element || typeof ResizeObserver === 'undefined') return undefined;
-    const pin = () => {
-      const top = Math.min(PINNED_TOP, window.innerHeight - element.offsetHeight - 16);
-      element.style.setProperty('--pinned-top', `${top}px`);
-    };
-    const observer = new ResizeObserver(pin);
-    observer.observe(element);
-    window.addEventListener('resize', pin);
-    pin();
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('resize', pin);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (requestedPlot('gather') === null) return undefined;
-    // The section first settles at its own top; the gathering form is brought into view after that
-    const timer = window.setTimeout(() => {
-      clearRequestedPlot();
-      reveal('gather', 'nearest');
-    }, 80);
-    return () => window.clearTimeout(timer);
-  }, []);
-
-  // Opens the recipe book at a recipe, on whichever page it is listed. A facility is not in the book: it is built
-  // from the tribe's facilities, so that form opens instead.
-  const handleOpen = (item: string) => {
-    if (state.catalog.buildings[item]) {
-      setFacility(item);
-      reveal('facilities');
-      return;
-    }
-    const page = itemKind(state.catalog, item);
-    setBook({items: {...book.items, [page]: item}, page});
-  };
-
-  // From elsewhere on the page the book is also brought into view
-  const handleReveal = (item: string) => {
-    handleOpen(item);
-    if (!state.catalog.buildings[item]) reveal('recipes');
-  };
-
-  // A step of the build order opens what it is about: a facility's form, a recipe, or another section
-  const handleStep = (step: Step) => {
-    if (step.action.item) handleReveal(step.action.item);
-    else if (step.action.section) go?.(step.action.section);
-  };
-
-  // A plot is upgraded where the land is: the world map opens on the plot with the upgrade ready to order
-  const handleUpgrade = (plotId: number) => {
-    requestPlot(plotId, 'upgrade');
-    go?.('world');
-  };
-
-  const latestReveal = useRef(handleReveal);
-  latestReveal.current = handleReveal;
-
-  useEffect(() => {
-    if (!wanted) return undefined;
-    // The section first settles at its own top; what was asked for is opened and brought into view after that
-    const timer = window.setTimeout(() => {
-      clearRequestedItem();
-      latestReveal.current(wanted);
-    }, 80);
-    return () => window.clearTimeout(timer);
-  }, [wanted]);
+  const [destination, setDestination] = useState<TribesAccount>('tribe');
+  const [gatherDestination, setGatherDestination] = useState<TribesAccount>('tribe');
+  const [gatherHours, setGatherHours] = useState(1);
+  const [gatherItem, setGatherItem] = useState('wheat');
+  const [item, setItem] = useState('bread');
+  const [quantity, setQuantity] = useState(1);
+  const {act, busy, canPlay, go, state, tribe} = props;
+  const crafts = Object.keys(state.catalog.recipes).filter(
+    (entry) => !state.catalog.buildings[entry] && !state.catalog.units[entry] && !state.catalog.defenses[entry],
+  );
+  const room = availableRoom(state, tribe, destination, item);
+  const recipe = state.catalog.recipes[item];
+  const gatherRoom = availableRoom(state, tribe, gatherDestination, gatherItem);
+  const tool = gatherItem === 'timber' ? 'axe' : 'pickaxe';
+  const boosted =
+    ['timber', 'stone', 'iron_ore', 'coal'].includes(gatherItem) && (state.viewer?.inventory[tool] ?? 0) > 0;
+  const gatherExpected =
+    gatherHours *
+    state.catalog.gather_rate *
+    (boosted ? 2 : 1) *
+    (tribe?.hungry && !['wheat', 'fish'].includes(gatherItem) ? 0.5 : 1);
 
   return (
     <S.Stack>
-      <BuildOrder {...props} onStep={handleStep} />
-      <Facilities {...props} onOpen={setFacility} open={facility} />
-      <S.Grid>
-        <S.Stack>
-          <Gather {...props} onOpen={handleReveal} onUpgrade={handleUpgrade} />
-          <Workshop {...props} book={book} onBook={setBook} onOpen={handleOpen} />
-        </S.Stack>
-        <S.Aside ref={aside}>
-          <WorkerQueue {...props} />
-        </S.Aside>
+      <WorkerQueue {...props} />
+      <S.Grid $even>
+        <S.Card>
+          <S.Eyebrow>By hand</S.Eyebrow>
+          <h2>Gather resources</h2>
+          <S.Muted>
+            Gather from a country plot. The tools currently in your pack improve output; tools in storage or sell
+            listings do not. There is no gatherer limit.
+          </S.Muted>
+          {tribe?.hungry && (
+            <S.Banner $tone="gold">
+              Your country is hungry. Non-food gathering yields half; wheat and fish remain at full output.
+            </S.Banner>
+          )}
+          <ActionForm
+            act={act}
+            action="queue_job"
+            disabled={!canPlay || busy}
+            fixed={{kind: 'gather'}}
+            submit="Queue gathering"
+          >
+            <PlotField plots={ownedPlots(state, tribe)} />
+            <S.Field>
+              Resource
+              <select name="item" onChange={(event) => setGatherItem(event.target.value)} required value={gatherItem}>
+                {Object.values(state.catalog.land)
+                  .map((entry) => entry.resource)
+                  .filter((resource, index, values) => values.indexOf(resource) === index)
+                  .map((resource) => (
+                    <option key={resource} value={resource}>
+                      {label(resource)}
+                    </option>
+                  ))}
+              </select>
+            </S.Field>
+            <S.Field>
+              Hours
+              <input
+                max={24}
+                min={1}
+                name="hours"
+                onChange={(event) => setGatherHours(Number(event.target.value))}
+                required
+                step={1}
+                type="number"
+                value={gatherHours}
+              />
+            </S.Field>
+            <AccountField
+              label="Deliver to"
+              mode="goods"
+              name="destination"
+              onChange={setGatherDestination}
+              value={gatherDestination}
+            />
+            {gatherExpected > gatherRoom && (
+              <S.Banner $tone="gold" role="status">
+                About {count(gatherExpected)} expected, with {count(gatherRoom)} spaces free now. Output that does not
+                fit is lost.
+              </S.Banner>
+            )}
+          </ActionForm>
+          <S.Hint>
+            Output is an estimate. Deposits, food supply and the tools you carry determine the amount as work happens.
+            Overflow is lost and recorded.
+          </S.Hint>
+        </S.Card>
+        <S.Card>
+          <S.Eyebrow>Recipes</S.Eyebrow>
+          <h2>Craft goods and food</h2>
+          <ActionForm
+            act={act}
+            action="queue_job"
+            disabled={!canPlay || busy}
+            fixed={{kind: 'craft', item, quantity, destination}}
+            resetOnSuccess={false}
+            submit="Queue crafting"
+          >
+            <PlotField plots={ownedPlots(state, tribe)} selected={ownedPlots(state, tribe)[0]?.id} />
+            <S.Field>
+              Recipe
+              <select onChange={(event) => setItem(event.target.value)} value={item}>
+                {crafts.map((entry) => (
+                  <option key={entry} value={entry}>
+                    {label(entry)}
+                  </option>
+                ))}
+              </select>
+            </S.Field>
+            <S.Hint>
+              {Object.entries(recipe?.inputs ?? {})
+                .map(([good, amount]) => `${count(amount)} ${label(good).toLowerCase()}`)
+                .join(' + ')}{' '}
+              · {duration(recipe?.seconds ?? 0)} each{recipe?.facility ? ` · Requires ${label(recipe.facility)}` : ''}
+            </S.Hint>
+            <S.Field>
+              Quantity
+              <input
+                min={1}
+                onChange={(event) => setQuantity(Number(event.target.value))}
+                required
+                step={1}
+                type="number"
+                value={quantity}
+              />
+            </S.Field>
+            <AccountField label="Materials from" mode="goods" name="source" />
+            <AccountField
+              label="Deliver to"
+              mode="goods"
+              name="destination"
+              onChange={setDestination}
+              value={destination}
+            />
+            {quantity > room && (
+              <S.Banner $tone="gold" role="status">
+                <TriangleAlert size={18} />
+                Only {count(room)} spaces are free now. Output that does not fit when work finishes will be lost.
+              </S.Banner>
+            )}
+          </ActionForm>
+        </S.Card>
       </S.Grid>
-      <TeammateQueues state={state} tribe={tribe} />
+      <S.Card>
+        <S.Eyebrow>
+          <Hammer size={14} /> Autonomous production
+        </S.Eyebrow>
+        <h2>Build on the map</h2>
+        <S.Muted>
+          Place farms, docks, mines, houses and other buildings on a plot’s tiles. Production buildings run on their own
+          and stop when their store fills. Collect what fits, then upgrade their output and capacity.
+        </S.Muted>
+        <S.Button onClick={() => go?.('world')}>Open world map</S.Button>
+      </S.Card>
     </S.Stack>
   );
 };
-
 export default Workers;

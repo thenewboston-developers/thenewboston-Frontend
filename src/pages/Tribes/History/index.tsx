@@ -5,17 +5,13 @@ import {TribesPanelProps} from 'types/tribes';
 import ItemIcon from '../art/ItemIcon';
 import {count, label, memberName, tribeName} from '../common';
 import AnimatedNumber from '../components/AnimatedNumber';
-import Emblem from '../components/Emblem';
 import EmptyState from '../components/EmptyState';
+import Flag from '../components/Flag';
 
 import * as S from './Styles';
 
 const History = ({state, tribe}: TribesPanelProps) => {
   const result = state.battle?.standings.find((row) => row.tribe_id === tribe?.id);
-  const contribution =
-    state.battle?.attacks
-      .filter((attack) => attack.controller_id === state.viewer?.id)
-      .reduce((total, attack) => total + attack.effective_damage, 0) ?? 0;
   const team = (id: number) => state.tribes.find((entry) => entry.id === id);
   const podium = state.battle?.standings.filter((row) => row.rank <= 3).slice(0, 3) ?? [];
   const strongest = Math.max(
@@ -48,12 +44,7 @@ const History = ({state, tribe}: TribesPanelProps) => {
               const place = Math.min(3, index + 1);
               return (
                 <S.Pedestal $place={place} key={row.tribe_id}>
-                  <Emblem
-                    color={entry?.color ?? '#46634a'}
-                    emblem={entry?.emblem ?? '🛡️'}
-                    image={entry?.emblem_image}
-                    size={place === 1 ? 58 : 46}
-                  />
+                  <Flag code={entry?.country_code} name={entry?.name ?? row.name} size={place === 1 ? 66 : 52} />
                   <strong>{row.name}</strong>
                   <small>
                     {row.score > 0 ? '+' : ''}
@@ -77,7 +68,7 @@ const History = ({state, tribe}: TribesPanelProps) => {
               <thead>
                 <tr>
                   <th>Rank</th>
-                  <th>Tribe</th>
+                  <th>Country</th>
                   <th>Dealt</th>
                   <th>Received</th>
                   <th>Blocked</th>
@@ -94,12 +85,7 @@ const History = ({state, tribe}: TribesPanelProps) => {
                       </td>
                       <td>
                         <S.Side>
-                          <Emblem
-                            color={entry?.color ?? '#46634a'}
-                            emblem={entry?.emblem ?? '🛡️'}
-                            image={entry?.emblem_image}
-                            size={28}
-                          />
+                          <Flag code={entry?.country_code} name={entry?.name ?? row.name} size={30} />
                           <strong>{row.name}</strong>
                         </S.Side>
                       </td>
@@ -133,7 +119,7 @@ const History = ({state, tribe}: TribesPanelProps) => {
               <Trophy size={20} />
             </S.StatIcon>
             <div>
-              <span>Your tribe rank</span>
+              <span>Your country rank</span>
               <strong>#{result.rank}</strong>
             </div>
           </S.Stat>
@@ -164,9 +150,9 @@ const History = ({state, tribe}: TribesPanelProps) => {
               <Target size={20} />
             </S.StatIcon>
             <div>
-              <span>Your effective damage</span>
+              <span>Country’s effective damage</span>
               <strong>
-                <AnimatedNumber value={contribution} />
+                <AnimatedNumber value={result.outgoing} />
               </strong>
             </div>
           </S.Stat>
@@ -178,7 +164,9 @@ const History = ({state, tribe}: TribesPanelProps) => {
             <Target size={14} /> Every secret, revealed
           </S.Eyebrow>
           <h2>The targeting reveal</h2>
-          <S.Muted>Every valid attack, revealed together. No online advantage at the cutoff.</S.Muted>
+          <S.Muted>
+            Every valid attack under the elected leaders’ control, revealed together. No online advantage at the cutoff.
+          </S.Muted>
           {!state.battle.attacks.length ? (
             <EmptyState scene="truce" title="Not a single shot was fired">
               No military units had valid targets at the final cutoff.
@@ -190,29 +178,26 @@ const History = ({state, tribe}: TribesPanelProps) => {
               return (
                 <S.Attack key={attack.unit_id}>
                   <S.Side>
-                    <Emblem
-                      color={attacker?.color ?? '#46634a'}
-                      emblem={attacker?.emblem ?? '🛡️'}
-                      image={attacker?.emblem_image}
-                      size={28}
-                    />
+                    <Flag code={attacker?.country_code} name={attacker?.name} size={30} />
                     <div>
                       <strong>{tribeName(state, attack.tribe_id)}</strong>
                       <small>
-                        <S.ProfileLink to={`/profile/${attack.controller_id}`}>
-                          {memberName(state, attack.controller_id)}
-                        </S.ProfileLink>
+                        {attack.controller_id === null ? (
+                          `${tribeName(state, attack.tribe_id)} · no elected leader`
+                        ) : (
+                          <>
+                            Leader:{' '}
+                            <S.ProfileLink to={`/profile/${attack.controller_id}`}>
+                              {memberName(state, attack.controller_id)}
+                            </S.ProfileLink>
+                          </>
+                        )}
                       </small>
                     </div>
                   </S.Side>
                   <ArrowRight size={18} />
                   <S.Side>
-                    <Emblem
-                      color={defender?.color ?? '#46634a'}
-                      emblem={defender?.emblem ?? '🛡️'}
-                      image={defender?.emblem_image}
-                      size={28}
-                    />
+                    <Flag code={defender?.country_code} name={defender?.name} size={30} />
                     <strong>{tribeName(state, attack.target_id)}</strong>
                   </S.Side>
                   <S.Damage>

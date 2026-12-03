@@ -1,9 +1,10 @@
+// The world map, seen from straight above with north up: one square per plot. Countries tint the land in their own
+// colours with their borders drawn over it, and the map pans and zooms like a chart on the table. A click, a tap or the
+// keyboard picks the plot drawn under it, through the same view math that draws it.
+
 import {
-  CSSProperties,
-  Fragment,
-  KeyboardEvent,
-  memo,
-  PointerEvent as ReactPointerEvent,
+  FocusEvent as ReactFocusEvent,
+  KeyboardEvent as ReactKeyboardEvent,
   useCallback,
   useEffect,
   useId,
@@ -12,979 +13,665 @@ import {
   useRef,
   useState,
 } from 'react';
-import {LocateFixed, Maximize, Minus, Plus} from 'lucide-react';
+import {Maximize, Minus, Plus} from 'lucide-react';
 
 import {Tribe, TribesPlot, TribesState} from 'types/tribes';
 
-import ItemIcon from '../art/ItemIcon';
-import {count, distance, label, plotName, tribeLabel} from '../common';
+import {distance, label as itemLabel, plotName} from '../common';
+import Flag from '../components/Flag';
+import * as M from '../IsoMap/Styles';
+import {Cell, clamp, nudge, openPart, ScreenPoint} from '../mapGeometry';
+import * as S from '../Styles';
 import {palette} from '../theme';
+import {useControlsInset, useFrameSize, useMapGestures, ZOOM_STEP} from '../useMapGestures';
 
-import {BUILDINGS, Flag, FLAG_EMBLEM, FLAG_SPOT, QUARTERS, SCENERY, UNKNOWN_BUILDING} from './sprites';
-import * as S from './Styles';
+import {BoardMarks, Borders, Grid, Houses, INK, Land, Marks, PatternIds, Patterns, tint} from './Board';
+import * as W from './Styles';
+import {capitalOf, groundOf, worldSize} from './terrain';
+import {
+  ARROWS,
+  cellAt,
+  clampView,
+  fitView,
+  FlatView,
+  isBrowserShortcut,
+  panBy,
+  toScreen,
+  touchActionFor,
+  zoomAround,
+} from './view';
 
 export interface MapRange {
   plotId: number;
   radius: number;
 }
 
-interface WorldMapProps {
-  canExpand?: boolean;
+// How the view was last chosen. 'auto' is the map's own choice (a linked plot, the viewer's country on a phone or the
+// whole world), made again when the frame resizes. 'world' is the whole world the player asked for, which stays in
+// view. 'moved' is the player's own pan or zoom, which a resize only keeps inside the frame.
+type Framing = 'auto' | 'moved' | 'world';
+
+// Pixels per plot: the closest view, how close a linked plot opens, and from where plot lines, sea ripples, buildings
+// and country names show
+const MAX_ZOOM = 64;
+const FOCUS_ZOOM = 26;
+const GRID_ZOOM = 14;
+const DETAIL_ZOOM = 9;
+// How strongly the dark line under each light outline shows. It keeps the selection, the mouse outline and the keyboard
+// cursor at 3:1 contrast or more on pale land and the cream margin, and with the light line on darker ground and on
+// land or sea washed in a country's colour too.
+const EDGE_OPACITY = 0.85;
+// One empty list for every render, so the marks only change when something on the map does
+const NONE: never[] = [];
+// The key's sample of the viewer's country takes a little more of its colour than the wash on the map, as the page
+// behind the key is paler than the ground
+const OWN_SWATCH_OPACITY = 0.6;
+
+const cellOf = (item?: Cell | null) => (item ? {x: item.x, y: item.y} : null);
+
+const sameCell = (a: Cell | null, b: Cell | null) => a === b || (!!a && !!b && a.x === b.x && a.y === b.y);
+
+const sameView = (a: FlatView, b: FlatView) =>
+  Math.abs(a.x - b.x) < 1e-9 && Math.abs(a.y - b.y) < 1e-9 && Math.abs(a.zoom - b.zoom) < 1e-9;
+
+const WorldMap = ({
+  available = false,
+  compact = false,
+  focusId,
+  onSelect,
+  ranges = NONE,
+  selectedId,
+  state,
+  targets = NONE,
+  tribe,
+}: {
+  // Mark the unclaimed plots next to the viewer's country
+  available?: boolean;
+  // A small preview that neither pans nor zooms, so the page scrolls under the finger
   compact?: boolean;
-  onSelect?: (plotId: number) => void;
+  // A plot to look at first, such as one opened from a link
+  focusId?: number | null;
+  onSelect?: (id: number) => void;
   ranges?: MapRange[];
   selectedId?: number | null;
   state: TribesState;
+  // Countries the shown weapons are aimed at
+  targets?: number[];
   tribe?: Tribe;
-}
-
-type Gesture =
-  | {kind: 'drag'; moved: boolean; originX: number; originY: number; x: number; y: number}
-  | {distance: number; k: number; kind: 'pinch'; world: {x: number; y: number}};
-
-interface View {
-  k: number;
-  x: number;
-  y: number;
-}
-
-// Isometric tile: twice as wide as it is tall, with a slab of earth below the edge tiles. A plot is wide enough to
-// hold its scenery, a flag and three buildings side by side without any of them overlapping.
-const TILE_WIDTH = 128;
-const TILE_HEIGHT = 64;
-const DEPTH = 22;
-const HEADROOM = 84;
-const PADDING = 30;
-// How wide a plot is drawn on screen: at most this when the whole world is in view, and this at the deepest zoom
-const FIT_TILE_PIXELS = 160;
-const ZOOM_TILE_PIXELS = 400;
-const ZOOM_STEP = 1.6;
-// Below this width a plot has no room for its work markers: only the armies standing on it are labeled
-const DETAIL_TILE_PIXELS = 46;
-const ANIMATED_TILE_LIMIT = 450;
-const DIAMOND = `M0 ${-TILE_HEIGHT / 2}L${TILE_WIDTH / 2} 0 0 ${TILE_HEIGHT / 2} ${-TILE_WIDTH / 2} 0Z`;
-// What stands on a plot and what is being done there is told by one label on its front corner, clear of what is
-// built on it. The label is pinned by its lower edge, so when it is drawn larger it grows into its own plot.
-const LABEL_SPOT: [number, number] = [0, TILE_HEIGHT / 2 - 2];
-
-const GROUND: Record<string, [string, string]> = {
-  coal_deposit: ['#7b887d', '#748176'],
-  forest: ['#5f9c63', '#58945d'],
-  iron_deposit: ['#9ba591', '#949e8a'],
-  plains: ['#b9cf72', '#b1c86b'],
-  quarry: ['#b5b9a8', '#adb2a1'],
-  wilderness: ['#86b46c', '#7fad66'],
-};
-
-// The viewer's own land: sunlit ground inside a gold line on a dark edge, which reads on every kind of ground and
-// whatever color the tribe was given
-const OWN_LIGHT = 'rgba(255, 238, 160, 0.5)';
-const OWN_EDGE = 'rgba(13, 31, 26, 0.92)';
-
-const hex = (color: string | undefined) => (color && /^#[0-9a-f]{6}$/i.test(color) ? color : '#46634a');
-
-// Which building stands on which quarter of a plot (back, left, right, front). The back is left to the land. A
-// land upgrade takes the front, where it is seen whole; the tribe's facilities stand behind it.
-const arrange = (buildings: string[], catalog: TribesState['catalog']['buildings'] | undefined) => {
-  const placed: (string | undefined)[] = [undefined, undefined, undefined, undefined];
-  const others: string[] = [];
-  buildings.forEach((building) => {
-    if (catalog?.[building]?.resource && !placed[3]) placed[3] = building;
-    else others.push(building);
-  });
-  others.forEach((building) => {
-    const free = [1, 2, 3].find((quarter) => !placed[quarter]);
-    if (free) placed[free] = building;
-  });
-  return placed;
-};
-
-interface Geometry {
-  height: number;
-  position: (plot: {x: number; y: number}) => [number, number];
-  width: number;
-}
-
-const Terrain = memo(
-  ({
-    geometry,
-    ownId,
-    owners,
-    plots,
-    size,
-  }: {
-    geometry: Geometry;
-    // The viewer's tribe, whose land is lit instead of tinted
-    ownId: number | undefined;
-    owners: Map<number, Tribe>;
-    plots: TribesPlot[];
-    size: {columns: number; rows: number};
-  }) => {
-    const animate = plots.length <= ANIMATED_TILE_LIMIT;
-    return (
-      <g>
-        {plots.map((plot) => {
-          const [x, y] = geometry.position(plot);
-          const owner = plot.tribe_id === null ? undefined : owners.get(plot.tribe_id);
-          const [ground, alternate] = GROUND[plot.terrain] ?? GROUND.wilderness;
-          return (
-            <g key={plot.id} transform={`translate(${x} ${y})`}>
-              <g
-                className={animate ? 'tile' : undefined}
-                style={animate ? {animationDelay: `${(plot.x + plot.y) * 24}ms`} : undefined}
-              >
-                {plot.y === size.rows - 1 && (
-                  <>
-                    <path
-                      d={`M${-TILE_WIDTH / 2} 0 0 ${TILE_HEIGHT / 2}v${DEPTH}L${-TILE_WIDTH / 2} ${DEPTH}Z`}
-                      fill="#8a6a45"
-                    />
-                    <path d={`M${-TILE_WIDTH / 2} 0 0 ${TILE_HEIGHT / 2}v6L${-TILE_WIDTH / 2} 6Z`} fill="#4c7f4f" />
-                  </>
-                )}
-                {plot.x === size.columns - 1 && (
-                  <>
-                    <path
-                      d={`M${TILE_WIDTH / 2} 0 0 ${TILE_HEIGHT / 2}v${DEPTH}L${TILE_WIDTH / 2} ${DEPTH}Z`}
-                      fill="#6c5035"
-                    />
-                    <path d={`M${TILE_WIDTH / 2} 0 0 ${TILE_HEIGHT / 2}v6L${TILE_WIDTH / 2} 6Z`} fill="#3d6b44" />
-                  </>
-                )}
-                <path
-                  d={DIAMOND}
-                  fill={(plot.x + plot.y) % 2 ? alternate : ground}
-                  stroke="rgba(13, 31, 26, 0.16)"
-                  strokeWidth="1"
-                />
-                {/* Land of another tribe takes that tribe's color. The viewer's own is lit up instead: a tint in the
-                    tribe's color can be next to invisible on ground of nearly the same color. */}
-                {owner && owner.id !== ownId && <path d={DIAMOND} fill={hex(owner.color)} opacity="0.3" />}
-                {owner && owner.id === ownId && <path d={DIAMOND} data-own-land={plot.id} fill={OWN_LIGHT} />}
-              </g>
-            </g>
-          );
-        })}
-      </g>
-    );
-  },
-);
-
-const Scenery = memo(
-  ({
-    catalog,
-    clip,
-    geometry,
-    owners,
-    plots,
-  }: {
-    catalog: TribesState['catalog']['buildings'] | undefined;
-    clip: string;
-    geometry: Geometry;
-    owners: Map<number, Tribe>;
-    plots: TribesPlot[];
-  }) => {
-    const animate = plots.length <= ANIMATED_TILE_LIMIT;
-    return (
-      <g>
-        {/* One outline for every flag: a clip path is measured in the coordinates of the emblem that uses it */}
-        <clipPath id={clip}>
-          <circle cx={FLAG_EMBLEM.cx} cy={FLAG_EMBLEM.cy} r={FLAG_EMBLEM.r} />
-        </clipPath>
-        {plots.map((plot) => {
-          const [x, y] = geometry.position(plot);
-          const owner = plot.tribe_id === null ? undefined : owners.get(plot.tribe_id);
-          const home = !!owner && plot.price === 0;
-          const placed = arrange(plot.buildings, catalog);
-          const scenery = SCENERY[plot.terrain] ?? SCENERY.wilderness;
-          return (
-            <g data-terrain={plot.terrain} key={plot.id} transform={`translate(${x} ${y})`}>
-              <g
-                className={animate ? 'tile' : undefined}
-                style={animate ? {animationDelay: `${(plot.x + plot.y) * 24}ms`} : undefined}
-              >
-                {scenery.ground}
-                {/* Back to front, so whatever stands nearer the viewer is drawn over what is behind it */}
-                {QUARTERS.map(([left, top], quarter) => {
-                  const building = placed[quarter];
-                  return (
-                    <Fragment key={`${left}:${top}`}>
-                      {building ? (
-                        <g data-building={building} transform={`translate(${left} ${top})`}>
-                          {BUILDINGS[building] ?? UNKNOWN_BUILDING}
-                        </g>
-                      ) : (
-                        scenery.quarters[quarter]
-                      )}
-                      {home && !quarter && (
-                        <g data-flag={owner.id} transform={`translate(${FLAG_SPOT.join(' ')})`}>
-                          <Flag clip={clip} color={hex(owner.color)} emblem={owner.emblem} image={owner.emblem_image} />
-                        </g>
-                      )}
-                    </Fragment>
-                  );
-                })}
-              </g>
-            </g>
-          );
-        })}
-      </g>
-    );
-  },
-);
-
-const WorldMap = ({canExpand, compact, onSelect, ranges, selectedId, state, tribe}: WorldMapProps) => {
-  const [animating, setAnimating] = useState(false);
-  const [focused, setFocused] = useState<number | null>(null);
-  const [grabbing, setGrabbing] = useState(false);
-  const [hovered, setHovered] = useState<number | null>(null);
-  const [size, setSize] = useState({height: 0, width: 0});
-  const [view, setView] = useState<View>({k: 1, x: 0, y: 0});
-  const [zooming, setZooming] = useState(false);
-  const framed = useRef<string | null>(null);
-  const gesture = useRef<Gesture | null>(null);
-  const latest = useRef(view);
-  const pointers = useRef(new Map<number, {x: number; y: number}>());
-  const revealed = useRef<number | null>(null);
-  const suppressClick = useRef(false);
-  const viewport = useRef<HTMLDivElement>(null);
-  // Two maps can be on the page at once, so each names its own clip outline
-  const clip = `tribes-flag-emblem-${useId().replace(/[^\w-]/g, '')}`;
-  const {plots, tribes, units} = state;
-
-  const grid = useMemo(
-    () => ({
-      columns: Math.max(...plots.map((plot) => plot.x), 0) + 1,
-      rows: Math.max(...plots.map((plot) => plot.y), 0) + 1,
-    }),
-    [plots],
-  );
-  const geometry = useMemo<Geometry>(() => {
-    const originX = (grid.rows * TILE_WIDTH) / 2 + PADDING;
-    const originY = TILE_HEIGHT / 2 + HEADROOM + PADDING;
-    return {
-      height: ((grid.columns + grid.rows) * TILE_HEIGHT) / 2 + DEPTH + HEADROOM + PADDING * 2,
-      position: (plot) => [
-        originX + ((plot.x - plot.y) * TILE_WIDTH) / 2,
-        originY + ((plot.x + plot.y) * TILE_HEIGHT) / 2,
-      ],
-      width: ((grid.columns + grid.rows) * TILE_WIDTH) / 2 + PADDING * 2,
-    };
-  }, [grid]);
-  const orderedPlots = useMemo(() => [...plots].sort((a, b) => a.x + a.y - (b.x + b.y) || a.x - b.x), [plots]);
-  const owners = useMemo(() => new Map(tribes.map((entry) => [entry.id, entry])), [tribes]);
-  const lookup = useMemo(() => new Map(plots.map((plot) => [`${plot.x}:${plot.y}`, plot])), [plots]);
-  const byId = useMemo(() => new Map(plots.map((plot) => [plot.id, plot])), [plots]);
-  const home = useMemo(
+}) => {
+  const [announcement, setAnnouncement] = useState('');
+  const [cursor, setCursor] = useState<Cell | null>(null);
+  const [hint, setHint] = useState('');
+  const [hovered, setHovered] = useState<Cell | null>(null);
+  const [keyboard, setKeyboard] = useState(false);
+  const [view, setView] = useState<FlatView | null>(null);
+  const {plots, tribes} = state;
+  const {columns, rows} = useMemo(() => worldSize(plots), [plots]);
+  const byPosition = useMemo(() => new Map(plots.map((plot) => [plot.y * columns + plot.x, plot])), [columns, plots]);
+  const capitals = useMemo(
     () =>
-      plots.find((plot) => plot.tribe_id === tribe?.id && plot.price === 0) ??
-      plots.find((plot) => plot.tribe_id === tribe?.id),
-    [plots, tribe?.id],
+      tribes.flatMap((country) => {
+        const plot = capitalOf(plots, country.id);
+        return plot ? [{tribeId: country.id, x: plot.x, y: plot.y}] : [];
+      }),
+    [plots, tribes],
   );
-
-  // The frame takes the height the world needs at full width, within sensible limits for the page
-  const frame = size.width
-    ? Math.round(
-        Math.min(
-          compact ? 340 : 620,
-          Math.max(
-            compact ? 200 : 280,
-            geometry.height * Math.min(size.width / geometry.width, FIT_TILE_PIXELS / TILE_WIDTH),
-          ),
-        ),
-      )
+  const controlsRef = useRef<HTMLDivElement>(null);
+  const fittedKey = useRef('');
+  const focusPlot = plots.find((plot) => plot.id === focusId);
+  // Plain numbers rather than the plot, which is a new object in every snapshot, so the view is fitted again only when
+  // the linked plot or the viewer's country really moves
+  const focusX = focusPlot?.x;
+  const focusY = focusPlot?.y;
+  const frameRef = useRef<HTMLDivElement>(null);
+  const frame = useFrameSize(frameRef);
+  const framing = useRef<Framing>('auto');
+  const ground = useMemo(() => groundOf(plots), [plots]);
+  const helpId = useId();
+  const hintTimer = useRef(0);
+  const home = capitals.find((capital) => capital.tribeId === tribe?.id);
+  const homeX = home?.x;
+  const inset = useControlsInset(controlsRef, frame);
+  const interactive = !compact;
+  const owners = useMemo(() => new Map(tribes.map((country) => [country.id, country])), [tribes]);
+  const padding = compact ? 6 : 16;
+  const minZoom = frame.width && frame.height ? fitView(frame, columns, rows, padding, inset).zoom : 1;
+  const patternPrefix = useId().replace(/[^\w-]/g, '');
+  const patterns: PatternIds = useMemo(
+    () => ({claim: `${patternPrefix}claim`, ripples: `${patternPrefix}ripples`, target: `${patternPrefix}target`}),
+    [patternPrefix],
+  );
+  const pointerAt = useRef<ScreenPoint | null>(null);
+  const selected = plots.find((plot) => plot.id === selectedId);
+  const selectedX = selected?.x;
+  const selectedY = selected?.y;
+  const tooltipRef = useRef<HTMLDivElement>(null);
+  // A preview map leaves every touch to the page, and the full map leaves it vertical swipes while the whole height of
+  // the world is in view
+  const touchAction = interactive ? touchActionFor(view, frame, rows, inset) : undefined;
+  const transform = view
+    ? `translate(${frame.width / 2 - view.x * view.zoom} ${frame.height / 2 - view.y * view.zoom}) scale(${view.zoom})`
     : undefined;
-  const frameHeight = frame ?? size.height;
-  const fit = size.width
-    ? Math.min(size.width / geometry.width, frameHeight / geometry.height, FIT_TILE_PIXELS / TILE_WIDTH)
-    : 1;
-  const maxZoom = Math.max(1, ZOOM_TILE_PIXELS / (TILE_WIDTH * fit));
-  const scale = fit * view.k;
-  const zoomable = maxZoom > 1.08;
-  const detailed = TILE_WIDTH * scale >= DETAIL_TILE_PIXELS;
-  const left = (size.width - geometry.width * scale) / 2 + view.x;
-  const top = (frameHeight - geometry.height * scale) / 2 + view.y;
-  // Land grows and shrinks with the zoom. Labels, the flags and the borders are held to a readable size instead,
-  // so they neither vanish when the whole world is in view nor swamp a plot that is looked at closely.
-  const marks = {
-    '--banner-scale': Math.max(1, 0.62 / scale),
-    '--label-scale': Math.min(1.15, Math.max(0.78, scale * 1.3)) / scale,
-    '--line-scale': Math.min(1.5, Math.max(0.55, scale)) / scale,
-  } as CSSProperties;
 
-  const clamp = useCallback(
-    (next: View) => {
-      const k = Math.min(maxZoom, Math.max(1, next.k));
-      const limitX = Math.max(0, (geometry.width * fit * k - size.width) / 2 + 48);
-      const limitY = Math.max(0, (geometry.height * fit * k - frameHeight) / 2 + 48);
-      return {
-        k,
-        x: k === 1 ? 0 : Math.min(limitX, Math.max(-limitX, next.x)),
-        y: k === 1 ? 0 : Math.min(limitY, Math.max(-limitY, next.y)),
-      };
-    },
-    [fit, frameHeight, geometry, maxZoom, size.width],
-  );
-
-  // Which point of the world lies under a point of the frame
-  const locate = useCallback(
-    (value: View, pointX: number, pointY: number) => {
-      const zoom = fit * value.k;
-      return {
-        x: (pointX - ((size.width - geometry.width * zoom) / 2 + value.x)) / zoom,
-        y: (pointY - ((frameHeight - geometry.height * zoom) / 2 + value.y)) / zoom,
-      };
-    },
-    [fit, frameHeight, geometry, size.width],
-  );
-
-  // The view that holds a point of the world under a point of the frame at a given zoom
-  const pin = useCallback(
-    (world: {x: number; y: number}, zoom: number, pointX: number, pointY: number) => {
-      const k = Math.min(maxZoom, Math.max(1, zoom));
-      return clamp({
-        k,
-        x: pointX - world.x * fit * k - (size.width - geometry.width * fit * k) / 2,
-        y: pointY - world.y * fit * k - (frameHeight - geometry.height * fit * k) / 2,
-      });
-    },
-    [clamp, fit, frameHeight, geometry, maxZoom, size.width],
-  );
-
-  const borders = useMemo(() => {
-    const segments: {color: string; d: string; key: string; own: boolean}[] = [];
-    plots.forEach((plot) => {
-      if (plot.tribe_id === null) return;
-      const [x, y] = geometry.position(plot);
-      const color = hex(owners.get(plot.tribe_id)?.color);
-      const corner = {
-        bottom: `${x} ${y + TILE_HEIGHT / 2}`,
-        left: `${x - TILE_WIDTH / 2} ${y}`,
-        right: `${x + TILE_WIDTH / 2} ${y}`,
-        top: `${x} ${y - TILE_HEIGHT / 2}`,
-      };
-      const edges: [number, number, string, string][] = [
-        [1, 0, corner.right, corner.bottom],
-        [0, 1, corner.left, corner.bottom],
-        [-1, 0, corner.left, corner.top],
-        [0, -1, corner.top, corner.right],
-      ];
-      edges.forEach(([dx, dy, from, to]) => {
-        if (lookup.get(`${plot.x + dx}:${plot.y + dy}`)?.tribe_id === plot.tribe_id) return;
-        segments.push({color, d: `M${from}L${to}`, key: `${plot.id}:${dx}:${dy}`, own: plot.tribe_id === tribe?.id});
-      });
-    });
-    return segments;
-  }, [geometry, lookup, owners, plots, tribe?.id]);
-  const ownBorders = useMemo(() => borders.filter((segment) => segment.own), [borders]);
-  const otherBorders = useMemo(() => borders.filter((segment) => !segment.own), [borders]);
-
-  // One label a plot: the attack and defense standing on it, and one marker for each sort of work under way there,
-  // however many members are at it
-  const labels = useMemo(() => {
-    const entries = new Map<number, {attack: number; defense: number; work: string[]}>();
-    const entry = (plotId: number) => {
-      const found = entries.get(plotId) ?? {attack: 0, defense: 0, work: []};
-      entries.set(plotId, found);
-      return found;
-    };
-    units.forEach((unit) => {
-      const found = entry(unit.plot_id);
-      found.attack += (state.catalog.units[unit.item]?.damage ?? 0) * unit.quantity;
-      found.defense += (state.catalog.defenses[unit.item] ?? 0) * unit.quantity;
-    });
-    state.jobs.forEach((job) => {
-      if (job.status !== 'working' || job.tribe_id !== tribe?.id || ['build', 'settle'].includes(job.kind)) return;
-      let item = job.item === 'timber' ? 'axe' : 'pickaxe';
-      if (job.kind !== 'gather') item = 'workshop';
-      const found = entry(job.plot_id);
-      if (!found.work.includes(item)) found.work.push(item);
-    });
-    return Array.from(entries.entries()).filter(
-      ([plotId, found]) => byId.has(plotId) && (found.attack || found.defense || found.work.length),
-    );
-  }, [byId, state.catalog, state.jobs, tribe?.id, units]);
-
-  const frontier = useMemo(
+  const labels = useMemo(
     () =>
-      canExpand && tribe && !plots.some((plot) => plot.claim?.tribe_id === tribe.id)
-        ? plots.filter(
-            (plot) =>
-              plot.tribe_id === null &&
-              !plot.claim &&
-              plots.some((entry) => entry.tribe_id === tribe.id && distance(entry, plot) === 1),
-          )
-        : [],
-    [canExpand, plots, tribe],
+      capitals
+        .flatMap((capital) => {
+          const owner = owners.get(capital.tribeId);
+          return owner ? [{capital, owner}] : [];
+        })
+        // The viewer's own country first, so its name wins any overlap
+        .sort((a, b) => Number(b.owner.id === tribe?.id) - Number(a.owner.id === tribe?.id)),
+    [capitals, owners, tribe?.id],
   );
 
-  const focusOn = useCallback(
-    (plot: TribesPlot | undefined, zoom?: number) => {
-      if (!plot) return;
-      const k = Math.min(maxZoom, Math.max(1, zoom ?? view.k));
-      const [x, y] = geometry.position(plot);
-      setAnimating(true);
-      setView(clamp({k, x: -(x - geometry.width / 2) * fit * k, y: -(y - geometry.height / 2) * fit * k}));
-    },
-    [clamp, fit, geometry, maxZoom, view.k],
-  );
-
-  // A plot chosen from outside the map, or reached with the keyboard, is brought into view when the zoom hides it
-  const reveal = useCallback(
-    (plot: TribesPlot | undefined) => {
-      if (!plot || view.k === 1) return;
-      const [x, y] = geometry.position(plot);
-      const [pointX, pointY] = [left + x * scale, top + y * scale];
-      if (pointX < 0 || pointX > size.width || pointY < 0 || pointY > frameHeight) focusOn(plot);
-    },
-    [focusOn, frameHeight, geometry, left, scale, size.width, top, view.k],
-  );
-
-  const finishGesture = (moved: boolean) => {
-    gesture.current = null;
-    suppressClick.current = moved;
-    setGrabbing(false);
-    window.setTimeout(() => {
-      suppressClick.current = false;
-    }, 0);
-  };
-
-  const handleFocus = (plot: TribesPlot) => {
-    setFocused(plot.id);
-    setHovered(plot.id);
-    // A plot focused by pressing on it is already in view, and that press may be the start of a drag
-    if (!pointers.current.size) reveal(plot);
-  };
-
-  const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>, plot: TribesPlot) => {
-    const step = {ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1]}[event.key];
-    if (!step) return;
-    const next = lookup.get(`${plot.x + step[0]}:${plot.y + step[1]}`);
-    if (!next) return;
-    event.preventDefault();
-    viewport.current?.querySelector<HTMLButtonElement>(`[data-plot="${next.id}"]`)?.focus({preventScroll: true});
-  };
-
-  const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (!zoomable || (event.pointerType === 'mouse' && event.button !== 0)) return;
-    pointers.current.set(event.pointerId, {x: event.clientX, y: event.clientY});
-    const [first, second] = Array.from(pointers.current.values());
-    if (second) {
-      // Two fingers pinch: the land under the middle of them stays under it while the zoom follows their spread
-      const bounds = event.currentTarget.getBoundingClientRect();
-      gesture.current = {
-        distance: Math.hypot(first.x - second.x, first.y - second.y) || 1,
-        k: view.k,
-        kind: 'pinch',
-        world: locate(view, (first.x + second.x) / 2 - bounds.left, (first.y + second.y) / 2 - bounds.top),
-      };
-      setAnimating(false);
-      return;
-    }
-    if (view.k === 1) return;
-    gesture.current = {
-      kind: 'drag',
-      moved: false,
-      originX: view.x,
-      originY: view.y,
-      x: event.clientX,
-      y: event.clientY,
+  const marks: BoardMarks = useMemo(() => {
+    const own = tribe ? plots.filter((plot) => plot.tribe_id === tribe.id) : [];
+    const origins = ranges.flatMap(({plotId, radius}) => {
+      const origin = plots.find((plot) => plot.id === plotId);
+      return origin ? [{radius, x: origin.x, y: origin.y}] : [];
+    });
+    return {
+      available:
+        available && tribe
+          ? plots.filter(
+              (plot) => plot.tribe_id === null && !plot.claim && own.some((mine) => distance(mine, plot) === 1),
+            )
+          : [],
+      claims: plots.flatMap((plot) => {
+        const claimant = plot.claim ? owners.get(plot.claim.tribe_id) : undefined;
+        return claimant ? [{color: claimant.color, x: plot.x, y: plot.y}] : [];
+      }),
+      ranges: origins,
+      targets: plots.filter(
+        (plot) =>
+          plot.tribe_id !== null &&
+          targets.includes(plot.tribe_id) &&
+          origins.some((origin) => distance(origin, plot) <= origin.radius),
+      ),
     };
+  }, [available, owners, plots, ranges, targets, tribe]);
+
+  const settle = useCallback(
+    (next: FlatView) => clampView(next, frame, columns, rows, minZoom, MAX_ZOOM, 24, inset),
+    [columns, frame, inset, minZoom, rows],
+  );
+
+  const describe = (cell: Cell) => {
+    const plot = plotAt(cell);
+    if (!plot) return 'Outside the world';
+    const owner = plot.tribe_id === null ? undefined : owners.get(plot.tribe_id);
+    const own = !!tribe && plot.tribe_id === tribe.id;
+    const notes = [
+      plot.claim ? `being claimed by ${owners.get(plot.claim.tribe_id)?.name ?? 'a country'}` : '',
+      plot.buildings?.length ? `${plot.buildings.length} built` : '',
+    ].filter(Boolean);
+    return `${plotName(plot)}: ${owner?.name ?? 'Unclaimed'}${own ? ', your country' : ''}${notes.length ? `, ${notes.join(', ')}` : ''}`;
   };
 
-  const handlePointerEnd = (event: ReactPointerEvent<HTMLDivElement>) => {
-    pointers.current.delete(event.pointerId);
-    const {current} = gesture;
-    if (!current) return;
-    if (current.kind === 'drag') {
-      finishGesture(current.moved);
-      return;
-    }
-    // The finger that stays down after a pinch carries on moving the map
-    const [rest] = Array.from(pointers.current.values());
-    if (!rest || view.k === 1) {
-      finishGesture(true);
-      return;
-    }
-    gesture.current = {kind: 'drag', moved: true, originX: view.x, originY: view.y, x: rest.x, y: rest.y};
+  const fit = () => {
+    if (!frame.width || !frame.height) return;
+    framing.current = 'world';
+    setView(settle(fitView(frame, columns, rows, padding, inset)));
   };
 
-  const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const {current} = gesture;
-    if (!current || !pointers.current.has(event.pointerId)) return;
-    pointers.current.set(event.pointerId, {x: event.clientX, y: event.clientY});
-    if (current.kind === 'pinch') {
-      const [first, second] = Array.from(pointers.current.values());
-      if (!second) return;
-      const bounds = event.currentTarget.getBoundingClientRect();
-      const spread = Math.hypot(first.x - second.x, first.y - second.y);
-      setZooming(true);
-      setView(
-        pin(
-          current.world,
-          (current.k * spread) / current.distance,
-          (first.x + second.x) / 2 - bounds.left,
-          (first.y + second.y) / 2 - bounds.top,
-        ),
-      );
-      return;
-    }
-    const deltaX = event.clientX - current.x;
-    const deltaY = event.clientY - current.y;
-    if (!current.moved && Math.hypot(deltaX, deltaY) < 5) return;
-    current.moved = true;
-    setAnimating(false);
-    setGrabbing(true);
-    setView((value) => clamp({k: value.k, x: current.originX + deltaX, y: current.originY + deltaY}));
+  // Whether a plot's middle is drawn in the part of the frame the map's buttons leave open. Without a view nothing is
+  // drawn, and nothing could show it either.
+  const inView = (cell: Cell) => {
+    if (!view) return true;
+    const open = openPart(frame, inset);
+    const at = toScreen(view, frame, cell.x + 0.5, cell.y + 0.5);
+    return at.x >= 0 && at.y >= 0 && at.x <= open.width && at.y <= open.height;
   };
 
-  // Focusing a plot beyond the edge makes the browser scroll the frame itself; the map moves by its view instead
-  const handleScroll = () => {
-    const element = viewport.current;
+  // Moves a view just enough to keep the keyboard cursor clear of the edges of the part of the frame the map's buttons
+  // leave open, along an axis where the world runs past that part. Along one where all of it shows, the view stays, so a
+  // view of the whole world stays fitted and a resize fits it again. The world's edge can hold the view where it is.
+  const keepInView = (current: FlatView, cell: Cell) => {
+    const open = openPart(frame, inset);
+    const at = toScreen(current, frame, cell.x + 0.5, cell.y + 0.5);
+    const first = toScreen(current, frame, 0, 0);
+    const last = toScreen(current, frame, columns, rows);
+    const margin = Math.min(60, open.width / 4, open.height / 4);
+    const dx = first.x < 0 || last.x > open.width ? nudge(at.x, margin, open.width - margin) : 0;
+    const dy = first.y < 0 || last.y > open.height ? nudge(at.y, margin, open.height - margin) : 0;
+    return dx || dy ? settle(panBy(current, dx, dy)) : current;
+  };
+
+  // Puts the tooltip below and to the right of a spot, or above it near the bottom, and always inside the frame. The
+  // spot is the mouse, or the keyboard cursor's plot from its top edge to its bottom edge.
+  const moveTooltip = (x: number, top: number, bottom = top) => {
+    const element = tooltipRef.current;
     if (!element) return;
-    element.scrollLeft = 0;
-    element.scrollTop = 0;
+    const height = element.offsetHeight;
+    const left = clamp(x + 16, 8, Math.max(8, frame.width - element.offsetWidth - 8));
+    const below = bottom + 18;
+    const y = below + height > frame.height - 8 ? top - height - 14 : below;
+    element.style.transform = `translate(${left}px, ${clamp(y, 8, Math.max(8, frame.height - height - 8))}px)`;
   };
 
-  const handleSelect = (plotId: number) => {
-    if (suppressClick.current) return;
-    onSelect?.(plotId);
-  };
-
-  const handleZoom = (factor: number) => {
-    setAnimating(true);
-    setView((value) => {
-      const k = Math.min(maxZoom, Math.max(1, value.k * factor));
-      return clamp({k, x: (value.x * k) / value.k, y: (value.y * k) / value.k});
+  // Shows a view the player moved to. One that the world's edge or the zoom limits leave where it was keeps the
+  // framing, so the map still fits itself to the frame again after a drag or a zoom that went nowhere.
+  const moveView = (move: (current: FlatView) => FlatView) =>
+    setView((current) => {
+      if (!current) return current;
+      const next = move(current);
+      if (sameView(next, current)) return current;
+      framing.current = 'moved';
+      return next;
     });
+
+  const plotAt = (cell: Cell): TribesPlot | undefined => byPosition.get(cell.y * columns + cell.x);
+
+  // Shows the keyboard cursor on a plot, inside the frame, and reads the plot out. A preview never moves: it shows every
+  // plot.
+  const showCursor = (cell: Cell) => {
+    setKeyboard(true);
+    setCursor(cell);
+    setAnnouncement(describe(cell));
+    if (interactive) moveView((current) => keepInView(current, cell));
   };
 
-  useEffect(() => {
-    latest.current = view;
-  }, [view]);
+  const showHint = (text: string) => {
+    setHint(text);
+    window.clearTimeout(hintTimer.current);
+    hintTimer.current = window.setTimeout(() => setHint(''), 1600);
+  };
 
-  useLayoutEffect(() => {
-    const element = viewport.current;
-    if (!element) return undefined;
-    const measure = () => setSize({height: element.clientHeight, width: element.clientWidth});
-    measure();
-    if (typeof ResizeObserver === 'undefined') return undefined;
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
+  // Where the keyboard cursor starts: where it was last, else the selected plot, a linked plot, the viewer's country or
+  // the middle of the world
+  const startCell = () =>
+    cursor ??
+    cellOf(selected) ??
+    cellOf(focusPlot) ??
+    cellOf(home) ?? {x: Math.floor(columns / 2), y: Math.floor(rows / 2)};
 
-  // On a large world the whole map is too small to read, so the first view opens on the viewer's own land
-  useEffect(() => {
-    const key = `${state.tournament.id}:${tribe?.id ?? 0}:${plots.length}`;
-    if (!size.width || !plots.length || framed.current === key) return;
-    framed.current = key;
-    if (!compact && home && TILE_WIDTH * fit < 40) focusOn(home, 80 / (TILE_WIDTH * fit));
-    else setView({k: 1, x: 0, y: 0});
-  }, [compact, fit, focusOn, home, plots.length, size.width, state.tournament.id, tribe?.id]);
-
-  // A glide started by a button is over in half a second, and a zoom by wheel or pinch shortly after its last
-  // step. The map then goes back to being drawn at rest, which keeps it sharp at whatever zoom it ended on.
-  useEffect(() => {
-    if (!animating) return undefined;
-    const timer = window.setTimeout(() => setAnimating(false), 500);
-    return () => window.clearTimeout(timer);
-  }, [animating, view]);
-
-  useEffect(() => {
-    if (!zooming) return undefined;
-    const timer = window.setTimeout(() => setZooming(false), 200);
-    return () => window.clearTimeout(timer);
-  }, [view, zooming]);
-
-  // The frame changes size with the page: a view that was within bounds may no longer be
-  useEffect(() => {
-    setView((value) => {
-      const next = clamp(value);
-      return next.k === value.k && next.x === value.x && next.y === value.y ? value : next;
-    });
-  }, [clamp]);
-
-  useEffect(() => {
-    if (selectedId == null || revealed.current === selectedId) return;
-    revealed.current = selectedId;
-    reveal(byId.get(selectedId));
-  }, [byId, reveal, selectedId]);
-
-  useEffect(() => {
-    const element = viewport.current;
-    if (!element || !zoomable) return undefined;
-    const pointOf = (event: {clientX: number; clientY: number}) => {
-      const bounds = element.getBoundingClientRect();
-      return [event.clientX - bounds.left, event.clientY - bounds.top];
-    };
-    const handleWheel = (event: WheelEvent) => {
-      if (!event.ctrlKey && !event.metaKey) return;
-      event.preventDefault();
-      setAnimating(false);
-      setZooming(true);
-      const [pointerX, pointerY] = pointOf(event);
-      setView((value) =>
-        pin(locate(value, pointerX, pointerY), value.k * Math.exp(-event.deltaY * 0.01), pointerX, pointerY),
+  // Each step builds on the latest view, so wheel steps that arrive before the map has redrawn add up rather than replace
+  // each other. The keys and the buttons zoom around the middle of the open part of the frame and, while the keyboard
+  // leads, keep its cursor in view, so Enter never opens a plot the map does not show. A wheel or a pinch zooms around
+  // the pointer and keeps the world point under it.
+  const zoomBy = (factor: number, at?: ScreenPoint) => {
+    if (!view) return;
+    const open = openPart(frame, inset);
+    const point = at ?? {x: open.width / 2, y: open.height / 2};
+    moveView((current) => {
+      const next = settle(
+        zoomAround(current, frame, point.x, point.y, clamp(current.zoom * factor, minZoom, MAX_ZOOM)),
       );
-    };
-    // Safari reports a pinch on a trackpad as a gesture of its own, with the spread since the pinch began. On a
-    // touch screen the fingers are already followed as pointers, so the gesture is only kept from zooming the page.
-    let pinch: {k: number; world: {x: number; y: number}} | null = null;
-    const handleGestureStart = (event: Event) => {
-      event.preventDefault();
-      if (pointers.current.size) return;
-      const [pointerX, pointerY] = pointOf(event as MouseEvent);
-      setAnimating(false);
-      pinch = {k: latest.current.k, world: locate(latest.current, pointerX, pointerY)};
-    };
-    const handleGestureChange = (event: Event) => {
-      event.preventDefault();
-      const spread = (event as Event & {scale?: number}).scale;
-      if (!pinch || pointers.current.size || !spread) return;
-      const [pointerX, pointerY] = pointOf(event as MouseEvent);
-      const {k, world} = pinch;
-      setZooming(true);
-      setView(pin(world, k * spread, pointerX, pointerY));
-    };
-    const handleGestureEnd = () => {
-      pinch = null;
-    };
-    element.addEventListener('wheel', handleWheel, {passive: false});
-    element.addEventListener('gesturestart', handleGestureStart);
-    element.addEventListener('gesturechange', handleGestureChange);
-    element.addEventListener('gestureend', handleGestureEnd);
-    return () => {
-      element.removeEventListener('wheel', handleWheel);
-      element.removeEventListener('gesturestart', handleGestureStart);
-      element.removeEventListener('gesturechange', handleGestureChange);
-      element.removeEventListener('gestureend', handleGestureEnd);
-    };
-  }, [locate, pin, zoomable]);
+      return keyboard && cursor && !at ? keepInView(next, cursor) : next;
+    });
+  };
 
-  const selected = selectedId == null ? undefined : byId.get(selectedId);
-  const tip = hovered == null ? undefined : byId.get(hovered);
-  const tipOwner = tip?.tribe_id == null ? undefined : owners.get(tip.tribe_id);
-  const tabStop = focused ?? selected?.id ?? home?.id ?? plots[0]?.id;
+  const {dragging, handlers, lastInput} = useMapGestures<FlatView>({
+    frameRef,
+    interactive,
+    onDown: () => setKeyboard(false),
+    onHover: (point) => {
+      pointerAt.current = point;
+      const cell = point && view ? cellAt(view, frame, point.x, point.y, columns, rows) : null;
+      setHovered((current) => (sameCell(current, cell) ? current : cell));
+      if (point) {
+        setKeyboard(false);
+        moveTooltip(point.x, point.y);
+      }
+    },
+    onPan: (from, shift) => moveView(() => settle(panBy(from, shift.x, shift.y))),
+    onPinch: (from, middle, ratio, shift) => {
+      const zoomed = zoomAround(from, frame, middle.x, middle.y, clamp(from.zoom * ratio, minZoom, MAX_ZOOM));
+      moveView(() => settle(panBy(zoomed, shift.x, shift.y)));
+    },
+    onTap: (point) => {
+      const cell = view ? cellAt(view, frame, point.x, point.y, columns, rows) : null;
+      const plot = cell ? plotAt(cell) : undefined;
+      if (!cell || !plot) return;
+      setCursor(cell);
+      onSelect?.(plot.id);
+    },
+    onWheelHint: () => showHint('Hold Ctrl or ⌘ and scroll to zoom'),
+    // Ctrl or ⌘ with the wheel, or a trackpad pinch, takes the map back from the keyboard, as a mouse that moves does,
+    // and zooms around the pointer. On one of the map's buttons the pointer is off the map, so nothing is outlined
+    // under it.
+    onWheelZoom: (factor, at, overButton) => {
+      pointerAt.current = overButton ? null : at;
+      if (overButton) setHovered(null);
+      setKeyboard(false);
+      zoomBy(factor, at);
+    },
+    view,
+  });
 
-  return (
-    <S.Viewport
-      $compact={compact}
-      $grabbing={grabbing}
-      $zoomed={view.k > 1}
-      onPointerCancel={handlePointerEnd}
-      onPointerDown={handlePointerDown}
-      onPointerLeave={handlePointerEnd}
-      onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerEnd}
-      onScroll={handleScroll}
-      ref={viewport}
-      style={frame ? {height: frame} : undefined}
-    >
-      <S.Cloud $delay={-12} $top={4} />
-      <S.Cloud $delay={-47} $top={52} />
-      <S.Stage
-        data-animate={animating}
-        data-moving={animating || grabbing || zooming}
-        style={{
-          ...marks,
-          height: geometry.height,
-          transform: `translate(${left}px, ${top}px) scale(${scale})`,
-          width: geometry.width,
-        }}
-      >
-        <svg aria-hidden height={geometry.height} width={geometry.width}>
-          <path
-            d={`M${geometry.width / 2} ${HEADROOM + PADDING + 30}L${geometry.width - PADDING + 22} ${
-              HEADROOM + PADDING + 30 + (grid.columns * TILE_HEIGHT) / 2
-            } ${geometry.width / 2 + ((grid.columns - grid.rows) * TILE_WIDTH) / 2} ${geometry.height - PADDING + 26} ${
-              PADDING - 22
-            } ${HEADROOM + PADDING + 30 + (grid.rows * TILE_HEIGHT) / 2}Z`}
-            fill="rgba(0, 0, 0, 0.3)"
-          />
-          {/* Ground markings sit beneath all scenery, including objects on neighboring tiles. */}
-          <Terrain geometry={geometry} ownId={tribe?.id} owners={owners} plots={orderedPlots} size={grid} />
-          <g fill="none" strokeLinecap="round">
-            {otherBorders.map((segment) => (
-              <path className="border-edge" d={segment.d} key={segment.key} stroke="rgba(255, 253, 246, 0.85)" />
-            ))}
-            {otherBorders.map((segment) => (
-              <path className="border-line" d={segment.d} key={segment.key} stroke={segment.color} />
-            ))}
-          </g>
-          {/* The viewer's own border is drawn last and heaviest, so no neighbor's line runs over it */}
-          <g data-own-border fill="none" strokeLinecap="round">
-            {ownBorders.map((segment) => (
-              <path className="border-own-glow" d={segment.d} key={segment.key} stroke={palette.goldBright} />
-            ))}
-            {ownBorders.map((segment) => (
-              <path className="border-own-edge" d={segment.d} key={segment.key} stroke={OWN_EDGE} />
-            ))}
-            {ownBorders.map((segment) => (
-              <path className="border-own-line" d={segment.d} key={segment.key} stroke={palette.goldBright} />
-            ))}
-          </g>
-          {(ranges ?? []).map((range) => {
-            const origin = byId.get(range.plotId);
-            if (!origin) return null;
-            const x0 = Math.max(0, origin.x - range.radius);
-            const x1 = Math.min(grid.columns - 1, origin.x + range.radius);
-            const y0 = Math.max(0, origin.y - range.radius);
-            const y1 = Math.min(grid.rows - 1, origin.y + range.radius);
-            const north = geometry.position({x: x0, y: y0});
-            const east = geometry.position({x: x1, y: y0});
-            const south = geometry.position({x: x1, y: y1});
-            const west = geometry.position({x: x0, y: y1});
-            return (
-              <path
-                className="range"
-                d={`M${north[0]} ${north[1] - TILE_HEIGHT / 2}L${east[0] + TILE_WIDTH / 2} ${east[1]} ${south[0]} ${south[1] + TILE_HEIGHT / 2} ${west[0] - TILE_WIDTH / 2} ${west[1]}Z`}
-                fill="rgba(217, 87, 59, 0.16)"
-                key={`${range.plotId}:${range.radius}`}
-                stroke={palette.ember}
-                strokeDasharray="9 7"
-                strokeLinejoin="round"
-              />
-            );
-          })}
-          {frontier.map((plot) => {
-            const [x, y] = geometry.position(plot);
-            return (
-              <g className="hint" key={plot.id} transform={`translate(${x} ${y})`}>
-                <path
-                  className="outline-hint"
-                  d={DIAMOND}
-                  fill="rgba(246, 200, 101, 0.16)"
-                  stroke={palette.goldBright}
-                  strokeDasharray="5 5"
-                />
-              </g>
-            );
-          })}
-          {tip && tip.id !== selected?.id && (
-            <path
-              className="outline-hover"
-              d={DIAMOND}
-              fill="rgba(255, 255, 255, 0.16)"
-              stroke="#ffffff"
-              transform={`translate(${geometry.position(tip).join(' ')})`}
-            />
-          )}
-          {plots
-            .filter((plot) => plot.claim)
-            .map((plot) => (
-              <g
-                data-settlement={plot.id}
-                key={`settlement-${plot.id}`}
-                transform={`translate(${geometry.position(plot).join(' ')})`}
-              >
-                <path d={DIAMOND} fill="rgba(230, 170, 60, 0.12)" stroke={palette.goldBright} strokeDasharray="3 4" />
-                <circle cx="0" cy="0" fill={palette.goldBright} r="10" />
-                <path d="M0 -6V0L4 3" fill="none" stroke={palette.ink} strokeLinecap="round" strokeWidth="2" />
-              </g>
-            ))}
-          {selected && (
-            <g transform={`translate(${geometry.position(selected).join(' ')})`}>
-              <path
-                className="outline-glow"
-                d={DIAMOND}
-                fill="none"
-                opacity="0.55"
-                stroke={palette.goldBright}
-                strokeLinejoin="round"
-              />
-              <path
-                className="selected"
-                d={DIAMOND}
-                fill="rgba(255, 255, 255, 0.2)"
-                stroke="#ffffff"
-                strokeLinejoin="round"
-              />
-            </g>
-          )}
-          <Scenery
-            catalog={state.catalog.buildings}
-            clip={clip}
-            geometry={geometry}
-            owners={owners}
-            plots={orderedPlots}
-          />
-          {labels.map(([plotId, found]) => {
-            const [x, y] = geometry.position(byId.get(plotId)!);
-            const badges = [
-              found.attack ? {color: '#b8432c', text: count(found.attack), type: 'attack'} : null,
-              found.defense ? {color: '#2f6f9e', text: count(found.defense), type: 'defense'} : null,
-            ].filter(Boolean) as {color: string; text: string; type: string}[];
-            const widths = badges.map((badge) => 26 + badge.text.length * 6.6);
-            const plate = widths.reduce((value, width) => value + width, 0);
-            const tasks = detailed ? found.work : [];
-            if (!plate && !tasks.length) return null;
-            const markers = tasks.length * 25 - (tasks.length ? 3 : 0);
-            const start = -(plate + markers + (plate && markers ? 4 : 0)) / 2;
-            let offset = start;
-            return (
-              <g key={plotId} transform={`translate(${x + LABEL_SPOT[0]} ${y + LABEL_SPOT[1]})`}>
-                <g className="label" data-label={plotId}>
-                  {/* Attack and defense share one plate: red on the left, blue on the right */}
-                  {badges.map((badge, index) => {
-                    const from = offset;
-                    const width = widths[index];
-                    const [first, last] = [index === 0, index === badges.length - 1];
-                    offset += width;
-                    return (
-                      <g key={badge.type} transform={`translate(${from} -20)`}>
-                        <path
-                          d={`M${first ? 9 : 0} 0H${last ? width - 9 : width}${last ? 'a9 9 0 0 1 0 18' : 'v18'}H${
-                            first ? 9 : 0
-                          }${first ? 'a9 9 0 0 1 0-18' : ''}Z`}
-                          fill={badge.color}
-                        />
-                        {badge.type === 'attack' ? (
-                          <path
-                            d="M7 12.5 13 6.5M13 6.5V4.9h-1.6M7 6.5l6 6M7 6.5V4.9h1.6"
-                            fill="none"
-                            stroke="#fff"
-                            strokeLinecap="round"
-                            strokeWidth="1.5"
-                          />
-                        ) : (
-                          <path d="M10 4.4 13.6 5.7v3c0 2.3-1.5 3.9-3.6 4.8-2.1-.9-3.6-2.5-3.6-4.8v-3Z" fill="#fff" />
-                        )}
-                        <text fill="#fff" fontSize="10.5" x="17.5" y="12.8">
-                          {badge.text}
-                        </text>
-                      </g>
-                    );
-                  })}
-                  {!!plate && (
-                    <rect
-                      fill="none"
-                      height="18"
-                      rx="9"
-                      stroke="rgba(255, 253, 246, 0.92)"
-                      strokeWidth="1.4"
-                      width={plate}
-                      x={start}
-                      y="-20"
-                    />
-                  )}
-                  {tasks.map((item, index) => (
-                    <g
-                      data-work={item}
-                      key={item}
-                      transform={`translate(${start + plate + (plate ? 4 : 0) + 11 + index * 25} -11)`}
-                    >
-                      <circle fill="rgba(13, 31, 26, 0.86)" r="11" stroke={palette.goldBright} strokeWidth="1.5" />
-                      <g className="work">
-                        <g transform="translate(-8.5 -8.5)">
-                          <ItemIcon item={item} size={17} />
-                        </g>
-                      </g>
-                    </g>
-                  ))}
-                </g>
-              </g>
-            );
-          })}
-        </svg>
-        <div aria-label="World map" role="group">
-          {plots.map((plot) => {
-            const [x, y] = geometry.position(plot);
-            const owner = plot.tribe_id === null ? undefined : owners.get(plot.tribe_id);
-            return (
-              <S.Hit
-                aria-label={`${plotName(plot)} · ${owner?.name ?? (plot.claim ? 'Settlement reserved' : 'Unowned')} · ${plot.price} TNB`}
-                aria-pressed={plot.id === selected?.id}
-                data-plot={plot.id}
-                key={plot.id}
-                onBlur={() => setHovered((value) => (value === plot.id ? null : value))}
-                onClick={() => handleSelect(plot.id)}
-                onFocus={() => handleFocus(plot)}
-                onKeyDown={(event) => handleKeyDown(event, plot)}
-                onPointerEnter={() => setHovered(plot.id)}
-                onPointerLeave={() => setHovered((value) => (value === plot.id ? null : value))}
-                style={{
-                  height: TILE_HEIGHT,
-                  left: x - TILE_WIDTH / 2,
-                  top: y - TILE_HEIGHT / 2,
-                  width: TILE_WIDTH,
-                }}
-                tabIndex={plot.id === tabStop ? 0 : -1}
-                type="button"
-              />
-            );
-          })}
-        </div>
-      </S.Stage>
-      {tip && !grabbing && (
-        <S.Tooltip
+  const handleBlur = () => setKeyboard(false);
+
+  // Only focus on the map itself starts the keyboard cursor: a press is not keyboard focus, and neither is focus on
+  // one of the map's buttons
+  const handleFocus = (event: ReactFocusEvent<HTMLDivElement>) => {
+    if (event.target !== event.currentTarget || lastInput.current !== 'key') return;
+    showCursor(startCell());
+  };
+
+  const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.target !== event.currentTarget || isBrowserShortcut(event)) return;
+    const step = ARROWS[event.key];
+    if (step) {
+      event.preventDefault();
+      const from = startCell();
+      showCursor({x: clamp(from.x + step.x, 0, columns - 1), y: clamp(from.y + step.y, 0, rows - 1)});
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      // The keys act only on a cursor the map shows: after the mouse, or once a resize has left the cursor out of view,
+      // the first press shows it where it is
+      if (!keyboard || !cursor || !inView(cursor)) {
+        showCursor(startCell());
+        return;
+      }
+      const plot = plotAt(cursor);
+      if (plot) onSelect?.(plot.id);
+    } else if (interactive && (event.key === '+' || event.key === '=')) {
+      event.preventDefault();
+      zoomBy(ZOOM_STEP);
+    } else if (interactive && (event.key === '-' || event.key === '_')) {
+      event.preventDefault();
+      zoomBy(1 / ZOOM_STEP);
+    } else if (interactive && event.key === 'Home') {
+      event.preventDefault();
+      fit();
+    }
+  };
+
+  // Country names over each country, or just their flags from further out. Names that would overlap one shown
+  // already are left out.
+  const renderLabels = () => {
+    if (!view || !frame.width) return null;
+    const placed: {bottom: number; left: number; right: number; top: number}[] = [];
+    const named = view.zoom >= DETAIL_ZOOM;
+    return labels.map(({capital, owner}) => {
+      const at = toScreen(view, frame, capital.x + 0.5, capital.y + 0.5);
+      if (at.x < -80 || at.y < -20 || at.x > frame.width + 80 || at.y > frame.height + 20) return null;
+      const width = named ? 34 + owner.name.length * 7 : 30;
+      const box = {bottom: at.y + 13, left: at.x - width / 2, right: at.x + width / 2, top: at.y - 13};
+      const overlaps = placed.some(
+        (other) => box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top,
+      );
+      if (overlaps) return null;
+      placed.push(box);
+      return (
+        <M.Label
+          $own={owner.id === tribe?.id}
+          $tone="country"
+          key={owner.id}
           style={{
-            left: left + geometry.position(tip)[0] * scale,
-            top: Math.max(64, top + (geometry.position(tip)[1] - TILE_HEIGHT / 2) * scale),
+            padding: named ? undefined : 3,
+            transform: `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px) translate(-50%, -50%)`,
           }}
         >
-          <strong>
-            {label(tip.terrain)} · {tip.x + 1}, {tip.y + 1}
-          </strong>
-          <span>
-            {tipOwner && tipOwner.id === tribe?.id && 'Your land · '}
-            {tipOwner && tribeLabel(tipOwner)}
-            {!tipOwner && tip.claim && `Settlement reserved by ${owners.get(tip.claim.tribe_id)?.name ?? 'a tribe'}`}
-            {!tipOwner && !tip.claim && 'Unclaimed land'}
-            {tip.buildings.length ? ` · ${tip.buildings.map(label).join(', ')}` : ''}
-          </span>
-          {!tipOwner && (
-            <em>{tip.claim ? 'Not usable until settlement finishes' : `${count(tip.price)} TNB + materials`}</em>
+          <Flag code={owner.country_code} decorative name={owner.name} size={18} />
+          {named && owner.name}
+        </M.Label>
+      );
+    });
+  };
+
+  // The selected plot, the plot under the mouse and the keyboard cursor, each a light outline on a dark one. Both dark
+  // lines go under both light ones, so the selection's light line still shows where the cursor or the mouse outline
+  // meets it, as on the selected plot itself.
+  const renderPointers = () => {
+    const pointed = keyboard ? cursor : hovered;
+    const target = dragging ? null : pointed;
+    return (
+      <g fill="none" pointerEvents="none">
+        {selected && (
+          <rect
+            height={1}
+            stroke={INK}
+            strokeOpacity={EDGE_OPACITY}
+            strokeWidth={5}
+            vectorEffect="non-scaling-stroke"
+            width={1}
+            x={selected.x}
+            y={selected.y}
+          />
+        )}
+        {target && (
+          <rect
+            height={1}
+            stroke={INK}
+            strokeOpacity={EDGE_OPACITY}
+            strokeWidth={keyboard ? 4.6 : 3.6}
+            vectorEffect="non-scaling-stroke"
+            width={1}
+            x={target.x}
+            y={target.y}
+          />
+        )}
+        {selected && (
+          <rect
+            height={1}
+            stroke="#ffffff"
+            strokeWidth={2.4}
+            vectorEffect="non-scaling-stroke"
+            width={1}
+            x={selected.x}
+            y={selected.y}
+          />
+        )}
+        {target && (
+          <rect
+            fill="#ffffff"
+            fillOpacity={keyboard ? 0 : 0.16}
+            height={1}
+            stroke={keyboard ? palette.goldBright : '#ffffff'}
+            strokeDasharray={keyboard ? '4 3' : undefined}
+            strokeWidth={keyboard ? 2.2 : 1.4}
+            vectorEffect="non-scaling-stroke"
+            width={1}
+            x={target.x}
+            y={target.y}
+          />
+        )}
+      </g>
+    );
+  };
+
+  const renderTooltip = () => {
+    const target = keyboard ? cursor : hovered;
+    const plot = target ? plotAt(target) : undefined;
+    if (!target || !plot || dragging) return null;
+    const owner = plot.tribe_id === null ? undefined : owners.get(plot.tribe_id);
+    const claimant = plot.claim ? owners.get(plot.claim.tribe_id) : undefined;
+    const built = Array.from(new Set(plot.buildings ?? []));
+    let title = plot.terrain === 'sea' ? 'Open sea' : 'Unclaimed land';
+    if (owner) title = owner.name;
+    return (
+      <M.Tooltip aria-hidden ref={tooltipRef}>
+        <strong>{title}</strong>
+        {plotName(plot)}
+        {claimant && <div>Being claimed by {claimant.name}</div>}
+        {built.length > 0 && (
+          <div>
+            {built
+              .slice(0, 3)
+              .map((item) => itemLabel(item))
+              .join(', ')}
+            {built.length > 3 ? ` and ${built.length - 3} more` : ''}
+          </div>
+        )}
+      </M.Tooltip>
+    );
+  };
+
+  // Fit the view for a new world or a linked plot, and again when the frame resizes or the viewer's country moves,
+  // until the player moves it. Phones get the world's full height, centred on the viewer's country, rather than a thin
+  // strip. Once the player asks for the whole world, it stays in view.
+  useEffect(() => {
+    if (!frame.width || !frame.height) return;
+    const key = `${focusX ?? ''}:${focusY ?? ''}|${columns}:${rows}`;
+    if (fittedKey.current !== key) {
+      fittedKey.current = key;
+      framing.current = 'auto';
+    }
+    if (framing.current === 'moved') {
+      setView((current) => (current ? settle(current) : current));
+      return;
+    }
+    const fitted = fitView(frame, columns, rows, padding, inset);
+    if (framing.current === 'world') {
+      setView(settle(fitted));
+      return;
+    }
+    const tall = (openPart(frame, inset).height - padding * 2) / rows;
+    let next = fitted;
+    if (focusX !== undefined && focusY !== undefined) {
+      next = {x: focusX + 0.5, y: focusY + 0.5, zoom: Math.max(fitted.zoom, FOCUS_ZOOM)};
+    } else if (interactive && fitted.zoom < tall * 0.75) {
+      next = {x: homeX === undefined ? columns / 2 : homeX + 0.5, y: rows / 2, zoom: tall};
+    }
+    setView(settle(next));
+  }, [columns, focusX, focusY, frame, homeX, inset, interactive, padding, rows, settle]);
+
+  // Follow the selection with the keyboard cursor, compared by value so a new snapshot does not move it back
+  useEffect(() => {
+    if (selectedX !== undefined && selectedY !== undefined) setCursor({x: selectedX, y: selectedY});
+  }, [selectedX, selectedY]);
+
+  // A view that moves under a resting mouse, as with the keys, slides another plot under it: outline that one, which is
+  // the plot a click would open
+  useEffect(() => {
+    const point = pointerAt.current;
+    if (!point || !view) return;
+    const cell = cellAt(view, frame, point.x, point.y, columns, rows);
+    setHovered((current) => (sameCell(current, cell) ? current : cell));
+  }, [columns, frame, rows, view]);
+
+  useEffect(() => () => window.clearTimeout(hintTimer.current), []);
+
+  // Keep the tooltip beside the mouse or the keyboard cursor and inside the frame, including one that just appeared
+  useLayoutEffect(() => {
+    if (keyboard && cursor && view) {
+      const top = toScreen(view, frame, cursor.x + 0.5, cursor.y);
+      moveTooltip(top.x, top.y, top.y + view.zoom);
+    } else if (!keyboard && pointerAt.current) {
+      moveTooltip(pointerAt.current.x, pointerAt.current.y);
+    }
+  });
+
+  return (
+    <div>
+      <W.Frame
+        $compact={compact}
+        $cursor={dragging ? 'grabbing' : 'pointer'}
+        $height="auto"
+        $interactive={interactive}
+        $ratio={columns / rows}
+        $touchAction={touchAction}
+        aria-describedby={helpId}
+        aria-label="World map"
+        aria-roledescription="map"
+        onBlur={handleBlur}
+        onFocus={handleFocus}
+        onKeyDown={handleKeyDown}
+        ref={frameRef}
+        role="application"
+        tabIndex={0}
+        {...handlers}
+      >
+        <W.Board aria-hidden>
+          <Patterns ids={patterns} />
+          {view && (
+            <g transform={transform}>
+              <Land
+                columns={columns}
+                ground={ground}
+                owners={owners}
+                plots={plots}
+                ripples={view.zoom >= DETAIL_ZOOM ? patterns.ripples : undefined}
+                rows={rows}
+              />
+              {view.zoom >= GRID_ZOOM && <Grid columns={columns} rows={rows} />}
+              <Borders columns={columns} owners={owners} plots={plots} rows={rows} viewerId={tribe?.id} />
+              <Marks columns={columns} ids={patterns} marks={marks} rows={rows} />
+              {view.zoom >= DETAIL_ZOOM && <Houses plots={plots} />}
+              {renderPointers()}
+            </g>
           )}
-        </S.Tooltip>
-      )}
-      {zoomable && (
-        <S.Controls $compact={compact}>
-          {home && (
-            <S.Control
-              aria-label="Center on our land"
-              onClick={() => focusOn(home, Math.max(view.k, Math.min(maxZoom, 150 / (TILE_WIDTH * fit))))}
-              title="Center on our land"
+        </W.Board>
+        <M.Labels aria-hidden>{renderLabels()}</M.Labels>
+        {renderTooltip()}
+        {interactive && (
+          <M.Controls onPointerDown={(event) => event.stopPropagation()} ref={controlsRef}>
+            <M.ControlButton
+              aria-label="Zoom in"
+              disabled={!view || view.zoom >= MAX_ZOOM - 1e-6}
+              onClick={() => zoomBy(ZOOM_STEP)}
+              title="Zoom in (+)"
               type="button"
             >
-              <LocateFixed size={16} />
-            </S.Control>
+              <Plus size={18} />
+            </M.ControlButton>
+            <M.ControlButton
+              aria-label="Zoom out"
+              disabled={!view || view.zoom <= minZoom + 1e-6}
+              onClick={() => zoomBy(1 / ZOOM_STEP)}
+              title="Zoom out (−)"
+              type="button"
+            >
+              <Minus size={18} />
+            </M.ControlButton>
+            <M.ControlButton aria-label="Show the whole world" onClick={fit} title="Whole world (Home)" type="button">
+              <Maximize size={16} />
+            </M.ControlButton>
+          </M.Controls>
+        )}
+        {hint && <M.Hint role="status">{hint}</M.Hint>}
+        <M.Live id={helpId}>
+          {compact
+            ? 'Use the arrow keys to move between plots and Enter to open one on the world map.'
+            : 'Use the arrow keys to move between plots and Enter to open one. Plus and minus zoom and Home shows the whole world. Drag to pan; pinch or hold Ctrl and scroll to zoom.'}
+        </M.Live>
+        <M.Live aria-live="polite">{keyboard ? announcement : ''}</M.Live>
+      </W.Frame>
+      {!compact && (
+        <M.Legend aria-label="Map key">
+          {tribe && (
+            <M.Key>
+              <M.Swatch $border={palette.goldBright} $fill={tint(tribe.color, OWN_SWATCH_OPACITY)} />
+              Your country
+            </M.Key>
           )}
-          <S.Control
-            aria-label="Zoom out"
-            disabled={view.k <= 1}
-            onClick={() => handleZoom(1 / ZOOM_STEP)}
-            title="Zoom out"
-            type="button"
-          >
-            <Minus size={16} />
-          </S.Control>
-          <S.Control
-            aria-label="Zoom in"
-            disabled={view.k >= maxZoom}
-            onClick={() => handleZoom(ZOOM_STEP)}
-            title="Zoom in"
-            type="button"
-          >
-            <Plus size={16} />
-          </S.Control>
-          <S.Control
-            aria-label="Show the whole world"
-            disabled={view.k === 1}
-            onClick={() => {
-              setAnimating(true);
-              setView({k: 1, x: 0, y: 0});
-            }}
-            title="Show the whole world"
-            type="button"
-          >
-            <Maximize size={16} />
-          </S.Control>
-        </S.Controls>
+          {available && tribe && (
+            <M.Key>
+              <M.Swatch $border={palette.goldBright} $dashed $fill="rgba(246, 200, 101, 0.2)" />
+              Can be claimed
+            </M.Key>
+          )}
+          <M.Key>
+            <M.Swatch $pattern="reserved" />
+            Claim in progress
+          </M.Key>
+          {ranges.length > 0 && (
+            <M.Key>
+              <M.Swatch $border="#fff3c9" $dashed $fill="rgba(255, 243, 201, 0.35)" />
+              Weapon range
+            </M.Key>
+          )}
+          {targets.length > 0 && ranges.length > 0 && (
+            <M.Key>
+              <M.Swatch $pattern="target" />
+              Target in range
+            </M.Key>
+          )}
+        </M.Legend>
       )}
-    </S.Viewport>
+      <S.Actions style={{marginTop: 12}}>
+        {tribes.map((country) => (
+          <S.Badge key={country.id}>
+            <span aria-hidden style={{background: country.color, borderRadius: 3, height: 10, width: 10}} />
+            <Flag code={country.country_code} decorative name={country.name} size={18} />
+            {country.name}
+          </S.Badge>
+        ))}
+      </S.Actions>
+    </div>
   );
 };
 
-// The page ticks once a second for its countdowns; the map only redraws when the world or the selection changes
-export default memo(WorldMap);
+export default WorldMap;

@@ -1,9 +1,11 @@
 import axios from 'axios';
 
 import {
+  checkTribesTransfer,
   getTribesActivity,
   getTribesCatalog,
   getTribesMessages,
+  getTribesPlot,
   getTribesState,
   getTribesTournaments,
   markTribesMessagesRead,
@@ -55,6 +57,18 @@ test('discovery is independent of any selected world and supports pagination', a
   );
 });
 
+test('plot detail uses the plot path and tournament query with authentication', async () => {
+  const {signal} = new AbortController();
+  const detail = {plot: {id: 42}, tile_size: 16, tiles: [], buildings: []};
+  jest.mocked(axios.get).mockResolvedValueOnce({data: detail});
+  expect(await getTribesPlot(8, 42, signal)).toEqual(detail);
+  expect(axios.get).toHaveBeenCalledWith(expect.stringMatching(/\/tribes\/plots\/42$/), {
+    headers: {Authorization: 'Bearer test'},
+    params: {tournament_id: 8},
+    signal,
+  });
+});
+
 test('an action and emblem upload retain explicit tournament scope', async () => {
   const payload = {action: 'treasury_deposit', amount: 15, tournament_id: 12, request_id: 'receipt'};
   await performTribesAction(payload);
@@ -65,6 +79,25 @@ test('an action and emblem upload retain explicit tournament scope', async () =>
   expect(Array.from(form.keys()).sort()).toEqual(['image', 'tournament_id']);
   expect(form.get('tournament_id')).toBe('14');
   expect(form.get('image')).toBe(image);
+});
+
+test('a transfer check posts the transfer fields with authentication and can be cancelled', async () => {
+  const {signal} = new AbortController();
+  const answer = {ok: false, full: true, detail: 'The receiving pack, warehouse or silo has no room for these goods.'};
+  const payload = {
+    destination: 'tribe',
+    item: 'timber',
+    quantity: 6,
+    recipient_tribe_id: 2,
+    source: 'personal',
+    tournament_id: 12,
+  };
+  jest.mocked(axios.post).mockResolvedValueOnce({data: answer});
+  expect(await checkTribesTransfer(payload, signal)).toEqual(answer);
+  expect(axios.post).toHaveBeenCalledWith(expect.stringMatching(/\/tribes\/transfers\/check$/), payload, {
+    headers: {Authorization: 'Bearer test'},
+    signal,
+  });
 });
 
 test('opens and paginates one private tribe conversation with authentication', async () => {

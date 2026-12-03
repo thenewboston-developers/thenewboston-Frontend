@@ -1,89 +1,246 @@
-import styled from 'styled-components';
+import styled, {css} from 'styled-components';
 
-import {easing, palette, shadows} from '../theme';
+import {breakpoints} from 'styles';
+
+import {Banner as UBanner} from '../Styles';
+import {easing, fadeUp, palette, pop, shadows} from '../theme';
 
 export * from '../Styles';
 
-export const Member = styled.li`
+export type StatusTone = 'counting' | 'open' | 'quiet' | 'upcoming';
+
+const STATUS: Record<StatusTone, {background: string; border: string; color: string}> = {
+  counting: {background: palette.goldWash, border: '#efdcae', color: palette.goldDeep},
+  open: {background: '#e8f2e6', border: '#cfe2cb', color: '#2a6248'},
+  quiet: {background: '#f1ede2', border: palette.line, color: palette.muted},
+  upcoming: {background: palette.skyWash, border: '#c7e0ee', color: '#24678c'},
+};
+
+export type ReceiptTone = 'done' | 'error' | 'quiet' | 'warning';
+
+const RECEIPT: Record<ReceiptTone, {color: string; icon: string}> = {
+  done: {color: '#2a6248', icon: palette.leaf},
+  error: {color: palette.emberDeep, icon: palette.ember},
+  quiet: {color: palette.muted, icon: palette.faint},
+  warning: {color: palette.goldDeep, icon: palette.gold},
+};
+
+// A country card's apply button and the fee choice it opens
+export const Apply = styled.div`
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+
+  > button svg {
+    transition: transform 0.2s ${easing.out};
+  }
+
+  > button[aria-expanded='true'] svg {
+    transform: rotate(180deg);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    > button svg {
+      transition: none;
+    }
+  }
+`;
+
+export const ApplyForm = styled.div`
+  background: ${palette.paper};
+  border: 1px solid ${palette.lineSoft};
+  border-radius: 12px;
+  padding: 0 14px 14px;
+
+  > form {
+    margin-top: 14px;
+  }
+`;
+
+export const Ballot = styled.fieldset`
+  border: 0;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+`;
+
+export const BallotActions = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+
+  @media (max-width: ${breakpoints.mini}) {
+    flex-direction: column-reverse;
+
+    > button {
+      width: 100%;
+    }
+  }
+`;
+
+export const BallotFooter = styled.div`
+  align-items: center;
+  border-top: 1px solid ${palette.lineSoft};
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  justify-content: space-between;
+  margin-top: 18px;
+  padding-top: 16px;
+
+  @media (max-width: ${breakpoints.mini}) {
+    align-items: stretch;
+    flex-direction: column;
+  }
+`;
+
+export const BallotLine = styled.li`
   align-items: center;
   border-bottom: 1px solid ${palette.lineSoft};
   display: flex;
-  font-size: 13.5px;
+  font-size: 13px;
   gap: 8px;
+  min-width: 0;
   padding: 8px 0;
 
-  &:last-child {
-    border-bottom: 0;
+  > svg {
+    color: ${palette.faint};
+    flex-shrink: 0;
   }
 
-  > div:first-child {
-    flex: 1;
+  span {
+    align-items: center;
+    display: inline-flex;
+    gap: 7px;
     min-width: 0;
   }
 
   strong {
-    overflow-wrap: anywhere;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 `;
 
-export const Members = styled.ul`
-  border-top: 1px solid ${palette.lineSoft};
+export const Ballots = styled.ul`
+  column-gap: 24px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
   list-style: none;
   margin: 0;
   padding: 0;
 `;
 
-export const TribeCard = styled.article<{$color: string; $own?: boolean}>`
-  background: ${palette.white};
-  border: 1px solid ${({$own}) => ($own ? palette.gold : palette.line)};
-  border-radius: 16px;
-  box-shadow: ${({$own}) => ($own ? shadows.glow : shadows.card)};
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+export const Callout = styled(UBanner)`
+  @media (max-width: ${breakpoints.mini}) {
+    flex-wrap: wrap;
+
+    > div {
+      flex-basis: calc(100% - 30px);
+    }
+
+    > button {
+      margin-left: 30px;
+    }
+  }
+`;
+
+export const Candidate = styled.label`
+  cursor: pointer;
+  display: block;
   min-width: 0;
-  overflow: hidden;
-  padding: 18px;
   position: relative;
-  transition:
-    box-shadow 0.2s ease,
-    transform 0.2s ${easing.out};
 
-  &::before {
-    background: linear-gradient(90deg, ${({$color}) => $color}, ${({$color}) => $color}88);
-    content: '';
-    height: 5px;
-    inset: 0 0 auto;
+  input {
+    cursor: pointer;
+    height: 100%;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
     position: absolute;
+    width: 100%;
+    z-index: 1;
   }
 
-  &:hover {
-    box-shadow: ${({$own}) => ($own ? shadows.glow : shadows.lifted)};
-    transform: translateY(-2px);
+  input:disabled {
+    cursor: not-allowed;
   }
 
-  h3 {
-    font-size: 16px;
-    font-weight: 700;
-    letter-spacing: -0.015em;
-    margin: 0;
-    overflow-wrap: anywhere;
+  input:checked + span {
+    background: #f2f8ef;
+    border-color: ${palette.moss};
+    box-shadow: 0 0 0 1px ${palette.moss};
   }
 
-  p {
-    color: ${palette.muted};
-    font-size: 13px;
-    line-height: 1.55;
-    margin: 0;
-    overflow-wrap: anywhere;
+  input:checked + span [data-mark] {
+    background: ${palette.moss};
+    border-color: ${palette.moss};
+    color: ${palette.white};
   }
 
-  em {
-    color: ${palette.goldDeep};
-    display: block;
-    font-size: 12.5px;
-    margin-top: 2px;
-    overflow-wrap: anywhere;
+  input:checked + span [data-mark] svg {
+    animation: ${pop} 0.28s ${easing.spring} both;
+    opacity: 1;
+  }
+
+  input:focus-visible + span {
+    border-color: ${palette.gold};
+    box-shadow: ${shadows.focus};
+  }
+
+  input:disabled + span {
+    opacity: 0.55;
+  }
+
+  &:hover input:enabled:not(:checked) + span {
+    border-color: #cfc6ae;
+    transform: translateY(-1px);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    input:checked + span [data-mark] svg {
+      animation: none;
+    }
+
+    &:hover input:enabled:not(:checked) + span {
+      transform: none;
+    }
+  }
+`;
+
+export const CandidateBody = styled.span`
+  align-items: center;
+  background: ${palette.white};
+  border: 1px solid ${palette.line};
+  border-radius: 14px;
+  display: flex;
+  gap: 12px;
+  height: 100%;
+  min-height: 64px;
+  padding: 11px 14px;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.15s ease;
+
+  > span:nth-child(2) {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  strong {
+    color: ${palette.text};
+    font-size: 14px;
+    font-weight: 650;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -91,55 +248,643 @@ export const TribeCard = styled.article<{$color: string; $own?: boolean}>`
   }
 `;
 
-export const TribeFooter = styled.div`
-  align-items: center;
-  color: ${palette.faint};
-  display: flex;
-  flex-wrap: wrap;
-  font-size: 12px;
-  font-weight: 600;
+export const Candidates = styled.div`
+  display: grid;
   gap: 10px;
-  justify-content: space-between;
-  margin-top: auto;
-  min-height: 34px;
+  grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr));
 `;
 
-export const TribeHead = styled.div`
+export const CountryHead = styled.div`
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 20px;
+
+  h2 {
+    font-size: 24px !important;
+    margin: 0 !important;
+  }
+
+  @media (max-width: ${breakpoints.mini}) {
+    h2 {
+      font-size: 20px !important;
+    }
+  }
+`;
+
+export const CountryName = styled.div`
+  flex: 1 1 220px;
+  min-width: 0;
+`;
+
+export const CountryTitle = styled.div`
   align-items: center;
   display: flex;
   gap: 12px;
-  margin-top: 4px;
+  min-width: 0;
 
-  > div {
-    flex: 1;
+  h2 {
+    font-size: 17px !important;
+    margin: 0 !important;
+  }
+
+  small {
+    color: ${palette.faint};
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+  }
+`;
+
+export const Disclosure = styled.details`
+  border-top: 1px solid ${palette.lineSoft};
+  margin-top: 16px;
+  padding-top: 12px;
+
+  > summary {
+    align-items: center;
+    border-radius: 8px;
+    color: ${palette.moss};
+    cursor: pointer;
+    display: flex;
+    font-size: 13px;
+    font-weight: 650;
+    gap: 6px;
+    list-style: none;
+    padding: 4px 0;
+    width: fit-content;
+  }
+
+  > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  > summary svg {
+    transition: transform 0.2s ${easing.out};
+  }
+
+  > summary:focus-visible {
+    box-shadow: ${shadows.focus};
+    outline: none;
+  }
+
+  &[open] > summary svg {
+    transform: rotate(180deg);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    > summary svg {
+      transition: none;
+    }
+  }
+`;
+
+export const ElectionHead = styled.div`
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  justify-content: space-between;
+
+  h2 {
+    font-size: 21px !important;
+    margin: 0 0 6px !important;
+  }
+`;
+
+export const Fact = styled.div`
+  background: ${palette.paper};
+  border: 1px solid ${palette.lineSoft};
+  border-radius: 12px;
+  min-width: 0;
+  padding: 10px 14px;
+
+  > span {
+    color: ${palette.faint};
+    display: block;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    margin-bottom: 4px;
+    text-transform: uppercase;
+  }
+
+  > strong {
+    align-items: center;
+    color: ${palette.text};
+    display: flex;
+    font-size: 14px;
+    font-weight: 650;
+    gap: 8px;
     min-width: 0;
   }
 `;
 
-// Tribes share the width evenly, however many there are
-export const Tribes = styled.div`
+export const Facts = styled.div`
   display: grid;
-  gap: 16px;
-  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  margin-top: 18px;
 `;
 
-export const TribeStats = styled.div`
+// A rule that holds for every country card below, said once under the section title
+export const GroupNote = styled.p`
+  align-items: flex-start;
   color: ${palette.muted};
   display: flex;
-  flex-wrap: wrap;
-  font-size: 12px;
-  font-weight: 600;
-  gap: 6px 12px;
+  flex-basis: 100%;
+  font-size: 13px;
+  gap: 8px;
+  line-height: 1.55;
+  margin: 0;
 
-  span {
-    align-items: center;
-    display: inline-flex;
-    gap: 5px;
+  > svg {
+    color: ${palette.faint};
+    flex-shrink: 0;
+    margin-top: 3px;
   }
 `;
 
-export const Vacant = styled.li`
-  color: ${palette.faint};
+export const GroupTitle = styled.div`
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  justify-content: space-between;
+  margin: 6px 2px 12px;
+
+  h2 {
+    color: ${palette.text};
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    margin: 0;
+  }
+`;
+
+export const LeaderName = styled.span`
+  align-items: center;
+  display: inline-flex;
+  gap: 8px;
+  min-width: 0;
+
+  > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+`;
+
+export const Mark = styled.span`
+  align-items: center;
+  border: 2px solid ${palette.line};
+  border-radius: 50%;
+  display: inline-flex;
+  flex-shrink: 0;
+  height: 24px;
+  justify-content: center;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+  width: 24px;
+
+  svg {
+    opacity: 0;
+  }
+`;
+
+export const MemberChip = styled.li`
+  align-items: center;
+  background: ${palette.paper};
+  border: 1px solid ${palette.lineSoft};
+  border-radius: 999px;
+  display: inline-flex;
+  font-size: 12.5px;
+  font-weight: 600;
+  gap: 6px;
+  max-width: 100%;
+  padding: 3px 10px 3px 3px;
+
+  > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  svg {
+    color: ${palette.goldDeep};
+    flex-shrink: 0;
+  }
+`;
+
+export const MemberChips = styled.ul`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+`;
+
+export const Receipt = styled.p<{$tone: ReceiptTone}>`
+  align-items: flex-start;
+  color: ${({$tone}) => RECEIPT[$tone].color};
+  display: flex;
+  font-size: 13.5px;
+  font-weight: 550;
+  gap: 9px;
+  line-height: 1.5;
+  margin: 0;
+  min-width: 0;
+
+  > svg {
+    color: ${({$tone}) => RECEIPT[$tone].icon};
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  small {
+    color: ${palette.muted};
+    display: block;
+    font-size: 12.5px;
+    font-weight: 450;
+    margin-top: 2px;
+  }
+`;
+
+// Announces each change to the viewer's ballot status without moving focus
+export const ReceiptRegion = styled.div`
+  flex: 1 1 260px;
+  min-width: 0;
+
+  @media (max-width: ${breakpoints.mini}) {
+    flex: none;
+  }
+`;
+
+export const Rules = styled.ul`
+  color: ${palette.muted};
+  display: grid;
   font-size: 13px;
-  padding: 10px 0 2px;
+  gap: 6px;
+  line-height: 1.55;
+  margin: 10px 0 0;
+  padding-left: 18px;
+`;
+
+export const Schedule = styled.ol`
+  display: grid;
+  gap: 2px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+`;
+
+export const ScheduleItem = styled.li<{$current?: boolean}>`
+  align-items: center;
+  background: ${({$current}) => ($current ? palette.paper : 'transparent')};
+  border: 1px solid ${({$current}) => ($current ? palette.line : 'transparent')};
+  border-radius: 12px;
+  display: grid;
+  font-size: 13px;
+  gap: 4px 12px;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  padding: 8px 10px;
+
+  > span:first-child {
+    align-items: center;
+    background: ${palette.white};
+    border: 1px solid ${palette.line};
+    border-radius: 50%;
+    color: ${palette.muted};
+    display: inline-flex;
+    font-size: 12px;
+    font-weight: 700;
+    height: 28px;
+    justify-content: center;
+    width: 28px;
+  }
+
+  small {
+    color: ${palette.faint};
+    display: block;
+    font-size: 12px;
+  }
+
+  @media (max-width: ${breakpoints.mini}) {
+    grid-template-columns: 28px minmax(0, 1fr);
+
+    > :last-child {
+      grid-column: 2;
+      justify-self: start;
+    }
+  }
+`;
+
+export const Secret = styled.div`
+  align-items: flex-start;
+  background: ${palette.skyWash};
+  border: 1px solid #c7e0ee;
+  border-radius: 12px;
+  color: #24678c;
+  display: flex;
+  font-size: 13px;
+  gap: 10px;
+  line-height: 1.55;
+  margin: 16px 0 18px;
+  padding: 11px 14px;
+
+  > svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  strong {
+    font-weight: 700;
+  }
+`;
+
+export const Section = styled.h3`
+  align-items: center;
+  color: ${palette.muted} !important;
+  display: flex;
+  font-size: 11px !important;
+  font-weight: 750 !important;
+  gap: 8px;
+  justify-content: space-between;
+  letter-spacing: 0.1em !important;
+  margin: 22px 0 10px !important;
+  text-transform: uppercase;
+
+  small {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: none;
+  }
+`;
+
+// The one election schedule every country shares, shown once for players without a country
+export const SharedElection = styled.div`
+  background: ${palette.paper};
+  border: 1px solid ${palette.lineSoft};
+  border-radius: 14px;
+  display: grid;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 14px 16px;
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+
+  > div:first-child {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    justify-content: space-between;
+
+    > p {
+      margin: 0;
+    }
+  }
+`;
+
+// The viewer's election beside the citizen list on wide screens, above it on narrow ones
+export const Split = styled.div`
+  align-items: start;
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+
+  @media (max-width: 1100px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+`;
+
+export const Status = styled.span<{$tone: StatusTone}>`
+  align-items: center;
+  background: ${({$tone}) => STATUS[$tone].background};
+  border: 1px solid ${({$tone}) => STATUS[$tone].border};
+  border-radius: 999px;
+  color: ${({$tone}) => STATUS[$tone].color};
+  display: inline-flex;
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 700;
+  gap: 7px;
+  line-height: 1;
+  padding: 7px 12px;
+  white-space: nowrap;
+`;
+
+export const Summary = styled.dl`
+  align-items: center;
+  display: grid;
+  font-size: 13px;
+  gap: 9px 14px;
+  grid-template-columns: max-content minmax(0, 1fr);
+  margin: 16px 0 0;
+
+  dt {
+    color: ${palette.faint};
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  dd {
+    align-items: center;
+    color: ${palette.text};
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 8px;
+    margin: 0;
+    min-width: 0;
+  }
+`;
+
+export const Tag = styled.span<{$tone?: 'gold' | 'green' | 'neutral'}>`
+  align-items: center;
+  border-radius: 999px;
+  display: inline-flex;
+  font-size: 10.5px;
+  font-weight: 700;
+  gap: 4px;
+  letter-spacing: 0.03em;
+  line-height: 1;
+  padding: 4px 7px;
+  white-space: nowrap;
+
+  ${({$tone = 'neutral'}) =>
+    ({
+      gold: css`
+        background: ${palette.goldWash};
+        color: ${palette.goldDeep};
+      `,
+      green: css`
+        background: #e8f2e6;
+        color: #2a6248;
+      `,
+      neutral: css`
+        background: #f1ede2;
+        color: ${palette.muted};
+      `,
+    })[$tone]}
+`;
+
+export const Tags = styled.span`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+`;
+
+export const Tally = styled.ol`
+  container-type: inline-size;
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+`;
+
+export const TallyRow = styled.li<{$winner?: boolean}>`
+  align-items: center;
+  display: grid;
+  font-size: 13px;
+  gap: 12px;
+  grid-template-columns: minmax(0, 180px) minmax(0, 1fr) auto;
+
+  > span:first-child {
+    align-items: center;
+    display: inline-flex;
+    font-weight: ${({$winner}) => ($winner ? 700 : 550)};
+    gap: 8px;
+    min-width: 0;
+  }
+
+  > span:first-child > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  > strong {
+    font-feature-settings: 'tnum';
+    font-weight: 700;
+    min-width: 54px;
+    text-align: right;
+  }
+
+  @container (max-width: 420px) {
+    grid-template-columns: minmax(0, 1fr) auto;
+
+    > div {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+  }
+`;
+
+export const TallyBar = styled.div<{$value: number; $winner?: boolean}>`
+  background: #ece6d6;
+  border-radius: 999px;
+  height: 8px;
+  overflow: hidden;
+
+  &::after {
+    animation: ${fadeUp} 0.5s ${easing.out} both;
+    background: ${({$winner}) => ($winner ? palette.gold : palette.leaf)};
+    border-radius: inherit;
+    content: '';
+    display: block;
+    height: 100%;
+    width: ${({$value}) => Math.max(4, $value)}%;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &::after {
+      animation: none;
+    }
+  }
+`;
+
+// The icon sits inside the text, so it stays with its words when a narrow screen wraps them
+export const When = styled.p`
+  align-items: center;
+  color: ${palette.muted};
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 13.5px;
+  gap: 6px 10px;
+  margin: 0;
+
+  svg {
+    color: ${palette.faint};
+    margin-right: 8px;
+    vertical-align: -3px;
+  }
+
+  strong {
+    color: ${palette.text};
+    font-weight: 650;
+  }
+`;
+
+export const Winner = styled.div`
+  align-items: center;
+  background: linear-gradient(135deg, ${palette.goldWash} 0%, #fffaf0 100%);
+  border: 1px solid #efdcae;
+  border-radius: 16px;
+  display: flex;
+  gap: 14px;
+  padding: 16px 18px;
+
+  > span:first-child {
+    flex-shrink: 0;
+    position: relative;
+  }
+
+  > span:first-child > svg {
+    background: ${palette.gold};
+    border: 2px solid ${palette.white};
+    border-radius: 50%;
+    bottom: -6px;
+    color: #2b1e05;
+    padding: 4px;
+    position: absolute;
+    right: -8px;
+  }
+
+  div {
+    min-width: 0;
+  }
+
+  small {
+    color: ${palette.goldDeep};
+    display: block;
+    font-size: 10.5px;
+    font-weight: 750;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  strong {
+    color: ${palette.text};
+    display: block;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+  }
+
+  p {
+    color: ${palette.muted};
+    font-size: 13px;
+    line-height: 1.5;
+    margin: 4px 0 0;
+  }
 `;

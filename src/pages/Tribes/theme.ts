@@ -37,7 +37,7 @@ export const palette = {
   white: '#ffffff',
 };
 
-// Shared illustration colors (icons, hero and map sprites)
+// Shared illustration colors (item icons and the illustrated scenes)
 export const art = {
   woodDark: '#6b4226',
   wood: '#8a5a34',

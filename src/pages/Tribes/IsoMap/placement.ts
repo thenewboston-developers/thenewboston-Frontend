@@ -1,0 +1,101 @@
+// Where a building, weapon or defense would stand, and whether the server will accept it there. The checks mirror
+// `validate_placement` on the server: inside the plot, sea only for docks and war galleys, no overlap with anything
+// built, reserved or deployed, and no house over a mineral vein. The server stays the authority; this only lets the
+// map show the answer before the order is sent.
+
+import {clamp} from '../mapGeometry';
+
+import {GroundPoint} from './projection';
+
+export const PLOT_TILES = 16;
+
+// Tiles over finite deposits. A house there would bury the vein for good.
+export const VEIN_TERRAINS = ['rock', 'iron_deposit', 'coal_deposit', 'oil_field'];
+export const SEA_ITEMS = ['dock', 'war_galley'];
+
+export type CellProblem = 'outside' | 'terrain' | 'occupied' | 'reserved' | 'vein';
+
+export interface Footprint {
+  x: number;
+  y: number;
+  size: number;
+}
+
+export interface PlacedEntity extends Footprint {
+  id: number;
+  item?: string;
+  status?: string;
+}
+
+export interface PlacementCell {
+  x: number;
+  y: number;
+  problem: CellProblem | null;
+}
+
+export interface PlacementCheck {
+  cells: PlacementCell[];
+  problem: CellProblem | null;
+  valid: boolean;
+}
+
+// The footprint's top-left tile for a pointer at a ground point: the footprint is centred under the pointer and kept
+// inside the plot, so what the preview shows is exactly what gets submitted
+export const anchorAt = (point: GroundPoint, size: number, grid = PLOT_TILES) => ({
+  x: clamp(Math.round(point.x - size / 2), 0, Math.max(0, grid - size)),
+  y: clamp(Math.round(point.y - size / 2), 0, Math.max(0, grid - size)),
+});
+
+export const covers = (footprint: Footprint, x: number, y: number) =>
+  x >= footprint.x && x < footprint.x + footprint.size && y >= footprint.y && y < footprint.y + footprint.size;
+
+export const overlaps = (a: Footprint, b: Footprint) =>
+  a.x < b.x + b.size && a.x + a.size > b.x && a.y < b.y + b.size && a.y + a.size > b.y;
+
+export const footprintCells = ({size, x, y}: Footprint) =>
+  Array.from({length: size * size}, (_, index) => ({x: x + (index % size), y: y + Math.floor(index / size)}));
+
+// Most serious first: this is the one problem the placement panel names
+const PRIORITY: CellProblem[] = ['outside', 'terrain', 'occupied', 'reserved', 'vein'];
+
+export const checkPlacement = ({
+  entities,
+  excluding,
+  footprint,
+  grid = PLOT_TILES,
+  item,
+  plotTerrain,
+  terrainAt,
+}: {
+  entities: PlacedEntity[];
+  excluding?: number | null;
+  footprint: Footprint;
+  grid?: number;
+  item: string;
+  plotTerrain: string;
+  terrainAt: (x: number, y: number) => string | undefined;
+}): PlacementCheck => {
+  const wrongWater = SEA_ITEMS.includes(item) !== (plotTerrain === 'sea');
+  const others = entities.filter((entity) => entity.id !== excluding);
+  const cells = footprintCells(footprint).map(({x, y}) => {
+    let problem: CellProblem | null = null;
+    const blocker = others.find((entity) => covers(entity, x, y));
+    if (x < 0 || y < 0 || x >= grid || y >= grid) problem = 'outside';
+    else if (wrongWater) problem = 'terrain';
+    else if (blocker) problem = blocker.status === 'constructing' ? 'reserved' : 'occupied';
+    else if (item === 'house' && VEIN_TERRAINS.includes(terrainAt(x, y) ?? '')) problem = 'vein';
+    return {problem, x, y};
+  });
+  const problem = PRIORITY.find((entry) => cells.some((cell) => cell.problem === entry)) ?? null;
+  return {cells, problem, valid: !problem};
+};
+
+// After "Top-left tile: 14, 14." each still fits the two lines the Build panel keeps for its status on a phone 320px
+// wide. The terrain problem never reaches that panel, which only offers what the plot's ground can hold.
+export const PROBLEM_TEXT: Record<CellProblem, string> = {
+  occupied: 'Part of this footprint is already built on.',
+  outside: 'The footprint must fit inside the plot.',
+  reserved: 'Part of this footprint is already under construction.',
+  terrain: 'Docks and war galleys stand on sea; everything else needs land.',
+  vein: 'A permanent house cannot cover a mineral vein.',
+};

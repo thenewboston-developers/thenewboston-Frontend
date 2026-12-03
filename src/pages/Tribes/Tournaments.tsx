@@ -23,7 +23,8 @@ const GROUPS: {status: TribesTournament['status']; title: string; label: string;
   ];
 
 const capacity = (tournament: TribesTournament) => {
-  if (tournament.status !== 'upcoming') return 'Roster set';
+  if (tournament.status === 'finished') return 'Completed';
+  if (tournament.status === 'active') return 'Country membership open';
   if (tournament.player_count >= tournament.max_players) return 'Full';
   return `${plural(tournament.max_players - tournament.player_count, 'place')} available`;
 };
@@ -48,7 +49,7 @@ const Tournaments = () => {
               <S.HeroStatus>A world built together</S.HeroStatus>
               <S.HeroTitle>Tribes</S.HeroTitle>
               <S.HeroTagline>
-                Build an economy, trade with your rivals, and prepare your tribe for one decisive battle.
+                Build an economy, trade with your rivals, and prepare your country for one decisive battle.
               </S.HeroTagline>
               <S.Actions style={{marginTop: 20}}>
                 <S.Button $size="large" $variant="accent" as={Link} to="/tribes/guide">
@@ -71,8 +72,8 @@ const Tournaments = () => {
         <S.Banner $tone="sky">
           <Users size={18} />
           <div>
-            Explore any tournament. The organizer enrolls players and assigns teams. You can play in multiple
-            tournaments, with one tribe in each.
+            Explore any tournament. The organizer places starting players in their real countries. You can play in
+            multiple tournaments, with one country in each.
           </div>
         </S.Banner>
         {error && (

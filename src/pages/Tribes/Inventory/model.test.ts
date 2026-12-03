@@ -1,0 +1,239 @@
+import {TribesState} from 'types/tribes';
+
+import {testState} from '../testState';
+
+import {
+  buyOrderEscrow,
+  closedReason,
+  daysText,
+  firstSelection,
+  goods,
+  goodsName,
+  holds,
+  itemFacts,
+  mealDays,
+  purpose,
+  storeSummaries,
+  transferData,
+} from './model';
+
+const stocked = (): TribesState => {
+  const state = testState();
+  state.viewer!.inventory = {timber: 5};
+  state.viewer!.storage = {capacity: 100, used: 12};
+  state.tribes[0].inventory = {bread: 8, timber: 20};
+  state.tribes[0].storage = {food: {capacity: 100, used: 8}, materials: {capacity: 100, used: 25}};
+  state.listings = [
+    {account: 'personal', id: 1, item: 'timber', kind: 'sell', price: 4, quantity: 4, tribe_id: 1, user_id: 1},
+    {account: 'tribe', id: 2, item: 'timber', kind: 'sell', price: 4, quantity: 3, tribe_id: 1, user_id: 2},
+    {account: 'tribe', id: 3, item: 'timber', kind: 'sell', price: 4, quantity: 9, tribe_id: 2, user_id: 3},
+    {account: 'personal', id: 4, item: 'wheat', kind: 'buy', price: 2, quantity: 10, tribe_id: 1, user_id: 1},
+    {account: 'tribe', id: 5, item: 'wheat', kind: 'buy', price: 3, quantity: 5, tribe_id: 1, user_id: 2},
+  ];
+  return state;
+};
+
+const fullCatalog = (): TribesState['catalog'] => ({
+  ...testState().catalog,
+  buildings: {farm: {resource: 'wheat', size: 2}, house: {resource: null, size: 2}},
+  defenses: {barricade: 30},
+  land: {forest: {price: 30, resource: 'timber'}, plains: {price: 30, resource: 'wheat'}},
+  recipes: {
+    axe: {facility: 'workshop', inputs: {iron_ingot: 2, lumber: 2}, seconds: 1800},
+    barricade: {facility: null, inputs: {lumber: 5}, seconds: 900},
+    bread: {facility: null, inputs: {wheat: 4}, seconds: 180},
+    catapult: {facility: 'workshop', inputs: {iron_ingot: 10, lumber: 20}, seconds: 7200},
+    farm: {facility: null, inputs: {stone: 20, timber: 20}, seconds: 3600},
+    house: {facility: null, inputs: {stone: 20, timber: 20}, seconds: 3600},
+    lumber: {facility: null, inputs: {timber: 2}, seconds: 120},
+    scorpion: {facility: null, inputs: {leather: 2, lumber: 4}, seconds: 1200},
+    trebuchet: {facility: 'workshop', inputs: {leather: 10, lumber: 40}, seconds: 14400},
+  },
+  trade_items: ['timber', 'lumber', 'axe', 'wheat', 'bread'],
+  units: {
+    catapult: {damage: 80, range: 2, sea: false, size: 3},
+    scorpion: {damage: 12, range: 2, sea: false, size: 2},
+    trebuchet: {damage: 200, range: 3, sea: false, size: 3},
+  },
+});
+
+describe('storeSummaries', () => {
+  it('splits what fills each place into available, listed and reserved goods', () => {
+    const state = stocked();
+    expect(storeSummaries(state, state.tribes[0])).toEqual({
+      pack: {available: 5, capacity: 100, free: 88, listed: 4, place: 'pack', reserved: 3, used: 12},
+      silo: {available: 8, capacity: 100, free: 92, listed: 0, place: 'silo', reserved: 0, used: 8},
+      warehouse: {available: 20, capacity: 100, free: 75, listed: 3, place: 'warehouse', reserved: 2, used: 25},
+    });
+  });
+
+  it('leaves out the country stores for a player without a country', () => {
+    const state = stocked();
+    expect(storeSummaries(state, undefined)).toMatchObject({silo: null, warehouse: null});
+  });
+
+  it("counts reserved goods from the server's list by item when it sends one", () => {
+    const state = stocked();
+    state.viewer!.reserved = {timber: 3};
+    state.tribes[0].reserved = {timber: 1, wheat: 3};
+    expect(storeSummaries(state, state.tribes[0])).toMatchObject({
+      pack: {reserved: 3},
+      silo: {reserved: 3},
+      warehouse: {reserved: 1},
+    });
+  });
+});
+
+describe('goods', () => {
+  it('lists every trade good by kind with what the pack and the country hold', () => {
+    const state = stocked();
+    expect(goods(state, state.tribes[0])).toEqual([
+      {
+        country: 20,
+        countryListed: 3,
+        countryReserved: 0,
+        item: 'timber',
+        kind: 'resource',
+        pack: 5,
+        packListed: 4,
+        packReserved: 0,
+        store: 'warehouse',
+      },
+      {
+        country: 0,
+        countryListed: 0,
+        countryReserved: 0,
+        item: 'wheat',
+        kind: 'food',
+        pack: 0,
+        packListed: 0,
+        packReserved: 0,
+        store: 'silo',
+      },
+      {
+        country: 8,
+        countryListed: 0,
+        countryReserved: 0,
+        item: 'bread',
+        kind: 'meal',
+        pack: 0,
+        packListed: 0,
+        packReserved: 0,
+        store: 'silo',
+      },
+    ]);
+  });
+
+  it('notes the goods set aside for work and counts them as held', () => {
+    const state = stocked();
+    state.viewer!.reserved = {timber: 3};
+    state.tribes[0].reserved = {wheat: 4};
+    const [timber, wheat] = goods(state, state.tribes[0]);
+    expect(timber).toMatchObject({countryReserved: 0, pack: 5, packReserved: 3});
+    expect(wheat).toMatchObject({country: 0, countryReserved: 4, pack: 0, packReserved: 0});
+    expect([holds(wheat), holds(wheat, 'pack'), holds(wheat, 'country')]).toEqual([true, false, true]);
+  });
+
+  it('counts listed goods as held and starts the move form on the pack', () => {
+    const state = stocked();
+    const [timber, wheat, bread] = goods(state, state.tribes[0]);
+    expect([holds(timber, 'pack'), holds(wheat), holds(bread, 'pack'), holds(bread, 'country')]).toEqual([
+      true,
+      false,
+      false,
+      true,
+    ]);
+    expect(firstSelection([wheat, bread])).toEqual({from: 'country', item: 'bread'});
+    expect(firstSelection([wheat, bread, timber])).toEqual({from: 'pack', item: 'timber'});
+    expect(firstSelection([wheat])).toEqual({from: 'pack', item: 'wheat'});
+  });
+});
+
+describe('transferData', () => {
+  it.each([
+    ['pack', 'country', undefined, {destination: 'tribe', source: 'personal'}],
+    ['country', 'pack', undefined, {destination: 'personal', source: 'tribe'}],
+    ['pack', 'teammate', 2, {destination: 'personal', recipient_user_id: 2, source: 'personal'}],
+    ['country', 'teammate', 2, {destination: 'personal', recipient_user_id: 2, source: 'tribe'}],
+    ['pack', 'abroad', 7, {destination: 'tribe', recipient_tribe_id: 7, source: 'personal'}],
+    ['country', 'abroad', 7, {destination: 'tribe', recipient_tribe_id: 7, source: 'tribe'}],
+  ] as const)('moves goods from the %s to %s', (from, to, recipient, expected) => {
+    expect(transferData({from, item: 'timber', quantity: 3, recipient, to})).toEqual({
+      item: 'timber',
+      quantity: 3,
+      ...expected,
+    });
+  });
+});
+
+describe('closedReason', () => {
+  it('says why goods and TNB cannot move', () => {
+    const state = stocked();
+    const tribe = state.tribes[0];
+    const now = Date.parse(state.server_time);
+    expect(closedReason(state, tribe, true, now)).toBeNull();
+    expect(closedReason({...state, viewer: null}, tribe, false, now)).toBe('Sign in to see your pack and move goods.');
+    expect(closedReason({...state, tournament: {...state.tournament, status: 'finished'}}, tribe, false, now)).toMatch(
+      /tournament is over/,
+    );
+    expect(closedReason({...state, tournament: {...state.tournament, status: 'upcoming'}}, tribe, false, now)).toMatch(
+      /when the tournament begins/,
+    );
+    expect(closedReason(state, tribe, false, Date.parse(state.tournament.ends_at))).toMatch(/final battle cutoff/);
+    expect(closedReason(state, undefined, false, now)).toBe(
+      'Join a country to move goods or TNB. Your pack stays with you.',
+    );
+  });
+});
+
+describe('item descriptions', () => {
+  it('sums up what each good is for', () => {
+    const catalog = fullCatalog();
+    expect(purpose(catalog, 'timber')).toBe('Used for lumber and buildings');
+    expect(purpose(catalog, 'lumber')).toBe('Used for axes, weapons and defenses');
+    expect(purpose(catalog, 'axe')).toBe('Doubles your timber gathering while in your pack');
+    expect(purpose(catalog, 'wheat')).toBe('Used for bread');
+    expect(purpose(catalog, 'bread')).toBe('Feeds citizens, 5 each a day');
+  });
+
+  it('reads where a good comes from and what it goes into from the catalog', () => {
+    const catalog = fullCatalog();
+    expect(itemFacts(catalog, 'wheat')).toEqual({
+      arms: [],
+      buildings: {amount: 0, every: false},
+      gatheredOn: ['plains'],
+      madeFrom: null,
+      makes: [{amount: 4, item: 'bread'}],
+      producedBy: ['farm'],
+    });
+    expect(itemFacts(catalog, 'lumber')).toMatchObject({
+      arms: ['barricade', 'catapult', 'scorpion', 'trebuchet'],
+      madeFrom: {facility: null, inputs: [['timber', 2]]},
+      makes: [{amount: 2, item: 'axe'}],
+    });
+    expect(itemFacts(catalog, 'timber').buildings).toEqual({amount: 20, every: true});
+  });
+
+  it('names amounts of goods the way people say them', () => {
+    expect(goodsName('timber', 20)).toBe('20 timber');
+    expect(goodsName('axe', 1)).toBe('1 axe');
+    expect(goodsName('axe', 3)).toBe('3 axes');
+    expect(goodsName('smoked_fish')).toBe('smoked fish');
+  });
+});
+
+describe('food and money', () => {
+  it('turns the meals in the silo into days of food', () => {
+    const state = stocked();
+    const tribe = state.tribes[0];
+    expect(daysText(mealDays(state, {...tribe, food: 8})!)).toBe('under a day');
+    expect(daysText(mealDays(state, {...tribe, food: 20})!)).toBe('2 days');
+    expect(daysText(mealDays(state, {...tribe, food: 25})!)).toBe('about 2 days');
+    expect(daysText(mealDays(state, {...tribe, food: 0})!)).toBe('none left');
+  });
+
+  it('adds up the TNB held in open buy orders', () => {
+    const state = stocked();
+    expect(buyOrderEscrow(state, state.tribes[0])).toEqual({treasury: 15, wallet: 20});
+  });
+});

@@ -53,7 +53,7 @@ test('a confirmed gameplay permission rejection releases its receipt and allows 
     isAxiosError: true,
     response: {
       status: 403,
-      data: {code: 'tribes_action_forbidden', detail: 'Only the current controller can change this unit.'},
+      data: {code: 'tribes_action_forbidden', detail: 'Only the elected leader can manage weapons.'},
     },
   });
   await act(async () => {
@@ -62,7 +62,7 @@ test('a confirmed gameplay permission rejection releases its receipt and allows 
   expect(api.pending).toBeNull();
   expect(api.busy).toBe(false);
   expect(localStorage.getItem('tribes:tournaments:pending:1:1')).toBeNull();
-  expect(api.error).toBe('Only the current controller can change this unit.');
+  expect(api.error).toBe('Only the elected leader can manage weapons.');
   await act(async () => {
     expect(await api.act('treasury_deposit', {amount: 1})).toBe(true);
   });
@@ -104,7 +104,7 @@ test('successful polling does not erase the explanation for a rejected action', 
     response: {status: 400, data: [{code: 'invalid', message: 'Not enough iron ingot.'}]},
   });
   await act(async () => {
-    await api.act('queue', {kind: 'craft', item: 'catapult', quantity: 1, plot_id: 1});
+    await api.act('queue_job', {kind: 'craft', item: 'catapult', quantity: 1});
   });
   await act(async () => {
     await api.refresh();
@@ -126,8 +126,8 @@ test('account switches never expose the previous private state even before effec
 test.each([
   [[{code: 'invalid', message: 'Insufficient TNB in your app wallet.'}], 'Insufficient TNB in your app wallet.'],
   [
-    {detail: {code: 'permission_denied', message: 'Only the captain can change the tribe emblem.'}},
-    'Only the captain can change the tribe emblem.',
+    {detail: {code: 'permission_denied', message: 'Only the elected leader can change the country emblem.'}},
+    'Only the elected leader can change the country emblem.',
   ],
   [{quantity: [{code: 'invalid', message: 'Quantity must be a whole number.'}]}, 'Quantity must be a whole number.'],
   [{detail: 'This tournament has ended.'}, 'This tournament has ended.'],

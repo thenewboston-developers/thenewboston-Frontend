@@ -1,46 +1,103 @@
 import styled, {css} from 'styled-components';
 
-import {palette, shadows, stagger} from '../theme';
+import {Banner, Segmented, Spinner} from '../Styles';
+import {easing, fadeIn, fonts, palette, shadows, stagger} from '../theme';
 
 export * from '../Styles';
 
-// The row of a listing and the row of column titles share one grid so the numbers line up under their titles. On a
-// narrow sheet the same cells fold into two lines beside the quantity field: the name and the price, then how many
-// are left and who is offering them.
-const columns = css`
+export type RowMode = 'manage' | 'supply' | 'trade' | 'view';
+
+// A listing row and the row of column titles share one grid, so every number sits under its title. The numbers share
+// the item's line and the seller's line runs on beneath them, so a country and its lister fit without being cut off.
+// Below 560px of sheet width the cells fold into short lines beside the quantity field, and the seller takes the full
+// last line. A listing of one's own keeps the item's whole line and puts the cancel button beneath its price.
+const LAYOUTS: Record<RowMode, {narrow: [string, string]; wide: [string, string]}> = {
+  manage: {
+    narrow: [
+      `'icon name name price' 'icon stock held action' 'icon seller seller action'`,
+      '34px auto minmax(0, 1fr) auto',
+    ],
+    wide: [
+      `'icon name price stock held action' 'icon seller seller seller seller action'`,
+      '36px minmax(0, 1fr) 72px 80px 112px 96px',
+    ],
+  },
+  supply: {
+    narrow: [
+      `'icon name name price amount' 'icon stock have have amount' 'icon seller seller seller seller'`,
+      '34px auto minmax(0, 1fr) auto 84px',
+    ],
+    wide: [
+      `'icon name price stock amount cost' 'icon seller seller have amount cost'`,
+      '36px minmax(0, 1fr) 72px 96px 88px 82px',
+    ],
+  },
+  trade: {
+    narrow: [
+      `'icon name name price amount' 'icon stock stock stock amount' 'icon seller seller seller seller'`,
+      '34px auto minmax(0, 1fr) auto 84px',
+    ],
+    wide: [
+      `'icon name price stock amount cost' 'icon seller seller seller amount cost'`,
+      '36px minmax(0, 1fr) 72px 84px 88px 82px',
+    ],
+  },
+  view: {
+    narrow: [
+      `'icon name name price' 'icon stock stock stock' 'icon seller seller seller'`,
+      '34px auto minmax(0, 1fr) auto',
+    ],
+    wide: [`'icon name price stock' 'icon seller seller seller'`, '36px minmax(0, 1fr) 84px 110px'],
+  },
+};
+
+const grid = css<{$mode: RowMode}>`
   column-gap: 12px;
   display: grid;
-  grid-template-areas:
-    'icon name price stock amount cost'
-    'icon seller price stock amount cost';
-  grid-template-columns: 34px minmax(0, 1fr) 68px var(--stock, 72px) 84px 82px;
+  grid-template-areas: ${({$mode}) => LAYOUTS[$mode].wide[0]};
+  grid-template-columns: ${({$mode}) => LAYOUTS[$mode].wide[1]};
 
-  @container (max-width: 560px) {
-    column-gap: 8px;
-    grid-template-areas:
-      'icon name name price amount'
-      'icon stock seller seller amount';
-    grid-template-columns: 34px auto minmax(0, 1fr) auto 80px;
+  @container market (max-width: 560px) {
+    column-gap: 9px;
+    grid-template-areas: ${({$mode}) => LAYOUTS[$mode].narrow[0]};
+    grid-template-columns: ${({$mode}) => LAYOUTS[$mode].narrow[1]};
   }
 `;
 
-// Sits on the same line as the account's title on a wide bar, and on a line of its own under a narrow one
-export const AccountHint = styled.span`
-  align-self: start;
-  color: ${palette.faint};
-  font-size: 12px;
-  font-weight: 500;
-  grid-column: 1;
-  grid-row: 1;
-  justify-self: end;
-  line-height: 1.5;
+const numbers = css`
+  font-feature-settings: 'tnum';
+  font-variant-numeric: tabular-nums;
+`;
 
-  @media (max-width: 640px) {
-    grid-column: 1 / -1;
-    grid-row: auto;
-    justify-self: start;
-    margin-top: -4px;
+const quietButton = css`
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  color: ${palette.moss};
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+
+  &:hover:enabled {
+    color: ${palette.forest};
   }
+
+  &:focus-visible {
+    box-shadow: ${shadows.focus};
+    outline: none;
+  }
+`;
+
+export const Action = styled.div`
+  align-items: center;
+  align-self: center;
+  display: flex;
+  grid-area: action;
+  justify-content: flex-end;
+  min-width: 0;
 `;
 
 export const Amount = styled.div`
@@ -49,7 +106,7 @@ export const Amount = styled.div`
   min-width: 0;
 
   input {
-    font-feature-settings: 'tnum';
+    ${numbers};
     min-height: 38px;
     padding: 7px 10px;
     text-align: right;
@@ -67,14 +124,129 @@ export const Amount = styled.div`
   }
 `;
 
-export const ColumnTitles = styled.div`
-  ${columns};
+export const Balances = styled.p`
+  align-items: center;
+  color: ${palette.muted};
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  font-weight: 500;
+  gap: 4px 14px;
+  line-height: 1.4;
+  margin: 0;
+
+  > span {
+    align-items: center;
+    display: inline-flex;
+    gap: 6px;
+    white-space: nowrap;
+  }
+
+  strong {
+    ${numbers};
+    color: ${palette.text};
+    font-weight: 700;
+  }
+`;
+
+// The order button's own spinner takes the button's text color
+export const Busy = styled(Spinner)`
+  color: inherit;
+`;
+
+// A notice with something to do about it: the button sits beside the words, or under them when space runs out
+export const Callout = styled(Banner)`
+  align-items: center;
+  flex-wrap: wrap;
+
+  > div {
+    flex: 1 1 220px;
+  }
+`;
+
+export const Chip = styled.label`
+  cursor: pointer;
+  flex-shrink: 0;
+  position: relative;
+
+  input {
+    cursor: pointer;
+    height: 100%;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    position: absolute;
+    width: 100%;
+  }
+
+  span {
+    align-items: center;
+    background: ${palette.white};
+    border: 1px solid ${palette.line};
+    border-radius: 999px;
+    color: ${palette.muted};
+    display: inline-flex;
+    font-size: 12.5px;
+    font-weight: 650;
+    gap: 6px;
+    line-height: 1;
+    padding: 7px 12px;
+    transition:
+      background 0.15s ease,
+      border-color 0.15s ease,
+      color 0.15s ease;
+    white-space: nowrap;
+  }
+
+  &:hover input:not(:checked) + span {
+    border-color: #cfc6ae;
+    color: ${palette.text};
+  }
+
+  input:checked + span {
+    background: ${palette.forest};
+    border-color: ${palette.forest};
+    color: ${palette.white};
+  }
+
+  input:focus-visible + span {
+    box-shadow: ${shadows.focus};
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    span {
+      transition: none;
+    }
+  }
+`;
+
+// One line of categories. On a narrow sheet it scrolls sideways instead of wrapping onto more lines.
+export const Chips = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+
+  @container market (max-width: 560px) {
+    flex-wrap: nowrap;
+    margin: 0 -16px;
+    overflow-x: auto;
+    padding: 2px 16px;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+`;
+
+export const ColumnTitles = styled.div<{$mode: RowMode}>`
+  ${grid};
   border-bottom: 1px solid ${palette.line};
   color: ${palette.faint};
   font-size: 10.5px;
   font-weight: 700;
   letter-spacing: 0.08em;
-  padding: 0 22px 8px;
+  padding: 10px 22px 8px;
   text-transform: uppercase;
 
   span {
@@ -86,46 +258,162 @@ export const ColumnTitles = styled.div`
     text-align: left;
   }
 
-  @container (max-width: 560px) {
+  @container market (max-width: 560px) {
     display: none;
   }
 `;
 
 export const Cost = styled.div<{$empty?: boolean}>`
+  ${numbers};
   align-self: center;
   color: ${({$empty}) => ($empty ? palette.faint : palette.text)};
-  font-feature-settings: 'tnum';
   font-size: 13.5px;
   font-weight: 650;
   grid-area: cost;
   min-width: 0;
   text-align: right;
+  white-space: nowrap;
 
-  @container (max-width: 560px) {
+  @container market (max-width: 560px) {
     display: none;
   }
 `;
 
-export const Filters = styled.div`
-  align-items: flex-end;
+// A second line inside a row: where a weapon will stand, or the question before a listing is cancelled
+export const Detail = styled.div<{$tone?: 'ember'}>`
+  align-items: center;
+  animation: ${fadeIn} 0.2s ${easing.out} both;
+  background: ${({$tone}) => ($tone === 'ember' ? palette.emberWash : '#faf7ee')};
+  border: 1px solid ${({$tone}) => ($tone === 'ember' ? '#f3cdc2' : palette.line)};
+  border-radius: 12px;
+  color: ${palette.text};
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  gap: 8px 12px;
+  grid-column: 2 / -1;
+  justify-content: space-between;
+  line-height: 1.45;
+  margin-top: 10px;
+  padding: 10px 12px;
+
+  > p {
+    flex: 1 1 220px;
+    margin: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+`;
+
+export const DetailActions = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+`;
+
+export const Empty = styled.div`
+  padding: 8px 22px 18px;
+
+  button {
+    margin-top: 10px;
+  }
+
+  @container market (max-width: 560px) {
+    padding: 8px 16px 14px;
+  }
+`;
+
+// What the seller holds of the goods a request asks for, under the number wanted
+export const Have = styled.div`
+  ${numbers};
+  align-self: start;
+  color: ${palette.faint};
+  font-size: 11.5px;
+  font-weight: 500;
+  grid-area: have;
+  line-height: 1.45;
+  min-width: 0;
+  text-align: right;
+  white-space: nowrap;
+
+  @container market (max-width: 560px) {
+    color: ${palette.muted};
+    font-size: 12px;
+    text-align: left;
+
+    /* The dot sits midway between this and the quantity before it */
+    &::before {
+      content: '·';
+      margin: 0 5px 0 -4px;
+    }
+  }
+`;
+
+export const Head = styled.div`
   display: grid;
+  gap: 14px;
+  padding: 22px 22px 16px;
+
+  h2 {
+    font-family: ${fonts.display};
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.15;
+    margin: 0;
+  }
+
+  @container market (max-width: 560px) {
+    gap: 12px;
+    padding: 18px 16px 14px;
+
+    h2 {
+      font-size: 21px;
+    }
+  }
+`;
+
+export const HeadTop = styled.div`
+  align-items: flex-start;
+  display: flex;
   gap: 12px;
-  grid-template-columns: minmax(0, 1fr) minmax(150px, 200px);
+  justify-content: space-between;
 
-  label span {
-    white-space: nowrap;
+  p {
+    margin-bottom: 6px;
   }
 
-  @media (max-width: 700px) {
-    grid-template-columns: minmax(0, 1fr);
+  > button {
+    flex-shrink: 0;
+  }
+`;
+
+export const Held = styled.div`
+  ${numbers};
+  align-self: center;
+  color: ${palette.muted};
+  font-size: 12.5px;
+  font-weight: 500;
+  grid-area: held;
+  line-height: 1.35;
+  min-width: 0;
+  text-align: right;
+
+  strong {
+    color: ${palette.text};
+    font-weight: 650;
   }
 
-  @media (max-width: 420px) {
-    label span {
-      font-size: 12px;
-      gap: 4px;
-      padding-left: 4px;
-      padding-right: 4px;
+  @container market (max-width: 560px) {
+    font-size: 12px;
+    text-align: left;
+
+    /* The dot sits midway between this and the quantity before it */
+    &::before {
+      content: '·';
+      margin: 0 5px 0 -4px;
     }
   }
 `;
@@ -138,58 +426,56 @@ export const Icon = styled.div`
   border-radius: 10px;
   display: flex;
   grid-area: icon;
-  height: 34px;
+  height: 36px;
   justify-content: center;
-  width: 34px;
+  width: 36px;
 
-  @container (max-width: 560px) {
+  @container market (max-width: 560px) {
     align-self: start;
+    height: 34px;
     margin-top: 1px;
+    width: 34px;
   }
 `;
 
-export const Manage = styled.div`
-  align-self: center;
-  grid-column: amount-start / cost-end;
-  grid-row: 1 / span 2;
-  justify-self: end;
-
-  @container (max-width: 560px) {
-    grid-area: amount;
-  }
+export const Kind = styled.span<{$buying?: boolean}>`
+  background: ${({$buying}) => ($buying ? palette.skyWash : '#e8f2e6')};
+  border-radius: 999px;
+  color: ${({$buying}) => ($buying ? '#24678c' : '#2a6248')};
+  flex-shrink: 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  padding: 4px 7px;
+  text-transform: uppercase;
 `;
 
-export const Name = styled.strong`
-  align-self: end;
-  font-size: 14px;
-  font-weight: 650;
-  grid-area: name;
-  letter-spacing: -0.005em;
-  line-height: 1.3;
+export const List = styled.div`
   min-width: 0;
-
-  @container (max-width: 560px) {
-    align-self: baseline;
-  }
 `;
 
-export const Offer = styled.li`
-  ${columns};
+export const Listing = styled.li<{$mode: RowMode; $selected?: boolean}>`
+  ${grid};
+  background: ${({$selected}) => ($selected ? '#fdf6e3' : 'transparent')};
   border-bottom: 1px solid ${palette.lineSoft};
-  padding: 9px 22px;
-  transition: background 0.15s ease;
+  box-shadow: ${({$selected}) => ($selected ? `inset 3px 0 0 ${palette.gold}` : 'none')};
+  padding: 10px 22px;
+  row-gap: 1px;
+  transition:
+    background 0.15s ease,
+    box-shadow 0.15s ease;
 
   &:last-child {
     border-bottom: 0;
   }
 
-  &:focus-within,
   &:hover {
-    background: #fdfbf5;
+    background: ${({$selected}) => ($selected ? '#fcf2da' : '#fdfbf5')};
   }
 
-  @container (max-width: 560px) {
-    padding: 9px 16px;
+  @container market (max-width: 560px) {
+    padding: 10px 16px;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -197,97 +483,140 @@ export const Offer = styled.li`
   }
 `;
 
-export const Offers = styled.ul`
-  list-style: none;
-  margin: 0;
-  padding: 0;
+export const Name = styled.div`
+  align-items: center;
+  align-self: end;
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 14px;
+  font-weight: 650;
+  gap: 3px 8px;
+  grid-area: name;
+  letter-spacing: -0.005em;
+  line-height: 1.3;
+  min-width: 0;
+
+  /* A badge that does not fit drops below the name, so a word only breaks when it is wider than the whole cell */
+  > strong {
+    font-weight: inherit;
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+
+  @container market (max-width: 560px) {
+    align-self: baseline;
+  }
 `;
 
-// What an order comes to and where it is paid from, always in reach: it rides the bottom edge of the screen while
+export const Notes = styled.ul`
+  display: grid;
+  gap: 12px;
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+
+  li {
+    color: ${palette.muted};
+    display: grid;
+    font-size: 13px;
+    gap: 10px;
+    grid-template-columns: 26px minmax(0, 1fr);
+    line-height: 1.55;
+  }
+
+  li > svg {
+    color: ${palette.moss};
+    margin: 1px auto 0;
+  }
+
+  strong {
+    color: ${palette.text};
+    font-weight: 650;
+  }
+`;
+
+// What the order comes to and where it is paid from, always in reach: it rides the bottom edge of the screen while
 // the list is longer than the screen, and settles under the last listing once that comes into view.
 export const OrderBar = styled.div`
-  align-items: end;
-  background: ${palette.paper};
+  align-items: center;
+  backdrop-filter: blur(10px);
+  background: rgba(251, 249, 243, 0.96);
   border-radius: 0 0 17px 17px;
   border-top: 1px solid ${palette.line};
   bottom: 0;
-  box-shadow: 0 -12px 24px -20px rgba(28, 43, 37, 0.45);
+  box-shadow: 0 -14px 26px -22px rgba(28, 43, 37, 0.55);
   display: grid;
-  gap: 10px 18px;
+  gap: 10px 20px;
   grid-template-columns: minmax(0, 1fr) auto auto;
-  padding: 14px 22px 16px;
+  padding: 14px 22px;
   position: sticky;
   z-index: 5;
 
   > button {
-    grid-column: 3;
-    grid-row: 1;
-    min-height: 42px;
-    min-width: 120px;
+    min-height: 44px;
+    min-width: 132px;
   }
 
-  @media (max-width: 640px) {
-    gap: 10px 14px;
+  @container market (max-width: 560px) {
+    gap: 8px 12px;
     grid-template-columns: minmax(0, 1fr) auto;
     padding: 12px 16px;
 
     > button {
-      grid-column: auto;
-      grid-row: auto;
       min-width: 104px;
     }
   }
 `;
 
-export const OrderFrom = styled.div`
-  grid-column: 1;
-  grid-row: 1;
-  min-width: 0;
+// Runs as one line of text, so a long message wraps under its icon and a fix follows the words it answers
+export const OrderNote = styled.p<{$tone?: 'done' | 'problem'}>`
+  color: ${({$tone}) => {
+    if ($tone === 'problem') return palette.emberDeep;
+    return $tone === 'done' ? '#2a6248' : palette.muted;
+  }};
+  font-size: 12.5px;
+  font-weight: ${({$tone}) => ($tone ? 650 : 500)};
+  line-height: 1.45;
+  margin: 0;
+  min-height: 18px;
 
-  @media (max-width: 640px) {
-    grid-column: 1 / -1;
-    grid-row: auto;
+  > svg {
+    margin-right: 5px;
+    vertical-align: -2px;
+  }
 
-    /* The title moves beside the two accounts so the bar stays short on a phone */
-    > div {
-      align-items: center;
-      flex-direction: row;
-      gap: 10px;
-    }
-
-    > div > div {
-      flex: 1;
-    }
+  button {
+    ${quietButton};
+    margin-left: 8px;
   }
 `;
 
-export const OrderNote = styled.small<{$short?: boolean}>`
-  align-items: center;
-  color: ${({$short}) => ($short ? palette.emberDeep : palette.muted)};
-  display: flex;
-  flex-wrap: wrap;
-  font-size: 12px;
-  font-weight: ${({$short}) => ($short ? 650 : 500)};
-  gap: 2px 8px;
-  line-height: 1.4;
-  min-height: 17px;
+export const OrderSummary = styled.div`
+  display: grid;
+  gap: 3px;
+  min-width: 0;
 
-  button {
-    background: none;
-    border: 0;
-    border-radius: 4px;
-    color: ${palette.moss};
-    cursor: pointer;
-    font: inherit;
+  > strong {
+    align-items: baseline;
+    display: flex;
+    flex-wrap: wrap;
+    font-size: 14px;
     font-weight: 700;
-    padding: 0;
-    text-decoration: underline;
-    text-underline-offset: 2px;
+    gap: 2px 10px;
+    letter-spacing: -0.005em;
   }
 
-  button:focus-visible {
-    box-shadow: ${shadows.focus};
-    outline: none;
+  > strong button {
+    ${quietButton};
+    font-size: 12.5px;
+    font-weight: 650;
+  }
+
+  @container market (max-width: 560px) {
+    > strong {
+      column-gap: 7px;
+      font-size: 13.5px;
+    }
   }
 `;
 
@@ -295,9 +624,8 @@ export const OrderTotal = styled.div`
   display: flex;
   flex-direction: column;
   gap: 1px;
-  grid-column: 2;
-  grid-row: 1;
-  min-width: 150px;
+  min-width: 120px;
+  text-align: right;
 
   > span {
     color: ${palette.faint};
@@ -307,29 +635,20 @@ export const OrderTotal = styled.div`
     text-transform: uppercase;
   }
 
-  strong {
-    font-feature-settings: 'tnum';
-    font-size: 20px;
+  > strong {
+    ${numbers};
+    font-size: 22px;
     font-weight: 750;
     letter-spacing: -0.02em;
-    line-height: 1.2;
+    line-height: 1.15;
   }
 
-  @media (max-width: 640px) {
-    align-items: baseline;
-    flex-direction: row;
-    flex-wrap: wrap;
-    gap: 0 8px;
-    grid-column: auto;
-    grid-row: auto;
-    min-width: 0;
-
-    small {
-      flex-basis: 100%;
-    }
+  @container market (max-width: 560px) {
+    display: none;
   }
 `;
 
+// Takes the place of a quantity field where the player cannot trade, and says why
 export const Own = styled.div`
   align-self: center;
   color: ${palette.faint};
@@ -341,48 +660,234 @@ export const Own = styled.div`
   min-width: 0;
   text-align: right;
 
-  @container (max-width: 560px) {
+  button {
+    ${quietButton};
+    font-size: 12px;
+  }
+
+  @container market (max-width: 560px) {
     grid-area: amount;
   }
 `;
 
+// The column title says "price" on a wide sheet; a narrow one has no titles, so the price says "each" itself
 export const Price = styled.div`
+  ${numbers};
   align-self: center;
-  font-feature-settings: 'tnum';
   font-size: 13.5px;
-  font-weight: 650;
+  font-weight: 700;
   grid-area: price;
   text-align: right;
   white-space: nowrap;
 
   small {
+    color: ${palette.muted};
     display: none;
+    font-size: 12px;
+    font-weight: 500;
   }
 
-  @container (max-width: 560px) {
+  @container market (max-width: 560px) {
     align-self: baseline;
 
     small {
-      color: ${palette.muted};
       display: inline;
-      font-size: 12px;
-      font-weight: 500;
     }
   }
 `;
 
-// Who is offering the goods. On a wide sheet it sits under the item's name. On a narrow one it follows how many
-// are left, except in a request, which says how much of the item the player has there: its buyer takes a third line.
-export const Seller = styled.small`
+export const PriceGuide = styled.p`
+  color: ${palette.muted};
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 12px;
+  gap: 2px 12px;
+  line-height: 1.5;
+  margin: -4px 0 0;
+
+  strong {
+    ${numbers};
+    color: ${palette.text};
+    font-weight: 650;
+  }
+`;
+
+export const Placement = styled.div`
+  display: grid;
+  flex: 1 1 100%;
+  gap: 10px;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+
+  input,
+  select {
+    min-height: 38px !important;
+  }
+
+  @container market (max-width: 560px) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+
+    label:first-child {
+      grid-column: 1 / -1;
+    }
+  }
+`;
+
+export const Quiet = styled.span`
+  color: ${palette.faint};
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: right;
+
+  @container market (max-width: 560px) {
+    max-width: 96px;
+  }
+`;
+
+export const Rows = styled.ul`
+  list-style: none;
+  margin: 0;
+  padding: 0;
+`;
+
+export const Search = styled.label`
+  display: block;
+  min-width: 0;
+  position: relative;
+
+  > svg {
+    color: ${palette.faint};
+    left: 12px;
+    pointer-events: none;
+    position: absolute;
+    top: 50%;
+    translate: 0 -50%;
+  }
+
+  input {
+    appearance: none;
+    background: ${palette.white};
+    border: 1px solid ${palette.line};
+    border-radius: 10px;
+    color: ${palette.text};
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    min-height: 40px;
+    outline: none;
+    padding: 8px 38px;
+    transition:
+      border-color 0.15s ease,
+      box-shadow 0.15s ease;
+    width: 100%;
+  }
+
+  input::placeholder {
+    color: ${palette.faint};
+    font-weight: 400;
+  }
+
+  input::-webkit-search-cancel-button {
+    appearance: none;
+  }
+
+  input:hover {
+    border-color: #cfc6ae;
+  }
+
+  input:focus-visible {
+    border-color: ${palette.gold};
+    box-shadow: ${shadows.focus};
+  }
+
+  button {
+    align-items: center;
+    background: none;
+    border: 0;
+    border-radius: 6px;
+    color: ${palette.muted};
+    cursor: pointer;
+    display: flex;
+    height: 28px;
+    justify-content: center;
+    padding: 0;
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    translate: 0 -50%;
+    width: 28px;
+  }
+
+  button:hover {
+    background: ${palette.sand};
+    color: ${palette.text};
+  }
+
+  button:focus-visible {
+    box-shadow: ${shadows.focus};
+    outline: none;
+  }
+`;
+
+export const Section = styled.section`
+  & + & {
+    border-top: 1px solid ${palette.line};
+  }
+`;
+
+export const SectionHead = styled.div`
+  align-items: baseline;
+  background: #faf7ee;
+  border-bottom: 1px solid ${palette.lineSoft};
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  justify-content: space-between;
+  padding: 9px 22px;
+
+  h3 {
+    align-items: center;
+    color: ${palette.text};
+    display: flex;
+    font-size: 12px;
+    font-weight: 750;
+    gap: 7px;
+    letter-spacing: 0.06em;
+    margin: 0;
+    text-transform: uppercase;
+  }
+
+  h3 small {
+    ${numbers};
+    color: ${palette.faint};
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0;
+  }
+
+  p {
+    color: ${palette.muted};
+    font-size: 12px;
+    line-height: 1.45;
+    margin: 0;
+  }
+
+  @container market (max-width: 560px) {
+    padding: 9px 16px;
+  }
+`;
+
+// Who is offering or asking, on the row's last line
+export const Seller = styled.div`
   align-items: center;
   align-self: start;
   color: ${palette.muted};
   display: flex;
   font-size: 12px;
   font-weight: 500;
-  gap: 5px;
+  gap: 6px;
   grid-area: seller;
-  line-height: 1.4;
+  line-height: 1.45;
   min-width: 0;
 
   > span {
@@ -392,13 +897,14 @@ export const Seller = styled.small`
     white-space: nowrap;
   }
 
-  @container (max-width: 560px) {
-    grid-column: var(--seller-column, seller);
-    grid-row: var(--seller-row, 2);
+  > svg {
+    color: ${palette.faint};
+    flex-shrink: 0;
+  }
 
-    &::before {
-      content: var(--seller-mark, '·');
-    }
+  a {
+    color: ${palette.text};
+    font-weight: 600;
   }
 `;
 
@@ -409,16 +915,9 @@ export const Sheet = styled.section`
   border-radius: 18px;
   box-shadow: ${shadows.card};
   color: ${palette.text};
+  container: market / inline-size;
   min-width: 0;
   position: relative;
-
-  h2 {
-    font-size: 18px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    line-height: 1.25;
-    margin: 0 0 6px;
-  }
 
   fieldset {
     border: 0;
@@ -428,74 +927,46 @@ export const Sheet = styled.section`
   }
 `;
 
-export const SheetEmpty = styled.div`
-  padding: 6px 22px 16px;
-
-  @media (max-width: 640px) {
-    padding: 6px 16px 12px;
-  }
-`;
-
-export const SheetHead = styled.div`
-  padding: 22px 22px 16px;
-
-  @media (max-width: 640px) {
-    padding: 18px 16px 14px;
-  }
-`;
-
-// A request also says how much of the item the player has, which needs a wider column than a plain count
-export const SheetList = styled.div<{$roomy?: boolean}>`
-  --stock: ${({$roomy}) => ($roomy ? '96px' : '72px')};
-  container-type: inline-size;
-
-  ${({$roomy}) =>
-    $roomy &&
-    css`
-      --seller-column: 2 / 5;
-      --seller-mark: none;
-      --seller-row: 3;
-      --stock-column: 2 / 5;
-    `}
-`;
-
-export const Station = styled.label`
+export const Sort = styled.label`
   align-items: center;
   color: ${palette.muted};
   display: flex;
   font-size: 12px;
   font-weight: 650;
   gap: 8px;
-  grid-column: name-start / -1;
-  margin-top: 6px;
-  min-width: 0;
+  white-space: nowrap;
 
   select {
-    appearance: auto;
-    background: ${palette.white};
+    appearance: none;
+    background: ${palette.white}
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23647069' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+      no-repeat right 10px center;
     border: 1px solid ${palette.line};
-    border-radius: 8px;
+    border-radius: 10px;
     color: ${palette.text};
-    flex: 1;
+    cursor: pointer;
     font: inherit;
-    font-size: 13px;
-    font-weight: 500;
-    min-height: 34px;
-    min-width: 0;
-    padding: 4px 8px;
+    font-size: 13.5px;
+    font-weight: 600;
+    min-height: 40px;
+    outline: none;
+    padding: 8px 34px 8px 12px;
+  }
+
+  select:hover {
+    border-color: #cfc6ae;
   }
 
   select:focus-visible {
     border-color: ${palette.gold};
     box-shadow: ${shadows.focus};
-    outline: none;
   }
 `;
 
 export const Stock = styled.div`
+  ${numbers};
   align-self: center;
   color: ${palette.text};
-  font-feature-settings: 'tnum';
   font-size: 13.5px;
   font-weight: 500;
   grid-area: stock;
@@ -507,36 +978,34 @@ export const Stock = styled.div`
     font-style: normal;
   }
 
-  small {
-    color: ${palette.faint};
-    display: block;
-    font-size: 11.5px;
-    line-height: 1.3;
-    white-space: nowrap;
-  }
-
-  @container (max-width: 560px) {
+  @container market (max-width: 560px) {
     color: ${palette.muted};
     font-size: 12px;
-    grid-column: var(--stock-column, stock);
-    line-height: 1.4;
+    line-height: 1.45;
     text-align: left;
     white-space: nowrap;
 
-    em,
-    small {
+    em {
       display: inline;
-      font-size: 12px;
-    }
-
-    small::before {
-      content: '· ';
-      margin-left: 4px;
     }
   }
 `;
 
+// The total sits in its own column on a wide sheet; on a narrow one it leads the order's summary line instead
+export const SummaryTotal = styled.span`
+  ${numbers};
+  display: none;
+  font-size: 15px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+
+  @container market (max-width: 560px) {
+    display: inline;
+  }
+`;
+
 export const TabCount = styled.b`
+  ${numbers};
   background: rgba(28, 43, 37, 0.08);
   border-radius: 999px;
   font-size: 11px;
@@ -544,6 +1013,61 @@ export const TabCount = styled.b`
   line-height: 1;
   min-width: 20px;
   padding: 4px 6px;
+`;
+
+export const Toggle = styled.button<{$on?: boolean}>`
+  align-items: center;
+  background: ${({$on}) => ($on ? palette.forest : palette.white)};
+  border: 1px solid ${({$on}) => ($on ? palette.forest : palette.line)};
+  border-radius: 10px;
+  color: ${({$on}) => ($on ? palette.white : palette.text)};
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 650;
+  gap: 6px;
+  justify-content: center;
+  min-height: 38px;
+  padding: 6px 10px;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+  width: 100%;
+
+  &:hover:enabled {
+    border-color: ${({$on}) => ($on ? palette.forest : '#cfc6ae')};
+  }
+
+  &:focus-visible {
+    box-shadow: ${shadows.focus};
+    outline: none;
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+`;
+
+export const Toolbar = styled.div`
+  align-items: center;
+  display: grid;
+  gap: 10px 12px;
+  grid-template-columns: minmax(0, 1fr) auto;
+
+  @container market (max-width: 420px) {
+    grid-template-columns: minmax(0, 1fr);
+
+    label:last-child {
+      justify-content: space-between;
+    }
+
+    label:last-child select {
+      flex: 1;
+    }
+  }
 `;
 
 export const Total = styled.div`
@@ -559,9 +1083,51 @@ export const Total = styled.div`
   padding: 10px 12px;
 
   strong {
+    ${numbers};
     color: ${palette.text};
-    font-feature-settings: 'tnum';
     font-size: 15px;
     font-weight: 700;
+  }
+`;
+
+export const Trading = styled.div`
+  background: #faf7ee;
+  border: 1px solid ${palette.line};
+  border-radius: 14px;
+  display: grid;
+  gap: 10px 16px;
+  grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+  padding: 10px 12px;
+
+  > div {
+    align-items: center;
+    flex-direction: row;
+    gap: 10px;
+  }
+
+  > div > div {
+    flex: 1;
+  }
+
+  ${Balances} {
+    align-self: center;
+  }
+
+  @container market (max-width: 640px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+`;
+
+// On a phone the listing tabs size to their labels, so "My listings" keeps to one line beside the shorter ones
+export const Views = styled(Segmented)`
+  @container market (max-width: 560px) {
+    label {
+      flex: 1 1 auto;
+    }
+
+    label > span {
+      padding-left: 7px;
+      padding-right: 7px;
+    }
   }
 `;

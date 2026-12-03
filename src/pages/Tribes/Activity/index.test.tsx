@@ -5,7 +5,7 @@ import {MemoryRouter} from 'react-router-dom';
 import {getTribesActivity} from 'api/tribes';
 import {TribesState} from 'types/tribes';
 
-import Activity, {reword} from './index';
+import Activity from './index';
 
 jest.mock('api/tribes', () => ({getTribesActivity: jest.fn()}));
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
@@ -46,49 +46,6 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
-});
-
-it('rewords records that still carry internal account codes and leaves every other record alone', () => {
-  const state = {
-    ...stateFor(),
-    tribes: [
-      {
-        id: 1,
-        members: [
-          {id: 7, username: 'maya'},
-          {id: 8, username: 'alex'},
-        ],
-        name: 'Iron Wolves',
-      },
-      {id: 2, members: [], name: 'Golden Owls'},
-    ],
-  } as unknown as TribesState;
-  const shown = (text: string) => reword({...state.activity[0], text}, state);
-  expect(shown('Transferred 30 iron_ore to Iron Wolves (tribe, player 7).')).toBe(
-    'Stored 30 iron ore in the warehouse.',
-  );
-  expect(shown('Transferred 12 timber to Iron Wolves (personal, player 7).')).toBe('Took 12 timber into their pack.');
-  expect(shown('Transferred 5 timber to Iron Wolves (personal, player 8).')).toBe('Gave 5 timber to alex.');
-  expect(shown('Transferred 9 timber to Golden Owls (tribe, player 7).')).toBe('Sent 9 timber to Golden Owls.');
-  expect(shown('treasury deposit: 600 TNB.')).toBe('Deposited 600 TNB from their wallet into the treasury.');
-  expect(shown('treasury withdraw: 40 TNB.')).toBe('Withdrew 40 TNB from the treasury into their wallet.');
-  expect(shown('Listed sell order #5: 10 timber at 3 TNB each from personal.')).toBe(
-    'Listed sell order #5: 10 timber at 3 TNB each, using their pack and wallet.',
-  );
-  expect(shown('Cancelled order #5: 3 timber at 3 TNB each; escrow returned to tribe.')).toBe(
-    'Cancelled order #5: 3 timber at 3 TNB each; escrow returned.',
-  );
-  expect(shown('Filled order #5 with Golden Owls: 4 timber at 3 TNB each (12 TNB, tribe).')).toBe(
-    'Filled order #5 with Golden Owls: 4 timber at 3 TNB each (12 TNB, using the warehouse and treasury).',
-  );
-  expect(shown('Order #5 filled by Golden Owls: 4 timber for 12 TNB (personal).')).toBe(
-    'Order #5 filled by Golden Owls: 4 timber for 12 TNB (using the owner’s pack and wallet).',
-  );
-  expect(shown('Created a tribal work order.')).toBe('Started a project.');
-  expect(shown('Completed production work order: Prepare catapults.')).toBe('Completed a project: Prepare catapults.');
-  const current = 'Stored 12 iron ore from their pack in the warehouse.';
-  expect(shown(current)).toBe(current);
-  expect(shown('Purchased land (3, 4) for 40 TNB.')).toBe('Purchased land (3, 4) for 40 TNB.');
 });
 
 it('loads older permanent records with the oldest cursor and avoids duplicating overlapping events', async () => {
@@ -244,7 +201,7 @@ it('shows what each teammate is doing now and narrows the record to a teammate o
   const pick = async (mate: Element) => act(async () => (mate as HTMLButtonElement).click());
   await render(state);
   const [maya, alex] = Array.from(container.querySelectorAll('[role="group"] button'));
-  expect(maya).toHaveTextContent('maya (you)Gathering timber · 1h 30m left · 1 queued');
+  expect(maya).toHaveTextContent('maya (you)Gather timber · 1h 30m left · 1 queued');
   expect(alex).toHaveTextContent('alexNothing queued');
   expect(Array.from(container.querySelectorAll('h3')).map((heading) => heading.textContent)).toEqual([
     'Today',
@@ -253,8 +210,8 @@ it('shows what each teammate is doing now and narrows the record to a teammate o
   expect(shown()).toEqual([
     'alex completed 2 bread.',
     'maya stored 12 timber from their pack in the warehouse.',
-    'maya queued gathering 80 timber for the warehouse.',
-    'alex bought plot 6, 2 for 60 TNB from the treasury.',
+    'maya queued 80 timber (gather) for the warehouse.',
+    'alex purchased land (5, 1) for 60 TNB.',
   ]);
   // Only the sorts of entry that are in the record are offered
   expect(
@@ -263,7 +220,7 @@ it('shows what each teammate is doing now and narrows the record to a teammate o
     ),
   ).toEqual(['All', 'Work', 'Goods & TNB', 'Land & army']);
   await press('Work');
-  expect(shown()).toEqual(['alex completed 2 bread.', 'maya queued gathering 80 timber for the warehouse.']);
+  expect(shown()).toEqual(['alex completed 2 bread.', 'maya queued 80 timber (gather) for the warehouse.']);
   await pick(alex);
   expect(alex).toHaveAttribute('aria-pressed', 'true');
   expect(shown()).toEqual(['alex completed 2 bread.']);

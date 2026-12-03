@@ -520,32 +520,6 @@ export const CountdownValue = styled.span`
   }
 `;
 
-export const Emblem = styled.span<{$size: number}>`
-  align-items: center;
-  display: inline-flex;
-  filter: drop-shadow(0 2px 3px rgba(13, 31, 26, 0.28));
-  flex-shrink: 0;
-  height: ${({$size}) => ($size * 54) / 48}px;
-  justify-content: center;
-  position: relative;
-  width: ${({$size}) => $size}px;
-
-  svg {
-    inset: 0;
-    position: absolute;
-  }
-
-  span {
-    font-weight: 800;
-    line-height: 1;
-    margin-top: -6%;
-    max-width: 86%;
-    overflow: hidden;
-    position: relative;
-    white-space: nowrap;
-  }
-`;
-
 export const EmblemImage = styled.span<{$color: string; $size: number}>`
   align-items: center;
   display: inline-flex;
@@ -756,6 +730,34 @@ export const Fieldset = styled.fieldset<{$inline?: boolean}>`
 
   @media (max-width: 480px) {
     grid-template-columns: minmax(0, 1fr);
+  }
+`;
+
+// A country's flag at a fixed 3:2 ratio. The inset line keeps mostly white flags visible on white cards.
+export const Flag = styled.span<{$size: number}>`
+  border-radius: ${({$size}) => Math.max(2, Math.round($size / 14))}px;
+  box-shadow: 0 1px 2px rgba(13, 31, 26, 0.2);
+  display: inline-flex;
+  flex-shrink: 0;
+  height: ${({$size}) => Math.round(($size * 2) / 3)}px;
+  overflow: hidden;
+  position: relative;
+  vertical-align: middle;
+  width: ${({$size}) => $size}px;
+
+  svg {
+    display: block;
+    height: 100%;
+    width: 100%;
+  }
+
+  &::after {
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px rgba(13, 31, 26, 0.16);
+    content: '';
+    inset: 0;
+    pointer-events: none;
+    position: absolute;
   }
 `;
 
@@ -1100,7 +1102,8 @@ export const IconControl = styled.span`
   display: block;
   position: relative;
 
-  > svg {
+  > svg,
+  > span {
     left: 10px;
     pointer-events: none;
     position: absolute;
@@ -1627,7 +1630,8 @@ export const Segment = styled.label`
     cursor: not-allowed;
   }
 
-  span {
+  /* Only the option's own face: an avatar or flag inside it keeps its shape */
+  > span {
     align-items: center;
     border-radius: 8px;
     color: ${palette.muted};
@@ -1682,7 +1686,7 @@ export const Segmented = styled.div<{$adaptive?: boolean; $dark?: boolean}>`
           display: none !important;
         }
 
-        label span {
+        label > span {
           padding-left: 4px;
           padding-right: 4px;
         }
@@ -1692,7 +1696,7 @@ export const Segmented = styled.div<{$adaptive?: boolean; $dark?: boolean}>`
   ${({$dark}) =>
     $dark &&
     css`
-      label span {
+      label > span {
         color: rgba(255, 255, 255, 0.72);
       }
 

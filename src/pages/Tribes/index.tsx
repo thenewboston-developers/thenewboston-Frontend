@@ -34,7 +34,7 @@ import HeroScene, {HeroPhase} from './art/HeroScene';
 import ItemIcon from './art/ItemIcon';
 import AnimatedNumber from './components/AnimatedNumber';
 import Countdown from './components/Countdown';
-import Emblem from './components/Emblem';
+import Flag from './components/Flag';
 import {UnreadBadge} from './Messages/Styles';
 import Activity from './Activity';
 import {date, day, plural} from './common';
@@ -65,22 +65,27 @@ const SECTIONS: {icon: LucideIcon; id: string; text: string}[] = [
   {icon: Package, id: 'inventory', text: 'Inventory'},
   {icon: Store, id: 'market', text: 'Marketplace'},
   {icon: Swords, id: 'military', text: 'Military'},
-  {icon: Users, id: 'rosters', text: 'Rosters'},
+  {icon: Users, id: 'rosters', text: 'Countries'},
   {icon: BookOpen, id: 'guide', text: 'How to play'},
 ];
 
 // Shown for a moment after the server confirms an action, so every move gets an answer
 const CONFIRMATIONS: Record<string, string> = {
-  cancel_job: 'Work cancelled. Unused materials came back.',
-  cancel_listing: 'Listing cancelled and escrow returned.',
+  cancel_job: 'Work cancelled. Unused materials returned.',
+  cancel_listing: 'Listing cancelled. Committed goods or TNB released.',
   create_listing: 'Your listing is on the market.',
   deploy: 'Deployment saved.',
   fill_listing: 'Trade complete.',
   fill_listings: 'Trade complete.',
-  purchase_land: 'Settlement queued. The plot becomes usable when your worker finishes.',
-  queue: 'Added to your queue.',
+  purchase_land: 'Settlement queued. The plot becomes usable when your claim finishes.',
+  queue_job: 'Added to your queue.',
+  collect_building: 'Collected into country storage.',
+  vote: 'Vote saved.',
+  apply_join: 'Application sent.',
+  approve_join: 'Citizen welcomed.',
+  accept_invite: 'Invitation accepted.',
+  speed_up: 'Construction completed.',
   transfer_items: 'Goods moved.',
-  transfer_unit: 'Units handed over.',
   treasury_deposit: 'Deposited into the treasury.',
   treasury_withdraw: 'Withdrawn to your wallet.',
 };
@@ -380,9 +385,9 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
                 )}
                 {tribe && (
                   <S.HeroTribe>
-                    <Emblem color={tribe.color} emblem={tribe.emblem} image={tribe.emblem_image} size={34} />
+                    <Flag code={tribe.country_code} name={tribe.name} size={40} />
                     <span>
-                      <small>Your tribe</small>
+                      <small>Your country</small>
                       {tribe.name}
                     </span>
                   </S.HeroTribe>
@@ -406,7 +411,7 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
                 </S.HeroTimer>
                 <S.HeroStats>
                   <S.HeroStat>
-                    <span>Tribes</span>
+                    <span>Countries</span>
                     <strong>
                       <AnimatedNumber value={state.tribes.length} />
                     </strong>
@@ -446,7 +451,7 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
           <S.TournamentBar>
             <S.Phases aria-label="Tournament timeline">
               {[
-                ['Team setup', `Until ${day(state.tournament.starts_at)}`],
+                ['Setup and election', `Until ${day(state.tournament.starts_at)}`],
                 ['Build and trade', `${day(state.tournament.starts_at)} — ${day(state.tournament.ends_at)}`],
                 ['The Great War', day(state.tournament.ends_at)],
                 ['History', 'Results revealed'],
@@ -490,7 +495,7 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
         {unreadLetters > 0 && (
           <S.Banner $tone="sky">
             <Info size={18} />
-            <div>{plural(unreadLetters, 'unread diplomacy message')} from other tribes.</div>
+            <div>{plural(unreadLetters, 'unread diplomacy message')} from other countries.</div>
             <S.Button
               $size="small"
               onClick={() =>
@@ -515,7 +520,9 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
         {state?.tournament.status === 'active' && !tribe && (
           <S.Banner>
             <Info size={18} />
-            <div>You are viewing this tournament as a spectator. The organizer enrolls players and assigns tribes.</div>
+            <div>
+              You have no country in this tournament. Open Countries to apply for a place or accept an invitation.
+            </div>
           </S.Banner>
         )}
         {state?.tournament.status === 'active' && !active && (

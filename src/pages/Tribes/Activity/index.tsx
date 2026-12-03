@@ -6,16 +6,15 @@ import {TribesJob, TribesPanelProps, TribesState} from 'types/tribes';
 import {isCancellationError} from 'utils/errors';
 
 import ItemIcon from '../art/ItemIcon';
-import {date, duration, time} from '../common';
+import {date, duration, label, time} from '../common';
 import EmptyState from '../components/EmptyState';
 import PlayerAvatar from '../components/PlayerAvatar';
 import {useAlert} from '../notices';
-import {jobDoing} from '../Workers/Queue/schedule';
 
 import {describe, Topic} from './describe';
 import * as S from './Styles';
 
-export {reword} from './describe';
+const jobDoing = (job: TribesJob) => `${label(job.kind)} ${label(job.item).toLowerCase()}`;
 
 const DAY = 86400000;
 const TOPICS: [Topic, string][] = [
@@ -23,7 +22,7 @@ const TOPICS: [Topic, string][] = [
   ['stores', 'Goods & TNB'],
   ['market', 'Market'],
   ['land', 'Land & army'],
-  ['tribe', 'Tribe'],
+  ['tribe', 'Country'],
 ];
 
 const midnight = (value: number | string) => new Date(value).setHours(0, 0, 0, 0);
@@ -72,7 +71,7 @@ const Activity = ({now, state}: Pick<TribesPanelProps, 'now' | 'state'>) => {
       Array.from(new Map([...state.activity, ...(older?.rows ?? [])].map((entry) => [entry.id, entry])).values())
         .filter((entry) => entry.id >= activityStartId)
         .sort((a, b) => b.id - a.id)
-        .map((entry) => ({entry, line: describe(entry, state)})),
+        .map((entry) => ({entry, line: describe(entry)})),
     [activityStartId, older, state],
   );
   const initialBefore = lines.length >= 200 ? lines[lines.length - 1].entry.id : null;
@@ -127,15 +126,15 @@ const Activity = ({now, state}: Pick<TribesPanelProps, 'now' | 'state'>) => {
       <S.Eyebrow>
         <ScrollText size={14} /> The record
       </S.Eyebrow>
-      <h2>Tribe activity</h2>
+      <h2>Country activity</h2>
       <S.Muted>
         {playing
-          ? 'What each of you is doing now, and everything your tribe has made, moved, bought and sold.'
-          : 'Everything your tribe has made, moved, bought and sold.'}
+          ? 'What each of you is doing now, and everything your country has made, moved, bought and sold.'
+          : 'Everything your country has made, moved, bought and sold.'}
       </S.Muted>
       {members.length > 1 && (playing || !!lines.length) && (
         <>
-          <S.TeamLabel id="activity-team">{playing ? 'Right now' : 'Your tribe'}</S.TeamLabel>
+          <S.TeamLabel id="activity-team">{playing ? 'Right now' : 'Your country'}</S.TeamLabel>
           <S.Team aria-labelledby="activity-team" role="group">
             {members.map((member) => {
               const doing = playing ? occupation(state.jobs, member.id, now) : null;
@@ -163,7 +162,7 @@ const Activity = ({now, state}: Pick<TribesPanelProps, 'now' | 'state'>) => {
         </>
       )}
       {!lines.length && (
-        <EmptyState scene="scroll" title="Your tribe’s story starts here">
+        <EmptyState scene="scroll" title="Your country’s story starts here">
           Everything your team does is written into this record.
         </EmptyState>
       )}

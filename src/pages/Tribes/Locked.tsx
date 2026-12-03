@@ -14,7 +14,7 @@ const COPY: Record<string, {icons: string[]; points: string[]; text: string; tit
       'A treasury funded with real TNB from your wallet',
       'Every transfer recorded for the tribe to see',
     ],
-    text: 'Goods and the shared treasury open the moment the tournament starts. Nothing is granted for free: what your tribe owns, it gathered, crafted, traded or paid for.',
+    text: 'Goods and the shared treasury open the moment the tournament starts. Your country starts with shelter and three days of food for its original citizens.',
     title: 'Empty shelves, for now',
   },
   market: {
@@ -28,9 +28,9 @@ const COPY: Record<string, {icons: string[]; points: string[]; text: string; tit
     title: 'The market opens at dawn',
   },
   military: {
-    icons: ['infantry', 'catapult', 'stone_wall'],
+    icons: ['catapult', 'trebuchet', 'stone_wall'],
     points: [
-      'Infantry, catapults and trebuchets with different reach',
+      'Weapons with different damage, footprints and reach',
       'Barricades and walls that absorb incoming damage',
       'Secret targets, revealed only in the final battle',
     ],
@@ -41,8 +41,8 @@ const COPY: Record<string, {icons: string[]; points: string[]; text: string; tit
     icons: ['worker', 'pickaxe', 'workshop'],
     points: [
       'One job at a time, with up to 24 hours of work lined up',
-      'Gather six resources and refine them into materials',
-      'Upgrade your land, and build a furnace and a workshop for the tribe',
+      'Gather eight resources and craft materials and food',
+      'Build autonomous production, houses, storage and facilities',
     ],
     text: 'Work starts when the tournament does, and carries on while you are away.',
     title: 'No work to do yet',
@@ -50,11 +50,11 @@ const COPY: Record<string, {icons: string[]; points: string[]; text: string; tit
   world: {
     icons: ['forest', 'iron_deposit', 'plains'],
     points: [
-      'Every tribe starts on a home plot with all six resources nearby',
+      'Each country starts in its real geographic region with distinct resources',
       'Buy neighboring land with your shared treasury',
       'Where you stand decides who your weapons can reach',
     ],
-    text: 'The map is generated when the tournament starts, sized to its assigned tribes.',
+    text: 'The world is a connected grid of land and sea with tile-sized building plots.',
     title: 'A new world is being drawn',
   },
 };

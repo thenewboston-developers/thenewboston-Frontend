@@ -1,0 +1,357 @@
+import {Tribe, TribesActionData, TribesCapacity, TribesState} from 'types/tribes';
+
+import {count, itemKind, label} from '../common';
+
+// Where goods can sit. A player's pack is theirs alone; the warehouse (materials) and the silo (food) belong to the
+// player's country.
+export type Place = 'pack' | 'silo' | 'warehouse';
+export type CountryStore = Exclude<Place, 'pack'>;
+// The two sides of every move the player starts: their own pack, or their country's warehouse or silo
+export type Side = 'country' | 'pack';
+// Where a move can send goods: the other side, a teammate's pack, or another country's warehouse or silo
+export type Destination = 'abroad' | 'country' | 'pack' | 'teammate';
+export type GoodKind = 'food' | 'material' | 'meal' | 'resource' | 'tool';
+
+export interface StoreSummary {
+  // Goods free to use or move
+  available: number;
+  capacity: number;
+  free: number;
+  // Goods locked in sell listings. They still take space until they sell or the listing is cancelled.
+  listed: number;
+  place: Place;
+  // Goods set aside for queued or running work. They have left the inventory but still take space.
+  reserved: number;
+  used: number;
+}
+
+export interface Good {
+  // Available in the player's country (warehouse or silo)
+  country: number;
+  countryListed: number;
+  countryReserved: number;
+  item: string;
+  kind: GoodKind;
+  // Available in the player's own pack
+  pack: number;
+  packListed: number;
+  packReserved: number;
+  store: CountryStore;
+}
+
+export interface ItemFacts {
+  // The weapons and defenses that use it
+  arms: string[];
+  buildings: {amount: number; every: boolean};
+  gatheredOn: string[];
+  madeFrom: {facility: string | null; inputs: [string, number][]} | null;
+  makes: {amount: number; item: string}[];
+  // The buildings that harvest it from the land
+  producedBy: string[];
+}
+
+export interface Selection {
+  from: Side;
+  item: string;
+}
+
+export const KIND_TITLES: Record<GoodKind, string> = {
+  food: 'Raw food',
+  material: 'Refined materials',
+  meal: 'Meals',
+  resource: 'Raw resources',
+  tool: 'Tools',
+};
+
+export const PLACE_NAMES: Record<Place, string> = {pack: 'My pack', silo: 'Silo', warehouse: 'Warehouse'};
+
+export const KIND_ORDER: GoodKind[] = ['resource', 'material', 'tool', 'food', 'meal'];
+// Goods counted one by one read naturally in the plural ("3 axes"). The rest are bulk goods ("20 timber").
+const PLURALS: Record<string, string> = {
+  animal_hide: 'animal hides',
+  axe: 'axes',
+  iron_ingot: 'iron ingots',
+  pickaxe: 'pickaxes',
+  stone_block: 'stone blocks',
+};
+
+// Tools are the only goods that help while they sit in a pack: the server doubles gathering for a gatherer who carries
+// the right one
+const TOOL_USES: Record<string, string> = {
+  axe: 'Doubles your timber gathering while in your pack',
+  pickaxe: 'Doubles your ore, coal and stone gathering while in your pack',
+};
+
+const total = (values: Record<string, number>, keep: (item: string) => boolean = () => true) =>
+  Object.entries(values).reduce((sum, [item, value]) => (keep(item) ? sum + Math.max(0, value) : sum), 0);
+
+export const isFood = (catalog: TribesState['catalog'], item: string) => catalog.food_items.includes(item);
+
+export const countryStore = (catalog: TribesState['catalog'], item: string): CountryStore =>
+  isFood(catalog, item) ? 'silo' : 'warehouse';
+
+export const goodKind = (catalog: TribesState['catalog'], item: string): GoodKind => {
+  if (isFood(catalog, item)) return catalog.recipes[item] ? 'meal' : 'food';
+  const kind = itemKind(catalog, item);
+  return kind === 'material' || kind === 'tool' ? kind : 'resource';
+};
+
+// "20 timber", "1 axe", "3 axes"
+export const goodsName = (item: string, quantity?: number) => {
+  const name = label(item).toLowerCase();
+  if (quantity === undefined) return name;
+  return `${count(quantity)} ${quantity === 1 ? name : (PLURALS[item] ?? name)}`;
+};
+
+// Weapons, defenses and buildings are counted one by one, so they always read in the plural
+export const pluralName = (catalog: TribesState['catalog'], item: string) => {
+  const name = label(item).toLowerCase();
+  if (PLURALS[item]) return PLURALS[item];
+  if (!catalog.units[item] && !catalog.defenses[item] && !catalog.buildings[item]) return name;
+  return name.endsWith('s') ? `${name}es` : `${name}s`;
+};
+
+// "lumber", "lumber and buildings", "fire throwers, bombards and war galleys"
+export const listText = (names: string[]) =>
+  names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+
+// Sell listings hold goods out of their pack or country storage until they sell or are cancelled
+export const listedGoods = (state: TribesState, tribe?: Tribe) => {
+  const pack: Record<string, number> = {};
+  const country: Record<string, number> = {};
+  state.listings
+    .filter(
+      (listing) => listing.kind === 'sell' && listing.quantity > 0 && state.catalog.trade_items.includes(listing.item),
+    )
+    .forEach((listing) => {
+      if (listing.account === 'personal' && state.viewer && listing.user_id === state.viewer.id)
+        pack[listing.item] = (pack[listing.item] ?? 0) + listing.quantity;
+      else if (listing.account === 'tribe' && tribe && listing.tribe_id === tribe.id)
+        country[listing.item] = (country[listing.item] ?? 0) + listing.quantity;
+    });
+  return {country, pack};
+};
+
+const summary = (
+  place: Place,
+  capacity: TribesCapacity | null | undefined,
+  available: number,
+  listed: number,
+  reserved: number | null,
+): StoreSummary | null => {
+  if (!capacity) return null;
+  return {
+    available,
+    capacity: capacity.capacity,
+    free: Math.max(0, capacity.capacity - capacity.used),
+    listed,
+    place,
+    // Storage counts available goods, listed goods and reservations for work. A server that does not list the
+    // reservations by item still counts them, so whatever is left over is reserved.
+    reserved: reserved ?? Math.max(0, capacity.used - available - listed),
+    used: capacity.used,
+  };
+};
+
+export const storeSummaries = (state: TribesState, tribe?: Tribe) => {
+  const listed = listedGoods(state, tribe);
+  const food = (item: string) => isFood(state.catalog, item);
+  const materials = (item: string) => !food(item);
+  const inventory = tribe?.inventory ?? {};
+  const reserved = tribe?.reserved;
+  return {
+    pack: state.viewer
+      ? summary(
+          'pack',
+          state.viewer.storage,
+          total(state.viewer.inventory),
+          total(listed.pack),
+          state.viewer.reserved ? total(state.viewer.reserved) : null,
+        )
+      : null,
+    silo: tribe?.inventory
+      ? summary(
+          'silo',
+          tribe.storage?.food,
+          total(inventory, food),
+          total(listed.country, food),
+          reserved ? total(reserved, food) : null,
+        )
+      : null,
+    warehouse: tribe?.inventory
+      ? summary(
+          'warehouse',
+          tribe.storage?.materials,
+          total(inventory, materials),
+          total(listed.country, materials),
+          reserved ? total(reserved, materials) : null,
+        )
+      : null,
+  };
+};
+
+export const goods = (state: TribesState, tribe?: Tribe): Good[] => {
+  const listed = listedGoods(state, tribe);
+  const {catalog} = state;
+  const reserved = {country: tribe?.reserved ?? {}, pack: state.viewer?.reserved ?? {}};
+  return catalog.trade_items
+    .map((item, index) => ({
+      good: {
+        country: Math.max(0, tribe?.inventory?.[item] ?? 0),
+        countryListed: listed.country[item] ?? 0,
+        countryReserved: Math.max(0, reserved.country[item] ?? 0),
+        item,
+        kind: goodKind(catalog, item),
+        pack: Math.max(0, state.viewer?.inventory[item] ?? 0),
+        packListed: listed.pack[item] ?? 0,
+        packReserved: Math.max(0, reserved.pack[item] ?? 0),
+        store: countryStore(catalog, item),
+      },
+      index,
+    }))
+    .sort((a, b) => KIND_ORDER.indexOf(a.good.kind) - KIND_ORDER.indexOf(b.good.kind) || a.index - b.index)
+    .map(({good}) => good);
+};
+
+// What the move form starts on: the first good in the player's pack, otherwise the first in their country's storage
+export const firstSelection = (list: Good[]): Selection => {
+  const packed = list.find((good) => good.pack > 0);
+  if (packed) return {from: 'pack', item: packed.item};
+  const stored = list.find((good) => good.country > 0);
+  return {from: stored ? 'country' : 'pack', item: (stored ?? list[0])?.item ?? ''};
+};
+
+// Whether any of a good is in storage, counting goods in sell listings and goods set aside for work
+export const holds = (good: Good, side?: Side) => {
+  const pack = good.pack + good.packListed + good.packReserved > 0;
+  const country = good.country + good.countryListed + good.countryReserved > 0;
+  if (side === 'pack') return pack;
+  if (side === 'country') return country;
+  return pack || country;
+};
+
+// What a good comes from and what it goes into, read from the catalog the server sends
+export const itemFacts = (catalog: TribesState['catalog'], item: string): ItemFacts => {
+  const buildingNames = Object.keys(catalog.buildings);
+  const buildingUses = buildingNames
+    .map((name) => catalog.recipes[name]?.inputs[item] ?? 0)
+    .filter((amount) => amount > 0);
+  const arms = Object.entries(catalog.recipes)
+    .filter(([name, recipe]) => (catalog.units[name] || catalog.defenses[name]) && recipe.inputs[item])
+    .map(([name]) => name);
+  const makes = Object.entries(catalog.recipes)
+    .filter(
+      ([name, recipe]) =>
+        recipe.inputs[item] &&
+        !catalog.buildings[name] &&
+        !catalog.units[name] &&
+        !catalog.defenses[name] &&
+        catalog.trade_items.includes(name),
+    )
+    .map(([name, recipe]) => ({amount: recipe.inputs[item], item: name}));
+  const recipe = catalog.trade_items.includes(item) ? catalog.recipes[item] : undefined;
+  return {
+    arms,
+    buildings: {
+      amount: buildingUses[0] ?? 0,
+      every: buildingUses.length > 0 && buildingUses.length === buildingNames.length,
+    },
+    gatheredOn: Object.entries(catalog.land)
+      .filter(([, land]) => land.resource === item)
+      .map(([terrain]) => terrain),
+    madeFrom: recipe ? {facility: recipe.facility, inputs: Object.entries(recipe.inputs)} : null,
+    makes,
+    producedBy: Object.entries(catalog.buildings)
+      .filter(([, building]) => building.resource === item)
+      .map(([name]) => name),
+  };
+};
+
+// One line on what a good is for, short enough to sit under its name
+export const purpose = (catalog: TribesState['catalog'], item: string) => {
+  if (TOOL_USES[item]) return TOOL_USES[item];
+  if (goodKind(catalog, item) === 'meal') return `Feeds citizens, ${catalog.food_per_member_day} each a day`;
+  const facts = itemFacts(catalog, item);
+  const uses = facts.makes.map((entry) => pluralName(catalog, entry.item));
+  if (facts.buildings.amount) uses.push('buildings');
+  // A long list of weapons would crowd out the rest, so it is summed up. The details list every one.
+  if (facts.arms.length > 3) {
+    if (facts.arms.some((name) => catalog.units[name])) uses.push('weapons');
+    if (facts.arms.some((name) => catalog.defenses[name])) uses.push('defenses');
+  } else uses.push(...facts.arms.map((name) => pluralName(catalog, name)));
+  return uses.length ? `Used for ${listText(uses)}` : 'Traded in the Marketplace';
+};
+
+// How long the meals in the silo feed every citizen, in days
+export const mealDays = (state: TribesState, tribe: Tribe) => {
+  const daily = tribe.members.length * state.catalog.food_per_member_day;
+  return daily > 0 ? Math.max(0, tribe.food ?? 0) / daily : null;
+};
+
+export const daysText = (days: number) => {
+  if (days <= 0) return 'none left';
+  if (days < 1) return 'under a day';
+  const whole = Math.floor(days);
+  return `${whole === days ? '' : 'about '}${whole} ${whole === 1 ? 'day' : 'days'}`;
+};
+
+// TNB held in open buy orders. Buy orders reserve TNB, never storage.
+export const buyOrderEscrow = (state: TribesState, tribe?: Tribe) =>
+  state.listings
+    .filter((listing) => listing.kind === 'buy' && listing.quantity > 0)
+    .reduce(
+      (held, listing) => {
+        const amount = listing.quantity * listing.price;
+        if (listing.account === 'personal' && state.viewer && listing.user_id === state.viewer.id)
+          return {...held, wallet: held.wallet + amount};
+        if (listing.account === 'tribe' && tribe && listing.tribe_id === tribe.id)
+          return {...held, treasury: held.treasury + amount};
+        return held;
+      },
+      {treasury: 0, wallet: 0},
+    );
+
+export const fullness = (store: StoreSummary) => {
+  if (store.capacity > 0 && store.used >= store.capacity) return 'full';
+  return store.capacity > 0 && store.used / store.capacity >= 0.85 ? 'high' : 'ok';
+};
+
+export const destinations = (from: Side): Destination[] =>
+  from === 'pack' ? ['country', 'teammate', 'abroad'] : ['pack', 'teammate', 'abroad'];
+
+// The server's transfer_items action: a pack is "personal" storage and a warehouse or silo is "tribe" storage
+export const transferData = ({
+  from,
+  item,
+  quantity,
+  recipient,
+  to,
+}: {
+  from: Side;
+  item: string;
+  quantity: number;
+  recipient?: number | null;
+  to: Destination;
+}): TribesActionData => {
+  const data: TribesActionData = {
+    destination: to === 'pack' || to === 'teammate' ? 'personal' : 'tribe',
+    item,
+    quantity,
+    source: from === 'pack' ? 'personal' : 'tribe',
+  };
+  if (to === 'teammate') data.recipient_user_id = recipient ?? null;
+  if (to === 'abroad') data.recipient_tribe_id = recipient ?? null;
+  return data;
+};
+
+// Why the player cannot move goods or TNB right now, or null when they can
+export const closedReason = (state: TribesState, tribe: Tribe | undefined, canPlay: boolean, now: number) => {
+  if (canPlay) return null;
+  if (!state.viewer) return 'Sign in to see your pack and move goods.';
+  if (state.tournament.status === 'finished') return 'This tournament is over. Goods are shown as it ended.';
+  if (state.tournament.status === 'upcoming') return 'Goods and TNB start moving when the tournament begins.';
+  if (now >= Date.parse(state.tournament.ends_at))
+    return 'The final battle cutoff has passed. Goods and TNB can no longer move.';
+  if (!tribe) return 'Join a country to move goods or TNB. Your pack stays with you.';
+  return 'Moving goods is closed right now.';
+};

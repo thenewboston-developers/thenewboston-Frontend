@@ -7,6 +7,9 @@ import {isCancellationError} from 'utils/errors';
 import {extractErrorMessage} from 'utils/forms';
 import {captureGameplayEvent, createGameplayStateTracker, getGameplayFailureReason} from 'utils/gameplayAnalytics';
 
+// How often the game state is read while a tournament is open
+const POLL = 15000;
+
 // A new namespace deliberately excludes receipts saved by the retired game model.
 const pendingKey = (userId: number, tournamentId: number) => `tribes:tournaments:pending:${userId}:${tournamentId}`;
 // A market order lists the listings it fills. Nothing else in a saved action may be anything but plain text or a number.
@@ -347,7 +350,7 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
     refresh(controller.signal);
     const timer = window.setInterval(() => {
       refresh(controller.signal);
-    }, 15000);
+    }, POLL);
     return () => {
       generation.current += 1;
       controller.abort();
@@ -397,6 +400,23 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
     const timer = window.setInterval(() => setNow(Date.now() + offset.current), 1000);
     return () => window.clearInterval(timer);
   }, []);
+
+  // The server counts an election on its first read after voting closes. Reading a second after the close, rather
+  // than at the next regular read, shows the result and the new leader straight away.
+  useEffect(() => {
+    if (!state) return undefined;
+    const current = Date.now() + offset.current;
+    const next = Math.min(
+      ...(state.tribes ?? [])
+        .flatMap((tribe) => tribe.elections ?? [])
+        .filter((election) => !election.closed)
+        .map((election) => Date.parse(election.closes_at))
+        .filter((closes) => closes > current),
+    );
+    if (!(next - current < POLL)) return undefined;
+    const timer = window.setTimeout(() => refresh(), next - current + 1000);
+    return () => window.clearTimeout(timer);
+  }, [refresh, state]);
 
   // The server state stays authoritative. One local bubble is layered over it until its receipt is settled.
   const visibleState = useMemo<TribesState | null>(() => {

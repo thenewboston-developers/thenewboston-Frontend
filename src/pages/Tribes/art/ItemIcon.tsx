@@ -272,18 +272,6 @@ const ART: Record<string, ReactNode> = {
       />
     </>
   ),
-  flour: (
-    <>
-      {ground(15)}
-      <path d="M16.5 15.5L12.5 8.5L20 11.5L24 8.5L28 11.5L35.5 8.5L31.5 15.5Z" fill={CLOTH_SHADE} />
-      <path d="M11.5 40.5C8.5 31 10.5 20.5 16 15.5h16c5.5 5 7.5 15.5 4.5 25z" fill={art.cloth} />
-      <path d="M28 15.5h4c5.5 5 7.5 15.5 4.5 25H29c3-8 3-17-1-25z" fill={CLOTH_SHADE} />
-      <rect fill={art.wood} height="3.2" rx="1.6" width="18" x="15" y="14" />
-      <ellipse cx="22.5" cy="27.5" fill={art.wheat} rx="2.6" ry="5.6" transform="rotate(-14 22.5 27.5)" />
-      <path d="M21.5 33.5L20.5 37" stroke={art.wheatDark} strokeLinecap="round" strokeWidth="1.4" />
-      <path d="M22.8 22.8L21.6 32.5" stroke={art.wheatDark} strokeLinecap="round" />
-    </>
-  ),
   forest: (
     <>
       <ellipse cx="24" cy="38.5" fill={GRASS} rx="21" ry="5" />
@@ -309,37 +297,6 @@ const ART: Record<string, ReactNode> = {
       <path d="M17.5 40.5V32.5c0-6 13-6 13 0v8z" fill={art.coalDark} />
       <path d="M19.5 40.5c-1-5 2.5-6 3.5-10.5 2 2.5 3 3 3.5 1.5 2.5 3 3 6 2 9z" fill={FIRE} />
       <path d="M22 40.5c-.5-3 1.5-4 2-6.5 1.5 2 2.5 4 2 6.5z" fill={FIRE_BRIGHT} />
-    </>
-  ),
-  infantry: (
-    <>
-      {ground(14)}
-      <path d="M37 41.5V6" stroke={art.wood} strokeLinecap="round" strokeWidth="2.4" />
-      <path d="M37 0.8L40.2 8H33.8Z" fill={art.ironLight} />
-      <rect fill={art.woodDark} height="9.5" rx="1.6" width="4.8" x="18.6" y="31" />
-      <rect fill={art.woodDark} height="9.5" rx="1.6" width="4.8" x="24.6" y="31" />
-      <rect fill={palette.ink} height="3.4" rx="1.6" width="6.2" x="17.6" y="38" />
-      <rect fill={palette.ink} height="3.4" rx="1.6" width="6.2" x="24.2" y="38" />
-      <path d="M16.6 34L18.2 26H29.8L31.4 34Z" fill={palette.ember} />
-      <path d="M24 26h5.8l1.6 8H26z" fill={palette.emberDeep} />
-      <path d="M31 22.5L36.8 25.5" stroke={palette.ember} strokeLinecap="round" strokeWidth="4" />
-      <circle cx="37" cy="25.6" fill={SKIN} r="2.3" />
-      <path d="M16.5 22.5c0-2.2 1.8-3.6 4-3.6h7c2.2 0 4 1.4 4 3.6V29h-15z" fill={art.iron} />
-      <path d="M18.4 27.5v-4.8c0-1.3.9-2.1 2.2-2.1h1.6c-1.3 1.6-1.6 4.2-1.6 6.9z" fill={art.ironLight} />
-      <rect fill={art.woodDark} height="2.4" width="15" x="16.5" y="27.6" />
-      <circle cx="24" cy="13.6" fill={SKIN} r="6.2" />
-      <path d="M17.2 12.6C17.2 3.8 30.8 3.8 30.8 12.6z" fill={art.iron} />
-      <path d="M19.4 11c.3-3.2 2.1-4.8 4.4-5.1-1.5 1.3-2.2 3-2.5 5.1z" fill={art.ironLight} />
-      <rect fill={art.ironDark} height="2.5" rx="1.25" width="15.2" x="16.4" y="11" />
-      <rect fill={art.ironDark} height="5" rx="1" width="2" x="23" y="12" />
-      <path d="M20.6 5.8C21 0.9 27 0.9 27.4 5.8z" fill={palette.ember} />
-      <path d="M24 2.1c1.9 0 3.2 1.3 3.4 3.7H24z" fill={palette.emberDeep} />
-      <circle cx="15" cy="28.6" fill={art.ironDark} r="8.4" />
-      <circle cx="15" cy="28.6" fill={palette.ember} r="6.8" />
-      <path d="M15 21.8a6.8 6.8 0 016.8 6.8H15z" fill={palette.emberDeep} />
-      <path d="M15 35.4a6.8 6.8 0 01-6.8-6.8H15z" fill={palette.emberDeep} />
-      <circle cx="15" cy="28.6" fill={palette.goldBright} r="2.4" />
-      <circle cx="15" cy="28.6" fill={palette.gold} r="1.1" />
     </>
   ),
   iron_deposit: (
@@ -424,7 +381,7 @@ const ART: Record<string, ReactNode> = {
       <circle cx="13.8" cy="38" fill={art.woodCut} r="2.3" />
     </>
   ),
-  mine: (
+  iron_mine: (
     <>
       {ground(22)}
       <path d="M3 40.5C5 25 13 12 24 12s19 13 21 28.5z" fill={ROCK} />
@@ -721,7 +678,108 @@ const ART: Record<string, ReactNode> = {
       <path d="M23.2 14.8L27.2 16.8L26.2 18.8L22.2 16.8Z" fill={art.ironDark} />
     </>
   ),
+  fish: (
+    <>
+      <path d="M8 24Q24 5 38 24Q24 43 8 24L2 14V34Z" fill="#619bb8" stroke="#264e67" strokeWidth="2" />
+      <circle cx="31" cy="21" fill="#173c4d" r="2" />
+    </>
+  ),
+  smoked_fish: (
+    <>
+      <path d="M8 29Q24 10 38 29Q24 48 8 29L2 19V39Z" fill="#ba8652" stroke="#77522d" strokeWidth="2" />
+      <path d="M20 15Q16 10 20 5M28 15Q24 10 28 5" fill="none" stroke="#80928c" strokeWidth="2" />
+    </>
+  ),
+  oil: (
+    <>
+      <path d="M24 4C20 14 9 23 9 31a15 15 0 0030 0C39 23 28 14 24 4Z" fill="#3c4140" />
+      <path d="M16 30q-1 8 7 9" fill="none" stroke="#b1b9b7" strokeWidth="3" />
+    </>
+  ),
+  house: (
+    <>
+      <path d="M7 22L24 7L41 22" fill="#b97446" stroke="#704b32" strokeWidth="3" />
+      <path d="M10 22H38V42H10Z" fill="#e4d5ad" />
+      <path d="M20 29H29V42H20Z" fill="#785f40" />
+      <path d="M12 25H18V31H12Z" fill="#70a9ba" />
+    </>
+  ),
+  silo: (
+    <>
+      <path d="M10 14Q24 2 38 14V41H10Z" fill="#d5c9a7" stroke="#8a7754" strokeWidth="2" />
+      <path d="M10 14H38M10 22H38M10 30H38" stroke="#8a7754" strokeWidth="2" />
+    </>
+  ),
+  dock: (
+    <>
+      <path d="M3 36q7 -5 14 0t14 0t14 0" fill="none" stroke="#5899b5" strokeWidth="4" />
+      <path d="M8 20H40V27H8Z" fill="#a37746" />
+      <path d="M13 22V38M34 22V38" stroke="#74522f" strokeWidth="4" />
+    </>
+  ),
+  oil_well: (
+    <>
+      <path d="M10 42L22 6H27L39 42M16 25H32M13 34H35M20 13H30" fill="none" stroke="#655e4e" strokeWidth="4" />
+      <path d="M27 8L41 18" stroke="#c7a55b" strokeWidth="5" />
+    </>
+  ),
+  battering_ram: (
+    <>
+      <circle cx="13" cy="39" fill="#66503b" r="5" />
+      <circle cx="35" cy="39" fill="#66503b" r="5" />
+      <path d="M10 34L18 9H30L39 34Z" fill="none" stroke="#927041" strokeWidth="4" />
+      <path d="M5 25H42" stroke="#b99460" strokeLinecap="round" strokeWidth="9" />
+      <path d="M39 20V30" stroke="#6e7b7d" strokeWidth="6" />
+    </>
+  ),
+  scorpion: (
+    <>
+      <path d="M24 41V13M8 19Q24 4 40 19M8 19L24 27L40 19" fill="none" stroke="#8f693d" strokeWidth="4" />
+      <path d="M24 29V4" stroke="#596d70" strokeWidth="2" />
+      <path d="M19 10L24 3L29 10" fill="none" stroke="#596d70" strokeWidth="2" />
+    </>
+  ),
+  fire_thrower: (
+    <>
+      <circle cx="13" cy="38" fill="#66503b" r="6" />
+      <circle cx="32" cy="38" fill="#66503b" r="6" />
+      <path d="M12 30L34 18" stroke="#777c71" strokeWidth="12" />
+      <path d="M34 17L43 5L40 16L46 14L40 25Z" fill="#e18b37" />
+    </>
+  ),
+  bombard: (
+    <>
+      <circle cx="14" cy="37" fill="#655038" r="8" />
+      <circle cx="33" cy="37" fill="#655038" r="8" />
+      <path d="M11 28L39 13" stroke="#59676a" strokeWidth="15" />
+      <circle cx="39" cy="13" fill="#253b40" r="7" />
+    </>
+  ),
+  war_galley: (
+    <>
+      <path d="M5 29H44L35 41H15Z" fill="#9c7549" />
+      <path d="M25 5V31" stroke="#665039" strokeWidth="3" />
+      <path d="M27 6L43 25H27Z" fill="#ead7a7" />
+      <path d="M5 44q8 -4 16 0t16 0t10 0" fill="none" stroke="#619bb8" strokeWidth="2" />
+    </>
+  ),
+  fortress: (
+    <>
+      <path d="M5 42V14H12V20H18V8H24V14H30V8H36V20H42V42Z" fill="#9ca79c" stroke="#576b60" strokeWidth="2" />
+      <path d="M18 42V32a6 6 0 0112 0v10" fill="#42584b" />
+      <path d="M8 28H17M31 28H39" stroke="#e2e5d8" strokeWidth="2" />
+    </>
+  ),
+  hunting_lodge: (
+    <>
+      <path d="M6 25L24 9L42 25V42H6Z" fill="#b39462" />
+      <path d="M3 25L24 5L45 25" fill="none" stroke="#665536" strokeWidth="4" />
+      <path d="M13 24Q34 32 13 40L13 24L34 32" fill="none" stroke="#59452c" strokeWidth="2" />
+    </>
+  ),
 };
+
+ART.coal_mine = ART.iron_mine;
 
 export const ITEM_ICON_KEYS = Object.keys(ART);
 

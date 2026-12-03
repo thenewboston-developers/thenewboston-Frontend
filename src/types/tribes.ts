@@ -1,9 +1,11 @@
 export type TribesAccount = 'personal' | 'tribe';
 export type TribesInventory = Record<string, number>;
-// One line of a market order: how many to take from a listing, and where a batch of soldiers or defenses will stand
+// One line of a market order: how many to take from a listing, and where a weapon or defense will stand
 export interface TribesOrderLine {
   listing_id: number;
   plot_id?: number;
+  tile_x?: number;
+  tile_y?: number;
   quantity: number;
 }
 export type TribesActionData = Record<string, string | number | null | TribesOrderLine[]>;
@@ -22,6 +24,8 @@ export interface TribesMember {
   id: number;
   username: string;
   avatar?: string | null;
+  // Free spaces left in this member's pack. Sent only to members of the same country.
+  pack_room?: number;
 }
 export interface Tribe {
   id: number;
@@ -31,10 +35,18 @@ export interface Tribe {
   color: string;
   description: string;
   motto: string;
-  founder_id: number;
+  leader_id: number | null;
+  country_code: string;
+  shelter: number;
+  hungry: boolean;
+  food: number | null;
+  storage: {materials: TribesCapacity; food: TribesCapacity} | null;
+  elections: TribesElection[];
   members: TribesMember[];
   treasury: number | null;
   inventory: TribesInventory | null;
+  // Goods set aside for the country's queued or running work, by item. Null for other countries.
+  reserved?: TribesInventory | null;
 }
 export interface TribesPlot {
   id: number;
@@ -43,36 +55,45 @@ export interface TribesPlot {
   terrain: string;
   tribe_id: number | null;
   price: number;
+  country_code?: string | null;
   buildings: string[];
   claim_costs?: TribesInventory;
   settlement_seconds?: number;
-  claim?: null | {tribe_id: number; user_id: number; job_id: number; start_at: string; end_at: string};
+  claim?: null | {id: number; tribe_id: number; user_id: number; start_at: string; end_at: string};
 }
 export interface TribesJob {
   id: number;
   user_id: number;
   tribe_id: number;
-  kind: 'gather' | 'craft' | 'build' | 'settle';
+  kind: 'gather' | 'craft' | 'build' | 'settle' | 'upgrade';
   item: string;
+  // The building a construction or upgrade works on
+  building_id?: number;
   quantity: number;
   completed: number;
-  plot_id: number;
+  expected_amount?: number;
+  storage_warning?: boolean;
+  speed_up_price?: number;
+  plot_id: number | null;
   start_at: string;
   end_at: string;
   status: 'queued' | 'working' | 'completed' | 'cancelled';
   source: TribesAccount;
-  // Null for buildings, soldiers and defenses: they stand on the job's plot and never enter a pack or warehouse
+  // Null for buildings, weapons and defenses: they never enter a pack or warehouse.
   destination: TribesAccount | null;
 }
 export interface TribesUnit {
   id: number;
   tribe_id: number;
-  controller_id: number;
+  controller_id: number | null;
   item: string;
   quantity: number;
-  plot_id: number;
+  plot_id: number | null;
   target_id?: number | null;
   valid_target_ids: number[];
+  x: number | null;
+  y: number | null;
+  size: number;
 }
 export interface TribesListing {
   id: number;
@@ -83,8 +104,7 @@ export interface TribesListing {
   user_id: number | null;
   tribe_id: number | null;
   account: TribesAccount;
-  // Soldiers and defenses put up for sale keep their place on the plot they were standing on
-  escrow_unit?: {controller_id: number; plot_id: number};
+  unit_id?: number;
 }
 export interface TribesReaction {
   emoji: string;
@@ -116,7 +136,7 @@ export interface TribesAttack {
   unit_id: number;
   tribe_id: number;
   target_id: number;
-  controller_id: number;
+  controller_id: number | null;
   raw_damage: number;
   effective_damage: number;
 }
@@ -142,34 +162,25 @@ export interface TribesState {
   tournament: TribesTournament;
   server_time: string;
   catalog: {
-    balance?: {
-      land_costs: {tnb: number; lumber: number; stone: number; bread: number};
-      settlement_seconds: number;
-      starting_territory: string[];
-      market_allowances: Record<string, {capacity: number; refill_per_hour: number}>;
-    };
     land: Record<string, {resource: string; price: number}>;
     recipes: Record<string, {inputs: TribesInventory; seconds: number; facility: string | null}>;
-    units: Record<string, {damage: number; range: number}>;
+    units: Record<string, {damage: number; range: number; size: number; sea: boolean}>;
     defenses: Record<string, number>;
-    buildings: Record<string, {land: string[]; resource: string | null}>;
+    buildings: Record<string, {resource: string | null; size: number}>;
     items: string[];
     trade_items: string[];
     market_items?: string[];
-    max_members: number;
     queue_seconds: number;
-    gather_capacity: number;
-    unit_capacity: number;
-    building_capacity: number;
+    tile_size: number;
+    max_building_level: number;
+    food_items: string[];
+    immigration_per_member: number;
+    food_per_member_day: number;
     currency: string;
     gather_rate: number;
     // The emoji a player can put on a chat message
     reactions?: string[];
   };
-  market_allowances?: null | Record<
-    string,
-    {available: number; capacity: number; refill_per_hour: number; full_at: string}
-  >;
   viewer: null | {
     id: number;
     username: string;
@@ -179,8 +190,11 @@ export interface TribesState {
     wallet_balance: number;
     inventory: TribesInventory;
     production: TribesInventory;
-    experience: TribesInventory;
+    // Goods set aside for the viewer's own queued or running work, by item
+    reserved?: TribesInventory;
+    storage: TribesCapacity;
   };
+  applications: TribesApplication[];
   tribes: Tribe[];
   plots: TribesPlot[];
   jobs: TribesJob[];
@@ -211,4 +225,69 @@ export interface TribesPanelProps {
   state: TribesState;
   tribe?: Tribe;
   uploadEmblem?: TribesEmblemUpload;
+}
+
+export interface TribesCapacity {
+  used: number;
+  capacity: number;
+}
+// Whether a transfer_items action would go through now. It never says how much room is left.
+export interface TribesTransferCheck {
+  ok: boolean;
+  // Only the receiving pack, warehouse or silo lacks room
+  full: boolean;
+  detail: string | null;
+}
+interface TribesElectionTimes {
+  id: number;
+  opens_at: string;
+  closes_at: string;
+  // The viewer's own ballot. It is the only ballot anyone sees before voting closes.
+  my_vote?: number | null;
+}
+export interface TribesOpenElection extends TribesElectionTimes {
+  closed: false;
+  winner_id?: null;
+}
+// Once voting closes, the server publishes every counted ballot and records how the leader was chosen
+export interface TribesClosedElection extends TribesElectionTimes {
+  closed: true;
+  outcome: 'most_votes' | 'no_votes' | 'tie' | 'vacant';
+  // The citizens who shared the most votes. When there are several, a random draw picked the winner.
+  tied: number[];
+  // Citizens' names when voting closed, by ID, so the result still reads after people move away
+  usernames: Record<string, string>;
+  votes: Record<string, number>;
+  winner_id: number | null;
+}
+export type TribesElection = TribesClosedElection | TribesOpenElection;
+export interface TribesApplication {
+  id: number;
+  user_id: number;
+  username: string;
+  tribe_id: number;
+  inviter_id?: number | null;
+  payer: 'personal' | 'tribe' | 'inviter';
+  status: string;
+  kind: 'application' | 'invitation';
+}
+export interface TribesBuilding {
+  id: number;
+  item: string;
+  x: number;
+  y: number;
+  size: number;
+  level: number;
+  stored?: number;
+  capacity: number;
+  rate: number;
+  remaining_seconds?: number | null;
+  status: string;
+  job_id?: number | null;
+}
+export interface TribesPlotDetail {
+  plot: Omit<TribesPlot, 'buildings' | 'price'>;
+  tile_size: number;
+  tiles: {x: number; y: number; terrain: string}[];
+  buildings: TribesBuilding[];
 }

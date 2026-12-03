@@ -1,31 +1,51 @@
-import {FormEvent, useState} from 'react';
-import {Store, Tag} from 'lucide-react';
+import {FormEvent, ReactNode, useEffect, useRef, useState} from 'react';
+import {
+  CircleCheck,
+  Globe,
+  Handshake,
+  LoaderCircle,
+  Lock,
+  Plus,
+  Search,
+  Store,
+  TriangleAlert,
+  UserRound,
+  X,
+} from 'lucide-react';
 
 import {TribesAccount, TribesListing, TribesOrderLine, TribesPanelProps} from 'types/tribes';
 import {captureGameplayEvent} from 'utils/gameplayAnalytics';
 
 import ItemIcon from '../art/ItemIcon';
-import {
-  AccountField,
-  ACCOUNTS,
-  count,
-  label,
-  memberAvatar,
-  memberName,
-  ownedPlots,
-  plotName,
-  plural,
-  tribeName,
-  wholeNumber,
-} from '../common';
+import {count, plural, wholeNumber} from '../common';
 import EmptyState from '../components/EmptyState';
+import Flag from '../components/Flag';
 import PlayerAvatar from '../components/PlayerAvatar';
+import {canCancelListing} from '../economy';
 
-import {marketAllowance} from './allowance';
-import Create from './Create';
+import {CreateListing, ListingKind, WeaponListing} from './Create';
+import {
+  CATEGORIES,
+  Category,
+  checkOrder,
+  describeGoods,
+  holdings,
+  inCategory,
+  isManaged,
+  isOwn,
+  isWeapon,
+  matches,
+  PLACES,
+  Sort,
+  sortListings,
+  SORTS,
+  View,
+} from './market';
+import {EMPTY_PLACEMENT, Managed, Offer, Placement} from './Rows';
 import * as S from './Styles';
 
-type View = 'mine' | 'sale' | 'wanted';
+// How long the line about a finished trade stays in the order bar
+const RECEIPT_TIME = 8000;
 
 const VIEWS: {id: View; text: string}[] = [
   {id: 'sale', text: 'For sale'},
@@ -33,420 +53,659 @@ const VIEWS: {id: View; text: string}[] = [
   {id: 'mine', text: 'My listings'},
 ];
 
-const COPY: Record<View, {columns: string[]; empty: string; emptyTitle: string; intro: string}> = {
-  mine: {
-    columns: ['Item', 'Price', 'Left'],
-    empty: 'Offer goods for sale or ask for the ones you need. Your open orders are kept here.',
-    emptyTitle: 'You have nothing on the market',
-    intro: 'Your open orders. Cancelling one returns the goods or the TNB it set aside.',
-  },
-  sale: {
-    columns: ['Item', 'Price', 'Available', 'Quantity', 'Cost'],
-    empty: 'Everything on offer has been bought. Ask for what you need with a buy order.',
-    emptyTitle: 'The stalls are empty',
-    intro:
-      'Type a quantity next to anything you want and pay for all of it at once. Opening stock is the world’s finite supply and is never replenished.',
-  },
-  wanted: {
-    columns: ['Item', 'Pays', 'Wanted', 'Quantity', 'You get'],
-    empty: 'Nobody is asking for goods right now. A buy order of your own tells the world what you need.',
-    emptyTitle: 'No one is buying yet',
-    intro:
-      'Goods other players are asking for, with the TNB already set aside. Type how many you will supply and sell it all at once.',
-  },
-};
-
-const ACCOUNT_NAMES = {
-  goods: {personal: 'my pack', tribe: 'the warehouse'},
-  tnb: {personal: 'my wallet', tribe: 'the treasury'},
-};
+interface Section {
+  flag?: {code: string; name: string};
+  id: string;
+  listings: TribesListing[];
+  note?: string;
+  title: string;
+}
 
 const Market = (props: TribesPanelProps) => {
   const [account, setAccount] = useState<TribesAccount>('personal');
   const [amounts, setAmounts] = useState<Record<number, string>>({});
-  const [item, setItem] = useState('all');
-  const [stations, setStations] = useState<Record<number, string>>({});
+  const [category, setCategory] = useState<Category>('all');
+  const [confirming, setConfirming] = useState<number | null>(null);
+  const [kind, setKind] = useState<ListingKind>('sell');
+  const [placements, setPlacements] = useState<Record<number, Placement>>({});
+  const [query, setQuery] = useState('');
+  const [receipt, setReceipt] = useState<{id: number; text: string} | null>(null);
+  const [sort, setSort] = useState<Sort>('item');
+  const [submitting, setSubmitting] = useState(false);
   const [view, setView] = useState<View>('sale');
-  const {act, busy, canPlay, now, state, tribe} = props;
-  const copy = COPY[view];
-  const catalog = state.catalog.market_items ?? state.catalog.trade_items;
-  const other: TribesAccount = account === 'personal' ? 'tribe' : 'personal';
-  const plots = ownedPlots(state, tribe);
+  const create = useRef<HTMLElement>(null);
+  const {act, busy, canPlay, go, now, state, tribe} = props;
+  const closed = state.tournament.status !== 'active' || now >= new Date(state.tournament.ends_at).getTime();
+  const items = state.catalog.market_items ?? state.catalog.trade_items;
+  const leader = !!tribe && tribe.leader_id === state.viewer?.id;
   const selling = view === 'wanted';
-  const viewerId = state.viewer?.id;
+  const trading = canPlay && view !== 'mine';
 
-  const open = state.listings.filter((entry) => entry.quantity > 0);
+  const open = state.listings.filter((listing) => listing.quantity > 0);
   const groups: Record<View, TribesListing[]> = {
-    mine: open.filter((entry) => entry.user_id === viewerId),
-    sale: open.filter((entry) => entry.kind === 'sell'),
-    wanted: open.filter((entry) => entry.kind === 'buy'),
+    mine: open.filter((listing) => isManaged(state, tribe, listing)),
+    sale: open.filter((listing) => listing.kind === 'sell'),
+    wanted: open.filter((listing) => listing.kind === 'buy'),
   };
-  const position = (entry: TribesListing) =>
-    catalog.includes(entry.item) ? catalog.indexOf(entry.item) : catalog.length;
-  // Listings of one item sit together with the best offer first: the cheapest to buy, the best paid to supply
-  const shown = groups[view]
-    .filter((entry) => item === 'all' || entry.item === item)
-    .sort((a, b) => position(a) - position(b) || (selling ? b.price - a.price : a.price - b.price) || a.id - b.id);
+  const shown = sortListings(
+    groups[view].filter((listing) => inCategory(state, listing.item, category) && matches(state, listing, query)),
+    sort,
+    items,
+  );
+  const filtering = category !== 'all' || !!query.trim();
 
-  const funds = (source: TribesAccount) => (source === 'tribe' ? tribe?.treasury : state.viewer?.wallet_balance) ?? 0;
-  const held = (entry: string, source: TribesAccount = account) =>
-    (source === 'tribe' ? tribe?.inventory : state.viewer?.inventory)?.[entry] ?? 0;
-  // Why a listing cannot be filled by this player, if it cannot
-  const owner = (entry: TribesListing) => {
-    if (entry.user_id === viewerId) return 'Your listing';
-    if (entry.account === 'tribe' && entry.tribe_id === state.viewer?.tribe_id) return 'Your tribe’s listing';
-    return '';
+  const held = holdings(state, tribe, account);
+  const tradeable = (listing: TribesListing) =>
+    trading &&
+    !isOwn(state, tribe, listing) &&
+    (!isWeapon(state, listing.item) || (leader && account === 'tribe')) &&
+    (listing.kind === 'sell' || (held[listing.item] ?? 0) > 0);
+  // Every line the player has filled in on this tab, including any the search or a category now hides
+  const lines = groups[view]
+    .filter(tradeable)
+    .map((listing) => ({listing, quantity: Number(amounts[listing.id]) || 0}))
+    .filter((line) => line.quantity > 0);
+  const hidden = lines.filter((line) => !shown.includes(line.listing)).length;
+  const check = checkOrder(state, tribe, account, lines);
+  const other: TribesAccount = account === 'personal' ? 'tribe' : 'personal';
+  // The other account is offered only when it can take the whole order: pay for it and store every good
+  const canSwitch =
+    !!check.short &&
+    !!tribe &&
+    !checkOrder(state, tribe, other, lines).problem &&
+    (other === 'tribe' || !lines.some(({listing}) => isWeapon(state, listing.item)));
+  const goods = lines.reduce((sum, line) => sum + line.quantity, 0);
+
+  // A finished trade is described for a few seconds, or until the player starts a new order
+  useEffect(() => {
+    if (!receipt) return undefined;
+    const timer = window.setTimeout(() => setReceipt(null), RECEIPT_TIME);
+    return () => window.clearTimeout(timer);
+  }, [receipt]);
+
+  const handleAmount = (listing: TribesListing, text: string) => {
+    // A request takes no more than the player holds, an offer no more than it has left
+    const limit = listing.kind === 'buy' ? Math.min(listing.quantity, held[listing.item] ?? 0) : listing.quantity;
+    setAmounts((value) => ({...value, [listing.id]: wholeNumber(text, limit)}));
+    setReceipt(null);
   };
-  const allowance = (resource: string) => marketAllowance(state, resource, now);
-  const limit = (entry: TribesListing) =>
-    selling
-      ? Math.min(entry.quantity, held(entry.item))
-      : Math.min(entry.quantity, allowance(entry.item)?.available ?? entry.quantity);
-  // Soldiers and defenses stand on a plot, so buying a batch means saying where it will stand
-  const military = (entry: TribesListing) =>
-    !!(entry.escrow_unit || state.catalog.units[entry.item] || state.catalog.defenses[entry.item]);
 
-  // Only what is on screen is part of the order, so a listing hidden by the filter is never paid for unseen
-  const lines =
-    view === 'mine'
-      ? []
-      : shown
-          .filter((entry) => !owner(entry))
-          .map((entry) => ({listing: entry, quantity: Number(amounts[entry.id]) || 0}))
-          .filter((line) => line.quantity > 0);
-  const total = lines.reduce((sum, line) => sum + line.quantity * line.listing.price, 0);
-  // The first item the order asks for more of than the chosen pack or warehouse holds
-  const lacking = selling
-    ? Array.from(new Set(lines.map((line) => line.listing.item))).find(
-        (entry) =>
-          lines.filter((line) => line.listing.item === entry).reduce((sum, line) => sum + line.quantity, 0) >
-          held(entry),
-      )
-    : undefined;
-  const short = selling ? 0 : Math.max(0, total - funds(account));
-  const limited = selling
-    ? undefined
-    : Array.from(new Set(lines.map((line) => line.listing.item))).find(
-        (resource) =>
-          lines.filter((line) => line.listing.item === resource).reduce((sum, line) => sum + line.quantity, 0) >
-          (allowance(resource)?.available ?? Infinity),
-      );
+  const handleCancel = async (listing: TribesListing) => {
+    if (await act('cancel_listing', {listing_id: listing.id})) setConfirming(null);
+  };
 
-  const handleAmount = (entry: TribesListing, text: string) =>
-    setAmounts((value) => ({...value, [entry.id]: wholeNumber(text, limit(entry))}));
+  const handleClear = () => {
+    const ids = new Set(lines.map(({listing}) => listing.id));
+    setAmounts((value) => Object.fromEntries(Object.entries(value).filter(([id]) => !ids.has(Number(id)))));
+  };
+
+  const handleClearFilters = () => {
+    setCategory('all');
+    setQuery('');
+  };
+
+  const handleCreate = (next?: ListingKind) => {
+    if (next) setKind(next);
+    const card = create.current;
+    if (!card) return;
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    card.scrollIntoView?.({behavior: reduced ? 'auto' : 'smooth', block: 'start'});
+    card.querySelector<HTMLElement>('select[name="item"]')?.focus({preventScroll: true});
+  };
+
+  const handlePlacement = (listing: TribesListing, field: keyof Placement, value: string) =>
+    setPlacements((current) => ({
+      ...current,
+      [listing.id]: {...(current[listing.id] ?? EMPTY_PLACEMENT), [field]: value},
+    }));
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
-    if (limited || lacking || short) return;
+    if (!trading || submitting) return;
     if (!lines.length) {
       // Nothing was asked for yet: point at the first place a quantity goes instead of sending an empty order
       captureGameplayEvent('game_action_blocked', 'tribes', {action: 'fill_listings', reason: 'validation'});
-      form.querySelector<HTMLInputElement>('input[type="number"]')?.focus();
+      form.querySelector<HTMLElement>('input[type="number"], button[aria-pressed]')?.focus();
       return;
     }
-    if (!form.checkValidity()) {
+    if (check.problem || !form.checkValidity()) {
       captureGameplayEvent('game_action_blocked', 'tribes', {action: 'fill_listings', reason: 'validation'});
-      form.reportValidity();
+      if (!check.problem) form.reportValidity();
       return;
     }
-    const orders: TribesOrderLine[] = lines.map(({listing, quantity}) => ({
-      listing_id: listing.id,
-      quantity,
-      ...(military(listing) ? {plot_id: Number(stations[listing.id])} : {}),
-    }));
-    const success = await act('fill_listings', {account, orders});
-    if (!success) return;
-    setAmounts((value) => {
-      const next = {...value};
-      orders.forEach((line) => delete next[line.listing_id]);
-      return next;
+    const sent = [...lines];
+    const orders: TribesOrderLine[] = sent.map(({listing, quantity}) => {
+      const placement = placements[listing.id] ?? EMPTY_PLACEMENT;
+      return {
+        listing_id: listing.id,
+        quantity,
+        ...(isWeapon(state, listing.item)
+          ? {
+              plot_id: Number(placement.plot),
+              tile_x: Number(placement.column) - 1,
+              tile_y: Number(placement.row) - 1,
+            }
+          : {}),
+      };
     });
+    setSubmitting(true);
+    const success = await act('fill_listings', {account, orders});
+    setSubmitting(false);
+    if (!success) return;
+    const ids = new Set(orders.map((line) => line.listing_id));
+    const keep = <T,>(value: Record<number, T>) =>
+      Object.fromEntries(Object.entries(value).filter(([id]) => !ids.has(Number(id))));
+    setAmounts(keep);
+    setPlacements(keep);
+    const placed = sent.some(({listing}) => isWeapon(state, listing.item));
+    let text = `Bought ${describeGoods(sent)} for ${count(check.total)} TNB. `;
+    text += placed ? 'Weapons stand where you placed them.' : `They are in ${PLACES.goods[account]}.`;
+    if (selling) text = `Sold ${describeGoods(sent)} for ${count(check.total)} TNB, paid into ${PLACES.tnb[account]}.`;
+    setReceipt({id: Date.now(), text});
   };
 
-  const renderNote = () => {
-    if (limited)
+  const handleView = (next: View) => {
+    setConfirming(null);
+    setReceipt(null);
+    setView(next);
+  };
+
+  const renderBalances = () => {
+    if (account === 'tribe')
       return (
-        <S.OrderNote $short>
-          Your tribe can buy {count(allowance(limited)?.available)} more {label(limited).toLowerCase()} now, across all
-          listings and payment accounts.
-        </S.OrderNote>
+        <S.Balances aria-live="polite">
+          <span>
+            <ItemIcon item="treasury" size={18} />
+            <strong>{count(tribe?.treasury)}</strong> TNB in the treasury
+          </span>
+          <span>
+            <ItemIcon item="warehouse" size={18} />
+            Warehouse <strong>{count(tribe?.storage?.materials.used)}</strong> /{' '}
+            {count(tribe?.storage?.materials.capacity)}
+          </span>
+          <span>
+            <ItemIcon item="silo" size={18} />
+            Silo <strong>{count(tribe?.storage?.food.used)}</strong> / {count(tribe?.storage?.food.capacity)}
+          </span>
+        </S.Balances>
       );
-    if (lacking)
+    return (
+      <S.Balances aria-live="polite">
+        <span>
+          <ItemIcon item="tnb" size={18} />
+          <strong>{count(state.viewer?.wallet_balance)}</strong> TNB in your wallet
+        </span>
+        <span>
+          <ItemIcon item="pack" size={18} />
+          Pack <strong>{count(state.viewer?.storage.used)}</strong> / {count(state.viewer?.storage.capacity)}
+        </span>
+      </S.Balances>
+    );
+  };
+
+  const renderEmpty = () => {
+    if (filtering)
       return (
-        <S.OrderNote $short>
-          {held(lacking)
-            ? `${ACCOUNTS.goods[account].text} holds only ${count(held(lacking))} ${label(lacking).toLowerCase()}.`
-            : `There is no ${label(lacking).toLowerCase()} in ${ACCOUNT_NAMES.goods[account]}.`}
-        </S.OrderNote>
+        <EmptyState scene="stall" title="Nothing matches">
+          {query.trim() ? `No listing here matches “${query.trim()}”` : 'No listing here is in that category'}
+          {category !== 'all' && query.trim() ? ' in that category.' : '.'}{' '}
+          <S.Button $secondary $size="small" onClick={handleClearFilters} type="button">
+            Show everything
+          </S.Button>
+        </EmptyState>
       );
-    if (short)
+    if (view === 'mine')
       return (
-        <S.OrderNote $short>
-          {count(short)} TNB more than {ACCOUNT_NAMES.tnb[account]} holds.
-          {funds(other) >= total && (
+        <EmptyState scene="stall" title="You have nothing on the market">
+          Offer goods at your price, or set TNB aside and ask for what you need. Your open listings and your country’s
+          are kept here.{' '}
+          {canPlay && (
+            <S.Button $secondary $size="small" onClick={() => handleCreate()} type="button">
+              Create a listing
+            </S.Button>
+          )}
+        </EmptyState>
+      );
+    if (view === 'wanted')
+      return (
+        <EmptyState scene="stall" title="No one is buying yet">
+          When players or countries ask for goods, their requests appear here with the TNB already set aside.{' '}
+          {canPlay && (
+            <S.Button $secondary $size="small" onClick={() => handleCreate('buy')} type="button">
+              Place a buy order
+            </S.Button>
+          )}
+        </EmptyState>
+      );
+    return (
+      <EmptyState scene="stall" title="The stalls are empty">
+        Everything on offer has been bought. Ask the world for what you need with a buy order.{' '}
+        {canPlay && (
+          <S.Button $secondary $size="small" onClick={() => handleCreate('buy')} type="button">
+            Place a buy order
+          </S.Button>
+        )}
+      </EmptyState>
+    );
+  };
+
+  const renderNote = (): ReactNode => {
+    if (check.problem)
+      return (
+        <S.OrderNote $tone="problem">
+          <TriangleAlert aria-hidden size={14} />
+          <span>{check.problem}</span>
+          {canSwitch && (
             <button onClick={() => setAccount(other)} type="button">
-              Use {ACCOUNT_NAMES.tnb[other]}
+              Pay from {PLACES.tnb[other]}
             </button>
           )}
         </S.OrderNote>
       );
-    if (selling)
-      return <S.OrderNote>{lines.length ? `For ${plural(lines.length, 'order')}` : 'Nothing chosen yet'}</S.OrderNote>;
-    return (
-      <S.OrderNote>
-        {lines.length ? 'of ' : ''}
-        {count(funds(account))} TNB in {ACCOUNT_NAMES.tnb[account]}
-      </S.OrderNote>
-    );
-  };
-
-  const renderSeller = (entry: TribesListing) => {
-    if (view === 'mine') {
-      if (entry.escrow_unit) return <span>Selling from your arsenal</span>;
+    if (hidden)
       return (
-        <span>
-          {entry.kind === 'sell'
-            ? `Selling from ${ACCOUNT_NAMES.goods[entry.account]}`
-            : `Paying from ${ACCOUNT_NAMES.tnb[entry.account]}`}
-        </span>
+        <S.OrderNote $tone="problem">
+          <span>
+            {hidden === 1 ? '1 line in your order is' : `${hidden} lines in your order are`} hidden by your search.
+          </span>
+          <button onClick={handleClearFilters} type="button">
+            Show all
+          </button>
+        </S.OrderNote>
       );
-    }
-    if (!entry.user_id) return <span title="The world’s finite supply. Never replenished.">Opening stock</span>;
+    if (receipt)
+      return (
+        <S.OrderNote $tone="done">
+          <CircleCheck aria-hidden size={14} />
+          <span>{receipt.text}</span>
+        </S.OrderNote>
+      );
+    if (selling)
+      return <S.OrderNote>{`From ${PLACES.goods[account]} · TNB is paid into ${PLACES.tnb[account]}`}</S.OrderNote>;
+    // Weapons skip storage and stand on the plot chosen for them
+    const weapons = lines.filter(({listing}) => isWeapon(state, listing.item)).length;
+    let destination = `goods go into ${PLACES.goods[account]}`;
+    if (weapons)
+      destination = weapons < lines.length ? `${destination}, weapons onto your land` : 'weapons stand on your land';
+    return <S.OrderNote>{`Paid from ${PLACES.tnb[account]} · ${destination}`}</S.OrderNote>;
+  };
+
+  const renderNotice = () => {
+    if (!state.viewer) return <S.Hint>Sign in and join a country to trade.</S.Hint>;
+    if (state.tournament.status === 'finished')
+      return (
+        <S.Banner $tone="neutral">Trading has closed. These listings were open when the tournament ended.</S.Banner>
+      );
+    if (closed) return <S.Banner $tone="neutral">Trading is closed while the final battle is fought.</S.Banner>;
+    if (!tribe)
+      return (
+        <S.Callout>
+          <Handshake size={18} />
+          <div>
+            Join a country to buy and sell. Your personal listings stay on the market and still pay your wallet.
+          </div>
+          {go && (
+            <S.Button $secondary $size="small" onClick={() => go('rosters')} type="button">
+              Find a country
+            </S.Button>
+          )}
+        </S.Callout>
+      );
+    return null;
+  };
+
+  const renderOrderBar = () => {
+    if (!trading || !groups[view].length) return null;
+    let action = selling ? 'Sell' : 'Buy';
+    if (submitting) action = selling ? 'Selling…' : 'Buying…';
     return (
-      <>
-        <S.AvatarLink aria-hidden="true" tabIndex={-1} to={`/profile/${entry.user_id}`}>
-          <PlayerAvatar avatar={memberAvatar(state, entry.user_id)} name={memberName(state, entry.user_id)} size={16} />
-        </S.AvatarLink>
-        <span>
-          <S.ProfileLink to={`/profile/${entry.user_id}`}>{memberName(state, entry.user_id)}</S.ProfileLink>
-          {' · '}
-          {tribeName(state, entry.tribe_id)}
-        </span>
-      </>
+      <S.OrderBar>
+        <S.OrderSummary aria-live="polite">
+          <strong>
+            {check.total > 0 && <S.SummaryTotal>{count(check.total)} TNB</S.SummaryTotal>}
+            <span>
+              {lines.length
+                ? `${plural(lines.length, 'line')} · ${plural(goods, 'item')}`
+                : 'Nothing in your order yet'}
+            </span>
+            {lines.length > 0 && (
+              <button onClick={handleClear} type="button">
+                Clear
+              </button>
+            )}
+          </strong>
+          {renderNote()}
+        </S.OrderSummary>
+        <S.OrderTotal>
+          <span>{selling ? 'You receive' : 'Total'}</span>
+          <strong>{check.total ? `${count(check.total)} TNB` : '—'}</strong>
+        </S.OrderTotal>
+        <S.Button disabled={!!check.problem} type="submit">
+          {submitting && (
+            <S.Busy aria-hidden>
+              <LoaderCircle size={16} />
+            </S.Busy>
+          )}
+          {action}
+        </S.Button>
+      </S.OrderBar>
     );
   };
 
-  const renderTrade = (entry: TribesListing) => {
-    const name = label(entry.item).toLowerCase();
-    if (view === 'mine')
-      return canPlay ? (
-        <S.Manage>
-          <S.Button
-            $size="small"
-            $variant="danger"
-            aria-label={`Cancel the listing for ${name} at ${count(entry.price)} TNB each and return what it set aside`}
-            onClick={() => act('cancel_listing', {listing_id: entry.id})}
-            type="button"
-          >
-            Cancel
-          </S.Button>
-        </S.Manage>
-      ) : null;
-    if (!canPlay) return null;
-    if (owner(entry)) return <S.Own>{owner(entry)}</S.Own>;
-    if (selling && !held(entry.item)) return <S.Own>None in {ACCOUNT_NAMES.goods[account]}</S.Own>;
-    if (!selling && allowance(entry.item)?.available === 0) return <S.Own>Tribe allowance refilling</S.Own>;
-    const quantity = Number(amounts[entry.id]) || 0;
-    return (
-      <>
-        <S.Amount>
-          <S.Field>
-            <input
-              aria-label={`How many ${name} to ${selling ? 'sell' : 'buy'} at ${count(entry.price)} TNB each`}
-              inputMode="numeric"
-              max={limit(entry)}
-              min={1}
-              name={`quantity-${entry.id}`}
-              onChange={(event) => handleAmount(entry, event.target.value)}
-              placeholder="0"
-              step="1"
-              type="number"
-              value={amounts[entry.id] ?? ''}
-            />
-          </S.Field>
-        </S.Amount>
-        <S.Cost $empty={!quantity}>{quantity ? `${count(quantity * entry.price)} TNB` : '—'}</S.Cost>
-        {military(entry) && (
-          <S.Station>
-            Station at
-            <select
-              aria-label={`Where the ${name} will be stationed`}
-              name={`plot-${entry.id}`}
-              onChange={(event) => setStations((value) => ({...value, [entry.id]: event.target.value}))}
-              required={quantity > 0}
-              value={stations[entry.id] ?? ''}
-            >
-              <option value="">Choose an owned plot</option>
-              {plots.map((plot) => (
-                <option key={plot.id} value={plot.id}>
-                  {plotName(plot)}
-                </option>
-              ))}
-            </select>
-          </S.Station>
-        )}
-      </>
-    );
-  };
-
-  const renderOffer = (entry: TribesListing) => (
-    <S.Offer key={entry.id}>
-      <S.Icon>
-        <ItemIcon item={entry.item} size={24} />
-      </S.Icon>
-      <S.Name>{label(entry.item)}</S.Name>
-      <S.Seller>{renderSeller(entry)}</S.Seller>
-      <S.Price>
-        {count(entry.price)} TNB<small> each</small>
-      </S.Price>
-      <S.Stock>
-        {count(entry.quantity)}
-        <em> {entry.kind === 'sell' ? 'left' : 'wanted'}</em>
-        {selling && canPlay && !owner(entry) && !!held(entry.item) && (
-          <small> You have {count(held(entry.item))}</small>
-        )}
-      </S.Stock>
-      {renderTrade(entry)}
-    </S.Offer>
+  const renderRows = (listings: TribesListing[]) => (
+    <S.Rows>
+      {listings.map((listing) =>
+        view === 'mine' ? (
+          <Managed
+            canCancel={canCancelListing(state, listing)}
+            closed={closed}
+            confirming={confirming === listing.id}
+            key={listing.id}
+            listing={listing}
+            onCancel={handleCancel}
+            onConfirm={(value) => setConfirming(value?.id ?? null)}
+            state={state}
+          />
+        ) : (
+          <Offer
+            account={account}
+            amount={amounts[listing.id] ?? ''}
+            canPlay={trading}
+            key={listing.id}
+            leader={leader}
+            listing={listing}
+            onAccount={setAccount}
+            onAmount={handleAmount}
+            onPlacement={handlePlacement}
+            placement={placements[listing.id] ?? EMPTY_PLACEMENT}
+            state={state}
+            tribe={tribe}
+          />
+        ),
+      )}
+    </S.Rows>
   );
+
+  const renderTitles = () => {
+    if (view === 'mine')
+      return (
+        <S.ColumnTitles $mode="manage" aria-hidden="true">
+          <span>Listing</span>
+          <span>Price</span>
+          <span>Left</span>
+          <span>Held</span>
+          <span />
+        </S.ColumnTitles>
+      );
+    if (!trading)
+      return (
+        <S.ColumnTitles $mode="view" aria-hidden="true">
+          <span>Item</span>
+          <span>Price</span>
+          <span>{selling ? 'Wanted' : 'Available'}</span>
+        </S.ColumnTitles>
+      );
+    return (
+      <S.ColumnTitles $mode={selling ? 'supply' : 'trade'} aria-hidden="true">
+        <span>Item</span>
+        <span>Price</span>
+        <span>{selling ? 'Wanted' : 'Available'}</span>
+        <span>Quantity</span>
+        <span>{selling ? 'You get' : 'Cost'}</span>
+      </S.ColumnTitles>
+    );
+  };
+
+  const renderTrading = () => {
+    if (!trading) return null;
+    return (
+      <S.Trading>
+        <S.FieldGroup aria-label="Trading as" role="radiogroup">
+          Trading as
+          <S.Segmented>
+            <S.Segment>
+              <input
+                checked={account === 'personal'}
+                name="market-account"
+                onChange={() => setAccount('personal')}
+                type="radio"
+                value="personal"
+              />
+              <span>
+                {state.viewer ? (
+                  <PlayerAvatar avatar={state.viewer.avatar} name={state.viewer.username} size={18} />
+                ) : (
+                  <UserRound aria-hidden size={16} />
+                )}
+                Personal
+              </span>
+            </S.Segment>
+            <S.Segment>
+              <input
+                checked={account === 'tribe'}
+                name="market-account"
+                onChange={() => setAccount('tribe')}
+                type="radio"
+                value="tribe"
+              />
+              <span>
+                <Flag code={tribe?.country_code} decorative name={tribe?.name} size={18} />
+                {tribe?.name}
+              </span>
+            </S.Segment>
+          </S.Segmented>
+        </S.FieldGroup>
+        {renderBalances()}
+      </S.Trading>
+    );
+  };
+
+  const sections = (): Section[] => {
+    if (view === 'sale')
+      return [
+        {
+          id: 'opening',
+          listings: shown.filter((listing) => listing.user_id === null),
+          note: 'The world’s starting supply. It is never restocked.',
+          title: 'Opening market',
+        },
+        {id: 'players', listings: shown.filter((listing) => listing.user_id !== null), title: 'Players and countries'},
+      ];
+    if (view === 'wanted')
+      return [
+        {
+          id: 'requests',
+          listings: shown,
+          note: 'The buyer’s TNB is already set aside. Sell into a request at its price.',
+          title: 'Buy orders',
+        },
+      ];
+    return [
+      {
+        id: 'personal',
+        listings: shown.filter((listing) => listing.account === 'personal'),
+        note: 'Only you can cancel these. They stay yours if you move country.',
+        title: 'Personal',
+      },
+      {
+        flag: tribe ? {code: tribe.country_code, name: tribe.name} : undefined,
+        id: 'country',
+        listings: shown.filter((listing) => listing.account === 'tribe'),
+        note: 'Any citizen can cancel goods listings. The leader manages weapons.',
+        title: tribe?.name ?? 'Your country',
+      },
+    ];
+  };
 
   return (
     <S.Grid $wide>
-      <S.Sheet aria-label="Marketplace listings">
-        <S.SheetHead>
-          <S.Eyebrow>
-            <Store size={14} /> The global marketplace
-          </S.Eyebrow>
-          <h2>Every tribe has something to offer.</h2>
-          <S.Muted>{copy.intro}</S.Muted>
-          <S.Filters>
-            <S.FieldGroup aria-label="Show" role="radiogroup">
-              Show
-              <S.Segmented>
-                {VIEWS.map(({id, text}) => (
-                  <S.Segment key={id}>
-                    <input
-                      checked={view === id}
-                      name="listing-view"
-                      onChange={() => setView(id)}
-                      type="radio"
-                      value={id}
-                    />
-                    <span>
-                      {text}
-                      <S.TabCount>{count(groups[id].length)}</S.TabCount>
-                    </span>
-                  </S.Segment>
+      <S.Sheet aria-labelledby="market-title">
+        <S.Head>
+          <S.HeadTop>
+            <div>
+              <S.Eyebrow>
+                <Store size={14} /> World market
+              </S.Eyebrow>
+              <h2 id="market-title">Every country has something to offer</h2>
+            </div>
+            {canPlay && (
+              <S.Button $secondary $size="small" onClick={() => handleCreate()} type="button">
+                <Plus aria-hidden size={15} />
+                New listing
+              </S.Button>
+            )}
+          </S.HeadTop>
+          {renderNotice()}
+          <S.FieldGroup aria-label="Listings to show" role="radiogroup">
+            <S.Views>
+              {VIEWS.filter(({id}) => id !== 'mine' || state.viewer).map(({id, text}) => (
+                <S.Segment key={id}>
+                  <input
+                    checked={view === id}
+                    name="market-view"
+                    onChange={() => handleView(id)}
+                    type="radio"
+                    value={id}
+                  />
+                  <span>
+                    {text}
+                    <S.TabCount>{count(groups[id].length)}</S.TabCount>
+                  </span>
+                </S.Segment>
+              ))}
+            </S.Views>
+          </S.FieldGroup>
+          {renderTrading()}
+          <S.Toolbar>
+            <S.Search>
+              <Search aria-hidden size={16} />
+              <input
+                aria-label="Search the market"
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={`Search goods, ${selling ? 'buyers' : 'sellers'} or countries`}
+                type="search"
+                value={query}
+              />
+              {query && (
+                <button aria-label="Clear the search" onClick={() => setQuery('')} type="button">
+                  <X size={15} />
+                </button>
+              )}
+            </S.Search>
+            <S.Sort>
+              Sort
+              <select aria-label="Sort listings" onChange={(event) => setSort(event.target.value as Sort)} value={sort}>
+                {SORTS.map(({id, text}) => (
+                  <option key={id} value={id}>
+                    {text}
+                  </option>
                 ))}
-              </S.Segmented>
-            </S.FieldGroup>
-            <S.Field>
-              Resource
-              <S.IconControl>
-                <ItemIcon item={item === 'all' ? 'crates' : item} size={24} />
-                <select onChange={(event) => setItem(event.target.value)} value={item}>
-                  <option value="all">All resources</option>
-                  {catalog.map((entry) => (
-                    <option key={entry} value={entry}>
-                      {label(entry)}
-                    </option>
-                  ))}
-                </select>
-              </S.IconControl>
-            </S.Field>
-          </S.Filters>
-        </S.SheetHead>
+              </select>
+            </S.Sort>
+          </S.Toolbar>
+          <S.Chips aria-label="Category" role="radiogroup">
+            {CATEGORIES.map(({id, text}) => (
+              <S.Chip key={id}>
+                <input
+                  checked={category === id}
+                  name="market-category"
+                  onChange={() => setCategory(id)}
+                  type="radio"
+                  value={id}
+                />
+                <span>{text}</span>
+              </S.Chip>
+            ))}
+          </S.Chips>
+        </S.Head>
         <form noValidate onSubmit={handleSubmit}>
           <fieldset disabled={busy}>
-            <S.SheetList $roomy={view !== 'sale'}>
+            <S.List>
               {shown.length ? (
                 <>
-                  <S.ColumnTitles aria-hidden="true">
-                    {copy.columns.map((title, index) => (
-                      <span key={title}>{canPlay || view === 'mine' || index < 3 ? title : ''}</span>
+                  {renderTitles()}
+                  {sections()
+                    .filter((section) => section.listings.length)
+                    .map((section) => (
+                      <S.Section aria-labelledby={`market-${section.id}`} key={section.id}>
+                        <S.SectionHead>
+                          <h3 id={`market-${section.id}`}>
+                            {section.id === 'opening' && <Globe aria-hidden size={14} />}
+                            {section.flag && (
+                              <Flag code={section.flag.code} decorative name={section.flag.name} size={18} />
+                            )}
+                            {section.title}
+                            <small>{count(section.listings.length)}</small>
+                          </h3>
+                          {section.note && <p>{section.note}</p>}
+                        </S.SectionHead>
+                        {renderRows(section.listings)}
+                      </S.Section>
                     ))}
-                  </S.ColumnTitles>
-                  <S.Offers>{shown.map(renderOffer)}</S.Offers>
                 </>
               ) : (
-                <S.SheetEmpty>
-                  <EmptyState
-                    scene="stall"
-                    title={item === 'all' ? copy.emptyTitle : `No ${label(item).toLowerCase()} here`}
-                  >
-                    {item === 'all' ? copy.empty : 'Nothing matches that resource. Try another, or show them all.'}
-                  </EmptyState>
-                </S.SheetEmpty>
+                <S.Empty>{renderEmpty()}</S.Empty>
               )}
-            </S.SheetList>
-            {canPlay && view !== 'mine' && !!shown.length && (
-              <S.OrderBar>
-                <S.OrderFrom>
-                  <AccountField
-                    label={selling ? 'Sell from' : 'Pay from'}
-                    mode={selling ? 'goods' : 'tnb'}
-                    name="order-account"
-                    onChange={setAccount}
-                    value={account}
-                  />
-                </S.OrderFrom>
-                <S.OrderTotal aria-live="polite">
-                  <span>{selling ? 'You receive' : 'Total'}</span>
-                  <strong>{total ? `${count(total)} TNB` : '—'}</strong>
-                  {renderNote()}
-                </S.OrderTotal>
-                <S.Button disabled={!!limited || !!lacking || !!short} type="submit">
-                  {selling ? 'Sell' : 'Buy'}
-                </S.Button>
-                <S.AccountHint>
-                  {selling
-                    ? `TNB goes into ${ACCOUNT_NAMES.tnb[account]}`
-                    : `Goods go into ${ACCOUNT_NAMES.goods[account]}`}
-                </S.AccountHint>
-              </S.OrderBar>
-            )}
+            </S.List>
+            {renderOrderBar()}
           </fieldset>
         </form>
       </S.Sheet>
       <S.Stack>
-        {state.market_allowances && (
-          <S.Card aria-label="Shared market purchase allowances">
-            <S.Eyebrow>Shared by your whole tribe</S.Eyebrow>
-            <h2>Purchase allowances</h2>
-            <S.Muted>
-              Resources and tools use these shared allowances, whether paid from a personal wallet or the treasury.
-              Allowances refill over time up to their cap. Buy orders use allowance when someone fills them.
-            </S.Muted>
-            {Object.keys(state.market_allowances)
-              .filter((resource) => item === 'all' || resource === item)
-              .map((resource) => {
-                const value = allowance(resource)!;
-                return (
-                  <S.Row key={resource}>
-                    <S.RowMain>
-                      <ItemIcon item={resource} size={26} />
-                      <div>
-                        <strong>{label(resource)}</strong>
-                        <small>Refills {count(value.refill_per_hour)} per hour</small>
-                      </div>
-                    </S.RowMain>
-                    <strong>
-                      {count(value.available)} / {count(value.capacity)}
-                    </strong>
-                  </S.Row>
-                );
-              })}
-          </S.Card>
+        {canPlay && (
+          <CreateListing
+            {...props}
+            account={account}
+            anchor={create}
+            kind={kind}
+            onAccount={setAccount}
+            onKind={setKind}
+          />
         )}
-        <Create {...props} />
-        <S.Banner>
-          <Tag size={18} />
-          <div>
-            Goods expire at the end of the tournament. Unfilled buy orders return their TNB escrow. Completed purchases
-            are final; spent TNB is not reset or replenished.
-          </div>
-        </S.Banner>
+        {canPlay && leader && <WeaponListing {...props} />}
+        <S.Card aria-labelledby="market-rules-title">
+          <S.Eyebrow>
+            <Handshake size={14} /> Fair trade
+          </S.Eyebrow>
+          <h2 id="market-rules-title">How the market works</h2>
+          <S.Notes>
+            <li>
+              <ItemIcon item="pack" size={22} />
+              <span>
+                <strong>Personal trades</strong> use your wallet and pack. Your personal listings stay yours if you move
+                country.
+              </span>
+            </li>
+            <li>
+              <ItemIcon item="treasury" size={22} />
+              <span>
+                <strong>Country trades</strong> use the treasury, warehouse and silo. Any citizen can cancel country
+                goods listings; the leader manages weapons.
+              </span>
+            </li>
+            <li>
+              <Lock aria-hidden size={18} />
+              <span>
+                <strong>Listed goods are committed.</strong> They keep their storage space until they sell or are
+                cancelled. A buy order holds its TNB until it is filled.
+              </span>
+            </li>
+            <li>
+              <CircleCheck aria-hidden size={18} />
+              <span>
+                <strong>Orders are all or nothing.</strong> Every line completes together, or none of them does.
+              </span>
+            </li>
+            <li>
+              <Globe aria-hidden size={18} />
+              <span>
+                <strong>Opening-market</strong> sales, like land, immigration and speed-up payments, go to the game
+                rewards fund when the tournament ends.
+              </span>
+            </li>
+          </S.Notes>
+        </S.Card>
       </S.Stack>
     </S.Grid>
   );
