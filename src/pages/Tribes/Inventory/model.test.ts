@@ -219,7 +219,7 @@ describe('item descriptions', () => {
     expect(purpose(catalog, 'lumber')).toBe('Used for axes, weapons and defenses');
     expect(purpose(catalog, 'axe')).toBe('Doubles your timber gathering while in your pack');
     expect(purpose(catalog, 'wheat')).toBe('Used for bread');
-    expect(purpose(catalog, 'bread')).toBe('Feeds citizens, 5 each a day');
+    expect(purpose(catalog, 'bread')).toBe('Feeds citizens, 3 each a day');
   });
 
   it('reads where a good comes from and what it goes into from the catalog', () => {
@@ -252,9 +252,9 @@ describe('food and money', () => {
   it('turns the meals in the silo into days of food', () => {
     const state = stocked();
     const tribe = state.tribes[0];
-    expect(daysText(mealDays(state, {...tribe, food: 8})!)).toBe('under a day');
-    expect(daysText(mealDays(state, {...tribe, food: 20})!)).toBe('2 days');
-    expect(daysText(mealDays(state, {...tribe, food: 25})!)).toBe('about 2 days');
+    expect(daysText(mealDays(state, {...tribe, food: 3})!)).toBe('under a day');
+    expect(daysText(mealDays(state, {...tribe, food: 12})!)).toBe('2 days');
+    expect(daysText(mealDays(state, {...tribe, food: 15})!)).toBe('about 2 days');
     expect(daysText(mealDays(state, {...tribe, food: 0})!)).toBe('none left');
   });
 

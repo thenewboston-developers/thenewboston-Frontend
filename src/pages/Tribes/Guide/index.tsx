@@ -109,7 +109,7 @@ const PlotDiagram = () => (
 const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
   const [citizens, setCitizens] = useState(8);
   const [storage, setStorage] = useState<'personal' | 'country'>('personal');
-  const dailyFood = catalog?.food_per_member_day ?? 5;
+  const dailyFood = catalog?.food_per_member_day ?? 3;
   const fishRecipe = catalog?.recipes.smoked_fish ?? {inputs: {fish: 4}, seconds: 180, facility: null};
   const immigration = catalog?.immigration_per_member ?? 20;
   const mealRecipe = catalog?.recipes.bread ?? {inputs: {wheat: 4}, seconds: 180, facility: null};

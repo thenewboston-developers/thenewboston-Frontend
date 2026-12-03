@@ -47,17 +47,17 @@ test('the guide offers an accessible food example while the live catalog is unav
   expect(slider).toHaveAttribute('min', '1');
   expect(slider).toHaveAttribute('max', '24');
   expect(slider.value).toBe('8');
-  expect(food.querySelector('[aria-live="polite"]')).toHaveTextContent('40 meals / day');
-  expect(food).toHaveTextContent('160 wheat to make them');
-  expect(food).toHaveTextContent('One worker needs 2h 0m to craft that much bread');
+  expect(food.querySelector('[aria-live="polite"]')).toHaveTextContent('24 meals / day');
+  expect(food).toHaveTextContent('96 wheat to make them');
+  expect(food).toHaveTextContent('One worker needs 1h 12m to craft that much bread');
   expect(food).toHaveTextContent('not your country’s current food supply');
   expect(container).toHaveTextContent('The live recipe catalog appears here when it finishes loading');
   expect(container.querySelector('table')).toBeNull();
 });
 
 test.each([
-  [1, 5, 20, '15m'],
-  [24, 120, 480, '6h 0m'],
+  [1, 3, 12, '9m'],
+  [24, 72, 288, '3h 36m'],
 ])('feeding %i citizens updates meals, wheat and crafting time', async (citizens, meals, wheat, time) => {
   await render(catalog());
   await setCitizens(Number(citizens));
@@ -73,16 +73,16 @@ test('arriving catalog rates and recipes recalculate the chosen population witho
   await render();
   await setCitizens(12);
   const rules = catalog();
-  rules.food_per_member_day = 3;
+  rules.food_per_member_day = 4;
   rules.recipes.bread = {inputs: {wheat: 6}, seconds: 90, facility: null};
   rules.recipes.smoked_fish = {inputs: {fish: 2}, seconds: 240, facility: null};
   await render(rules);
   const slider = container.querySelector<HTMLInputElement>('input[type="range"]')!;
   const food = slider.closest('article')!;
   expect(slider.value).toBe('12');
-  expect(food.querySelector('[aria-live="polite"]')).toHaveTextContent('36 meals / day');
-  expect(food).toHaveTextContent('216 wheat to make them');
-  expect(food).toHaveTextContent('One worker needs 54m to craft that much bread');
+  expect(food.querySelector('[aria-live="polite"]')).toHaveTextContent('48 meals / day');
+  expect(food).toHaveTextContent('288 wheat to make them');
+  expect(food).toHaveTextContent('One worker needs 1h 12m to craft that much bread');
   expect(food).toHaveTextContent('6 wheat');
   expect(food).toHaveTextContent('2 fish → 1 smoked fish in 4m');
 });

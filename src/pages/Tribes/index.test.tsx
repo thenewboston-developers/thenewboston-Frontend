@@ -277,12 +277,12 @@ afterEach(async () => {
 });
 
 test('keeps tournament navigation and shows country food, shelter and storage', async () => {
-  state.tribes[0].food = 100;
+  state.tribes[0].food = 60;
   state.jobs = [fullQueue];
   await render();
   expect(container).toHaveTextContent('Feed your citizens. Build your country.');
   expect(container).toHaveTextContent('Shelter2of 4 beds taken');
-  expect(container).toHaveTextContent('Lasts 10 days at 10 a day, past the final battle.');
+  expect(container).toHaveTextContent('Lasts 10 days at 6 a day, past the final battle.');
   expect(container).toHaveTextContent('Warehouse');
   expect(container).toHaveTextContent('20 of 100 used');
   expect(button('Countries')).toBeDefined();

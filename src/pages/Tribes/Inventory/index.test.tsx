@@ -128,7 +128,7 @@ describe('storage', () => {
     expect(warehouse).toContain('7 reserved for work');
     expect(container.textContent).toContain('Yours alone');
     expect(container.textContent).toContain('United States · shared');
-    expect(container.textContent).toContain('8 meals feed 2 citizens for under a day.');
+    expect(container.textContent).toContain('8 meals feed 2 citizens for about 1 day.');
   });
 
   test('says what a part of a meter holds when the pointer is on it', async () => {

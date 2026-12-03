@@ -63,7 +63,7 @@ test('shows shelter, meals, land and army, each with a way to the section that c
   expect(meter('Beds').children).toHaveLength(4);
   expect(vital('Meals').textContent).toContain('8in the silo');
   expect(meter('Meals').getAttribute('aria-valuetext')).toBe(
-    'Meals last under a day. The final battle is about 6 days away.',
+    'Meals last about 1 day. The final battle is about 6 days away.',
   );
   expect(vital('Land').textContent).toContain('1plot');
   expect(vital('Land').textContent).toContain('2 buildings on your land.');

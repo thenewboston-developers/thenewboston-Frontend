@@ -27,7 +27,7 @@ export const testState = (): TribesState => ({
     },
     currency: 'TNB',
     defenses: {stone_wall: 100},
-    food_per_member_day: 5,
+    food_per_member_day: 3,
     gather_rate: 10,
     immigration_per_member: 20,
     items: ['timber', 'wheat', 'bread'],

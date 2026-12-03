@@ -37,7 +37,7 @@ const catalog: TribesState['catalog'] = {
   max_building_level: 5,
   food_items: ['wheat', 'fish', 'bread', 'smoked_fish'],
   immigration_per_member: 20,
-  food_per_member_day: 5,
+  food_per_member_day: 3,
   defenses: {},
   gather_rate: 10,
   items: ['timber', 'lumber'],
