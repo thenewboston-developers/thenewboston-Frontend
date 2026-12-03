@@ -67,6 +67,8 @@ export const entityAt = (detail: TribesPlotDetail, cell: Cell) =>
 export const terrainAt = (detail: TribesPlotDetail, cell: Cell) =>
   detail.tiles.find((tile) => tile.x === cell.x && tile.y === cell.y)?.terrain;
 
+const tileKey = ({x, y}: Cell) => `${x}:${y}`;
+
 // Where the keyboard cursor rests for what the map shows chosen, so that Enter there chooses the same again. It stays
 // on the tile Enter was pressed on while that tile still accounts for the choice, which keeps it in place where a
 // footprint was pushed back inside the plot; otherwise it goes to the tile a footprint is centred on, or to the
@@ -122,3 +124,49 @@ export const checkPlotPlacement = ({
     plotTerrain: detail.plot.terrain,
     terrainAt: (x, y) => terrainAt(detail, {x, y}),
   });
+
+// Where something picked from the build menu first stands on a touch screen, which has no pointer to follow: the free
+// footprint nearest `near` (the middle of the plot unless told otherwise). A building that draws a resource from the
+// ground prefers a spot on or beside that ground, where it produces the most. With no free spot at all it stands on
+// `near`, where the map shows what is in the way.
+export const suggestSpot = ({
+  catalog,
+  detail,
+  item,
+  near,
+  size,
+}: {
+  catalog: Catalog;
+  detail: TribesPlotDetail;
+  item: string;
+  near?: Cell | null;
+  size: number;
+}): Cell => {
+  const grid = detail.tile_size || PLOT_TILES;
+  const last = Math.max(0, grid - size);
+  const middle = Math.floor(last / 2);
+  const wanted = {x: Math.min(last, near?.x ?? middle), y: Math.min(last, near?.y ?? middle)};
+  const resource = catalog.buildings[item]?.resource;
+  const ground = new Set(
+    detail.tiles.filter((tile) => resource && catalog.land[tile.terrain]?.resource === resource).map(tileKey),
+  );
+  // The building works the ground under it and one tile around it
+  const works = (spot: Cell) => {
+    for (let y = spot.y - 1; y <= spot.y + size; y += 1) {
+      for (let x = spot.x - 1; x <= spot.x + size; x += 1) if (ground.has(tileKey({x, y}))) return true;
+    }
+    return false;
+  };
+  let best: {cost: number; spot: Cell} | null = null;
+  for (let y = 0; y <= last; y += 1) {
+    for (let x = 0; x <= last; x += 1) {
+      const spot = {x, y};
+      // Any spot on the right ground beats every spot off it
+      const cost = Math.hypot(x - wanted.x, y - wanted.y) + (ground.size && !works(spot) ? grid * 2 : 0);
+      if ((!best || cost < best.cost) && checkPlotPlacement({anchor: spot, detail, item, size}).valid) {
+        best = {cost, spot};
+      }
+    }
+  }
+  return best?.spot ?? wanted;
+};

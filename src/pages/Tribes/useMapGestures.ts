@@ -14,7 +14,9 @@ const PRESS_EVENTS = ['mousedown', 'pointerdown', 'touchstart'];
 export const ZOOM_STEP = 1.4;
 
 interface Gesture<V> {
-  kind: 'done' | 'pan' | 'pinch' | 'press';
+  // The press began on something the map lets a finger carry, so a drag moves that instead of the view
+  grabbed: boolean;
+  kind: 'carry' | 'done' | 'pan' | 'pinch' | 'press';
   pointerType: string;
   start: ScreenPoint;
   startDistance: number;
@@ -27,6 +29,9 @@ export interface MapGestureOptions<V> {
   frameRef: RefObject<HTMLElement | null>;
   // A preview map neither pans nor zooms, so the page scrolls under the finger
   interactive: boolean;
+  // A finger is dragging something the map marked with `data-map-handle`, such as a building being placed: where the
+  // finger is now, and null once it lets go
+  onCarry?: (point: ScreenPoint | null) => void;
   // Any press on the map, before anything else happens
   onDown?: () => void;
   // The mouse or a pen moved over the map without pressing, or left it (null). Pointing at one of the map's own
@@ -37,8 +42,9 @@ export interface MapGestureOptions<V> {
   // A pinch: the view it started from, the point between the fingers then, how much further apart they are now and
   // how far that point has moved
   onPinch: (from: V, centre: ScreenPoint, ratio: number, shift: ScreenPoint) => void;
-  // A press that stayed put, at the point where it began: the spot the pointer showed when it was pressed
-  onTap: (point: ScreenPoint, pointerType: string) => void;
+  // A press that stayed put, at the point where it began: the spot the pointer showed when it was pressed. `shift`
+  // says the Shift key was held.
+  onTap: (point: ScreenPoint, pointerType: string, shift: boolean) => void;
   // A plain wheel over the map, which scrolls the page instead
   onWheelHint: () => void;
   // Ctrl or ⌘ with the wheel, or a trackpad pinch: zoom by `factor` around `at`. `overButton` says the pointer is on
@@ -50,8 +56,13 @@ export interface MapGestureOptions<V> {
 
 const midpoint = (a: ScreenPoint, b: ScreenPoint) => ({x: (a.x + b.x) / 2, y: (a.y + b.y) / 2});
 
-// The event happened on one of the map's own buttons
-const onButton = (event: {target: EventTarget | null}) => !!(event.target as Element | null)?.closest?.('button');
+// The event happened on one of the map's own buttons, or on a panel that floats over the map
+const onButton = (event: {target: EventTarget | null}) =>
+  !!(event.target as Element | null)?.closest?.('button, [data-map-overlay]');
+
+// The event happened on something a finger can carry across the map
+const onHandle = (event: {target: EventTarget | null}) =>
+  !!(event.target as Element | null)?.closest?.('[data-map-handle]');
 
 // The strip along the right or the bottom of a map's frame that its buttons take: a column at the right, or a row
 // along the bottom as on phones. Measured again whenever the frame changes size, as the buttons move with it. Buttons
@@ -109,9 +120,10 @@ export const useMapGestures = <V>(options: MapGestureOptions<V>) => {
   const lastInput = useRef<InputKind>('key');
   const latest = useRef(options);
   const pointers = useRef(new Map<number, ScreenPoint>());
-  const {frameRef, interactive, onDown, onHover, onPan, onPinch, onTap, view} = options;
+  const {frameRef, interactive, onCarry, onDown, onHover, onPan, onPinch, onTap, view} = options;
 
   const end = () => {
+    if (gesture.current?.kind === 'carry') onCarry?.(null);
     gesture.current = null;
     setDragging(false);
   };
@@ -136,12 +148,17 @@ export const useMapGestures = <V>(options: MapGestureOptions<V>) => {
     frameRef.current?.setPointerCapture?.(id);
     pointers.current.set(id, point);
     if (pointers.current.size === 1) {
-      gesture.current = {kind: 'press', pointerType, start: point, startDistance: 0, startView: view};
+      // Only a finger carries: a mouse or a pen already moves what is being placed by hovering
+      const grabbed = pointerType === 'touch' && !!onCarry && onHandle(event);
+      gesture.current = {grabbed, kind: 'press', pointerType, start: point, startDistance: 0, startView: view};
       // A tap lands where the press began, so what the map shows under the pointer now is what the tap will choose
       if (pointerType !== 'touch') onHover(point, pointerType);
     } else if (pointers.current.size === 2 && interactive) {
       const [a, b] = Array.from(pointers.current.values());
+      // A second finger turns a carry into a pinch
+      if (gesture.current?.kind === 'carry') onCarry?.(null);
       gesture.current = {
+        grabbed: false,
         kind: 'pinch',
         pointerType: 'touch',
         start: midpoint(a, b),
@@ -172,12 +189,15 @@ export const useMapGestures = <V>(options: MapGestureOptions<V>) => {
       const moved = Math.hypot(point.x - current.start.x, point.y - current.start.y);
       if (moved > (DRAG_THRESHOLD[current.pointerType] ?? 6)) {
         // Dragging a preview map moves nothing, and is not a tap either
-        current.kind = interactive ? 'pan' : 'done';
-        setDragging(interactive);
-        onHover(null, current.pointerType);
+        if (current.grabbed) current.kind = 'carry';
+        else current.kind = interactive ? 'pan' : 'done';
+        setDragging(interactive && !current.grabbed);
+        if (!current.grabbed) onHover(null, current.pointerType);
       }
     }
-    if (current.kind === 'pan') {
+    if (current.kind === 'carry') {
+      onCarry?.(point);
+    } else if (current.kind === 'pan') {
       onPan(current.startView, {x: point.x - current.start.x, y: point.y - current.start.y});
     } else if (current.kind === 'pinch' && pointers.current.size >= 2) {
       const [a, b] = Array.from(pointers.current.values());
@@ -192,7 +212,7 @@ export const useMapGestures = <V>(options: MapGestureOptions<V>) => {
     const {current} = gesture;
     if (!pointers.current.has(id)) return;
     pointers.current.delete(id);
-    if (current?.kind === 'press') onTap(current.start, current.pointerType);
+    if (current?.kind === 'press') onTap(current.start, current.pointerType, !!event.shiftKey);
     // Lifting one finger of a pinch ends it: the other finger does not start a drag
     if (current && current.kind !== 'press' && pointers.current.size) current.kind = 'done';
     if (!pointers.current.size) end();

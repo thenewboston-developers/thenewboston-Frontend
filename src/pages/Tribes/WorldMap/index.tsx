@@ -58,8 +58,8 @@ const FOCUS_ZOOM = 26;
 const GRID_ZOOM = 14;
 const DETAIL_ZOOM = 9;
 // How strongly the dark line under each light outline shows. It keeps the selection, the mouse outline and the keyboard
-// cursor at 3:1 contrast or more on pale land and the cream margin, and with the light line on darker ground and on
-// land or sea washed in a country's colour too.
+// cursor at 3:1 contrast or more on pale land, and with the light line on darker ground and on land or sea washed in a
+// country's colour too.
 const EDGE_OPACITY = 0.85;
 // One empty list for every render, so the marks only change when something on the map does
 const NONE: never[] = [];
@@ -134,8 +134,7 @@ const WorldMap = ({
   const inset = useControlsInset(controlsRef, frame);
   const interactive = !compact;
   const owners = useMemo(() => new Map(tribes.map((country) => [country.id, country])), [tribes]);
-  const padding = compact ? 6 : 16;
-  const minZoom = frame.width && frame.height ? fitView(frame, columns, rows, padding, inset).zoom : 1;
+  const minZoom = frame.width && frame.height ? fitView(frame, columns, rows, 0, inset).zoom : 1;
   const patternPrefix = useId().replace(/[^\w-]/g, '');
   const patterns: PatternIds = useMemo(
     () => ({claim: `${patternPrefix}claim`, ripples: `${patternPrefix}ripples`, target: `${patternPrefix}target`}),
@@ -192,8 +191,9 @@ const WorldMap = ({
     };
   }, [available, owners, plots, ranges, targets, tribe]);
 
+  // The world's edge stops at the edge of the frame's open part: only open sea lies past it
   const settle = useCallback(
-    (next: FlatView) => clampView(next, frame, columns, rows, minZoom, MAX_ZOOM, 24, inset),
+    (next: FlatView) => clampView(next, frame, columns, rows, minZoom, MAX_ZOOM, 0, inset),
     [columns, frame, inset, minZoom, rows],
   );
 
@@ -212,7 +212,7 @@ const WorldMap = ({
   const fit = () => {
     if (!frame.width || !frame.height) return;
     framing.current = 'world';
-    setView(settle(fitView(frame, columns, rows, padding, inset)));
+    setView(settle(fitView(frame, columns, rows, 0, inset)));
   };
 
   // Whether a plot's middle is drawn in the part of the frame the map's buttons leave open. Without a view nothing is
@@ -513,12 +513,12 @@ const WorldMap = ({
       setView((current) => (current ? settle(current) : current));
       return;
     }
-    const fitted = fitView(frame, columns, rows, padding, inset);
+    const fitted = fitView(frame, columns, rows, 0, inset);
     if (framing.current === 'world') {
       setView(settle(fitted));
       return;
     }
-    const tall = (openPart(frame, inset).height - padding * 2) / rows;
+    const tall = openPart(frame, inset).height / rows;
     let next = fitted;
     if (focusX !== undefined && focusY !== undefined) {
       next = {x: focusX + 0.5, y: focusY + 0.5, zoom: Math.max(fitted.zoom, FOCUS_ZOOM)};
@@ -526,7 +526,7 @@ const WorldMap = ({
       next = {x: homeX === undefined ? columns / 2 : homeX + 0.5, y: rows / 2, zoom: tall};
     }
     setView(settle(next));
-  }, [columns, focusX, focusY, frame, homeX, inset, interactive, padding, rows, settle]);
+  }, [columns, focusX, focusY, frame, homeX, inset, interactive, rows, settle]);
 
   // Follow the selection with the keyboard cursor, compared by value so a new snapshot does not move it back
   useEffect(() => {

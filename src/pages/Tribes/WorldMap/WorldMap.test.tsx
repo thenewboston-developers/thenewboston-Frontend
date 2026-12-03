@@ -193,9 +193,10 @@ test('on a phone, the map takes vertical swipes back once a pinch leaves rows cu
   await pointer('pointermove', 192.5, 202.5, 'touch', 2);
   await pointer('pointerup', 147.5, 157.5, 'touch', 1);
   await pointer('pointerup', 192.5, 202.5, 'touch', 2);
-  // The world is now only a pixel or two taller than the frame, but it sits against the top of its margin, so about
-  // three rows at the bottom are cut off
-  expect(ROWS * view().zoom).toBeLessThan(300 + 4);
+  // The world is now an eighth taller than the frame and rests against its top, where the drift left it, so about four
+  // rows at the bottom are cut off
+  expect(ROWS * view().zoom).toBeCloseTo(300 * 1.125);
+  expect(toScreen(view(), size, 0, 0).y).toBeCloseTo(0);
   expect(toScreen(view(), size, 0, ROWS).y).toBeGreaterThan(300 + 20);
   expect(touchAction()).toBe('none');
 });
@@ -233,7 +234,7 @@ test('a preview map keeps its fitted view under the keyboard, so a resize fits i
   expect(live()).toHaveTextContent('Sea (33, 1): Unclaimed');
   expect(view()).toEqual(fitted);
   await resize(400, 700);
-  expect(view().zoom).toBeCloseTo((700 - 12) / 72);
+  expect(view().zoom).toBeCloseTo(700 / 72);
 });
 
 test('leaves browser shortcuts with ⌘, Ctrl or Alt to the browser', async () => {
@@ -277,13 +278,13 @@ test('keeps the whole world in view through new snapshots once the player asks f
   expect(view()).toEqual({x: 45.5, y: 20.5, zoom: 26});
   await act(async () => button('Show the whole world').click());
   const whole = view();
-  expect(whole.zoom).toBeCloseTo(Math.min((800 - 32) / 72, (400 - 32) / 36));
+  expect(whole.zoom).toBeCloseTo(Math.min(800 / 72, 400 / 36));
   // Every poll brings a new snapshot equal to the last
   await render({focusId: idAt(45, 20)}, JSON.parse(JSON.stringify(state)));
   expect(view()).toEqual(whole);
   // A resize shows the whole world again
   await resize(400, 700);
-  expect(view().zoom).toBeCloseTo((700 - 32) / 72);
+  expect(view().zoom).toBeCloseTo(700 / 72);
 });
 
 test('on a phone, the whole world stays in view after a poll, and the map follows the country only until moved', async () => {
@@ -291,7 +292,7 @@ test('on a phone, the whole world stays in view after a poll, and the map follow
   const state = world();
   await render({}, state);
   // Phones open at the world's full height, centred on the viewer's country
-  expect(view().zoom).toBeCloseTo((300 - 32) / 36);
+  expect(view().zoom).toBeCloseTo(300 / 36);
   expect(view().x).toBeCloseTo(31.5);
   // A poll that moves nothing leaves the view, and one that moves the country follows it
   await render({}, JSON.parse(JSON.stringify(state)));
@@ -299,10 +300,10 @@ test('on a phone, the whole world stays in view after a poll, and the map follow
   await render({}, world(true));
   expect(view().x).toBeCloseTo(41.5);
   await act(async () => button('Show the whole world').click());
-  expect(view().zoom).toBeCloseTo((343 - 32) / 72);
+  expect(view().zoom).toBeCloseTo(343 / 72);
   await render({}, world(true));
   await render({}, world());
-  expect(view().zoom).toBeCloseTo((343 - 32) / 72);
+  expect(view().zoom).toBeCloseTo(343 / 72);
 });
 
 test('wheel steps that arrive before the map redraws add up', async () => {
@@ -340,7 +341,7 @@ test('focus leaves a view that shows the whole world as it was fitted, so a resi
   expect(live()).toHaveTextContent('Sea (32, 3): Unclaimed');
   expect(view()).toEqual(fitted);
   await resize(300, 600);
-  expect(view().zoom).toBeCloseTo((300 - 32) / 36);
+  expect(view().zoom).toBeCloseTo(300 / 36);
 });
 
 test('a zoom or a drag that goes nowhere leaves the whole world fitting itself to the frame', async () => {
@@ -361,7 +362,7 @@ test('a zoom or a drag that goes nowhere leaves the whole world fitting itself t
   await pointer('pointerup', 430, 200, 'touch', 2);
   expect(view()).toEqual(whole);
   await resize(350, 700);
-  expect(view().zoom).toBeCloseTo(fitView(size, COLUMNS, ROWS, 16).zoom);
+  expect(view().zoom).toBeCloseTo(fitView(size, COLUMNS, ROWS, 0).zoom);
   // The whole world fits across the frame, so a drag sideways cannot move it
   const fitted = view();
   await pointer('pointerdown', 250, 175);
@@ -369,19 +370,19 @@ test('a zoom or a drag that goes nowhere leaves the whole world fitting itself t
   await pointer('pointerup', 450, 175);
   expect(view()).toEqual(fitted);
   await resize(300, 600);
-  expect(view().zoom).toBeCloseTo(fitView(size, COLUMNS, ROWS, 16).zoom);
+  expect(view().zoom).toBeCloseTo(fitView(size, COLUMNS, ROWS, 0).zoom);
 });
 
 test('the whole world and the keyboard cursor stay clear of the map’s buttons', async () => {
   layOutButtons();
   const handleSelect = jest.fn();
   await render({onSelect: handleSelect, selectedId: idAt(COLUMNS - 1, 0)});
-  // The whole world sits in the middle of the part of the frame the buttons leave open, 16 pixels from their edge
-  const fitted = fitView(size, COLUMNS, ROWS, 16, {bottom: 0, right: 48});
+  // The whole world sits in the middle of the part of the frame the buttons leave open, and reaches its edges
+  const fitted = fitView(size, COLUMNS, ROWS, 0, {bottom: 0, right: 48});
   expect(view().zoom).toBeCloseTo(fitted.zoom);
   expect(view().x).toBeCloseTo(fitted.x);
   expect(view().y).toBeCloseTo(fitted.y);
-  expect(toScreen(view(), size, COLUMNS, 0).x).toBeLessThanOrEqual(800 - 48 - 16 + 1e-6);
+  expect(toScreen(view(), size, COLUMNS, 0).x).toBeLessThanOrEqual(800 - 48 + 1e-6);
   // The buttons zoom around the middle of the open part, which keeps the world's middle there
   await act(async () => button('Zoom in').click());
   expect(toScreen(view(), size, COLUMNS / 2, ROWS / 2).x).toBeCloseTo((800 - 48) / 2);
@@ -597,7 +598,7 @@ test('a resize that fits the map to a phone makes Enter show a keyboard cursor i
   expect(view()).toEqual(whole);
   // A phone shows the world's full height, centred on the viewer's country, far west of the cursor
   await resize(300, 343);
-  expect(view().zoom).toBeCloseTo((300 - 32) / 36);
+  expect(view().zoom).toBeCloseTo(300 / 36);
   expect(toScreen(view(), size, 60.5, 13.5).x).toBeGreaterThan(343);
   await press('Enter');
   expect(handleSelect).not.toHaveBeenCalled();
@@ -628,9 +629,9 @@ test('a keyboard zoom under a resting mouse outlines the plot a click would open
   expect(outline()).toEqual(cellAt(view(), size, 600, 100, COLUMNS, ROWS));
   await press('+');
   const under = cellAt(view(), size, 600, 100, COLUMNS, ROWS)!;
-  expect(under).toEqual({x: 49, y: 11});
+  expect(under).toEqual({x: 48, y: 11});
   expect(outline()).toEqual(under);
-  expect(tooltip()).toHaveTextContent('(50, 12)');
+  expect(tooltip()).toHaveTextContent('(49, 12)');
   await pointer('pointerdown', 600, 100);
   await pointer('pointerup', 600, 100);
   expect(handleSelect).toHaveBeenCalledWith(idAt(under.x, under.y));

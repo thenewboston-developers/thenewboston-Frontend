@@ -1,6 +1,6 @@
 import {useEffect, useId, useMemo, useRef, useState} from 'react';
 import {useLocation, useNavigate} from 'react-router-dom';
-import {ChevronDown, ChevronUp, Hourglass, LoaderCircle, MapPin, Mountain, RefreshCw, Waves} from 'lucide-react';
+import {Hourglass, LoaderCircle, MapPin, RefreshCw} from 'lucide-react';
 
 import {getTribesPlot} from 'api/tribes';
 import {
@@ -17,23 +17,22 @@ import {
 import {count, date, distance, duration, label, memberName, ownedPlots, plotName} from '../common';
 import Flag from '../components/Flag';
 import {goodsName} from '../Inventory/model';
-import {PLOT_TILES} from '../IsoMap/placement';
 import {prefersReducedMotion} from '../IsoMap/support';
 import {Cell} from '../mapGeometry';
 import PlotMap, {PlotSelection} from '../PlotMap';
-import {checkPlotPlacement, footprintSize, terrainAt} from '../PlotMap/model';
+import {footprintSize, suggestSpot, terrainAt} from '../PlotMap/model';
 import * as S from '../Styles';
 import {errorMessage} from '../useTribes';
 import WorldMap, {MapRange} from '../WorldMap';
 import {capitalOf} from '../WorldMap/terrain';
 
-import Build, {buildChoices, listWords, schedule, workBlocker} from './Build';
+import Build, {buildBlocker, buildChoices, listWords, schedule, workBlocker} from './Build';
 import {EntityCard, EntityList, TileCard} from './Details';
 import * as W from './Styles';
 
+// The bar along the top of the page, which hides what scrolls under it
+const HEADER = 88;
 const NONE: never[] = [];
-// How many of the viewer's plots the list shows until the player asks for all of them
-const OWNED_PREVIEW = 6;
 // How often the open plot is read again when the snapshot shows no change there. Goods pile up in its buildings, and
 // other countries' sites finish, without a sign in the snapshot.
 const REFRESH = 60000;
@@ -54,26 +53,11 @@ const claimBlocker = (state: TribesState, tribe: Tribe, plot: TribesPlot, now: n
   });
 };
 
-// Keeps a footprint whose size changed inside the plot
-const fitInside = (cell: Cell, size: number) => ({
-  x: Math.min(cell.x, PLOT_TILES - size),
-  y: Math.min(cell.y, PLOT_TILES - size),
-});
-
 // The plot a player starts on without a link: their country's capital, or else its first plot. Spectators and players
 // without a country start with none.
 const homePlot = (state: TribesState, tribe?: Tribe) => {
   if (!tribe) return null;
   return capitalOf(state.plots, tribe.id)?.id ?? ownedPlots(state, tribe)[0]?.id ?? null;
-};
-
-// The country's plots in the order their list usually shows them: the capital, then the rest as the world lists them
-const plotListOrder = (state: TribesState, tribe?: Tribe) => {
-  if (!tribe) return [];
-  const capital = capitalOf(state.plots, tribe.id)?.id;
-  return ownedPlots(state, tribe)
-    .map((entry) => entry.id)
-    .sort((first, second) => Number(second === capital) - Number(first === capital));
 };
 
 // What the snapshot says about one plot: its owner and claim, what stands on it, the country's work there and the
@@ -87,44 +71,51 @@ const plotSignature = (plotId: number | null, plots: TribesPlot[], jobs: TribesJ
   ]);
 };
 
-// The Build list starts on a house wherever one can stand, and otherwise on the first thing that can
-const startingItem = (choices: string[]) => (choices.includes('house') ? 'house' : choices[0]);
+// The plot with a construction site the server has accepted but the plot's next reading has yet to show, so the
+// building never blinks out between the two
+const withSite = (detail: TribesPlotDetail, site: Cell & {item: string; size: number}): TribesPlotDetail => ({
+  ...detail,
+  buildings: [
+    ...detail.buildings,
+    {capacity: 0, id: -1 - detail.buildings.length, level: 1, rate: 0, status: 'constructing', ...site},
+  ],
+});
 
 const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) => {
   // A plot opened from a link, such as from the overview's map. Without one, a player starts on their capital.
   const location = useLocation();
   const linked = Number(new URLSearchParams(location.search).get('plot')) || null;
+  // Where the building in hand is pinned on the plot: where a finger put it, or where an order on its way builds it
   const [anchor, setAnchor] = useState<Cell | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [chosenItem, setChosenItem] = useState('house');
   const [detail, setDetail] = useState<TribesPlotDetail | null>(null);
   const [error, setError] = useState('');
   const [focusId] = useState(linked);
-  // Goes up with each "Build here", which hands the keyboard focus to the Build panel
-  const [focusRequest, setFocusRequest] = useState(0);
+  // What the player picked from the build menu and has yet to place
+  const [inHand, setInHand] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [placing, setPlacing] = useState(false);
   const [plotId, setPlotId] = useState<number | null>(() => linked ?? homePlot(state, tribe));
-  const [plotOrder, setPlotOrder] = useState(() => plotListOrder(state, tribe));
   const [selection, setSelection] = useState<PlotSelection | null>(null);
-  const [showAllPlots, setShowAllPlots] = useState(false);
+  // An order to build is on its way to the server
+  const [sending, setSending] = useState(false);
   const [source, setSource] = useState<TribesAccount>('tribe');
   const {catalog} = state;
   const claimReasonId = useId();
   const leader = !!tribe && tribe.leader_id === state.viewer?.id;
   // Where the focus goes once a demolished building's card goes away
   const listHeading = useRef<HTMLHeadingElement>(null);
+  const mapStage = useRef<HTMLDivElement>(null);
   // A new minute reads the open plot again
   const minute = Math.floor(Date.parse(state.server_time) / REFRESH);
   const navigate = useNavigate();
-  const ownedHeading = useId();
+  // A finger pinned the building in hand, so the pin outlasts an order the server refuses
+  const pinned = useRef(false);
   const plot = state.plots.find((entry) => entry.id === plotId);
   const adjacent =
     !!plot &&
     !plot.tribe_id &&
     state.plots.some((entry) => entry.tribe_id === tribe?.id && distance(entry, plot) === 1);
   const choices = useMemo(() => buildChoices(catalog, plot?.terrain), [catalog, plot?.terrain]);
-  const item = choices.includes(chosenItem) ? chosenItem : (startingItem(choices) ?? chosenItem);
   // A link can name a plot this world does not have. It is never asked for.
   const known = !!plot;
   const own = !!plot && !!tribe && plot.tribe_id === tribe.id;
@@ -135,12 +126,14 @@ const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
   const plotCard = useRef<HTMLDivElement>(null);
   // Where the focus goes when Retry takes the error away
   const plotHeading = useRef<HTMLHeadingElement>(null);
-  // The buttons that open the country's plots, which a new snapshot must not take from under the focus
-  const plotList = useRef<HTMLDivElement>(null);
-  // The player picked a plot on the world map or in the list of their plots, so its card should come into view
+  // The player picked a plot on the world map, so its card should come into view
   const reveal = useRef(false);
   // The selected plot's detail. Until it arrives, the plot map keeps showing the plot that was open before, faded.
   const shown = detail && detail.plot.id === plotId ? detail : null;
+  // What is being placed on the plot map
+  const item = building && shown && inHand && choices.includes(inHand) ? inHand : null;
+  // Why the building in hand can no longer be built, as after the last of a material went into the one before it
+  const refused = item ? buildBlocker({item, now, source, state}) : null;
   const selected =
     selection?.kind === 'entity' ? shown?.buildings.find((entry) => entry.id === selection.id) : undefined;
   const selectedTerrain = selection?.kind === 'tile' && shown ? terrainAt(shown, selection) : undefined;
@@ -148,11 +141,8 @@ const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
     () => plotSignature(plotId, state.plots, state.jobs, state.units),
     [plotId, state.jobs, state.plots, state.units],
   );
-  const size = footprintSize(catalog, item);
-  const check = useMemo(
-    () => (placing && anchor && shown ? checkPlotPlacement({anchor, detail: shown, item, size}) : null),
-    [anchor, item, placing, shown, size],
-  );
+  // The construction site just ordered, which is selected once the plot's next reading shows it
+  const site = useRef<(Cell & {item: string; plotId: number}) | null>(null);
   const stale = !!detail && !shown;
   // A selected weapon shows its reach and its target on the world map
   const weapon = selected && catalog.units[selected.item];
@@ -163,36 +153,19 @@ const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
   const target = weapon ? state.units.find((unit) => unit.id === selected?.id)?.target_id : undefined;
   const targets = useMemo(() => (target ? [target] : NONE), [target]);
 
+  // A finger pinned the building in hand to a spot, or dragged it to another
   const handleAnchor = (cell: Cell) => {
+    pinned.current = true;
     setAnchor(cell);
-    setPlacing(true);
   };
 
-  const handleBuildHere = (tile: Cell) => {
-    setAnchor(fitInside(tile, size));
-    setPlacing(true);
-    setFocusRequest((value) => value + 1);
-  };
-
-  const handleCancel = () => {
-    if (placing) handleStopPlacing();
-    else setSelection(null);
-  };
-
-  // A larger footprint moves the chosen spot only as far as it must to stay inside the plot. A spot that need not move
-  // stays the same spot, so the tile fields keep whatever was typed into them.
-  const handleItem = (next: string) => {
-    setChosenItem(next);
-    setPlacing(true);
-    setAnchor((current) => {
-      if (!current) return current;
-      const fitted = fitInside(current, footprintSize(catalog, next));
-      return fitted.x === current.x && fitted.y === current.y ? current : fitted;
-    });
-  };
-
-  const handleQueue = async () => {
-    if (!anchor || !plot || !check?.valid) return;
+  // Sends the order to build what is in hand. It stays where it was put while the order is on its way, and the
+  // construction site takes its place the moment the server accepts it. `more` keeps the same building in hand for the
+  // next one, as holding Shift does in most building games.
+  const handleBuild = async (cell: Cell, more: boolean) => {
+    if (!item || !plot || busy || sending) return;
+    setAnchor(cell);
+    setSending(true);
     const success = await act('queue_job', {
       destination: 'tribe',
       item,
@@ -200,13 +173,54 @@ const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
       plot_id: plot.id,
       quantity: 1,
       source,
-      tile_x: anchor.x,
-      tile_y: anchor.y,
+      tile_x: cell.x,
+      tile_y: cell.y,
     });
-    if (success) {
-      setAnchor(null);
-      setPlacing(false);
-      setAttempt((value) => value + 1);
+    setSending(false);
+    // A refused order leaves a finger's pin where it was, and hands a mouse its building back
+    if (!success && pinned.current) return;
+    setAnchor(null);
+    if (!success) return;
+    pinned.current = false;
+    site.current = more ? null : {...cell, item, plotId: plot.id};
+    setDetail((current) =>
+      current?.plot.id === plot.id ? withSite(current, {...cell, item, size: footprintSize(catalog, item)}) : current,
+    );
+    if (!more) setInHand(null);
+    setAttempt((value) => value + 1);
+  };
+
+  const handleCancel = () => {
+    if (item) handleStopPlacing();
+    else setSelection(null);
+  };
+
+  // Picking a card puts that building in hand, and picking the card in hand puts it back. A mouse then carries it over
+  // the plot map and the keyboard moves it with the arrow keys, so the map takes the focus. A finger has no pointer to
+  // carry it with, so it is pinned to a spot that suits it, ready to be dragged and built.
+  const handlePickItem = (next: string, input: string) => {
+    if (!shown) return;
+    if (next === item) {
+      handleStopPlacing();
+      return;
+    }
+    pinned.current = input === 'touch';
+    site.current = null;
+    setAnchor(
+      input === 'touch'
+        ? suggestSpot({catalog, detail: shown, item: next, near: anchor, size: footprintSize(catalog, next)})
+        : null,
+    );
+    setInHand(next);
+    setSelection(null);
+    const stage = mapStage.current;
+    if (!stage) return;
+    if (input === 'key') stage.querySelector<HTMLElement>('[role="application"]')?.focus({preventScroll: true});
+    // The map comes into view unless most of it already is
+    const box = stage.getBoundingClientRect();
+    const seen = Math.min(box.bottom, window.innerHeight) - Math.max(box.top, HEADER);
+    if (seen < box.height * 0.8) {
+      stage.scrollIntoView?.({behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'nearest'});
     }
   };
 
@@ -220,6 +234,7 @@ const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
 
   const handleSelectEntity = (id: number) => {
     handleStopPlacing();
+    site.current = null;
     setSelection({id, kind: 'entity'});
   };
 
@@ -230,21 +245,38 @@ const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
   };
 
   const handleStopPlacing = () => {
+    pinned.current = false;
     setAnchor(null);
-    setPlacing(false);
+    setInHand(null);
   };
 
   useEffect(() => {
     if (linked) setPlotId(linked);
   }, [linked]);
 
-  // Another plot starts with nothing selected or being placed, and its Build list starts over
+  // Another plot starts with nothing selected or in hand
   useEffect(() => {
+    pinned.current = false;
+    site.current = null;
     setAnchor(null);
-    setChosenItem('house');
-    setPlacing(false);
+    setInHand(null);
     setSelection(null);
   }, [plotId]);
+
+  // The building in hand is put back once it can no longer be built, and its card says why
+  useEffect(() => {
+    if (refused && !sending) handleStopPlacing();
+  }, [refused, sending]);
+
+  // Escape puts the building in hand back from anywhere on the page, as it does on the plot map
+  useEffect(() => {
+    if (!item) return undefined;
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') handleStopPlacing();
+    };
+    document.addEventListener('keydown', handleKey);
+    return () => document.removeEventListener('keydown', handleKey);
+  }, [item]);
 
   // Read the plot when it is opened, after an action here changes it, when the snapshot shows a change there, and
   // once a minute. The plot on screen stays while its next version loads, so the map does not blink or lose the
@@ -260,7 +292,17 @@ const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
     setError('');
     getTribesPlot(state.tournament.id, plotId, controller.signal)
       .then((result) => {
-        if (!controller.signal.aborted) setDetail(result);
+        if (controller.signal.aborted) return;
+        setDetail(result);
+        // The site just ordered opens, with its progress and the button that cancels it, unless the player has
+        // opened something else since
+        const wanted = site.current;
+        const ordered =
+          wanted?.plotId === result.plot.id &&
+          result.buildings.find((entry) => entry.item === wanted.item && entry.x === wanted.x && entry.y === wanted.y);
+        if (!ordered) return;
+        site.current = null;
+        setSelection((current) => current ?? {id: ordered.id, kind: 'entity'});
       })
       .catch((failure) => {
         if (!controller.signal.aborted) setError(errorMessage(failure));
@@ -270,18 +312,6 @@ const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
       });
     return () => controller.abort();
   }, [attempt, known, minute, plotId, signature, state.tournament.id]);
-
-  // While the focus is in the list of the country's plots, a snapshot never moves or takes away its buttons: plots the
-  // country gains join the end, and only plots it lost leave. Otherwise the list keeps its usual order.
-  useEffect(() => {
-    const usual = plotListOrder(state, tribe);
-    const holding = !!plotList.current?.contains(document.activeElement);
-    setPlotOrder((current) => {
-      const kept = holding ? current.filter((id) => usual.includes(id)) : [];
-      const next = holding ? [...kept, ...usual.filter((id) => !kept.includes(id))] : usual;
-      return next.length === current.length && next.every((id, index) => id === current[index]) ? current : next;
-    });
-  }, [state, tribe]);
 
   useEffect(() => {
     const card = plotCard.current;
@@ -355,43 +385,6 @@ const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
     );
   };
 
-  // The viewer's own plots as buttons: a way to open one without the map, for screen readers on touch screens. The
-  // capital comes first, and a large country lists its first few until the player asks for the rest. Opening a plot
-  // never reorders the list, and while the focus is in it, neither does a snapshot.
-  const renderOwned = () => {
-    if (!tribe) return null;
-    const capital = capitalOf(state.plots, tribe.id)?.id;
-    const owned = ownedPlots(state, tribe);
-    const plots = plotOrder.flatMap((id) => owned.filter((entry) => entry.id === id));
-    if (!plots.length) return null;
-    const listed = showAllPlots ? plots : plots.slice(0, OWNED_PREVIEW);
-    return (
-      <W.Owned>
-        <h3 id={ownedHeading}>Your country’s plots</h3>
-        <W.Plots aria-labelledby={ownedHeading} ref={plotList} role="group">
-          {listed.map((entry) => (
-            <W.PlotButton
-              aria-pressed={entry.id === plotId}
-              key={entry.id}
-              onClick={() => handleSelectPlot(entry.id)}
-              type="button"
-            >
-              {entry.terrain === 'sea' ? <Waves aria-hidden size={15} /> : <Mountain aria-hidden size={15} />}
-              {plotName(entry)}
-              {entry.id === capital && <small> Capital</small>}
-            </W.PlotButton>
-          ))}
-          {plots.length > OWNED_PREVIEW && (
-            <W.PlotButton aria-expanded={showAllPlots} onClick={() => setShowAllPlots((value) => !value)} type="button">
-              {showAllPlots ? 'Show fewer plots' : `Show all ${plots.length} plots`}
-              {showAllPlots ? <ChevronUp aria-hidden size={15} /> : <ChevronDown aria-hidden size={15} />}
-            </W.PlotButton>
-          )}
-        </W.Plots>
-      </W.Owned>
-    );
-  };
-
   // Who holds the plot, or that a country is claiming it
   const renderOwner = () => {
     if (owner)
@@ -433,15 +426,11 @@ const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
           targets={targets}
           tribe={tribe}
         />
-        {renderOwned()}
       </S.Card>
       {plotId !== null && !plot && (
         <S.Banner $tone="neutral" role="status">
           <MapPin size={18} />
-          <div>
-            The linked plot is not on this world’s map. Choose a plot on the map
-            {ownedPlots(state, tribe).length ? ' or from your country’s plots' : ''}.
-          </div>
+          <div>The linked plot is not on this world’s map. Choose a plot on the map.</div>
         </S.Banner>
       )}
       {plot && (
@@ -467,115 +456,98 @@ const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
             </S.Error>
           )}
           {detail && (
-            <S.Grid>
-              <div>
-                <W.MapStage>
-                  {/* First in the page's order, as it sits over the map's top left, so Tab reaches Retry first */}
-                  {error && !loading && (
-                    <W.LoadError ref={plotAlert} role="alert">
-                      {error}
-                      <S.Button $size="small" onClick={() => setAttempt((value) => value + 1)}>
-                        <RefreshCw size={14} /> Retry
-                      </S.Button>
-                    </W.LoadError>
-                  )}
-                  <W.MapSurface $stale={stale} aria-busy={stale} inert={stale}>
-                    <PlotMap
-                      anchor={stale ? null : anchor}
-                      detail={detail}
-                      now={now}
-                      onAnchor={stale ? undefined : handleAnchor}
-                      onCancel={stale ? undefined : handleCancel}
-                      onSelect={stale ? undefined : setSelection}
-                      owner={stale ? state.tribes.find((entry) => entry.id === detail.plot.tribe_id) : owner}
-                      placing={!stale && building && placing ? {item} : null}
-                      selection={stale ? null : selection}
-                      state={state}
-                    />
-                  </W.MapSurface>
-                  {stale && loading && (
-                    <W.Opening role="status">
-                      <S.Spinner aria-hidden>
-                        <LoaderCircle size={14} />
-                      </S.Spinner>
-                      Opening {plotName(plot)}…
-                    </W.Opening>
-                  )}
-                </W.MapStage>
-                <S.Hint>
-                  Terrain is visible; deposit richness is discovered only by building. Finished buildings cannot be
-                  moved.
-                </S.Hint>
-              </div>
+            <>
+              <W.MapStage ref={mapStage}>
+                {/* First in the page's order, as it sits over the map's top left, so Tab reaches Retry first */}
+                {error && !loading && (
+                  <W.LoadError ref={plotAlert} role="alert">
+                    {error}
+                    <S.Button $size="small" onClick={() => setAttempt((value) => value + 1)}>
+                      <RefreshCw size={14} /> Retry
+                    </S.Button>
+                  </W.LoadError>
+                )}
+                <W.MapSurface $stale={stale} aria-busy={stale} inert={stale}>
+                  <PlotMap
+                    anchor={stale ? null : anchor}
+                    busy={sending}
+                    detail={detail}
+                    now={now}
+                    onAnchor={stale ? undefined : handleAnchor}
+                    onBuild={stale ? undefined : handleBuild}
+                    onCancel={stale ? undefined : handleCancel}
+                    onSelect={stale ? undefined : setSelection}
+                    owner={stale ? state.tribes.find((entry) => entry.id === detail.plot.tribe_id) : owner}
+                    placing={!stale && item ? {item} : null}
+                    selection={stale ? null : selection}
+                    state={state}
+                  />
+                </W.MapSurface>
+                {stale && loading && (
+                  <W.Opening role="status">
+                    <S.Spinner aria-hidden>
+                      <LoaderCircle size={14} />
+                    </S.Spinner>
+                    Opening {plotName(plot)}…
+                  </W.Opening>
+                )}
+              </W.MapStage>
               {shown && (
-                <S.Stack>
+                <W.Below $split={building}>
                   {building && (
                     <Build
-                      anchor={anchor}
-                      busy={busy}
-                      check={check}
                       choices={choices}
-                      focusRequest={focusRequest}
                       item={item}
                       now={now}
-                      onAnchor={handleAnchor}
-                      onCancel={handleStopPlacing}
-                      onChoose={() => setPlacing(true)}
-                      onItem={handleItem}
-                      onQueue={handleQueue}
+                      onPick={handlePickItem}
                       onSource={setSource}
-                      placing={placing}
-                      size={size}
                       source={source}
                       state={state}
                     />
                   )}
-                  {adjacent && canPlay && renderExpand()}
-                  {!placing && selected && (
-                    <EntityCard
-                      act={act}
-                      building={selected}
-                      busy={busy}
-                      canPlay={canPlay}
-                      go={go}
-                      key={selected.id}
-                      leader={leader}
-                      now={now}
-                      onChanged={() => setAttempt((value) => value + 1)}
-                      onRemoved={handleRemoved}
-                      own={own}
-                      plot={plot}
-                      source={source}
-                      state={state}
-                    />
-                  )}
-                  {!placing && selection?.kind === 'tile' && selectedTerrain && (
-                    <TileCard
-                      catalog={catalog}
-                      onBuild={building ? () => handleBuildHere(selection) : undefined}
-                      terrain={selectedTerrain}
-                      tile={selection}
-                    />
-                  )}
-                  <div>
-                    <h3 ref={listHeading} tabIndex={-1}>
-                      On this plot
-                    </h3>
-                    {shown.buildings.length ? (
-                      <EntityList
-                        buildings={shown.buildings}
+                  <S.Stack>
+                    {adjacent && canPlay && renderExpand()}
+                    {!item && selected && (
+                      <EntityCard
+                        act={act}
+                        building={selected}
+                        busy={busy}
+                        canPlay={canPlay}
+                        go={go}
+                        key={selected.id}
+                        leader={leader}
                         now={now}
-                        onSelect={handleSelectEntity}
-                        selectedId={selection?.kind === 'entity' ? selection.id : null}
+                        onChanged={() => setAttempt((value) => value + 1)}
+                        onRemoved={handleRemoved}
+                        own={own}
+                        plot={plot}
+                        source={source}
                         state={state}
                       />
-                    ) : (
-                      <S.Muted>Nothing built yet.</S.Muted>
                     )}
-                  </div>
-                </S.Stack>
+                    {!item && selection?.kind === 'tile' && selectedTerrain && (
+                      <TileCard catalog={catalog} terrain={selectedTerrain} tile={selection} />
+                    )}
+                    <div>
+                      <h3 ref={listHeading} tabIndex={-1}>
+                        On this plot
+                      </h3>
+                      {shown.buildings.length ? (
+                        <EntityList
+                          buildings={shown.buildings}
+                          now={now}
+                          onSelect={handleSelectEntity}
+                          selectedId={selection?.kind === 'entity' ? selection.id : null}
+                          state={state}
+                        />
+                      ) : (
+                        <S.Muted>Nothing built yet.</S.Muted>
+                      )}
+                    </div>
+                  </S.Stack>
+                </W.Below>
               )}
-            </S.Grid>
+            </>
           )}
           {renderClaim()}
         </S.Card>

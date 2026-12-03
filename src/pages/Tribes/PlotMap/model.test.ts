@@ -1,8 +1,37 @@
-import {TribesJob} from 'types/tribes';
+import {TribesBuilding, TribesJob, TribesPlotDetail} from 'types/tribes';
 
 import {anchorAt} from '../IsoMap/placement';
+import {testState} from '../testState';
 
-import {cursorFor, workOn} from './model';
+import {checkPlotPlacement, cursorFor, suggestSpot, workOn} from './model';
+
+const {catalog, plots} = testState();
+// A plot's detail with the ground a function gives each tile
+const ground = (
+  terrain: (x: number, y: number) => string,
+  buildings: TribesBuilding[] = [],
+  plot = plots[0],
+): TribesPlotDetail => ({
+  buildings,
+  plot,
+  tile_size: 16,
+  tiles: Array.from({length: 256}, (_, index) => {
+    const x = index % 16;
+    const y = Math.floor(index / 16);
+    return {terrain: terrain(x, y), x, y};
+  }),
+});
+const hall: TribesBuilding = {
+  capacity: 0,
+  id: 4,
+  item: 'house',
+  level: 1,
+  rate: 0,
+  size: 4,
+  status: 'ready',
+  x: 6,
+  y: 6,
+};
 
 const job = (overrides: Partial<TribesJob>): TribesJob => ({
   completed: 0,
@@ -60,4 +89,38 @@ test('keeps the keyboard cursor inside the selection it chose, and otherwise put
   expect(cursorFor({anchor: null, keyed: {x: 9, y: 9}, selected: farm, size: 1})).toEqual({x: 4, y: 4});
   expect(cursorFor({anchor: null, keyed: null, selected: farm, size: 1})).toEqual({x: 4, y: 4});
   expect(cursorFor({anchor: null, keyed: {x: 5, y: 6}, selected: null, size: 1})).toBeNull();
+});
+
+test('suggests the free spot nearest the middle of the plot, or nearest where the last one was pinned', () => {
+  const open = ground(() => 'grass');
+  expect(suggestSpot({catalog, detail: open, item: 'house', size: 2})).toEqual({x: 7, y: 7});
+  expect(suggestSpot({catalog, detail: open, item: 'house', near: {x: 2, y: 12}, size: 2})).toEqual({x: 2, y: 12});
+  // A footprint that would reach past the edge from there starts further in
+  expect(suggestSpot({catalog, detail: open, item: 'catapult', near: {x: 15, y: 15}, size: 3})).toEqual({x: 13, y: 13});
+  // What stands in the middle pushes it to the nearest spot beside it
+  const built = ground(() => 'grass', [hall]);
+  const spot = suggestSpot({catalog, detail: built, item: 'house', size: 2});
+  expect(checkPlotPlacement({anchor: spot, detail: built, item: 'house', size: 2}).valid).toBe(true);
+  expect(Math.hypot(spot.x - 7, spot.y - 7)).toBe(3);
+  // A house keeps off a mineral vein under the middle
+  const vein = ground((x, y) => (x >= 6 && x < 10 && y >= 6 && y < 10 ? 'rock' : 'grass'));
+  const beside = suggestSpot({catalog, detail: vein, item: 'house', size: 2});
+  expect(checkPlotPlacement({anchor: beside, detail: vein, item: 'house', size: 2}).valid).toBe(true);
+  expect(Math.hypot(beside.x - 7, beside.y - 7)).toBe(3);
+});
+
+test('suggests a spot on or beside the ground a building draws from, and the middle when nothing fits', () => {
+  // Wheat grows on the plains in the plot's top corner
+  const corner = ground((x, y) => (x < 4 && y < 4 ? 'plains' : 'grass'));
+  expect(suggestSpot({catalog, detail: corner, item: 'farm', size: 2})).toEqual({x: 4, y: 4});
+  // A house draws nothing from the ground, so it stays in the middle
+  expect(suggestSpot({catalog, detail: corner, item: 'house', size: 2})).toEqual({x: 7, y: 7});
+  // With the plains built over, the farm still goes beside them
+  const taken = ground((x, y) => (x < 4 && y < 4 ? 'plains' : 'grass'), [{...hall, x: 0, y: 0}]);
+  const spot = suggestSpot({catalog, detail: taken, item: 'farm', size: 2});
+  expect(checkPlotPlacement({anchor: spot, detail: taken, item: 'farm', size: 2}).valid).toBe(true);
+  expect(Math.min(spot.x, spot.y)).toBeLessThanOrEqual(4);
+  // No house fits anywhere on the sea, so it stands in the middle, where the map shows what is wrong
+  const sea = ground(() => 'water', [], plots[1]);
+  expect(suggestSpot({catalog, detail: sea, item: 'house', size: 2})).toEqual({x: 7, y: 7});
 });

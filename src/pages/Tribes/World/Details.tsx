@@ -3,7 +3,7 @@
 // map, through the list of what stands on the plot.
 
 import {KeyboardEvent, useEffect, useId, useRef, useState} from 'react';
-import {Crosshair, Hammer, Lock} from 'lucide-react';
+import {Crosshair, Hammer, Lock, X} from 'lucide-react';
 
 import {TribesAccount, TribesBuilding, TribesPanelProps, TribesPlot, TribesState} from 'types/tribes';
 
@@ -45,7 +45,8 @@ export const EntityCard = ({
   building: TribesBuilding;
   leader: boolean;
   onChanged: () => void;
-  // After a demolition, which takes the building's card and its entry in the list away: the focus moves to the list
+  // After a demolition or a cancelled construction, which takes the building's card and its entry in the list away:
+  // the focus moves to the list
   onRemoved: (id: number) => void;
   own: boolean;
   plot: TribesPlot;
@@ -61,6 +62,8 @@ export const EntityCard = ({
     own && canPlay && leader && kind === 'building' && building.item !== 'house' && building.status === 'ready';
   const demolishButton = useRef<HTMLButtonElement>(null);
   const job = own ? workOn(state.jobs, building.id) : undefined;
+  // Work is cancelled only by the player who queued it. Everything it set aside comes back.
+  const cancellable = !!job && canPlay && job.user_id === state.viewer?.id;
   const fraction = job ? jobFraction(job, now) : null;
   const keepButton = useRef<HTMLButtonElement>(null);
   const name = label(building.item).toLowerCase();
@@ -87,6 +90,14 @@ export const EntityCard = ({
   const upgradeFinish = schedule(state, now, upgradeSeconds).finish;
   const upgradeReasonId = useId();
 
+  // Cancelling a construction takes the site away, as a demolition takes a building. A cancelled upgrade leaves the
+  // building standing.
+  const handleCancelWork = async () => {
+    if (!job || !(await act('cancel_job', {job_id: job.id}))) return;
+    if (building.status === 'constructing') leave();
+    else onChanged();
+  };
+
   const handleCollect = async () => {
     if (await act('collect_building', {building_id: building.id, plot_id: plot.id})) onChanged();
   };
@@ -95,16 +106,8 @@ export const EntityCard = ({
     if (event.key === 'Escape') handleKeep();
   };
 
-  // The card goes away with the building, and so does the building's entry in the list of what stands on the plot. Focus
-  // in either, or left on the page while the card still shows, moves to that list. A player who moved on while the
-  // demolition was on its way keeps their place, and the plot is only read again.
   const handleDemolish = async () => {
-    if (!(await act('demolish_building', {building_id: building.id, plot_id: plot.id}))) return;
-    const active = document.activeElement;
-    const onEntry = !!active?.closest(`[data-building-id="${building.id}"]`);
-    const stranded = !active || active === document.body || !!card.current?.contains(active);
-    if (onEntry || (card.current && stranded)) onRemoved(building.id);
-    else onChanged();
+    if (await act('demolish_building', {building_id: building.id, plot_id: plot.id})) leave();
   };
 
   // The question closes and the focus goes back to the button that asked it, rather than to the top of the page
@@ -115,6 +118,17 @@ export const EntityCard = ({
 
   const handleUpgrade = async () => {
     if (await act('queue_job', {building_id: building.id, kind: 'upgrade', plot_id: plot.id, source})) onChanged();
+  };
+
+  // The card goes away with the building, and so does the building's entry in the list of what stands on the plot. Focus
+  // in either, or left on the page while the card still shows, moves to that list. A player who moved on while the
+  // order was on its way keeps their place, and the plot is only read again.
+  const leave = () => {
+    const active = document.activeElement;
+    const onEntry = !!active?.closest(`[data-building-id="${building.id}"]`);
+    const stranded = !active || active === document.body || !!card.current?.contains(active);
+    if (onEntry || (card.current && stranded)) onRemoved(building.id);
+    else onChanged();
   };
 
   // The question takes the focus, so a keyboard player answers it straight away, and the safe answer comes first
@@ -172,6 +186,7 @@ export const EntityCard = ({
           <Hammer size={12} /> Work on this site is under way.
         </S.Hint>
       )}
+      {cancellable && <S.Hint>Cancelling returns its materials to where they came from.</S.Hint>}
       {building.rate > 0 && (
         <p>
           {own ? `${count(building.stored)} / ${count(building.capacity)} stored · ` : ''}
@@ -240,6 +255,11 @@ export const EntityCard = ({
           {weapon && go && (
             <S.Button $secondary onClick={() => go('military')}>
               Aim or move in Military
+            </S.Button>
+          )}
+          {cancellable && (
+            <S.Button $secondary disabled={busy} onClick={handleCancelWork}>
+              <X size={16} /> {building.status === 'upgrading' ? 'Cancel upgrade' : 'Cancel construction'}
             </S.Button>
           )}
           {demolishable && (
@@ -325,17 +345,7 @@ export const EntityList = ({
   </W.Entities>
 );
 
-export const TileCard = ({
-  catalog,
-  onBuild,
-  terrain,
-  tile,
-}: {
-  catalog: Catalog;
-  onBuild?: () => void;
-  terrain: string;
-  tile: Cell;
-}) => {
+export const TileCard = ({catalog, terrain, tile}: {catalog: Catalog; terrain: string; tile: Cell}) => {
   const resource = catalog.land[terrain]?.resource;
   const harvester = Object.keys(catalog.buildings).find(
     (key) => resource && catalog.buildings[key].resource === resource,
@@ -353,11 +363,6 @@ export const TileCard = ({
         </S.Muted>
       )}
       {VEIN_TERRAINS.includes(terrain) && <S.Hint>A mineral vein: a house cannot be built over it.</S.Hint>}
-      {onBuild && (
-        <S.Button $secondary onClick={onBuild}>
-          <Hammer size={16} /> Build here
-        </S.Button>
-      )}
     </S.Card>
   );
 };

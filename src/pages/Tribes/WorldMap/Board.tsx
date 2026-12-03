@@ -9,7 +9,7 @@ import {Tribe, TribesPlot} from 'types/tribes';
 import {Cell} from '../mapGeometry';
 import {palette} from '../theme';
 
-import {COAST, Ground, outline, squares} from './terrain';
+import {COAST, Ground, outline, SEA, squares} from './terrain';
 
 export const INK = '#0d1f1a';
 const NEUTRAL = '#46634a';
@@ -90,8 +90,9 @@ export const Patterns = ({ids}: {ids: PatternIds}) => (
   </defs>
 );
 
-// The chart itself: a cream margin with a soft shadow, the ground, ripples on the sea when close enough to see them,
-// each country's wash of colour and the coastline
+// The chart itself: open sea that runs on past the edge of the world, so the map fills its frame whatever the frame's
+// shape, then the ground, ripples on the sea when close enough to see them, each country's wash of colour and the
+// coastline
 export const Land = memo(
   ({
     columns,
@@ -112,8 +113,8 @@ export const Land = memo(
     const coast = outline(land, membership(land, columns, rows));
     return (
       <g>
-        <rect fill={INK} fillOpacity={0.32} height={rows + 0.7} rx={0.3} width={columns + 0.7} x={-0.2} y={-0.1} />
-        <rect fill="#eadfbf" height={rows + 0.7} rx={0.3} width={columns + 0.7} x={-0.35} y={-0.35} />
+        <rect fill={SEA[0]} height={rows * 3} width={columns * 3} x={-columns} y={-rows} />
+        {ripples && <rect fill={`url(#${ripples})`} height={rows * 3} width={columns * 3} x={-columns} y={-rows} />}
         {group(ground, (cell) => cell.color).map(([color, cells]) => (
           <path d={squares(cells)} fill={String(color)} key={color} shapeRendering="crispEdges" />
         ))}
@@ -143,15 +144,6 @@ export const Land = memo(
           strokeLinecap="round"
           strokeWidth={1.2}
           vectorEffect="non-scaling-stroke"
-        />
-        <rect
-          fill="none"
-          height={rows}
-          stroke="#6f6040"
-          strokeOpacity={0.7}
-          strokeWidth={1}
-          vectorEffect="non-scaling-stroke"
-          width={columns}
         />
       </g>
     );

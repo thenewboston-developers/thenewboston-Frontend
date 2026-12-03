@@ -222,6 +222,130 @@ export const NoticeButton = styled(ControlButton)`
   width: auto;
 `;
 
+// The buttons beside something pinned on the map, such as a building a finger is placing. The viewport moves it with
+// the pin and keeps it inside the frame.
+export const Pin = styled.div`
+  align-items: center;
+  animation: ${fadeIn} 0.16s ${easing.out} both;
+  background: rgba(13, 31, 26, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 14px;
+  box-shadow: 0 12px 28px -12px rgba(0, 0, 0, 0.75);
+  cursor: default;
+  display: flex;
+  gap: 6px;
+  left: 0;
+  padding: 5px;
+  position: absolute;
+  top: 0;
+  white-space: nowrap;
+  will-change: transform;
+  z-index: 2;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+`;
+
+export const PinButton = styled.button<{$tone: 'go' | 'quiet'}>`
+  align-items: center;
+  background: ${({$tone}) =>
+    $tone === 'go' ? `linear-gradient(180deg, #6fcf82 0%, ${palette.leaf} 100%)` : 'rgba(255, 255, 255, 0.1)'};
+  border: 1px solid ${({$tone}) => ($tone === 'go' ? '#3f8a5a' : 'rgba(255, 255, 255, 0.14)')};
+  border-radius: 10px;
+  color: ${({$tone}) => ($tone === 'go' ? '#06230f' : palette.sand)};
+  cursor: pointer;
+  display: flex;
+  font: 700 14px/1 ${fonts.ui};
+  gap: 6px;
+  justify-content: center;
+  min-height: 40px;
+  min-width: 40px;
+  padding: 0 ${({$tone}) => ($tone === 'go' ? 14 : 0)}px;
+  touch-action: manipulation;
+  transition: filter 0.15s ${easing.out};
+
+  &:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 3px rgba(246, 200, 101, 0.7);
+    outline: none;
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+`;
+
+// Lies over a pinned footprint, where a finger can take hold of it and drag it across the map. It draws nothing.
+export const PinHandle = styled.div`
+  position: absolute;
+  touch-action: none;
+`;
+
+// Why the pinned footprint cannot stand where it is, in place of the button that would build it
+export const PinNote = styled.span`
+  color: #ffb9a9;
+  font: 600 12.5px/1.2 ${fonts.ui};
+  padding: 0 4px 0 9px;
+`;
+
+// What is being placed and how, over the top left of the plot map. Phones keep only its name and the button that stops
+// placing, so little of the plot is covered.
+export const Placing = styled.div`
+  align-items: center;
+  animation: ${fadeIn} 0.18s ${easing.out} both;
+  background: rgba(13, 31, 26, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  box-shadow: 0 12px 28px -14px rgba(0, 0, 0, 0.7);
+  color: ${palette.sand};
+  display: flex;
+  gap: 10px;
+  left: 12px;
+  max-width: min(360px, calc(100% - 72px));
+  padding: 7px 7px 7px 10px;
+  position: absolute;
+  top: 12px;
+  z-index: 1;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+`;
+
+export const PlacingText = styled.div`
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+
+  strong {
+    color: ${palette.white};
+    font: 650 13.5px/1.25 ${fonts.ui};
+  }
+
+  span {
+    color: #c9dccf;
+    font: 500 12px/1.35 ${fonts.ui};
+  }
+
+  @media (max-width: ${breakpoints.mini}) {
+    span {
+      display: none;
+    }
+  }
+`;
+
+// Holds a map and whatever floats over it
+export const Stage = styled.div`
+  position: relative;
+`;
+
 // A legend sample of what the map draws: a fill, an outline, or the stripes of reserved, blocked or targeted ground
 export const Swatch = styled.span<{
   $border?: string;

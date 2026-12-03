@@ -90,8 +90,16 @@ export const checkPlacement = ({
   return {cells, problem, valid: !problem};
 };
 
-// After "Top-left tile: 14, 14." each still fits the two lines the Build panel keeps for its status on a phone 320px
-// wide. The terrain problem never reaches that panel, which only offers what the plot's ground can hold.
+// A few words for the bubble beside a footprint being placed, where there is no room for a sentence
+export const PROBLEM_SHORT: Record<CellProblem, string> = {
+  occupied: 'Already built on',
+  outside: 'Outside the plot',
+  reserved: 'Already reserved',
+  terrain: 'Wrong ground',
+  vein: 'Over a mineral vein',
+};
+
+// The terrain problem never reaches the build menu, which only offers what the plot's ground can hold
 export const PROBLEM_TEXT: Record<CellProblem, string> = {
   occupied: 'Part of this footprint is already built on.',
   outside: 'The footprint must fit inside the plot.',

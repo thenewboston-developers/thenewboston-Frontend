@@ -104,9 +104,21 @@ const change = async (element: HTMLInputElement | HTMLSelectElement, value: stri
 const field = (name: string) => container.querySelector(`[name="${name}"]`) as HTMLInputElement;
 // An entry in the list of what stands on the open plot, found by the item's name
 const entity = (name: string) =>
-  Array.from(container.querySelectorAll('button[aria-pressed]')).find((entry) =>
+  Array.from(container.querySelectorAll('button[data-building-id]')).find((entry) =>
     entry.textContent?.startsWith(name),
   ) as HTMLButtonElement;
+// The build menu's cards, each named for what it builds, its size, its time and its cost
+const menuCards = () => Array.from(container.querySelectorAll<HTMLButtonElement>('button[aria-label*=" tiles, "]'));
+// A card in the build menu, found by the name of what it builds
+const menuCard = (name: string) =>
+  menuCards().find((entry) => entry.getAttribute('aria-label')!.startsWith(`${name}:`))!;
+// What the build menu offers, in its order
+const menu = () => menuCards().map((entry) => entry.getAttribute('aria-label')!.split(':')[0]);
+// Enter with Shift held on the plot map, which builds and keeps the building in hand
+const shiftEnter = async () =>
+  act(async () => {
+    map('Plot map').dispatchEvent(new KeyboardEvent('keydown', {bubbles: true, key: 'Enter', shiftKey: true}));
+  });
 // The heading of that list, where the focus goes when a demolition takes away what had it
 const onThisPlot = () =>
   Array.from(container.querySelectorAll('h3')).find((entry) => entry.textContent === 'On this plot');
@@ -505,13 +517,14 @@ test('lets the leader deploy an armory weapon onto a concrete footprint', async 
   expect(action).toHaveBeenCalledWith('deploy', {unit_id: 5, plot_id: 1, tile_x: 3, tile_y: 5, target_id: null});
 });
 
-test('opens a plot from the world map and queues a footprint chosen on the plot map', async () => {
+test('opens a plot from the world map and builds what is picked from the menu where the keyboard cursor stands', async () => {
   state.plots.push({id: 3, x: 0, y: 1, terrain: 'land', tribe_id: 1, country_code: 'US', price: 0, buildings: []});
   state.tribes[0].inventory = {timber: 20, stone: 20, bread: 8};
   servePlots();
   await render('world');
   // The capital is open from the start
   expect(getTribesPlot).toHaveBeenCalledTimes(1);
+  expect(getTribesPlot).toHaveBeenCalledWith(1, 1, expect.any(AbortSignal));
   await act(async () => map('World map').focus());
   // The keyboard cursor starts on the open plot, and the plot below it is opened from the world map
   expect(container).toHaveTextContent('Land (1, 1): United States, your country');
@@ -519,19 +532,18 @@ test('opens a plot from the world map and queues a footprint chosen on the plot 
   expect(getTribesPlot).toHaveBeenCalledTimes(2);
   expect(getTribesPlot).toHaveBeenLastCalledWith(1, 3, expect.any(AbortSignal));
   expect(container).toHaveTextContent('Plot 1, 2');
-  expect(Array.from(container.querySelectorAll('option')).map((entry) => entry.value)).not.toContain('catapult');
-  // The plot map's cursor starts in the middle of the plot, and the arrow keys follow its rows and columns
-  await pick('Plot map', [...repeat('ArrowLeft', 6), ...repeat('ArrowUp', 5)]);
-  expect(container).toHaveTextContent('Tile 3, 4: Grass');
-  await act(async () => button('Build here').click());
-  expect(container).toHaveTextContent('Top-left tile: 3, 4. The footprint is free.');
-  // The tile fields follow the spot chosen on the map
-  expect(field('column')).toHaveValue(3);
-  expect(field('row')).toHaveValue(4);
-  // "Build here" is gone with the tile card, so the focus moves on to the order it prepared
-  expect(button('Queue construction')).toHaveFocus();
-  expect(button('Queue construction')).not.toBeDisabled();
-  await act(async () => button('Queue construction').click());
+  // The menu holds what is built in place. Weapons are deployed from the armory.
+  expect(menu()).toEqual(['House', 'Farm', 'Stone wall']);
+  // A card picked with the keyboard hands the house to the plot map, whose cursor starts in the middle of the plot
+  await act(async () => menuCard('House').click());
+  expect(menuCard('House')).toHaveAttribute('aria-pressed', 'true');
+  expect(map('Plot map: choose where the house stands')).toHaveFocus();
+  expect(container).toHaveTextContent('Tile 9, 9: Grass. House from tile 9, 9: fits here');
+  expect(container).toHaveTextContent('Enter builds here. Hold Shift to place more.');
+  // The arrow keys follow the plot's rows and columns, and Enter builds where the footprint stands
+  servePlots({3: [{...house, id: 21, status: 'constructing', x: 2, y: 3}]});
+  await press(map('Plot map'), [...repeat('ArrowLeft', 6), ...repeat('ArrowUp', 5), 'Enter']);
+  expect(action).toHaveBeenCalledTimes(1);
   expect(action).toHaveBeenCalledWith('queue_job', {
     kind: 'build',
     item: 'house',
@@ -542,9 +554,16 @@ test('opens a plot from the world map and queues a footprint chosen on the plot 
     source: 'tribe',
     destination: 'tribe',
   });
+  // Nothing is left in hand, and the new site is open with its progress and the way to cancel it
+  expect(menuCard('House')).toHaveAttribute('aria-pressed', 'false');
+  expect(map('Plot map: choose')).toBeNull();
+  expect(entity('House')).toHaveAttribute('aria-pressed', 'true');
+  expect(container).toHaveTextContent('Tile 3, 4 · 2 × 2');
+  expect(container).toHaveTextContent('Under construction');
 });
 
-test('prevents overlapping footprints and offers no demolition for a completed house', async () => {
+test('builds nothing over what stands there, and offers no demolition for a completed house', async () => {
+  state.tribes[0].inventory = {timber: 20, stone: 20};
   const detail: TribesPlotDetail = {
     plot: state.plots[0],
     tile_size: 16,
@@ -560,110 +579,15 @@ test('prevents overlapping footprints and offers no demolition for a completed h
   expect(container).toHaveTextContent('Tile 1, 1: Grass, House');
   expect(button('Demolish · no refund')).toBeUndefined();
   expect(container).toHaveTextContent('Permanent shelter. This house cannot be demolished.');
-  // Placing a new house over the old one is refused before anything is sent
-  await act(async () => button('Choose a spot').click());
-  await pick('Plot map');
-  expect(container).toHaveTextContent('Top-left tile: 1, 1. Part of this footprint is already built on.');
-  expect(button('Queue construction')).toBeDisabled();
+  // A new house held over the old one is not built: the map says why, and Enter sends nothing
+  await act(async () => menuCard('House').click());
+  expect(container).toHaveTextContent('House from tile 1, 1: Part of this footprint is already built on.');
+  await press(map('Plot map'), ['Enter']);
   expect(action).not.toHaveBeenCalled();
-});
-
-test('opens the viewer’s capital without a link and lists their plots to open', async () => {
-  state.plots.push({id: 3, x: 0, y: 1, terrain: 'land', tribe_id: 1, country_code: 'US', price: 0, buildings: []});
-  servePlots();
-  await render('world');
-  expect(getTribesPlot).toHaveBeenCalledTimes(1);
-  expect(getTribesPlot).toHaveBeenCalledWith(1, 1, expect.any(AbortSignal));
-  expect(button('Land (1, 1) Capital')).toHaveAttribute('aria-pressed', 'true');
-  expect(button('Land (1, 2)')).toHaveAttribute('aria-pressed', 'false');
-  await act(async () => button('Land (1, 2)').click());
-  expect(getTribesPlot).toHaveBeenLastCalledWith(1, 3, expect.any(AbortSignal));
-  expect(container).toHaveTextContent('Plot 1, 2');
-  expect(button('Land (1, 1) Capital')).toHaveAttribute('aria-pressed', 'false');
-  expect(button('Land (1, 2)')).toHaveAttribute('aria-pressed', 'true');
-});
-
-test('lists the capital first, and a large country’s other plots on request', async () => {
-  // Eight plots in a row, with the capital in the middle
-  state.plots = [
-    ...state.plots.filter((entry) => entry.tribe_id !== 1),
-    ...Array.from({length: 8}, (_, index) => ({
-      id: 10 + index,
-      x: index,
-      y: 3,
-      terrain: 'land',
-      tribe_id: 1,
-      country_code: 'US',
-      price: 0,
-      buildings: [],
-    })),
-  ];
-  servePlots();
-  await render('world');
-  const listed = () =>
-    Array.from(
-      Array.from(container.querySelectorAll('h3'))
-        .find((entry) => entry.textContent === 'Your country’s plots')!
-        .nextElementSibling!.querySelectorAll('button'),
-      (entry) => entry.textContent,
-    );
-  const first = ['Land (4, 4) Capital', 'Land (1, 4)', 'Land (2, 4)', 'Land (3, 4)', 'Land (5, 4)', 'Land (6, 4)'];
-  expect(listed()).toEqual([...first, 'Show all 8 plots']);
-  expect(button('Show all 8 plots')).toHaveAttribute('aria-expanded', 'false');
-  await act(async () => button('Show all 8 plots').click());
-  expect(listed()).toEqual([...first, 'Land (7, 4)', 'Land (8, 4)', 'Show fewer plots']);
-  expect(button('Show fewer plots')).toHaveAttribute('aria-expanded', 'true');
-  // Opening a plot leaves the list in its order
-  await act(async () => button('Land (8, 4)').click());
-  expect(getTribesPlot).toHaveBeenLastCalledWith(1, 17, expect.any(AbortSignal));
-  expect(button('Land (8, 4)')).toHaveAttribute('aria-pressed', 'true');
-  expect(listed()).toEqual([...first, 'Land (7, 4)', 'Land (8, 4)', 'Show fewer plots']);
-});
-
-test('keeps the plot button the player is on when a snapshot adds a plot to the list', async () => {
-  // Eight plots in a row, with the capital in the middle
-  const row = Array.from({length: 8}, (_, index) => ({
-    id: 10 + index,
-    x: index,
-    y: 3,
-    terrain: 'land',
-    tribe_id: 1,
-    country_code: 'US',
-    price: 0,
-    buildings: [],
-  }));
-  const others = state.plots.filter((entry) => entry.tribe_id !== 1);
-  state.plots = [...others, ...row];
-  servePlots();
-  await render('world');
-  const listed = () =>
-    Array.from(
-      Array.from(container.querySelectorAll('h3'))
-        .find((entry) => entry.textContent === 'Your country’s plots')!
-        .nextElementSibling!.querySelectorAll('button'),
-      (entry) => entry.textContent,
-    );
-  await act(async () => button('Land (6, 4)').focus());
-  // A claim finishes on a plot the world lists before the others, which would put it second
-  const gained = {...row[3], id: 20, y: 2};
-  state = {...state, plots: [...others, gained, ...row]};
-  await render('world');
-  const first = ['Land (4, 4) Capital', 'Land (1, 4)', 'Land (2, 4)', 'Land (3, 4)', 'Land (5, 4)', 'Land (6, 4)'];
-  expect(listed()).toEqual([...first, 'Show all 9 plots']);
-  expect(button('Land (6, 4)')).toHaveFocus();
-  // Once the focus has left the list, the next snapshot puts it in its usual order
-  await act(async () => button('Land (6, 4)').blur());
-  state = {...state, plots: [...state.plots]};
-  await render('world');
-  expect(listed()).toEqual([
-    'Land (4, 4) Capital',
-    'Land (4, 3)',
-    'Land (1, 4)',
-    'Land (2, 4)',
-    'Land (3, 4)',
-    'Land (5, 4)',
-    'Show all 9 plots',
-  ]);
+  // The house stays in hand for a spot where it fits
+  expect(menuCard('House')).toHaveAttribute('aria-pressed', 'true');
+  await press(map('Plot map'), ['ArrowRight', 'ArrowRight', 'Enter']);
+  expect(action).toHaveBeenCalledWith('queue_job', expect.objectContaining({item: 'house', tile_x: 2, tile_y: 0}));
 });
 
 test('says when the open plot cannot be read, without moving the page, and Retry keeps the focus', async () => {
@@ -702,7 +626,6 @@ test('opens no plot for a player without a country until one is chosen', async (
   state.viewer!.tribe_id = null;
   await render('world');
   expect(getTribesPlot).not.toHaveBeenCalled();
-  expect(container).not.toHaveTextContent('Your country’s plots');
   expect(map('Plot map')).toBeNull();
 });
 
@@ -718,17 +641,17 @@ test('keeps the open plot on the map, faded, until the next one arrives', async 
         arrive = resolve;
       }),
   );
-  await act(async () => button('Land (1, 2)').click());
+  await pick('World map', ['ArrowDown']);
   // The plot map is not drawn again from nothing, and no panel beside it mixes the two plots
   expect(map('Plot map')).toBe(frame);
   expect(frame.closest('[aria-busy="true"]')).not.toBeNull();
   expect(container).toHaveTextContent('Opening Land (1, 2)…');
-  expect(container).not.toHaveTextContent('Build on this plot');
+  expect(container).not.toHaveTextContent('Pick a building');
   await act(async () => arrive(plotDetail(3)));
   expect(map('Plot map')).toBe(frame);
   expect(frame.closest('[aria-busy="true"]')).toBeNull();
   expect(container).not.toHaveTextContent('Opening Land (1, 2)…');
-  expect(container).toHaveTextContent('Build on this plot');
+  expect(container).toHaveTextContent('Pick a building');
 });
 
 test('reads the open plot again only when the snapshot shows a change there or a minute has passed', async () => {
@@ -775,151 +698,199 @@ test('says a linked plot is not on the map and never asks the server for it', as
   expect(getTribesPlot).not.toHaveBeenCalled();
 });
 
-test('offers only what can stand on the plot’s ground and starts the list over on another plot', async () => {
+test('offers only what can stand on the plot’s ground, and puts what is in hand back on Escape or on another plot', async () => {
   state.catalog.buildings.dock = {resource: 'fish', size: 3};
   state.plots[1] = {...state.plots[1], tribe_id: 1, country_code: 'US'};
+  state.tribes[0].inventory = {timber: 20, stone: 20};
   servePlots();
   await render('world');
-  const select = () => container.querySelector('select') as HTMLSelectElement;
-  const choices = () => Array.from(select().options, (entry) => entry.value);
-  expect(choices()).toEqual(['house', 'farm', 'stone_wall']);
-  await change(select(), 'farm');
-  await act(async () => button('Sea (2, 1)').click());
-  expect(choices()).toEqual(['dock']);
-  expect(select()).toHaveValue('dock');
-  await act(async () => button('Land (1, 1) Capital').click());
-  expect(select()).toHaveValue('house');
+  expect(menu()).toEqual(['House', 'Farm', 'Stone wall']);
+  await act(async () => menuCard('House').click());
+  expect(menuCard('House')).toHaveAttribute('aria-pressed', 'true');
+  // Escape puts the house back wherever the focus is
+  await press(document.body, ['Escape']);
+  expect(menuCard('House')).toHaveAttribute('aria-pressed', 'false');
+  expect(map('Plot map: choose')).toBeNull();
+  // So does picking its card again, and the button on the bar over the map
+  await act(async () => menuCard('House').click());
+  await act(async () => menuCard('House').click());
+  expect(menuCard('House')).toHaveAttribute('aria-pressed', 'false');
+  await act(async () => menuCard('House').click());
+  await act(async () => (container.querySelector('[aria-label="Stop placing"]') as HTMLButtonElement).click());
+  expect(menuCard('House')).toHaveAttribute('aria-pressed', 'false');
+  // The sea plot beside the capital holds only a dock, and the house does not follow the player there or back
+  await act(async () => menuCard('House').click());
+  await pick('World map', ['ArrowRight']);
+  expect(container).toHaveTextContent('Plot 2, 1');
+  expect(menu()).toEqual(['Dock']);
+  await pick('World map', ['ArrowLeft']);
+  expect(menu()).toEqual(['House', 'Farm', 'Stone wall']);
+  expect(menuCard('House')).toHaveAttribute('aria-pressed', 'false');
 });
 
-test('places a footprint typed into the tile fields with the plot map’s fit check', async () => {
-  state.tribes[0].inventory = {timber: 20, stone: 20, bread: 8};
+test('keeps the building in hand while Shift is held, until the materials for another run out', async () => {
+  state.tribes[0].inventory = {timber: 40, stone: 40};
   await render('world');
-  await change(field('column'), '17');
-  expect(container).toHaveTextContent('Tile columns and rows run from 1 to 16.');
-  await change(field('column'), '16');
-  await change(field('row'), '1');
-  expect(container).toHaveTextContent('Top-left tile: 16, 1. The footprint must fit inside the plot.');
-  expect(button('Queue construction')).toBeDisabled();
-  await change(field('column'), '3');
-  await change(field('row'), '4');
-  expect(container).toHaveTextContent('Top-left tile: 3, 4. The footprint is free.');
-  // The plot map shows the same footprint being placed
-  expect(map('Plot map: choose where the house stands')).not.toBeNull();
-  // A tile the plot does not have holds the order back, rather than sending the spot chosen before
-  await change(field('row'), '0');
-  expect(container).toHaveTextContent('Tile columns and rows run from 1 to 16.');
-  expect(button('Queue construction')).toBeDisabled();
-  await change(field('row'), '4');
-  expect(button('Queue construction')).not.toBeDisabled();
-  await act(async () => button('Queue construction').click());
-  expect(action).toHaveBeenCalledWith(
-    'queue_job',
-    expect.objectContaining({item: 'house', plot_id: 1, tile_x: 2, tile_y: 3}),
-  );
-});
-
-test('holds the order back while a tile field is cleared or mistyped, until a spot fills both again', async () => {
-  state.tribes[0].inventory = {timber: 20, stone: 20, bread: 8};
+  await act(async () => menuCard('House').click());
+  // Shift with Enter builds in the middle of the plot, where the keyboard cursor starts, and keeps the house in hand
+  servePlots({1: [{...house, id: 21, status: 'constructing'}]});
+  await shiftEnter();
+  expect(action).toHaveBeenCalledTimes(1);
+  expect(action).toHaveBeenLastCalledWith('queue_job', expect.objectContaining({item: 'house', tile_x: 8, tile_y: 8}));
+  expect(menuCard('House')).toHaveAttribute('aria-pressed', 'true');
+  // The new site stands under the footprint now, so Enter builds nothing there and the map says why
+  expect(container).toHaveTextContent('Part of this footprint is already under construction.');
+  await shiftEnter();
+  expect(action).toHaveBeenCalledTimes(1);
+  // Two tiles on, the footprint is clear of it
+  await press(map('Plot map'), ['ArrowRight', 'ArrowRight']);
+  await shiftEnter();
+  expect(action).toHaveBeenCalledTimes(2);
+  expect(action).toHaveBeenLastCalledWith('queue_job', expect.objectContaining({item: 'house', tile_x: 10, tile_y: 8}));
+  expect(menuCard('House')).toHaveAttribute('aria-pressed', 'true');
+  // That took the last of the timber and the stone, so the house is put back and its card says why
+  state = {...state, tribes: [{...state.tribes[0], inventory: {}}, ...state.tribes.slice(1)]};
   await render('world');
-  await change(field('column'), '3');
-  await change(field('row'), '4');
-  expect(button('Queue construction')).not.toBeDisabled();
-  // A cleared field no longer says where to build, although the plot map still shows the spot chosen before
-  await change(field('column'), '');
-  expect(container).toHaveTextContent('Enter both a tile column and a tile row.');
-  expect(button('Queue construction')).toBeDisabled();
-  await act(async () => button('Queue construction').click());
-  expect(action).not.toHaveBeenCalled();
-  // Choosing that same spot on the plot map writes it into both fields again
-  await pick('Plot map');
-  expect(field('column')).toHaveValue(3);
-  expect(field('row')).toHaveValue(4);
-  expect(container).toHaveTextContent('Top-left tile: 3, 4. The footprint is free.');
-  expect(button('Queue construction')).not.toBeDisabled();
-  // Choosing it again also replaces a tile the plot does not have
-  await change(field('column'), '0');
-  expect(container).toHaveTextContent('Tile columns and rows run from 1 to 16.');
-  expect(button('Queue construction')).toBeDisabled();
-  await press(map('Plot map'), ['Enter']);
-  expect(field('column')).toHaveValue(3);
-  expect(field('row')).toHaveValue(4);
-  expect(container).toHaveTextContent('Top-left tile: 3, 4. The footprint is free.');
-  expect(button('Queue construction')).not.toBeDisabled();
+  expect(menuCard('House')).toHaveAttribute('aria-pressed', 'false');
+  expect(menuCard('House')).toHaveTextContent('Short of 20 timber and 20 stone.');
+  expect(map('Plot map: choose')).toBeNull();
 });
 
-test('keeps a typed spot whose footprint would reach past the plot’s edge off the plot map', async () => {
-  state.catalog.buildings.dock = {resource: 'fish', size: 3};
-  state.plots[1] = {...state.plots[1], tribe_id: 1, country_code: 'US'};
-  servePlots();
-  await render('world?plot=2');
-  await change(field('column'), '3');
-  await change(field('row'), '4');
-  expect(container).toHaveTextContent('Top-left tile: 3, 4. The footprint is free.');
-  // A 3 × 3 dock from the last column and row would cover tiles the plot does not have
-  await change(field('column'), '16');
-  await change(field('row'), '16');
-  expect(container).toHaveTextContent('Top-left tile: 16, 16. The footprint must fit inside the plot.');
-  expect(button('Queue construction')).toBeDisabled();
-  // The plot map keeps the spot chosen before, so its keyboard cursor stays on the plot
-  await act(async () => map('Plot map').focus());
-  expect(container).toHaveTextContent('Tile 4, 5: Water. Dock from tile 3, 4: fits here');
-  expect(container).not.toHaveTextContent('Tile 17');
+test('pins a building picked by a finger to a free spot, where Build orders it and a refused order leaves it', async () => {
+  state.tribes[0].inventory = {timber: 20, stone: 20};
+  // jsdom lays nothing out, and the pin's buttons are placed against the map's frame
+  const measured = jest.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+    bottom: 450,
+    height: 450,
+    left: 0,
+    right: 600,
+    toJSON: () => ({}),
+    top: 0,
+    width: 600,
+    x: 0,
+    y: 0,
+  });
+  // A press by a finger on a card, then the click that follows it
+  const tap = async (name: string) =>
+    act(async () => {
+      const down = new MouseEvent('pointerdown', {bubbles: true});
+      Object.defineProperty(down, 'pointerType', {value: 'touch'});
+      menuCard(name).dispatchEvent(down);
+      menuCard(name).dispatchEvent(new MouseEvent('click', {bubbles: true, detail: 1}));
+    });
+  const pin = () => container.querySelector('[role="group"][aria-label="Place the house"]');
+  try {
+    await render('world');
+    await tap('House');
+    // The house stands in the middle of the plot, with its buttons beside it. The focus stays on the page.
+    expect(pin()).not.toBeNull();
+    expect(container).toHaveTextContent('Drag it into place, then tap Build.');
+    expect(map('Plot map: choose where the house stands')).not.toHaveFocus();
+    // The server refuses the order, and the house stays pinned where it was
+    action.mockResolvedValueOnce(false);
+    await act(async () => button('Build').click());
+    expect(action).toHaveBeenCalledWith(
+      'queue_job',
+      expect.objectContaining({item: 'house', plot_id: 1, tile_x: 7, tile_y: 7}),
+    );
+    expect(pin()).not.toBeNull();
+    expect(menuCard('House')).toHaveAttribute('aria-pressed', 'true');
+    // The button beside it puts the house back
+    await act(async () => (pin()!.querySelector('[aria-label="Cancel"]') as HTMLButtonElement).click());
+    expect(pin()).toBeNull();
+    expect(menuCard('House')).toHaveAttribute('aria-pressed', 'false');
+    // Picked again and built, nothing is left in hand
+    await tap('House');
+    await act(async () => button('Build').click());
+    expect(action).toHaveBeenCalledTimes(2);
+    expect(pin()).toBeNull();
+    expect(menuCard('House')).toHaveAttribute('aria-pressed', 'false');
+  } finally {
+    measured.mockRestore();
+  }
 });
 
-test('chooses a typed spot too near the edge for one building once a smaller one is picked', async () => {
-  state.catalog.buildings.workshop = {resource: null, size: 3};
-  state.tribes[0].inventory = {timber: 20, stone: 20, bread: 8};
+test('cancels a construction the viewer ordered, and leaves another citizen’s alone', async () => {
+  const job: TribesJob = {
+    ...fullQueue,
+    building_id: 21,
+    destination: null,
+    end_at: '2026-12-10T12:30:00Z',
+    id: 31,
+    item: 'house',
+    kind: 'build',
+    plot_id: 1,
+    start_at: '2026-12-10T11:30:00Z',
+    user_id: 2,
+  };
+  state.jobs = [job];
+  servePlots({1: [{...house, id: 21, status: 'constructing'}]});
   await render('world');
-  const select = container.querySelector('select') as HTMLSelectElement;
-  await change(select, 'workshop');
-  await change(field('column'), '15');
-  await change(field('row'), '15');
-  expect(container).toHaveTextContent('Top-left tile: 15, 15. The footprint must fit inside the plot.');
-  expect(button('Queue construction')).toBeDisabled();
-  // A 2 × 2 house fits there
-  await change(select, 'house');
-  expect(field('column')).toHaveValue(15);
-  expect(field('row')).toHaveValue(15);
-  expect(container).toHaveTextContent('Top-left tile: 15, 15. The footprint is free.');
-  expect(map('Plot map: choose where the house stands')).not.toBeNull();
-  expect(button('Queue construction')).not.toBeDisabled();
-});
-
-test('keeps what was typed into the tile fields when another building is picked and the spot need not move', async () => {
-  state.catalog.buildings.silo = {resource: null, size: 3};
-  state.catalog.buildings.workshop = {resource: null, size: 3};
+  await act(async () => entity('House').click());
+  expect(container).toHaveTextContent('50% · 30m left');
+  // Only the citizen who queued the work cancels it
+  expect(button('Cancel construction')).toBeUndefined();
+  state = {...state, jobs: [{...job, user_id: 1}]};
   await render('world');
-  const select = container.querySelector('select') as HTMLSelectElement;
-  await change(field('column'), '1');
-  await change(field('row'), '4');
-  // A tile the plot does not have stays in its field, and keeps holding the order back
-  await change(field('column'), '17');
-  await change(select, 'farm');
-  expect(field('column')).toHaveValue(17);
-  expect(container).toHaveTextContent('Tile columns and rows run from 1 to 16.');
-  expect(button('Queue construction')).toBeDisabled();
-  // So does a spot from which neither 3 × 3 building would fit
-  await change(select, 'workshop');
-  await change(field('column'), '15');
-  expect(container).toHaveTextContent('Top-left tile: 15, 4. The footprint must fit inside the plot.');
-  await change(select, 'silo');
-  expect(field('column')).toHaveValue(15);
-  expect(field('row')).toHaveValue(4);
-  expect(container).toHaveTextContent('Top-left tile: 15, 4. The footprint must fit inside the plot.');
-  expect(button('Queue construction')).toBeDisabled();
+  expect(container).toHaveTextContent('Cancelling returns its materials to where they came from.');
+  // The site goes away with its card, and the focus moves to the list of what stands on the plot
+  servePlots({1: []});
+  await act(async () => {
+    button('Cancel construction').focus();
+    button('Cancel construction').click();
+  });
+  expect(action).toHaveBeenCalledWith('cancel_job', {job_id: 31});
+  expect(button('Cancel construction')).toBeUndefined();
+  expect(onThisPlot()).toHaveFocus();
+  expect(container).toHaveTextContent('Nothing built yet.');
 });
 
-test('says why construction or an upgrade cannot be queued yet, in the order the server checks', async () => {
+test('cancels an upgrade the viewer ordered and keeps the building open', async () => {
+  state.jobs = [
+    {
+      ...fullQueue,
+      building_id: 11,
+      destination: null,
+      end_at: '2026-12-10T13:00:00Z',
+      id: 32,
+      item: 'farm',
+      kind: 'upgrade',
+      plot_id: 1,
+      start_at: '2026-12-10T11:00:00Z',
+    },
+  ];
+  servePlots({1: [{...farm, status: 'upgrading'}]});
+  await render('world');
+  await act(async () => entity('Farm').click());
+  expect(container).toHaveTextContent('Upgrading to level 3');
+  expect(button('Cancel construction')).toBeUndefined();
+  servePlots({1: [farm]});
+  await act(async () => button('Cancel upgrade').click());
+  expect(action).toHaveBeenCalledWith('cancel_job', {job_id: 32});
+  // The farm still stands, so its card stays and the plot is read again
+  expect(getTribesPlot).toHaveBeenCalledTimes(2);
+  expect(entity('Farm')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('says on a card why it cannot be built yet, and why an upgrade cannot be queued, in the order the server checks', async () => {
   state.catalog.recipes.farm = {inputs: {timber: 15}, seconds: 1800, facility: null};
   servePlots({1: [farm]});
   await render('world');
-  await change(field('column'), '3');
-  await change(field('row'), '4');
-  // A free spot, but country storage holds no stone for a house
-  expect(container).toHaveTextContent('Top-left tile: 3, 4. The footprint is free.');
-  expect(container).toHaveTextContent('In country storage: Timber 20 · Stone 0');
-  expect(container).toHaveTextContent('Country storage is short of 20 stone.');
-  expect(button('Queue construction')).toBeDisabled();
+  // Country storage holds the timber for a house but no stone, and the card says so
+  expect(container.querySelector('[aria-label="In country storage"]')).toHaveTextContent('Timber20');
+  expect(menuCard('House')).toHaveAttribute(
+    'aria-label',
+    'House: 2 by 2 tiles, 1h 0m, costs 20 timber and 20 stone. Short of 20 stone.',
+  );
+  expect(menuCard('House')).toHaveAttribute('aria-disabled', 'true');
+  expect(menuCard('House')).toHaveTextContent('Short of 20 stone.');
+  // Such a card puts nothing in hand
+  await act(async () => menuCard('House').click());
+  expect(menuCard('House')).toHaveAttribute('aria-pressed', 'false');
+  expect(map('Plot map: choose')).toBeNull();
+  // A farm costs only timber, which storage has
+  expect(menuCard('Farm')).toHaveAttribute('aria-label', 'Farm: 2 by 2 tiles, 30m, costs 15 timber.');
+  expect(menuCard('Farm')).toHaveAttribute('aria-disabled', 'false');
   // An upgrade costs the farm's recipe once for each level it has
   await act(async () => entity('Farm').click());
   expect(container).toHaveTextContent('Upgrade: 2h 0m · 30 timber from country storage.');
@@ -929,11 +900,16 @@ test('says why construction or an upgrade cannot be queued yet, in the order the
   // that is the reason given, although the stone and the timber are still short.
   state = {...state, jobs: [fullQueue]};
   await render('world');
-  expect(container).toHaveTextContent('Your queue is too full: the construction would end over 24 hours from now.');
+  expect(menuCard('House')).toHaveTextContent('Your work queue is too full.');
+  expect(menuCard('House')).not.toHaveTextContent('Short of');
   expect(container).toHaveTextContent('Your queue is too full: the upgrade would end over 24 hours from now.');
   expect(container).not.toHaveTextContent('Country storage is short of');
-  expect(button('Queue construction')).toBeDisabled();
   expect(button('Upgrade')).toBeDisabled();
+  // An hour of work no longer fits before the tournament ends, though half an hour does
+  state = {...state, jobs: [], tournament: {...state.tournament, ends_at: '2026-12-10T12:30:00Z'}};
+  await render('world');
+  expect(menuCard('House')).toHaveTextContent('Would finish after the tournament.');
+  expect(menuCard('Farm')).toHaveAttribute('aria-disabled', 'false');
   expect(action).not.toHaveBeenCalled();
 });
 
@@ -944,22 +920,27 @@ test('counts stone blocks and iron ingots in the plural in what building costs a
   state.catalog.recipes.stone_wall = {inputs: {stone_block: 10}, seconds: 1800, facility: null};
   state.tribes[0].inventory = {};
   await render('world');
-  const select = container.querySelector('select') as HTMLSelectElement;
+  const named = (name: string) => menuCard(name).getAttribute('aria-label');
   // Bulk goods read as they always have
-  expect(container).toHaveTextContent('2 × 2 tiles · 1h 0m · 20 timber, 20 stone');
-  expect(container).toHaveTextContent('Country storage is short of 20 timber and 20 stone.');
-  await change(select, 'fortress');
-  expect(container).toHaveTextContent(
-    '2 × 2 tiles · 4h 0m · 40 stone blocks, 10 iron ingots · Requires a country workshop',
+  expect(named('House')).toBe(
+    'House: 2 by 2 tiles, 1h 0m, costs 20 timber and 20 stone. Short of 20 timber and 20 stone.',
   );
-  expect(container).toHaveTextContent('Country storage is short of 40 stone blocks and 10 iron ingots.');
-  await change(select, 'stone_wall');
-  expect(container).toHaveTextContent('2 × 2 tiles · 30m · 10 stone blocks');
-  expect(container).toHaveTextContent('Country storage is short of 10 stone blocks.');
-  // A single stone block short reads in the singular
-  state = {...state, tribes: [{...state.tribes[0], inventory: {stone_block: 9}}, ...state.tribes.slice(1)]};
+  expect(named('Stone wall')).toBe('Stone wall: 2 by 2 tiles, 30m, costs 10 stone blocks. Short of 10 stone blocks.');
+  // The workshop a fortress needs comes before what it costs, as the server checks it first
+  expect(named('Fortress')).toBe(
+    'Fortress: 2 by 2 tiles, 4h 0m, costs 40 stone blocks and 10 iron ingots. Needs a finished workshop.',
+  );
+  expect(menuCard('Fortress')).toHaveTextContent('Needs a finished workshop.');
+  // A workshop still being built is not one yet
+  const building: TribesJob = {...fullQueue, item: 'workshop', kind: 'build', plot_id: 1, user_id: 2};
+  state = {...state, jobs: [building], plots: [{...state.plots[0], buildings: ['workshop']}, state.plots[1]]};
   await render('world');
-  expect(container).toHaveTextContent('Country storage is short of 1 stone block.');
+  expect(menuCard('Fortress')).toHaveTextContent('Needs a finished workshop.');
+  // Once it stands, the fortress is short of its materials. A single stone block short reads in the singular.
+  state = {...state, jobs: [], tribes: [{...state.tribes[0], inventory: {stone_block: 9}}, ...state.tribes.slice(1)]};
+  await render('world');
+  expect(menuCard('Fortress')).toHaveTextContent('Short of 31 stone blocks and 10 iron ingots.');
+  expect(menuCard('Stone wall')).toHaveTextContent('Short of 1 stone block.');
 });
 
 test('counts stone blocks and iron ingots in the plural in what an upgrade or a claim costs', async () => {
@@ -974,7 +955,7 @@ test('counts stone blocks and iron ingots in the plural in what an upgrade or a 
     'Costs 30 TNB from the treasury plus 20 stone, 2 stone blocks and 1 iron ingot from country storage, set aside ' +
       'until the claim completes.',
   );
-  await act(async () => button('Land (1, 1) Capital').click());
+  await pick('World map', ['ArrowLeft']);
   await act(async () => entity('Farm').click());
   expect(container).toHaveTextContent(
     'Upgrade: 1h 0m · 20 timber, 10 iron ingots, 1 stone block from country storage.',
@@ -1195,7 +1176,7 @@ test('keeps another country’s target secret during the tournament', async () =
   await render('world?plot=3');
   await act(async () => entity('Catapult').click());
   expect(container).toHaveTextContent('80 damage · range 2 plots · Target classified');
-  await act(async () => button('Land (1, 1) Capital').click());
+  await pick('World map', ['ArrowLeft', 'ArrowLeft']);
   await act(async () => entity('Catapult').click());
   expect(container).toHaveTextContent('80 damage · range 2 plots · No target');
 });

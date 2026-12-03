@@ -96,14 +96,21 @@ const inside = ({x, y}: Cell, size: FrameSize = SIZE) => {
   return at.x >= margin && at.x <= size.width - margin && at.y >= margin && at.y <= size.height - margin;
 };
 // What the map reports for the keyboard cursor on a tile
-const keyed = (x: number, y: number): MapPick => ({
+const keyed = (x: number, y: number, shift = false): MapPick => ({
   cell: {x, y},
+  input: 'key',
   objectId: null,
   point: {h: 0, x: x + 0.5, y: y + 0.5},
+  shift,
   source: 'keyboard',
 });
 // What a pointer at a pixel is over in the view drawn last
-const pointed = (x: number, y: number) => ({...pickTarget(lastView(), SIZE, x, y, GRID)!, source: 'pointer'});
+const pointed = (x: number, y: number, input = 'mouse') => ({
+  ...pickTarget(lastView(), SIZE, x, y, GRID)!,
+  input,
+  shift: false,
+  source: 'pointer',
+});
 
 const render = async (overrides: Partial<IsoViewportProps> = {}) => {
   const props: IsoViewportProps = {
@@ -150,8 +157,15 @@ const keys = async (inits: KeyboardEventInit[]) => {
 
 // A pointer event as jsdom can make one: a mouse event carrying the pointer's id and type. Each finger of a touch has
 // an id of its own.
-const pointer = (type: string, x: number, y: number, pointerType = 'mouse', pointerId = 1) => {
-  const event = new MouseEvent(type, {bubbles: true, button: 0, cancelable: true, clientX: x, clientY: y});
+const pointer = (
+  type: string,
+  x: number,
+  y: number,
+  pointerType = 'mouse',
+  pointerId = 1,
+  init: MouseEventInit = {},
+) => {
+  const event = new MouseEvent(type, {bubbles: true, button: 0, cancelable: true, clientX: x, clientY: y, ...init});
   Object.defineProperties(event, {pointerId: {value: pointerId}, pointerType: {value: pointerType}});
   return event;
 };
@@ -718,7 +732,14 @@ test('chooses a tall building in the back row from a tap on its wall drawn over 
   // No tile lies under that part of the building
   expect(pickTarget(lastView(), SIZE, wall.x, wall.y, GRID)).toBeNull();
   await send(pointer('pointerdown', wall.x, wall.y, 'touch'), pointer('pointerup', wall.x, wall.y, 'touch'));
-  expect(onPick).toHaveBeenCalledWith({cell: {x: 7, y: 0}, objectId: 41, point: {h: 0, x: 8, y: 1}, source: 'pointer'});
+  expect(onPick).toHaveBeenCalledWith({
+    cell: {x: 7, y: 0},
+    input: 'touch',
+    objectId: 41,
+    point: {h: 0, x: 8, y: 1},
+    shift: false,
+    source: 'pointer',
+  });
 });
 
 test('offers another try when the 3D code fails to load, and keeps keyboard focus on the map', async () => {
@@ -791,4 +812,137 @@ test('opens another plot in the same renderer, fitted afresh with nothing hovere
   await keys([{key: 'Enter'}]);
   expect(onPick).not.toHaveBeenCalled();
   expect(onHover).toHaveBeenLastCalledWith(keyed(8, 8));
+});
+
+test('passes Shift along with a click and with Enter', async () => {
+  await render();
+  await send(pointer('pointerdown', 300, 225), pointer('pointerup', 300, 225, 'mouse', 1, {shiftKey: true}));
+  expect(onPick).toHaveBeenLastCalledWith({...pointed(300, 225), shift: true});
+  const {cell} = pointed(300, 225);
+  // Enter first brings out the keyboard cursor, on the tile that was clicked
+  await keys([{key: 'Enter'}, {key: 'Enter', shiftKey: true}]);
+  expect(onPick).toHaveBeenLastCalledWith(keyed(cell.x, cell.y, true));
+  await keys([{key: 'Enter'}]);
+  expect(onPick).toHaveBeenLastCalledWith(keyed(cell.x, cell.y));
+});
+
+test('reads out what is under the keyboard cursor again once something is being placed there', async () => {
+  await render();
+  await act(async () => frame().focus());
+  const live = () => container.querySelector('[aria-live="polite"]');
+  expect(live()).toHaveTextContent('Tile 9, 9');
+  await render({describe: (cell) => `Tile ${cell.x + 1}, ${cell.y + 1}. House fits here`});
+  expect(live()).toHaveTextContent('Tile 9, 9. House fits here');
+});
+
+test('puts down what is being placed on a right click, and leaves a long press and an idle map alone', async () => {
+  const onCancel = jest.fn();
+  const menu = () => new MouseEvent('contextmenu', {bubbles: true, button: 2, cancelable: true});
+  await render({marks: {...MARKS, mode: 'place'}, onCancel});
+  const clicked = menu();
+  await send(pointer('pointerdown', 300, 225, 'mouse', 1, {button: 2}), clicked);
+  expect(onCancel).toHaveBeenCalledTimes(1);
+  expect(clicked.defaultPrevented).toBe(true);
+  // A long press by a finger asks for the same menu, and puts nothing down
+  const held = menu();
+  await send(pointer('pointerdown', 300, 225, 'touch'), held, pointer('pointerup', 300, 225, 'touch'));
+  expect(onCancel).toHaveBeenCalledTimes(1);
+  expect(held.defaultPrevented).toBe(false);
+  // With nothing being placed, the right button keeps the browser's menu
+  await render({onCancel});
+  const idle = menu();
+  await send(pointer('pointerdown', 300, 225, 'mouse', 1, {button: 2}), idle);
+  expect(onCancel).toHaveBeenCalledTimes(1);
+  expect(idle.defaultPrevented).toBe(false);
+});
+
+test('shows a pin’s buttons beside what is pinned, and lets a finger carry it by a handle large enough to hold', async () => {
+  jest.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(120);
+  jest.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(40);
+  const onCarry = jest.fn();
+  const pin = {
+    content: <button type="button">Build</button>,
+    height: 1.1,
+    label: 'Place the house',
+    rect: {d: 2, w: 2, x: 7, y: 7},
+  };
+  await render({onCarry, pin});
+  const bubble = container.querySelector<HTMLElement>('[role="group"][aria-label="Place the house"]')!;
+  const handle = container.querySelector<HTMLElement>('[data-map-handle]')!;
+  const box = screenBox(lastView(), SIZE, {maxH: 1.1, maxX: 9, maxY: 9, minH: 0, minX: 7, minY: 7});
+  // Pointers report whole pixels
+  const middle = {x: Math.round((box.left + box.right) / 2), y: Math.round((box.top + box.bottom) / 2)};
+  // The buttons sit above the footprint, centred over it
+  const [left, top] = bubble.style.transform.match(/-?[\d.]+(?=px)/g)!.map(Number);
+  expect(Math.abs(left + 60 - middle.x)).toBeLessThanOrEqual(1);
+  expect(top + 40).toBeLessThanOrEqual(box.top);
+  expect(top).toBeGreaterThanOrEqual(8);
+  // The handle covers the footprint and is never smaller than a fingertip
+  const held = {
+    height: parseFloat(handle.style.height),
+    left: parseFloat(handle.style.left),
+    top: parseFloat(handle.style.top),
+    width: parseFloat(handle.style.width),
+  };
+  expect(held.width).toBeGreaterThanOrEqual(64);
+  expect(held.height).toBeGreaterThanOrEqual(64);
+  expect(held.left).toBeLessThanOrEqual(Math.ceil(box.left));
+  expect(held.left + held.width).toBeGreaterThanOrEqual(Math.floor(box.right));
+  // A finger on the handle carries the pin over the ground, and the map stays where it is
+  const fitted = lastView();
+  await sendTo(
+    handle,
+    pointer('pointerdown', middle.x, middle.y, 'touch'),
+    pointer('pointermove', middle.x + 60, middle.y, 'touch'),
+  );
+  const under = unproject(lastView(), SIZE, middle.x + 60, middle.y);
+  expect(onCarry).toHaveBeenLastCalledWith({
+    cell: {x: Math.floor(under.x), y: Math.floor(under.y)},
+    input: 'touch',
+    objectId: null,
+    point: {h: 0, x: under.x, y: under.y},
+    shift: false,
+    source: 'pointer',
+  });
+  expect(lastView()).toEqual(fitted);
+  // Lifting the finger lets go, and chooses nothing
+  await sendTo(handle, pointer('pointerup', middle.x + 60, middle.y, 'touch'));
+  expect(onCarry).toHaveBeenLastCalledWith(null);
+  expect(onPick).not.toHaveBeenCalled();
+  // A press on the pin's own buttons is theirs alone
+  await sendTo(
+    button('Build'),
+    pointer('pointerdown', middle.x, top + 20, 'touch'),
+    pointer('pointerup', middle.x, top + 20, 'touch'),
+  );
+  expect(onPick).not.toHaveBeenCalled();
+  // A mouse already moves what is being placed by hovering, so its drag from the same place moves the map
+  onCarry.mockClear();
+  await sendTo(
+    handle,
+    pointer('pointerdown', middle.x, middle.y),
+    pointer('pointermove', middle.x + 60, middle.y),
+    pointer('pointerup', middle.x + 60, middle.y),
+  );
+  expect(onCarry).not.toHaveBeenCalled();
+  expect(lastView()).not.toEqual(fitted);
+});
+
+test('puts a pin’s buttons under what is pinned where the bar over the map leaves no room above it', async () => {
+  jest.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(120);
+  jest.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(40);
+  const pin = {
+    content: <button type="button">Build</button>,
+    height: 1.1,
+    label: 'Place the house',
+    rect: {d: 2, w: 2, x: 0, y: 0},
+  };
+  // The plot's back corner is drawn at the top of the frame, under a bar that covers the frame's top left
+  await render({avoid: {height: 200, width: SIZE.width}, pin});
+  const bubble = container.querySelector<HTMLElement>('[role="group"][aria-label="Place the house"]')!;
+  const box = screenBox(lastView(), SIZE, {maxH: 1.1, maxX: 2, maxY: 2, minH: 0, minX: 0, minY: 0});
+  const top = Number(bubble.style.transform.match(/-?[\d.]+(?=px\))/)![0]);
+  expect(box.top - 40 - 10).toBeLessThan(208);
+  expect(top).toBeGreaterThanOrEqual(208);
+  expect(top).toBeGreaterThanOrEqual(Math.floor(box.bottom));
 });

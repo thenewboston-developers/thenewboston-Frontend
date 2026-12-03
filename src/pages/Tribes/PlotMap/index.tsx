@@ -1,20 +1,24 @@
 // One plot as a miniature: its sixteen by sixteen tiles, and everything built, being built or deployed on them. The
-// map is for looking (hover for details, select a building or a tile) and for placing (a translucent model follows
-// the pointer or the keyboard cursor, showing the whole footprint and whether the server will accept it there).
+// map is for looking (hover for details, select a building or a tile) and for placing, the way building games do it.
+// A translucent model of what was picked follows the mouse or the keyboard cursor, green where the server will accept
+// it and red where it will not, and one click or Enter builds it there. A touch screen has no pointer to follow, so
+// there the model is pinned to a spot: a tap moves it, a finger drags it, and the buttons beside it build it or put it
+// away.
 
-import {useCallback, useEffect, useMemo, useState} from 'react';
-import {Hammer} from 'lucide-react';
+import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
+import {Check, Hammer, X} from 'lucide-react';
 
 import {Tribe, TribesPlotDetail, TribesState} from 'types/tribes';
 
+import ItemIcon from '../art/ItemIcon';
 import {count, label} from '../common';
-import IsoViewport, {MapLabel, MapPick} from '../IsoMap/IsoViewport';
+import IsoViewport, {MapLabel, MapPick, MapPin} from '../IsoMap/IsoViewport';
 import {PickGrid} from '../IsoMap/picking';
-import {anchorAt, PLOT_TILES, PROBLEM_TEXT} from '../IsoMap/placement';
+import {anchorAt, CellProblem, covers, PLOT_TILES, PROBLEM_SHORT, PROBLEM_TEXT} from '../IsoMap/placement';
 import {Bounds} from '../IsoMap/projection';
 import {PlotMarks, Rect} from '../IsoMap/scenes/types';
 import * as M from '../IsoMap/Styles';
-import {Cell} from '../mapGeometry';
+import {Cell, FrameSize} from '../mapGeometry';
 import {palette} from '../theme';
 
 import {
@@ -42,15 +46,42 @@ const BOUNDS: Bounds = {maxH: 1.6, maxX: PLOT_TILES, maxY: PLOT_TILES, minH: -0.
 const UNKNOWN_PROGRESS = 0.34;
 const STATUS: Record<string, string> = {constructing: 'under construction', upgrading: 'upgrading'};
 
+// What the bar over the map says while placing: what a click, a key or a finger does next, or why the building cannot
+// stand where it is
+const guideFor = ({
+  busy,
+  input,
+  pinned,
+  problem,
+  shown,
+}: {
+  busy: boolean;
+  // What moves the footprint: the mouse, a pen or the keyboard cursor
+  input?: MapPick['input'];
+  pinned: boolean;
+  problem?: CellProblem | null;
+  // The footprint follows the pointer or the keyboard cursor
+  shown: boolean;
+}) => {
+  if (busy) return 'Sending the order…';
+  if (problem) return PROBLEM_TEXT[problem];
+  if (pinned) return 'Drag it into place, then tap Build.';
+  if (shown && input === 'key') return 'Enter builds here. Hold Shift to place more.';
+  if (shown) return 'Click to build here. Hold Shift to place more.';
+  return 'Choose a spot on the plot.';
+};
+
 // The half tile a pick falls in. A footprint of any size anchors the same anywhere inside one.
 const halfTile = ({point}: MapPick) => `${Math.floor(point.x * 2)}:${Math.floor(point.y * 2)}`;
 
 const PlotMap = ({
   anchor = null,
+  busy = false,
   detail,
   height = 'clamp(320px, 58vh, 560px)',
   now,
   onAnchor,
+  onBuild,
   onCancel,
   onSelect,
   owner,
@@ -59,12 +90,18 @@ const PlotMap = ({
   selection = null,
   state,
 }: {
-  // Where the thing being placed will stand: the top-left tile that will be sent
+  // The top-left tile the thing being placed is pinned to: where a finger put it, or where an order on its way to the
+  // server will build it
   anchor?: Cell | null;
+  // An order to build is on its way, so what is being placed stays where it is
+  busy?: boolean;
   detail: TribesPlotDetail;
   height?: string;
   now: number;
+  // A finger pinned what is being placed to this top-left tile
   onAnchor?: (cell: Cell) => void;
+  // Build what is being placed from this top-left tile. `more` keeps it in hand for the next one.
+  onBuild?: (cell: Cell, more: boolean) => void;
   onCancel?: () => void;
   onSelect?: (selection: PlotSelection) => void;
   owner?: Tribe;
@@ -76,17 +113,23 @@ const PlotMap = ({
   selection?: PlotSelection | null;
   state: TribesState;
 }) => {
+  // The corner of the map the placing bar covers
+  const [avoid, setAvoid] = useState<FrameSize | null>(null);
   const [hover, setHover] = useState<MapPick | null>(null);
   // The tile Enter was last pressed on, so the keyboard cursor can stay on it
   const [keyed, setKeyed] = useState<Cell | null>(null);
+  const bar = useRef<HTMLDivElement>(null);
   const {catalog, jobs} = state;
   const color = owner?.color ?? NEUTRAL;
   const data = useMemo(() => plotScene(detail, catalog, owner), [catalog, detail, owner]);
+  // How far the middle of the pinned footprint was from the finger that took hold of it, so it does not jump under it
+  const grip = useRef<Cell | null>(null);
   const item = placing?.item ?? null;
   const size = item ? footprintSize(catalog, item) : 1;
 
-  // While choosing a spot, the footprint under the pointer or the keyboard cursor; otherwise the chosen one
-  const preview = item && hover ? anchorAt(hover.point, size) : null;
+  // The footprint follows the mouse or the keyboard cursor. Without either, as on a touch screen, and while an order is
+  // on its way, it stays where it is pinned.
+  const preview = item && hover && !busy ? anchorAt(hover.point, size) : null;
   const ghostX = preview?.x ?? anchor?.x;
   const ghostY = preview?.y ?? anchor?.y;
   const check = useMemo(
@@ -97,13 +140,39 @@ const PlotMap = ({
     [detail, ghostX, ghostY, item, size],
   );
 
+  // The footprint rests on its pin, where a finger can drag it and the buttons beside it build it or put it away
+  const pinned = !!item && !!anchor && !preview && !busy;
+  const guide = guideFor({busy, input: hover?.input, pinned, problem: check?.problem, shown: !!preview});
+  const pin: MapPin | null =
+    pinned && anchor && check
+      ? {
+          content: (
+            <>
+              {check.problem ? (
+                <M.PinNote>{PROBLEM_SHORT[check.problem]}</M.PinNote>
+              ) : (
+                <M.PinButton $tone="go" onClick={() => onBuild?.(anchor, false)} type="button">
+                  <Check aria-hidden size={17} strokeWidth={3} /> Build
+                </M.PinButton>
+              )}
+              <M.PinButton $tone="quiet" aria-label="Cancel" onClick={onCancel} type="button">
+                <X aria-hidden size={18} />
+              </M.PinButton>
+            </>
+          ),
+          height: 0.5 + size * 0.3,
+          label: `Place the ${label(item).toLowerCase()}`,
+          rect: {d: size, w: size, x: anchor.x, y: anchor.y},
+        }
+      : null;
+
   const selectedEntity =
     selection?.kind === 'entity' ? detail.buildings.find((building) => building.id === selection.id) : undefined;
+  // Nothing shows as selected while placing: the footprint itself shows where the building will stand
   let selected: Rect | null = null;
-  if (item) selected = anchor ? {d: size, w: size, x: anchor.x, y: anchor.y} : null;
-  else if (selectedEntity)
+  if (!item && selectedEntity)
     selected = {d: selectedEntity.size, w: selectedEntity.size, x: selectedEntity.x, y: selectedEntity.y};
-  else if (selection?.kind === 'tile') selected = {d: 1, w: 1, x: selection.x, y: selection.y};
+  else if (!item && selection?.kind === 'tile') selected = {d: 1, w: 1, x: selection.x, y: selection.y};
 
   const cursor = cursorFor({anchor: item ? anchor : null, keyed, selected, size});
 
@@ -179,6 +248,17 @@ const PlotMap = ({
     [detail, item, size],
   );
 
+  // A finger drags the pinned footprint, which keeps the hold the finger took of it
+  const handleCarry = (pick: MapPick | null) => {
+    if (!pick || !anchor) {
+      grip.current = null;
+      return;
+    }
+    if (!grip.current) grip.current = {x: anchor.x + size / 2 - pick.point.x, y: anchor.y + size / 2 - pick.point.y};
+    const next = anchorAt({x: pick.point.x + grip.current.x, y: pick.point.y + grip.current.y}, size);
+    if (next.x !== anchor.x || next.y !== anchor.y) onAnchor?.(next);
+  };
+
   // Hover only moves the footprint being placed. A move inside the same half tile keeps the last pick, so nothing is
   // drawn again, and a footprint of another size still anchors where the pointer is.
   const handleHover = useCallback(
@@ -187,10 +267,17 @@ const PlotMap = ({
     [],
   );
 
+  // While placing, a click or Enter builds where the footprint shows, and does nothing where it cannot stand. A tap
+  // has shown no footprint first, so it only moves the pin there.
   const handlePick = (pick: MapPick) => {
     setKeyed(pick.source === 'keyboard' ? pick.cell : null);
     if (item) {
-      onAnchor?.(anchorAt(pick.point, size));
+      if (busy) return;
+      const spot = anchorAt(pick.point, size);
+      if (pick.input === 'touch') {
+        setHover(null);
+        if (!anchor || !covers({...anchor, size}, pick.cell.x, pick.cell.y)) onAnchor?.(spot);
+      } else if (checkPlotPlacement({anchor: spot, detail, item, size}).valid) onBuild?.(spot, pick.shift);
       return;
     }
     const entity =
@@ -199,15 +286,14 @@ const PlotMap = ({
     onSelect?.(entity ? {id: entity.id, kind: 'entity'} : {...pick.cell, kind: 'tile'});
   };
 
+  // While placing, the footprint's colour says whether it fits; the tooltip only says why it does not
   const renderTooltip = (cell: Cell) => {
     if (item) {
-      if (!check) return null;
+      if (!check?.problem || busy) return null;
       return (
         <>
-          <strong>
-            {label(item)} · {size} × {size}
-          </strong>
-          {check.problem ? PROBLEM_TEXT[check.problem] : 'Fits here. Select to choose this spot.'}
+          <strong>Cannot build here</strong>
+          {PROBLEM_TEXT[check.problem]}
         </>
       );
     }
@@ -245,9 +331,26 @@ const PlotMap = ({
     if (!item) setHover(null);
   }, [item]);
 
+  // The pin's buttons stay clear of the bar over the map, whose size follows what it says and how wide the map is
+  useLayoutEffect(() => {
+    const element = bar.current;
+    const measure = () => {
+      const next = element
+        ? {height: element.offsetTop + element.offsetHeight, width: element.offsetLeft + element.offsetWidth}
+        : null;
+      setAvoid((current) => (current?.height === next?.height && current?.width === next?.width ? current : next));
+    };
+    measure();
+    if (!element || typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [guide, item]);
+
   return (
-    <div>
+    <M.Stage>
       <IsoViewport
+        avoid={avoid}
         bounds={BOUNDS}
         cursor={cursor}
         data={data}
@@ -256,7 +359,7 @@ const PlotMap = ({
         height={height}
         help={
           item
-            ? 'Choosing a spot. Use the arrow keys to move the footprint and Enter to choose it; Escape stops placing. Plus and minus zoom and the square brackets turn the view.'
+            ? 'Placing. Use the arrow keys to move the footprint and Enter to build it there; Shift with Enter keeps placing, and Escape stops. Plus and minus zoom and the square brackets turn the view.'
             : 'Use the arrow keys to move between tiles and Enter to select one. Plus and minus zoom and the square brackets turn the view. Drag to pan; pinch or hold Ctrl and scroll to zoom.'
         }
         label={item ? `Plot map: choose where the ${label(item).toLowerCase()} stands` : 'Plot map'}
@@ -265,13 +368,29 @@ const PlotMap = ({
         maxZoom={130}
         objectPicking={!item}
         onCancel={onCancel}
+        onCarry={handleCarry}
         onHover={item ? handleHover : undefined}
         onPick={handlePick}
         phoneHeight={phoneHeight}
+        pin={pin}
         progress={progress}
         tooltip={renderTooltip}
         viewKey={`plot:${detail.plot.id}`}
       />
+      {item && (
+        <M.Placing ref={bar}>
+          <ItemIcon item={item} size={28} />
+          <M.PlacingText>
+            <strong>
+              {label(item)} · {size} × {size}
+            </strong>
+            <span>{guide}</span>
+          </M.PlacingText>
+          <M.ControlButton aria-label="Stop placing" onClick={onCancel} title="Stop placing (Esc)" type="button">
+            <X size={16} />
+          </M.ControlButton>
+        </M.Placing>
+      )}
       <M.Legend aria-label="Plot map key">
         {item ? (
           <>
@@ -283,10 +402,6 @@ const PlotMap = ({
               <M.Swatch $pattern="blocked" />
               Blocked
             </M.Key>
-            <M.Key>
-              <M.Swatch $border={palette.goldBright} $fill="transparent" />
-              Chosen spot
-            </M.Key>
           </>
         ) : (
           <M.Key>
@@ -294,12 +409,13 @@ const PlotMap = ({
             Selected
           </M.Key>
         )}
+        {/* Short while placing, so the key stays on one line of a phone and nothing under the map moves */}
         <M.Key>
           <M.Swatch $pattern="reserved" />
-          Reserved for construction
+          {item ? 'Reserved' : 'Reserved for construction'}
         </M.Key>
       </M.Legend>
-    </div>
+    </M.Stage>
   );
 };
 

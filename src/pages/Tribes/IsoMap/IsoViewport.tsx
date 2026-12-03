@@ -7,6 +7,7 @@
 import {
   FocusEvent as ReactFocusEvent,
   KeyboardEvent as ReactKeyboardEvent,
+  MouseEvent as ReactMouseEvent,
   ReactNode,
   useCallback,
   useEffect,
@@ -23,7 +24,7 @@ import {useControlsInset, useFrameSize, useMapGestures, ZOOM_STEP} from '../useM
 
 import type {IsoEngine} from './engine/IsoEngine';
 import type {PlotScene} from './scenes/plot';
-import {PlotMarks, PlotSceneData} from './scenes/types';
+import {PlotMarks, PlotSceneData, Rect} from './scenes/types';
 import {PickGrid, pickTarget} from './picking';
 import {
   arrowStep,
@@ -35,6 +36,7 @@ import {
   project,
   Rotation,
   screenBox,
+  unproject,
   zoomAt,
 } from './projection';
 import * as S from './Styles';
@@ -44,6 +46,8 @@ type Runtime = typeof import('./runtime');
 // 'failed' is 3D code that did not arrive, which another try may fetch; 'unsupported' is a browser that cannot draw
 type Status = 'failed' | 'loading' | 'lost' | 'ready' | 'unsupported';
 
+// The least a pin's handle measures each way, so a fingertip can take hold of a footprint drawn small
+const HANDLE_SIZE = 64;
 // A label's width, estimated to leave out labels that would overlap
 const LABEL_WIDTH = 90;
 
@@ -57,14 +61,29 @@ export interface MapLabel {
 
 export interface MapPick {
   cell: Cell;
+  // What chose it: the keyboard, or the kind of pointer
+  input: 'key' | 'mouse' | 'pen' | 'touch';
   // The exact ground point under the pointer, or the middle of the cell for the keyboard
   point: {h: number; x: number; y: number};
   // An object picked directly, for taps on tall objects
   objectId: number | null;
+  // Shift was held, which asks for more of the same
+  shift: boolean;
   source: 'keyboard' | 'pointer';
 }
 
+// Something pinned to the ground that a finger can drag, such as a building being placed, with buttons beside it
+export interface MapPin {
+  content: ReactNode;
+  // How tall the pinned thing stands, so the buttons clear it
+  height: number;
+  label: string;
+  rect: Rect;
+}
+
 export interface IsoViewportProps {
+  // A box at the frame's top left that something floats over; the pin's buttons stay clear of it
+  avoid?: FrameSize | null;
   bounds: Bounds;
   // Moves the keyboard cursor here, such as to the selection
   cursor?: Cell | null;
@@ -82,11 +101,15 @@ export interface IsoViewportProps {
   // Taps on a tall object choose the object rather than the ground behind it
   objectPicking?: boolean;
   onCancel?: () => void;
+  // A finger is dragging the pin: the ground under the finger, which may lie past the plot's edge, and null once it
+  // lets go
+  onCarry?: (pick: MapPick | null) => void;
   // What a resting mouse or pen is over, or the keyboard cursor while the keyboard leads; null when neither is
   onHover?: (pick: MapPick | null) => void;
   onPick?: (pick: MapPick) => void;
   // The height on phones, where the map is only as wide as the screen
   phoneHeight?: string;
+  pin?: MapPin | null;
   // How far along each site under construction is, by entity id
   progress?: Record<number, number>;
   // Shown next to the pointer or the keyboard cursor
@@ -105,10 +128,21 @@ const browserShortcut = (event: ReactKeyboardEvent, arrow: boolean) =>
 
 const centre = (cell: Cell) => ({h: 0, x: cell.x + 0.5, y: cell.y + 0.5});
 
-const keyboardPick = (cell: Cell): MapPick => ({cell, objectId: null, point: centre(cell), source: 'keyboard'});
+const keyboardPick = (cell: Cell, shift = false): MapPick => ({
+  cell,
+  input: 'key',
+  objectId: null,
+  point: centre(cell),
+  shift,
+  source: 'keyboard',
+});
+
+const pointerInput = (pointerType: string): MapPick['input'] =>
+  pointerType === 'touch' || pointerType === 'pen' ? pointerType : 'mouse';
 
 const IsoViewport = (props: IsoViewportProps) => {
   const {
+    avoid = null,
     bounds,
     cursor: cursorHint,
     data,
@@ -122,9 +156,11 @@ const IsoViewport = (props: IsoViewportProps) => {
     maxZoom,
     objectPicking = false,
     onCancel,
+    onCarry,
     onHover,
     onPick,
     phoneHeight,
+    pin = null,
     progress,
     tooltip,
     viewKey,
@@ -164,8 +200,30 @@ const IsoViewport = (props: IsoViewportProps) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [boundsKey, inset],
   );
+  // The screen box the pinned thing is drawn in
+  const pinBox = useMemo(() => {
+    if (!pin || !view || !viewport.width) return null;
+    const {d, w, x, y} = pin.rect;
+    return screenBox(view, viewport, {maxH: pin.height, maxX: x + w, maxY: y + d, minH: 0, minX: x, minY: y});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pin?.height, pin?.rect.d, pin?.rect.w, pin?.rect.x, pin?.rect.y, view, viewport]);
+  // Where a finger takes hold of the pin: the box it is drawn in, widened where that is small
+  const handleBox = useMemo(() => {
+    if (!pinBox) return null;
+    const tall = Math.max(HANDLE_SIZE, pinBox.bottom - pinBox.top);
+    const wide = Math.max(HANDLE_SIZE, pinBox.right - pinBox.left);
+    return {
+      height: Math.round(tall),
+      left: Math.round((pinBox.left + pinBox.right - wide) / 2),
+      top: Math.round((pinBox.top + pinBox.bottom - tall) / 2),
+      width: Math.round(wide),
+    };
+  }, [pinBox]);
+  const pinRef = useRef<HTMLDivElement>(null);
   // Where a mouse or pen rests over the map, for placing the tooltip beside it; null once it has left the map
   const pointerAt = useRef<ScreenPoint | null>(null);
+  // The kind of pointer that last pressed on the map
+  const pressedWith = useRef('mouse');
   // The view is moving without the pointer moving, so what lies under a resting pointer must be picked again
   const repick = useRef(false);
   const sceneRef = useRef<PlotScene | null>(null);
@@ -181,7 +239,7 @@ const IsoViewport = (props: IsoViewportProps) => {
       const scene = sceneRef.current;
       const boxes = objectPicking && pointerType === 'touch' && scene ? scene.pickBoxes() : [];
       const target = pickTarget(view, viewport, x, y, grid, boxes);
-      return target ? {...target, source: 'pointer'} : null;
+      return target ? {...target, input: pointerInput(pointerType), shift: false, source: 'pointer'} : null;
     },
     [grid, objectPicking, view, viewport],
   );
@@ -269,6 +327,24 @@ const IsoViewport = (props: IsoViewportProps) => {
     element.style.transform = `translate(${left}px, ${top}px)`;
   };
 
+  // The pin's buttons sit above what is pinned, or below it where there is no room above, inside the part of the frame
+  // the map's buttons leave open and clear of whatever floats over the frame's top left
+  const movePin = () => {
+    const element = pinRef.current;
+    if (!element || !pinBox) return;
+    const open = openPart(viewport, inset);
+    const tall = element.offsetHeight;
+    const wide = element.offsetWidth;
+    const left = clamp((pinBox.left + pinBox.right) / 2 - wide / 2, 8, Math.max(8, open.width - wide - 8));
+    const ceiling = avoid && left < avoid.width + 8 ? avoid.height + 8 : 8;
+    const floor = Math.max(ceiling, open.height - tall - 8);
+    const above = pinBox.top - tall - 10;
+    const below = pinBox.bottom + 10;
+    let top = above;
+    if (above < ceiling) top = below <= floor ? below : ceiling;
+    element.style.transform = `translate(${Math.round(left)}px, ${Math.round(clamp(top, ceiling, floor))}px)`;
+  };
+
   // Turns the view about its middle. A fitted view is fitted again, so the whole plot still shows in the middle of the
   // part of the frame the buttons leave open.
   const rotate = (turn: 1 | -1) => {
@@ -326,6 +402,28 @@ const IsoViewport = (props: IsoViewportProps) => {
   const {dragging, handlers, lastInput} = useMapGestures<IsoView>({
     frameRef,
     interactive: true,
+    // The ground under the finger, on the plot or past its edge: what is carried stops at the edge by itself
+    onCarry:
+      pin && onCarry
+        ? (point) => {
+            if (!point) onCarry(null);
+            else if (view) {
+              const ground = unproject(view, viewport, point.x, point.y);
+              const cell = {
+                x: clamp(Math.floor(ground.x), 0, grid.columns - 1),
+                y: clamp(Math.floor(ground.y), 0, grid.rows - 1),
+              };
+              onCarry({
+                cell,
+                input: 'touch',
+                objectId: null,
+                point: {h: 0, ...ground},
+                shift: false,
+                source: 'pointer',
+              });
+            }
+          }
+        : undefined,
     // A press hands the map back to the pointer. A touch never hovers, so the keyboard cursor's hover is dropped rather
     // than left behind; a mouse or pen reports what it is over straight after.
     onDown: () => {
@@ -355,11 +453,11 @@ const IsoViewport = (props: IsoViewportProps) => {
       untouched.current = false;
       setView(settle(panBy(zoomAt(from, viewport, middle.x, middle.y, zoom), shift.x, shift.y)));
     },
-    onTap: (point, pointerType) => {
+    onTap: (point, pointerType, shift) => {
       const hit = pick(point.x, point.y, pointerType);
       if (!hit) return;
       setCursor(hit.cell);
-      onPick?.(hit);
+      onPick?.({...hit, shift});
     },
     onWheelHint: () => showHint('Hold Ctrl or ⌘ and scroll to zoom'),
     // Ctrl or ⌘ with the wheel, or a trackpad pinch, takes the map back from the keyboard, as a mouse that moves does,
@@ -384,6 +482,14 @@ const IsoViewport = (props: IsoViewportProps) => {
     setKeyboard(false);
     const at = pointerAt.current;
     updateHover(at ? pick(at.x, at.y, 'mouse') : null);
+  };
+
+  // While something is being placed, the right mouse button puts it down again, as in most building games. A long press
+  // on a touch screen, which asks for the same menu, does not.
+  const handleContextMenu = (event: ReactMouseEvent<HTMLDivElement>) => {
+    if (marks.mode !== 'place' || !onCancel || pressedWith.current !== 'mouse') return;
+    event.preventDefault();
+    onCancel();
   };
 
   // Only focus on the map itself starts the keyboard cursor: a press is not keyboard focus, and neither is focus on
@@ -412,7 +518,7 @@ const IsoViewport = (props: IsoViewportProps) => {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       // Enter first brings out the keyboard cursor, so it never chooses a tile the screen does not show
-      if (keyboard && cursor) onPick?.(keyboardPick(cursor));
+      if (keyboard && cursor) onPick?.(keyboardPick(cursor, event.shiftKey));
       else showCursor();
     } else if (event.key === 'Escape') {
       onCancel?.();
@@ -611,6 +717,14 @@ const IsoViewport = (props: IsoViewportProps) => {
     sceneRef.current?.setHover(keyboard ? cursor : hovered);
   }, [cursor, hovered, keyboard, sceneVersion]);
 
+  // What lies under the keyboard cursor reads differently once something is being placed there, or once what stands
+  // there changes, so it is read out again. The same words are not. A cursor that the effect below moves is read out
+  // there instead.
+  useEffect(() => {
+    if (keyboard && cursor) setAnnouncement(describe(cursor));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [describe]);
+
   // Follow the selection with the keyboard cursor, without jumping back while the player is moving it. While the
   // keyboard leads, as when Escape stops placing, a cursor that moves stays in the frame and is read out.
   useEffect(() => {
@@ -679,6 +793,9 @@ const IsoViewport = (props: IsoViewportProps) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cursor, dragging, hovered, keyboard, tooltip, view, viewport]);
 
+  // Keep the pin's buttons beside the pin as it or the view moves, and as what they say changes their size
+  useLayoutEffect(movePin);
+
   return (
     <S.Frame
       $cursor={dragging ? 'grabbing' : 'pointer'}
@@ -690,8 +807,12 @@ const IsoViewport = (props: IsoViewportProps) => {
       aria-label={label}
       aria-roledescription="map"
       onBlur={handleBlur}
+      onContextMenu={handleContextMenu}
       onFocus={handleFocus}
       onKeyDown={handleKeyDown}
+      onPointerDownCapture={(event) => {
+        pressedWith.current = event.pointerType || 'mouse';
+      }}
       ref={frameRef}
       role="application"
       tabIndex={0}
@@ -729,6 +850,20 @@ const IsoViewport = (props: IsoViewportProps) => {
         </S.Notice>
       )}
       <S.Labels>{renderLabels()}</S.Labels>
+      {pin && handleBox && (
+        <>
+          <S.PinHandle data-map-handle style={handleBox} />
+          <S.Pin
+            aria-label={pin.label}
+            data-map-overlay
+            onPointerDown={(event) => event.stopPropagation()}
+            ref={pinRef}
+            role="group"
+          >
+            {pin.content}
+          </S.Pin>
+        </>
+      )}
       {renderTooltip()}
       <S.Controls $rowOnPhones onPointerDown={(event) => event.stopPropagation()} ref={controlsRef}>
         <S.ControlButton
