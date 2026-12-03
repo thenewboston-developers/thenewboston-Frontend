@@ -57,6 +57,8 @@ export interface TribesPlot {
   price: number;
   country_code?: string | null;
   buildings: string[];
+  // How many of the plot's tiles hold each resource. Sent only for the viewer's own country's plots.
+  resources?: TribesInventory;
   claim_costs?: TribesInventory;
   settlement_seconds?: number;
   claim?: null | {id: number; tribe_id: number; user_id: number; start_at: string; end_at: string};
