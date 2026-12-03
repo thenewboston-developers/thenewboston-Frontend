@@ -204,12 +204,31 @@ afterEach(async () => {
 });
 
 test('keeps tournament navigation and shows country food, shelter and storage', async () => {
+  state.tribes[0].food = 100;
+  state.jobs = [fullQueue];
   await render();
   expect(container).toHaveTextContent('Feed your citizens. Build your country.');
-  expect(container).toHaveTextContent('Sheltered citizens2 / 4');
-  expect(container).toHaveTextContent('Food needed each day10');
+  expect(container).toHaveTextContent('Shelter2of 4 beds taken');
+  expect(container).toHaveTextContent('Lasts 10 days at 10 a day, past the final battle.');
+  expect(container).toHaveTextContent('Warehouse');
+  expect(container).toHaveTextContent('20 of 100 used');
   expect(button('Countries')).toBeDefined();
-  expect(container.querySelector('[aria-label="World map"]')).not.toBeNull();
+  // The map has a section of its own, which the overview links to
+  expect(container.querySelector('[aria-label="World map"]')).toBeNull();
+  expect(container.querySelector('[aria-label="Open World"]')).not.toBeNull();
+});
+
+test('links the work queue on the overview to Production, where work is queued', async () => {
+  await render();
+  expect(container).toHaveTextContent('No work queued. Gather or craft in Production');
+  expect(container).not.toHaveTextContent('Cancelling your own work returns unused materials.');
+  expect(button('Queue work')).toBeDefined();
+  await act(async () => root.unmount());
+  root = createRoot(container);
+  await render('production');
+  expect(container).toHaveTextContent('No work queued. Gather or craft below');
+  expect(container).toHaveTextContent('Cancelling your own work returns unused materials.');
+  expect(button('Queue work')).toBeUndefined();
 });
 
 test('allows voting before kickoff, keeps ballots secret and blocks removals while voting is open', async () => {

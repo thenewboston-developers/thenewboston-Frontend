@@ -13,8 +13,6 @@ import {NoCountry, StoreTile} from './Storage';
 import * as S from './Styles';
 import Transfer from './Transfer';
 
-export {Capacity} from './Storage';
-
 // What the player and their country hold, how much room is left, and the forms that move goods and TNB. The player's
 // own places (pack, wallet) are drawn in leather, the country's (warehouse, silo, treasury) in slate and wheat.
 const Inventory = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) => {

@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {ArrowDown, ArrowUp, Hammer, Timer, TriangleAlert} from 'lucide-react';
+import {ArrowDown, ArrowRight, ArrowUp, Hammer, Timer, TriangleAlert} from 'lucide-react';
 
 import {TribesAccount, TribesPanelProps} from 'types/tribes';
 
@@ -8,7 +8,16 @@ import {AccountField, ActionForm, count, duration, label, ownedPlots, PlotField}
 import {availableRoom} from '../economy';
 import * as S from '../Styles';
 
-export const WorkerQueue = ({act, busy, canPlay, now, state}: TribesPanelProps) => {
+// On the overview the queue stands alone, away from the forms that fill it, so it links to them
+export const WorkerQueue = ({
+  act,
+  busy,
+  canPlay,
+  go,
+  now,
+  overview,
+  state,
+}: TribesPanelProps & {overview?: boolean}) => {
   const [speedAccount, setSpeedAccount] = useState<TribesAccount>('personal');
   const jobs = state.jobs
     .filter((job) => job.user_id === state.viewer?.id && ['queued', 'working'].includes(job.status))
@@ -16,10 +25,28 @@ export const WorkerQueue = ({act, busy, canPlay, now, state}: TribesPanelProps) 
   const queued = jobs.filter((job) => job.status === 'queued' && Date.parse(job.start_at) > now);
   return (
     <S.Card>
-      <S.Eyebrow>
-        <Timer size={14} /> Your work
-      </S.Eyebrow>
-      <h2>Work queue</h2>
+      {overview ? (
+        <S.PanelTitle>
+          <div>
+            <S.Eyebrow>
+              <Timer size={14} /> Your work
+            </S.Eyebrow>
+            <h2>Work queue</h2>
+          </div>
+          {canPlay && go && (
+            <S.Button $secondary $size="small" onClick={() => go('production')} type="button">
+              Queue work <ArrowRight size={14} />
+            </S.Button>
+          )}
+        </S.PanelTitle>
+      ) : (
+        <>
+          <S.Eyebrow>
+            <Timer size={14} /> Your work
+          </S.Eyebrow>
+          <h2>Work queue</h2>
+        </>
+      )}
       <S.Muted>
         You do one job at a time. Materials reserved for queued work still occupy their original storage.
       </S.Muted>
@@ -31,7 +58,11 @@ export const WorkerQueue = ({act, busy, canPlay, now, state}: TribesPanelProps) 
           value={speedAccount}
         />
       )}
-      {!jobs.length && <S.Hint>No work queued. Gather or craft below, or place buildings on the world map.</S.Hint>}
+      {!jobs.length && (
+        <S.Hint>
+          No work queued. Gather or craft {overview ? 'in Production' : 'below'}, or place buildings on the world map.
+        </S.Hint>
+      )}
       {jobs.map((job) => (
         <S.Row key={job.id}>
           <S.RowMain>
@@ -93,10 +124,12 @@ export const WorkerQueue = ({act, busy, canPlay, now, state}: TribesPanelProps) 
           )}
         </S.Row>
       ))}
-      <S.Hint>
-        Cancelling your own work returns unused materials. Paid speed-ups are final. Gathering, crafting, weapons and
-        defenses cannot be sped up.
-      </S.Hint>
+      {(!overview || jobs.length > 0) && (
+        <S.Hint>
+          Cancelling your own work returns unused materials. Paid speed-ups are final. Gathering, crafting, weapons and
+          defenses cannot be sped up.
+        </S.Hint>
+      )}
     </S.Card>
   );
 };
