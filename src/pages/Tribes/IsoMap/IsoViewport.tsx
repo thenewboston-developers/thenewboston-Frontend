@@ -16,7 +16,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import {Maximize, Minus, Plus, RotateCcw, RotateCw} from 'lucide-react';
+import {ArrowUp, Maximize, Minus, Plus, RotateCcw, RotateCw} from 'lucide-react';
 
 import {Cell, clamp, FrameSize, nudge, openPart, ScreenPoint} from '../mapGeometry';
 import {useControlsInset, useFrameSize, useMapGestures, ZOOM_STEP} from '../useMapGestures';
@@ -24,6 +24,7 @@ import {useControlsInset, useFrameSize, useMapGestures, ZOOM_STEP} from '../useM
 import type {IsoEngine} from './engine/IsoEngine';
 import type {PlotScene} from './scenes/plot';
 import {PlotMarks, PlotSceneData} from './scenes/types';
+import {northBearing, sideLabels} from './compass';
 import {PickGrid, pickTarget} from './picking';
 import {
   arrowStep,
@@ -66,6 +67,8 @@ export interface MapPick {
 
 export interface IsoViewportProps {
   bounds: Bounds;
+  // Writes north, east, south and west beside the map's four sides, where rows count south and columns count east
+  compass?: boolean;
   // Moves the keyboard cursor here, such as to the selection
   cursor?: Cell | null;
   data: PlotSceneData;
@@ -110,6 +113,7 @@ const keyboardPick = (cell: Cell): MapPick => ({cell, objectId: null, point: cen
 const IsoViewport = (props: IsoViewportProps) => {
   const {
     bounds,
+    compass = false,
     cursor: cursorHint,
     data,
     describe,
@@ -474,6 +478,27 @@ const IsoViewport = (props: IsoViewportProps) => {
     });
   };
 
+  // The names of the map's sides, once there is a map to name them on. They help the eye only: the tiles a screen reader
+  // hears are numbered, which says where each one lies.
+  const renderSides = () => {
+    if (!compass || status !== 'ready' || !view || !viewport.width) return null;
+    return sideLabels(view, viewport, bounds, openPart(viewport, inset)).map(({angle, side, x, y}) => (
+      <S.SideName
+        $north={side === 'north'}
+        aria-hidden
+        key={side}
+        style={{
+          transform: `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -50%) rotate(${angle}deg)`,
+        }}
+      >
+        {side === 'north' && (
+          <ArrowUp size={12} strokeWidth={3} style={{transform: `rotate(${northBearing(view.rotation) - angle}deg)`}} />
+        )}
+        {side}
+      </S.SideName>
+    ));
+  };
+
   // Placed by moveTooltip, which keeps it inside the frame
   const renderTooltip = () => {
     const target = keyboard ? cursor : hovered;
@@ -728,7 +753,10 @@ const IsoViewport = (props: IsoViewportProps) => {
           </S.NoticeButton>
         </S.Notice>
       )}
-      <S.Labels>{renderLabels()}</S.Labels>
+      <S.Labels>
+        {renderSides()}
+        {renderLabels()}
+      </S.Labels>
       {renderTooltip()}
       <S.Controls $rowOnPhones onPointerDown={(event) => event.stopPropagation()} ref={controlsRef}>
         <S.ControlButton

@@ -36,6 +36,7 @@ import {beam, box, group} from '../models/kit';
 import {TILE_DECOR} from '../models/nature';
 import {boxesInFront, PickBox} from '../picking';
 
+import {hash, isDressed} from './dressing';
 import {GhostProblem, PlotEntity, PlotMarks, PlotSceneData, Rect} from './types';
 
 export const TERRAIN_COLORS: Record<string, string> = {
@@ -71,11 +72,6 @@ const PROBLEM_COLORS: Record<GhostProblem, string> = {
 // pixels, so when the map is zoomed out it reaches further than 0.03 tiles, to stay at least a pixel and a half wide
 // on screen.
 const FRAME_EDGE: FrameEdge = {color: palette.ink, opacity: 0.85, pixels: 1.5, width: 0.03};
-
-const hash = (a: number, b: number, c = 0) => {
-  const value = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453;
-  return value - Math.floor(value);
-};
 
 const tileKey = (x: number, y: number) => y * SIZE + x;
 
@@ -340,11 +336,11 @@ export class PlotScene {
     this.gridLines.renderOrder = 2;
     this.ground.add(this.gridLines);
 
-    // Dressing, one seeded variant per tile, turned a random quarter
+    // Dressing on the tiles that carry any: one seeded variant per tile, turned a random quarter
     const sets = new Map<string, {builder: () => Group; tiles: number[]; matrices: Matrix4[]}>();
     data.tiles.forEach((tile) => {
       const variants = TILE_DECOR[tile.terrain];
-      if (!variants?.length) return;
+      if (!variants?.length || !isDressed(data.plotId, tile.terrain, tile.x, tile.y)) return;
       const pick = Math.floor(hash(data.plotId, tile.x * 3 + 1, tile.y * 7 + 2) * variants.length);
       const turn = Math.floor(hash(tile.x, tile.y, data.plotId) * 4) * (Math.PI / 2);
       const key = `${tile.terrain}:${pick}`;
