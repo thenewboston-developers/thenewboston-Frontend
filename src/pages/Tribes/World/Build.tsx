@@ -2,7 +2,7 @@
 // player's hand, and the plot map takes it from there. A card that cannot be built right now says why on its face, so
 // nothing is picked up only to be refused.
 
-import {MouseEvent, useId, useRef} from 'react';
+import {MouseEvent, useId} from 'react';
 
 import {TribesAccount, TribesInventory, TribesState} from 'types/tribes';
 
@@ -11,6 +11,7 @@ import {AccountField, count, duration, label} from '../common';
 import {goodsName} from '../Inventory/model';
 import {SEA_ITEMS} from '../IsoMap/placement';
 import {footprintLabel, footprintSize} from '../PlotMap/model';
+import {usePickInput} from '../PlotMap/usePickInput';
 import * as S from '../Styles';
 
 import * as W from './Styles';
@@ -160,18 +161,15 @@ const Build = ({
 }) => {
   const {catalog} = state;
   const headingId = useId();
-  // The kind of pointer that last pressed in the menu. A press by a finger is followed by a click that does not say so.
-  const pressedWith = useRef('mouse');
+  const pickInput = usePickInput();
   const stock = stockOf(state, source);
   // Every material something here is built from, in the order the catalog lists goods
   const materials = catalog.items.filter((good) =>
     choices.some((entry) => catalog.recipes[entry]?.inputs[good] !== undefined),
   );
 
-  // A click that no press came before was made with the keyboard
   const handlePick = (event: MouseEvent<HTMLButtonElement>, entry: string, blocked: boolean) => {
-    if (blocked) return;
-    onPick(entry, event.detail === 0 ? 'key' : pressedWith.current);
+    if (!blocked) onPick(entry, pickInput.inputOf(event));
   };
 
   const renderOption = (entry: string) => {
@@ -245,13 +243,7 @@ const Build = ({
           </W.Cost>
         ))}
       </W.Stock>
-      <W.Shelf
-        aria-labelledby={headingId}
-        onPointerDownCapture={(event) => {
-          pressedWith.current = event.pointerType || 'mouse';
-        }}
-        role="group"
-      >
+      <W.Shelf aria-labelledby={headingId} onPointerDownCapture={pickInput.onPointerDownCapture} role="group">
         {choices.map(renderOption)}
       </W.Shelf>
     </W.Menu>
