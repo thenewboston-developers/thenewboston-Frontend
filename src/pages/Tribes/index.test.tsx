@@ -204,12 +204,29 @@ afterEach(async () => {
 });
 
 test('keeps tournament navigation and shows country food, shelter and storage', async () => {
+  state.tribes[0].food = 100;
+  state.jobs = [fullQueue];
   await render();
   expect(container).toHaveTextContent('Feed your citizens. Build your country.');
-  expect(container).toHaveTextContent('Sheltered citizens2 / 4');
-  expect(container).toHaveTextContent('Food needed each day10');
+  expect(container).toHaveTextContent('Shelter2of 4 beds taken');
+  expect(container).toHaveTextContent('Lasts 10 days at 10 a day, past the final battle.');
+  expect(container).toHaveTextContent('Warehouse');
+  expect(container).toHaveTextContent('20 of 100 used');
   expect(button('Countries')).toBeDefined();
-  expect(container.querySelector('[aria-label="World map"]')).not.toBeNull();
+  // The map has a section of its own, which the overview links to
+  expect(container.querySelector('[aria-label="World map"]')).toBeNull();
+  expect(container.querySelector('[aria-label="Open World"]')).not.toBeNull();
+});
+
+test('links the work queue on the overview to Production, where work is queued', async () => {
+  await render();
+  expect(container).toHaveTextContent('Nothing in your queueGather or craft in Production');
+  expect(button('Queue work')).toBeDefined();
+  await act(async () => root.unmount());
+  root = createRoot(container);
+  await render('production');
+  expect(container).toHaveTextContent('Nothing in your queueGather or craft below');
+  expect(button('Queue work')).toBeUndefined();
 });
 
 test('allows voting before kickoff, keeps ballots secret and blocks removals while voting is open', async () => {
@@ -1202,18 +1219,21 @@ test('keeps another country’s target secret during the tournament', async () =
 
 test('warns before crafting more food than the silo can hold', async () => {
   state.tribes[0].storage!.food = {used: 100, capacity: 100};
+  state.viewer!.inventory = {timber: 5, wheat: 8};
   await render('production');
-  expect(container).toHaveTextContent(
-    'Only 0 spaces are free now. Output that does not fit when work finishes will be lost.',
-  );
+  // The amount is the player's to type: nothing is filled in ahead of them
+  expect(field('quantity').value).toBe('');
+  await act(async () => (container.querySelector('[name="source"][value="personal"]') as HTMLInputElement).click());
+  await change(field('quantity'), '2');
+  expect(container).toHaveTextContent('No space left in the silo. What does not fit is lost.');
   await submit('Queue crafting');
   expect(action).toHaveBeenCalledWith('queue_job', {
     kind: 'craft',
     plot_id: 1,
     item: 'bread',
-    quantity: 1,
+    quantity: 2,
     destination: 'tribe',
-    source: 'tribe',
+    source: 'personal',
   });
 });
 

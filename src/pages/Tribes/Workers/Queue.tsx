@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {ArrowDown, ArrowUp, Timer, TriangleAlert, Zap} from 'lucide-react';
+import {ArrowDown, ArrowRight, ArrowUp, Timer, TriangleAlert, Zap} from 'lucide-react';
 
 import {TribesAccount, TribesJob, TribesPanelProps} from 'types/tribes';
 
@@ -28,8 +28,9 @@ const HOUR = 3600;
 const TICKS = [0.25, 0.5, 0.75, 1];
 
 // The player's own work: the job being done now with its clock, what waits behind it, and how much of the queue's
-// length is taken. A player does one job at a time, so the order is the plan.
-const Queue = ({act, busy, canPlay, now, state}: TribesPanelProps) => {
+// length is taken. A player does one job at a time, so the order is the plan. On the overview the queue stands away
+// from the forms that fill it, so it links to them.
+const Queue = ({act, busy, canPlay, go, now, overview, state}: TribesPanelProps & {overview?: boolean}) => {
   const [confirming, setConfirming] = useState<number | null>(null);
   const [speedAccount, setSpeedAccount] = useState<TribesAccount>('personal');
   const queue = workQueue(state, now);
@@ -227,17 +228,24 @@ const Queue = ({act, busy, canPlay, now, state}: TribesPanelProps) => {
           </S.Eyebrow>
           <h2>Work queue</h2>
         </div>
-        <S.QueueFigure>
-          <strong>{span(jobs.length ? queue.bookedSeconds : queue.freeSeconds)}</strong>
-          <span>{jobs.length ? `queued · ${span(queue.freeSeconds)} more fits` : 'free in your queue'}</span>
-        </S.QueueFigure>
+        <S.QueueSide>
+          <S.QueueFigure>
+            <strong>{span(jobs.length ? queue.bookedSeconds : queue.freeSeconds)}</strong>
+            <span>{jobs.length ? `queued · ${span(queue.freeSeconds)} more fits` : 'free in your queue'}</span>
+          </S.QueueFigure>
+          {overview && canPlay && go && (
+            <S.Button $secondary $size="small" onClick={() => go('production')} type="button">
+              Queue work <ArrowRight size={14} />
+            </S.Button>
+          )}
+        </S.QueueSide>
       </S.QueueHead>
       {renderTimeline()}
       {current && renderNow(current)}
       {!jobs.length && (
         <EmptyState scene="camp" title="Nothing in your queue">
-          Gather a resource, craft goods or place a building on the world map. You do one job at a time, and up to{' '}
-          {span(length)} of work can wait in line.
+          Gather or craft {overview ? 'in Production' : 'below'}, or place a building on the world map. You do one job
+          at a time, and up to {span(length)} of work can wait in line.
         </EmptyState>
       )}
       {upcoming.length > 0 && (

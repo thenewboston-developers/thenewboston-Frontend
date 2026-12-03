@@ -872,6 +872,14 @@ export const QueueHint = styled(UHint)`
   margin-top: 14px;
 `;
 
+export const QueueSide = styled.div`
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  justify-content: flex-end;
+`;
+
 export const Quick = styled.div`
   display: flex;
   flex-wrap: wrap;

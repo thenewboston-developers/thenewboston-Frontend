@@ -80,6 +80,8 @@ const Messages = ({act, busy, markMessagesRead, now, state, tribe}: TribesPanelP
   const messages = between(recipientId);
   const others = state.tribes.filter((team) => team.id !== tribe?.id);
   const other = others.find((team) => team.id === recipientId);
+  // The viewer's own conversation carries their country's name, like every conversation under Diplomacy
+  const ownName = tribe?.name ?? 'Your tribe';
   const unread = new Map(state.diplomacy_unread?.map((entry) => [entry.tribe_id, entry.unread_count]));
   const incomingId = messages.reduce(
     (latestId, message) =>
@@ -403,7 +405,7 @@ const Messages = ({act, busy, markMessagesRead, now, state, tribe}: TribesPanelP
                 onClick={() => handleConversation('tribe')}
                 type="button"
               >
-                <strong>Around the campfire</strong>
+                <strong>{ownName}</strong>
               </S.ConversationButton>
               <small>{renderPreview(tribe?.id, 'Private tribe chat')}</small>
             </div>
@@ -432,7 +434,7 @@ const Messages = ({act, busy, markMessagesRead, now, state, tribe}: TribesPanelP
         </S.Conversations>
         <S.ThreadPane>
           <S.ThreadHead>
-            <h3>{recipient === 'tribe' ? 'Around the campfire' : tribeName(state, recipientId)}</h3>
+            <h3>{recipient === 'tribe' ? ownName : tribeName(state, recipientId)}</h3>
             <S.Badge $tone="neutral">
               <Lock size={11} /> {recipient === 'tribe' ? 'Only your teammates' : 'Private correspondence'}
             </S.Badge>

@@ -7,7 +7,7 @@ import {TribesPanelProps, TribesState, TribesTransferCheck} from 'types/tribes';
 
 import {testState} from '../testState';
 
-import Inventory, {Capacity} from './index';
+import Inventory from './index';
 import {CHECK_DELAY} from './useTransferCheck';
 
 jest.mock('api/tribes', () => ({checkTribesTransfer: jest.fn()}));
@@ -139,17 +139,6 @@ describe('storage', () => {
     const warehouse = container.querySelector('[aria-label="What fills the warehouse"]')!.textContent;
     expect(warehouse).toContain('Full');
     expect(container.textContent).toContain('Full. Work that delivers here loses whatever does not fit.');
-  });
-
-  test('keeps the compact capacity bar the overview uses', async () => {
-    await act(async () => {
-      root.render(<Capacity capacity={{capacity: 100, used: 120}} name="Warehouse" />);
-    });
-
-    const meter = container.querySelector('[role="meter"]')!;
-    expect(meter.getAttribute('aria-valuenow')).toBe('100');
-    expect(meter.getAttribute('aria-valuetext')).toBe('120 of 100 spaces used');
-    expect(container.textContent).toContain('120 / 100');
   });
 });
 
