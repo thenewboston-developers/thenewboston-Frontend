@@ -60,11 +60,37 @@ const fullCatalog = (): TribesState['catalog'] => ({
 describe('storeSummaries', () => {
   it('splits what fills each place into available, listed and reserved goods', () => {
     const state = stocked();
-    expect(storeSummaries(state, state.tribes[0])).toEqual({
+    expect(storeSummaries(state, state.tribes[0])).toMatchObject({
       pack: {available: 5, capacity: 100, free: 88, listed: 4, place: 'pack', reserved: 3, used: 12},
       silo: {available: 8, capacity: 100, free: 92, listed: 0, place: 'silo', reserved: 0, used: 8},
       warehouse: {available: 20, capacity: 100, free: 75, listed: 3, place: 'warehouse', reserved: 2, used: 25},
     });
+  });
+
+  it('names the goods in each part, the most of first, and keeps food to the silo', () => {
+    const state = stocked();
+    state.tribes[0].inventory = {bread: 8, lumber: 30, stone: 0, timber: 20, wheat: 12};
+    state.tribes[0].reserved = {timber: 1, wheat: 3};
+    const {pack, silo, warehouse} = storeSummaries(state, state.tribes[0]);
+    expect(warehouse!.contents).toEqual({
+      available: [
+        ['lumber', 30],
+        ['timber', 20],
+      ],
+      listed: [['timber', 3]],
+      reserved: [['timber', 1]],
+    });
+    expect(silo!.contents).toEqual({
+      available: [
+        ['wheat', 12],
+        ['bread', 8],
+      ],
+      listed: [],
+      reserved: [['wheat', 3]],
+    });
+    // The server did not list the pack's reservations by item, so they are counted but not named
+    expect(pack!.contents).toEqual({available: [['timber', 5]], listed: [['timber', 4]], reserved: []});
+    expect(pack!.reserved).toBe(3);
   });
 
   it('leaves out the country stores for a player without a country', () => {

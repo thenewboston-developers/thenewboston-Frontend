@@ -9,6 +9,7 @@ import {
   craftOverflows,
   facilityReady,
   gatherRate,
+  jobFacts,
   jobOutput,
   jobPlot,
   jobTitle,
@@ -16,6 +17,7 @@ import {
   plotsFor,
   span,
   speedUpPrice,
+  timelineAt,
   workQueue,
 } from './model';
 
@@ -72,6 +74,37 @@ describe('workQueue', () => {
     expect(queue.cutShort).toBe(true);
     expect(queue.windowSeconds).toBe(6.5 * 3600);
     expect(maxHours(queue)).toBe(6);
+  });
+});
+
+describe('timelineAt', () => {
+  const at = (time: string) => Date.parse(`2026-12-10T${time}:00Z`);
+  // Work until 13:00, nothing from 13:00 to 15:00 where a job was cancelled, then work until 16:00
+  const gapped = () => {
+    const state = testState();
+    state.jobs = [
+      job(),
+      job({end_at: '2026-12-10T16:00:00Z', id: 2, start_at: '2026-12-10T15:00:00Z', status: 'queued'}),
+    ];
+    return workQueue(state, NOW);
+  };
+
+  it('finds the job that runs at a moment', () => {
+    expect(timelineAt(gapped(), at('12:30'), NOW).job?.id).toBe(1);
+    expect(timelineAt(gapped(), at('15:00'), NOW).job?.id).toBe(2);
+  });
+
+  it('gives the idle stretch between two jobs', () => {
+    expect(timelineAt(gapped(), at('14:00'), NOW)).toEqual({from: at('13:00'), job: undefined, until: at('15:00')});
+  });
+
+  it('gives the free time after the last job, which has no end', () => {
+    expect(timelineAt(gapped(), at('20:00'), NOW)).toEqual({from: at('16:00'), job: undefined, until: undefined});
+    expect(timelineAt(workQueue(testState(), NOW), at('20:00'), NOW)).toEqual({
+      from: NOW,
+      job: undefined,
+      until: undefined,
+    });
   });
 });
 
@@ -201,6 +234,16 @@ describe('jobs in words', () => {
     expect(jobTitle(state, job())).toBe('Bread');
     expect(jobPlot(state, job())).toBeUndefined();
     expect(jobPlot(state, job({item: 'farm', kind: 'build'}))?.id).toBe(1);
+  });
+
+  it('says where a job happens and where its goods go', () => {
+    const state = testState();
+    expect(jobFacts(state, job())).toEqual(['Delivers to country storage']);
+    expect(jobFacts(state, job({destination: 'personal', item: 'timber', kind: 'gather'}))).toEqual([
+      'On Land (1, 1)',
+      'Delivers to my pack',
+    ]);
+    expect(jobFacts(state, job({destination: null, item: 'land', kind: 'settle', plot_id: 2}))).toEqual([]);
   });
 
   it('prices finishing a building at one TNB for each minute left', () => {

@@ -4,16 +4,16 @@ import {ArrowDown, ArrowRight, ArrowUp, Timer, TriangleAlert, Zap} from 'lucide-
 import {TribesAccount, TribesJob, TribesPanelProps} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
-import {AccountField, ACCOUNTS, count, duration, plotName} from '../common';
+import {AccountField, count, duration} from '../common';
 import EmptyState from '../components/EmptyState';
 import Progress from '../components/Progress';
 
 import {
   canSpeedUp,
   clock,
+  jobFacts,
   jobIcon,
   jobOutput,
-  jobPlot,
   jobProgress,
   jobSeconds,
   jobTitle,
@@ -23,9 +23,9 @@ import {
   workQueue,
 } from './model';
 import * as S from './Styles';
+import Timeline from './Timeline';
 
 const HOUR = 3600;
-const TICKS = [0.25, 0.5, 0.75, 1];
 
 // The player's own work: the job being done now with its clock, what waits behind it, and how much of the queue's
 // length is taken. A player does one job at a time, so the order is the plan. On the overview the queue stands away
@@ -104,20 +104,12 @@ const Queue = ({act, busy, canPlay, go, now, overview, state}: TribesPanelProps 
     );
   };
 
-  const renderFacts = (job: TribesJob) => {
-    const plot = jobPlot(state, job);
-    return [
-      plot && job.kind !== 'settle' ? `On ${plotName(plot)}` : null,
-      job.destination ? `Delivers to ${ACCOUNTS.goods[job.destination].text.toLowerCase()}` : null,
-    ].filter(Boolean);
-  };
-
   const renderNext = (job: TribesJob, index: number) => {
     const facts = [
       `Starts ${clock(Date.parse(job.start_at), now)}`,
       `takes ${span(jobSeconds(job))}`,
       jobOutput(state.catalog, job, false),
-      ...renderFacts(job).map((fact) => fact!.replace(/^./, (char) => char.toLowerCase())),
+      ...jobFacts(state, job).map((fact) => fact.replace(/^./, (char) => char.toLowerCase())),
     ].filter(Boolean);
     return (
       <S.Next key={job.id}>
@@ -154,7 +146,7 @@ const Queue = ({act, busy, canPlay, go, now, overview, state}: TribesPanelProps 
             {KIND_WORDS[job.kind].doing} now
           </S.NowLabel>
           <S.NowTitle>{title}</S.NowTitle>
-          <S.NowMeta>{renderFacts(job).join(' · ')}</S.NowMeta>
+          <S.NowMeta>{jobFacts(state, job).join(' · ')}</S.NowMeta>
         </S.NowBody>
         <S.NowClock aria-label={`${duration(left, true)} left`} role="timer">
           <strong>{left > 0 ? duration(left, left < HOUR) : 'Finishing'}</strong>
@@ -187,38 +179,6 @@ const Queue = ({act, busy, canPlay, go, now, overview, state}: TribesPanelProps 
       </S.Note>
     ) : null;
 
-  const renderTimeline = () => (
-    <S.Timeline
-      aria-label={`${span(queue.bookedSeconds)} of work queued. ${span(queue.freeSeconds)} more fits.`}
-      role="img"
-    >
-      <S.TimelineTrack>
-        {jobs.map((job) => {
-          const start = Math.max(now, Date.parse(job.start_at));
-          const left = (start - now) / 1000 / length;
-          const width = Math.max(0, (Date.parse(job.end_at) - start) / 1000 / length);
-          return (
-            <S.TimelineSegment
-              $kind={job.kind}
-              $running={job === current}
-              key={job.id}
-              style={{left: `${Math.min(100, left * 100)}%`, width: `${Math.min(100 - left * 100, width * 100)}%`}}
-            />
-          );
-        })}
-        {queue.cutShort && (
-          <S.TimelineBlocked style={{width: `${Math.min(100, (1 - queue.windowSeconds / length) * 100)}%`}} />
-        )}
-      </S.TimelineTrack>
-      <S.TimelineTicks aria-hidden>
-        <span>Now</span>
-        {TICKS.map((tick) => (
-          <span key={tick}>{Math.round((length * tick) / HOUR)}h</span>
-        ))}
-      </S.TimelineTicks>
-    </S.Timeline>
-  );
-
   return (
     <S.Card>
       <S.QueueHead>
@@ -240,7 +200,7 @@ const Queue = ({act, busy, canPlay, go, now, overview, state}: TribesPanelProps 
           )}
         </S.QueueSide>
       </S.QueueHead>
-      {renderTimeline()}
+      <Timeline now={now} queue={queue} state={state} />
       {current && renderNow(current)}
       {!jobs.length && (
         <EmptyState scene="camp" title="Nothing in your queue">

@@ -30,6 +30,13 @@ const click = async (element: Element) =>
 const field = <T extends Element = HTMLInputElement>(scope: Element, selector: string) =>
   scope.querySelector<T>(selector)!;
 const labelled = (name: string) => container.querySelector<HTMLButtonElement>(`[aria-label="${name}"]`);
+// Moves the mouse onto an element, or off it. React tells a leave from the mouse going out to somewhere else.
+const point = async (element: Element, kind: 'mousemove' | 'mouseout' = 'mousemove') =>
+  act(async () => {
+    element.dispatchEvent(new MouseEvent(kind, {bubbles: true, relatedTarget: document.body}));
+  });
+// The tip that floats over the page while the mouse is on the timeline
+const tip = () => document.body.querySelector(':scope > [aria-hidden]');
 // A plot drawn on the gathering form's map of the country, found by its name
 const mapPlot = (name: string) =>
   Array.from(container.querySelectorAll('rect')).find((entry) => entry.querySelector('title')?.textContent === name)!;
@@ -136,6 +143,51 @@ describe('the work queue', () => {
     expect(next).toHaveTextContent('WheatGather');
     expect(next).toHaveTextContent('takes 2h · about 20 expected · on Land (1, 1) · delivers to country storage');
     expect(next).toHaveTextContent('Storage may be full when this arrives. What does not fit is lost.');
+  });
+
+  it('says what is queued at the part of the timeline under the pointer', async () => {
+    const state = testState();
+    state.jobs = [
+      job({completed: 1}),
+      job({
+        end_at: '2026-12-10T15:00:00Z',
+        expected_amount: 20,
+        id: 2,
+        item: 'wheat',
+        kind: 'gather',
+        start_at: '2026-12-10T13:00:00Z',
+        status: 'queued',
+      }),
+    ];
+    await render(state);
+    const timeline = card('Work queue').querySelector('[role="img"]')!;
+    expect(tip()).toBeNull();
+
+    await point(timeline.querySelector('[data-part="2"]')!);
+    expect(tip()).toHaveTextContent('Gather · starts in 1h');
+    expect(tip()).toHaveTextContent('Wheat');
+    expect(tip()).toHaveTextContent('takes 2h');
+    expect(tip()).toHaveTextContent('About 20 expected');
+    expect(tip()).toHaveTextContent('On Land (1, 1) · Delivers to country storage');
+
+    await point(timeline.querySelector('[data-part="1"]')!);
+    expect(tip()).toHaveTextContent('Crafting now');
+    expect(tip()).toHaveTextContent('Bread');
+    expect(tip()).toHaveTextContent('1h left');
+    expect(tip()).toHaveTextContent('1 of 4 made');
+
+    await point(timeline.querySelector('[data-part="1"]')!, 'mouseout');
+    expect(tip()).toBeNull();
+  });
+
+  it('says how much more fits where the timeline is empty', async () => {
+    await render();
+    const track = card('Work queue').querySelector('[role="img"]')!.firstElementChild!;
+    await point(track);
+    expect(tip()).toHaveTextContent('Nothing queued');
+    expect(tip()).toHaveTextContent('Free now · 24h of work fits');
+    // The tip is not part of the page's layout, so showing it moves nothing
+    expect(tip()!.parentElement).toBe(document.body);
   });
 
   it('asks before cancelling work', async () => {

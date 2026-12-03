@@ -12,10 +12,15 @@ export type Side = 'country' | 'pack';
 export type Destination = 'abroad' | 'country' | 'pack' | 'teammate';
 export type GoodKind = 'food' | 'material' | 'meal' | 'resource' | 'tool';
 
+// What takes space in a store: goods free to use, goods in sell listings and goods set aside for work
+export type StorePart = 'available' | 'listed' | 'reserved';
+
 export interface StoreSummary {
   // Goods free to use or move
   available: number;
   capacity: number;
+  // The goods in each part, the most of first. A server that only counts the reservations leaves theirs empty.
+  contents: Record<StorePart, [string, number][]>;
   free: number;
   // Goods locked in sell listings. They still take space until they sell or the listing is cancelled.
   listed: number;
@@ -82,8 +87,13 @@ const TOOL_USES: Record<string, string> = {
   pickaxe: 'Doubles your ore, coal and stone gathering while in your pack',
 };
 
-const total = (values: Record<string, number>, keep: (item: string) => boolean = () => true) =>
-  Object.entries(values).reduce((sum, [item, value]) => (keep(item) ? sum + Math.max(0, value) : sum), 0);
+// The goods a stock holds, the most of first
+const entries = (values: Record<string, number> | null | undefined, keep: (item: string) => boolean) =>
+  Object.entries(values ?? {})
+    .filter(([item, value]) => keep(item) && value > 0)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+
+const total = (list: [string, number][]) => list.reduce((sum, [, value]) => sum + value, 0);
 
 export const isFood = (catalog: TribesState['catalog'], item: string) => catalog.food_items.includes(item);
 
@@ -135,20 +145,27 @@ export const listedGoods = (state: TribesState, tribe?: Tribe) => {
 const summary = (
   place: Place,
   capacity: TribesCapacity | null | undefined,
-  available: number,
-  listed: number,
-  reserved: number | null,
+  stock: {available: Record<string, number>; listed: Record<string, number>; reserved?: Record<string, number> | null},
+  keep: (item: string) => boolean = () => true,
 ): StoreSummary | null => {
   if (!capacity) return null;
+  const contents = {
+    available: entries(stock.available, keep),
+    listed: entries(stock.listed, keep),
+    reserved: entries(stock.reserved, keep),
+  };
+  const available = total(contents.available);
+  const listed = total(contents.listed);
   return {
     available,
     capacity: capacity.capacity,
+    contents,
     free: Math.max(0, capacity.capacity - capacity.used),
     listed,
     place,
     // Storage counts available goods, listed goods and reservations for work. A server that does not list the
     // reservations by item still counts them, so whatever is left over is reserved.
-    reserved: reserved ?? Math.max(0, capacity.used - available - listed),
+    reserved: stock.reserved ? total(contents.reserved) : Math.max(0, capacity.used - available - listed),
     used: capacity.used,
   };
 };
@@ -157,36 +174,17 @@ export const storeSummaries = (state: TribesState, tribe?: Tribe) => {
   const listed = listedGoods(state, tribe);
   const food = (item: string) => isFood(state.catalog, item);
   const materials = (item: string) => !food(item);
-  const inventory = tribe?.inventory ?? {};
-  const reserved = tribe?.reserved;
+  const country = {available: tribe?.inventory ?? {}, listed: listed.country, reserved: tribe?.reserved};
   return {
     pack: state.viewer
-      ? summary(
-          'pack',
-          state.viewer.storage,
-          total(state.viewer.inventory),
-          total(listed.pack),
-          state.viewer.reserved ? total(state.viewer.reserved) : null,
-        )
+      ? summary('pack', state.viewer.storage, {
+          available: state.viewer.inventory,
+          listed: listed.pack,
+          reserved: state.viewer.reserved,
+        })
       : null,
-    silo: tribe?.inventory
-      ? summary(
-          'silo',
-          tribe.storage?.food,
-          total(inventory, food),
-          total(listed.country, food),
-          reserved ? total(reserved, food) : null,
-        )
-      : null,
-    warehouse: tribe?.inventory
-      ? summary(
-          'warehouse',
-          tribe.storage?.materials,
-          total(inventory, materials),
-          total(listed.country, materials),
-          reserved ? total(reserved, materials) : null,
-        )
-      : null,
+    silo: tribe?.inventory ? summary('silo', tribe.storage?.food, country, food) : null,
+    warehouse: tribe?.inventory ? summary('warehouse', tribe.storage?.materials, country, materials) : null,
   };
 };
 

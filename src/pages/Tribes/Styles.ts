@@ -1915,6 +1915,102 @@ export const TeaserArt = styled.div`
   }
 `;
 
+// What the part of a bar under the pointer stands for (see useBarTip). It is placed against the window from the code,
+// so the card that holds the bar cannot cut it off.
+export const Tip = styled.div`
+  animation: ${fadeIn} 0.12s ease-out;
+  background: rgba(13, 31, 26, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.6);
+  color: ${palette.sand};
+  font: 500 12px/1.45 ${fonts.ui};
+  left: 0;
+  max-width: min(300px, calc(100vw - 16px));
+  padding: 9px 12px 10px;
+  pointer-events: none;
+  position: fixed;
+  top: 0;
+  width: max-content;
+  z-index: 1000;
+
+  &::after {
+    background: inherit;
+    border: inherit;
+    border-left: 0;
+    border-top: 0;
+    bottom: -5px;
+    content: '';
+    height: 8px;
+    left: var(--arrow, 50%);
+    margin-left: -4px;
+    position: absolute;
+    transform: rotate(45deg);
+    width: 8px;
+  }
+
+  &[data-side='below']::after {
+    bottom: auto;
+    top: -5px;
+    transform: rotate(225deg);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+`;
+
+export const TipLabel = styled.p<{$color?: string}>`
+  align-items: center;
+  color: ${({$color}) => $color ?? palette.mint};
+  display: flex;
+  font-size: 10.5px;
+  font-weight: 750;
+  gap: 6px;
+  letter-spacing: 0.08em;
+  margin: 0 0 4px;
+  text-transform: uppercase;
+`;
+
+export const TipLine = styled.p`
+  font-feature-settings: 'tnum';
+  margin: 0;
+`;
+
+// A short list in a tip, each row a name on the left and its count on the right
+export const TipList = styled.ul`
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  display: grid;
+  font-feature-settings: 'tnum';
+  gap: 3px;
+  list-style: none;
+  margin: 7px 0 0;
+  padding: 7px 0 0;
+
+  li {
+    align-items: center;
+    display: flex;
+    gap: 7px;
+  }
+
+  b {
+    color: ${palette.white};
+    font-weight: 650;
+    margin-left: auto;
+    padding-left: 18px;
+  }
+`;
+
+export const TipTitle = styled.p`
+  align-items: center;
+  color: ${palette.white};
+  display: flex;
+  font-size: 13.5px;
+  font-weight: 650;
+  gap: 7px;
+  margin: 0 0 2px;
+`;
+
 export const Toast = styled.div`
   align-items: center;
   animation: ${pop} 0.35s ${easing.spring} both;

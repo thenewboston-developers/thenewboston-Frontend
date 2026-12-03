@@ -131,6 +131,37 @@ describe('storage', () => {
     expect(container.textContent).toContain('8 meals feed 2 citizens for under a day.');
   });
 
+  test('says what a part of a meter holds when the pointer is on it', async () => {
+    await render({state: listedState()});
+    const meter = container.querySelector('[role="meter"][aria-label="Warehouse space"]')!;
+    const point = async (element: Element, kind = 'mousemove') =>
+      act(async () => {
+        element.dispatchEvent(new MouseEvent(kind, {bubbles: true, relatedTarget: document.body}));
+      });
+    const tip = () => document.body.querySelector(':scope > [aria-hidden]');
+    expect(tip()).toBeNull();
+
+    await point(meter.querySelector('[data-part="available"]')!);
+    expect(tip()).toHaveTextContent('20 available');
+    expect(tip()).toHaveTextContent('Free to use, move or sell');
+    expect(tip()).toHaveTextContent('Timber20');
+
+    await point(meter.querySelector('[data-part="listed"]')!);
+    expect(tip()).toHaveTextContent('3 listed for sale');
+    expect(tip()).toHaveTextContent('Takes space until sold or cancelled');
+
+    await point(meter.querySelector('[data-part="reserved"]')!);
+    expect(tip()).toHaveTextContent('7 reserved for work');
+    expect(tip()).toHaveTextContent('Timber7');
+
+    await point(meter, 'mouseout');
+    expect(tip()).toBeNull();
+    const silo = container.querySelector('[role="meter"][aria-label="Silo space"]')!;
+    await point(silo.querySelector('[data-part="available"]')!);
+    expect(tip()).toHaveTextContent('8 available');
+    expect(tip()).toHaveTextContent('Bread8');
+  });
+
   test('warns when a place is full', async () => {
     const state = testState();
     state.tribes[0].storage = {food: {capacity: 100, used: 8}, materials: {capacity: 100, used: 100}};
