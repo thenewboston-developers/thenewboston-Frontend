@@ -143,6 +143,7 @@ describe('the work queue', () => {
     expect(next).toHaveTextContent('WheatGather');
     expect(next).toHaveTextContent('takes 2h · about 20 expected · on Land (1, 1) · delivers to country storage');
     expect(next).toHaveTextContent('Storage may be full when this arrives. What does not fit is lost.');
+    expect(queue).toHaveTextContent('When a job is cancelled or finished early, the work behind it moves up.');
   });
 
   it('says what is queued at the part of the timeline under the pointer', async () => {

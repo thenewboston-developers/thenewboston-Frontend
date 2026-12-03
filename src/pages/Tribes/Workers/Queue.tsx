@@ -224,8 +224,8 @@ const Queue = ({act, busy, canPlay, go, now, overview, state}: TribesPanelProps 
       )}
       {jobs.length > 0 && (
         <S.QueueHint>
-          Cancelling returns the materials that were not used. Materials set aside for queued work keep their space in
-          storage until they are used.
+          Cancelling returns the materials that were not used. When a job is cancelled or finished early, the work
+          behind it moves up. Materials set aside for queued work keep their space in storage until they are used.
         </S.QueueHint>
       )}
     </S.Card>

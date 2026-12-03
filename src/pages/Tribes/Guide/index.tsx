@@ -244,6 +244,7 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 </li>
                 <li>
                   Reorder work that has not started. Cancel your own work to return unused ingredients to their source.
+                  The work behind it moves up, as it does when a building is finished early for TNB.
                 </li>
                 <li>
                   Buildings fill a local store and pause when full. Collecting moves only what fits into country
