@@ -540,19 +540,8 @@ const waterReeds: ModelBuilder = ({seed}) => {
   );
 };
 
-// Water: open water with nothing breaking it
-const waterOpen: ModelBuilder = () => group();
-
-// Water only covers sea plots, every tile of them. Open water takes eight of every ten picks so the sea stays calm,
-// with a rock or a reed bed here and there rather than a marsh.
-const WATER = [
-  waterRocks,
-  ...Array<ModelBuilder>(4).fill(waterOpen),
-  waterReeds,
-  ...Array<ModelBuilder>(4).fill(waterOpen),
-];
-
-// One tile's dressing per terrain, several variants each, chosen by seed
+// One tile's dressing per terrain, several variants each, chosen by seed. Not every tile is dressed: the plot scene
+// leaves a share of each terrain bare (see `scenes/dressing.ts`). Water only covers sea plots, every tile of them.
 export const TILE_DECOR: Record<string, ModelBuilder[]> = {
   coal_deposit: [coalHeap, coalBoulder, coalRocks, coalVein],
   forest: [forestPine, forestBroadleaf, forestPines, forestMixed, forestStump],
@@ -561,6 +550,6 @@ export const TILE_DECOR: Record<string, ModelBuilder[]> = {
   iron_deposit: [ironBoulder, ironHeap, ironVein, ironNuggets],
   oil_field: [oilSeep, oilScrub, oilBubbles, oilStain],
   rock: [rockBoulders, rockCracked, rockTor, rockScree, rockMossy],
-  water: WATER,
+  water: [waterRocks, waterReeds],
   wilderness: [wildShrubs, wildGrass, wildLog, wildThicket, wildBramble],
 };
