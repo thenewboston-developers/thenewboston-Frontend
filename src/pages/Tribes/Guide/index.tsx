@@ -27,6 +27,7 @@ import {TribesState} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
 import {count, duration, label} from '../common';
+import {footprintSize, footprintText} from '../PlotMap/model';
 
 import {FieldGuide} from './Styles';
 
@@ -787,6 +788,7 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                     <ItemIcon item={item} size={36} />
                     <strong>{label(item)}</strong>
                     <span>{defense} defense</span>
+                    <span>{footprintText(footprintSize(catalog, item))}</span>
                   </div>
                 ))}
               </div>

@@ -255,6 +255,19 @@ test('leaves weapons to the leader', async () => {
   expect(button('Cancel')).toBeUndefined();
 });
 
+test('asks for a single free tile, anywhere on the plot, when the leader buys a stone wall', async () => {
+  state.catalog.defense_sizes = {stone_wall: 1};
+  state.listings = [
+    {id: 24, kind: 'sell', item: 'stone_wall', quantity: 1, price: 30, user_id: 3, tribe_id: 2, account: 'tribe'},
+  ];
+  await render();
+  await click(radio('market-account', 'tribe'));
+  await click(button('Add'));
+  expect(container).toHaveTextContent('A stone wall needs 1 free tile on a land plot.');
+  expect(container.querySelector('[name="column-24"]')).toHaveAttribute('max', '16');
+  expect(container.querySelector('[name="row-24"]')).toHaveAttribute('max', '16');
+});
+
 test('lets the leader buy a weapon for the country and place it on owned land', async () => {
   state.listings = [
     {id: 23, kind: 'sell', item: 'catapult', quantity: 1, price: 50, user_id: 3, tribe_id: 2, account: 'tribe'},

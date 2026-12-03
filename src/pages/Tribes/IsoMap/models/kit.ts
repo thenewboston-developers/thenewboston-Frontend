@@ -338,6 +338,8 @@ export interface ModelOptions {
   color: string;
   // Building level from 1 to 5; models may add small details as it rises
   level: number;
+  // For a piece that joins its own kind on the next tile: the sides on which it carries on, as the letters n, e, s, w
+  links?: string;
   // A stable number per object for small variations
   seed: number;
   size: number;

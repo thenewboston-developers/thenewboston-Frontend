@@ -3,7 +3,15 @@ import {TribesBuilding, TribesJob, TribesPlotDetail} from 'types/tribes';
 import {anchorAt} from '../IsoMap/placement';
 import {testState} from '../testState';
 
-import {checkPlotPlacement, cursorFor, suggestSpot, workOn} from './model';
+import {
+  checkPlotPlacement,
+  cursorFor,
+  footprintLabel,
+  footprintSize,
+  footprintText,
+  suggestSpot,
+  workOn,
+} from './model';
 
 const {catalog, plots} = testState();
 // A plot's detail with the ground a function gives each tile
@@ -123,4 +131,27 @@ test('suggests a spot on or beside the ground a building draws from, and the mid
   // No house fits anywhere on the sea, so it stands in the middle, where the map shows what is wrong
   const sea = ground(() => 'water', [], plots[1]);
   expect(suggestSpot({catalog, detail: sea, item: 'house', size: 2})).toEqual({x: 7, y: 7});
+});
+
+test('covers the tiles the catalog gives a building, a weapon or a defense', () => {
+  // Its own copy of the rules, so the changes here stay out of the other tests
+  const rules = testState().catalog;
+  rules.defenses = {barricade: 30, fortress: 400, stone_wall: 100};
+  rules.defense_sizes = {barricade: 2, fortress: 2, stone_wall: 1};
+  expect(footprintSize(rules, 'house')).toBe(2);
+  expect(footprintSize(rules, 'catapult')).toBe(3);
+  expect(footprintSize(rules, 'stone_wall')).toBe(1);
+  expect(footprintSize(rules, 'fortress')).toBe(2);
+  // A defense the catalog gives no size covers 2 × 2, as every defense did before the catalog said
+  delete rules.defense_sizes;
+  expect(footprintSize(rules, 'stone_wall')).toBe(2);
+});
+
+test('names a footprint of one tile in the singular', () => {
+  expect(footprintText(1)).toBe('1 tile');
+  expect(footprintText(2)).toBe('2 × 2 tiles');
+  expect(footprintText(3)).toBe('3 × 3 tiles');
+  // Where there is little room, only a single tile is named as tiles
+  expect(footprintLabel(1)).toBe('1 tile');
+  expect(footprintLabel(2)).toBe('2 × 2');
 });

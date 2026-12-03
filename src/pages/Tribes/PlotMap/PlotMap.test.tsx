@@ -197,3 +197,19 @@ test('asks the map for a compass', async () => {
   await render('house');
   expect(mockViewport.props!.compass).toBe(true);
 });
+
+test('places a stone wall on the single tile under the pointer, beside a wall that already stands', async () => {
+  const wall: TribesBuilding = {...house, id: 6, item: 'stone_wall', size: 1, x: 4, y: 5};
+  const walled = testState();
+  walled.catalog.defense_sizes = {stone_wall: 1};
+  await render('stone_wall', {detail: {...detail, buildings: [wall]}, state: walled});
+  expect(container).toHaveTextContent('Stone wall · 1 tile');
+  // The tile next to the wall is free, and the wall's own tile is not
+  await hover(5.2, 5.2);
+  expect(ghost()).toMatchObject({size: 1, valid: true, x: 5, y: 5});
+  await hover(4.7, 5.7);
+  expect(ghost()).toMatchObject({size: 1, valid: false, x: 4, y: 5});
+  // A click builds on the one tile the pointer is over
+  await choose(at(5.2, 5.2));
+  expect(onBuild).toHaveBeenLastCalledWith({x: 5, y: 5}, false);
+});

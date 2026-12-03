@@ -7,6 +7,7 @@ import ItemIcon from '../art/ItemIcon';
 import {count, label, memberAvatar, ownedPlots, plotName} from '../common';
 import Flag from '../components/Flag';
 import PlayerAvatar from '../components/PlayerAvatar';
+import {footprintSize} from '../PlotMap/model';
 
 import {holdings, isOwn, isWeapon, party, PLACES, playerName} from './market';
 import * as S from './Styles';
@@ -98,7 +99,7 @@ export const Offer = ({
   const selling = listing.kind === 'buy';
   const weapon = isWeapon(state, listing.item);
   const who = party(state, listing).name;
-  const size = state.catalog.units[listing.item]?.size ?? 2;
+  const size = footprintSize(state.catalog, listing.item);
   const sea = listing.item === 'war_galley';
   const plots = ownedPlots(state, tribe).filter((plot) => sea === (plot.terrain === 'sea'));
   const edge = (state.catalog.tile_size || 16) - size + 1;
@@ -184,8 +185,8 @@ export const Offer = ({
       {weapon && quantity > 0 && (
         <S.Detail>
           <p>
-            Where should it stand? A {name} needs {size}×{size} free tiles on {sea ? 'a sea' : 'a land'} plot. The
-            server checks the space when you buy.
+            Where should it stand? A {name} needs {size === 1 ? '1 free tile' : `${size}×${size} free tiles`} on{' '}
+            {sea ? 'a sea' : 'a land'} plot. The server checks the space when you buy.
           </p>
           <S.Placement>
             <S.Field>

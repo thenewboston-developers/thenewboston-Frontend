@@ -13,7 +13,7 @@ import Flag from '../components/Flag';
 import {goodsName} from '../Inventory/model';
 import {VEIN_TERRAINS} from '../IsoMap/placement';
 import {Cell} from '../mapGeometry';
-import {entityKind, jobFraction, workOn} from '../PlotMap/model';
+import {entityKind, footprintLabel, jobFraction, workOn} from '../PlotMap/model';
 import * as S from '../Styles';
 
 import {schedule, workBlocker} from './Build';
@@ -162,7 +162,7 @@ export const EntityCard = ({
         <S.Badge $tone={building.status === 'ready' ? 'green' : 'gold'}>{statusText(catalog, building)}</S.Badge>
       </S.Row>
       <S.Hint>
-        Tile {building.x + 1}, {building.y + 1} · {building.size} × {building.size}
+        Tile {building.x + 1}, {building.y + 1} · {footprintLabel(building.size)}
       </S.Hint>
       {job && fraction !== null && (
         <div>

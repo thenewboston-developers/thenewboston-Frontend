@@ -107,8 +107,11 @@ const entity = (name: string) =>
   Array.from(container.querySelectorAll('button[data-building-id]')).find((entry) =>
     entry.textContent?.startsWith(name),
   ) as HTMLButtonElement;
-// The build menu's cards, each named for what it builds, its size, its time and its cost
-const menuCards = () => Array.from(container.querySelectorAll<HTMLButtonElement>('button[aria-label*=" tiles, "]'));
+// The build menu's cards, each named for what it builds, its size, its time and its cost. A stone wall covers "1 tile".
+const menuCards = () =>
+  Array.from(
+    container.querySelectorAll<HTMLButtonElement>('button[aria-label*=" tiles, "], button[aria-label*=" tile, "]'),
+  );
 // A card in the build menu, found by the name of what it builds
 const menuCard = (name: string) =>
   menuCards().find((entry) => entry.getAttribute('aria-label')!.startsWith(`${name}:`))!;
@@ -931,8 +934,9 @@ test('says on a card why it cannot be built yet, and why an upgrade cannot be qu
 });
 
 test('counts stone blocks and iron ingots in the plural in what building costs and what storage lacks', async () => {
-  // The server's fortress, raised in a country workshop, and its stone wall
+  // The server's fortress, raised in a country workshop, and its stone wall, which covers a single tile
   state.catalog.defenses.fortress = 400;
+  state.catalog.defense_sizes = {fortress: 2, stone_wall: 1};
   state.catalog.recipes.fortress = {inputs: {stone_block: 40, iron_ingot: 10}, seconds: 14400, facility: 'workshop'};
   state.catalog.recipes.stone_wall = {inputs: {stone_block: 10}, seconds: 1800, facility: null};
   state.tribes[0].inventory = {};
@@ -942,7 +946,9 @@ test('counts stone blocks and iron ingots in the plural in what building costs a
   expect(named('House')).toBe(
     'House: 2 by 2 tiles, 1h 0m, costs 20 timber and 20 stone. Short of 20 timber and 20 stone.',
   );
-  expect(named('Stone wall')).toBe('Stone wall: 2 by 2 tiles, 30m, costs 10 stone blocks. Short of 10 stone blocks.');
+  expect(named('Stone wall')).toBe('Stone wall: 1 tile, 30m, costs 10 stone blocks. Short of 10 stone blocks.');
+  expect(menuCard('Stone wall')).toHaveTextContent('1 tile · 30m');
+  expect(menuCard('Fortress')).toHaveTextContent('2 × 2 · 4h 0m');
   // The workshop a fortress needs comes before what it costs, as the server checks it first
   expect(named('Fortress')).toBe(
     'Fortress: 2 by 2 tiles, 4h 0m, costs 40 stone blocks and 10 iron ingots. Needs a finished workshop.',

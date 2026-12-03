@@ -1,4 +1,6 @@
-import {beam, blob, box, cylinder, dye, group, jitter, ModelBuilder, pennant, roller, roof} from './kit';
+import {LinkSide, wallShape} from '../links';
+
+import {beam, blob, box, cylinder, dye, group, jitter, ModelBuilder, Paint, pennant, roller, roof} from './kit';
 
 type Point = [number, number, number];
 // Where a sack stands (x, z) and how tall it is
@@ -61,78 +63,121 @@ export const barricade: ModelBuilder = ({color, seed}) => {
   );
 };
 
-// A stone wall along the +x and +z edges: a dark footing, a dressed cap and merlons along the top, squared piers at
-// the open ends, steps up to the wall walk inside and a round corner tower flying the country's pennant
-export const stoneWall: ModelBuilder = ({color, seed}) => {
-  const centre = 1.7;
-  const thick = 0.26;
+// A side of a wall's tile: the axis the wall runs along to reach it, and which way
+interface WallSide {
+  axis: 'x' | 'z';
+  sign: -1 | 1;
+}
+
+const WALL_SIDES: Record<LinkSide, WallSide> = {
+  e: {axis: 'x', sign: 1},
+  n: {axis: 'z', sign: -1},
+  s: {axis: 'z', sign: 1},
+  w: {axis: 'x', sign: -1},
+};
+
+// A stone wall on a single tile: a dark footing, a dressed cap and merlons along the top. It runs to the tile's edge
+// on every side where another wall stands (`links`), so walls on neighbouring tiles read as one. A straight stretch
+// carries on unbroken, a turn or a junction gets a round tower flying the country's pennant, and an open end is closed
+// by a squared pier. A wall standing alone is a short stretch from west to east with a pier at each end.
+export const stoneWall: ModelBuilder = ({color, links = '', seed}) => {
+  const mid = 0.5;
+  const thick = 0.3;
   const top = 0.42;
-  const tower = 1.58;
-  // One arm of the wall from its open end into the tower; `along` is the axis it runs on
-  const arm = (along: 'x' | 'z') => {
-    const part = (
-      width: number,
-      h: number,
-      length: number,
-      paint: 'stone' | 'stoneDark' | 'stoneLight',
-      y: number,
-      position: number,
-      across = centre,
-    ) =>
-      along === 'z'
-        ? box(width, h, length, paint, across, y, position)
-        : box(length, h, width, paint, position, y, across);
+  // How far from the middle of the tile the pier closing an open end stands
+  const pier = 0.37;
+  const {joined, open, tower} = wallShape(links);
+
+  // A block of the wall on its way to `side`. It runs from `from` to `to`, both measured from the middle of the tile,
+  // is `across` wide, and `off` moves it sideways off the wall's centre line.
+  const part = (
+    side: WallSide,
+    across: number,
+    h: number,
+    from: number,
+    to: number,
+    paint: Paint,
+    y: number,
+    off = 0,
+  ) => {
+    const along = mid + (side.sign * (from + to)) / 2;
+    return side.axis === 'x'
+      ? box(to - from, h, across, paint, along, y, mid + off)
+      : box(across, h, to - from, paint, mid + off, y, along);
+  };
+
+  const arm = (name: LinkSide, index: number) => {
+    const side = WALL_SIDES[name];
+    const closed = open.includes(name);
+    const reach = closed ? pier : 0.5;
+    // Four merlons to a tile, a quarter tile apart, so their rhythm carries on from one tile to the next. A tower
+    // takes the place of the inner one and a pier the place of the outer one.
+    const merlons = [0.125, 0.375].filter((at) => (at < 0.25 ? !tower : !closed));
+    // A proud stone on each face, on the stretch that neither a tower nor a pier covers
+    const stones = [-1, 1].map((face, order) => {
+      const salt = index * 2 + order;
+      const from = (closed ? 0.06 : 0.3) + jitter(seed, salt) * 0.08;
+      const y = 0.12 + jitter(seed, salt + 11) * 0.18;
+      const paint = salt % 3 ? 'stoneLight' : 'stoneDark';
+      return part(side, 0.012, 0.07, from, from + 0.1, paint, y, face * (thick / 2 + 0.004));
+    });
     return [
-      part(thick + 0.06, 0.08, 1.36, 'stoneDark', 0.03, 0.8),
-      part(thick, top - 0.03, 1.36, 'stone', 0.03, 0.8),
-      part(thick + 0.04, 0.05, 1.36, 'stoneLight', top, 0.8),
-      ...[0.46, 0.74, 1.02, 1.3].map((position) => part(thick - 0.02, 0.11, 0.15, 'stone', top + 0.05, position)),
-      // A squared pier closing the open end
-      part(thick + 0.08, top + 0.14, 0.22, 'stone', 0.03, 0.2),
-      part(thick + 0.12, 0.05, 0.26, 'stoneLight', top + 0.17, 0.2),
-      // A few proud stones on the outer face
-      ...[0, 1, 2].map((index) => {
-        const position = 0.5 + index * 0.3 + jitter(seed, index + (along === 'z' ? 0 : 5)) * 0.12;
-        const y = 0.1 + jitter(seed, index + 11) * 0.2;
-        const paint = index === 1 ? 'stoneDark' : 'stoneLight';
-        return along === 'z'
-          ? box(0.012, 0.07, 0.15, paint, centre + thick / 2 + 0.004, y, position)
-          : box(0.15, 0.07, 0.012, paint, position, y, centre + thick / 2 + 0.004);
-      }),
+      part(side, thick + 0.06, 0.08, 0, reach, 'stoneDark', 0.03),
+      part(side, thick, top - 0.03, 0, reach, 'stone', 0.03),
+      part(side, thick + 0.04, 0.05, 0, reach, 'stoneLight', top),
+      ...merlons.map((at) => part(side, thick - 0.02, 0.11, at - 0.065, at + 0.065, 'stone', top + 0.05)),
+      ...stones,
+      ...(closed
+        ? [
+            part(side, thick + 0.12, 0.08, pier - 0.12, pier + 0.12, 'stoneDark', 0.03),
+            part(side, thick + 0.08, top + 0.14, pier - 0.1, pier + 0.1, 'stone', 0.03),
+            part(side, thick + 0.12, 0.05, pier - 0.12, pier + 0.12, 'stoneLight', top + 0.17),
+          ]
+        : []),
     ];
   };
-  // A point around the tower, `angle` from +z; the slits and the door sit on the cylinder's flats
-  const around = (angle: number, radius: number) => [
-    tower + Math.sin(angle) * radius,
-    tower + Math.cos(angle) * radius,
+
+  // A point around the tower, `angle` from +z; the slits sit on the cylinder's flats, between the arms
+  const around = (angle: number, radius: number) => [mid + Math.sin(angle) * radius, mid + Math.cos(angle) * radius];
+  const renderTower = () => [
+    cylinder(0.3, 0.08, 'stoneDark', mid, 0.03, mid, {segments: 12}),
+    cylinder(0.27, 0.59, 'stone', mid, 0.03, mid, {segments: 12}),
+    cylinder(0.3, 0.06, 'stoneLight', mid, 0.62, mid, {segments: 12}),
+    // A tidy crown of merlons flush with the rim
+    ...Array.from({length: 8}, (_, index) => {
+      const angle = (index * Math.PI) / 4;
+      const [x, z] = around(angle, 0.245);
+      return box(0.1, 0.1, 0.08, 'stone', x, 0.68, z, angle);
+    }),
+    ...[1, 3, 5, 7].map((quarter) => {
+      const angle = (quarter * Math.PI) / 4;
+      const [x, z] = around(angle, 0.264);
+      return box(0.045, 0.16, 0.02, 'window', x, 0.3, z, angle);
+    }),
+    pennant(color, mid, 0.68, mid, 0.36),
   ];
-  // A tidy crown of merlons flush with the rim, one facing the camera and one at each side of the silhouette
-  const merlons = Array.from({length: 8}, (_, index) => {
-    const angle = (index * Math.PI) / 4;
-    const [x, z] = around(angle, 0.29);
-    return box(0.11, 0.1, 0.09, 'stone', x, 0.64, z, angle);
-  });
-  const slits = [Math.PI / 4, (17 * Math.PI) / 12].map((angle) => {
-    const [x, z] = around(angle, 0.312);
-    return box(0.05, 0.16, 0.02, 'window', x, 0.26, z, angle);
-  });
-  const [doorX, doorZ] = around((5 * Math.PI) / 4, 0.312);
+
+  // A wall without a tower flies its pennant from the pier at its east or south end, so a run of walls flies one
+  // pennant, not one at each end
+  const renderPennant = () => {
+    const end = open.find((name) => name === 'e' || name === 's');
+    if (!end) return [];
+    const side = WALL_SIDES[end];
+    const at = mid + side.sign * pier;
+    return [pennant(color, side.axis === 'x' ? at : mid, top + 0.22, side.axis === 'x' ? mid : at, 0.36)];
+  };
+
+  // Cobbles under the wall, running on into the next tile wherever the wall does
+  const inset = (side: LinkSide) => (joined.includes(side) ? 0 : 0.07);
+  const west = inset('w');
+  const east = 1 - inset('e');
+  const north = inset('n');
+  const south = 1 - inset('s');
+
   return group(
-    box(1.86, 0.03, 1.86, 'cobble', 1, 0, 1),
-    ...arm('z'),
-    ...arm('x'),
-    // Steps up to the wall walk on the inside of the +x arm
-    ...[0, 1, 2].map((step) =>
-      box(0.16, 0.14 * (step + 1), 0.2, 'stone', centre - thick / 2 - 0.08, 0.03, 0.62 + step * 0.2),
-    ),
-    // Corner tower
-    cylinder(0.35, 0.08, 'stoneDark', tower, 0.03, tower, {segments: 12}),
-    cylinder(0.32, 0.55, 'stone', tower, 0.03, tower, {segments: 12}),
-    cylinder(0.35, 0.06, 'stoneLight', tower, 0.58, tower, {segments: 12}),
-    ...merlons,
-    ...slits,
-    box(0.16, 0.26, 0.03, 'timber', doorX, 0.03, doorZ, (5 * Math.PI) / 4),
-    pennant(color, tower, 0.28, 1.44, 0.6),
+    box(east - west, 0.03, south - north, 'cobble', (west + east) / 2, 0, (north + south) / 2),
+    ...[...joined, ...open].flatMap(arm),
+    ...(tower ? renderTower() : renderPennant()),
   );
 };
 

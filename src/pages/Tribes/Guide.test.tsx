@@ -139,6 +139,8 @@ test('each chapter and the introductory shortcut link to an existing section', a
 
 test('native reference disclosures expose recipe, weapon and defense details on demand', async () => {
   const rules = catalog();
+  rules.defenses.fortress = 400;
+  rules.defense_sizes = {fortress: 2, stone_wall: 1};
   await render(rules);
   const shelf = container.querySelector('#guide-reference')!;
   const [recipes, weapons] = Array.from(shelf.querySelectorAll('details'));
@@ -165,6 +167,9 @@ test('native reference disclosures expose recipe, weapon and defense details on 
   expect(weapons).toHaveTextContent('3 × 3');
   expect(weapons).toHaveTextContent('Stone wall');
   expect(weapons).toHaveTextContent('100 defense');
+  // Each defense says how much ground it covers: a stone wall a single tile, a fortress four
+  const defenses = Array.from(weapons.querySelectorAll('.defense-list > div')).map((entry) => entry.textContent);
+  expect(defenses).toEqual(['Stone wall100 defense1 tile', 'Fortress400 defense2 × 2 tiles']);
   await act(async () => recipeSummary.click());
   expect(recipes).not.toHaveAttribute('open');
 });

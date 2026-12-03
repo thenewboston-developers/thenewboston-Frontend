@@ -10,7 +10,7 @@ import ItemIcon from '../art/ItemIcon';
 import {AccountField, count, duration, label} from '../common';
 import {goodsName} from '../Inventory/model';
 import {SEA_ITEMS} from '../IsoMap/placement';
-import {footprintSize} from '../PlotMap/model';
+import {footprintLabel, footprintSize} from '../PlotMap/model';
 import * as S from '../Styles';
 
 import * as W from './Styles';
@@ -179,12 +179,14 @@ const Build = ({
     const recipe = catalog.recipes[entry];
     const needs = Object.entries(recipe?.inputs ?? {});
     const size = footprintSize(catalog, entry);
+    // A stone wall covers one tile, which is not "1 by 1 tiles"
+    const spoken = size === 1 ? '1 tile' : `${size} by ${size} tiles`;
     const costs = listWords(needs.map(([good, amount]) => goodsName(good, amount)));
     return (
       <W.Option
         $blocked={!!blocker}
         aria-disabled={!!blocker}
-        aria-label={`${label(entry)}: ${size} by ${size} tiles, ${duration(recipe?.seconds ?? 0)}${
+        aria-label={`${label(entry)}: ${spoken}, ${duration(recipe?.seconds ?? 0)}${
           costs ? `, costs ${costs}` : ''
         }.${blocker ? ` ${blocker}` : ''}`}
         aria-pressed={entry === item}
@@ -197,7 +199,7 @@ const Build = ({
           <W.OptionName>
             <strong>{label(entry)}</strong>
             <small>
-              {size} × {size} · {duration(recipe?.seconds ?? 0)}
+              {footprintLabel(size)} · {duration(recipe?.seconds ?? 0)}
             </small>
           </W.OptionName>
         </W.OptionTop>

@@ -30,6 +30,7 @@ import {instanceModel, InstanceSet} from '../engine/instances';
 import {disposeObject, IsoEngine} from '../engine/IsoEngine';
 import {animatePivots, collectPivots} from '../engine/motion';
 import {grainTexture, waterNormalTexture} from '../engine/textures';
+import {linksOf, Piece} from '../links';
 import {modelFor} from '../models';
 import {bakedGroup, BakedModel, bakeModel} from '../models/bake';
 import {beam, box, group} from '../models/kit';
@@ -75,8 +76,9 @@ const FRAME_EDGE: FrameEdge = {color: palette.ink, opacity: 0.85, pixels: 1.5, w
 
 const tileKey = (x: number, y: number) => y * SIZE + x;
 
-const entityKey = (entity: PlotEntity) =>
-  [entity.item, entity.x, entity.y, entity.size, entity.level, entity.status, entity.color].join(':');
+// Everything that decides how an entity is drawn. `links` are the sides on which a wall carries on into its neighbours.
+const entityKey = (entity: PlotEntity, links: string) =>
+  [entity.item, entity.x, entity.y, entity.size, entity.level, entity.status, entity.color, links].join(':');
 
 // Timber scaffolding: all round while a building goes up, along its front faces while it is upgraded
 const scaffold = (size: number, height: number, front: boolean) => {
@@ -202,20 +204,7 @@ export class PlotScene {
       this.buildGround(data);
       changed = true;
     }
-    const wanted = new Map(data.entities.map((entity) => [entity.id, entity]));
-    this.entities.forEach((placed, id) => {
-      const next = wanted.get(id);
-      if (!next || entityKey(next) !== placed.key) {
-        this.removeEntity(placed);
-        this.entities.delete(id);
-        changed = true;
-      }
-    });
-    wanted.forEach((entity, id) => {
-      if (this.entities.has(id)) return;
-      this.entities.set(id, this.placeEntity(entity));
-      changed = true;
-    });
+    if (this.syncEntities()) changed = true;
     if (this.applyProgress()) changed = true;
     this.syncAnimation();
     this.refresh();
@@ -233,7 +222,14 @@ export class PlotScene {
     const previous = this.marks;
     this.marks = marks;
     if (previous.ghost?.item !== marks.ghost?.item || previous.ghost?.color !== marks.ghost?.color) this.clearGhost();
+    // A wall being placed beside other walls changes how they are drawn
+    const changed = this.syncEntities();
+    if (changed) {
+      this.applyProgress();
+      this.syncAnimation();
+    }
     this.refresh();
+    if (changed) this.engine.invalidate();
   }
 
   setProgress(progress: Record<number, number>) {
@@ -381,10 +377,11 @@ export class PlotScene {
       ['ghost-ok', 'ghost-bad', 'ghost-reserved', 'ghost-frame'].forEach((name) => this.highlights.clear(name));
       return;
     }
-    const key = `${ghost.item}:${ghost.size}:${ghost.color}`;
+    const links = linksOf(ghost, this.data?.entities ?? []);
+    const key = `${ghost.item}:${ghost.size}:${ghost.color}:${links}`;
     if (!this.ghost || this.ghost.key !== key) {
       this.clearGhost();
-      const model = bakeModel(modelFor(ghost.item)({color: ghost.color, level: 1, seed: 1, size: ghost.size}));
+      const model = bakeModel(modelFor(ghost.item)({color: ghost.color, level: 1, links, seed: 1, size: ghost.size}));
       const body = bakedGroup(model);
       const material = new MeshStandardMaterial({
         depthWrite: true,
@@ -452,9 +449,17 @@ export class PlotScene {
     });
   }
 
-  private placeEntity(entity: PlotEntity): Placed {
+  // What a wall can join: everything standing on the plot and, while a spot is being chosen for one more thing, that
+  // too wherever it fits, so the walls around it already show the join
+  private pieces(): Piece[] {
+    const standing = this.data?.entities ?? [];
+    const ghost = this.marks.mode === 'place' ? this.marks.ghost : null;
+    return ghost?.valid ? [...standing, ghost] : standing;
+  }
+
+  private placeEntity(entity: PlotEntity, links: string): Placed {
     const model: BakedModel = bakeModel(
-      modelFor(entity.item)({color: entity.color, level: entity.level, seed: entity.id, size: entity.size}),
+      modelFor(entity.item)({color: entity.color, level: entity.level, links, seed: entity.id, size: entity.size}),
     );
     const object = new Group();
     const body = bakedGroup(model);
@@ -503,7 +508,7 @@ export class PlotScene {
       object.add(scaffold(entity.size, model.height, true));
     }
     this.objects.add(object);
-    return {entity, height: model.height, key: entityKey(entity), object, pivots: collectPivots(body), planes};
+    return {entity, height: model.height, key: entityKey(entity, links), object, pivots: collectPivots(body), planes};
   }
 
   // The selected or hovered outline covers a whole building when the tile is part of one
@@ -564,6 +569,28 @@ export class PlotScene {
       this.stopAnimation();
       this.stopAnimation = null;
     }
+  }
+
+  // Brings the standing objects in line with the data and with what each wall now joins. Says whether any changed.
+  private syncEntities() {
+    if (!this.data) return false;
+    let changed = false;
+    const pieces = this.pieces();
+    const wanted = new Map(this.data.entities.map((entity) => [entity.id, {entity, links: linksOf(entity, pieces)}]));
+    this.entities.forEach((placed, id) => {
+      const next = wanted.get(id);
+      if (!next || entityKey(next.entity, next.links) !== placed.key) {
+        this.removeEntity(placed);
+        this.entities.delete(id);
+        changed = true;
+      }
+    });
+    wanted.forEach(({entity, links}, id) => {
+      if (this.entities.has(id)) return;
+      this.entities.set(id, this.placeEntity(entity, links));
+      changed = true;
+    });
+    return changed;
   }
 
   // Dressing never grows through a building, nor through the footprint being placed

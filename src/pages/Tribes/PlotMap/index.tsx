@@ -25,6 +25,7 @@ import {
   checkPlotPlacement,
   cursorFor,
   entityAt,
+  footprintLabel,
   footprintSize,
   jobFraction,
   NEUTRAL,
@@ -383,7 +384,7 @@ const PlotMap = ({
           <ItemIcon item={item} size={28} />
           <M.PlacingText>
             <strong>
-              {label(item)} · {size} × {size}
+              {label(item)} · {footprintLabel(size)}
             </strong>
             <span>{guide}</span>
           </M.PlacingText>

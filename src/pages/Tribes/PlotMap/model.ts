@@ -14,7 +14,13 @@ export const NEUTRAL = '#b59a6a';
 
 // How many tiles a side something covers, counted the way the server counts it
 export const footprintSize = (catalog: Catalog, item: string) =>
-  catalog.buildings[item]?.size ?? catalog.units[item]?.size ?? 2;
+  catalog.buildings[item]?.size ?? catalog.units[item]?.size ?? catalog.defense_sizes?.[item] ?? 2;
+
+// "1 tile" or "2 × 2", for a label with little room
+export const footprintLabel = (size: number) => (size === 1 ? '1 tile' : `${size} × ${size}`);
+
+// "1 tile" or "2 × 2 tiles"
+export const footprintText = (size: number) => (size === 1 ? '1 tile' : `${footprintLabel(size)} tiles`);
 
 export const entityKind = (catalog: Catalog, item: string): EntityKind => {
   if (catalog.units[item]) return 'weapon';

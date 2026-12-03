@@ -168,6 +168,8 @@ export interface TribesState {
     recipes: Record<string, {inputs: TribesInventory; seconds: number; facility: string | null}>;
     units: Record<string, {damage: number; range: number; size: number; sea: boolean}>;
     defenses: Record<string, number>;
+    // Tiles along each side of a defense's footprint. A defense missing from it covers 2 × 2.
+    defense_sizes?: Record<string, number>;
     buildings: Record<string, {resource: string | null; size: number}>;
     items: string[];
     trade_items: string[];
