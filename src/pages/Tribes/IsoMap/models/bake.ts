@@ -1,6 +1,6 @@
 // A model is written as many small kit parts. Before it goes on the map its parts are merged into one mesh per
-// material, so a plot full of buildings costs a few draw calls per building instead of dozens. Parts marked with a
-// motion stay a separate pivot so the map can move them.
+// material, so a plot full of buildings costs a draw call or two per building instead of hundreds. Each part's painted
+// colours come along. Parts marked with a motion stay a separate pivot so the map can move them.
 
 import {
   BufferGeometry,
@@ -34,7 +34,16 @@ export interface BakedModel {
   parts: BakedPart[];
 }
 
-type Buckets = Map<Material, {normals: number[]; positions: number[]}>;
+interface Bucket {
+  colors: number[];
+  indices: number[];
+  normals: number[];
+  // Whether any part brought colours of its own; parts without them count as white
+  painted: boolean;
+  positions: number[];
+}
+
+type Buckets = Map<Material, Bucket>;
 
 const collect = (
   object: Object3D,
@@ -49,13 +58,17 @@ const collect = (
   }
   const mesh = object as Mesh;
   if (mesh.isMesh && !Array.isArray(mesh.material)) {
-    const source = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry;
+    const source = mesh.geometry;
     if (!source.getAttribute('normal')) source.computeVertexNormals();
     const local = new Matrix4().multiplyMatrices(inverse, mesh.matrixWorld);
     const normalMatrix = new Matrix3().getNormalMatrix(local);
-    const bucket = buckets.get(mesh.material) ?? {normals: [], positions: []};
+    // A mirrored part turns its triangles inside out; winding them the other way keeps them facing outward
+    const mirrored = local.determinant() < 0;
+    const bucket = buckets.get(mesh.material) ?? {colors: [], indices: [], normals: [], painted: false, positions: []};
     const positions = source.getAttribute('position');
     const normals = source.getAttribute('normal');
+    const colors = source.getAttribute('color');
+    const first = bucket.positions.length / 3;
     const position = new Vector3();
     const normal = new Vector3();
     for (let index = 0; index < positions.count; index += 1) {
@@ -63,18 +76,31 @@ const collect = (
       normal.fromBufferAttribute(normals, index).applyMatrix3(normalMatrix).normalize();
       bucket.positions.push(position.x, position.y, position.z);
       bucket.normals.push(normal.x, normal.y, normal.z);
+      if (colors) bucket.colors.push(colors.getX(index), colors.getY(index), colors.getZ(index));
+      else bucket.colors.push(1, 1, 1);
     }
-    if (source !== mesh.geometry) source.dispose();
+    if (colors) bucket.painted = true;
+    const corners = source.index;
+    const count = corners ? corners.count : positions.count;
+    for (let index = 0; index < count; index += 3) {
+      const a = first + (corners ? corners.getX(index) : index);
+      const b = first + (corners ? corners.getX(index + 1) : index + 1);
+      const c = first + (corners ? corners.getX(index + 2) : index + 2);
+      if (mirrored) bucket.indices.push(a, c, b);
+      else bucket.indices.push(a, b, c);
+    }
     buckets.set(mesh.material, bucket);
   }
   object.children.forEach((child) => collect(child, inverse, buckets, motions, root));
 };
 
 const finish = (buckets: Buckets): BakedPart[] =>
-  Array.from(buckets.entries()).map(([material, {normals, positions}]) => {
+  Array.from(buckets.entries()).map(([material, {colors, indices, normals, painted, positions}]) => {
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
     geometry.setAttribute('normal', new Float32BufferAttribute(normals, 3));
+    if (painted) geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
+    geometry.setIndex(indices);
     geometry.computeBoundingBox();
     geometry.computeBoundingSphere();
     return {geometry, material};

@@ -1,20 +1,20 @@
-// The miniature kit every map object is built from: a small paint box and a handful of unit shapes. Every shape is
-// one shared geometry scaled into place and every paint one shared material, so a busy plot costs little memory and
-// everything on the map reads as one set of painted models.
+// The miniature kit every map object is built from: a paint box and a handful of soft-edged shapes, in the look of a
+// hand-painted model. A part's colour is painted onto its corners, so every plank, tile and stone can have its own
+// tone and shading while one material draws them all: a building is a single draw call once it is baked.
 //
 // Model space: x runs along columns, z along rows and y up, in tile units. A model for an n × n footprint stands in
 // the box [0, n] × [0, n] with its base at y = 0. In the default view the camera looks from the +x/+z corner, the
-// sun lights +z faces (left on screen) and +x faces (right on screen) sit in shade.
+// sun lights +z faces (left on screen) and +x faces (right on screen) sit in shade. The map turns in quarter turns,
+// so every side of a model is seen.
 
 import {
   BoxGeometry,
+  BufferAttribute,
   BufferGeometry,
   Color,
   ConeGeometry,
   CylinderGeometry,
   DoubleSide,
-  Float32BufferAttribute,
-  FrontSide,
   Group,
   IcosahedronGeometry,
   Material,
@@ -23,92 +23,248 @@ import {
   Object3D,
 } from 'three';
 
-export const PAINT = {
-  // Walls and roofs
-  plaster: '#efe3c8',
-  plasterWarm: '#e6d2ac',
-  timber: '#5e3a22',
-  wood: '#8a5a34',
-  woodLight: '#b27a48',
-  plank: '#c38d57',
-  woodCut: '#ddb07a',
-  thatch: '#c9a35b',
-  thatchDark: '#a57f3f',
-  roofTile: '#b65a3a',
-  roofTileDark: '#8f4329',
-  roofSlate: '#56636b',
-  roofSlateDark: '#424d54',
-  roofGreen: '#3e6b55',
+export type Hex = `#${string}`;
+
+const paints = <T extends Record<string, Hex | readonly Hex[]>>(value: T) => value;
+
+// A paint with several colours gives each part one of them, so a roof's tiles or a wall's stones never match exactly
+export const PAINT = paints({
+  // Walls and timber
+  plaster: '#fbe8c0',
+  plasterWarm: '#f3d8a4',
+  timber: '#80502f',
+  timberDark: '#623b23',
+  wood: '#9c6539',
+  woodLight: '#c48c52',
+  plank: '#d39d60',
+  woodCut: '#ecc48c',
+  // Roofs
+  roofClay: ['#dc673e', '#cf5c37', '#e57547', '#c45433'],
+  roofUnder: '#5e2418',
+  roofTile: ['#d2603a', '#c65635', '#db6d43'],
+  roofTileDark: ['#a94a2e', '#9d4229', '#b45434'],
+  roofSlate: ['#5b7286', '#52687b', '#667d91', '#4a5f72'],
+  roofSlateDark: ['#46596b', '#3e5061', '#4f6375'],
+  roofGreen: ['#4f8a67', '#467d5d', '#5a9672'],
+  thatch: ['#dcb463', '#d0a856', '#e6c074'],
+  thatchDark: ['#b98d47', '#ad823f', '#c49a52'],
   // Stone and metal
-  stone: '#a3aaa6',
-  stoneLight: '#c8cec9',
-  stoneDark: '#737d7c',
-  cobble: '#aaa18e',
-  iron: '#87959d',
-  ironDark: '#4a535a',
-  brass: '#c9a24a',
-  gold: '#e6aa3c',
+  stone: ['#d1c5ad', '#c4b79d', '#dcd2bc', '#b7aa91'],
+  stoneLight: ['#e6dcc8', '#dcd1ba', '#efe7d6'],
+  stoneDark: ['#978c79', '#8a7f6d', '#a39884'],
+  stoneGrey: ['#b3b0a6', '#a6a399', '#c0bdb3', '#99968c'],
+  cobble: ['#c2b59b', '#b6a98f', '#cdc1a8'],
+  iron: '#6d7379',
+  ironDark: '#3f3a36',
+  brass: '#d9aa45',
+  gold: '#f0b83a',
+  // Trim: the pops of colour on doors, shutters and signs
+  sage: '#79a868',
+  mustard: '#edb53c',
+  teal: '#2f9197',
+  blue: '#2c86a6',
+  red: '#cf4a3a',
+  plum: '#8c5cab',
+  glass: '#3d5f66',
   // Cloth, rope and leather
-  cloth: '#efe6d2',
-  canvas: '#e2d7bc',
-  rope: '#b99a6b',
-  leather: '#8f5730',
-  hide: '#b9794a',
+  cloth: '#f6ecd6',
+  canvas: '#ead9b4',
+  rope: '#c9a56d',
+  leather: '#9a5c32',
+  hide: '#c98450',
   // Earth, crops and plants
-  soil: '#7c5a39',
-  soilDark: '#5a4029',
-  furrow: '#6a4c2f',
-  wheat: '#e3b341',
-  wheatLight: '#f1d27c',
-  crop: '#a9b957',
-  foliage: '#4a8f5c',
-  foliageDark: '#2f6b4f',
-  foliageLight: '#7bb86a',
-  pine: '#2c6650',
-  trunk: '#6b4a2f',
+  lawn: '#a9c45a',
+  soil: '#8f6238',
+  soilDark: '#6b4729',
+  furrow: '#7a5230',
+  wheat: ['#ecbb3e', '#e3b036', '#f3c650'],
+  wheatLight: ['#f6d77c', '#f1ce6c', '#fae08e'],
+  crop: ['#a9c257', '#9db64d', '#b5cc64'],
+  foliage: ['#5aa348', '#4f9645', '#66ad4f'],
+  foliageDark: ['#3f8243', '#37773f', '#488c49'],
+  foliageLight: ['#86bf55', '#79b952', '#93c75f'],
+  pine: ['#2f7a55', '#2a6f4f', '#36855d'],
+  trunk: '#7a5232',
+  petalYellow: ['#f8d552', '#fbe27f', '#f3bd3c'],
+  petalRed: ['#ea5241', '#f1725c', '#de413c'],
+  petalPink: ['#f47ca8', '#f79cbd', '#ec6195'],
+  petalWhite: ['#fdf6e3', '#f7edd2'],
   // Resources
-  coal: '#2a2e32',
-  coalLight: '#454b52',
-  ore: '#c7773f',
-  oreDark: '#9b5527',
-  oil: '#1b1917',
-  ice: '#d3e9f0',
-  snow: '#f3f7f6',
-  water: '#3c8ea8',
+  coal: '#2c2f36',
+  coalLight: '#4a4f59',
+  ore: ['#d57f3f', '#c97336', '#de8d4c'],
+  oreDark: '#a55a28',
+  oil: '#1d1a19',
+  ice: '#d6edf4',
+  snow: '#f6f9f7',
+  water: '#3f9ab4',
   // Light
-  window: '#2b3936',
+  window: '#3d5f66',
   glow: '#ffcf73',
   fire: '#ff9a3c',
-  ember: '#d9573b',
-};
+  ember: '#e25f3c',
+});
 
 export type Paint = keyof typeof PAINT;
-export type Surface = Paint | Material;
 
-const METALS = new Set<Paint>(['iron', 'ironDark', 'brass', 'gold']);
-const GLOWS: Partial<Record<Paint, number>> = {fire: 1.6, glow: 1.1};
+// How a part is painted. `rise` lightens (+) or darkens (-) it toward its top and `run` toward its +z end, `mottle`
+// dabs it unevenly, all as fractions of the colour. `drift` is how far its tone strays from the next part's.
+export interface Wash {
+  color: Hex | Paint;
+  // Drawn from both sides: flags, sails and other cloth
+  double?: boolean;
+  drift?: number;
+  mottle?: number;
+  rise?: number;
+  run?: number;
+}
 
-const materials = new Map<string, MeshStandardMaterial>();
+export type Surface = Hex | Material | Paint | Wash;
+
+type Finish = Pick<Wash, 'drift' | 'mottle' | 'rise'>;
+
+const WALL: Finish = {drift: 0.012, mottle: 0.035, rise: -0.1};
+const WOOD: Finish = {mottle: 0.1, rise: 0.05};
+const ROCK: Finish = {drift: 0.03, mottle: 0.07, rise: 0.08};
+const LEAF: Finish = {drift: 0.035, mottle: 0.07, rise: 0.22};
+const CROP: Finish = {drift: 0.03, mottle: 0.06, rise: 0.16};
+
+const FINISH: Partial<Record<Paint, Finish>> = {
+  cobble: ROCK,
+  crop: CROP,
+  foliage: LEAF,
+  foliageDark: LEAF,
+  foliageLight: LEAF,
+  glass: {drift: 0.01, mottle: 0.05, rise: 0.22},
+  lawn: {drift: 0.01, mottle: 0.06, rise: 0},
+  pine: LEAF,
+  plank: WOOD,
+  plaster: WALL,
+  plasterWarm: WALL,
+  stone: ROCK,
+  stoneDark: ROCK,
+  stoneGrey: ROCK,
+  stoneLight: ROCK,
+  timber: WOOD,
+  timberDark: WOOD,
+  trunk: WOOD,
+  wheat: CROP,
+  wheatLight: CROP,
+  window: {drift: 0.01, mottle: 0.05, rise: 0.22},
+  wood: WOOD,
+  woodCut: WOOD,
+  woodLight: WOOD,
+};
+
+const GLOWS: Partial<Record<Paint, number>> = {fire: 1.25, glow: 1.3};
+
+// Deterministic 0..1 noise from up to four numbers
+export const hash = (a: number, b = 0, c = 0, d = 0) => {
+  const value = Math.sin(a * 127.1 + b * 311.7 + c * 74.7 + d * 19.19) * 43758.5453;
+  return value - Math.floor(value);
+};
+
+const hexOf = (color: Color) => `#${color.getHexString()}` as Hex;
+
+const scratch = new Color();
+
+// One of a paint's colours, picked by `salt`, or the colour itself
+export const tone = (color: Hex | Paint, salt = 0): Hex => {
+  if (color.startsWith('#')) return color as Hex;
+  const source: Hex | readonly Hex[] = PAINT[color as Paint];
+  return typeof source === 'string' ? source : source[Math.floor(hash(salt, 31) * source.length) % source.length];
+};
+
+// The same colour a touch lighter or darker and a little warmer or cooler, picked by `salt`
+export const vary = (color: Hex | Paint, salt: number, amount = 0.03): Hex =>
+  hexOf(
+    scratch
+      .set(tone(color, salt))
+      .offsetHSL((hash(salt, 3) - 0.5) * amount * 0.5, 0, (hash(salt, 9) - 0.5) * amount * 2),
+  );
+
+// The colour made lighter (+) or darker (-), and more or less saturated
+export const shade = (color: Hex | Paint, lightness: number, saturation = 0): Hex =>
+  hexOf(scratch.set(tone(color)).offsetHSL(0, saturation, lightness));
+
+const BRUSH = `
+varying vec3 vBrush;
+float brushHash(vec3 p) {
+  p = fract(p * 0.3183099 + 0.1);
+  p *= 17.0;
+  return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+float brushNoise(vec3 x) {
+  vec3 i = floor(x);
+  vec3 f = fract(x);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(mix(brushHash(i), brushHash(i + vec3(1, 0, 0)), f.x), mix(brushHash(i + vec3(0, 1, 0)), brushHash(i + vec3(1, 1, 0)), f.x), f.y),
+    mix(mix(brushHash(i + vec3(0, 0, 1)), brushHash(i + vec3(1, 0, 1)), f.x), mix(brushHash(i + vec3(0, 1, 1)), brushHash(i + vec3(1, 1, 1)), f.x), f.y),
+    f.z
+  );
+}`;
+
+// Adds the brush marks and the colour kept in shade to the standard material's shader
+const brushed = (shader: {fragmentShader: string; vertexShader: string}) => {
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vBrush;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvBrush = position;');
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', `#include <common>${BRUSH}`)
+    .replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+\tfloat brush = brushNoise(vBrush * 9.0) * 0.6 + brushNoise(vBrush * vec3(31.0, 13.0, 31.0)) * 0.4;
+\tdiffuseColor.rgb *= 1.0 + (brush - 0.5) * 0.24;`,
+    )
+    .replace(
+      '#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * 0.22;',
+    );
+};
+
+// Matte paint with the colour on the corners of each part. Two things make it read as painted by hand: soft brush
+// marks that follow the model, so a flat face is never one flat colour, and a share of the colour kept in shade, as
+// light bounced off the ground would. A copy is made by the same constructor, so it keeps both: a building that is
+// fading or going up looks the same.
+class PaintedMaterial extends MeshStandardMaterial {
+  constructor() {
+    super({roughness: 0.92, vertexColors: true});
+    this.customProgramCacheKey = () => 'painted';
+    this.onBeforeCompile = brushed;
+  }
+}
+
+const materials = new Map<string, Material>();
 
 const shared = <T extends {userData: Record<string, unknown>}>(value: T) => {
   value.userData.shared = true;
   return value;
 };
 
-// One matte, flat-shaded material per paint, like enamel on a miniature
-export const paint = (name: Paint) => {
+const painted = (double = false) => {
+  const key = double ? 'painted:double' : 'painted';
+  let material = materials.get(key);
+  if (!material) {
+    material = shared(new PaintedMaterial());
+    if (double) material.side = DoubleSide;
+    materials.set(key, material);
+  }
+  return material;
+};
+
+// Fire and lamplight shine by themselves, so they keep a material of their own
+const glowing = (name: Paint, strength: number) => {
   let material = materials.get(name);
   if (!material) {
-    const metal = METALS.has(name);
-    const glow = GLOWS[name];
+    const color = tone(name);
     material = shared(
       new MeshStandardMaterial({
-        color: PAINT[name],
-        emissive: glow ? new Color(PAINT[name]) : new Color('#000000'),
-        emissiveIntensity: glow ?? 0,
-        flatShading: true,
-        metalness: metal ? 0.35 : 0,
-        roughness: metal ? 0.42 : 0.84,
+        color: '#000000',
+        emissive: new Color(color),
+        emissiveIntensity: strength,
+        roughness: 1,
       }),
     );
     materials.set(name, material);
@@ -117,82 +273,287 @@ export const paint = (name: Paint) => {
 };
 
 // A country colour or other one-off colour, such as a banner or a sail
-export const dye = (hex: string, {double = false} = {}) => {
-  const key = `dye:${hex}:${double}`;
-  let material = materials.get(key);
-  if (!material) {
-    material = shared(
-      new MeshStandardMaterial({
-        color: hex,
-        flatShading: true,
-        roughness: 0.78,
-        side: double ? DoubleSide : FrontSide,
-      }),
-    );
-    materials.set(key, material);
+export const dye = (hex: string, {double = false} = {}): Wash => ({
+  color: hex as Hex,
+  double,
+  drift: 0,
+  mottle: 0.03,
+});
+
+const saltOf = (x: number, y: number, z: number) => Math.round((x * 13.7 + y * 7.3 + z * 29.1) * 100);
+
+// Paints `surface` onto the geometry's corners and returns the mesh
+const coat = (geometry: BufferGeometry, surface: Surface, salt: number) => {
+  let material: Material;
+  if (typeof surface === 'object' && 'isMaterial' in surface) {
+    material = surface;
+  } else {
+    const wash: Wash = typeof surface === 'string' ? {color: surface} : surface;
+    const name = wash.color.startsWith('#') ? null : (wash.color as Paint);
+    const strength = name ? GLOWS[name] : undefined;
+    if (name && strength) {
+      material = glowing(name, strength);
+    } else {
+      const finish = name ? FINISH[name] : undefined;
+      const mottle = wash.mottle ?? finish?.mottle ?? 0.06;
+      const rise = wash.rise ?? finish?.rise ?? 0.05;
+      const run = wash.run ?? 0;
+      const base = new Color(vary(tone(wash.color, salt), salt, wash.drift ?? finish?.drift ?? 0.022));
+      const positions = geometry.getAttribute('position');
+      let minY = Infinity;
+      let maxY = -Infinity;
+      let minZ = Infinity;
+      let maxZ = -Infinity;
+      for (let index = 0; index < positions.count; index += 1) {
+        const y = positions.getY(index);
+        const z = positions.getZ(index);
+        minY = Math.min(minY, y);
+        maxY = Math.max(maxY, y);
+        minZ = Math.min(minZ, z);
+        maxZ = Math.max(maxZ, z);
+      }
+      const spanY = maxY - minY || 1;
+      const spanZ = maxZ - minZ || 1;
+      const colors = new Float32Array(positions.count * 3);
+      for (let index = 0; index < positions.count; index += 1) {
+        const x = positions.getX(index);
+        const y = positions.getY(index);
+        const z = positions.getZ(index);
+        const noise = hash(Math.round(x * 61), Math.round(y * 61), Math.round(z * 61), salt) - 0.5;
+        const scale = Math.max(
+          0,
+          1 + rise * 2 * ((y - minY) / spanY - 0.5) + run * 2 * ((z - minZ) / spanZ - 0.5) + mottle * 2 * noise,
+        );
+        colors[index * 3] = base.r * scale;
+        colors[index * 3 + 1] = base.g * scale;
+        colors[index * 3 + 2] = base.b * scale;
+      }
+      geometry.setAttribute('color', new BufferAttribute(colors, 3));
+      material = painted(wash.double);
+    }
   }
-  return material;
-};
-
-const surface = (value: Surface) => (typeof value === 'string' ? paint(value) : value);
-
-const geometries = new Map<string, BufferGeometry>();
-
-const unitGeometry = (key: string, create: () => BufferGeometry) => {
-  let geometry = geometries.get(key);
-  if (!geometry) {
-    geometry = shared(create());
-    geometries.set(key, geometry);
-  }
-  return geometry;
-};
-
-// A triangular prism one unit wide, deep and tall, base at y = 0, with its ridge running along z
-const prism = () => {
-  const l = -0.5;
-  const r = 0.5;
-  const f = 0.5;
-  const b = -0.5;
-  // prettier-ignore
-  const positions = [
-    // front and back gables
-    l, 0, f, r, 0, f, 0, 1, f,
-    r, 0, b, l, 0, b, 0, 1, b,
-    // roof slopes
-    l, 0, b, l, 0, f, 0, 1, f, l, 0, b, 0, 1, f, 0, 1, b,
-    r, 0, f, r, 0, b, 0, 1, b, r, 0, f, 0, 1, b, 0, 1, f,
-    // underside
-    l, 0, b, r, 0, b, r, 0, f, l, 0, b, r, 0, f, l, 0, f,
-  ];
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
-  geometry.computeVertexNormals();
-  return geometry;
-};
-
-const GEOMETRY = {
-  box: () => unitGeometry('box', () => new BoxGeometry(1, 1, 1).translate(0, 0.5, 0)),
-  cone: (segments: number) =>
-    unitGeometry(`cone:${segments}`, () => new ConeGeometry(1, 1, segments).translate(0, 0.5, 0)),
-  cylinder: (segments: number, top: number) =>
-    unitGeometry(`cylinder:${segments}:${top}`, () => new CylinderGeometry(top, 1, 1, segments).translate(0, 0.5, 0)),
-  prism: () => unitGeometry('prism', prism),
-  sphere: (detail: number) => unitGeometry(`sphere:${detail}`, () => new IcosahedronGeometry(1, detail)),
-};
-
-const place = (mesh: Mesh, x: number, y: number, z: number, rotation = 0) => {
-  mesh.position.set(x, y, z);
-  mesh.rotation.y = rotation;
+  const mesh = new Mesh(geometry, material);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   return mesh;
 };
 
+// A mesh of a geometry made elsewhere, painted like every other part and placed at (x, y, z)
+export const part = (geometry: BufferGeometry, surface: Surface, x = 0, y = 0, z = 0, salt = saltOf(x, y, z)) => {
+  const mesh = coat(geometry, surface, salt);
+  mesh.position.set(x, y, z);
+  return mesh;
+};
+
+type Vector = [number, number, number];
+
+// Triangles for a flat face through the given corners, wound so it faces `out`
+const fan = (ids: number[], at: (id: number) => Vector, out: Vector) => {
+  const points = ids.map(at);
+  const centre = points.reduce<Vector>(
+    (sum, point) => [sum[0] + point[0] / ids.length, sum[1] + point[1] / ids.length, sum[2] + point[2] / ids.length],
+    [0, 0, 0],
+  );
+  const length = Math.hypot(...out);
+  const n: Vector = [out[0] / length, out[1] / length, out[2] / length];
+  const helper: Vector = Math.abs(n[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
+  const cross = (a: Vector, b: Vector): Vector => [
+    a[1] * b[2] - a[2] * b[1],
+    a[2] * b[0] - a[0] * b[2],
+    a[0] * b[1] - a[1] * b[0],
+  ];
+  const raw = cross(helper, n);
+  const rawLength = Math.hypot(...raw);
+  const e1: Vector = [raw[0] / rawLength, raw[1] / rawLength, raw[2] / rawLength];
+  const e2 = cross(n, e1);
+  const dot = (a: Vector, b: Vector) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const ordered = ids
+    .map((id, index) => {
+      const offset: Vector = [points[index][0] - centre[0], points[index][1] - centre[1], points[index][2] - centre[2]];
+      return {angle: Math.atan2(dot(offset, e2), dot(offset, e1)), id};
+    })
+    .sort((a, b) => a.angle - b.angle)
+    .map(({id}) => id);
+  const triangles: number[] = [];
+  for (let index = 1; index < ordered.length - 1; index += 1) {
+    triangles.push(ordered[0], ordered[index], ordered[index + 1]);
+  }
+  return triangles;
+};
+
+// A box with every edge cut back: 24 corners, four to a face, joined across the edges and at the corners. Each
+// corner keeps its face's direction, so the faces stay flat and the cut edges shade as if they were round.
+const SOFT = (() => {
+  const corners: [number, number, number, number][] = [];
+  [0, 1, 2].forEach((axis) =>
+    [-1, 1].forEach((sign) => [-1, 1].forEach((a) => [-1, 1].forEach((b) => corners.push([axis, sign, a, b])))),
+  );
+  const idOf = (axis: number, sign: number, where: Vector) =>
+    (axis * 2 + (sign > 0 ? 1 : 0)) * 4 + (where[(axis + 1) % 3] > 0 ? 2 : 0) + (where[(axis + 2) % 3] > 0 ? 1 : 0);
+  const at = (id: number): Vector => {
+    const [axis, sign, a, b] = corners[id];
+    const point: Vector = [0, 0, 0];
+    point[axis] = sign;
+    point[(axis + 1) % 3] = a * 0.7;
+    point[(axis + 2) % 3] = b * 0.7;
+    return point;
+  };
+  const index: number[] = [];
+  const signs = [-1, 1];
+  // Faces
+  [0, 1, 2].forEach((axis) =>
+    signs.forEach((sign) => {
+      const out: Vector = [0, 0, 0];
+      out[axis] = sign;
+      index.push(
+        ...fan(
+          [0, 1, 2, 3].map((corner) => (axis * 2 + (sign > 0 ? 1 : 0)) * 4 + corner),
+          at,
+          out,
+        ),
+      );
+    }),
+  );
+  // Edges
+  [
+    [0, 1, 2],
+    [1, 2, 0],
+    [2, 0, 1],
+  ].forEach(([first, second, along]) =>
+    signs.forEach((a) =>
+      signs.forEach((b) => {
+        const out: Vector = [0, 0, 0];
+        out[first] = a;
+        out[second] = b;
+        const ids = signs.flatMap((c) => {
+          const where: Vector = [0, 0, 0];
+          where[first] = a;
+          where[second] = b;
+          where[along] = c;
+          return [idOf(first, a, where), idOf(second, b, where)];
+        });
+        index.push(...fan(ids, at, out));
+      }),
+    ),
+  );
+  // Corners
+  signs.forEach((x) =>
+    signs.forEach((y) =>
+      signs.forEach((z) => {
+        const where: Vector = [x, y, z];
+        index.push(...fan([idOf(0, x, where), idOf(1, y, where), idOf(2, z, where)], at, where));
+      }),
+    ),
+  );
+  const normals = new Float32Array(72);
+  corners.forEach(([axis, sign], id) => {
+    normals[id * 3 + axis] = sign;
+  });
+  return {corners, index, normals};
+})();
+
+// A block that sits on something: its top edges are cut back, its upright corners only shade as round, and it has
+// no underside. Half the triangles of a soft box, for tiles, stones and anything else that is never seen from below.
+const SEAT = (() => {
+  const ring = [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ];
+  const at = (id: number): Vector => {
+    const [x, z] = ring[id % 4];
+    const level = Math.floor(id / 4);
+    if (level === 0) return [x * 0.7, 1, z * 0.7];
+    return [x, level === 1 ? 0.7 : -1, z];
+  };
+  const index = [...fan([0, 1, 2, 3], at, [0, 1, 0])];
+  ring.forEach((_, side) => {
+    const next = (side + 1) % 4;
+    const out: Vector = [ring[side][0] + ring[next][0], 0, ring[side][1] + ring[next][1]];
+    index.push(...fan([side, next, 4 + next, 4 + side], at, [out[0], 2, out[2]]));
+    index.push(...fan([4 + side, 4 + next, 8 + next, 8 + side], at, out));
+  });
+  const normals = new Float32Array(36);
+  ring.forEach(([x, z], id) => {
+    normals.set([0, 1, 0], id * 3);
+    normals.set([x / Math.sqrt(3), 1 / Math.sqrt(3), z / Math.sqrt(3)], (4 + id) * 3);
+    normals.set([x / Math.SQRT2, 0, z / Math.SQRT2], (8 + id) * 3);
+  });
+  return {index, normals, ring};
+})();
+
+const boxGeometry = (w: number, h: number, d: number, radius: number, seat: boolean) => {
+  const geometry = new BufferGeometry();
+  if (seat) {
+    const cut = Math.min(radius, Math.min(w, d) * 0.49, h * 0.98);
+    const positions = new Float32Array(36);
+    SEAT.ring.forEach(([x, z], id) => {
+      positions.set([x * (w / 2 - cut), h, z * (d / 2 - cut)], id * 3);
+      positions.set([(x * w) / 2, h - cut, (z * d) / 2], (4 + id) * 3);
+      positions.set([(x * w) / 2, 0, (z * d) / 2], (8 + id) * 3);
+    });
+    geometry.setAttribute('position', new BufferAttribute(positions, 3));
+    geometry.setAttribute('normal', new BufferAttribute(SEAT.normals.slice(), 3));
+    geometry.setIndex(SEAT.index);
+    return geometry;
+  }
+  const half: Vector = [w / 2, h / 2, d / 2];
+  const cut = Math.max(0, Math.min(radius, Math.min(w, h, d) * 0.49));
+  const positions = new Float32Array(72);
+  SOFT.corners.forEach(([axis, sign, a, b], id) => {
+    const point: Vector = [0, 0, 0];
+    point[axis] = sign * half[axis];
+    point[(axis + 1) % 3] = a * (half[(axis + 1) % 3] - cut);
+    point[(axis + 2) % 3] = b * (half[(axis + 2) % 3] - cut);
+    positions.set([point[0], point[1] + h / 2, point[2]], id * 3);
+  });
+  geometry.setAttribute('position', new BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new BufferAttribute(SOFT.normals.slice(), 3));
+  // With nothing cut back the edges and corners have no area: the six faces are the whole box
+  geometry.setIndex(cut < 0.003 ? SOFT.index.slice(0, 36) : SOFT.index);
+  return geometry;
+};
+
+export interface ChunkOptions {
+  // How far the edges are cut back. Left out, it follows the block's thinnest side; 0 leaves the edges sharp.
+  radius?: number;
+  // A number that picks this part's tone; left out, it comes from where the part stands
+  salt?: number;
+  // For a block that sits on something and is never seen from below: half the triangles, no underside
+  seat?: boolean;
+  // A turn about the vertical axis, in radians
+  turn?: number;
+}
+
+// A soft-edged block w wide (x), h tall and d deep (z), standing on (x, y, z)
+export const chunk = (
+  w: number,
+  h: number,
+  d: number,
+  material: Surface,
+  x: number,
+  y: number,
+  z: number,
+  {radius, salt, seat = false, turn = 0}: ChunkOptions = {},
+) => {
+  const least = Math.min(w, h, d);
+  const mesh = part(boxGeometry(w, h, d, radius ?? Math.min(least * 0.24, 0.03), seat), material, x, y, z, salt);
+  mesh.rotation.y = turn;
+  return mesh;
+};
+
 // A box w wide (x), h tall and d deep (z), standing on (x, y, z)
-export const box = (w: number, h: number, d: number, material: Surface, x: number, y: number, z: number, turn = 0) => {
-  const mesh = new Mesh(GEOMETRY.box(), surface(material));
-  mesh.scale.set(w, h, d);
-  return place(mesh, x, y, z, turn);
+export const box = (w: number, h: number, d: number, material: Surface, x: number, y: number, z: number, turn = 0) =>
+  chunk(w, h, d, material, x, y, z, {turn});
+
+const cuts = (length: number) => Math.max(1, Math.round(length / 0.22));
+
+// A plain block cut into panels so its paint can drift across it: plaster walls, lawns and other broad surfaces
+export const slab = (w: number, h: number, d: number, material: Surface, x: number, y: number, z: number) => {
+  const geometry = new BoxGeometry(w, h, d, cuts(w), cuts(h), cuts(d)).translate(0, h / 2, 0);
+  geometry.deleteAttribute('uv');
+  return part(geometry, material, x, y, z);
 };
 
 // An upright cylinder of the given radius and height standing on (x, y, z). `top` narrows its top to a fraction of
@@ -206,9 +567,9 @@ export const cylinder = (
   z: number,
   {segments = 10, top = 1}: {segments?: number; top?: number} = {},
 ) => {
-  const mesh = new Mesh(GEOMETRY.cylinder(segments, top), surface(material));
-  mesh.scale.set(radius, h, radius);
-  return place(mesh, x, y, z);
+  const geometry = new CylinderGeometry(radius * top, radius, h, segments).translate(0, h / 2, 0);
+  geometry.deleteAttribute('uv');
+  return part(geometry, material, x, y, z);
 };
 
 // A cylinder lying along x (axis 'x') or z (axis 'z') with its centre at (x, y, z): logs, axles, barrels and wheels
@@ -222,27 +583,21 @@ export const roller = (
   axis: 'x' | 'z',
   segments = 10,
 ) => {
-  const mesh = new Mesh(GEOMETRY.cylinder(segments, 1), surface(material));
-  mesh.scale.set(radius, length, radius);
-  // The unit cylinder stands on its base; centre it before laying it down
-  const pivot = new Group();
-  mesh.position.set(0, -length / 2, 0);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  pivot.add(mesh);
-  pivot.position.set(x, y, z);
-  if (axis === 'x') pivot.rotation.z = Math.PI / 2;
-  else pivot.rotation.x = Math.PI / 2;
-  return pivot;
+  const geometry = new CylinderGeometry(radius, radius, length, segments);
+  geometry.deleteAttribute('uv');
+  if (axis === 'x') geometry.rotateZ(Math.PI / 2);
+  else geometry.rotateX(Math.PI / 2);
+  return part(geometry, material, x, y, z);
 };
 
 export const cone = (radius: number, h: number, material: Surface, x: number, y: number, z: number, segments = 8) => {
-  const mesh = new Mesh(GEOMETRY.cone(segments), surface(material));
-  mesh.scale.set(radius, h, radius);
-  return place(mesh, x, y, z);
+  const geometry = new ConeGeometry(radius, h, segments).translate(0, h / 2, 0);
+  geometry.deleteAttribute('uv');
+  return part(geometry, material, x, y, z);
 };
 
-// A gable roof w wide, h tall and d deep standing on (x, y, z), its ridge running along x or z
+// A plain gable roof w wide, h tall and d deep standing on (x, y, z), its ridge running along x or z. Roofs of
+// separate tiles, thatch and boards are in `parts.ts`.
 export const roof = (
   w: number,
   h: number,
@@ -253,16 +608,60 @@ export const roof = (
   z: number,
   ridge: 'x' | 'z' = 'x',
 ) => {
-  const mesh = new Mesh(GEOMETRY.prism(), surface(material));
-  if (ridge === 'x') {
-    mesh.scale.set(d, h, w);
-    return place(mesh, x, y, z, Math.PI / 2);
-  }
-  mesh.scale.set(w, h, d);
-  return place(mesh, x, y, z);
+  const along = ridge === 'x' ? w : d;
+  const across = ridge === 'x' ? d : w;
+  const l = -across / 2;
+  const r = across / 2;
+  const f = along / 2;
+  const b = -along / 2;
+  // prettier-ignore
+  const positions = [
+    // front and back gables
+    l, 0, f, r, 0, f, 0, h, f,
+    r, 0, b, l, 0, b, 0, h, b,
+    // roof slopes
+    l, 0, b, l, 0, f, 0, h, f, l, 0, b, 0, h, f, 0, h, b,
+    r, 0, f, r, 0, b, 0, h, b, r, 0, f, 0, h, b, 0, h, f,
+    // underside
+    l, 0, b, r, 0, b, r, 0, f, l, 0, b, r, 0, f, l, 0, f,
+  ];
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
+  if (ridge === 'x') geometry.rotateY(Math.PI / 2);
+  geometry.computeVertexNormals();
+  return part(geometry, material, x, y, z);
 };
 
-// A faceted blob centred on (x, y, z): foliage, boulders, ore and smoke
+// A ball with every corner shared, so it shades as round
+const BALLS = new Map<number, {index: number[]; points: Float32Array}>();
+
+const ballOf = (detail: number) => {
+  let ball = BALLS.get(detail);
+  if (!ball) {
+    const source = new IcosahedronGeometry(1, detail).getAttribute('position');
+    const seen = new Map<string, number>();
+    const points: number[] = [];
+    const index: number[] = [];
+    for (let vertex = 0; vertex < source.count; vertex += 1) {
+      const x = source.getX(vertex);
+      const y = source.getY(vertex);
+      const z = source.getZ(vertex);
+      const key = `${Math.round(x * 1e4)}:${Math.round(y * 1e4)}:${Math.round(z * 1e4)}`;
+      let id = seen.get(key);
+      if (id === undefined) {
+        id = points.length / 3;
+        points.push(x, y, z);
+        seen.set(key, id);
+      }
+      index.push(id);
+    }
+    ball = {index, points: new Float32Array(points)};
+    BALLS.set(detail, ball);
+  }
+  return ball;
+};
+
+// A round blob centred on (x, y, z): foliage, boulders, ore, flowers and smoke. Small blobs are drawn coarser.
 export const blob = (
   rx: number,
   ry: number,
@@ -271,33 +670,51 @@ export const blob = (
   x: number,
   y: number,
   z: number,
-  detail = 0,
+  detail = Math.max(rx, ry, rz) > 0.07 ? 1 : 0,
 ) => {
-  const mesh = new Mesh(GEOMETRY.sphere(detail), surface(material));
-  mesh.scale.set(rx, ry, rz);
-  return place(mesh, x, y, z);
+  const {index, points} = ballOf(detail);
+  const positions = new Float32Array(points.length);
+  const normals = new Float32Array(points.length);
+  for (let at = 0; at < points.length; at += 3) {
+    positions[at] = points[at] * rx;
+    positions[at + 1] = points[at + 1] * ry;
+    positions[at + 2] = points[at + 2] * rz;
+    const nx = points[at] / rx;
+    const ny = points[at + 1] / ry;
+    const nz = points[at + 2] / rz;
+    const length = Math.hypot(nx, ny, nz) || 1;
+    normals[at] = nx / length;
+    normals[at + 1] = ny / length;
+    normals[at + 2] = nz / length;
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new BufferAttribute(normals, 3));
+  geometry.setIndex(index);
+  return part(geometry, material, x, y, z);
 };
 
-// A straight beam between two points, for frames, braces, scaffolds and spokes
+// A straight beam between two points, for frames, braces, scaffolds and spokes. `thickness` is its height on the
+// wall; `depth`, when it differs, is how far it stands off it.
 export const beam = (
   thickness: number,
   material: Surface,
   from: [number, number, number],
   to: [number, number, number],
+  {depth = thickness, radius}: {depth?: number; radius?: number} = {},
 ) => {
   const [ax, ay, az] = from;
   const [bx, by, bz] = to;
   const length = Math.hypot(bx - ax, by - ay, bz - az);
-  const mesh = new Mesh(GEOMETRY.box(), surface(material));
-  mesh.scale.set(thickness, length, thickness);
-  mesh.position.set(0, 0, 0);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
+  const least = Math.min(thickness, depth);
+  // The block is built standing, then laid along +z, which `lookAt` points at the far end
+  const geometry = boxGeometry(depth, length, thickness, radius ?? Math.min(least * 0.24, 0.03), false).rotateX(
+    Math.PI / 2,
+  );
+  const mesh = coat(geometry, material, saltOf(ax + bx, ay + by, az + bz));
   const pivot = new Group();
   pivot.position.set(ax, ay, az);
   pivot.lookAt(bx, by, bz);
-  // lookAt points +z at the target; the unit box rises along +y
-  mesh.rotation.x = Math.PI / 2;
   pivot.add(mesh);
   return pivot;
 };
@@ -306,6 +723,15 @@ export const group = (...children: Object3D[]) => {
   const result = new Group();
   children.forEach((child) => result.add(child));
   return result;
+};
+
+// Parts built around the origin facing +z, moved to (x, y, z) and turned by quarter turns: 1 makes them face +x,
+// 2 makes them face -z and 3 makes them face -x
+export const facing = (x: number, y: number, z: number, quarter: number, ...children: Object3D[]) => {
+  const pivot = group(...children);
+  pivot.position.set(x, y, z);
+  pivot.rotation.y = (quarter * Math.PI) / 2;
+  return pivot;
 };
 
 // Gentle motion that explains what a building does. The parts are placed around a pivot at (x, y, z), in the pivot's
@@ -330,7 +756,9 @@ export const animated = (motion: Motion, x: number, y: number, z: number, ...chi
 export const pennant = (color: string, x: number, y: number, z: number, height = 0.55) =>
   group(
     cylinder(0.018, height, 'timber', x, y, z, {segments: 6}),
-    box(0.006, height * 0.32, height * 0.42, dye(color, {double: true}), x, y + height * 0.62, z + height * 0.21),
+    chunk(0.008, height * 0.32, height * 0.42, dye(color, {double: true}), x, y + height * 0.62, z + height * 0.21, {
+      radius: 0,
+    }),
   );
 
 export interface ModelOptions {
@@ -356,6 +784,4 @@ export const jitter = (seed: number, salt = 0) => {
 export const releaseKit = () => {
   materials.forEach((material) => material.dispose());
   materials.clear();
-  geometries.forEach((geometry) => geometry.dispose());
-  geometries.clear();
 };

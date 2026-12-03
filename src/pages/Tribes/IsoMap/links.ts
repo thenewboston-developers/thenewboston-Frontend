@@ -42,7 +42,7 @@ const ACROSS: Record<LinkSide, LinkSide> = {e: 'w', n: 's', s: 'n', w: 'e'};
 // How a wall with these links is laid out on its tile. It runs to the tile's edge on the sides it is `joined` on and
 // stops short, closed by a pier, on its `open` sides: a wall alone is a short stretch from west to east, and a wall
 // joined on one side only ends opposite that side. Where it turns or meets a third wall, a `tower` stands in the
-// middle. A barricade is laid out the same way, with sacks for a pier and a post for a tower.
+// middle. A barricade is laid out the same way, with a wicker gabion where a wall has a pier or a tower.
 export const wallShape = (links: string) => {
   const joined = SIDES.map(({side}) => side).filter((side) => links.includes(side));
   let open: LinkSide[] = [];

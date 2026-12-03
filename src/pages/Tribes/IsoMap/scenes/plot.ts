@@ -33,7 +33,7 @@ import {grainTexture, waterNormalTexture} from '../engine/textures';
 import {linksOf, Piece} from '../links';
 import {modelFor} from '../models';
 import {bakedGroup, BakedModel, bakeModel} from '../models/bake';
-import {beam, box, group} from '../models/kit';
+import {beam, chunk, group} from '../models/kit';
 import {TILE_DECOR} from '../models/nature';
 import {boxesInFront, PickBox} from '../picking';
 
@@ -80,10 +80,11 @@ const tileKey = (x: number, y: number) => y * SIZE + x;
 const entityKey = (entity: PlotEntity, links: string) =>
   [entity.item, entity.x, entity.y, entity.size, entity.level, entity.status, entity.color, links].join(':');
 
-// Timber scaffolding: all round while a building goes up, along its front faces while it is upgraded
+// Timber scaffolding, drawn in one call: all round while a building goes up, along its front faces while it is
+// upgraded. Stout poles, a rail at every lift, a plank walk at every other one, and a brace across each front face.
 const scaffold = (size: number, height: number, front: boolean) => {
-  const low = 0.12;
-  const high = size - 0.12;
+  const low = 0.1;
+  const high = size - 0.1;
   const top = Math.max(0.5, height + 0.06);
   const corners = front
     ? [
@@ -97,21 +98,44 @@ const scaffold = (size: number, height: number, front: boolean) => {
         [high, high],
         [low, high],
       ];
-  const rails: Object3D[] = [];
-  for (let level = 0.34; level < top; level += 0.38) {
-    rails.push(box(0.04, 0.035, high - low, 'woodLight', high, level, size / 2));
-    rails.push(box(high - low, 0.035, 0.04, 'woodLight', size / 2, level, high));
-    if (!front) {
-      rails.push(box(0.04, 0.035, high - low, 'woodLight', low, level, size / 2));
-      rails.push(box(high - low, 0.035, 0.04, 'woodLight', size / 2, level, low));
-    }
-  }
-  return group(
-    ...corners.map(([x, z]) => box(0.05, top, 0.05, 'timber', x, 0, z)),
-    ...rails,
-    beam(0.03, 'wood', [low, 0.05, high + 0.01], [high, Math.min(top, 1.1), high + 0.01]),
-    beam(0.03, 'wood', [high + 0.01, 0.05, high], [high + 0.01, Math.min(top, 1.1), low]),
+  // Each side from end to end; the two that face the default view come first
+  const sides = [
+    [low, high, high, high],
+    [high, low, high, high],
+    ...(front
+      ? []
+      : [
+          [low, low, high, low],
+          [low, low, low, high],
+        ]),
+  ];
+  const parts: Object3D[] = corners.map(([x, z], index) =>
+    chunk(0.07, top + (index % 2) * 0.06, 0.07, 'timber', x, 0, z, {radius: 0.016, seat: true}),
   );
+  for (let index = 0; 0.36 + index * 0.4 < top; index += 1) {
+    const lift = 0.36 + index * 0.4;
+    sides.forEach(([x0, z0, x1, z1], side) => {
+      const alongX = z0 === z1;
+      parts.push(beam(0.045, 'woodLight', [x0, lift, z0], [x1, lift, z1], {depth: 0.04, radius: 0.01}));
+      if (side < 2 && index % 2 === 1) {
+        parts.push(
+          chunk(
+            alongX ? high - low - 0.1 : 0.1,
+            0.024,
+            alongX ? 0.1 : high - low - 0.1,
+            'plank',
+            alongX ? size / 2 : high - 0.06,
+            lift + 0.022,
+            alongX ? high - 0.06 : size / 2,
+            {radius: 0.008, seat: true},
+          ),
+        );
+      }
+    });
+  }
+  parts.push(beam(0.04, 'wood', [low, 0.05, high + 0.01], [high, Math.min(top, 1.1), high + 0.01], {radius: 0.01}));
+  parts.push(beam(0.04, 'wood', [high + 0.01, 0.05, high], [high + 0.01, Math.min(top, 1.1), low], {radius: 0.01}));
+  return bakedGroup(bakeModel(group(...parts)));
 };
 
 interface Placed {
