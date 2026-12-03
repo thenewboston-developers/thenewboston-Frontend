@@ -418,17 +418,17 @@ export const Held = styled.div`
   }
 `;
 
+// The drawing fills its column with no frame around it
 export const Icon = styled.div`
-  align-items: center;
   align-self: center;
-  background: #faf7ee;
-  border: 1px solid ${palette.line};
-  border-radius: 10px;
-  display: flex;
   grid-area: icon;
   height: 36px;
-  justify-content: center;
   width: 36px;
+
+  svg {
+    height: 100%;
+    width: 100%;
+  }
 
   @container market (max-width: 560px) {
     align-self: start;
