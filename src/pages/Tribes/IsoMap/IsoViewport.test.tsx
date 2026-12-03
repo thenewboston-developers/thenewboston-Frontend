@@ -5,6 +5,7 @@ import {Cell, FrameSize, NO_INSET, openPart, ScreenPoint} from '../mapGeometry';
 import {ZOOM_STEP} from '../useMapGestures';
 
 import {PlotMarks, PlotSceneData} from './scenes/types';
+import {northBearing, Side, SideLabel, sideLabels, SIDES} from './compass';
 import IsoViewport, {IsoViewportProps, MapPick} from './IsoViewport';
 import {PickBox, PickGrid, pickTarget} from './picking';
 import {arrowStep, Bounds, fitBounds, IsoView, project, screenBox, unproject} from './projection';
@@ -89,6 +90,16 @@ const tooltip = () =>
   );
 // The view the renderer was last asked to draw
 const lastView = () => mockRuntime.views[mockRuntime.views.length - 1];
+// The name written beside one side of the map, if it is
+const sideName = (side: Side) =>
+  Array.from(frame().querySelectorAll<HTMLElement>('div')).find(
+    (element) => element.textContent === side && !!element.style.transform,
+  );
+// Where a side's name belongs in the view drawn last, and the place that gives its element
+const sidePlace = (side: Side, open: FrameSize) =>
+  sideLabels(lastView(), SIZE, BOUNDS, open).find((label) => label.side === side)!;
+const placedAt = ({angle, x, y}: SideLabel) =>
+  `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -50%) rotate(${angle}deg)`;
 // The middle of a tile lies clear of the frame's edges, as the keyboard cursor must
 const inside = ({x, y}: Cell, size: FrameSize = SIZE) => {
   const at = project(lastView(), size, x + 0.5, y + 0.5);
@@ -945,4 +956,48 @@ test('puts a pin’s buttons under what is pinned where the bar over the map lea
   expect(box.top - 40 - 10).toBeLessThan(208);
   expect(top).toBeGreaterThanOrEqual(208);
   expect(top).toBeGreaterThanOrEqual(Math.floor(box.bottom));
+});
+
+test('names the map’s four sides beside them, for the eye only, and turns the names with the view', async () => {
+  layOutButtons(COLUMN);
+  await render({compass: true});
+  // The names keep to the part of the frame the column of buttons leaves open
+  const open = openPart(SIZE, {bottom: 0, right: 48});
+  SIDES.forEach((side) => {
+    const name = sideName(side)!;
+    expect(name.style.transform).toBe(placedAt(sidePlace(side, open)));
+    expect(name.closest('[aria-hidden="true"]')).not.toBeNull();
+  });
+  // North alone carries an arrow, which points north across the ground whichever way its name runs
+  const arrow = () => sideName('north')!.querySelector<SVGElement>('svg')!;
+  expect(SIDES.filter((side) => sideName(side)!.querySelector('svg'))).toEqual(['north']);
+  expect(arrow().style.transform).toBe(`rotate(${northBearing(0) - sidePlace('north', open).angle}deg)`);
+  // A quarter turn carries north from the right of the plot to its left
+  const before = sidePlace('north', open);
+  await keys([{key: ']'}]);
+  const after = sidePlace('north', open);
+  expect(after.x).toBeLessThan(before.x - 100);
+  expect(sideName('north')!.style.transform).toBe(placedAt(after));
+  expect(arrow().style.transform).toBe(`rotate(${northBearing(1) - after.angle}deg)`);
+  // Far in on the middle of the plot no side is in the frame, so none is named
+  await keys(Array.from({length: 8}, () => ({key: '+'})));
+  expect(SIDES.filter((side) => sideName(side))).toEqual([]);
+  await keys([{key: 'Home'}]);
+  expect(SIDES.filter((side) => sideName(side))).toEqual(SIDES);
+});
+
+test('writes no side names on a map that was not asked for them, or that could not be drawn', async () => {
+  await render();
+  expect(SIDES.filter((side) => sideName(side))).toEqual([]);
+  await render({compass: true});
+  expect(SIDES.filter((side) => sideName(side))).toEqual(SIDES);
+  // The drawing stops, and the names go with it
+  jest.useFakeTimers();
+  await act(async () => {
+    container.querySelector('canvas')!.dispatchEvent(new Event('webglcontextlost'));
+    jest.advanceTimersByTime(2500);
+  });
+  jest.useRealTimers();
+  expect(container).toHaveTextContent('The map stopped drawing.');
+  expect(SIDES.filter((side) => sideName(side))).toEqual([]);
 });

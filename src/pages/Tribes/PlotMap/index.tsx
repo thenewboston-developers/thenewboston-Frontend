@@ -352,6 +352,7 @@ const PlotMap = ({
       <IsoViewport
         avoid={avoid}
         bounds={BOUNDS}
+        compass
         cursor={cursor}
         data={data}
         describe={describe}

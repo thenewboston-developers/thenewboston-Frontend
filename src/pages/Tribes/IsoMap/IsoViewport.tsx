@@ -17,7 +17,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import {Maximize, Minus, Plus, RotateCcw, RotateCw} from 'lucide-react';
+import {ArrowUp, Maximize, Minus, Plus, RotateCcw, RotateCw} from 'lucide-react';
 
 import {Cell, clamp, FrameSize, nudge, openPart, ScreenPoint} from '../mapGeometry';
 import {useControlsInset, useFrameSize, useMapGestures, ZOOM_STEP} from '../useMapGestures';
@@ -25,6 +25,7 @@ import {useControlsInset, useFrameSize, useMapGestures, ZOOM_STEP} from '../useM
 import type {IsoEngine} from './engine/IsoEngine';
 import type {PlotScene} from './scenes/plot';
 import {PlotMarks, PlotSceneData, Rect} from './scenes/types';
+import {northBearing, sideLabels} from './compass';
 import {PickGrid, pickTarget} from './picking';
 import {
   arrowStep,
@@ -85,6 +86,8 @@ export interface IsoViewportProps {
   // A box at the frame's top left that something floats over; the pin's buttons stay clear of it
   avoid?: FrameSize | null;
   bounds: Bounds;
+  // Writes north, east, south and west beside the map's four sides, where rows count south and columns count east
+  compass?: boolean;
   // Moves the keyboard cursor here, such as to the selection
   cursor?: Cell | null;
   data: PlotSceneData;
@@ -144,6 +147,7 @@ const IsoViewport = (props: IsoViewportProps) => {
   const {
     avoid = null,
     bounds,
+    compass = false,
     cursor: cursorHint,
     data,
     describe,
@@ -580,6 +584,27 @@ const IsoViewport = (props: IsoViewportProps) => {
     });
   };
 
+  // The names of the map's sides, once there is a map to name them on. They help the eye only: the tiles a screen reader
+  // hears are numbered, which says where each one lies.
+  const renderSides = () => {
+    if (!compass || status !== 'ready' || !view || !viewport.width) return null;
+    return sideLabels(view, viewport, bounds, openPart(viewport, inset)).map(({angle, side, x, y}) => (
+      <S.SideName
+        $north={side === 'north'}
+        aria-hidden
+        key={side}
+        style={{
+          transform: `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -50%) rotate(${angle}deg)`,
+        }}
+      >
+        {side === 'north' && (
+          <ArrowUp size={12} strokeWidth={3} style={{transform: `rotate(${northBearing(view.rotation) - angle}deg)`}} />
+        )}
+        {side}
+      </S.SideName>
+    ));
+  };
+
   // Placed by moveTooltip, which keeps it inside the frame
   const renderTooltip = () => {
     const target = keyboard ? cursor : hovered;
@@ -849,7 +874,10 @@ const IsoViewport = (props: IsoViewportProps) => {
           </S.NoticeButton>
         </S.Notice>
       )}
-      <S.Labels>{renderLabels()}</S.Labels>
+      <S.Labels>
+        {renderSides()}
+        {renderLabels()}
+      </S.Labels>
       {pin && handleBox && (
         <>
           <S.PinHandle data-map-handle style={handleBox} />

@@ -1,7 +1,7 @@
 import {useId} from 'react';
 import {AlertTriangle, Info, Lock, Soup, UserRound} from 'lucide-react';
 
-import {Tribe, TribesCapacity} from 'types/tribes';
+import {Tribe} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
 import {count, plural} from '../common';
@@ -166,31 +166,4 @@ export const NoCountry = ({onFind}: {onFind?: () => void}) => (
       )}
     </S.StoreLocked>
   </S.Store>
-);
-
-// The compact capacity bar the overview shows for each storage place
-export const Capacity = ({capacity, name}: {capacity?: TribesCapacity; name: string}) => (
-  <div>
-    <S.Row>
-      <strong>{name}</strong>
-      <span>
-        {count(capacity?.used)} / {count(capacity?.capacity)}
-      </span>
-    </S.Row>
-    <S.ProgressTrack
-      aria-label={`${name} space`}
-      aria-valuemax={capacity?.capacity ?? 0}
-      aria-valuemin={0}
-      aria-valuenow={Math.min(capacity?.used ?? 0, capacity?.capacity ?? 0)}
-      aria-valuetext={`${count(capacity?.used)} of ${count(capacity?.capacity)} spaces used`}
-      role="meter"
-    >
-      <S.ProgressFill
-        $color={capacity && capacity.used >= capacity.capacity ? '#bd6142' : undefined}
-        style={{
-          width: `${Math.min(100, capacity && capacity.capacity ? (capacity.used / capacity.capacity) * 100 : 0)}%`,
-        }}
-      />
-    </S.ProgressTrack>
-  </div>
 );

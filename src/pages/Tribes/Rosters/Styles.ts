@@ -843,6 +843,11 @@ export const Winner = styled.div`
   gap: 14px;
   padding: 16px 18px;
 
+  /* Right under the card's heading there is no section title to set the result apart */
+  ${ElectionHead} + & {
+    margin-top: 16px;
+  }
+
   > span:first-child {
     flex-shrink: 0;
     position: relative;

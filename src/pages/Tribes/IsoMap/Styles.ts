@@ -341,6 +341,24 @@ export const PlacingText = styled.div`
   }
 `;
 
+// The name of one side of the map, written along that side. North stands out, as it does on any map.
+export const SideName = styled.div<{$north: boolean}>`
+  align-items: center;
+  color: ${({$north}) => ($north ? palette.goldBright : 'rgba(244, 239, 226, 0.78)')};
+  display: flex;
+  font: 600 11px/1 ${fonts.ui};
+  gap: 4px;
+  left: 0;
+  letter-spacing: 0.16em;
+  pointer-events: none;
+  position: absolute;
+  text-shadow: 0 1px 3px rgba(13, 31, 26, 0.85);
+  text-transform: uppercase;
+  top: 0;
+  white-space: nowrap;
+  will-change: transform;
+`;
+
 // Holds a map and whatever floats over it
 export const Stage = styled.div`
   position: relative;

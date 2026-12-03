@@ -192,3 +192,8 @@ test('offers no Build where the pinned footprint cannot stand, and puts the pin 
   expect(ghost()).toMatchObject({x: 4, y: 4});
   expect(mockViewport.props!.pin).toBeNull();
 });
+
+test('asks the map to name the plot’s sides by compass direction', async () => {
+  await render('house');
+  expect(mockViewport.props!.compass).toBe(true);
+});

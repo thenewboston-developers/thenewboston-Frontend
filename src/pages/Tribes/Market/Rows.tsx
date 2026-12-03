@@ -163,7 +163,7 @@ export const Offer = ({
   return (
     <S.Listing $mode={mode} $selected={quantity > 0}>
       <S.Icon>
-        <ItemIcon item={listing.item} size={26} />
+        <ItemIcon item={listing.item} size={36} />
       </S.Icon>
       <S.Name>
         <strong>{label(listing.item)}</strong>
@@ -313,7 +313,7 @@ export const Managed = ({canCancel, closed, confirming, listing, onCancel, onCon
   return (
     <S.Listing $mode="manage" $selected={confirming}>
       <S.Icon>
-        <ItemIcon item={listing.item} size={26} />
+        <ItemIcon item={listing.item} size={36} />
       </S.Icon>
       <S.Name>
         <strong>{label(listing.item)}</strong>
