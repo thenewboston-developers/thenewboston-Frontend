@@ -112,13 +112,31 @@ const Queue = ({act, busy, canPlay, go, now, overview, state}: TribesPanelProps 
     ].filter(Boolean);
   };
 
-  const renderOverflow = (job: TribesJob) =>
-    job.storage_warning ? (
-      <S.Note $tone="warn" role="status">
-        <TriangleAlert size={14} />
-        Storage may be full when this arrives. What does not fit is lost.
-      </S.Note>
-    ) : null;
+  const renderNext = (job: TribesJob, index: number) => {
+    const facts = [
+      `Starts ${clock(Date.parse(job.start_at), now)}`,
+      `takes ${span(jobSeconds(job))}`,
+      jobOutput(state.catalog, job, false),
+      ...renderFacts(job).map((fact) => fact!.replace(/^./, (char) => char.toLowerCase())),
+    ].filter(Boolean);
+    return (
+      <S.Next key={job.id}>
+        <S.NextBody>
+          <S.NextOrder aria-hidden>{index + 1}</S.NextOrder>
+          <ItemIcon item={jobIcon(job)} size={32} />
+          <div>
+            <strong>
+              {jobTitle(state, job)}
+              <S.KindTag $kind={job.kind}>{KIND_WORDS[job.kind].todo}</S.KindTag>
+            </strong>
+            <small>{facts.join(' · ')}</small>
+            {renderOverflow(job)}
+          </div>
+        </S.NextBody>
+        {canPlay && renderActions(job)}
+      </S.Next>
+    );
+  };
 
   const renderNow = (job: TribesJob) => {
     const end = Date.parse(job.end_at);
@@ -161,31 +179,13 @@ const Queue = ({act, busy, canPlay, go, now, overview, state}: TribesPanelProps 
     );
   };
 
-  const renderNext = (job: TribesJob, index: number) => {
-    const facts = [
-      `Starts ${clock(Date.parse(job.start_at), now)}`,
-      `takes ${span(jobSeconds(job))}`,
-      jobOutput(state.catalog, job, false),
-      ...renderFacts(job).map((fact) => fact!.replace(/^./, (char) => char.toLowerCase())),
-    ].filter(Boolean);
-    return (
-      <S.Next key={job.id}>
-        <S.NextBody>
-          <S.NextOrder aria-hidden>{index + 1}</S.NextOrder>
-          <ItemIcon item={jobIcon(job)} size={32} />
-          <div>
-            <strong>
-              {jobTitle(state, job)}
-              <S.KindTag $kind={job.kind}>{KIND_WORDS[job.kind].todo}</S.KindTag>
-            </strong>
-            <small>{facts.join(' · ')}</small>
-            {renderOverflow(job)}
-          </div>
-        </S.NextBody>
-        {canPlay && renderActions(job)}
-      </S.Next>
-    );
-  };
+  const renderOverflow = (job: TribesJob) =>
+    job.storage_warning ? (
+      <S.Note $tone="warn" role="status">
+        <TriangleAlert size={14} />
+        Storage may be full when this arrives. What does not fit is lost.
+      </S.Note>
+    ) : null;
 
   const renderTimeline = () => (
     <S.Timeline
