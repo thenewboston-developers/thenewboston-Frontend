@@ -5,6 +5,7 @@ import {MemoryRouter} from 'react-router-dom';
 import {checkTribesTransfer} from 'api/tribes';
 import {TribesPanelProps, TribesState, TribesTransferCheck} from 'types/tribes';
 
+import {NoticeContext} from '../notices';
 import {testState} from '../testState';
 
 import Inventory from './index';
@@ -22,6 +23,7 @@ const FULL: TribesTransferCheck = {
 
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
 
+let alert: jest.Mock;
 let container: HTMLDivElement;
 let root: Root;
 
@@ -31,14 +33,17 @@ const buttonWith = (scope: ParentNode, text: string) =>
 const click = async (element: HTMLElement) => act(async () => element.click());
 const heading = (title: string) => Array.from(container.querySelectorAll('h2')).find((h2) => h2.textContent === title)!;
 const coinsForm = () => heading('TNB').parentElement!.querySelector('form')!;
-const goodsCard = () => container.querySelector<HTMLElement>('[aria-labelledby="inventory-goods"]')!;
-const moveForm = () => heading('Move goods').parentElement!.querySelector('form')!;
+const panel = () => container.querySelector<HTMLElement>('[data-panel]');
+const panelForm = () => panel()!.querySelector('form')!;
+// The arrow on a stack that sends all of it across
+const quick = (slot: string) =>
+  container.querySelector<HTMLButtonElement>(`[data-slot="${slot}"] > button:not([aria-haspopup])`);
 const radio = (form: HTMLFormElement, group: string, value: string) =>
   form.querySelector<HTMLInputElement>(`input[name$="-${group}"][value="${value}"]`)!;
-const rowButton = (name: string) =>
-  Array.from(goodsCard().querySelectorAll<HTMLButtonElement>('button[aria-expanded]')).find(
-    (button) => button.querySelector('strong')?.textContent === name,
-  );
+const sendForm = () => heading('Give or send goods').parentElement!.querySelector('form')!;
+// A stack is named by its side and its good: "pack:timber", "country:bread"
+const stack = (slot: string) =>
+  container.querySelector<HTMLButtonElement>(`[data-slot="${slot}"] > button[aria-haspopup]`);
 const status = (form: HTMLFormElement) => form.querySelector('[id$="-status"]')!.textContent;
 const submitButton = (form: HTMLFormElement) => form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
 
@@ -53,6 +58,15 @@ const type = async (input: HTMLInputElement, value: string) =>
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
     input.dispatchEvent(new Event('input', {bubbles: true}));
   });
+
+const press = async (key: string) =>
+  act(async () => {
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', {bubbles: true, key}));
+  });
+
+// jsdom has no pointer events, and React reads a mouse event of the same name as one
+const pointer = (target: EventTarget, name: string, x = 0, y = 0) =>
+  target.dispatchEvent(new MouseEvent(name, {bubbles: true, button: 0, clientX: x, clientY: y}));
 
 const render = async (overrides: Partial<TribesPanelProps> = {}) => {
   const state = overrides.state ?? testState();
@@ -69,7 +83,9 @@ const render = async (overrides: Partial<TribesPanelProps> = {}) => {
   await act(async () => {
     root.render(
       <MemoryRouter future={{v7_relativeSplatPath: true, v7_startTransition: true}}>
-        <Inventory {...props} />
+        <NoticeContext.Provider value={alert}>
+          <Inventory {...props} />
+        </NoticeContext.Provider>
       </MemoryRouter>,
     );
   });
@@ -94,6 +110,7 @@ const listedState = (): TribesState => {
 };
 
 beforeEach(() => {
+  alert = jest.fn();
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -136,58 +153,90 @@ describe('storage', () => {
     state.tribes[0].storage = {food: {capacity: 100, used: 8}, materials: {capacity: 100, used: 100}};
     await render({state});
 
-    const warehouse = container.querySelector('[aria-label="What fills the warehouse"]')!.textContent;
-    expect(warehouse).toContain('Full');
-    expect(container.textContent).toContain('Full. Work that delivers here loses whatever does not fit.');
+    const warehouse = container.querySelector('[aria-label="What fills the warehouse"]')!.parentElement!;
+    expect(warehouse.textContent).toContain('Full');
+    expect(container.textContent).toContain('Full. Work loses whatever does not fit here.');
   });
 });
 
-describe('goods', () => {
-  test('lists what the pack and the country hold, with listed and reserved goods noted', async () => {
+describe('stacks', () => {
+  test('shows every good in the place that holds it, with listed and reserved goods counted', async () => {
     await render({state: listedState()});
 
-    const counts = Array.from(rowButton('Timber')!.querySelectorAll('strong')).map((strong) => strong.textContent);
-    expect(counts).toEqual(['Timber', 'In my pack: 5', 'In the warehouse: 20']);
-    const notes = Array.from(rowButton('Timber')!.querySelectorAll('small')).map((small) => small.textContent);
-    expect(notes).toEqual(['Used for buildings', '+2 listed', '+5 reserved', '+3 listed', '+7 reserved']);
-    expect(rowButton('Wheat')).toBeUndefined();
-
-    const toggle = buttonWith(goodsCard(), 'Show all 3 goods');
-    expect(toggle.getAttribute('aria-pressed')).toBe('false');
-    await click(toggle);
-    expect(rowButton('Wheat')).toBeDefined();
-    expect(toggle.getAttribute('aria-pressed')).toBe('true');
-    expect(toggle.textContent).toBe('Show only goods in storage');
+    const labels = (side: string) =>
+      Array.from(container.querySelectorAll(`[data-side="${side}"] [data-slot] > button[aria-haspopup]`)).map(
+        (button) => button.getAttribute('aria-label'),
+      );
+    expect(labels('pack')).toEqual(['Timber: 5 in my pack, 2 listed for sale, 5 set aside for work']);
+    expect(labels('country')).toEqual([
+      'Timber: 20 in the warehouse, 3 listed for sale, 7 set aside for work',
+      'Wheat: none in the silo',
+      'Bread: 8 in the silo',
+    ]);
+    // The pack keeps its spare pockets, so goods that arrive have a place to land
+    expect(container.querySelectorAll('[data-side="pack"] [data-pocket]')).toHaveLength(11);
+    const shelves = Array.from(container.querySelectorAll('[data-side="country"] h4')).map(
+      (title) => title.firstChild!.textContent,
+    );
+    expect(shelves).toEqual(['Raw resources', 'Raw food', 'Meals']);
   });
 
-  test('opens the details of a good and closes them with Escape', async () => {
-    const props = await render();
-    const row = rowButton('Timber')!;
+  test('says so when the pack is empty', async () => {
+    const state = testState();
+    state.viewer!.inventory = {};
+    state.viewer!.storage = {capacity: 100, used: 0};
+    await render({state});
 
-    await click(row);
-    const details = container.querySelector<HTMLElement>('[role="region"][aria-label="Timber details"]')!;
-    expect(row.getAttribute('aria-expanded')).toBe('true');
-    expect(row.getAttribute('aria-controls')).toBe(details.id);
-    expect(details.textContent).toContain('Used forBuildings (20 each)');
+    expect(container.querySelector('[data-side="pack"] [data-slot]')).toBeNull();
+    expect(container.textContent).toContain('Your pack is empty.');
+  });
 
-    await click(buttonWith(details, 'Buy or sell in the Marketplace'));
-    expect(props.go).toHaveBeenCalledWith('market');
+  test('opens the move panel of a stack and closes it with Escape', async () => {
+    await render();
+    const timber = stack('pack:timber')!;
+    expect(timber.getAttribute('aria-expanded')).toBe('false');
 
-    const move = buttonWith(details, 'Move from my pack');
-    move.focus();
+    await click(timber);
+    expect(timber.getAttribute('aria-expanded')).toBe('true');
+    expect(panel()!.getAttribute('role')).toBe('dialog');
+    expect(document.getElementById(panel()!.getAttribute('aria-labelledby')!)!.textContent).toBe('Timber');
+    expect(panel()!.textContent).toContain('5 free in your pack');
+    // The player goes straight on to the button that moves the whole stack
+    expect(document.activeElement).toBe(submitButton(panelForm()));
+
+    await press('Escape');
+    expect(panel()).toBeNull();
+    expect(timber.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(timber);
+  });
+
+  test('closes the move panel on a second click and on a press outside it', async () => {
+    await render();
+
+    await click(stack('pack:timber')!);
+    await click(stack('pack:timber')!);
+    expect(panel()).toBeNull();
+
+    await click(stack('country:bread')!);
+    expect(panel()!.textContent).toContain('8 free in the silo');
     await act(async () => {
-      move.dispatchEvent(new KeyboardEvent('keydown', {bubbles: true, key: 'Escape'}));
+      pointer(heading('TNB'), 'pointerdown');
     });
-    expect(container.querySelector('[role="region"]')).toBeNull();
-    expect(row.getAttribute('aria-expanded')).toBe('false');
-    expect(document.activeElement).toBe(row);
+    expect(panel()).toBeNull();
   });
 
-  test('explains the goods in sell listings and set aside for work', async () => {
-    await render({state: listedState()});
-    await click(rowButton('Timber')!);
+  test('says what a good is for and where it is held', async () => {
+    const props = await render({state: listedState()});
+    await click(stack('pack:timber')!);
+    expect(panel()!.textContent).toContain('5 free in your pack · 2 listed · 5 for work');
 
+    const about = buttonWith(panel()!, 'About timber');
+    expect(about.getAttribute('aria-expanded')).toBe('false');
+    await click(about);
     const details = container.querySelector<HTMLElement>('[role="region"][aria-label="Timber details"]')!;
+    expect(about.getAttribute('aria-expanded')).toBe('true');
+    expect(about.getAttribute('aria-controls')).toBe(details.id);
+    expect(details.textContent).toContain('Used forBuildings (20 each)');
     expect(details.textContent).toContain(
       "Also 2 in your sell listings, 3 in United States' sell listings, 5 set aside for your work and 7 set aside for United States' work.",
     );
@@ -197,36 +246,64 @@ describe('goods', () => {
     expect(details.textContent).toContain(
       'Goods set aside for work still take space. The work uses them up as it runs, and cancelling it returns what is left.',
     );
+
+    await click(buttonWith(panel()!, 'Buy or sell in the Marketplace'));
+    expect(props.go).toHaveBeenCalledWith('market');
   });
 
-  test('hands a good to the move form with a fresh destination', async () => {
+  test('says where to get a good the place holds none of', async () => {
     await render();
-    const form = moveForm();
-    await click(radio(form, 'to', 'abroad'));
-    expect(submitButton(form).textContent).toBe('Send timber to another country');
 
-    await click(rowButton('Timber')!);
-    await click(buttonWith(goodsCard(), 'Move from my pack'));
-    expect(radio(form, 'to', 'country').checked).toBe(true);
-    expect(submitButton(form).textContent).toBe('Store timber in the warehouse');
-    expect(document.activeElement).toBe(amountInput(form));
+    expect(quick('country:wheat')).toBeNull();
+    await click(stack('country:wheat')!);
+    expect(panel()!.textContent).toContain('None in the silo');
+    expect(panel()!.textContent).toContain('Gather or craft wheat from Production, or buy it in the Marketplace.');
+    expect(panel()!.querySelector('form')).toBeNull();
+  });
 
-    await click(rowButton('Bread')!);
-    await click(buttonWith(goodsCard(), 'Move from the silo'));
+  test('hands a stack to the form that gives or sends goods', async () => {
+    await render();
+    const form = sendForm();
+    expect(form.querySelector('select')!.value).toBe('timber');
+    expect(radio(form, 'from', 'pack').checked).toBe(true);
+
+    await click(stack('country:bread')!);
+    await click(buttonWith(panel()!, 'Give to a teammate or another country'));
+    expect(panel()).toBeNull();
     expect(form.querySelector('select')!.value).toBe('bread');
     expect(radio(form, 'from', 'country').checked).toBe(true);
-    expect(radio(form, 'to', 'pack').checked).toBe(true);
-    expect(submitButton(form).textContent).toBe('Take bread into my pack');
-    expect(status(form)).toBe('Up to 8 can move.');
+    expect(document.activeElement).toBe(amountInput(form));
   });
 });
 
-describe('moving goods', () => {
-  test('stores goods in the warehouse after checking the amount', async () => {
+describe('moving goods between the pack and the country', () => {
+  test('stores a whole stack in the warehouse in two clicks', async () => {
     const props = await render();
-    const form = moveForm();
-    expect(status(form)).toBe('Up to 5 can move.');
-    expect(submitButton(form).disabled).toBe(true);
+
+    await click(stack('pack:timber')!);
+    const form = panelForm();
+    expect(form.textContent).toContain('How many to store in the warehouse');
+    // Nothing is filled in for the player: left empty, the amount is everything that fits
+    expect(amountInput(form).value).toBe('');
+    expect(amountInput(form).placeholder).toBe('All 5');
+    expect(status(form)).toBe('The warehouse will have 75 free spaces left.');
+    expect(submitButton(form).textContent).toBe('Store all 5 timber in the warehouse');
+
+    await click(submitButton(form));
+    expect(props.act).toHaveBeenCalledWith('transfer_items', {
+      destination: 'tribe',
+      item: 'timber',
+      quantity: 5,
+      source: 'personal',
+    });
+    expect(panel()).toBeNull();
+    expect(document.activeElement).toBe(stack('pack:timber'));
+  });
+
+  test('stores part of a stack after checking the amount', async () => {
+    const props = await render();
+    await click(stack('pack:timber')!);
+    const form = panelForm();
 
     await type(amountInput(form), '7');
     expect(status(form)).toBe('Only 5 timber are free in your pack.');
@@ -247,14 +324,201 @@ describe('moving goods', () => {
     expect(amountInput(form).value).toBe('');
   });
 
-  test("gives goods to a teammate as far as the teammate's pack has room", async () => {
+  test('steps the amount and picks quick amounts', async () => {
+    await render();
+    await click(stack('country:timber')!);
+    const form = panelForm();
+
+    await click(buttonWith(form, 'Half'));
+    expect(amountInput(form).value).toBe('10');
+    await click(form.querySelector<HTMLButtonElement>('button[aria-label="One more"]')!);
+    expect(amountInput(form).value).toBe('11');
+    expect(submitButton(form).textContent).toBe('Take 11 timber into my pack');
+    await click(buttonWith(form, 'All 20'));
+    expect(amountInput(form).value).toBe('20');
+    expect(form.querySelector<HTMLButtonElement>('button[aria-label="One more"]')!.disabled).toBe(true);
+  });
+
+  test('takes goods from the warehouse only as far as the pack has room', async () => {
+    const state = testState();
+    state.viewer!.storage = {capacity: 100, used: 97};
+    const props = await render({state});
+
+    await click(stack('country:timber')!);
+    const form = panelForm();
+    expect(amountInput(form).placeholder).toBe('All 3');
+    expect(status(form)).toBe('Your pack has room for 3 of the 20.');
+    expect(submitButton(form).textContent).toBe('Take 3 timber into my pack');
+
+    await type(amountInput(form), '5');
+    expect(status(form)).toBe('Your pack has room for only 3 more.');
+    expect(submitButton(form).disabled).toBe(true);
+
+    await type(amountInput(form), '');
+    await click(submitButton(form));
+    expect(props.act).toHaveBeenCalledWith('transfer_items', {
+      destination: 'personal',
+      item: 'timber',
+      quantity: 3,
+      source: 'tribe',
+    });
+    expect(status(form)).toBe('Took 3 timber into your pack.');
+  });
+
+  test('explains a full pack', async () => {
+    const state = testState();
+    state.viewer!.storage = {capacity: 100, used: 100};
+    await render({state});
+
+    expect(quick('country:timber')).toBeNull();
+    await click(stack('country:timber')!);
+    const form = panelForm();
+    expect(status(form)).toBe('Your pack is full. Make room there first.');
+    expect(amountInput(form).disabled).toBe(true);
+    expect(submitButton(form).disabled).toBe(true);
+  });
+
+  test('says why goods in sell listings or set aside for work cannot move', async () => {
+    const state = listedState();
+    state.viewer!.inventory = {};
+    state.viewer!.storage = {capacity: 100, used: 7};
+    await render({state});
+
+    expect(stack('pack:timber')!.getAttribute('aria-label')).toBe(
+      'Timber: 0 in my pack, 2 listed for sale, 5 set aside for work',
+    );
+    expect(quick('pack:timber')).toBeNull();
+    await click(stack('pack:timber')!);
+    expect(status(panelForm())).toBe(
+      'Your pack has no timber free to move. 2 are listed for sale and 5 are set aside for work.',
+    );
+    expect(submitButton(panelForm()).disabled).toBe(true);
+    expect(buttonWith(panel()!, 'Give to a teammate or another country')).toBeUndefined();
+  });
+
+  test('keeps the amount when the server refuses a move', async () => {
+    await render({act: jest.fn().mockResolvedValue(false)});
+    await click(stack('pack:timber')!);
+    const form = panelForm();
+
+    await type(amountInput(form), '3');
+    await click(submitButton(form));
+    expect(status(form)).toBe('Nothing moved. The reason is shown at the bottom of the screen.');
+    expect(amountInput(form).value).toBe('3');
+  });
+
+  test('sends a whole stack across with its arrow', async () => {
+    const props = await render();
+
+    expect(quick('pack:timber')!.getAttribute('aria-label')).toBe('Store all 5 timber in the warehouse');
+    expect(quick('country:timber')!.getAttribute('aria-label')).toBe('Take all 20 timber into my pack');
+    await click(quick('country:bread')!);
+    expect(props.act).toHaveBeenCalledWith('transfer_items', {
+      destination: 'personal',
+      item: 'bread',
+      quantity: 8,
+      source: 'tribe',
+    });
+  });
+
+  test('sends only what fits with the arrow', async () => {
+    const state = testState();
+    state.viewer!.storage = {capacity: 100, used: 97};
+    const props = await render({state});
+
+    expect(quick('country:timber')!.getAttribute('aria-label')).toBe('Take 3 of 20 timber into my pack');
+    await click(quick('country:timber')!);
+    expect(props.act).toHaveBeenCalledWith('transfer_items', {
+      destination: 'personal',
+      item: 'timber',
+      quantity: 3,
+      source: 'tribe',
+    });
+  });
+});
+
+describe('carrying a stack across with the mouse', () => {
+  const carry = async (from: HTMLElement, over: Element | null) => {
+    document.elementFromPoint = jest.fn(() => over);
+    await act(async () => {
+      pointer(from, 'pointerdown');
+      pointer(window, 'pointermove', 40, 40);
+    });
+  };
+
+  const drop = async () =>
+    act(async () => {
+      pointer(window, 'pointerup', 40, 40);
+    });
+
+  afterEach(() => {
+    delete (document as {elementFromPoint?: unknown}).elementFromPoint;
+  });
+
+  test('stores the stack where it is dropped', async () => {
+    const props = await render();
+    const warehouse = container.querySelector('[data-side="country"] h3')!;
+
+    await carry(stack('pack:timber')!, warehouse);
+    expect(container.querySelector('[data-side="country"]')!.textContent).toContain('Drop to store 5 timber');
+    // The click that ends a drag follows the release at once, and does not also open the stack's panel
+    await act(async () => {
+      pointer(window, 'pointerup', 40, 40);
+      stack('pack:timber')!.click();
+    });
+    expect(props.act).toHaveBeenCalledWith('transfer_items', {
+      destination: 'tribe',
+      item: 'timber',
+      quantity: 5,
+      source: 'personal',
+    });
+    expect(panel()).toBeNull();
+  });
+
+  test('moves nothing when the stack is dropped where it came from', async () => {
+    const props = await render();
+
+    await carry(stack('pack:timber')!, stack('pack:timber'));
+    await drop();
+    expect(props.act).not.toHaveBeenCalled();
+  });
+
+  test('says when the place it is dropped on is full', async () => {
+    const state = testState();
+    state.viewer!.storage = {capacity: 100, used: 100};
+    const props = await render({state});
+
+    await carry(stack('country:timber')!, container.querySelector('[data-side="pack"] h3'));
+    expect(container.querySelector('[data-side="pack"]')!.textContent).toContain('Your pack is full');
+    await drop();
+    expect(alert).toHaveBeenCalledWith('Your pack is full. Make room there first.');
+    expect(props.act).not.toHaveBeenCalled();
+  });
+
+  test('leaves a short press to pick the stack', async () => {
+    await render();
+    document.elementFromPoint = jest.fn(() => null);
+
+    await act(async () => {
+      pointer(stack('pack:timber')!, 'pointerdown');
+      pointer(window, 'pointermove', 2, 2);
+      pointer(window, 'pointerup', 2, 2);
+    });
+    await click(stack('pack:timber')!);
+    expect(panel()).not.toBeNull();
+  });
+});
+
+describe('giving goods to a teammate', () => {
+  test("gives goods as far as the teammate's pack has room", async () => {
     const state = testState();
     state.tribes[0].members[1].pack_room = 3;
     const props = await render({state});
-    const form = moveForm();
+    const form = sendForm();
 
-    await click(radio(form, 'to', 'teammate'));
+    expect(radio(form, 'to', 'teammate').checked).toBe(true);
     expect(status(form)).toBe('Choose the teammate who receives them.');
+    expect(submitButton(form).textContent).toBe('Give timber to a teammate');
     expect(radio(form, 'teammate', '2').parentElement!.textContent).toContain('3 free');
     await click(radio(form, 'teammate', '2'));
     expect(status(form)).toBe("Up to 3 can move. alex's pack has room for 3.");
@@ -277,11 +541,10 @@ describe('moving goods', () => {
     expect(checkTribesTransfer).not.toHaveBeenCalled();
   });
 
-  test('still gives goods to a teammate when the server does not say how much room they have', async () => {
+  test('still gives goods when the server does not say how much room the teammate has', async () => {
     const props = await render();
-    const form = moveForm();
+    const form = sendForm();
 
-    await click(radio(form, 'to', 'teammate'));
     expect(radio(form, 'teammate', '2').parentElement!.textContent).not.toContain('free');
     await click(radio(form, 'teammate', '2'));
     await type(amountInput(form), '2');
@@ -296,72 +559,44 @@ describe('moving goods', () => {
     });
   });
 
-  test('says why goods in sell listings or set aside for work cannot move', async () => {
-    const state = listedState();
-    state.viewer!.inventory = {};
-    state.viewer!.storage = {capacity: 100, used: 7};
-    await render({state});
-    const form = moveForm();
-
-    await click(radio(form, 'from', 'pack'));
-    expect(status(form)).toBe(
-      'Your pack has no timber free to move. 2 are listed for sale and 5 are set aside for work.',
-    );
-    expect(submitButton(form).disabled).toBe(true);
-  });
-
-  test('takes goods from the warehouse only as far as the pack has room', async () => {
+  test("explains a teammate's full pack", async () => {
     const state = testState();
-    state.viewer!.storage = {capacity: 100, used: 97};
-    const props = await render({state});
-    const form = moveForm();
-
-    await click(radio(form, 'from', 'country'));
-    expect(radio(form, 'to', 'pack').checked).toBe(true);
-    expect(status(form)).toBe('Up to 3 can move. Your pack has room for 3.');
-
-    await type(amountInput(form), '5');
-    expect(status(form)).toBe('Your pack has room for only 3 more.');
-    expect(submitButton(form).disabled).toBe(true);
-
-    await type(amountInput(form), '3');
-    expect(status(form)).toBe('Your pack will have 0 free spaces left.');
-    await click(submitButton(form));
-    expect(props.act).toHaveBeenCalledWith('transfer_items', {
-      destination: 'personal',
-      item: 'timber',
-      quantity: 3,
-      source: 'tribe',
-    });
-  });
-
-  test('explains a full pack and offers the other destinations', async () => {
-    const state = testState();
-    state.viewer!.storage = {capacity: 100, used: 100};
     state.tribes[0].members[1].pack_room = 0;
     await render({state});
-    const form = moveForm();
+    const form = sendForm();
 
-    await click(radio(form, 'from', 'country'));
-    expect(status(form)).toBe('Your pack is full. Make room or choose another destination.');
+    await click(radio(form, 'teammate', '2'));
+    expect(status(form)).toBe("alex's pack is full. Choose another teammate or destination.");
     expect(amountInput(form).getAttribute('aria-invalid')).toBe('false');
     expect(buttonWith(form, 'Max').disabled).toBe(true);
 
     await type(amountInput(form), '1');
     expect(amountInput(form).getAttribute('aria-invalid')).toBe('true');
     expect(submitButton(form).disabled).toBe(true);
-
-    await click(radio(form, 'to', 'teammate'));
-    expect(status(form)).toBe('Choose the teammate who receives them.');
-    await click(radio(form, 'teammate', '2'));
-    expect(status(form)).toBe("alex's pack is full. Choose another teammate or destination.");
-    expect(submitButton(form).disabled).toBe(true);
   });
 
-  test('keeps the amount when the server refuses a move', async () => {
-    await render({act: jest.fn().mockResolvedValue(false)});
-    const form = moveForm();
+  test('gives goods out of the warehouse too', async () => {
+    const props = await render();
+    const form = sendForm();
 
+    await click(radio(form, 'from', 'country'));
+    await click(radio(form, 'teammate', '2'));
+    await type(amountInput(form), '4');
+    await click(submitButton(form));
+    expect(props.act).toHaveBeenLastCalledWith('transfer_items', {
+      destination: 'personal',
+      item: 'timber',
+      quantity: 4,
+      recipient_user_id: 2,
+      source: 'tribe',
+    });
+  });
+
+  test('keeps the amount when the server refuses', async () => {
+    await render({act: jest.fn().mockResolvedValue(false)});
+    const form = sendForm();
+
+    await click(radio(form, 'teammate', '2'));
     await type(amountInput(form), '3');
     await click(submitButton(form));
     expect(status(form)).toBe('Nothing moved. The reason is shown at the bottom of the screen.');
@@ -369,7 +604,7 @@ describe('moving goods', () => {
   });
 });
 
-describe('moving goods to another country', () => {
+describe('sending goods to another country', () => {
   const chooseIndia = async (form: HTMLFormElement) => {
     await click(radio(form, 'to', 'abroad'));
     expect(status(form)).toBe('Choose the country that receives them.');
@@ -391,7 +626,7 @@ describe('moving goods to another country', () => {
   test('asks the server whether the amount fits before sending', async () => {
     jest.mocked(checkTribesTransfer).mockImplementation(async (payload) => (payload.quantity === 5 ? FULL : FITS));
     const props = await render();
-    const form = moveForm();
+    const form = sendForm();
 
     await chooseIndia(form);
     expect(status(form)).toBe("Up to 5 can move if India's warehouse has room for them.");
@@ -440,7 +675,7 @@ describe('moving goods to another country', () => {
         }),
     );
     await render();
-    const form = moveForm();
+    const form = sendForm();
 
     await chooseIndia(form);
     await type(amountInput(form), '5');
@@ -459,7 +694,7 @@ describe('moving goods to another country', () => {
       .mockResolvedValueOnce(FULL)
       .mockResolvedValueOnce({detail: 'Not enough timber.', full: false, ok: false});
     await render();
-    const form = moveForm();
+    const form = sendForm();
 
     await chooseIndia(form);
     await type(amountInput(form), '1');
@@ -476,7 +711,7 @@ describe('moving goods to another country', () => {
   test('still sends goods when the server cannot be asked', async () => {
     jest.mocked(checkTribesTransfer).mockRejectedValue(new Error('Network Error'));
     const props = await render();
-    const form = moveForm();
+    const form = sendForm();
 
     await chooseIndia(form);
     await type(amountInput(form), '2');
@@ -531,11 +766,11 @@ describe('when goods cannot move', () => {
   test('explains why and disables every move once the tournament is over', async () => {
     const state = testState();
     state.tournament.status = 'finished';
-    await render({canPlay: false, state});
+    const props = await render({canPlay: false, state});
     const reason = 'This tournament is over. Goods are shown as it ended.';
 
     expect(container.textContent).toContain(reason);
-    for (const form of [moveForm(), coinsForm()]) {
+    for (const form of [sendForm(), coinsForm()]) {
       expect(status(form)).toBe(reason);
       expect(
         Array.from(form.querySelectorAll<HTMLInputElement>('input, select')).every((field) => field.disabled),
@@ -543,11 +778,15 @@ describe('when goods cannot move', () => {
       expect(submitButton(form).disabled).toBe(true);
     }
 
-    await click(rowButton('Timber')!);
-    const details = container.querySelector<HTMLElement>('[role="region"]')!;
-    expect(buttonWith(details, 'Move from my pack').disabled).toBe(true);
-    expect(buttonWith(details, 'Move from the warehouse').disabled).toBe(true);
-    expect(details.textContent).toContain(reason);
+    // No stack has an arrow, and its panel says why nothing moves
+    expect(quick('pack:timber')).toBeNull();
+    expect(quick('country:timber')).toBeNull();
+    await click(stack('pack:timber')!);
+    expect(status(panelForm())).toBe(reason);
+    expect(amountInput(panelForm()).disabled).toBe(true);
+    expect(submitButton(panelForm()).disabled).toBe(true);
+    expect(buttonWith(panel()!, 'Give to a teammate or another country')).toBeUndefined();
+    expect(props.act).not.toHaveBeenCalled();
   });
 
   test('shows a player without a country their pack and where to find one', async () => {
@@ -557,8 +796,11 @@ describe('when goods cannot move', () => {
 
     expect(container.querySelector('#inventory-title')!.textContent).toBe('Your pack');
     expect(container.querySelectorAll('[role="meter"]')).toHaveLength(1);
+    expect(stack('pack:timber')).not.toBeNull();
+    expect(container.querySelector('[data-side="country"]')).toBeNull();
+    expect(container.textContent).toContain('Warehouse and silo');
     expect(container.textContent).toContain('Join a country to move goods or TNB. Your pack stays with you.');
-    expect(radio(moveForm(), 'from', 'country').disabled).toBe(true);
+    expect(radio(sendForm(), 'from', 'country').disabled).toBe(true);
 
     await click(buttonWith(container, 'Find a country'));
     expect(props.go).toHaveBeenCalledWith('rosters');

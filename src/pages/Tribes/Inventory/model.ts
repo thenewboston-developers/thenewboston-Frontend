@@ -1,6 +1,7 @@
 import {Tribe, TribesActionData, TribesCapacity, TribesState} from 'types/tribes';
 
 import {count, itemKind, label} from '../common';
+import {availableRoom} from '../economy';
 
 // Where goods can sit. A player's pack is theirs alone; the warehouse (materials) and the silo (food) belong to the
 // player's country.
@@ -10,6 +11,8 @@ export type CountryStore = Exclude<Place, 'pack'>;
 export type Side = 'country' | 'pack';
 // Where a move can send goods: the other side, a teammate's pack, or another country's warehouse or silo
 export type Destination = 'abroad' | 'country' | 'pack' | 'teammate';
+// Where the send form can send goods: beyond the player's own pack and their country's storage
+export type Outside = 'abroad' | 'teammate';
 export type GoodKind = 'food' | 'material' | 'meal' | 'resource' | 'tool';
 
 export interface StoreSummary {
@@ -55,6 +58,12 @@ export interface Selection {
   item: string;
 }
 
+// One good on one of the player's two sides, as it is drawn in the pack or on the country's shelves
+export interface Stack {
+  item: string;
+  side: Side;
+}
+
 export const KIND_TITLES: Record<GoodKind, string> = {
   food: 'Raw food',
   material: 'Refined materials',
@@ -66,6 +75,8 @@ export const KIND_TITLES: Record<GoodKind, string> = {
 export const PLACE_NAMES: Record<Place, string> = {pack: 'My pack', silo: 'Silo', warehouse: 'Warehouse'};
 
 export const KIND_ORDER: GoodKind[] = ['resource', 'material', 'tool', 'food', 'meal'];
+// A pack is drawn with at least this many pockets, and grows by as many when it holds more kinds of goods
+export const POCKETS = 12;
 // Goods counted one by one read naturally in the plural ("3 axes"). The rest are bulk goods ("20 timber").
 const PLURALS: Record<string, string> = {
   animal_hide: 'animal hides',
@@ -221,6 +232,12 @@ export const firstSelection = (list: Good[]): Selection => {
   return {from: stored ? 'country' : 'pack', item: (stored ?? list[0])?.item ?? ''};
 };
 
+// What one side holds of a good: free to use or move, in sell listings, and set aside for work
+export const stock = (good: Good, side: Side) =>
+  side === 'pack'
+    ? {free: good.pack, listed: good.packListed, reserved: good.packReserved}
+    : {free: good.country, listed: good.countryListed, reserved: good.countryReserved};
+
 // Whether any of a good is in storage, counting goods in sell listings and goods set aside for work
 export const holds = (good: Good, side?: Side) => {
   const pack = good.pack + good.packListed + good.packReserved > 0;
@@ -316,8 +333,29 @@ export const fullness = (store: StoreSummary) => {
   return store.capacity > 0 && store.used / store.capacity >= 0.85 ? 'high' : 'ok';
 };
 
-export const destinations = (from: Side): Destination[] =>
-  from === 'pack' ? ['country', 'teammate', 'abroad'] : ['pack', 'teammate', 'abroad'];
+export const OUTSIDE: Outside[] = ['teammate', 'abroad'];
+
+// The other side of the player's own storage: goods in the pack go to the country, and the country's go to the pack
+export const otherSide = (side: Side): Side => (side === 'pack' ? 'country' : 'pack');
+
+// How much of a stack moves, as a button says it: "all 5 timber", "1 axe", or "3 of 5 timber" when only part fits
+export const moveAmount = (item: string, quantity: number, available: number) => {
+  if (quantity < available) return `${count(quantity)} of ${goodsName(item, available)}`;
+  return quantity === 1 ? goodsName(item, 1) : `all ${goodsName(item, quantity)}`;
+};
+
+// A move between the player's pack and their country's storage: how many are free to move, how much room the other
+// side has, and the most that can move now
+export const ownMove = (state: TribesState, tribe: Tribe | undefined, good: Good, from: Side) => {
+  const available = stock(good, from).free;
+  const room = availableRoom(state, tribe, from === 'pack' ? 'tribe' : 'personal', good.item);
+  return {available, limit: Math.min(available, room), room};
+};
+
+// How many pockets a pack shows for the goods it holds: always full rows, with spare pockets left over
+export const pocketCount = (stacks: number) => Math.max(POCKETS, Math.ceil(stacks / POCKETS) * POCKETS);
+
+export const stackKey = (stack: Stack) => `${stack.side}:${stack.item}`;
 
 // The server's transfer_items action: a pack is "personal" storage and a warehouse or silo is "tribe" storage
 export const transferData = ({

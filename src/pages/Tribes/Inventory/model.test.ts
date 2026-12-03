@@ -12,7 +12,13 @@ import {
   holds,
   itemFacts,
   mealDays,
+  moveAmount,
+  otherSide,
+  ownMove,
+  pocketCount,
   purpose,
+  stackKey,
+  stock,
   storeSummaries,
   transferData,
 } from './model';
@@ -146,6 +152,56 @@ describe('goods', () => {
     expect(firstSelection([wheat, bread])).toEqual({from: 'country', item: 'bread'});
     expect(firstSelection([wheat, bread, timber])).toEqual({from: 'pack', item: 'timber'});
     expect(firstSelection([wheat])).toEqual({from: 'pack', item: 'wheat'});
+  });
+});
+
+describe('stacks', () => {
+  test('splits a stack into goods free to move, listed for sale and set aside for work', () => {
+    const state = stocked();
+    state.viewer!.reserved = {timber: 1};
+    state.tribes[0].reserved = {timber: 7};
+    const timber = goods(state, state.tribes[0]).find((good) => good.item === 'timber')!;
+
+    expect(stock(timber, 'pack')).toEqual({free: 5, listed: 4, reserved: 1});
+    expect(stock(timber, 'country')).toEqual({free: 20, listed: 3, reserved: 7});
+  });
+
+  test('names a stack by its side and its good', () => {
+    expect(stackKey({item: 'timber', side: 'pack'})).toBe('pack:timber');
+    expect(otherSide('pack')).toBe('country');
+    expect(otherSide('country')).toBe('pack');
+  });
+
+  test('moves a stack only as far as the other side has room', () => {
+    const state = stocked();
+    const tribe = state.tribes[0];
+    const list = goods(state, tribe);
+    const bread = list.find((good) => good.item === 'bread')!;
+    const timber = list.find((good) => good.item === 'timber')!;
+
+    // The warehouse has 75 spaces free, the pack 88 and the silo 92
+    expect(ownMove(state, tribe, timber, 'pack')).toEqual({available: 5, limit: 5, room: 75});
+    expect(ownMove(state, tribe, timber, 'country')).toEqual({available: 20, limit: 20, room: 88});
+    expect(ownMove(state, tribe, bread, 'pack')).toEqual({available: 0, limit: 0, room: 92});
+
+    state.viewer!.storage = {capacity: 100, used: 97};
+    expect(ownMove(state, tribe, timber, 'country')).toEqual({available: 20, limit: 3, room: 3});
+    // Without a country there is nowhere to store goods
+    expect(ownMove(state, undefined, timber, 'pack')).toEqual({available: 5, limit: 0, room: 0});
+  });
+
+  test('says how much of a stack moves', () => {
+    expect(moveAmount('timber', 5, 5)).toBe('all 5 timber');
+    expect(moveAmount('axe', 1, 1)).toBe('1 axe');
+    expect(moveAmount('timber', 3, 20)).toBe('3 of 20 timber');
+    expect(moveAmount('iron_ingot', 29, 40)).toBe('29 of 40 iron ingots');
+  });
+
+  test('keeps the pack in full rows of pockets', () => {
+    expect(pocketCount(0)).toBe(12);
+    expect(pocketCount(7)).toBe(12);
+    expect(pocketCount(12)).toBe(12);
+    expect(pocketCount(13)).toBe(24);
   });
 });
 

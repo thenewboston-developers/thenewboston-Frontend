@@ -1,6 +1,6 @@
 import styled, {css, keyframes} from 'styled-components';
 
-import {easing, fadeUp, palette, shadows} from '../theme';
+import {art, easing, fadeIn, palette, pop, shadows} from '../theme';
 
 import {Place} from './model';
 
@@ -14,11 +14,56 @@ export const PLACE_COLORS: Record<Place, {fill: string; light: string; line: str
   warehouse: {fill: '#4f6b7a', light: '#a9bfcb', line: '#d3e0e6', text: '#34505e', wash: '#edf3f6'},
 };
 
+// The same three places as they are drawn on the Inventory page: the material that frames each one, the dark it is
+// lined with inside, and the pale tones that text and meters take on those surfaces. White and the pale tone keep
+// 4.5:1 on the frame.
+const PLACE_FRAMES: Record<Place, {deep: string; frame: string; inside: string; pale: string; tint: string}> = {
+  pack: {deep: '#5f3719', frame: '#8a5430', inside: '#2b1b10', pale: '#f6e2c9', tint: '#e2b48a'},
+  silo: {deep: '#5a3e09', frame: '#8a5f12', inside: '#30230b', pale: '#f8e7bd', tint: '#e9c77a'},
+  warehouse: {deep: '#263c48', frame: '#3d5a69', inside: '#1c2a32', pale: '#dbe7ed', tint: '#a9bfcb'},
+};
+
+const BURLAP = '#e6d2a2';
+const CANVAS = '#f6e9d3';
 const FULL = {fill: palette.ember, text: palette.emberDeep, wash: palette.emberWash};
-const ROW_COLUMNS = 'minmax(0, 1fr) 84px 104px 22px';
-const ROW_COLUMNS_NARROW = 'minmax(0, 1fr) 56px 78px 16px';
-// The goods list narrows its columns once a section is this thin, wherever the list sits on the page
-const NARROW = '520px';
+const FULL_ON_DARK = '#f08a6d';
+const LABEL = '#fbf3e2';
+// One shelf row: the crate or sack, then the plank it stands on
+const BOX = 70;
+const PLANK = 24;
+const PITCH = BOX + PLANK + 8;
+// The stores stand side by side once the page is this wide
+const SIDE_BY_SIDE = '760px';
+
+const flyAcross = keyframes`
+  to {
+    transform: translateX(var(--dx));
+  }
+`;
+
+const flyArc = keyframes`
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.6);
+  }
+
+  14% {
+    opacity: 1;
+  }
+
+  50% {
+    transform: translateY(calc(var(--dy) * 0.5 - var(--lift))) scale(1.3) rotate(-12deg);
+  }
+
+  86% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(var(--dy)) scale(0.72) rotate(8deg);
+  }
+`;
 
 const rise = keyframes`
   0% {
@@ -49,35 +94,131 @@ const still = css`
   }
 `;
 
-const listedPattern = (place: Place) =>
-  `repeating-linear-gradient(135deg, ${PLACE_COLORS[place].fill} 0 3px, ${PLACE_COLORS[place].light} 3px 6px)`;
+const listedPattern = (place: Place, onDark?: boolean) =>
+  onDark
+    ? `repeating-linear-gradient(135deg, ${PLACE_FRAMES[place].tint} 0 3px, rgba(255, 255, 255, 0.28) 3px 6px)`
+    : `repeating-linear-gradient(135deg, ${PLACE_COLORS[place].fill} 0 3px, ${PLACE_COLORS[place].light} 3px 6px)`;
 
-const reservedPattern = (place: Place) =>
-  `repeating-linear-gradient(45deg, ${PLACE_COLORS[place].light} 0 2px, ${palette.white} 2px 5px)`;
+const reservedPattern = (place: Place, onDark?: boolean) =>
+  onDark
+    ? `repeating-linear-gradient(45deg, ${PLACE_FRAMES[place].tint} 0 2px, rgba(0, 0, 0, 0.2) 2px 5px)`
+    : `repeating-linear-gradient(45deg, ${PLACE_COLORS[place].light} 0 2px, ${palette.white} 2px 5px)`;
 
-const partBackground = (place: Place, part: 'available' | 'listed' | 'reserved', full?: boolean) => {
-  if (part === 'listed') return listedPattern(place);
-  if (part === 'reserved') return reservedPattern(place);
-  return full ? FULL.fill : PLACE_COLORS[place].fill;
+const partBackground = (place: Place, part: 'available' | 'listed' | 'reserved', full?: boolean, onDark?: boolean) => {
+  if (part === 'listed') return listedPattern(place, onDark);
+  if (part === 'reserved') return reservedPattern(place, onDark);
+  if (full) return onDark ? FULL_ON_DARK : FULL.fill;
+  return onDark ? PLACE_FRAMES[place].tint : PLACE_COLORS[place].fill;
+};
+
+// A pocket sewn into the pack's lining, a crate on the warehouse's shelves and a sack in the silo
+const boxSkin = (place: Place, empty?: boolean) => {
+  if (place === 'pack')
+    return empty
+      ? css`
+          background: rgba(255, 244, 222, 0.045);
+          border: 1.5px dashed rgba(246, 226, 201, 0.2);
+          border-radius: 10px 10px 18px 18px;
+        `
+      : css`
+          background: linear-gradient(180deg, #ecd8b6 0%, ${CANVAS} 34%, #efdfc3 100%);
+          border-radius: 10px 10px 18px 18px;
+          box-shadow:
+            inset 0 -3px 0 rgba(122, 74, 38, 0.16),
+            0 3px 5px -1px rgba(0, 0, 0, 0.5);
+
+          /* The seam that holds the pocket to the lining */
+          &::before {
+            border: 1.5px dashed rgba(138, 84, 48, 0.42);
+            border-radius: 0 0 13px 13px;
+            border-top: 0;
+            content: '';
+            inset: 15px 5px 5px;
+            pointer-events: none;
+            position: absolute;
+          }
+
+          /* The flap, with its snap */
+          &::after {
+            background:
+              radial-gradient(
+                circle at 50% 72%,
+                ${palette.goldBright} 0 2.4px,
+                rgba(107, 66, 38, 0.55) 2.6px 3.4px,
+                transparent 3.6px
+              ),
+              linear-gradient(180deg, #c58a57 0%, #a4673a 100%);
+            border-radius: 10px 10px 50% 50% / 10px 10px 100% 100%;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+            content: '';
+            height: 13px;
+            inset: 0 0 auto;
+            pointer-events: none;
+            position: absolute;
+          }
+        `;
+  if (place === 'warehouse')
+    return empty
+      ? css`
+          border: 1.5px dashed rgba(169, 191, 203, 0.26);
+          border-radius: 5px;
+        `
+      : css`
+          background:
+            linear-gradient(
+              90deg,
+              ${art.woodLight} 0 6px,
+              transparent 6px calc(100% - 6px),
+              ${art.woodLight} calc(100% - 6px)
+            ),
+            repeating-linear-gradient(180deg, #e2b57f 0 21px, #c4935d 21px 23px);
+          border: 2px solid ${art.wood};
+          border-radius: 5px;
+          box-shadow:
+            inset 0 2px 0 rgba(255, 255, 255, 0.28),
+            0 4px 5px -2px rgba(0, 0, 0, 0.55);
+        `;
+  return empty
+    ? css`
+        border: 1.5px dashed rgba(233, 199, 122, 0.26);
+        border-radius: 44% 44% 14px 14px / 26% 26% 14px 14px;
+      `
+    : css`
+        background:
+          repeating-linear-gradient(45deg, rgba(125, 87, 16, 0.08) 0 2px, transparent 2px 6px),
+          repeating-linear-gradient(-45deg, rgba(125, 87, 16, 0.08) 0 2px, transparent 2px 6px),
+          linear-gradient(180deg, #f0dfb4 0%, ${BURLAP} 55%, #d6bf88 100%);
+        border-radius: 44% 44% 14px 14px / 26% 26% 14px 14px;
+        box-shadow:
+          inset 0 -4px 0 rgba(125, 87, 16, 0.2),
+          0 4px 5px -2px rgba(0, 0, 0, 0.55);
+
+        /* The neck of the sack, tied with twine */
+        &::before {
+          background: linear-gradient(180deg, #e9d6a8 0 55%, ${PLACE_COLORS.silo.fill} 55% 78%, #d6bf88 78%);
+          border-radius: 5px 5px 2px 2px;
+          content: '';
+          height: 11px;
+          left: 50%;
+          pointer-events: none;
+          position: absolute;
+          top: -6px;
+          translate: -50% 0;
+          width: 26px;
+        }
+      `;
 };
 
 export const About = styled.div`
   color: ${palette.muted};
   display: grid;
   font-size: 13px;
-  gap: 8px;
+  gap: 10px;
   line-height: 1.55;
 
   p {
     margin: 0;
   }
-`;
-
-export const Aside = styled.div`
-  align-content: start;
-  display: grid;
-  gap: 18px;
-  min-width: 0;
 `;
 
 export const Balance = styled.div<{$place: Place}>`
@@ -131,14 +272,35 @@ export const Balances = styled.div`
   grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
 `;
 
-export const Chevron = styled.span<{$open: boolean}>`
-  color: ${palette.faint};
-  display: inline-flex;
-  justify-content: center;
-  rotate: ${({$open}) => ($open ? '180deg' : '0deg')};
-  transition: rotate 0.25s ${easing.out};
+// The strap and buckle that hold the pack's flap shut
+export const Buckle = styled.span`
+  background: linear-gradient(180deg, #7a4a26 0%, #5f3719 100%);
+  border-radius: 0 0 6px 6px;
+  bottom: -15px;
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.35);
+  height: 30px;
+  left: 50%;
+  pointer-events: none;
+  position: absolute;
+  translate: -50% 0;
+  width: 22px;
+  z-index: 2;
 
-  ${still};
+  &::after {
+    background: ${palette.goldBright};
+    border: 3px solid ${palette.gold};
+    border-radius: 5px;
+    bottom: 5px;
+    box-shadow:
+      inset 0 0 0 2px #7a4a26,
+      0 1px 2px rgba(0, 0, 0, 0.4);
+    content: '';
+    height: 16px;
+    left: 50%;
+    position: absolute;
+    translate: -50% 0;
+    width: 28px;
+  }
 `;
 
 export const Closed = styled.p`
@@ -166,40 +328,17 @@ export const Coins = styled.form`
   gap: 12px;
 `;
 
-export const ColumnLabel = styled.span<{$place: Place}>`
-  align-items: center;
-  color: ${({$place}) => PLACE_COLORS[$place].text};
-  display: flex;
-  font-size: 11px;
-  font-weight: 750;
-  gap: 5px;
-  justify-content: flex-end;
-  letter-spacing: 0.06em;
-  line-height: 1.2;
-  min-width: 0;
-  text-align: right;
-  text-transform: uppercase;
-
-  > span:last-child {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  /* Icons and flags set their own display, so hiding them needs the override */
-  @container (max-width: ${NARROW}) {
-    letter-spacing: 0.03em;
-
-    > :not(:last-child) {
-      display: none !important;
-    }
-  }
-`;
-
 export const Composer = styled.form`
   container-type: inline-size;
   display: grid;
   gap: 14px;
+`;
+
+export const ComposerColumn = styled.div`
+  align-content: start;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
 `;
 
 export const ComposerGrid = styled.div`
@@ -211,10 +350,10 @@ export const ComposerGrid = styled.div`
   }
 `;
 
-export const ComposerColumn = styled.div`
-  align-content: start;
+// The country's side of the page: its warehouse above its silo
+export const Country = styled.div`
   display: grid;
-  gap: 12px;
+  gap: 46px;
   min-width: 0;
 `;
 
@@ -231,10 +370,10 @@ export const Delta = styled.span<{$gain: boolean}>`
   padding: 4px 7px;
   pointer-events: none;
   position: absolute;
-  right: -2px;
+  right: -4px;
   top: -12px;
   white-space: nowrap;
-  z-index: 2;
+  z-index: 3;
 
   @media (prefers-reduced-motion: reduce) {
     animation: none;
@@ -242,21 +381,63 @@ export const Delta = styled.span<{$gain: boolean}>`
   }
 `;
 
-export const Details = styled.div`
-  animation: ${fadeUp} 0.3s ${easing.out} both;
-  background: #fbf8f1;
-  border: 1px solid ${palette.line};
-  border-radius: 14px;
-  display: grid;
-  gap: 14px;
-  margin: 2px 0 10px;
-  padding: 14px 16px 16px;
+// The stack under the pointer while it is carried from one side to the other
+export const DragGhost = styled.span`
+  align-items: center;
+  background: #fffaf0;
+  border: 1px solid ${palette.gold};
+  border-radius: 16px;
+  box-shadow:
+    ${shadows.glow},
+    0 18px 30px -12px rgba(13, 31, 26, 0.5);
+  color: ${palette.text};
+  display: flex;
+  flex-direction: column;
+  font-feature-settings: 'tnum';
+  font-size: 13px;
+  font-weight: 750;
+  gap: 1px;
+  left: 0;
+  padding: 8px 12px 6px;
+  pointer-events: none;
+  position: absolute;
+  rotate: -5deg;
+  top: 0;
+  will-change: transform;
+  z-index: 40;
+`;
 
-  @media (max-width: 480px) {
-    padding: 12px;
-  }
+// Shown over the side a carried stack can be dropped on
+export const DropHint = styled.span`
+  animation: ${pop} 0.25s ${easing.spring} both;
+  background: ${palette.goldBright};
+  border-radius: 999px;
+  box-shadow: 0 8px 18px -8px rgba(0, 0, 0, 0.7);
+  color: #2b1e05;
+  font-size: 12.5px;
+  font-weight: 700;
+  left: 50%;
+  line-height: 1.2;
+  max-width: calc(100% - 24px);
+  padding: 7px 14px;
+  pointer-events: none;
+  position: absolute;
+  text-align: center;
+  top: 14px;
+  translate: -50% 0;
+  z-index: 4;
 
   ${still};
+`;
+
+export const EmptyNote = styled.p<{$place: Place}>`
+  color: ${({$place}) => PLACE_FRAMES[$place].pale};
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.5;
+  margin: 12px 2px 0;
+  opacity: 0.86;
+  text-align: center;
 `;
 
 export const Fact = styled.span`
@@ -290,6 +471,23 @@ export const Facts = styled.div`
   }
 `;
 
+// A good on its way across after a move
+export const Flight = styled.span`
+  animation: ${flyAcross} 0.78s cubic-bezier(0.45, 0, 0.55, 1) both;
+  left: 0;
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  z-index: 39;
+
+  > span {
+    animation: ${flyArc} 0.78s ${easing.out} both;
+    animation-delay: inherit;
+    display: block;
+    filter: drop-shadow(0 8px 6px rgba(13, 31, 26, 0.3));
+  }
+`;
+
 export const GroupLabel = styled.span`
   color: ${palette.muted};
   display: block;
@@ -300,115 +498,14 @@ export const GroupLabel = styled.span`
 `;
 
 export const Inventory = styled.div`
-  container-type: inline-size;
+  container: inventory / inline-size;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 22px;
   min-width: 0;
-`;
-
-export const ItemCell = styled.span`
-  align-items: center;
-  display: flex;
-  gap: 11px;
-  min-width: 0;
-
-  @container (max-width: ${NARROW}) {
-    gap: 9px;
-
-    > svg {
-      height: 28px;
-      width: 28px;
-    }
-  }
-`;
-
-export const ItemText = styled.span`
-  display: grid;
-  min-width: 0;
-
-  strong {
-    color: ${palette.text};
-    font-size: 14px;
-    font-weight: 650;
-    line-height: 1.3;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  small {
-    color: ${palette.muted};
-    font-size: 12px;
-    font-weight: 500;
-    line-height: 1.35;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  /* A thin list has no room for the use on one line, so it may take two */
-  @container (max-width: ${NARROW}) {
-    small {
-      -webkit-box-orient: vertical;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      white-space: normal;
-    }
-  }
-`;
-
-export const Layout = styled.div`
-  align-items: start;
-  display: grid;
-  gap: 18px;
-  grid-template-columns: minmax(0, 1fr);
-
-  @container (min-width: 1000px) {
-    grid-template-columns: minmax(0, 1fr) minmax(320px, 380px);
-  }
-`;
-
-export const Lead = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 24px;
-  justify-content: space-between;
-
-  > div {
-    flex: 1 1 340px;
-    min-width: 0;
-  }
-
-  h2 {
-    margin-bottom: 4px;
-  }
-
-  p:last-child {
-    margin-bottom: 0;
-  }
-`;
-
-export const LedgerHead = styled.div`
-  align-items: flex-end;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 20px;
-  justify-content: space-between;
-  margin-bottom: 6px;
-
-  > div:first-child {
-    flex: 1 1 240px;
-    min-width: 0;
-  }
-
-  p {
-    margin-bottom: 0;
-  }
 `;
 
 export const Legend = styled.ul`
-  color: ${palette.muted};
   display: flex;
   flex-wrap: wrap;
   font-size: 12px;
@@ -426,7 +523,7 @@ export const Legend = styled.ul`
   }
 
   b {
-    color: ${palette.text};
+    color: ${palette.white};
     font-feature-settings: 'tnum';
     font-weight: 700;
   }
@@ -445,9 +542,49 @@ export const Level = styled.span<{$level: 'full' | 'high'}>`
   white-space: nowrap;
 `;
 
-export const Meter = styled.div`
-  background: #ece6d6;
+// What stands in for the warehouse and silo of a player without a country
+export const Locked = styled.div`
+  align-items: center;
+  color: ${PLACE_FRAMES.warehouse.pale};
+  display: grid;
+  font-size: 13px;
+  gap: 10px;
+  justify-items: center;
+  line-height: 1.55;
+  padding: 26px 18px;
+  text-align: center;
+
+  > svg {
+    color: ${PLACE_FRAMES.warehouse.tint};
+  }
+
+  strong {
+    color: ${palette.white};
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  span {
+    max-width: 340px;
+  }
+`;
+
+// The forms under the stores: sending goods beyond the player's own storage, and TNB
+export const Lower = styled.div`
+  align-items: start;
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1fr);
+
+  @container (min-width: 940px) {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+`;
+
+export const Meter = styled.div<{$onDark?: boolean}>`
+  background: ${({$onDark}) => ($onDark ? 'rgba(0, 0, 0, 0.32)' : '#ece6d6')};
   border-radius: 999px;
+  box-shadow: ${({$onDark}) => ($onDark ? 'inset 0 1px 2px rgba(0, 0, 0, 0.4)' : 'none')};
   display: flex;
   gap: 2px;
   height: 10px;
@@ -455,8 +592,13 @@ export const Meter = styled.div`
   width: 100%;
 `;
 
-export const MeterPart = styled.span<{$full?: boolean; $part: 'available' | 'listed' | 'reserved'; $place: Place}>`
-  background: ${({$full, $part, $place}) => partBackground($place, $part, $full)};
+export const MeterPart = styled.span<{
+  $full?: boolean;
+  $onDark?: boolean;
+  $part: 'available' | 'listed' | 'reserved';
+  $place: Place;
+}>`
+  background: ${({$full, $onDark, $part, $place}) => partBackground($place, $part, $full, $onDark)};
   display: block;
   flex-shrink: 0;
   height: 100%;
@@ -469,32 +611,123 @@ export const MeterPart = styled.span<{$full?: boolean; $part: 'available' | 'lis
   ${still};
 `;
 
-export const MoreToggle = styled.button`
+// Words that only make sense with a mouse: a finger taps a stack instead of dragging it
+export const MouseOnly = styled.span`
+  @media (hover: none) {
+    display: none;
+  }
+`;
+
+// Opens under the stack the player picked, over whatever is below it, so nothing on the page moves
+export const Mover = styled.div`
+  animation: ${pop} 0.28s ${easing.spring} both;
+  background: ${palette.white};
+  border: 1px solid ${palette.line};
+  border-radius: 18px;
+  box-shadow:
+    0 2px 6px rgba(13, 31, 26, 0.12),
+    0 26px 60px -18px rgba(13, 31, 26, 0.55);
+  color: ${palette.text};
+  display: grid;
+  gap: 12px;
+  left: 0;
+  max-width: 100%;
+  padding: 14px 16px 16px;
+  position: absolute;
+  /* Clear of the bars fixed to the top and the bottom of the window when the page scrolls the panel into view */
+  scroll-margin: 96px 0 88px;
+  top: 0;
+  transform-origin: var(--arrow, 50%) 0;
+  width: 372px;
+  z-index: 30;
+
+  &:focus {
+    outline: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: ${fadeIn} 0.15s ease both;
+  }
+`;
+
+export const MoverArrow = styled.span`
+  background: ${palette.white};
+  border-left: 1px solid ${palette.line};
+  border-top: 1px solid ${palette.line};
+  height: 14px;
+  left: var(--arrow, 50%);
+  pointer-events: none;
+  position: absolute;
+  rotate: 45deg;
+  top: -8px;
+  translate: -50% 0;
+  width: 14px;
+`;
+
+export const MoverClose = styled.button`
   align-items: center;
   background: none;
-  border: 1px dashed ${palette.line};
-  border-radius: 10px;
-  color: ${palette.moss};
+  border: 0;
+  border-radius: 8px;
+  color: ${palette.muted};
   cursor: pointer;
-  display: flex;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 650;
-  gap: 8px;
+  display: inline-flex;
+  flex-shrink: 0;
+  height: 32px;
   justify-content: center;
-  margin-top: 10px;
-  min-height: 40px;
-  padding: 8px 12px;
-  width: 100%;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+  width: 32px;
 
   &:hover {
-    background: #faf6ec;
-    color: ${palette.forest};
+    background: #f4efe2;
+    color: ${palette.text};
   }
 
   &:focus-visible {
     box-shadow: ${shadows.focus};
     outline: none;
+  }
+`;
+
+export const MoverForm = styled.form`
+  display: grid;
+  gap: 10px;
+`;
+
+export const MoverHead = styled.div`
+  align-items: center;
+  display: grid;
+  gap: 11px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+`;
+
+export const MoverLinks = styled.div`
+  border-top: 1px solid ${palette.lineSoft};
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding-top: 12px;
+`;
+
+export const MoverTitle = styled.div`
+  display: grid;
+  min-width: 0;
+
+  strong {
+    color: ${palette.text};
+    font-size: 15.5px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.25;
+  }
+
+  small {
+    color: ${palette.muted};
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1.4;
   }
 `;
 
@@ -634,46 +867,290 @@ export const Picks = styled.div`
   gap: 6px;
 `;
 
-// A count in a goods row. Narrow rows note listed and reserved goods by icon and number, and the words stay for screen
-// readers.
-export const Qty = styled.span<{$place: Place; $zero: boolean}>`
+export const PlaceBadge = styled.span`
+  align-items: center;
+  background: rgba(255, 255, 255, 0.13);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 13px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  display: inline-flex;
+  flex-shrink: 0;
+  height: 46px;
+  justify-content: center;
+  width: 46px;
+`;
+
+export const PlaceFoot = styled.div<{$place: Place}>`
+  color: ${({$place}) => PLACE_FRAMES[$place].pale};
   display: grid;
-  justify-items: end;
+  gap: 7px;
+  padding: 0 6px 2px;
+`;
+
+// One storage place, framed in what it is made of: a leather pack with a carrying handle, a warehouse under a slate
+// roof, a silo under its dome. While a stack is carried toward it, the place it can go lights up.
+export const PlaceFrame = styled.section<{$over?: boolean; $place: Place; $target?: boolean}>`
+  background: linear-gradient(
+    172deg,
+    ${({$place}) => PLACE_FRAMES[$place].frame} 0%,
+    ${({$place}) => PLACE_FRAMES[$place].deep} 100%
+  );
+  border-radius: ${({$place}) => {
+    if ($place === 'pack') return '30px';
+    return $place === 'silo' ? '4px 4px 20px 20px' : '6px 6px 20px 20px';
+  }};
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.2),
+    0 2px 4px rgba(28, 43, 37, 0.1),
+    0 22px 44px -22px rgba(28, 43, 37, 0.55);
+  color: ${({$place}) => PLACE_FRAMES[$place].pale};
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   min-width: 0;
+  outline: 3px dashed transparent;
+  outline-offset: 5px;
+  padding: 12px;
   position: relative;
+  transition:
+    outline-color 0.15s ease,
+    transform 0.2s ${easing.out};
+
+  ${({$place}) =>
+    $place === 'pack' &&
+    css`
+      /* The seam around the pack, and the handle it is carried by */
+      &::before {
+        border: 1.5px dashed rgba(255, 238, 208, 0.36);
+        border-radius: 24px;
+        content: '';
+        inset: 6px;
+        pointer-events: none;
+        position: absolute;
+      }
+
+      &::after {
+        border: 9px solid ${PLACE_FRAMES.pack.deep};
+        border-bottom: 0;
+        border-radius: 40px 40px 0 0;
+        box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.14);
+        content: '';
+        height: 28px;
+        left: 50%;
+        pointer-events: none;
+        position: absolute;
+        top: -27px;
+        translate: -50% 0;
+        width: 104px;
+      }
+
+      /* Beside a tall warehouse the pack stays in reach while the page scrolls */
+      @container inventory (min-width: ${SIDE_BY_SIDE}) {
+        @media (min-height: 760px) {
+          position: sticky;
+          top: 104px;
+        }
+      }
+    `}
+
+  ${({$target}) =>
+    $target &&
+    css`
+      outline-color: rgba(246, 200, 101, 0.95);
+    `}
+
+  ${({$over}) =>
+    $over &&
+    css`
+      outline-style: solid;
+      transform: scale(1.012);
+    `}
+
+  ${still};
+`;
+
+// A place's name, who owns it and how much room it has left. On the pack this is the flap that closes it.
+export const PlaceHead = styled.header<{$flap?: boolean}>`
+  align-items: center;
+  display: grid;
+  gap: 11px 12px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  padding: 4px 6px 0;
+  position: relative;
+
+  h3 {
+    color: ${palette.white};
+    font-size: 17px;
+    font-weight: 750;
+    letter-spacing: -0.015em;
+    line-height: 1.2;
+    margin: 0 0 2px;
+  }
+
+  ${Meter} {
+    grid-column: 1 / -1;
+  }
+
+  ${({$flap}) =>
+    $flap &&
+    css`
+      background: linear-gradient(180deg, rgba(0, 0, 0, 0.1) 0%, rgba(0, 0, 0, 0.26) 100%);
+      border-radius: 20px 20px 50% 50% / 20px 20px 22px 22px;
+      box-shadow:
+        inset 0 -1.5px 0 rgba(255, 238, 208, 0.22),
+        0 8px 12px -6px rgba(0, 0, 0, 0.55);
+      margin: -2px -2px -22px;
+      padding: 14px 16px 30px;
+      z-index: 1;
+    `}
+`;
+
+// The inside of a place, where its goods are. The warehouse and the silo show their back wall between two posts.
+export const PlaceInside = styled.div<{$place: Place}>`
+  background: ${({$place}) => PLACE_FRAMES[$place].inside};
+  border-radius: ${({$place}) => ($place === 'pack' ? '20px' : '12px')};
+  box-shadow:
+    inset 0 10px 18px -8px rgba(0, 0, 0, 0.7),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.3);
+  container-type: inline-size;
+  padding: ${({$place}) => ($place === 'pack' ? '36px 14px 16px' : '14px 22px 16px')};
+  position: relative;
+
+  ${({$place}) =>
+    $place !== 'pack' &&
+    css`
+      background:
+        linear-gradient(
+          90deg,
+          ${art.woodDark} 0 9px,
+          transparent 9px calc(100% - 9px),
+          ${art.woodDark} calc(100% - 9px)
+        ),
+        repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 46px),
+        ${PLACE_FRAMES[$place].inside};
+    `}
+`;
+
+export const PlaceLegend = styled.div`
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  justify-content: space-between;
+`;
+
+export const PlaceNote = styled.p<{$tone?: 'alert' | 'plain'}>`
+  align-items: flex-start;
+  color: ${({$tone}) => ($tone === 'alert' ? '#ffd9cd' : 'inherit')};
+  display: flex;
+  font-size: 12.5px;
+  font-weight: ${({$tone}) => ($tone === 'alert' ? 650 : 500)};
+  gap: 7px;
+  line-height: 1.45;
+  margin: 0;
+  opacity: ${({$tone}) => ($tone === 'alert' ? 1 : 0.9)};
+
+  svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+`;
+
+export const PlaceOwner = styled.span`
+  align-items: center;
+  display: inline-flex;
+  font-size: 12px;
+  font-weight: 600;
+  gap: 5px;
+  line-height: 1.3;
+  min-width: 0;
+`;
+
+export const PlaceRoom = styled.p`
+  font-feature-settings: 'tnum';
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  margin: 0;
   text-align: right;
 
-  > strong {
-    color: ${({$place, $zero}) => ($zero ? palette.faint : PLACE_COLORS[$place].text)};
-    font-feature-settings: 'tnum';
-    font-size: 15px;
-    font-weight: ${({$zero}) => ($zero ? 500 : 750)};
-    letter-spacing: -0.01em;
-    line-height: 1.3;
+  strong {
+    color: ${palette.white};
+    font-size: 23px;
+    font-weight: 750;
+    letter-spacing: -0.02em;
   }
 
-  > small {
-    align-items: center;
-    color: ${palette.muted};
-    display: inline-flex;
-    font-feature-settings: 'tnum';
+  small {
+    display: block;
     font-size: 11.5px;
     font-weight: 600;
-    gap: 3px;
-    line-height: 1.3;
-    white-space: nowrap;
+    opacity: 0.88;
+  }
+`;
+
+// One column on a phone, with the player's pack first. Once there is room the pack stands on the left, as the
+// player's own place does everywhere in the game, and the country's warehouse and silo on the right.
+export const Places = styled.div`
+  align-items: start;
+  display: grid;
+  gap: 50px 22px;
+  grid-template-columns: minmax(0, 1fr);
+  padding-top: 30px;
+
+  @container (min-width: ${SIDE_BY_SIDE}) {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  }
+`;
+
+// Sends the whole stack across in one click. It shows when the pointer is on the stack, so a finger never meets it.
+export const Quick = styled.button`
+  align-items: center;
+  background: linear-gradient(180deg, ${palette.goldBright} 0%, ${palette.gold} 100%);
+  border: 1.5px solid #c98f25;
+  border-radius: 50%;
+  box-shadow: 0 4px 10px -3px rgba(0, 0, 0, 0.6);
+  color: #2b1e05;
+  cursor: pointer;
+  display: inline-flex;
+  height: 28px;
+  justify-content: center;
+  opacity: 0;
+  padding: 0;
+  position: absolute;
+  right: -7px;
+  scale: 0.6;
+  top: -3px;
+  transition:
+    opacity 0.15s ease,
+    scale 0.2s ${easing.spring};
+  width: 28px;
+  z-index: 2;
+
+  &:hover {
+    filter: brightness(1.06);
   }
 
-  @container (max-width: ${NARROW}) {
-    > small > span {
-      clip-path: inset(50%);
-      height: 1px;
-      overflow: hidden;
-      position: absolute;
-      white-space: nowrap;
-      width: 1px;
+  &:focus-visible {
+    box-shadow: ${shadows.focus};
+    opacity: 1;
+    outline: none;
+    scale: 1;
+  }
+
+  /* Stacked on a narrow page, the other side is below or above */
+  @container inventory (max-width: ${SIDE_BY_SIDE}) {
+    svg {
+      rotate: 90deg;
     }
   }
+
+  @media (hover: none) {
+    display: none;
+  }
+
+  ${still};
 `;
 
 export const Reason = styled.p`
@@ -690,6 +1167,41 @@ export const Reason = styled.p`
     flex-shrink: 0;
     margin-top: 2px;
   }
+`;
+
+// What stands on top of the country's places: the warehouse's pitched roof and the silo's dome
+export const Roof = styled.div<{$place: Place}>`
+  height: ${({$place}) => ($place === 'silo' ? '40px' : '46px')};
+  left: ${({$place}) => ($place === 'silo' ? '0' : '-10px')};
+  pointer-events: none;
+  position: absolute;
+  right: ${({$place}) => ($place === 'silo' ? '0' : '-10px')};
+  top: ${({$place}) => ($place === 'silo' ? '-30px' : '-36px')};
+
+  svg {
+    display: block;
+    height: 100%;
+    width: 100%;
+  }
+`;
+
+// The country's flag in the warehouse's gable
+export const RoofCrest = styled.span`
+  align-items: center;
+  background: ${LABEL};
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px ${PLACE_FRAMES.warehouse.deep},
+    0 2px 4px rgba(0, 0, 0, 0.35);
+  display: flex;
+  height: 26px;
+  justify-content: center;
+  left: 50%;
+  overflow: hidden;
+  position: absolute;
+  top: 13px;
+  translate: -50% 0;
+  width: 26px;
 `;
 
 export const Route = styled.p`
@@ -728,101 +1240,121 @@ export const RouteEnd = styled.span<{$place?: Place}>`
   }
 `;
 
-export const RowButton = styled.button<{$open: boolean}>`
-  align-items: center;
-  background: ${({$open}) => ($open ? '#f7f2e6' : 'transparent')};
-  border: 0;
-  border-radius: 12px;
-  color: inherit;
-  column-gap: 14px;
-  cursor: pointer;
+export const Shelf = styled.section`
+  & + & {
+    margin-top: 14px;
+  }
+`;
+
+export const ShelfTitle = styled.h4<{$place: Place}>`
+  align-items: baseline;
+  color: ${({$place}) => PLACE_FRAMES[$place].tint};
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 10.5px;
+  font-weight: 750;
+  gap: 1px 8px;
+  letter-spacing: 0.09em;
+  line-height: 1.3;
+  margin: 0 0 4px;
+  text-transform: uppercase;
+  white-space: nowrap;
+
+  small {
+    color: ${({$place}) => PLACE_FRAMES[$place].pale};
+    font-size: 11.5px;
+    font-weight: 500;
+    letter-spacing: 0;
+    opacity: 0.72;
+    text-transform: none;
+    white-space: normal;
+  }
+`;
+
+export const Spot = styled.li`
+  min-width: 0;
+  position: relative;
+
+  &:hover ${Quick} {
+    opacity: 1;
+    scale: 1;
+  }
+`;
+
+// The pack is a grid of pockets. The warehouse and the silo are shelves: every row of crates or sacks stands on a
+// plank that runs the width of the place, with each good's name on the plank's edge.
+export const Spots = styled.ul<{$place: Place}>`
   display: grid;
-  font: inherit;
-  grid-template-columns: ${ROW_COLUMNS};
-  min-height: 58px;
-  padding: 8px 10px;
-  text-align: left;
-  transition: background 0.15s ease;
-  width: 100%;
-
-  &:hover {
-    background: ${({$open}) => ($open ? '#f4eedf' : '#faf6ec')};
-  }
-
-  &:hover ${Chevron} {
-    color: ${palette.muted};
-  }
-
-  &:focus-visible {
-    box-shadow: ${shadows.focus};
-    outline: none;
-  }
-
-  @container (max-width: ${NARROW}) {
-    column-gap: 8px;
-    grid-template-columns: ${ROW_COLUMNS_NARROW};
-    padding: 8px 6px;
-  }
-`;
-
-export const RowItem = styled.li<{$empty?: boolean}>`
-  border-top: 1px solid ${palette.lineSoft};
-  opacity: ${({$empty}) => ($empty ? 0.62 : 1)};
-  padding: 3px 0;
-`;
-
-export const Rows = styled.ul`
   list-style: none;
   margin: 0;
   padding: 0;
+
+  ${({$place}) =>
+    $place === 'pack'
+      ? css`
+          gap: 12px 8px;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+
+          @container (max-width: 300px) {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+          }
+        `
+      : css`
+          background: linear-gradient(
+              180deg,
+              rgba(0, 0, 0, 0.34) 0,
+              transparent 9px,
+              transparent ${BOX + 8}px,
+              ${art.woodCut} ${BOX + 8}px,
+              ${art.woodCut} ${BOX + 10}px,
+              #b98755 ${BOX + 10}px,
+              #a97847 ${PITCH - 2}px,
+              ${art.woodDark} ${PITCH - 2}px,
+              ${art.woodDark} ${PITCH}px
+            )
+            0 0 / 100% ${PITCH}px repeat-y;
+          column-gap: 8px;
+          grid-auto-rows: ${PITCH}px;
+          grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+          margin: 0 -13px;
+          padding: 0 13px;
+        `}
 `;
 
-export const Section = styled.section`
-  container-type: inline-size;
-  margin-top: 14px;
-`;
-
-export const SectionHead = styled.div`
-  align-items: end;
-  column-gap: 14px;
+// The pack and the country's storage, with everything that floats over them while goods move
+export const Stage = styled.div<{$carrying?: boolean}>`
   display: grid;
-  grid-template-columns: ${ROW_COLUMNS};
-  padding: 0 10px 8px;
+  gap: 14px;
+  min-width: 0;
+  position: relative;
 
-  h3 {
-    align-items: baseline;
+  ${({$carrying}) =>
+    $carrying &&
+    css`
+      cursor: grabbing;
+      user-select: none;
+
+      * {
+        cursor: grabbing !important;
+      }
+    `}
+`;
+
+export const StageHead = styled.div`
+  padding: 0 4px;
+
+  h2 {
     color: ${palette.text};
-    display: flex;
-    font-size: 14px;
-    font-weight: 700;
-    gap: 8px;
-    letter-spacing: -0.005em;
+    font-size: 20px;
+    font-weight: 750;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+    margin: 0 0 4px;
+  }
+
+  p {
     margin: 0;
-    min-width: 0;
-  }
-
-  h3 > span {
-    flex-shrink: 0;
-    white-space: nowrap;
-  }
-
-  h3 small {
-    color: ${palette.muted};
-    font-size: 12px;
-    font-weight: 500;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  @container (max-width: ${NARROW}) {
-    column-gap: 8px;
-    grid-template-columns: ${ROW_COLUMNS_NARROW};
-    padding: 0 6px 8px;
-
-    h3 small {
-      display: none;
-    }
+    max-width: 720px;
   }
 `;
 
@@ -981,58 +1513,13 @@ export const StoreIcon = styled.span<{$place: Place}>`
   width: 46px;
 `;
 
-export const StoreNote = styled.p<{$tone?: 'alert' | 'plain'}>`
-  align-items: center;
-  border-top: 1px solid ${palette.lineSoft};
-  color: ${({$tone}) => ($tone === 'alert' ? palette.emberDeep : palette.muted)};
-  display: flex;
-  font-size: 12.5px;
-  font-weight: ${({$tone}) => ($tone === 'alert' ? 650 : 500)};
-  gap: 7px;
-  line-height: 1.45;
-  margin: 2px 0 0;
-  padding-top: 9px;
-
-  svg {
-    flex-shrink: 0;
-  }
-`;
-
-export const StoreLocked = styled.div`
-  color: ${palette.muted};
-  display: grid;
-  font-size: 13px;
-  gap: 8px;
-  line-height: 1.5;
-`;
-
-// One column on a phone. In between, the player's pack spans the top and the country's warehouse and silo share the
-// row below it. Once there is room, all three stand side by side.
-export const Stores = styled.div`
-  display: grid;
-  gap: 12px;
-  grid-template-columns: minmax(0, 1fr);
-  margin-top: 16px;
-
-  @container (min-width: 560px) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-
-    > :first-child:nth-last-child(3) {
-      grid-column: 1 / -1;
-    }
-  }
-
-  @container (min-width: 900px) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-
-    > :first-child:nth-last-child(3) {
-      grid-column: auto;
-    }
-  }
-`;
-
-export const Swatch = styled.i<{$full?: boolean; $part: 'available' | 'free' | 'listed' | 'reserved'; $place: Place}>`
-  background: ${({$full, $part, $place}) => ($part === 'free' ? '#ece6d6' : partBackground($place, $part, $full))};
+export const Swatch = styled.i<{
+  $full?: boolean;
+  $onDark?: boolean;
+  $part: 'available' | 'listed' | 'reserved';
+  $place: Place;
+}>`
+  background: ${({$full, $onDark, $part, $place}) => partBackground($place, $part, $full, $onDark)};
   border-radius: 3px;
   box-shadow: inset 0 0 0 1px rgba(28, 43, 37, 0.08);
   display: inline-block;
@@ -1066,8 +1553,176 @@ export const TextButton = styled.button`
   }
 `;
 
-export const TextButtons = styled.div`
+// One good in one place. The whole stack is a button: picking it opens its move panel, and a mouse can carry it.
+export const Tile = styled.button<{$carried?: boolean; $place: Place}>`
+  background: none;
+  border: 0;
+  border-radius: 12px;
+  color: inherit;
+  cursor: pointer;
+  display: grid;
+  font: inherit;
+  grid-template-rows: ${({$place}) => ($place === 'pack' ? `${BOX}px auto` : `${BOX}px ${PLANK}px`)};
+  justify-items: center;
+  opacity: ${({$carried}) => ($carried ? 0.35 : 1)};
+  padding: ${({$place}) => ($place === 'pack' ? '0' : '8px 0 0')};
+  touch-action: manipulation;
+  transition: opacity 0.15s ease;
+  user-select: none;
+  width: 100%;
+
+  &:focus-visible {
+    outline: none;
+  }
+`;
+
+// The good's picture. On a crate or a sack it is printed on a paper label.
+export const TileArt = styled.span<{$empty?: boolean; $place: Place}>`
+  align-items: center;
+  display: inline-flex;
+  justify-content: center;
+  position: relative;
+
+  ${({$empty, $place}) =>
+    $place !== 'pack' &&
+    !$empty &&
+    css`
+      background: ${LABEL};
+      border-radius: 7px;
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.22);
+      padding: 2px;
+    `}
+
+  ${({$place}) =>
+    $place === 'pack' &&
+    css`
+      margin-top: 10px;
+    `}
+
+  ${({$empty}) =>
+    $empty &&
+    css`
+      filter: grayscale(0.7);
+      opacity: 0.34;
+    `}
+`;
+
+export const TileBox = styled.span<{$empty?: boolean; $picked?: boolean; $place: Place}>`
+  align-items: center;
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px 18px;
+  height: ${BOX}px;
+  justify-content: center;
+  max-width: 96px;
+  position: relative;
+  transition:
+    box-shadow 0.18s ease,
+    filter 0.18s ease,
+    transform 0.2s ${easing.out};
+  width: 100%;
+
+  ${({$empty, $place}) => boxSkin($place, $empty)};
+
+  ${Tile}:hover & {
+    filter: brightness(1.05);
+    transform: translateY(-2px);
+  }
+
+  ${Tile}:focus-visible & {
+    box-shadow:
+      0 0 0 3px ${palette.goldBright},
+      0 10px 18px -8px rgba(0, 0, 0, 0.7);
+  }
+
+  ${({$picked}) =>
+    $picked &&
+    css`
+      && {
+        box-shadow:
+          0 0 0 3px ${palette.goldBright},
+          0 12px 20px -8px rgba(0, 0, 0, 0.75);
+        transform: translateY(-3px);
+      }
+    `}
+
+  ${still};
+`;
+
+export const TileCount = styled.span<{$none?: boolean}>`
+  background: ${({$none}) => ($none ? '#5d6661' : palette.ink)};
+  border-radius: 999px;
+  bottom: 4px;
+  box-shadow:
+    0 0 0 1.5px rgba(255, 255, 255, 0.9),
+    0 2px 4px rgba(0, 0, 0, 0.4);
+  color: ${palette.white};
+  font-feature-settings: 'tnum';
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  padding: 3.5px 6.5px;
+  position: absolute;
+  right: 4px;
+  z-index: 1;
+`;
+
+// In the pack the name sits under its pocket. On a shelf it is a label on the edge of the plank.
+export const TileName = styled.span<{$empty?: boolean; $place: Place}>`
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  ${({$empty, $place}) =>
+    $place === 'pack'
+      ? css`
+          color: ${PLACE_FRAMES.pack.pale};
+          font-size: 11.5px;
+          font-weight: 600;
+          line-height: 1.3;
+          margin-top: 6px;
+        `
+      : css`
+          align-self: center;
+          background: ${$empty ? 'rgba(251, 243, 226, 0.6)' : LABEL};
+          border-radius: 3px;
+          box-shadow: 0 1px 0 rgba(0, 0, 0, 0.28);
+          color: #3f2a17;
+          font-size: 10.5px;
+          font-weight: 700;
+          line-height: 1.35;
+          margin-top: 10px;
+          padding: 0 6px;
+        `}
+`;
+
+// Goods of this stack that cannot move: in sell listings, or set aside for work
+export const TileTags = styled.span<{$place: Place}>`
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+  left: 3px;
+  position: absolute;
+  top: ${({$place}) => ($place === 'pack' ? '16px' : '3px')};
+  z-index: 1;
+
+  > span {
+    align-items: center;
+    background: ${palette.goldWash};
+    border-radius: 999px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    color: ${palette.goldDeep};
+    display: inline-flex;
+    font-feature-settings: 'tnum';
+    font-size: 9.5px;
+    font-weight: 750;
+    gap: 2px;
+    line-height: 1;
+    padding: 2.5px 5px 2.5px 4px;
+  }
+
+  > span[data-kind='reserved'] {
+    background: ${PLACE_COLORS.warehouse.wash};
+    color: ${PLACE_COLORS.warehouse.text};
+  }
 `;
