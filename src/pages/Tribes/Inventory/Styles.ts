@@ -1516,10 +1516,13 @@ export const StoreIcon = styled.span<{$place: Place}>`
 export const Swatch = styled.i<{
   $full?: boolean;
   $onDark?: boolean;
-  $part: 'available' | 'listed' | 'reserved';
+  $part: 'available' | 'free' | 'listed' | 'reserved';
   $place: Place;
 }>`
-  background: ${({$full, $onDark, $part, $place}) => partBackground($place, $part, $full, $onDark)};
+  background: ${({$full, $onDark, $part, $place}) => {
+    if ($part === 'free') return $onDark ? 'rgba(255, 255, 255, 0.24)' : '#ece6d6';
+    return partBackground($place, $part, $full, $onDark);
+  }};
   border-radius: 3px;
   box-shadow: inset 0 0 0 1px rgba(28, 43, 37, 0.08);
   display: inline-block;

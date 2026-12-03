@@ -232,9 +232,17 @@ const sendTo = async (target: Element, ...events: Event[]) =>
   });
 const send = (...events: Event[]) => sendTo(frame(), ...events);
 
-// Ctrl and the wheel over a point of the frame, toward the screen (a negative step) to zoom in
-const wheel = (x: number, y: number, deltaY: number) =>
+// A trackpad pinch everywhere but in Safari: wheel steps with Ctrl set though no key is down, which add up to 100 each
+// time the fingers spread by a factor of e. A negative step spreads them, to zoom in.
+const trackpadPinch = (x: number, y: number, deltaY: number) =>
   new WheelEvent('wheel', {bubbles: true, cancelable: true, clientX: x, clientY: y, ctrlKey: true, deltaY});
+
+// Ctrl and the wheel over a point of the frame, toward the screen (a negative step) to zoom in. The key goes down
+// first, which is what tells the wheel from a trackpad pinch.
+const wheel = (x: number, y: number, deltaY: number) => {
+  document.dispatchEvent(new KeyboardEvent('keydown', {ctrlKey: true, key: 'Control'}));
+  return trackpadPinch(x, y, deltaY);
+};
 
 // Safari reports a pinch on a trackpad as gesture events of its own, with the spread since the pinch began as `scale`.
 // jsdom has none, so a mouse event at the pointer carries the spread.
@@ -501,7 +509,8 @@ test('zooms with a trackpad pinch in Safari over one of the map’s buttons, and
   await sendTo(control('Show the whole map').querySelector('svg')!, ...pinch);
   // The map zooms around the pointer, and Safari leaves the page as it is
   expect(pinch.map((event) => event.defaultPrevented)).toEqual([true, true]);
-  expect(lastView().zoom).toBeCloseTo(zoomed.zoom * 1.25);
+  // The map zooms further than the fingers spread
+  expect(lastView().zoom).toBeCloseTo(zoomed.zoom * 1.25 ** 1.5);
   expect(unproject(lastView(), SIZE, LAST_BUTTON.x, LAST_BUTTON.y).x).toBeCloseTo(under.x, 6);
   expect(unproject(lastView(), SIZE, LAST_BUTTON.x, LAST_BUTTON.y).y).toBeCloseTo(under.y, 6);
   // The caller hears nothing new: the tile under the button is not hovered, neither before the view moves nor after
@@ -747,6 +756,17 @@ test('zooms by every step of a burst of wheel events', async () => {
   const before = lastView();
   await send(wheel(300, 225, -50), wheel(300, 225, -50));
   expect(lastView().zoom).toBeCloseTo(before.zoom * Math.exp(50 * 0.0022) ** 2);
+});
+
+test('zooms further than the fingers spread on a trackpad pinch, around the pointer', async () => {
+  await render();
+  const before = lastView();
+  const under = unproject(before, SIZE, 300, 225);
+  // The fingers spread by a fifth: e to the power of 0.2
+  await send(trackpadPinch(300, 225, -12), trackpadPinch(300, 225, -8));
+  expect(lastView().zoom).toBeCloseTo(before.zoom * Math.exp(0.2 * 1.5));
+  expect(unproject(lastView(), SIZE, 300, 225).x).toBeCloseTo(under.x, 6);
+  expect(unproject(lastView(), SIZE, 300, 225).y).toBeCloseTo(under.y, 6);
 });
 
 test('chooses a tall building in the back row from a tap on its wall drawn over the background', async () => {

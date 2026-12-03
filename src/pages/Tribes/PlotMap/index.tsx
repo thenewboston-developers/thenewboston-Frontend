@@ -3,7 +3,7 @@
 // A translucent model of what was picked follows the mouse or the keyboard cursor, green where the server will accept
 // it and red where it will not, and one click or Enter builds it there. A touch screen has no pointer to follow, so
 // there the model is pinned to a spot: a tap moves it, a finger drags it, and the buttons beside it build it or put it
-// away.
+// away. A finished weapon or defense is put down the same way.
 
 import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {Check, Hammer, X} from 'lucide-react';
@@ -38,6 +38,10 @@ export type PlotSelection = {id: number; kind: 'entity'} | (Cell & {kind: 'tile'
 
 export interface Placing {
   item: string;
+  // Whether Shift keeps placing: always while building, and for a finished thing while another like it waits
+  repeat?: boolean;
+  // Building raises something new on the spot. Placing puts down something finished, such as a weapon.
+  verb?: 'build' | 'place';
 }
 
 // The ground is flat: every tile's top is at height zero, on land and on the sea's surface alike
@@ -46,6 +50,27 @@ const BOUNDS: Bounds = {maxH: 1.6, maxX: PLOT_TILES, maxY: PLOT_TILES, minH: -0.
 // Work on another country's plot is private: its sites look a third of the way done
 const UNKNOWN_PROGRESS = 0.34;
 const STATUS: Record<string, string> = {constructing: 'under construction', upgrading: 'upgrading'};
+// What the map says while placing, by what placing does
+const WORDS = {
+  build: {
+    button: 'Build',
+    click: 'Click to build here.',
+    enter: 'Enter builds here.',
+    key: 'build',
+    more: 'Hold Shift to place more.',
+    refused: 'Cannot build here',
+    tap: 'Drag it into place, then tap Build.',
+  },
+  place: {
+    button: 'Place',
+    click: 'Click to place it here.',
+    enter: 'Enter places it here.',
+    key: 'place',
+    more: 'Hold Shift to place the next one.',
+    refused: 'Cannot place it here',
+    tap: 'Drag it into place, then tap Place.',
+  },
+};
 
 // What the bar over the map says while placing: what a click, a key or a finger does next, or why the building cannot
 // stand where it is
@@ -54,21 +79,24 @@ const guideFor = ({
   input,
   pinned,
   problem,
+  repeat,
   shown,
+  words,
 }: {
   busy: boolean;
   // What moves the footprint: the mouse, a pen or the keyboard cursor
   input?: MapPick['input'];
   pinned: boolean;
   problem?: CellProblem | null;
+  repeat: boolean;
   // The footprint follows the pointer or the keyboard cursor
   shown: boolean;
+  words: (typeof WORDS)['build'];
 }) => {
   if (busy) return 'Sending the order…';
   if (problem) return PROBLEM_TEXT[problem];
-  if (pinned) return 'Drag it into place, then tap Build.';
-  if (shown && input === 'key') return 'Enter builds here. Hold Shift to place more.';
-  if (shown) return 'Click to build here. Hold Shift to place more.';
+  if (pinned) return words.tap;
+  if (shown) return `${input === 'key' ? words.enter : words.click}${repeat ? ` ${words.more}` : ''}`;
   return 'Choose a spot on the plot.';
 };
 
@@ -101,7 +129,7 @@ const PlotMap = ({
   now: number;
   // A finger pinned what is being placed to this top-left tile
   onAnchor?: (cell: Cell) => void;
-  // Build what is being placed from this top-left tile. `more` keeps it in hand for the next one.
+  // Build or put down what is being placed from this top-left tile. `more` keeps placing.
   onBuild?: (cell: Cell, more: boolean) => void;
   onCancel?: () => void;
   onSelect?: (selection: PlotSelection) => void;
@@ -126,7 +154,9 @@ const PlotMap = ({
   // How far the middle of the pinned footprint was from the finger that took hold of it, so it does not jump under it
   const grip = useRef<Cell | null>(null);
   const item = placing?.item ?? null;
+  const repeat = placing?.repeat ?? placing?.verb !== 'place';
   const size = item ? footprintSize(catalog, item) : 1;
+  const words = WORDS[placing?.verb ?? 'build'];
 
   // The footprint follows the mouse or the keyboard cursor. Without either, as on a touch screen, and while an order is
   // on its way, it stays where it is pinned.
@@ -143,7 +173,15 @@ const PlotMap = ({
 
   // The footprint rests on its pin, where a finger can drag it and the buttons beside it build it or put it away
   const pinned = !!item && !!anchor && !preview && !busy;
-  const guide = guideFor({busy, input: hover?.input, pinned, problem: check?.problem, shown: !!preview});
+  const guide = guideFor({
+    busy,
+    input: hover?.input,
+    pinned,
+    problem: check?.problem,
+    repeat,
+    shown: !!preview,
+    words,
+  });
   const pin: MapPin | null =
     pinned && anchor && check
       ? {
@@ -153,7 +191,7 @@ const PlotMap = ({
                 <M.PinNote>{PROBLEM_SHORT[check.problem]}</M.PinNote>
               ) : (
                 <M.PinButton $tone="go" onClick={() => onBuild?.(anchor, false)} type="button">
-                  <Check aria-hidden size={17} strokeWidth={3} /> Build
+                  <Check aria-hidden size={17} strokeWidth={3} /> {words.button}
                 </M.PinButton>
               )}
               <M.PinButton $tone="quiet" aria-label="Cancel" onClick={onCancel} type="button">
@@ -278,7 +316,7 @@ const PlotMap = ({
       if (pick.input === 'touch') {
         setHover(null);
         if (!anchor || !covers({...anchor, size}, pick.cell.x, pick.cell.y)) onAnchor?.(spot);
-      } else if (checkPlotPlacement({anchor: spot, detail, item, size}).valid) onBuild?.(spot, pick.shift);
+      } else if (checkPlotPlacement({anchor: spot, detail, item, size}).valid) onBuild?.(spot, repeat && pick.shift);
       return;
     }
     const entity =
@@ -293,7 +331,7 @@ const PlotMap = ({
       if (!check?.problem || busy) return null;
       return (
         <>
-          <strong>Cannot build here</strong>
+          <strong>{words.refused}</strong>
           {PROBLEM_TEXT[check.problem]}
         </>
       );
@@ -361,7 +399,9 @@ const PlotMap = ({
         height={height}
         help={
           item
-            ? 'Placing. Use the arrow keys to move the footprint and Enter to build it there; Shift with Enter keeps placing, and Escape stops. Plus and minus zoom and the square brackets turn the view.'
+            ? `Placing. Use the arrow keys to move the footprint and Enter to ${words.key} it there; ${
+                repeat ? 'Shift with Enter keeps placing, and Escape stops' : 'Escape stops'
+              }. Plus and minus zoom and the square brackets turn the view.`
             : 'Use the arrow keys to move between tiles and Enter to select one. Plus and minus zoom and the square brackets turn the view. Drag to pan; pinch or hold Ctrl and scroll to zoom.'
         }
         label={item ? `Plot map: choose where the ${label(item).toLowerCase()} stands` : 'Plot map'}

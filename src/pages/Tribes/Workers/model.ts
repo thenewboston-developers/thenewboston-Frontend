@@ -1,6 +1,6 @@
 import {Tribe, TribesAccount, TribesJob, TribesPlot, TribesState} from 'types/tribes';
 
-import {label, ownedPlots, plotName} from '../common';
+import {ACCOUNTS, label, ownedPlots, plotName} from '../common';
 
 type Catalog = TribesState['catalog'];
 
@@ -28,6 +28,15 @@ export const KIND_WORDS: Record<TribesJob['kind'], {doing: string; todo: string}
   settle: {doing: 'Claiming', todo: 'Claim'},
   upgrade: {doing: 'Upgrading', todo: 'Upgrade'},
 };
+
+// What a moment on the queue's timeline holds: the job that runs then, or the empty stretch around it
+export interface TimelineSpot {
+  // Where the empty stretch begins: now, or when the job before it ends
+  from: number;
+  job?: TribesJob;
+  // When the next job starts. Left out after the last job, where new work goes.
+  until?: number;
+}
 
 export interface WorkQueue {
   // Seconds from now until the last job ends: new work starts after it
@@ -220,6 +229,15 @@ export const jobPlot = (state: TribesState, job: TribesJob) =>
     ? undefined
     : state.plots.find((plot) => plot.id === job.plot_id);
 
+// Where a job happens and where what it makes ends up
+export const jobFacts = (state: TribesState, job: TribesJob) => {
+  const plot = jobPlot(state, job);
+  return [
+    plot && job.kind !== 'settle' ? `On ${plotName(plot)}` : null,
+    job.destination ? `Delivers to ${ACCOUNTS.goods[job.destination].text.toLowerCase()}` : null,
+  ].filter((fact): fact is string => !!fact);
+};
+
 export const jobTitle = (state: TribesState, job: TribesJob) => {
   if (job.kind !== 'settle') return label(job.item);
   const plot = jobPlot(state, job);
@@ -259,6 +277,15 @@ export const plotsFor = (plots: TribesPlot[], item: string) =>
       plot.resources ? (plot.resources[item] ?? 0) > 0 : (plot.terrain === 'sea') === (item === 'fish'),
     )
     .sort((a, b) => (b.resources?.[item] ?? 0) - (a.resources?.[item] ?? 0) || a.id - b.id);
+
+// The job that runs at a moment, or the empty stretch that moment falls in. New work always starts after the last
+// job, so a gap between two jobs (left by cancelled work) stays empty until the queue is reordered.
+export const timelineAt = (queue: WorkQueue, at: number, now: number): TimelineSpot => {
+  const job = queue.jobs.find((entry) => Date.parse(entry.start_at) <= at && at < Date.parse(entry.end_at));
+  const ends = queue.jobs.map((entry) => Date.parse(entry.end_at)).filter((end) => end <= at);
+  const starts = queue.jobs.map((entry) => Date.parse(entry.start_at)).filter((start) => start > at);
+  return {from: Math.max(now, ...ends), job, until: starts.length ? Math.min(...starts) : undefined};
+};
 
 // The live price of finishing a building at once: one TNB for each minute left, as the server charges it
 export const speedUpPrice = (job: TribesJob, now: number) =>

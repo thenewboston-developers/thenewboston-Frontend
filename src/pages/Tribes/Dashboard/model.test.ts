@@ -4,7 +4,7 @@ import {testState} from '../testState';
 
 import {armyVital, briefing, landVital, mealsVital, shelterVital} from './model';
 
-// The test tournament ends six and a half days after this moment, and its two citizens eat ten meals a day
+// The test tournament ends six and a half days after this moment, and its two citizens eat six meals a day
 const NOW = Date.parse('2026-12-10T12:00:00Z');
 const HOUR = 3600000;
 
@@ -80,25 +80,25 @@ describe('meals', () => {
   };
 
   test('warns when the silo empties within a day', () => {
-    const vital = meals(8);
-    expect(vital.note).toEqual({signal: 'alert', text: 'Under a day left at 10 a day. Craft bread or smoked fish.'});
-    expect(vital.fill).toBeCloseTo(0.8 / 6.5);
+    const vital = meals(3);
+    expect(vital.note).toEqual({signal: 'alert', text: 'Under a day left at 6 a day. Craft bread or smoked fish.'});
+    expect(vital.fill).toBeCloseTo(0.5 / 6.5);
     expect(vital.mark).toBe(1);
   });
 
   test('says when the meals run out before the final battle', () => {
-    const vital = meals(40);
+    const vital = meals(24);
     expect(vital.note).toEqual({
       signal: 'warn',
-      text: 'Lasts 4 days at 10 a day. Craft more before the final battle.',
+      text: 'Lasts 4 days at 6 a day. Craft more before the final battle.',
     });
     expect(vital.fill).toBeCloseTo(4 / 6.5);
     expect(vital.mark).toBe(1);
   });
 
   test('marks the battle inside the bar once the meals outlast it', () => {
-    const vital = meals(70);
-    expect(vital.note).toEqual({signal: 'good', text: 'Lasts 7 days at 10 a day, past the final battle.'});
+    const vital = meals(42);
+    expect(vital.note).toEqual({signal: 'good', text: 'Lasts 7 days at 6 a day, past the final battle.'});
     expect(vital.fill).toBe(1);
     expect(vital.mark).toBeCloseTo(6.5 / 7);
   });
@@ -121,9 +121,9 @@ describe('meals', () => {
   });
 
   test('drops the battle mark once the cutoff has passed', () => {
-    const vital = meals(8, undefined, Date.parse('2026-12-17T00:00:01Z'));
+    const vital = meals(3, undefined, Date.parse('2026-12-17T00:00:01Z'));
     expect(vital.mark).toBeNull();
-    expect(vital.note).toEqual({signal: 'plain', text: 'Lasts under a day at 10 a day.'});
+    expect(vital.note).toEqual({signal: 'plain', text: 'Lasts under a day at 6 a day.'});
   });
 });
 
@@ -244,7 +244,7 @@ describe('briefing', () => {
 
   test('warns a day before the meals run out, unless the battle comes first', () => {
     const state = settled();
-    state.tribes[0].food = 8;
+    state.tribes[0].food = 3;
     expect(brief(state)).toMatchObject({
       action: {section: 'production', text: 'Craft food'},
       headline: 'Meals run out in under a day.',

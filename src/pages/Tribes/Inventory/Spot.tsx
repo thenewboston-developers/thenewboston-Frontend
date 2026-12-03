@@ -4,7 +4,7 @@ import {ArrowLeft, ArrowRight, Hammer, Tag} from 'lucide-react';
 import ItemIcon from '../art/ItemIcon';
 import {count, label} from '../common';
 
-import {Good, Place, PLACE_NAMES, Side, Stack, stackKey, stock} from './model';
+import {Good, Place, PLACE_NAMES, Side, Stack, stackCounts, stackKey} from './model';
 import * as S from './Styles';
 import {useDelta} from './useDelta';
 
@@ -38,7 +38,7 @@ const Spot = ({
   quick: string | null;
   side: Side;
 }) => {
-  const {free, listed, reserved} = stock(good, side);
+  const {free, listed, reserved} = stackCounts(good, side);
   const delta = useDelta(free);
   const empty = free + listed + reserved === 0;
   const name = label(good.item);

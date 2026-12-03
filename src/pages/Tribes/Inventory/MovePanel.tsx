@@ -19,7 +19,7 @@ import ItemIcon from '../art/ItemIcon';
 import {count, label, plural, wholeNumber} from '../common';
 
 import About from './About';
-import {Good, goodsName, listText, ownMove, PLACE_NAMES, Stack, stock} from './model';
+import {Good, goodsName, listText, ownMove, PLACE_NAMES, Stack, stackCounts} from './model';
 import * as S from './Styles';
 
 type Tone = 'error' | 'info' | 'success' | 'warning';
@@ -85,7 +85,7 @@ const MovePanel = ({
 
   const {item} = good;
   const {available, limit, room} = ownMove(state, tribe, good, stack.side);
-  const {listed, reserved} = stock(good, stack.side);
+  const {listed, reserved} = stackCounts(good, stack.side);
   const empty = available + listed + reserved === 0;
   const name = label(item);
   const placed = !!anchor;

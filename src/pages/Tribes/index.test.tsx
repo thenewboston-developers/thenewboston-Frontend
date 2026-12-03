@@ -3,7 +3,7 @@ import {createRoot, Root} from 'react-dom/client';
 import {MemoryRouter} from 'react-router-dom';
 
 import {getTribesPlot} from 'api/tribes';
-import {TribesBuilding, TribesJob, TribesPlotDetail, TribesState} from 'types/tribes';
+import {TribesBuilding, TribesJob, TribesPlotDetail, TribesState, TribesUnit} from 'types/tribes';
 
 import Tribes from './index';
 import {testState} from './testState';
@@ -142,6 +142,64 @@ const plotDetail = (plotId: number, buildings: TribesBuilding[] = []): TribesPlo
 // Answers each plot request with that plot's detail
 const servePlots = (buildings: Record<number, TribesBuilding[]> = {}) =>
   jest.mocked(getTribesPlot).mockImplementation(async (_tournament, plotId) => plotDetail(plotId, buildings[plotId]));
+// A card in the armory, found by the name of what waits there
+const armoryCard = (name: string) =>
+  Array.from(container.querySelectorAll<HTMLButtonElement>('button[aria-label*=" in the armory."]')).find((entry) =>
+    entry.getAttribute('aria-label')!.startsWith(`${name}:`),
+  )!;
+// An entry in the list of what the country has deployed
+const deployedUnit = (id: number) => container.querySelector(`button[data-unit-id="${id}"]`) as HTMLButtonElement;
+// A catapult as the snapshot lists it: in the armory unless told where it stands
+const catapultUnit = (id: number, placed: Partial<TribesUnit> = {}): TribesUnit => ({
+  controller_id: 1,
+  id,
+  item: 'catapult',
+  plot_id: null,
+  quantity: 1,
+  size: 3,
+  target_id: null,
+  tribe_id: 1,
+  valid_target_ids: [],
+  x: null,
+  y: null,
+  ...placed,
+});
+// Makes the server keep what the leader deploys: each accepted order moves the weapon in the snapshot, and each plot
+// is read with the weapons that stand on it
+const keepDeployments = () => {
+  action.mockImplementation(async (name: string, data: Record<string, number | null>) => {
+    if (name !== 'deploy') return true;
+    state.units = state.units.map((unit) =>
+      unit.id === data.unit_id
+        ? {
+            ...unit,
+            plot_id: data.plot_id ?? unit.plot_id,
+            target_id: data.target_id,
+            x: data.tile_x ?? unit.x,
+            y: data.tile_y ?? unit.y,
+          }
+        : unit,
+    );
+    return true;
+  });
+  jest.mocked(getTribesPlot).mockImplementation(async (_tournament, plotId) =>
+    plotDetail(
+      plotId,
+      state.units
+        .filter((unit) => unit.plot_id === plotId)
+        .map((unit) => ({
+          ...farm,
+          capacity: 0,
+          id: unit.id,
+          item: unit.item,
+          rate: 0,
+          size: unit.size,
+          x: unit.x!,
+          y: unit.y!,
+        })),
+    ),
+  );
+};
 // Keeps the next action on its way, as a slow server would, until the returned function settles it
 const holdNextAction = () => {
   let settle: (done: boolean) => void = () => undefined;
@@ -219,12 +277,12 @@ afterEach(async () => {
 });
 
 test('keeps tournament navigation and shows country food, shelter and storage', async () => {
-  state.tribes[0].food = 100;
+  state.tribes[0].food = 60;
   state.jobs = [fullQueue];
   await render();
   expect(container).toHaveTextContent('Feed your citizens. Build your country.');
   expect(container).toHaveTextContent('Shelter2of 4 beds taken');
-  expect(container).toHaveTextContent('Lasts 10 days at 10 a day, past the final battle.');
+  expect(container).toHaveTextContent('Lasts 10 days at 6 a day, past the final battle.');
   expect(container).toHaveTextContent('Warehouse');
   expect(container).toHaveTextContent('20 of 100 used');
   expect(button('Countries')).toBeDefined();
@@ -483,7 +541,10 @@ test('only the leader can remove members and manage weapon targets', async () =>
   ];
   await render('military');
   expect(container).toHaveTextContent('Build together. The leader aims.');
-  expect(button('Save position and target')).toBeUndefined();
+  expect(button('Move')).toBeUndefined();
+  expect(button('Set target')).toBeUndefined();
+  expect(map('Plot map')).toBeNull();
+  expect(getTribesPlot).not.toHaveBeenCalled();
   expect(button('Show range')).toBeDefined();
 });
 
@@ -506,35 +567,228 @@ test('lets a member manufacture weapons without choosing a deployed footprint', 
   ];
   await render('military');
   expect(container).toHaveTextContent('In the country armory · awaiting leader placement');
-  expect(button('Deploy from armory')).toBeUndefined();
-  expect(container.querySelector('[name="plot_id"]')).toBeNull();
-  expect(container.querySelector('[name="tile_x"]')).toBeNull();
+  expect(armoryCard('Catapult')).toBeUndefined();
+  expect(map('Plot map')).toBeNull();
   await submit('Queue weapon');
   expect(action).toHaveBeenCalledWith('queue_job', {kind: 'craft', item: 'catapult', quantity: 1, source: 'tribe'});
 });
 
-test('lets the leader deploy an armory weapon onto a concrete footprint', async () => {
-  state.units = [
-    {
-      id: 5,
-      tribe_id: 1,
-      controller_id: 1,
-      item: 'catapult',
-      quantity: 1,
-      plot_id: null,
-      x: null,
-      y: null,
-      size: 3,
-      target_id: null,
-      valid_target_ids: [],
-    },
-  ];
+test('hands the leader a weapon picked from the armory and places it where the keyboard cursor stands', async () => {
+  state.units = [catapultUnit(5)];
+  keepDeployments();
   await render('military');
-  await change(container.querySelector('[name="plot_id"]')!, '1');
-  await change(container.querySelector('[name="tile_x"]')!, '4');
-  await change(container.querySelector('[name="tile_y"]')!, '6');
-  await submit('Deploy from armory');
-  expect(action).toHaveBeenCalledWith('deploy', {unit_id: 5, plot_id: 1, tile_x: 3, tile_y: 5, target_id: null});
+  // The capital is open from the start, and nothing is asked about tiles or plots
+  expect(getTribesPlot).toHaveBeenCalledWith(1, 1, expect.any(AbortSignal));
+  expect(container.querySelector('[name="plot_id"], [name="tile_x"], [name="tile_y"]')).toBeNull();
+  expect(container).toHaveTextContent('Nothing is deployed yet.');
+  expect(armoryCard('Catapult')).toHaveAttribute(
+    'aria-label',
+    'Catapult: 3 × 3 tiles, 80 damage, range 2 plots. 1 in the armory.',
+  );
+  // A card picked with the keyboard hands the catapult to the plot map, whose cursor starts in the middle of the plot
+  await act(async () => armoryCard('Catapult').click());
+  expect(armoryCard('Catapult')).toHaveAttribute('aria-pressed', 'true');
+  expect(map('Plot map: choose where the catapult stands')).toHaveFocus();
+  expect(container).toHaveTextContent('Tile 9, 9: Grass. Catapult from tile 8, 8: fits here');
+  expect(container).toHaveTextContent('Enter places it here.');
+  expect(container).not.toHaveTextContent('Hold Shift');
+  expect(container).toHaveTextContent('Placing the catapult');
+  expect(container).toHaveTextContent('No other country is within 2 plots of this plot.');
+  await press(map('Plot map'), ['ArrowLeft', 'Enter']);
+  expect(action).toHaveBeenCalledTimes(1);
+  expect(action).toHaveBeenCalledWith('deploy', {plot_id: 1, target_id: null, tile_x: 6, tile_y: 7, unit_id: 5});
+  // Nothing is left in hand or in the armory, and the catapult is open where it stands
+  expect(map('Plot map: choose')).toBeNull();
+  expect(armoryCard('Catapult')).toBeUndefined();
+  expect(container).toHaveTextContent('The armory is empty.');
+  expect(deployedUnit(5)).toHaveAttribute('aria-pressed', 'true');
+  expect(deployedUnit(5)).toHaveTextContent('CatapultLand (1, 1) · tile 7, 8');
+  expect(button('Move')).toBeDefined();
+});
+
+test('shows one card for the armory’s weapons of a kind, and takes the next one while Shift is held', async () => {
+  state.units = [catapultUnit(5), catapultUnit(6)];
+  keepDeployments();
+  await render('military');
+  expect(armoryCard('Catapult')).toHaveTextContent('Catapult × 2');
+  await act(async () => armoryCard('Catapult').click());
+  expect(container).toHaveTextContent('Enter places it here. Hold Shift to place the next one.');
+  await act(async () => {
+    map('Plot map').dispatchEvent(new KeyboardEvent('keydown', {bubbles: true, key: 'Enter', shiftKey: true}));
+  });
+  expect(action).toHaveBeenLastCalledWith('deploy', {plot_id: 1, target_id: null, tile_x: 7, tile_y: 7, unit_id: 5});
+  // The second catapult is in hand, and it is the last
+  expect(map('Plot map: choose where the catapult stands')).not.toBeNull();
+  expect(armoryCard('Catapult')).toHaveAttribute('aria-pressed', 'true');
+  expect(armoryCard('Catapult')).toHaveAttribute('aria-label', expect.stringContaining('1 in the armory.'));
+  expect(container).not.toHaveTextContent('Hold Shift');
+  // It cannot stand on the first one
+  await press(map('Plot map'), ['Enter']);
+  expect(action).toHaveBeenCalledTimes(1);
+  expect(container).toHaveTextContent('Part of this footprint is already built on.');
+  await press(map('Plot map'), [...repeat('ArrowRight', 3), 'Enter']);
+  expect(action).toHaveBeenLastCalledWith('deploy', {plot_id: 1, target_id: null, tile_x: 10, tile_y: 7, unit_id: 6});
+  expect(map('Plot map: choose')).toBeNull();
+  // Escape puts a weapon back from anywhere on the page
+  state.units = [...state.units, catapultUnit(7)];
+  await render('military');
+  await act(async () => armoryCard('Catapult').click());
+  expect(map('Plot map: choose')).not.toBeNull();
+  await act(async () => {
+    document.dispatchEvent(new KeyboardEvent('keydown', {bubbles: true, key: 'Escape'}));
+  });
+  expect(map('Plot map: choose')).toBeNull();
+  expect(armoryCard('Catapult')).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('opens the plot a deployed weapon stands on, where the leader aims it and moves it over its own tiles', async () => {
+  state.plots.push(
+    {id: 3, x: 0, y: 1, terrain: 'land', tribe_id: 1, country_code: 'US', price: 0, buildings: []},
+    {id: 4, x: 1, y: 1, terrain: 'land', tribe_id: 2, country_code: 'IN', price: 0, buildings: []},
+  );
+  state.units = [catapultUnit(5, {plot_id: 3, target_id: 2, valid_target_ids: [2], x: 4, y: 4})];
+  keepDeployments();
+  await render('military');
+  expect(container).toHaveTextContent('Plot 1, 1');
+  expect(deployedUnit(5)).toHaveTextContent('CatapultLand (1, 2) · tile 5, 5 · aimed at India');
+  expect(button('Move')).toBeUndefined();
+  await act(async () => deployedUnit(5).click());
+  expect(getTribesPlot).toHaveBeenLastCalledWith(1, 3, expect.any(AbortSignal));
+  expect(container).toHaveTextContent('Plot 1, 2');
+  expect(container).toHaveTextContent('Aimed at India');
+  // Only the countries in range are offered as targets
+  expect(Array.from(field('target_id').querySelectorAll('option'), (option) => option.textContent)).toEqual([
+    'No target',
+    'India',
+  ]);
+  expect(field('target_id').value).toBe('2');
+  await change(field('target_id'), '');
+  await submit('Set target');
+  expect(action).toHaveBeenLastCalledWith('deploy', {target_id: null, unit_id: 5});
+  expect(container).toHaveTextContent('No target');
+  expect(field('target_id').value).toBe('');
+  await change(field('target_id'), '2');
+  await submit('Set target');
+  expect(action).toHaveBeenLastCalledWith('deploy', {target_id: 2, unit_id: 5});
+  // Move picks it up. The keyboard cursor starts where it stands, and its own tiles are free for it.
+  await act(async () => button('Move').click());
+  expect(map('Plot map: choose where the catapult stands')).toHaveFocus();
+  expect(container).toHaveTextContent('From this plot it reaches India.');
+  expect(button('Leave it where it is')).toBeDefined();
+  await press(map('Plot map'), [...repeat('ArrowRight', 2), 'Enter']);
+  expect(action).toHaveBeenLastCalledWith('deploy', {plot_id: 3, target_id: 2, tile_x: 6, tile_y: 4, unit_id: 5});
+  expect(map('Plot map: choose')).toBeNull();
+  expect(deployedUnit(5)).toHaveTextContent('CatapultLand (1, 2) · tile 7, 5 · aimed at India');
+  // Leaving it where it is sends nothing
+  await act(async () => button('Move').click());
+  await act(async () => button('Leave it where it is').click());
+  expect(action).toHaveBeenCalledTimes(3);
+  expect(map('Plot map: choose')).toBeNull();
+});
+
+test('carries a weapon in hand to another of the country’s plots, and clears a target that is out of range there', async () => {
+  state.plots.push(
+    {id: 3, x: 0, y: 1, terrain: 'land', tribe_id: 2, country_code: 'IN', price: 0, buildings: []},
+    {id: 4, x: 2, y: 0, terrain: 'sea', tribe_id: null, price: 30, buildings: []},
+    {id: 5, x: 3, y: 0, terrain: 'land', tribe_id: 1, country_code: 'US', price: 0, buildings: []},
+  );
+  state.units = [catapultUnit(5, {plot_id: 1, target_id: 2, valid_target_ids: [2], x: 4, y: 4})];
+  keepDeployments();
+  await render('military');
+  await act(async () => deployedUnit(5).click());
+  await act(async () => button('Move').click());
+  expect(container).toHaveTextContent('From this plot it reaches India.');
+  // Another country's plot is not a place for it, and it stays in hand
+  await pick('World map', ['ArrowDown']);
+  expect(container).toHaveTextContent('Weapons and defenses stand on your own country’s plots.');
+  expect(container).toHaveTextContent('Plot 1, 1');
+  // One of the country's own plots opens, three plots from India: too far for a catapult
+  await pick('World map', ['ArrowUp', ...repeat('ArrowRight', 3)]);
+  expect(getTribesPlot).toHaveBeenLastCalledWith(1, 5, expect.any(AbortSignal));
+  expect(container).toHaveTextContent('Plot 4, 1');
+  expect(container).toHaveTextContent('No other country is within 2 plots of this plot.');
+  expect(container).toHaveTextContent(
+    'It is aimed at India, which is out of range from this plot. Placing it here clears its target.',
+  );
+  await pick('Plot map');
+  expect(action).toHaveBeenCalledTimes(1);
+  expect(action).toHaveBeenCalledWith('deploy', {plot_id: 5, target_id: null, tile_x: 7, tile_y: 7, unit_id: 5});
+  expect(deployedUnit(5)).toHaveTextContent('CatapultLand (4, 1) · tile 8, 8');
+  expect(deployedUnit(5)).not.toHaveTextContent('aimed at');
+});
+
+test('pins a weapon picked by a finger to a free spot, where Place deploys it and a refused order leaves it', async () => {
+  state.units = [catapultUnit(5)];
+  // jsdom lays nothing out, and the pin's buttons are placed against the map's frame
+  const measured = jest.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+    bottom: 450,
+    height: 450,
+    left: 0,
+    right: 600,
+    toJSON: () => ({}),
+    top: 0,
+    width: 600,
+    x: 0,
+    y: 0,
+  });
+  const pin = () => container.querySelector('[role="group"][aria-label="Place the catapult"]');
+  try {
+    servePlots();
+    await render('military');
+    // A press by a finger on the card, then the click that follows it
+    await act(async () => {
+      const down = new MouseEvent('pointerdown', {bubbles: true});
+      Object.defineProperty(down, 'pointerType', {value: 'touch'});
+      armoryCard('Catapult').dispatchEvent(down);
+      armoryCard('Catapult').dispatchEvent(new MouseEvent('click', {bubbles: true, detail: 1}));
+    });
+    expect(pin()).not.toBeNull();
+    expect(container).toHaveTextContent('Drag it into place, then tap Place.');
+    action.mockResolvedValueOnce(false);
+    await act(async () => (pin()!.querySelector('button') as HTMLButtonElement).click());
+    expect(action).toHaveBeenLastCalledWith('deploy', {plot_id: 1, target_id: null, tile_x: 6, tile_y: 6, unit_id: 5});
+    expect(pin()).not.toBeNull();
+    keepDeployments();
+    await act(async () => (pin()!.querySelector('button') as HTMLButtonElement).click());
+    expect(action).toHaveBeenCalledTimes(2);
+    expect(pin()).toBeNull();
+    expect(deployedUnit(5)).toHaveTextContent('CatapultLand (1, 1) · tile 7, 7');
+  } finally {
+    measured.mockRestore();
+  }
+});
+
+test('opens the country’s sea for a war galley picked on land, and says so when the country holds none', async () => {
+  state.catalog.units.war_galley = {damage: 60, range: 2, sea: true, size: 3};
+  state.units = [{...catapultUnit(5), item: 'war_galley'}];
+  servePlots();
+  await render('military');
+  expect(armoryCard('War galley')).toHaveAttribute('aria-disabled', 'true');
+  expect(armoryCard('War galley')).toHaveTextContent('Needs a sea plot, and your country holds none.');
+  await act(async () => armoryCard('War galley').click());
+  expect(map('Plot map: choose')).toBeNull();
+  // With a sea plot of its own, picking the galley opens that plot instead of the capital's land
+  state.plots = state.plots.map((plot) => (plot.id === 2 ? {...plot, country_code: 'US', tribe_id: 1} : plot));
+  await render('military');
+  expect(armoryCard('War galley')).toHaveAttribute('aria-disabled', 'false');
+  await act(async () => armoryCard('War galley').click());
+  expect(getTribesPlot).toHaveBeenLastCalledWith(1, 2, expect.any(AbortSignal));
+  expect(container).toHaveTextContent('Plot 2, 1');
+  expect(map('Plot map: choose where the war galley stands')).not.toBeNull();
+  expect(container).toHaveTextContent('War galley from tile 8, 8: fits here');
+});
+
+test('lists what is deployed plot by plot, whatever order the server sends it in', async () => {
+  state.plots.push({id: 5, x: 3, y: 0, terrain: 'land', tribe_id: 1, country_code: 'US', price: 0, buildings: []});
+  state.units = [
+    catapultUnit(9, {plot_id: 5, x: 1, y: 1}),
+    catapultUnit(7, {plot_id: 1, x: 8, y: 8}),
+    catapultUnit(6, {plot_id: 1, x: 1, y: 1}),
+  ];
+  servePlots();
+  await render('military');
+  const listed = Array.from(container.querySelectorAll('button[data-unit-id]'));
+  expect(listed.map((entry) => entry.getAttribute('data-unit-id'))).toEqual(['6', '7', '9']);
 });
 
 test('opens a plot from the world map and builds what is picked from the menu where the keyboard cursor stands', async () => {

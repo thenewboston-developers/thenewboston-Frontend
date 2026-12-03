@@ -1013,6 +1013,7 @@ export const TimelineBlocked = styled.span`
   position: absolute;
 `;
 
+// The job being done and the one under the pointer are drawn at full strength
 export const TimelineSegment = styled.span<{$kind: Kind; $running: boolean}>`
   background: ${({$kind}) => KIND_COLORS[$kind].fill};
   border-right: 2px solid #ece6d6;
@@ -1023,7 +1024,12 @@ export const TimelineSegment = styled.span<{$kind: Kind; $running: boolean}>`
   top: 0;
   transition:
     left 0.8s ${easing.out},
+    opacity 0.15s ease,
     width 0.8s ${easing.out};
+
+  &:hover {
+    opacity: 1;
+  }
 
   ${still};
 `;
@@ -1045,6 +1051,14 @@ export const TimelineTrack = styled.div`
   height: 12px;
   overflow: hidden;
   position: relative;
+`;
+
+export const TipDot = styled.i<{$kind: Kind}>`
+  background: ${({$kind}) => KIND_COLORS[$kind].fill};
+  border-radius: 50%;
+  flex: none;
+  height: 7px;
+  width: 7px;
 `;
 
 export const VisuallyHidden = styled.span`
