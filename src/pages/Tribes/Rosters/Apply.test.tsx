@@ -66,7 +66,29 @@ test('shows the fee beside what the wallet holds and sends the fee that was on s
     ['India’s treasury', false],
   ]);
   expect(payer().value).toBe('personal');
-  expect(container).toHaveTextContent('Charged only if the leader approves.');
+  // Both notes are in the page so the form keeps its height. Only the one for the chosen payer is shown.
+  const notes = () =>
+    Array.from(container.querySelectorAll<HTMLElement>('p[aria-hidden]'), (note) => [
+      note.textContent!.split('.')[0],
+      note.getAttribute('aria-hidden'),
+      note.style.visibility,
+    ]);
+  expect(notes()).toEqual([
+    ['Charged only if the leader approves', 'false', ''],
+    ['You are not charged', 'true', 'hidden'],
+  ]);
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(payer(), 'tribe');
+    payer().dispatchEvent(new Event('change', {bubbles: true}));
+  });
+  expect(notes()).toEqual([
+    ['Charged only if the leader approves', 'true', 'hidden'],
+    ['You are not charged', 'false', ''],
+  ]);
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(payer(), 'personal');
+    payer().dispatchEvent(new Event('change', {bubbles: true}));
+  });
   // Someone joining their first country has no work to lose, so the form does not talk about a move
   expect(container).not.toHaveTextContent('If the move fails');
   await send();

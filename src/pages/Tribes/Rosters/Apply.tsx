@@ -8,6 +8,8 @@ import {ActionForm, count} from '../common';
 import {ApplyPlan, applyPlan, movingNote, owner} from './membership';
 import * as S from './Styles';
 
+const PAYERS: ApplyPlan['payer'][] = ['personal', 'tribe'];
+
 // A country card's apply button. It opens what joining costs, who pays, and what the player agrees to. A wallet that
 // does not cover the fee is said here, to the player, instead of to the leader when their approval fails.
 const Apply = ({
@@ -79,7 +81,18 @@ const Apply = ({
                 <span>{plan.note}</span>
               </S.RequestNote>
             ) : (
-              <S.Hint>{plan.note}</S.Hint>
+              // Both answers hold the same place, so choosing who pays never moves the button below
+              <S.ApplyHints>
+                {PAYERS.map((payer) => (
+                  <S.Hint
+                    aria-hidden={payer !== plan.payer}
+                    key={payer}
+                    style={{visibility: payer === plan.payer ? undefined : 'hidden'}}
+                  >
+                    {applyPlan(state, country, payer).note}
+                  </S.Hint>
+                ))}
+              </S.ApplyHints>
             )}
             {from && (
               <S.ApplyNote>

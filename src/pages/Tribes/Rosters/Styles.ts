@@ -58,6 +58,15 @@ export const ApplyForm = styled.div`
   }
 `;
 
+// Every note the payer choice can show, stacked in one cell: the slot is as tall as the longest at any width
+export const ApplyHints = styled.div`
+  display: grid;
+
+  > * {
+    grid-area: 1 / 1;
+  }
+`;
+
 // What applying leads to, said inside the form the player is about to send
 export const ApplyNote = styled.p`
   align-items: flex-start;
