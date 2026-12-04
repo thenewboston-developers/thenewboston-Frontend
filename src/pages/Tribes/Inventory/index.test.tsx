@@ -186,7 +186,17 @@ describe('storage', () => {
 
     const warehouse = container.querySelector('[aria-label="What fills the warehouse"]')!.parentElement!;
     expect(warehouse.textContent).toContain('Full');
-    expect(container.textContent).toContain('Full. Work loses whatever does not fit here.');
+    expect(container.textContent).toContain(
+      'Full. Work that delivers here puts what does not fit in the worker’s own pack, and loses it only if that is full too.',
+    );
+  });
+
+  test('says a full pack has nowhere to pass work on to', async () => {
+    const state = testState();
+    state.viewer!.storage = {capacity: 100, used: 100};
+    await render({state});
+
+    expect(container.textContent).toContain('Full. Work that delivers here loses whatever does not fit.');
   });
 });
 

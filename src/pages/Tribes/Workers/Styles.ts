@@ -518,12 +518,12 @@ export const KindTag = styled.span<{$kind: Kind}>`
   white-space: nowrap;
 `;
 
-export const Ledger = styled.dl`
+export const Ledger = styled.dl<{$columns?: number}>`
   background: rgba(255, 255, 255, 0.72);
   border: 1px solid ${LOSS.line};
   border-radius: 10px;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(${({$columns = 3}) => $columns}, minmax(0, 1fr));
   margin: 0;
 
   > div {
@@ -560,6 +560,23 @@ export const Ledger = styled.dl`
     letter-spacing: 0;
     white-space: nowrap;
   }
+
+  /* Four figures do not fit side by side in a narrow panel: two rows of two */
+  ${({$columns = 3}) =>
+    $columns > 3 &&
+    css`
+      @container tribes-loss (max-width: 320px) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+
+        > div:nth-child(odd) {
+          border-left: 0;
+        }
+
+        > div:nth-child(n + 3) {
+          border-top: 1px solid ${LOSS.line};
+        }
+      }
+    `}
 `;
 export const LedgerLoss = styled.div`
   dd {
@@ -594,6 +611,7 @@ export const Loss = styled.div`
   background: ${palette.goldWash};
   border: 1px solid ${LOSS.line};
   border-radius: 12px;
+  container: tribes-loss / inline-size;
   display: grid;
   gap: 10px;
   padding: 12px;

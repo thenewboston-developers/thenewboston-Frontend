@@ -282,7 +282,7 @@ test('keeps tournament navigation and shows country food, shelter and storage', 
   state.tribes[0].food = 60;
   state.jobs = [fullQueue];
   await render();
-  expect(container).toHaveTextContent('Feed your citizens. Build your country.');
+  expect(container).toHaveTextContent('United States · All caught up');
   expect(container).toHaveTextContent('Shelter2of 4 beds taken');
   expect(container).toHaveTextContent('Lasts 10 days at 6 a day, past the final battle.');
   expect(container).toHaveTextContent('Warehouse');
@@ -537,13 +537,18 @@ test('shows the shared election schedule once and the setup rule once above the 
   // A citizen follows the schedule on their own ballot, so the other countries' cards do not repeat it
   expect(terms('India')).toEqual(['Shelter', 'Fee to join']);
   expect(countries()).not.toHaveTextContent(/Voting open|Not elected yet|Only the organizer can add/);
-  expect(
-    occurrences('Leaders are elected when voting closes at kickoff. Until then, only the organizer adds citizens.'),
-  ).toBe(1);
+  expect(occurrences('Applications open at kickoff, ')).toBe(1);
+  expect(occurrences('once each country has elected its leader. Until then, the organizer places players.')).toBe(1);
   expect(button('Apply to move here')).toBeUndefined();
   state.viewer!.id = 99;
   state.viewer!.tribe_id = null;
   await render('rosters');
+  // Someone without a country is told how players get one at each stage, and that this stage has no sign-up form
+  expect(container.querySelector('[aria-label="How to become a citizen"]')).toHaveTextContent(
+    'Before kickoff: the organizer places players',
+  );
+  expect(occurrences('The organizer places you before kickoff.')).toBe(1);
+  expect(container).toHaveTextContent('From kickoff: apply yourself, or be invited');
   // Without a ballot of their own, the viewer sees the schedule once, above the cards
   expect(occurrences('Voting open')).toBe(1);
   expect(occurrences('Voting closes at kickoff')).toBe(1);
@@ -570,7 +575,8 @@ test('opens the fee choice for one country at a time and closes it once the appl
   expect(container).toHaveTextContent('Who pays the 20 TNB fee?');
   await change(payers[0], 'tribe');
   await submit('Send application');
-  expect(action).toHaveBeenCalledWith('apply_join', {tribe_id: 2, payer: 'tribe'});
+  // The fee on screen travels with the application, so the applicant is never charged more without agreeing again
+  expect(action).toHaveBeenCalledWith('apply_join', {max_fee: 20, tribe_id: 2, payer: 'tribe'});
   expect(container.querySelector('[name="payer"]')).toBeNull();
   expect(apply('India')).toHaveAttribute('aria-expanded', 'false');
 });
@@ -1643,7 +1649,7 @@ test('keeps another country’s target secret during the tournament', async () =
   expect(container).toHaveTextContent('80 damage · range 2 plots · No target');
 });
 
-test('warns before crafting more food than the silo can hold', async () => {
+test('delivers crafted food to the player’s pack when the silo is full', async () => {
   state.tribes[0].storage!.food = {used: 100, capacity: 100};
   state.viewer!.inventory = {timber: 5, wheat: 8};
   await render('production');
@@ -1651,15 +1657,15 @@ test('warns before crafting more food than the silo can hold', async () => {
   expect(field('quantity').value).toBe('');
   await act(async () => (container.querySelector('[name="source"][value="personal"]') as HTMLInputElement).click());
   await change(field('quantity'), '2');
-  expect(container).toHaveTextContent('2 bread would be lostThe silo is full.');
-  // Queueing stays possible, under a button that says what it is
-  await submit('Queue anyway');
+  // A full silo is not chosen ahead of a pack with room, so there is nothing to warn about
+  expect(container).not.toHaveTextContent('would be lost');
+  await submit('Queue crafting');
   expect(action).toHaveBeenCalledWith('queue_job', {
     kind: 'craft',
     plot_id: 1,
     item: 'bread',
     quantity: 2,
-    destination: 'tribe',
+    destination: 'personal',
     source: 'personal',
   });
 });
@@ -1712,22 +1718,29 @@ test('checks the combined order against pack capacity', async () => {
   expect(action).not.toHaveBeenCalled();
 });
 
-test('includes weapon footprint placement in a country order', async () => {
+test('buys a weapon for the country on the spot the leader chose on the plot map', async () => {
   state.listings = [
     {id: 7, kind: 'sell', item: 'catapult', quantity: 1, price: 20, user_id: 3, tribe_id: 2, account: 'tribe'},
   ];
+  servePlots();
   await render('market');
   expect(container.querySelector('[name="quantity-7"]')).toBeNull();
-  await act(async () => button('Buy for United States').click());
-  await act(async () => button('Add').click());
-  await change(container.querySelector('[name="plot-7"]')!, '1');
-  await change(container.querySelector('[name="column-7"]')!, '5');
-  await change(container.querySelector('[name="row-7"]')!, '6');
-  await submit('Buy');
+  await act(async () => button('Place and buy').click());
+  // The purchase takes over the screen. It is drawn over the whole page, outside the game's own element.
+  const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+  expect(container.contains(dialog)).toBe(false);
+  expect(dialog).toHaveAccessibleName('Buy and place the catapult');
+  const plotMap = dialog.querySelector<HTMLElement>('[role="application"][aria-label^="Plot map"]')!;
+  await press(plotMap, [...repeat('ArrowLeft', 3), ...repeat('ArrowUp', 2), 'Enter']);
+  expect(action).not.toHaveBeenCalled();
+  expect(dialog).toHaveTextContent('Catapult from India, standing on Land (1, 1), tile 5, 6');
+  const buy = Array.from(dialog.querySelectorAll('button')).find((entry) => entry.textContent === 'Buy for 20 TNB')!;
+  await act(async () => buy.click());
   expect(action).toHaveBeenCalledWith('fill_listings', {
     account: 'tribe',
-    orders: [{listing_id: 7, quantity: 1, plot_id: 1, tile_x: 4, tile_y: 5}],
+    orders: [{listing_id: 7, plot_id: 1, quantity: 1, tile_x: 4, tile_y: 5}],
   });
+  expect(dialog).toHaveTextContent('Bought for 20 TNB from the treasury');
 });
 
 test('only reorders the viewer’s unstarted jobs', async () => {
@@ -1861,7 +1874,11 @@ test('shows a nonmember applicant’s supplied username to the receiving leader'
     },
   ];
   await render('rosters');
-  expect(container).toHaveTextContent('new-player · Fee paid by the joining player');
+  expect(container).toHaveTextContent('new-player wants to join United States');
+  expect(container).toHaveTextContent('Fee now 40 TNB, paid from new-player’s wallet');
+  // A leader finds players by username. The numeric user ID field is gone.
+  expect(container.querySelector('[role="combobox"]')).toHaveAttribute('placeholder', 'Search by username');
+  expect(container.querySelector('[name="user_id"]')).toBeNull();
 });
 
 describe('requests to join that wait for the player', () => {

@@ -74,7 +74,14 @@ export interface TribesJob {
   quantity: number;
   completed: number;
   expected_amount?: number;
+  // The store this job delivers to is likely to be full for some of its output
   storage_warning?: boolean;
+  // Some of that output is likely to be lost: for goods sent to the country, the worker's pack is likely to be full
+  // as well. Left out by jobs queued before the server said.
+  storage_loss?: boolean;
+  // What a full warehouse or silo has passed on to the worker's own pack so far, and what fitted in neither
+  output_to_pack?: number;
+  output_lost?: number;
   speed_up_price?: number;
   plot_id: number | null;
   start_at: string;
@@ -324,11 +331,23 @@ export interface TribesApplication {
   id: number;
   user_id: number;
   username: string;
+  // Sent while the request is pending, because the player may not be a citizen anywhere yet
+  avatar?: string | null;
   tribe_id: number;
   inviter_id?: number | null;
   payer: 'personal' | 'tribe' | 'inviter';
   status: string;
   kind: 'application' | 'invitation';
+  // The most that is charged until whoever pays agrees to more. Requests sent before fees were capped lack it.
+  max_fee?: number;
+}
+// A player found by username for an invitation. `reason` says why they cannot be invited now.
+export interface TribesInviteCandidate {
+  id: number;
+  username: string;
+  avatar: string | null;
+  eligible: boolean;
+  reason: string | null;
 }
 export interface TribesBuilding {
   id: number;

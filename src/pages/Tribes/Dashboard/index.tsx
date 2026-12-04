@@ -6,28 +6,42 @@ import Activity from '../Activity';
 import EmptyState from '../components/EmptyState';
 import Messages from '../Messages';
 import {ElectionCallout} from '../Rosters/ElectionCard';
-import {palette} from '../theme';
+import {requestView} from '../Rosters/membership';
 import {WorkerQueue} from '../Workers';
 
-import {briefing} from './model';
+import Briefing from './Briefing';
 import Storage from './Storage';
 import * as S from './Styles';
 import Vitals from './Vitals';
 
 const Dashboard = (props: TribesPanelProps) => {
-  const {canPlay, go, now, state, tribe} = props;
+  const {go, now, state, tribe} = props;
 
-  if (!tribe)
+  if (!tribe) {
+    // An invitation or an application of the viewer's own is the one thing to act on, so it takes the card's place
+    const request = (state.applications ?? []).find(
+      (entry) => entry.status === 'pending' && entry.user_id === state.viewer?.id,
+    );
+    const view = request ? requestView(state, request) : null;
+    let open = 'View countries';
+    let text =
+      'Every country shares its land, storage and treasury among its citizens. Apply to one with a free bed, or look over the map first. Your existing personal market listings remain active.';
+    if (view && request?.kind === 'invitation') {
+      open = 'Answer the invitation';
+      text = `${view.detail}. Accept or decline it on the Countries page. You become a citizen the moment you accept.`;
+    } else if (view) {
+      open = 'See your application';
+      text = `${view.detail}. The country’s leader answers it. Until then you can cancel it on the Countries page.`;
+    }
     return (
       <S.Overview>
         <S.Card>
-          <EmptyState scene="banners" title="Join a country">
-            Every country shares its land, storage and treasury among its citizens. Apply to one with a free bed, or
-            look over the map first. Your existing personal market listings remain active.
+          <EmptyState scene="banners" title={view?.title ?? 'Join a country'}>
+            {text}
           </EmptyState>
           <S.Actions style={{justifyContent: 'center', marginTop: 16}}>
             <S.Button onClick={() => go?.('rosters')}>
-              View countries <ArrowRight size={16} />
+              {open} <ArrowRight size={16} />
             </S.Button>
             <S.Button $secondary onClick={() => go?.('world')}>
               Explore the world map
@@ -36,35 +50,12 @@ const Dashboard = (props: TribesPanelProps) => {
         </S.Card>
       </S.Overview>
     );
-
-  const brief = briefing(state, tribe, now, canPlay);
-  const urgent = brief.signal === 'alert';
-  // The second button is the standing way to the country page, unless the first already leads there
-  const second =
-    brief.action.section === 'rosters'
-      ? {section: 'world', text: 'Manage buildings'}
-      : {section: 'rosters', text: 'Country and elections'};
+  }
 
   return (
     <S.Overview>
       <ElectionCallout country={tribe} go={go} now={now} state={state} />
-      <S.Card $dark>
-        <S.Eyebrow $light>
-          {brief.signal !== 'plain' && <S.Live $color={urgent ? palette.ember : undefined} aria-hidden />}
-          {tribe.name}
-          {brief.signal !== 'plain' && ` · ${urgent ? 'Needs attention' : 'Next step'}`}
-        </S.Eyebrow>
-        <h2>{brief.headline}</h2>
-        <S.BriefingText $dark>{brief.text}</S.BriefingText>
-        <S.Actions>
-          <S.Button $variant="accent" onClick={() => go?.(brief.action.section)}>
-            {brief.action.text} <ArrowRight size={16} />
-          </S.Button>
-          <S.Button $secondary onClick={() => go?.(second.section)}>
-            {second.text}
-          </S.Button>
-        </S.Actions>
-      </S.Card>
+      <Briefing {...props} />
       <Vitals go={go} now={now} state={state} tribe={tribe} />
       <Storage go={go} state={state} tribe={tribe} />
       <WorkerQueue {...props} overview />

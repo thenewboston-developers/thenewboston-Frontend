@@ -2,19 +2,35 @@ import {act} from 'react';
 import {createRoot, Root} from 'react-dom/client';
 import {MemoryRouter} from 'react-router-dom';
 
-import {TribesPanelProps, TribesState} from 'types/tribes';
+import {getTribesPlot} from 'api/tribes';
+import {TribesBuilding, TribesPanelProps, TribesPlotDetail, TribesState} from 'types/tribes';
 
 import {testState} from '../testState';
 
 import Market from './index';
 
+jest.mock('api/tribes', () => ({getTribesPlot: jest.fn()}));
+jest.mock('../useTribes', () => ({errorMessage: () => 'Could not load plot.'}));
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
 
+// What stands on each plot, as the server would list it the next time the plot is read
+let buildings: Record<number, TribesBuilding[]>;
 let container: HTMLDivElement;
 let root: Root;
 let state: TribesState;
 const action = jest.fn();
 const go = jest.fn();
+const catapult = {
+  account: 'tribe' as const,
+  id: 23,
+  item: 'catapult',
+  kind: 'sell' as const,
+  price: 50,
+  quantity: 1,
+  tribe_id: 2,
+  unit_id: 9,
+  user_id: 3,
+};
 
 const button = (text: string) =>
   Array.from(container.querySelectorAll('button')).find((entry) => entry.textContent?.trim() === text);
@@ -47,6 +63,33 @@ const submit = async (form: HTMLFormElement | null) =>
 const submitOrder = async () => submit(container.querySelector('form'));
 const card = (title: string) => container.querySelector(`[aria-labelledby="${title}"]`)!;
 const createField = (name: string) => card('market-create-title').querySelector<HTMLInputElement>(`[name="${name}"]`)!;
+// The dialog a weapon or defense is bought in. It is drawn over the whole page, outside the market's own element.
+const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
+const dialogButton = (text: string) =>
+  Array.from(dialog()?.querySelectorAll('button') ?? []).find((entry) => entry.textContent?.trim() === text);
+// One of the dialog's two maps, found by the start of its label. Both are driven by the keyboard here.
+const map = (name: string) => dialog()!.querySelector<HTMLElement>(`[role="application"][aria-label^="${name}"]`)!;
+// The row button that opens the dialog for a listing
+const placeAndBuy = (who: string, item: string, price: number) =>
+  labelled(`Choose where ${who}’s ${item} stands, then buy it for ${price} TNB`) as HTMLButtonElement | null;
+// Opens the dialog for a listing the way a browser does: the listing's button has the focus when it is pressed
+const open = async (who: string, item: string, price: number) => {
+  const opener = placeAndBuy(who, item, price)!;
+  await act(async () => opener.focus());
+  await click(opener);
+};
+const press = async (element: HTMLElement, keys: string[]) =>
+  keys.reduce(
+    (previous, key) =>
+      previous.then(() =>
+        act(async () => {
+          element.dispatchEvent(new KeyboardEvent('keydown', {bubbles: true, key}));
+        }),
+      ),
+    Promise.resolve(),
+  );
+// The bar under the dialog's maps: what is bought, where it will stand and what the treasury pays
+const review = () => dialog()!.querySelector('footer')!;
 const render = async (props: Partial<TribesPanelProps> = {}) =>
   act(async () => {
     root.render(
@@ -67,8 +110,19 @@ const render = async (props: Partial<TribesPanelProps> = {}) =>
 
 beforeEach(() => {
   action.mockReset().mockResolvedValue(true);
+  buildings = {};
   go.mockReset();
   state = testState();
+  // A plot's detail as the server sends it: every tile of the plot's own ground, and what stands there
+  jest.mocked(getTribesPlot).mockReset();
+  jest.mocked(getTribesPlot).mockImplementation(
+    async (_tournament, plotId): Promise<TribesPlotDetail> => ({
+      buildings: buildings[plotId] ?? [],
+      plot: state.plots.find((entry) => entry.id === plotId)!,
+      tile_size: 16,
+      tiles: Array.from({length: 256}, (_, index) => ({terrain: 'grass', x: index % 16, y: Math.floor(index / 16)})),
+    }),
+  );
   // maya leads the United States and holds 5 timber; sam lives in India
   state.listings = [
     {id: 11, kind: 'sell', item: 'wheat', quantity: 50, price: 1, user_id: null, tribe_id: null, account: 'tribe'},
@@ -255,45 +309,225 @@ test('leaves weapons to the leader', async () => {
   expect(button('Cancel')).toBeUndefined();
 });
 
-test('asks for a single free tile, anywhere on the plot, when the leader buys a stone wall', async () => {
+test('gives a weapon no quantity, plot, column or row to fill in', async () => {
+  state.catalog.defense_sizes = {stone_wall: 1};
+  state.listings = [
+    catapult,
+    {id: 24, kind: 'sell', item: 'stone_wall', quantity: 1, price: 30, user_id: 3, tribe_id: 2, account: 'tribe'},
+  ];
+  await render();
+  expect(rows('Players and countries')).toHaveLength(2);
+  expect(rows('Players and countries').some((row) => row.querySelector('input, select'))).toBe(false);
+  expect(placeAndBuy('India', 'catapult', 50)).toHaveTextContent('Place and buy');
+  expect(placeAndBuy('India', 'stone wall', 30)).toHaveAttribute('aria-haspopup', 'dialog');
+  // Weapons are bought one at a time, so the goods order never holds one
+  expect(container).toHaveTextContent('Nothing in your order yet');
+  expect(dialog()).toBeNull();
+  expect(getTribesPlot).not.toHaveBeenCalled();
+});
+
+test('lets the leader choose a weapon’s spot on the plot map, review the charge and then buy it', async () => {
+  state.listings = [catapult];
+  await render();
+  // The treasury pays for a weapon whichever account the goods order uses
+  expect(radio('market-account', 'personal').checked).toBe(true);
+  await open('India', 'catapult', 50);
+  expect(dialog()).toHaveAttribute('aria-modal', 'true');
+  expect(dialog()).toHaveAccessibleName('Buy and place the catapult');
+  expect(dialog()).toHaveTextContent('Sold byIndia·3 × 3·80 damage, range 2 plots');
+  expect(getTribesPlot).toHaveBeenCalledWith(1, 1, expect.any(AbortSignal));
+  expect(dialog()).toHaveTextContent('Choose its spot on Land (1, 1)');
+  expect(dialog()).toHaveTextContent('No other country is within 2 plots of Land (1, 1).');
+  expect(review()).toHaveTextContent('Choose where the catapult stands');
+  expect(review()).toHaveTextContent(
+    'Nothing is bought until you press Buy: 50 TNB from the treasury, which holds 200 TNB.',
+  );
+  expect(dialogButton('Buy for 50 TNB')).toBeDisabled();
+  // The keyboard opened the listing, so the arrow keys carry the catapult straight away
+  expect(map('Plot map')).toHaveFocus();
+  await press(map('Plot map'), ['ArrowRight', 'ArrowDown', 'ArrowDown', 'Enter']);
+  expect(action).not.toHaveBeenCalled();
+  expect(dialog()).toHaveTextContent('Its spot on Land (1, 1)');
+  expect(review()).toHaveTextContent('Catapult from India, standing on Land (1, 1), tile 9, 10');
+  expect(review()).toHaveTextContent('50 TNB from the United States treasury, which keeps 150 TNB.');
+  // Enter chose the spot, and the next thing to press has the focus
+  expect(dialogButton('Buy for 50 TNB')).toHaveFocus();
+  await click(dialogButton('Buy for 50 TNB'));
+  expect(action).toHaveBeenCalledTimes(1);
+  expect(action).toHaveBeenCalledWith('fill_listings', {
+    account: 'tribe',
+    orders: [{listing_id: 23, plot_id: 1, quantity: 1, tile_x: 8, tile_y: 9}],
+  });
+  expect(review()).toHaveTextContent('Bought for 50 TNB from the treasury');
+  expect(review()).toHaveTextContent('The catapult stands on Land (1, 1), tile 9, 10. It is aimed at no one yet.');
+  expect(dialogButton('Done')).toHaveFocus();
+  await click(dialogButton('Aim it'));
+  expect(go).toHaveBeenCalledWith('military');
+  expect(dialog()).toBeNull();
+});
+
+test('says which countries a weapon reaches from the open plot, and opens another of the country’s plots', async () => {
+  state.listings = [catapult];
+  state.plots = [
+    ...state.plots,
+    {id: 3, x: 2, y: 0, terrain: 'land', tribe_id: 2, country_code: 'IN', price: 0, buildings: []},
+    {id: 4, x: 0, y: 1, terrain: 'land', tribe_id: 1, country_code: 'US', price: 0, buildings: []},
+  ];
+  await render();
+  await open('India', 'catapult', 50);
+  expect(dialog()).toHaveTextContent('From Land (1, 1) it reaches India.');
+  await press(map('Plot map'), ['Enter']);
+  expect(review()).toHaveTextContent('standing on Land (1, 1), tile 8, 8');
+  // Another plot of the country is opened on the world map, and the catapult is back in hand to be placed there
+  await act(async () => map('World map').focus());
+  await press(map('World map'), ['ArrowDown', 'Enter']);
+  expect(getTribesPlot).toHaveBeenLastCalledWith(1, 4, expect.any(AbortSignal));
+  expect(dialog()).toHaveTextContent('Choose its spot on Land (1, 2)');
+  expect(review()).toHaveTextContent('Choose where the catapult stands');
+  expect(dialogButton('Buy for 50 TNB')).toBeDisabled();
+  // It can go back to the spot it had
+  await click(dialogButton('Leave it where it was'));
+  expect(dialog()).toHaveTextContent('Its spot on Land (1, 1)');
+  expect(review()).toHaveTextContent('standing on Land (1, 1), tile 8, 8');
+  await click(dialogButton('Move it'));
+  await act(async () => map('World map').focus());
+  await press(map('World map'), ['ArrowDown', 'Enter']);
+  await act(async () => map('Plot map').focus());
+  await press(map('Plot map'), ['Enter']);
+  await click(dialogButton('Buy for 50 TNB'));
+  expect(action).toHaveBeenCalledWith('fill_listings', {
+    account: 'tribe',
+    orders: [{listing_id: 23, plot_id: 4, quantity: 1, tile_x: 7, tile_y: 7}],
+  });
+});
+
+test('keeps a refused weapon order as it was, so only the spot has to be chosen again', async () => {
+  action.mockResolvedValue(false);
+  state.listings = [catapult];
+  await render();
+  await open('India', 'catapult', 50);
+  await press(map('Plot map'), ['Enter']);
+  await click(dialogButton('Buy for 50 TNB'));
+  expect(action).toHaveBeenCalledTimes(1);
+  expect(review()).toHaveTextContent('Catapult from India, standing on Land (1, 1), tile 8, 8');
+  expect(review()).toHaveTextContent('The order did not go through, and nothing was paid.');
+  expect(review()).toHaveTextContent('It is still here as you left it: 50 TNB from the United States treasury.');
+  // The plot is read again, which shows whether something took the spot
+  expect(getTribesPlot).toHaveBeenCalledTimes(2);
+  expect(dialogButton('Buy for 50 TNB')).toBeEnabled();
+  action.mockResolvedValue(true);
+  await click(dialogButton('Move it'));
+  expect(map('Plot map')).toHaveFocus();
+  await press(map('Plot map'), ['ArrowRight', 'Enter']);
+  await click(dialogButton('Buy for 50 TNB'));
+  expect(action).toHaveBeenLastCalledWith('fill_listings', {
+    account: 'tribe',
+    orders: [{listing_id: 23, plot_id: 1, quantity: 1, tile_x: 8, tile_y: 7}],
+  });
+  expect(review()).toHaveTextContent('Bought for 50 TNB from the treasury');
+});
+
+test('hands the weapon back when something takes its spot before it is paid for', async () => {
+  state.listings = [catapult];
+  await render();
+  await open('India', 'catapult', 50);
+  await press(map('Plot map'), ['Enter']);
+  expect(dialogButton('Buy for 50 TNB')).toBeEnabled();
+  // A farm goes up on the chosen tiles, and the snapshot says the plot has changed
+  buildings[1] = [{capacity: 100, id: 5, item: 'farm', level: 1, rate: 20, size: 2, status: 'ready', x: 8, y: 8}];
+  state = {...state, plots: state.plots.map((plot) => (plot.id === 1 ? {...plot, buildings: ['farm']} : plot))};
+  await render();
+  expect(review()).toHaveTextContent('That spot is no longer free');
+  expect(review()).toHaveTextContent('Your order is kept, and nothing was paid: choose another spot for the catapult.');
+  expect(dialogButton('Buy for 50 TNB')).toBeDisabled();
+  expect(action).not.toHaveBeenCalled();
+  await press(map('Plot map'), ['ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'Enter']);
+  expect(review()).toHaveTextContent('Catapult from India, standing on Land (1, 1), tile 4, 8');
+  await click(dialogButton('Buy for 50 TNB'));
+  expect(action).toHaveBeenCalledWith('fill_listings', {
+    account: 'tribe',
+    orders: [{listing_id: 23, plot_id: 1, quantity: 1, tile_x: 3, tile_y: 7}],
+  });
+});
+
+test('says so when a weapon is sold to someone else while its spot is being chosen', async () => {
+  state.listings = [catapult];
+  await render();
+  await open('India', 'catapult', 50);
+  await press(map('Plot map'), ['Enter']);
+  state = {...state, listings: []};
+  await render();
+  expect(review()).toHaveTextContent('This catapult is no longer for sale');
+  expect(review()).toHaveTextContent('Nothing was paid.');
+  expect(dialogButton('Buy for 50 TNB')).toBeUndefined();
+  await click(dialogButton('Close'));
+  expect(dialog()).toBeNull();
+  expect(action).not.toHaveBeenCalled();
+  // The listing's own button left with the listing, so the focus goes to the market itself
+  expect(card('market-title')).toHaveFocus();
+});
+
+test('says what the treasury is short of before and after a spot is chosen, and sends nothing', async () => {
+  state.listings = [catapult];
+  state.tribes[0].treasury = 30;
+  await render();
+  await open('India', 'catapult', 50);
+  expect(review()).toHaveTextContent('The United States treasury holds 30 TNB, 20 TNB short of the price.');
+  await press(map('Plot map'), ['Enter']);
+  expect(review()).toHaveTextContent('Catapult from India, standing on Land (1, 1), tile 8, 8');
+  expect(review()).toHaveTextContent('The United States treasury holds 30 TNB, 20 TNB short of the price.');
+  expect(dialogButton('Buy for 50 TNB')).toBeDisabled();
+  // Buy cannot take the focus, so it rests on the way to move the catapult
+  expect(dialogButton('Move it')).toHaveFocus();
+  await click(dialogButton('Buy for 50 TNB'));
+  expect(action).not.toHaveBeenCalled();
+});
+
+test('puts the purchase away on Escape and hands the focus back to the listing', async () => {
+  state.listings = [catapult];
+  await render();
+  await open('India', 'catapult', 50);
+  await press(map('Plot map'), ['Enter']);
+  await click(dialogButton('Move it'));
+  expect(dialogButton('Leave it where it was')).toBeDefined();
+  // The first Escape only puts the catapult back on the spot it had
+  await press(map('Plot map'), ['Escape']);
+  expect(dialog()).not.toBeNull();
+  expect(review()).toHaveTextContent('standing on Land (1, 1), tile 8, 8');
+  await press(dialog()!, ['Escape']);
+  expect(dialog()).toBeNull();
+  expect(action).not.toHaveBeenCalled();
+  expect(placeAndBuy('India', 'catapult', 50)).toHaveFocus();
+});
+
+test('places a defense the same way and says what it adds', async () => {
   state.catalog.defense_sizes = {stone_wall: 1};
   state.listings = [
     {id: 24, kind: 'sell', item: 'stone_wall', quantity: 1, price: 30, user_id: 3, tribe_id: 2, account: 'tribe'},
   ];
   await render();
-  await click(radio('market-account', 'tribe'));
-  await click(button('Add'));
-  expect(container).toHaveTextContent('A stone wall needs 1 free tile on a land plot.');
-  expect(container.querySelector('[name="column-24"]')).toHaveAttribute('max', '16');
-  expect(container.querySelector('[name="row-24"]')).toHaveAttribute('max', '16');
-});
-
-test('lets the leader buy a weapon for the country and place it on owned land', async () => {
-  state.listings = [
-    {id: 23, kind: 'sell', item: 'catapult', quantity: 1, price: 50, user_id: 3, tribe_id: 2, account: 'tribe'},
-  ];
-  await render();
-  expect(quantity(23)).toBeNull();
-  await click(radio('market-account', 'tribe'));
-  await click(button('Add'));
-  expect(button('Added')).toHaveAttribute('aria-pressed', 'true');
-  expect(button('Added')).toHaveAttribute('aria-label', 'Add India’s catapult to your order');
-  expect(container).toHaveTextContent('Paid from the treasury · weapons stand on your land');
-  const plot = container.querySelector<HTMLSelectElement>('[name="plot-23"]')!;
-  expect(Array.from(plot.options, (option) => option.textContent)).toEqual(['Choose a plot', 'Land (1, 1)']);
-  expect(container.querySelector('[name="column-23"]')).toHaveAttribute('max', '14');
-  // Nothing is sent until the weapon has a place to stand
-  await submitOrder();
-  expect(action).not.toHaveBeenCalled();
-  await change(plot, '1');
-  await change(container.querySelector('[name="column-23"]'), '14');
-  await change(container.querySelector('[name="row-23"]'), '2');
-  await submitOrder();
+  await open('India', 'stone wall', 30);
+  expect(dialog()).toHaveAccessibleName('Buy and place the stone wall');
+  expect(dialog()).toHaveTextContent('Sold byIndia·1 tile·100 defense');
+  expect(dialog()).toHaveTextContent('It adds 100 to your country’s defense from any of your land plots.');
+  await press(map('Plot map'), ['Enter']);
+  await click(dialogButton('Buy for 30 TNB'));
   expect(action).toHaveBeenCalledWith('fill_listings', {
     account: 'tribe',
-    orders: [{listing_id: 23, quantity: 1, plot_id: 1, tile_x: 13, tile_y: 1}],
+    orders: [{listing_id: 24, plot_id: 1, quantity: 1, tile_x: 8, tile_y: 8}],
   });
-  expect(container).toHaveTextContent('Bought 1 catapult for 50 TNB. Weapons stand where you placed them.');
+  expect(review()).toHaveTextContent('It adds 100 to your country’s defense.');
+  expect(dialogButton('Aim it')).toBeUndefined();
+  await click(dialogButton('Done'));
+  expect(dialog()).toBeNull();
+});
+
+test('offers a weapon no spot when the country holds no ground it can stand on', async () => {
+  state.listings = [catapult];
+  state.plots = state.plots.map((plot) => (plot.id === 1 ? {...plot, terrain: 'sea'} : plot));
+  await render();
+  expect(placeAndBuy('India', 'catapult', 50)).toBeNull();
+  expect(rows('Players and countries')[0]).toHaveTextContent('No land plot to place it');
 });
 
 test('explains how a player without a country can trade again, and lets them cancel their own listings', async () => {
@@ -373,6 +607,18 @@ test('places a buy order with its TNB set aside, saying when the account is shor
     price: 4,
     quantity: 10,
   });
+});
+
+test('sends a leader with nothing to sell to where weapons and defenses are made', async () => {
+  await render();
+  const weapons = card('market-weapon-title');
+  expect(weapons).toHaveTextContent('Weapons are made in Military. Defenses are built on your land in World.');
+  expect(weapons).not.toHaveTextContent('Production');
+  expect(weapons.querySelector('[name="unit_id"]')).toBeNull();
+  await click(button('Make a weapon in Military'));
+  expect(go).toHaveBeenLastCalledWith('military');
+  await click(button('Build a defense in World'));
+  expect(go).toHaveBeenLastCalledWith('world');
 });
 
 test('lets the leader list one of the country’s weapons', async () => {

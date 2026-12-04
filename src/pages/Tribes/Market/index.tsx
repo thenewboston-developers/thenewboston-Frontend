@@ -41,8 +41,9 @@ import {
   SORTS,
   View,
 } from './market';
-import {EMPTY_PLACEMENT, Managed, Offer, Placement} from './Rows';
+import {Managed, Offer} from './Rows';
 import * as S from './Styles';
+import WeaponPurchase from './WeaponPurchase';
 
 // How long the line about a finished trade stays in the order bar
 const RECEIPT_TIME = 8000;
@@ -67,13 +68,15 @@ const Market = (props: TribesPanelProps) => {
   const [category, setCategory] = useState<Category>('all');
   const [confirming, setConfirming] = useState<number | null>(null);
   const [kind, setKind] = useState<ListingKind>('sell');
-  const [placements, setPlacements] = useState<Record<number, Placement>>({});
+  // The weapon or defense the leader is buying, with what picked it: 'key', 'mouse', 'pen' or 'touch'
+  const [purchase, setPurchase] = useState<{input: string; listing: TribesListing} | null>(null);
   const [query, setQuery] = useState('');
   const [receipt, setReceipt] = useState<{id: number; text: string} | null>(null);
   const [sort, setSort] = useState<Sort>('item');
   const [submitting, setSubmitting] = useState(false);
   const [view, setView] = useState<View>('sale');
   const create = useRef<HTMLElement>(null);
+  const sheet = useRef<HTMLElement>(null);
   const {act, busy, canPlay, go, now, state, tribe} = props;
   const closed = state.tournament.status !== 'active' || now >= new Date(state.tournament.ends_at).getTime();
   const items = state.catalog.market_items ?? state.catalog.trade_items;
@@ -95,10 +98,11 @@ const Market = (props: TribesPanelProps) => {
   const filtering = category !== 'all' || !!query.trim();
 
   const held = holdings(state, tribe, account);
+  // Goods are ordered by quantity, many lines at once. A weapon or defense is bought on its own, where it is placed.
   const tradeable = (listing: TribesListing) =>
     trading &&
     !isOwn(state, tribe, listing) &&
-    (!isWeapon(state, listing.item) || (leader && account === 'tribe')) &&
+    !isWeapon(state, listing.item) &&
     (listing.kind === 'sell' || (held[listing.item] ?? 0) > 0);
   // Every line the player has filled in on this tab, including any the search or a category now hides
   const lines = groups[view]
@@ -109,12 +113,14 @@ const Market = (props: TribesPanelProps) => {
   const check = checkOrder(state, tribe, account, lines);
   const other: TribesAccount = account === 'personal' ? 'tribe' : 'personal';
   // The other account is offered only when it can take the whole order: pay for it and store every good
-  const canSwitch =
-    !!check.short &&
-    !!tribe &&
-    !checkOrder(state, tribe, other, lines).problem &&
-    (other === 'tribe' || !lines.some(({listing}) => isWeapon(state, listing.item)));
+  const canSwitch = !!check.short && !!tribe && !checkOrder(state, tribe, other, lines).problem;
   const goods = lines.reduce((sum, line) => sum + line.quantity, 0);
+
+  // Only the leader of a country in play buys weapons. A purchase left open when that ends is put away, so it does not
+  // come back by itself later.
+  useEffect(() => {
+    if (purchase && !(tribe && leader && canPlay)) setPurchase(null);
+  }, [canPlay, leader, purchase, tribe]);
 
   // A finished trade is described for a few seconds, or until the player starts a new order
   useEffect(() => {
@@ -153,11 +159,7 @@ const Market = (props: TribesPanelProps) => {
     card.querySelector<HTMLElement>('select[name="item"]')?.focus({preventScroll: true});
   };
 
-  const handlePlacement = (listing: TribesListing, field: keyof Placement, value: string) =>
-    setPlacements((current) => ({
-      ...current,
-      [listing.id]: {...(current[listing.id] ?? EMPTY_PLACEMENT), [field]: value},
-    }));
+  const handlePlace = (listing: TribesListing, input: string) => setPurchase({input, listing});
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -166,7 +168,7 @@ const Market = (props: TribesPanelProps) => {
     if (!lines.length) {
       // Nothing was asked for yet: point at the first place a quantity goes instead of sending an empty order
       captureGameplayEvent('game_action_blocked', 'tribes', {action: 'fill_listings', reason: 'validation'});
-      form.querySelector<HTMLElement>('input[type="number"], button[aria-pressed]')?.focus();
+      form.querySelector<HTMLElement>('input[type="number"]')?.focus();
       return;
     }
     if (check.problem || !form.checkValidity()) {
@@ -175,32 +177,14 @@ const Market = (props: TribesPanelProps) => {
       return;
     }
     const sent = [...lines];
-    const orders: TribesOrderLine[] = sent.map(({listing, quantity}) => {
-      const placement = placements[listing.id] ?? EMPTY_PLACEMENT;
-      return {
-        listing_id: listing.id,
-        quantity,
-        ...(isWeapon(state, listing.item)
-          ? {
-              plot_id: Number(placement.plot),
-              tile_x: Number(placement.column) - 1,
-              tile_y: Number(placement.row) - 1,
-            }
-          : {}),
-      };
-    });
+    const orders: TribesOrderLine[] = sent.map(({listing, quantity}) => ({listing_id: listing.id, quantity}));
     setSubmitting(true);
     const success = await act('fill_listings', {account, orders});
     setSubmitting(false);
     if (!success) return;
     const ids = new Set(orders.map((line) => line.listing_id));
-    const keep = <T,>(value: Record<number, T>) =>
-      Object.fromEntries(Object.entries(value).filter(([id]) => !ids.has(Number(id))));
-    setAmounts(keep);
-    setPlacements(keep);
-    const placed = sent.some(({listing}) => isWeapon(state, listing.item));
-    let text = `Bought ${describeGoods(sent)} for ${count(check.total)} TNB. `;
-    text += placed ? 'Weapons stand where you placed them.' : `They are in ${PLACES.goods[account]}.`;
+    setAmounts((value) => Object.fromEntries(Object.entries(value).filter(([id]) => !ids.has(Number(id)))));
+    let text = `Bought ${describeGoods(sent)} for ${count(check.total)} TNB. They are in ${PLACES.goods[account]}.`;
     if (selling) text = `Sold ${describeGoods(sent)} for ${count(check.total)} TNB, paid into ${PLACES.tnb[account]}.`;
     setReceipt({id: Date.now(), text});
   };
@@ -323,12 +307,7 @@ const Market = (props: TribesPanelProps) => {
       );
     if (selling)
       return <S.OrderNote>{`From ${PLACES.goods[account]} · TNB is paid into ${PLACES.tnb[account]}`}</S.OrderNote>;
-    // Weapons skip storage and stand on the plot chosen for them
-    const weapons = lines.filter(({listing}) => isWeapon(state, listing.item)).length;
-    let destination = `goods go into ${PLACES.goods[account]}`;
-    if (weapons)
-      destination = weapons < lines.length ? `${destination}, weapons onto your land` : 'weapons stand on your land';
-    return <S.OrderNote>{`Paid from ${PLACES.tnb[account]} · ${destination}`}</S.OrderNote>;
+    return <S.OrderNote>{`Paid from ${PLACES.tnb[account]} · goods go into ${PLACES.goods[account]}`}</S.OrderNote>;
   };
 
   const renderNotice = () => {
@@ -415,10 +394,8 @@ const Market = (props: TribesPanelProps) => {
             key={listing.id}
             leader={leader}
             listing={listing}
-            onAccount={setAccount}
             onAmount={handleAmount}
-            onPlacement={handlePlacement}
-            placement={placements[listing.id] ?? EMPTY_PLACEMENT}
+            onPlace={handlePlace}
             state={state}
             tribe={tribe}
           />
@@ -540,7 +517,7 @@ const Market = (props: TribesPanelProps) => {
 
   return (
     <S.Grid $wide>
-      <S.Sheet aria-labelledby="market-title">
+      <S.Sheet aria-labelledby="market-title" ref={sheet} tabIndex={-1}>
         <S.Head>
           <S.HeadTop>
             <div>
@@ -707,6 +684,21 @@ const Market = (props: TribesPanelProps) => {
           </S.Notes>
         </S.Card>
       </S.Stack>
+      {purchase && tribe && leader && canPlay && (
+        <WeaponPurchase
+          act={act}
+          busy={busy}
+          go={go}
+          input={purchase.input}
+          key={purchase.listing.id}
+          listing={purchase.listing}
+          now={now}
+          onClose={() => setPurchase(null)}
+          returnTo={() => sheet.current}
+          state={state}
+          tribe={tribe}
+        />
+      )}
     </S.Grid>
   );
 };

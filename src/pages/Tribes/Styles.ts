@@ -1545,6 +1545,12 @@ export const Notices = styled.div`
   @media (max-width: ${breakpoints.mobile}) {
     bottom: 84px;
   }
+
+  /* A task that has taken over the screen keeps its own summary and buttons along the bottom, so messages move up */
+  body:has([data-tribes-dialog]) & {
+    bottom: auto;
+    top: calc(12px + env(safe-area-inset-top));
+  }
 `;
 
 export const Pair = styled.div`

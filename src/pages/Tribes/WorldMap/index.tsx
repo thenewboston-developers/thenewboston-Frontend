@@ -77,6 +77,7 @@ const sameView = (a: FlatView, b: FlatView) =>
 const WorldMap = ({
   available = false,
   compact = false,
+  countries = true,
   focusId,
   onSelect,
   ranges = NONE,
@@ -89,6 +90,8 @@ const WorldMap = ({
   available?: boolean;
   // A small preview that neither pans nor zooms, so the page scrolls under the finger
   compact?: boolean;
+  // List every country with its colour under the map. A map with one task to serve can go without.
+  countries?: boolean;
   // A plot to look at first, such as one opened from a link
   focusId?: number | null;
   onSelect?: (id: number) => void;
@@ -661,15 +664,17 @@ const WorldMap = ({
           )}
         </M.Legend>
       )}
-      <S.Actions style={{marginTop: 12}}>
-        {tribes.map((country) => (
-          <S.Badge key={country.id}>
-            <span aria-hidden style={{background: country.color, borderRadius: 3, height: 10, width: 10}} />
-            <Flag code={country.country_code} decorative name={country.name} size={18} />
-            {country.name}
-          </S.Badge>
-        ))}
-      </S.Actions>
+      {countries && (
+        <S.Actions style={{marginTop: 12}}>
+          {tribes.map((country) => (
+            <S.Badge key={country.id}>
+              <span aria-hidden style={{background: country.color, borderRadius: 3, height: 10, width: 10}} />
+              <Flag code={country.country_code} decorative name={country.name} size={18} />
+              {country.name}
+            </S.Badge>
+          ))}
+        </S.Actions>
+      )}
     </div>
   );
 };

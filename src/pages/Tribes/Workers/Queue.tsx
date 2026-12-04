@@ -19,6 +19,7 @@ import {
   jobSeconds,
   jobTitle,
   KIND_WORDS,
+  overflowNote,
   span,
   speedUpPrice,
   workQueue,
@@ -200,13 +201,15 @@ const Queue = ({act, busy, canPlay, go, now, overview, state, tribe}: TribesPane
     );
   };
 
-  const renderOverflow = (job: TribesJob) =>
-    job.storage_warning ? (
+  const renderOverflow = (job: TribesJob) => {
+    const note = overflowNote(state.catalog, job);
+    return note ? (
       <S.Note $tone="warn" role="status">
         <TriangleAlert size={14} />
-        Storage may be full when this arrives. What does not fit is lost.
+        {note}
       </S.Note>
     ) : null;
+  };
 
   return (
     <S.Card>

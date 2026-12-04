@@ -5,6 +5,7 @@ import {
   checkTribesTransfer,
   getTribesActivity,
   getTribesCatalog,
+  getTribesInviteCandidates,
   getTribesMessages,
   getTribesPlot,
   getTribesState,
@@ -48,6 +49,18 @@ test('game reads and private pagination always carry the selected tournament ID'
     expect.stringMatching(/\/tribes\/messages$/),
     expect.objectContaining({params: {tournament_id: 10, before: 23}, signal}),
   );
+});
+
+test('a search for someone to invite names the tournament and what was typed', async () => {
+  const {signal} = new AbortController();
+  const found = [{avatar: null, eligible: true, id: 7, reason: null, username: 'newton'}];
+  jest.mocked(axios.get).mockResolvedValueOnce({data: found});
+  expect(await getTribesInviteCandidates(8, 'new', signal)).toEqual(found);
+  expect(axios.get).toHaveBeenCalledWith(expect.stringMatching(/\/tribes\/invite-candidates$/), {
+    headers: {Authorization: 'Bearer test'},
+    params: {q: 'new', tournament_id: 8},
+    signal,
+  });
 });
 
 test('discovery is independent of any selected world and supports pagination', async () => {

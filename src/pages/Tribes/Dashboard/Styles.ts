@@ -1,8 +1,8 @@
-import styled from 'styled-components';
+import styled, {css} from 'styled-components';
 
 import {breakpoints} from 'styles';
 
-import {Muted as UMuted, Stack as UStack} from '../Styles';
+import {Stack as UStack} from '../Styles';
 import {easing, palette, shadows, stagger} from '../theme';
 
 import {Signal} from './model';
@@ -43,11 +43,161 @@ export const Beds = styled.div`
   width: 100%;
 `;
 
-export const BriefingText = styled(UMuted)`
-  max-width: 760px;
+// What a mark says on the dark card: red for now, gold for soon, an outline for a next move, green for a step done
+const MARKS: Record<Signal, {back: string; edge: string; ink: string}> = {
+  alert: {back: palette.ember, edge: palette.ember, ink: palette.white},
+  good: {back: palette.leaf, edge: palette.leaf, ink: palette.white},
+  plain: {back: 'transparent', edge: 'rgba(255, 255, 255, 0.24)', ink: '#a9bfb1'},
+  warn: {back: palette.gold, edge: palette.gold, ink: '#2b1e05'},
+};
 
-  @media (min-width: ${breakpoints.mobile}) {
-    min-height: 3.3em;
+export const Brief = styled.ol`
+  list-style: none;
+  margin: 0;
+  padding: 0;
+`;
+
+export const BriefDone = styled.span`
+  align-items: center;
+  color: ${palette.mint};
+  display: inline-flex;
+  font-size: 12.5px;
+  font-weight: 650;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 4px;
+`;
+
+export const BriefHead = styled.div`
+  align-items: center;
+  display: flex;
+  gap: 4px 14px;
+  justify-content: space-between;
+  margin-bottom: 2px;
+  min-height: 26px;
+`;
+
+export const BriefIntro = styled.p`
+  color: #a9bfb1;
+  font-size: 13.5px;
+  line-height: 1.5;
+  margin: 0 0 6px;
+  max-width: 760px;
+`;
+
+// One thing to do: its mark, what it is, and the button that leads to it. A line keeps its height whether its text
+// takes one row or two, so the card does not change size as the lines change.
+export const BriefLine = styled.li<{$done?: boolean}>`
+  align-items: center;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  display: grid;
+  gap: 6px 12px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  min-height: 57px;
+  padding: 8px 0;
+
+  &:first-child {
+    border-top: 0;
+  }
+
+  &:last-child {
+    min-height: 49px;
+    padding-bottom: 0;
+  }
+
+  ${({$done}) =>
+    $done &&
+    css`
+      > p {
+        opacity: 0.62;
+      }
+    `}
+
+  @container (max-width: 560px) {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 10px 0;
+
+    > :last-child {
+      grid-column: 2;
+      justify-self: start;
+    }
+  }
+`;
+
+export const BriefMark = styled.span<{$signal: Signal}>`
+  align-items: center;
+  background: ${({$signal}) => MARKS[$signal].back};
+  border: 1px solid ${({$signal}) => MARKS[$signal].edge};
+  border-radius: 50%;
+  color: ${({$signal}) => MARKS[$signal].ink};
+  display: inline-flex;
+  flex-shrink: 0;
+  font-feature-settings: 'tnum';
+  font-size: 12px;
+  font-weight: 750;
+  height: 26px;
+  justify-content: center;
+  width: 26px;
+`;
+
+export const BriefNote = styled.span`
+  color: #a9bfb1;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+`;
+
+export const BriefSkip = styled.button`
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  color: #a9bfb1;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 650;
+  padding: 4px 6px;
+
+  &:hover {
+    color: ${palette.white};
+  }
+
+  &:focus-visible {
+    box-shadow: ${shadows.focus};
+    outline: none;
+  }
+`;
+
+export const BriefText = styled.p`
+  color: #a9bfb1;
+  font-size: 13.5px;
+  line-height: 1.45;
+  margin: 0;
+  min-width: 0;
+
+  strong {
+    color: ${palette.white};
+    font-weight: 650;
+  }
+`;
+
+// The card's heading, set as small as the label of any other card. The doubled selector outranks the card's own
+// heading style.
+export const BriefTitle = styled.h2`
+  && {
+    align-items: center;
+    color: ${palette.goldBright};
+    display: flex;
+    flex-wrap: wrap;
+    font-size: 11px;
+    font-weight: 750;
+    gap: 6px;
+    letter-spacing: 0.12em;
+    line-height: 1.5;
+    margin: 0;
+    text-transform: uppercase;
   }
 `;
 

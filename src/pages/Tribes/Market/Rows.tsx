@@ -1,24 +1,18 @@
 import {ReactNode, useEffect, useRef} from 'react';
-import {Check, Globe} from 'lucide-react';
+import {Globe, MapPin} from 'lucide-react';
 
 import {Tribe, TribesAccount, TribesListing, TribesState} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
-import {count, label, memberAvatar, ownedPlots, plotName} from '../common';
+import {count, label, memberAvatar, ownedPlots} from '../common';
 import Flag from '../components/Flag';
 import PlayerAvatar from '../components/PlayerAvatar';
-import {footprintSize} from '../PlotMap/model';
+import {SEA_ITEMS} from '../IsoMap/placement';
+import {suits} from '../Military/model';
+import {usePickInput} from '../PlotMap/usePickInput';
 
 import {holdings, isOwn, isWeapon, party, PLACES, playerName} from './market';
 import * as S from './Styles';
-
-export interface Placement {
-  column: string;
-  plot: string;
-  row: string;
-}
-
-export const EMPTY_PLACEMENT: Placement = {column: '', plot: '', row: ''};
 
 // Who is behind a listing: the world's opening stock, a country, or a player and the country they belong to now
 export const Party = ({listing, state}: {listing: TribesListing; state: TribesState}) => {
@@ -71,38 +65,22 @@ interface OfferProps {
   canPlay: boolean;
   leader: boolean;
   listing: TribesListing;
-  onAccount: (account: TribesAccount) => void;
   onAmount: (listing: TribesListing, text: string) => void;
-  onPlacement: (listing: TribesListing, field: keyof Placement, value: string) => void;
-  placement: Placement;
+  // The leader picked a weapon or defense to buy, with what picked it: 'key', 'mouse', 'pen' or 'touch'
+  onPlace: (listing: TribesListing, input: string) => void;
   state: TribesState;
   tribe?: Tribe;
 }
 
 // A listing someone else offers or asks for, with what this player can do about it
-export const Offer = ({
-  account,
-  amount,
-  canPlay,
-  leader,
-  listing,
-  onAccount,
-  onAmount,
-  onPlacement,
-  placement,
-  state,
-  tribe,
-}: OfferProps) => {
+export const Offer = ({account, amount, canPlay, leader, listing, onAmount, onPlace, state, tribe}: OfferProps) => {
   const held = holdings(state, tribe, account)[listing.item] ?? 0;
   const name = label(listing.item).toLowerCase();
+  const pickInput = usePickInput();
   const quantity = Number(amount) || 0;
   const selling = listing.kind === 'buy';
   const weapon = isWeapon(state, listing.item);
   const who = party(state, listing).name;
-  const size = footprintSize(state.catalog, listing.item);
-  const sea = listing.item === 'war_galley';
-  const plots = ownedPlots(state, tribe).filter((plot) => sea === (plot.terrain === 'sea'));
-  const edge = (state.catalog.tile_size || 16) - size + 1;
   let mode: S.RowMode = selling ? 'supply' : 'trade';
   if (!canPlay) mode = 'view';
 
@@ -111,13 +89,8 @@ export const Offer = ({
     if (listing.user_id !== null && listing.user_id === state.viewer?.id) return 'Your listing';
     if (isOwn(state, tribe, listing)) return 'Your country’s listing';
     if (weapon && !leader) return 'Your leader buys weapons';
-    if (weapon && account !== 'tribe')
-      return (
-        <button onClick={() => onAccount('tribe')} type="button">
-          Buy for {tribe?.name ?? 'your country'}
-        </button>
-      );
-    if (weapon && !plots.length) return `No ${sea ? 'sea' : 'land'} plot to place it`;
+    if (weapon && !ownedPlots(state, tribe).some((plot) => suits(plot, listing.item)))
+      return `No ${SEA_ITEMS.includes(listing.item) ? 'sea' : 'land'} plot to place it`;
     if (selling && !held) return `None in ${PLACES.goods[account]}`;
     return null;
   };
@@ -126,20 +99,23 @@ export const Offer = ({
 
   const renderControl = () => {
     if (reason) return <S.Own>{reason}</S.Own>;
+    // A weapon or defense is never part of the goods order. It is bought on its own, where it is given its spot on
+    // the country's land. The treasury pays for it, whichever account the goods order uses.
     if (weapon)
       return (
-        <S.Amount>
-          <S.Toggle
-            $on={quantity > 0}
-            aria-label={`Add ${who}’s ${name} to your order`}
-            aria-pressed={quantity > 0}
-            onClick={() => onAmount(listing, quantity ? '' : '1')}
+        <S.Place onPointerDownCapture={pickInput.onPointerDownCapture}>
+          <S.Button
+            $secondary
+            $size="small"
+            aria-haspopup="dialog"
+            aria-label={`Choose where ${who}’s ${name} stands, then buy it for ${count(listing.price)} TNB`}
+            onClick={(event) => onPlace(listing, pickInput.inputOf(event))}
             type="button"
           >
-            {quantity > 0 && <Check aria-hidden size={14} />}
-            {quantity > 0 ? 'Added' : 'Add'}
-          </S.Toggle>
-        </S.Amount>
+            <MapPin aria-hidden size={14} />
+            Place and buy
+          </S.Button>
+        </S.Place>
       );
     return (
       <S.Amount>
@@ -179,62 +155,8 @@ export const Offer = ({
       </S.Stock>
       {mode === 'supply' && !reason && <S.Have>You have {count(held)}</S.Have>}
       {canPlay && renderControl()}
-      {canPlay && !reason && (
+      {canPlay && !reason && !weapon && (
         <S.Cost $empty={!quantity}>{quantity ? `${count(quantity * listing.price)} TNB` : '—'}</S.Cost>
-      )}
-      {weapon && quantity > 0 && (
-        <S.Detail>
-          <p>
-            Where should it stand? A {name} needs {size === 1 ? '1 free tile' : `${size}×${size} free tiles`} on{' '}
-            {sea ? 'a sea' : 'a land'} plot. The server checks the space when you buy.
-          </p>
-          <S.Placement>
-            <S.Field>
-              Plot
-              <select
-                name={`plot-${listing.id}`}
-                onChange={(event) => onPlacement(listing, 'plot', event.target.value)}
-                required
-                value={placement.plot}
-              >
-                <option value="">Choose a plot</option>
-                {plots.map((plot) => (
-                  <option key={plot.id} value={plot.id}>
-                    {plotName(plot)}
-                  </option>
-                ))}
-              </select>
-            </S.Field>
-            <S.Field>
-              Column (1–{edge})
-              <input
-                inputMode="numeric"
-                max={edge}
-                min={1}
-                name={`column-${listing.id}`}
-                onChange={(event) => onPlacement(listing, 'column', event.target.value)}
-                required
-                step="1"
-                type="number"
-                value={placement.column}
-              />
-            </S.Field>
-            <S.Field>
-              Row (1–{edge})
-              <input
-                inputMode="numeric"
-                max={edge}
-                min={1}
-                name={`row-${listing.id}`}
-                onChange={(event) => onPlacement(listing, 'row', event.target.value)}
-                required
-                step="1"
-                type="number"
-                value={placement.row}
-              />
-            </S.Field>
-          </S.Placement>
-        </S.Detail>
       )}
     </S.Listing>
   );

@@ -1,0 +1,122 @@
+import {act} from 'react';
+import {createRoot, Root} from 'react-dom/client';
+
+import {TribesApplication, TribesState} from 'types/tribes';
+
+import {testState} from '../testState';
+
+import Requests from './Requests';
+
+(globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
+
+let active: boolean;
+let container: HTMLDivElement;
+let root: Root;
+let state: TribesState;
+const action = jest.fn();
+const button = (text: string) =>
+  Array.from(container.querySelectorAll('button')).find((entry) => entry.textContent?.trim() === text)!;
+const invitation = (values: Partial<TribesApplication> = {}): TribesApplication => ({
+  id: 5,
+  inviter_id: 1,
+  kind: 'invitation',
+  max_fee: 40,
+  payer: 'tribe',
+  status: 'pending',
+  tribe_id: 1,
+  user_id: 99,
+  username: 'kai',
+  ...values,
+});
+const render = async (empty?: string) =>
+  act(async () =>
+    root.render(
+      <Requests
+        act={action}
+        active={active}
+        applications={state.applications}
+        busy={false}
+        empty={empty}
+        state={state}
+      />,
+    ),
+  );
+const rows = () => Array.from(container.querySelectorAll('li'), (row) => row.querySelector('strong')!.textContent);
+
+beforeEach(() => {
+  action.mockReset().mockResolvedValue(true);
+  active = true;
+  state = testState();
+  container = document.createElement('div');
+  document.body.appendChild(container);
+  root = createRoot(container);
+});
+
+afterEach(async () => {
+  await act(async () => root.unmount());
+  container.remove();
+});
+
+test('is left out when nothing is open, unless there is something to say about that', async () => {
+  await render();
+  expect(container).toBeEmptyDOMElement();
+  await render('Nothing is waiting.');
+  expect(container).toHaveTextContent('Membership requests');
+  expect(container).toHaveTextContent('Nothing is waiting.');
+  expect(container).not.toHaveTextContent('open');
+});
+
+test('a leader answers applications first and can withdraw an invitation', async () => {
+  state.applications = [
+    invitation(),
+    invitation({id: 7, inviter_id: null, kind: 'application', payer: 'personal', username: 'nova'}),
+  ];
+  await render();
+  expect(container).toHaveTextContent('2 open');
+  expect(rows()).toEqual(['nova wants to join United States', 'kai is invited to United States']);
+  expect(container).toHaveTextContent('Fee now 40 TNB, paid from nova’s wallet');
+  await act(async () => button('Approve').click());
+  expect(action).toHaveBeenLastCalledWith('approve_join', {application_id: 7, max_fee: 40});
+  await act(async () => button('Reject').click());
+  expect(action).toHaveBeenLastCalledWith('reject_join', {application_id: 7});
+  await act(async () => button('Withdraw').click());
+  expect(action).toHaveBeenLastCalledWith('withdraw_invite', {application_id: 5});
+  expect(button('Withdraw')).toHaveAccessibleName('Withdraw: kai is invited to United States');
+});
+
+test('the payer agrees to a fee that rose before anything is charged', async () => {
+  state.applications = [invitation({max_fee: 20})];
+  await render();
+  expect(container).toHaveTextContent(
+    'The fee rose to 40 TNB. You agreed to 20 TNB, so nothing is charged until you agree to the new fee.',
+  );
+  await act(async () => button('Agree to 40 TNB').click());
+  expect(action).toHaveBeenCalledWith('confirm_fee', {application_id: 5, max_fee: 40});
+});
+
+test('an invited player sees the country and cannot accept above the agreed fee', async () => {
+  state.viewer = {...state.viewer!, id: 99, is_participant: false, tribe_id: null, username: 'kai'};
+  state.applications = [invitation()];
+  await render();
+  expect(rows()).toEqual(['United States invited you']);
+  expect(container).toHaveTextContent('Invited by maya · Fee now 40 TNB, paid from United States’ treasury');
+  await act(async () => button('Accept').click());
+  expect(action).toHaveBeenLastCalledWith('accept_invite', {application_id: 5, max_fee: 40});
+  await act(async () => button('Decline').click());
+  expect(action).toHaveBeenLastCalledWith('decline_invite', {application_id: 5});
+  state.applications = [invitation({max_fee: 20})];
+  await render();
+  expect(button('Accept')).toBeDisabled();
+  expect(container).toHaveTextContent(
+    'The fee rose to 40 TNB. maya agreed to 20 TNB and has to agree to the new fee first.',
+  );
+  expect(button('Decline')).not.toBeDisabled();
+});
+
+test('nothing can be answered once the tournament is over', async () => {
+  active = false;
+  state.applications = [invitation({inviter_id: null, kind: 'application', payer: 'personal'})];
+  await render();
+  expect(button('Approve')).toBeDisabled();
+  expect(button('Reject')).toBeDisabled();
+});
