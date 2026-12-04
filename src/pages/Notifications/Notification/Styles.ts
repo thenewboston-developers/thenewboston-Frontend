@@ -1,19 +1,24 @@
 import {Link as ULink} from 'react-router-dom';
 import styled, {css} from 'styled-components';
 
+import {palette as tribesPalette} from 'pages/Tribes/theme';
 import {breakpoints, cardStyle, colors, fonts, radii, shadows} from 'styles';
 
-export type BadgeKind = 'comment' | 'like' | 'mention' | 'money' | 'neutral';
+export type BadgeKind = 'alert' | 'comment' | 'gold' | 'like' | 'mention' | 'money' | 'neutral' | 'tribes' | 'warning';
 
 const AVATAR_SIZE = '44px';
 const UNREAD_COLOR = colors.palette.blue[500];
 
 const BADGE_COLORS: {[kind in BadgeKind]: string} = {
+  alert: colors.palette.red[700],
   comment: colors.palette.blue[500],
+  gold: tribesPalette.goldDeep,
   like: colors.accent,
   mention: colors.palette.orange[800],
   money: colors.palette.green[700],
   neutral: colors.backgroundDark,
+  tribes: tribesPalette.forest,
+  warning: colors.palette.orange[800],
 };
 
 const clampLines = (lines: number) => css`
@@ -27,6 +32,26 @@ const clampLines = (lines: number) => css`
 const aboveCardLink = css`
   position: relative;
   z-index: 1;
+`;
+
+// Looks like a button and names the step the card leads to. The link that covers the card lies over it, so a click on
+// it opens the card like a click anywhere else, and the card has one link instead of two to the same place.
+export const Action = styled.span<{$isPrimary: boolean}>`
+  --action-background: ${({$isPrimary}) => ($isPrimary ? tribesPalette.forest : colors.white)};
+  --action-hover-background: ${({$isPrimary}) => ($isPrimary ? tribesPalette.moss : colors.whiteHover)};
+  align-items: center;
+  background: var(--action-background);
+  border: 1px solid ${({$isPrimary}) => ($isPrimary ? 'transparent' : colors.borderDarker)};
+  border-radius: ${radii.pill};
+  color: ${({$isPrimary}) => ($isPrimary ? colors.white : colors.primary)};
+  display: inline-flex;
+  font-size: 14px;
+  font-weight: ${fonts.weight.semiBold};
+  gap: 2px;
+  line-height: 20px;
+  padding: 6px 8px 6px 14px;
+  transition: background 0.15s ease;
+  white-space: nowrap;
 `;
 
 export const ActorLink = styled(ULink)`
@@ -46,6 +71,16 @@ export const ActorLink = styled(ULink)`
       text-decoration: underline;
     }
   }
+`;
+
+// The action of a notification and how it ended. They keep to the right edge, also on a line of their own.
+export const Aside = styled.div`
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-left: auto;
 `;
 
 export const AvatarLink = styled(ULink)`
@@ -132,12 +167,31 @@ export const Container = styled.article<{$isRead: boolean}>`
     &:hover {
       box-shadow: ${({$isRead}) => ($isRead ? '' : `inset 3px 0 0 ${UNREAD_COLOR}, `)}${shadows.cardHover};
     }
+
+    &:hover ${Action} {
+      background: var(--action-hover-background);
+    }
   }
 
   @media (max-width: ${breakpoints.mini}) {
     gap: 12px;
     padding: 14px 16px 14px 12px;
   }
+`;
+
+// A country in a sentence: its flag stays with its name when the line breaks
+export const Country = styled.span`
+  white-space: nowrap;
+
+  strong {
+    font-weight: ${fonts.weight.semiBold};
+  }
+`;
+
+export const CountryFlag = styled.span`
+  display: inline-flex;
+  margin-right: 6px;
+  vertical-align: -2px;
 `;
 
 export const Detail = styled.li`
@@ -157,6 +211,29 @@ export const Details = styled.ul`
   list-style: none;
   margin: 0;
   padding: 0;
+`;
+
+// A flag on a plate the size of an avatar
+export const FlagPlate = styled.div`
+  align-items: center;
+  background: ${tribesPalette.sand};
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px ${tribesPalette.line};
+  display: flex;
+  height: ${AVATAR_SIZE};
+  justify-content: center;
+  width: ${AVATAR_SIZE};
+`;
+
+// Closes the card: where it comes from on the left and the step it leads to on the right. On a narrow screen the step
+// moves under the facts.
+export const Footer = styled.div`
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  justify-content: space-between;
+  margin-top: 10px;
 `;
 
 export const Header = styled.div`
@@ -181,6 +258,20 @@ export const Main = styled.div`
 export const Mention = styled.span`
   color: ${colors.secondary};
   font-weight: ${fonts.weight.semiBold};
+`;
+
+export const Outcome = styled.span<{$isGood: boolean}>`
+  align-items: center;
+  background: ${({$isGood}) => ($isGood ? colors.palette.green[50] : colors.palette.gray[100])};
+  border-radius: ${radii.pill};
+  color: ${({$isGood}) => ($isGood ? colors.palette.green[800] : colors.secondary)};
+  display: inline-flex;
+  font-size: 13px;
+  font-weight: ${fonts.weight.semiBold};
+  gap: 4px;
+  line-height: 20px;
+  padding: ${({$isGood}) => ($isGood ? '5px 12px 5px 8px' : '5px 12px')};
+  white-space: nowrap;
 `;
 
 export const PostCard = styled.div`

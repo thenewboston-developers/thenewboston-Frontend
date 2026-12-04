@@ -49,6 +49,7 @@ import Messages from './Messages';
 import Military from './Military';
 import {NoticeContext} from './notices';
 import PublicGuide from './PublicGuide';
+import {requestsWaiting} from './requests';
 import Rosters from './Rosters';
 import * as S from './Styles';
 import Tournaments from './Tournaments';
@@ -159,6 +160,9 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
   let current = tab;
   if (status === 'upcoming' && tab === 'rosters') current = 'home';
   const sections = SECTIONS.filter((entry) => !(status === 'upcoming' && entry.id === 'rosters'));
+  // Requests to join are answered on the Countries tab, which is the overview while countries form
+  const requests = state ? requestsWaiting(state) : 0;
+  const requestsTab = status === 'upcoming' ? 'home' : 'rosters';
   // The overview opens with the tall landscape. Every other section opens with one line, so its work starts near the
   // top of the screen.
   const slim = current !== 'home';
@@ -316,7 +320,7 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
     if (scroller && item && scroller.scrollWidth > scroller.clientWidth) {
       scroller.scrollTo?.({behavior: 'smooth', left: item.offsetLeft - (scroller.clientWidth - item.offsetWidth) / 2});
     }
-  }, [current, handleMeasure, sections.length, unreadLetters]);
+  }, [current, handleMeasure, requests, sections.length, unreadLetters]);
 
   // Labels change width when the window resizes or the interface font finishes loading
   useEffect(() => {
@@ -353,6 +357,24 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
   useEffect(() => {
     if (moved) navigate(`/tribes/tournaments/${tournamentId}/${moved}`, {replace: true});
   }, [moved, navigate, tournamentId]);
+
+  // What waits for the player in a section, counted on its tab
+  const renderCount = (id: string) => {
+    const letters = id === 'home' ? unreadLetters : 0;
+    const waiting = id === requestsTab ? requests : 0;
+    if (!letters && !waiting) return null;
+    const label = [
+      letters ? `${letters} unread diplomacy messages` : '',
+      waiting ? `${plural(waiting, 'request')} to join waiting for your answer` : '',
+    ]
+      .filter(Boolean)
+      .join(', ');
+    return (
+      <UnreadBadge aria-label={label} role="status">
+        {letters + waiting}
+      </UnreadBadge>
+    );
+  };
 
   const renderPanel = () => {
     if (tab === 'guide') return <Guide catalog={state?.catalog} />;
@@ -565,11 +587,7 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
               >
                 <Icon size={16} strokeWidth={2.2} />
                 {text}
-                {id === 'home' && unreadLetters > 0 && (
-                  <UnreadBadge aria-label={`${unreadLetters} unread diplomacy messages`} role="status">
-                    {unreadLetters}
-                  </UnreadBadge>
-                )}
+                {renderCount(id)}
               </S.NavItem>
             ))}
           </S.NavScroller>

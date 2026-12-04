@@ -1863,3 +1863,49 @@ test('shows a nonmember applicant’s supplied username to the receiving leader'
   await render('rosters');
   expect(container).toHaveTextContent('new-player · Fee paid by the joining player');
 });
+
+describe('requests to join that wait for the player', () => {
+  const application = {
+    id: 5,
+    kind: 'application' as const,
+    payer: 'personal' as const,
+    status: 'pending',
+    tribe_id: 1,
+    user_id: 9,
+    username: 'newcomer',
+  };
+  const tab = (text: string) =>
+    Array.from(container.querySelectorAll('nav button')).find((entry) => entry.textContent?.startsWith(text))!;
+
+  it('are counted on the Countries tab of their leader', async () => {
+    state.applications = [application, {...application, id: 6, user_id: 8, username: 'second'}];
+    await render('production');
+
+    const count = tab('Countries').querySelector('[role="status"]')!;
+    expect(count).toHaveTextContent('2');
+    expect(count).toHaveAttribute('aria-label', '2 requests to join waiting for your answer');
+    expect(tab('Overview').querySelector('[role="status"]')).toBeNull();
+  });
+
+  it('are not counted for a citizen who cannot answer them', async () => {
+    state.tribes[0].leader_id = 2;
+    state.applications = [application];
+    await render('production');
+
+    expect(tab('Countries').querySelector('[role="status"]')).toBeNull();
+  });
+
+  it('are counted on the overview while countries form, since the rosters are there then', async () => {
+    state.tournament.status = 'upcoming';
+    state.applications = [{...application, inviter_id: 2, kind: 'invitation', tribe_id: 2, user_id: 1}];
+    state.diplomacy_unread = [{latest_message_id: 4, tribe_id: 2, unread_count: 3}];
+    await render('home');
+
+    const count = tab('Overview').querySelector('[role="status"]')!;
+    expect(count).toHaveTextContent('4');
+    expect(count).toHaveAttribute(
+      'aria-label',
+      '3 unread diplomacy messages, 1 request to join waiting for your answer',
+    );
+  });
+});

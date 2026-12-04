@@ -163,6 +163,120 @@ export interface TribesMentionPayload {
   tournament_title: string;
 }
 
+type TribesPerson = Pick<UserReadSerializer, 'id' | 'username' | 'avatar'>;
+
+// What every notification about a country tournament carries: the tournament, and the country it is about. That is
+// the country of the player who is told, or the country a request to join is for.
+interface TribesNoticePayload {
+  tournament_id: number;
+  tournament_title: string;
+  tribe: {country_code: string; id: number; name: string};
+}
+
+// How a request to join stands. It is `pending` until it is answered or taken back.
+export type TribesRequestStatus = 'accepted' | 'cancelled' | 'declined' | 'pending' | 'rejected' | 'withdrawn';
+
+// The leader approved or rejected the player's application to join a country
+export interface TribesApplicationAnsweredPayload extends TribesNoticePayload {
+  application_id: number;
+  leader: TribesPerson;
+  notification_type: NotificationType.TRIBES_APPLICATION_ANSWERED;
+  status: TribesRequestStatus;
+}
+
+// A player applied to join the country this player leads. The status follows the application.
+export interface TribesApplicationReceivedPayload extends TribesNoticePayload {
+  applicant: TribesPerson;
+  application_id: number;
+  notification_type: NotificationType.TRIBES_APPLICATION_RECEIVED;
+  status: TribesRequestStatus;
+}
+
+export interface TribesBattleSoonPayload extends TribesNoticePayload {
+  ends_at: string;
+  notification_type: NotificationType.TRIBES_BATTLE_SOON;
+}
+
+export interface TribesCountryHungryPayload extends TribesNoticePayload {
+  notification_type: NotificationType.TRIBES_COUNTRY_HUNGRY;
+}
+
+export interface TribesElectionClosedPayload extends TribesNoticePayload {
+  election_id: number;
+  notification_type: NotificationType.TRIBES_ELECTION_CLOSED;
+  outcome: 'most_votes' | 'no_votes' | 'tie' | 'vacant';
+  winner: {id: number; username: string | null};
+}
+
+// A call to vote. `done` is set once the player has voted.
+export interface TribesElectionOpenedPayload extends TribesNoticePayload {
+  closes_at: string;
+  done?: boolean;
+  election_id: number;
+  notification_type: NotificationType.TRIBES_ELECTION_OPENED;
+}
+
+export interface TribesFoodLowPayload extends TribesNoticePayload {
+  // How long the meals last at the rate the citizens eat them
+  hours: number;
+  meals: number;
+  notification_type: NotificationType.TRIBES_FOOD_LOW;
+}
+
+// The player this leader invited accepted or declined
+export interface TribesInvitationAnsweredPayload extends TribesNoticePayload {
+  application_id: number;
+  invitee: TribesPerson;
+  notification_type: NotificationType.TRIBES_INVITATION_ANSWERED;
+  status: TribesRequestStatus;
+}
+
+// A leader invited this player to their country. The status follows the invitation.
+export interface TribesInvitationReceivedPayload extends TribesNoticePayload {
+  application_id: number;
+  inviter: TribesPerson;
+  notification_type: NotificationType.TRIBES_INVITATION_RECEIVED;
+  payer: 'inviter' | 'personal' | 'tribe';
+  status: TribesRequestStatus;
+}
+
+export interface TribesMemberRemovedPayload extends TribesNoticePayload {
+  leader: TribesPerson;
+  notification_type: NotificationType.TRIBES_MEMBER_REMOVED;
+}
+
+// The last of the player's queued work finished. `finished_by` is the citizen who paid to finish it early, and
+// `done` is set once the player has queued work again.
+export interface TribesQueueEmptyPayload extends TribesNoticePayload {
+  done?: boolean;
+  finished_by: TribesPerson | null;
+  last_job: {item: string; kind: string; quantity: number};
+  notification_type: NotificationType.TRIBES_QUEUE_EMPTY;
+}
+
+export interface TribesTournamentFinishedPayload extends TribesNoticePayload {
+  countries: number;
+  // How many countries finished level on this rank, this one included
+  level: number;
+  notification_type: NotificationType.TRIBES_TOURNAMENT_FINISHED;
+  rank: number;
+  score: number;
+}
+
+export type TribesNotificationPayload =
+  | TribesApplicationAnsweredPayload
+  | TribesApplicationReceivedPayload
+  | TribesBattleSoonPayload
+  | TribesCountryHungryPayload
+  | TribesElectionClosedPayload
+  | TribesElectionOpenedPayload
+  | TribesFoodLowPayload
+  | TribesInvitationAnsweredPayload
+  | TribesInvitationReceivedPayload
+  | TribesMemberRemovedPayload
+  | TribesQueueEmptyPayload
+  | TribesTournamentFinishedPayload;
+
 export type NotificationPayload =
   | BackgammonChallengePayload
   | BattleshipChallengePayload
@@ -179,7 +293,8 @@ export type NotificationPayload =
   | PostMentionPayload
   | ProfileFollowPayload
   | ReversiChallengePayload
-  | TribesMentionPayload;
+  | TribesMentionPayload
+  | TribesNotificationPayload;
 
 export interface Notification extends CreatedModified {
   id: number;

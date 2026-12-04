@@ -13,6 +13,9 @@ const MATCH_PATHS: {[type: string]: string} = {
   [NotificationType.REVERSI_CHALLENGE]: '/reversi/matches',
 };
 
+// The section of a Tribes tournament where the player can act on what they were told
+const getTribesPath = (tournamentId: number, section: string) => `/tribes/tournaments/${tournamentId}/${section}`;
+
 /**
  * Returns the path a notification opens: the comment on its post, the match, the profile and so on.
  */
@@ -40,8 +43,30 @@ export const getNotificationPath = (payload: NotificationPayload): string | null
       return getPostDetailPath(payload.post_id);
     case NotificationType.PROFILE_FOLLOW:
       return `/profile/${payload.follower.id}`;
+    case NotificationType.TRIBES_APPLICATION_ANSWERED:
+      // An approved applicant lands in their new country, a rejected one where they can apply elsewhere
+      return getTribesPath(payload.tournament_id, payload.status === 'accepted' ? 'home' : 'rosters');
+    case NotificationType.TRIBES_APPLICATION_RECEIVED:
+    case NotificationType.TRIBES_ELECTION_CLOSED:
+    case NotificationType.TRIBES_ELECTION_OPENED:
+    case NotificationType.TRIBES_INVITATION_ANSWERED:
+    case NotificationType.TRIBES_INVITATION_RECEIVED:
+    case NotificationType.TRIBES_MEMBER_REMOVED:
+      return getTribesPath(payload.tournament_id, 'rosters');
+    case NotificationType.TRIBES_BATTLE_SOON:
+      // Weapons are aimed until the battle; afterwards the overview is the battle report
+      return getTribesPath(
+        payload.tournament_id,
+        new Date(payload.ends_at).getTime() > Date.now() ? 'military' : 'home',
+      );
+    case NotificationType.TRIBES_COUNTRY_HUNGRY:
+    case NotificationType.TRIBES_FOOD_LOW:
+    case NotificationType.TRIBES_QUEUE_EMPTY:
+      return getTribesPath(payload.tournament_id, 'production');
     case NotificationType.TRIBES_MENTION:
-      return `/tribes/tournaments/${payload.tournament_id}/home?message=${payload.message_id}`;
+      return `${getTribesPath(payload.tournament_id, 'home')}?message=${payload.message_id}`;
+    case NotificationType.TRIBES_TOURNAMENT_FINISHED:
+      return getTribesPath(payload.tournament_id, 'home');
     default:
       return null;
   }

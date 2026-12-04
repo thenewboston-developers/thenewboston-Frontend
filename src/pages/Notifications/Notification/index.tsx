@@ -3,6 +3,8 @@ import {useDispatch, useSelector} from 'react-redux';
 import {
   mdiAccountPlus,
   mdiAt,
+  mdiCheck,
+  mdiChevronRight,
   mdiCommentText,
   mdiGamepadVariant,
   mdiHandCoin,
@@ -16,14 +18,7 @@ import CurrencyLogo from 'components/CurrencyLogo';
 import {updateNotification} from 'dispatchers/notifications';
 import {ExchangeOrderSide, NotificationType} from 'enums';
 import {getSelf} from 'selectors/state';
-import {
-  AppDispatch,
-  CommentReadSerializer,
-  CurrencyTinySerializer,
-  Notification as TNotification,
-  SFC,
-  UserReadSerializer,
-} from 'types';
+import {AppDispatch, CommentReadSerializer, CurrencyTinySerializer, Notification as TNotification, SFC} from 'types';
 import {NotificationPayload} from 'types/notifications';
 import {getTimeAgo, longDate} from 'utils/dates';
 import {getNotificationPath} from 'utils/notifications';
@@ -31,6 +26,8 @@ import {splitMentions} from 'utils/strings';
 import {displayErrorToast} from 'utils/toasts';
 
 import * as S from './Styles';
+import {getTribesView} from './tribes';
+import {NotificationView} from './types';
 
 interface CommentSnapshot {
   content: string;
@@ -40,15 +37,6 @@ interface CommentSnapshot {
 
 export interface NotificationProps {
   notification: TNotification;
-}
-
-interface NotificationView {
-  actor?: Pick<UserReadSerializer, 'avatar' | 'id' | 'username'>;
-  badge: {icon: string; kind: S.BadgeKind};
-  body?: ReactNode;
-  // Shown instead of the avatar of the actor
-  leading?: ReactNode;
-  summary: ReactNode;
 }
 
 interface PostPreview {
@@ -119,6 +107,7 @@ const getCommentSnapshot = (comment: CommentReadSerializer | string | undefined,
 };
 
 const Notification: SFC<NotificationProps> = ({className, notification}) => {
+  const asideId = useId();
   const dispatch = useDispatch<AppDispatch>();
   const self = useSelector(getSelf);
   const summaryId = useId();
@@ -236,6 +225,19 @@ const Notification: SFC<NotificationProps> = ({className, notification}) => {
           badge: {icon: mdiAccountPlus, kind: 'neutral'},
           summary: 'started following you',
         };
+      case NotificationType.TRIBES_APPLICATION_ANSWERED:
+      case NotificationType.TRIBES_APPLICATION_RECEIVED:
+      case NotificationType.TRIBES_BATTLE_SOON:
+      case NotificationType.TRIBES_COUNTRY_HUNGRY:
+      case NotificationType.TRIBES_ELECTION_CLOSED:
+      case NotificationType.TRIBES_ELECTION_OPENED:
+      case NotificationType.TRIBES_FOOD_LOW:
+      case NotificationType.TRIBES_INVITATION_ANSWERED:
+      case NotificationType.TRIBES_INVITATION_RECEIVED:
+      case NotificationType.TRIBES_MEMBER_REMOVED:
+      case NotificationType.TRIBES_QUEUE_EMPTY:
+      case NotificationType.TRIBES_TOURNAMENT_FINISHED:
+        return getTribesView(payload, {now: Date.now(), selfId: self.id});
       case NotificationType.TRIBES_MENTION: {
         const {from_tribe, mentioner, message_preview, to_tribe, tournament_title} = payload;
         const isTribeChat = from_tribe.id === to_tribe.id;
@@ -288,7 +290,7 @@ const Notification: SFC<NotificationProps> = ({className, notification}) => {
     );
   };
 
-  const renderDetails = (details: string[]) => {
+  const renderDetails = (details: string[] = []) => {
     if (!details.length) return null;
 
     return (
@@ -326,12 +328,13 @@ const Notification: SFC<NotificationProps> = ({className, notification}) => {
   const view = getView();
   if (!view) return null;
 
-  const {actor, badge, body, leading, summary} = view;
+  const {action, actor, badge, body, details, leading, outcome, summary} = view;
+  const hasAside = !!action || !!outcome;
   const profilePath = actor ? `/profile/${actor.id}` : '';
 
   return (
     <S.Container $isRead={is_read} className={className} onClick={handleClick}>
-      {path ? <S.CardLink aria-labelledby={summaryId} to={path} /> : null}
+      {path ? <S.CardLink aria-labelledby={hasAside ? `${summaryId} ${asideId}` : summaryId} to={path} /> : null}
       <S.Leading>
         {leading ??
           (actor ? (
@@ -365,6 +368,27 @@ const Notification: SFC<NotificationProps> = ({className, notification}) => {
           )}
         </S.Header>
         {body ? <S.Body>{body}</S.Body> : null}
+        {details?.length || hasAside ? (
+          <S.Footer>
+            {renderDetails(details)}
+            {hasAside ? (
+              <S.Aside id={asideId}>
+                {outcome ? (
+                  <S.Outcome $isGood={outcome.isGood}>
+                    {outcome.isGood ? <MdiIcon path={mdiCheck} size="14px" /> : null}
+                    {outcome.text}
+                  </S.Outcome>
+                ) : null}
+                {action ? (
+                  <S.Action $isPrimary={!!action.isPrimary}>
+                    {action.text}
+                    <MdiIcon path={mdiChevronRight} size="16px" />
+                  </S.Action>
+                ) : null}
+              </S.Aside>
+            ) : null}
+          </S.Footer>
+        ) : null}
       </S.Main>
     </S.Container>
   );
