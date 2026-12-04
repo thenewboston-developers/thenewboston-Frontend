@@ -3,10 +3,12 @@ import {TribesApplication, TribesState} from 'types/tribes';
 import {testState} from '../testState';
 
 import {
+  applyPlan,
   feePayerId,
   feeSum,
   freeBeds,
   joinFee,
+  movingNote,
   payerNote,
   requestView,
   sortRequests,
@@ -148,7 +150,7 @@ test('an invitation cannot be accepted without a bed or a place in the tournamen
   ]);
 });
 
-test('a leader approves or rejects an application and is told when the country is full or short', () => {
+test('a leader approves or declines an application and is told when the country is full or short', () => {
   const application = request({inviter_id: null, kind: 'application', payer: 'personal'});
   expect(requestView(state, application)).toEqual({
     answer: {action: 'approve_join', blocked: false, text: 'Approve'},
@@ -158,7 +160,7 @@ test('a leader approves or rejects an application and is told when the country i
     fee: 40,
     kind: 'Application',
     notes: [],
-    refuse: {action: 'reject_join', text: 'Reject'},
+    refuse: {action: 'reject_join', text: 'Decline'},
     title: 'kai wants to join United States',
   });
   // The applicant agreed to less than the fee is now, so approving waits for them
@@ -204,4 +206,80 @@ test('what the viewer has to act on comes first', () => {
   const application = request({id: 7, inviter_id: null, kind: 'application', payer: 'personal', username: 'nova'});
   const risen = request({id: 9, max_fee: 20, username: 'broke'});
   expect(sortRequests(state, [sent, application, risen]).map((entry) => entry.id)).toEqual([7, 9, 3]);
+});
+
+test('an applicant is told what joining costs, and that a wallet too small leaves only the country to ask', () => {
+  expect(applyPlan(state, state.tribes[1], 'personal')).toEqual({
+    fee: 20,
+    held: 1000,
+    note: 'Charged only if the leader approves. If the fee rises above 20 TNB first, you are asked to agree again.',
+    payer: 'personal',
+    short: false,
+  });
+  expect(applyPlan(state, state.tribes[1], 'tribe')).toMatchObject({
+    note: 'You are not charged. The leader decides whether India’s treasury pays your fee.',
+    payer: 'tribe',
+  });
+  state.viewer!.wallet_balance = 0;
+  // The choice of their own wallet is not open, whatever was picked before the balance fell
+  expect(applyPlan(state, state.tribes[0], 'personal')).toEqual({
+    fee: 40,
+    held: 0,
+    note: 'Joining costs 40 TNB and you have 0. You can ask United States to pay: its leader decides.',
+    payer: 'tribe',
+    short: true,
+  });
+  state.viewer = null;
+  expect(applyPlan(state, state.tribes[1], 'personal').short).toBe(true);
+});
+
+test('says in plain words what a move does to what the player has', () => {
+  expect(movingNote(state.tribes[0])).toBe(
+    'If the move fails, nothing changes. If it succeeds, your unfinished work in United States stops and you keep your wallet, pack and listings. Goods from your pack already set aside for that work are lost.',
+  );
+});
+
+test('a leader is told when an applicant can no longer pay, and can pay from the treasury instead', () => {
+  const application = request({can_pay: false, inviter_id: null, kind: 'application', payer: 'personal'});
+  const view = requestView(state, application);
+  expect(view.answer).toEqual({
+    action: 'approve_join',
+    blocked: false,
+    data: {payer: 'tribe'},
+    text: 'Pay 40 TNB from the treasury',
+  });
+  expect(view.detail).toBe('Fee now 40 TNB, paid from kai’s wallet');
+  expect(view.notes).toEqual([
+    {text: 'kai’s wallet no longer covers the fee. The treasury can pay it instead.', tone: 'warn'},
+  ]);
+  expect(view.refuse).toEqual({action: 'reject_join', text: 'Decline'});
+  // The leader now answers for the account that pays, so a fee that rose is theirs to agree to and does not wait
+  const risen = requestView(state, {...application, max_fee: 20});
+  expect(risen.answer!.blocked).toBe(false);
+  expect(risen.notes[1].text).toBe('The fee was 20 TNB when this was sent. It is 40 TNB now.');
+  state.tribes[0].treasury = 10;
+  const poor = requestView(state, application);
+  expect(poor.answer!.blocked).toBe(true);
+  expect(poor.notes[1].text).toBe('The treasury holds 10 TNB, less than the fee.');
+  // An applicant who can pay, or one seen by anyone but the leader, is answered as before
+  expect(requestView(state, {...application, can_pay: true}).answer!.text).toBe('Approve');
+  state.viewer = {...state.viewer!, id: 99, tribe_id: null, username: 'kai'};
+  expect(requestView(state, application).answer).toBeNull();
+});
+
+test('a request says when it was sent and where a mover comes from', () => {
+  const sent = {created_at: '2026-12-10T09:55:00Z'};
+  const application = request({...sent, inviter_id: null, kind: 'application', payer: 'personal'});
+  expect(requestView(state, application).detail).toBe('Applied 2h 5m ago · Fee now 40 TNB, paid from kai’s wallet');
+  expect(requestView(state, {...application, user_id: 3, username: 'sam'}).detail).toBe(
+    'Applied 2h 5m ago · Moving from India · Fee now 40 TNB, paid from sam’s wallet',
+  );
+  expect(requestView(state, request(sent)).detail).toBe(
+    'Sent 2h 5m ago · Fee now 40 TNB, paid from United States’ treasury',
+  );
+  expect(requestView(state, request({created_at: '2026-12-10T11:59:30Z'})).detail).toContain('Sent just now · ');
+  asNewcomer();
+  expect(requestView(state, request(sent)).detail).toBe(
+    'Invited by maya 2h 5m ago · Fee now 40 TNB, paid from United States’ treasury',
+  );
 });

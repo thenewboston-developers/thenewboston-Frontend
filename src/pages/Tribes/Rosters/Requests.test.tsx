@@ -77,7 +77,7 @@ test('a leader answers applications first and can withdraw an invitation', async
   expect(container).toHaveTextContent('Fee now 40 TNB, paid from nova’s wallet');
   await act(async () => button('Approve').click());
   expect(action).toHaveBeenLastCalledWith('approve_join', {application_id: 7, max_fee: 40});
-  await act(async () => button('Reject').click());
+  await act(async () => button('Decline').click());
   expect(action).toHaveBeenLastCalledWith('reject_join', {application_id: 7});
   await act(async () => button('Withdraw').click());
   expect(action).toHaveBeenLastCalledWith('withdraw_invite', {application_id: 5});
@@ -118,5 +118,17 @@ test('nothing can be answered once the tournament is over', async () => {
   state.applications = [invitation({inviter_id: null, kind: 'application', payer: 'personal'})];
   await render();
   expect(button('Approve')).toBeDisabled();
-  expect(button('Reject')).toBeDisabled();
+  expect(button('Decline')).toBeDisabled();
+});
+
+test('a leader pays from the treasury for an applicant whose wallet no longer covers the fee', async () => {
+  state.applications = [
+    invitation({can_pay: false, id: 7, inviter_id: null, kind: 'application', payer: 'personal', username: 'nova'}),
+  ];
+  await render();
+  expect(container).toHaveTextContent('nova’s wallet no longer covers the fee. The treasury can pay it instead.');
+  expect(button('Approve')).toBeUndefined();
+  await act(async () => button('Pay 40 TNB from the treasury').click());
+  expect(action).toHaveBeenLastCalledWith('approve_join', {application_id: 7, max_fee: 40, payer: 'tribe'});
+  expect(button('Decline')).not.toBeDisabled();
 });

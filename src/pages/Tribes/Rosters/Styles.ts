@@ -58,6 +58,23 @@ export const ApplyForm = styled.div`
   }
 `;
 
+// What applying leads to, said inside the form the player is about to send
+export const ApplyNote = styled.p`
+  align-items: flex-start;
+  color: ${palette.muted};
+  display: flex;
+  font-size: 12.5px;
+  gap: 7px;
+  line-height: 1.5;
+  margin: 0;
+
+  > svg {
+    color: ${palette.faint};
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+`;
+
 export const Ballot = styled.fieldset`
   border: 0;
   margin: 0;

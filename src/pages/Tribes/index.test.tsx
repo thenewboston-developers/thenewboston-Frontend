@@ -574,7 +574,10 @@ test('opens the fee choice for one country at a time and closes it once the appl
   const payers = container.querySelectorAll<HTMLSelectElement>('[name="payer"]');
   expect(payers).toHaveLength(1);
   expect(document.getElementById(apply('India').getAttribute('aria-controls')!)).toContainElement(payers[0]);
-  expect(Array.from(payers[0].options).map((option) => option.textContent)).toEqual(['My wallet', 'India’s treasury']);
+  expect(Array.from(payers[0].options).map((option) => option.textContent)).toEqual([
+    'My wallet · 1,000 TNB',
+    'India’s treasury',
+  ]);
   expect(container).toHaveTextContent('Who pays the 20 TNB fee?');
   await change(payers[0], 'tribe');
   await submit('Send application');

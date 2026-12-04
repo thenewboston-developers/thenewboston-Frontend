@@ -123,6 +123,22 @@ export const flicker = keyframes`
   }
 `;
 
+// How a message that floats over the page arrives. It is never faded in: a half-faded message lets the page behind it
+// show through its words.
+export const land = keyframes`
+  0% {
+    transform: translateY(12px) scale(0.96);
+  }
+
+  60% {
+    transform: translateY(0) scale(1.02);
+  }
+
+  100% {
+    transform: translateY(0) scale(1);
+  }
+`;
+
 export const pop = keyframes`
   0% {
     opacity: 0;

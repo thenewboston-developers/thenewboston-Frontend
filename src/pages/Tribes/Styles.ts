@@ -9,6 +9,7 @@ import {
   fadeUp,
   flicker,
   fonts,
+  land,
   palette,
   pop,
   pulse,
@@ -1459,7 +1460,7 @@ export const NavScroller = styled.div<{$fadeLeft: boolean; $fadeRight: boolean}>
 
 export const Notice = styled.div<{$quiet?: boolean}>`
   align-items: center;
-  animation: ${pop} 0.35s ${easing.spring} both;
+  animation: ${land} 0.35s ${easing.spring} both;
   background: ${({$quiet}) => ($quiet ? palette.paper : palette.emberWash)};
   border: 1px solid ${({$quiet}) => ($quiet ? palette.line : '#f0cabf')};
   border-radius: 14px;
@@ -1491,7 +1492,7 @@ export const Notice = styled.div<{$quiet?: boolean}>`
   }
 
   @media (prefers-reduced-motion: reduce) {
-    animation: ${fadeIn} 0.2s ease both;
+    animation: none;
   }
 `;
 
@@ -2180,7 +2181,7 @@ export const TipTitle = styled.p`
 
 export const Toast = styled.div`
   align-items: center;
-  animation: ${pop} 0.35s ${easing.spring} both;
+  animation: ${land} 0.35s ${easing.spring} both;
   background: ${palette.ink};
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 14px;
@@ -2198,6 +2199,6 @@ export const Toast = styled.div`
   }
 
   @media (prefers-reduced-motion: reduce) {
-    animation: ${fadeIn} 0.2s ease both;
+    animation: none;
   }
 `;

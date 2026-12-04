@@ -3,11 +3,12 @@ import {ChevronDown, Crown, Home, Info, LoaderCircle, Users, Vote} from 'lucide-
 
 import {Tribe, TribesPanelProps} from 'types/tribes';
 
-import {ActionForm, count, date, memberAvatar, memberName, Player, plural} from '../common';
+import {count, date, memberAvatar, memberName, Player, plural} from '../common';
 import EmblemPicker, {PickedEmblem} from '../components/EmblemPicker';
 import Flag from '../components/Flag';
 import PlayerAvatar from '../components/PlayerAvatar';
 
+import Apply from './Apply';
 import Election, {ElectionStatus, ElectionWhen, Results} from './ElectionCard';
 import {electionPhase, electionSchedule, sharedSchedule} from './elections';
 import Invite from './Invite';
@@ -29,7 +30,6 @@ const Rosters = ({act, busy, now, state, tribe, uploadEmblem}: TribesPanelProps)
   const [applying, setApplying] = useState<number | null>(null);
   const active = state.tournament.status !== 'finished';
   const applications = (state.applications ?? []).filter((entry) => entry.status === 'pending');
-  const applyId = useId();
   const countriesHeading = useId();
   const leader = !!tribe && tribe.leader_id === state.viewer?.id;
   // A player has one open request at a time: their own application, or an invitation they have not answered
@@ -56,53 +56,18 @@ const Rosters = ({act, busy, now, state, tribe, uploadEmblem}: TribesPanelProps)
   };
 
   // One button per country. The fee choice opens for the country picked, one country at a time.
-  const renderApply = (country: Tribe) => {
-    const expanded = applying === country.id;
-    const form = `${applyId}-${country.id}`;
-    const full = country.members.length >= country.shelter;
-    return (
-      <S.Apply>
-        <S.Button
-          $block
-          $secondary={expanded}
-          aria-controls={expanded ? form : undefined}
-          aria-expanded={expanded}
-          disabled={busy || full}
-          onClick={() => setApplying(expanded ? null : country.id)}
-          type="button"
-        >
-          {tribe ? 'Apply to move here' : 'Apply to join'}
-          <ChevronDown aria-hidden size={15} />
-        </S.Button>
-        {full && <S.Hint>No free beds right now.</S.Hint>}
-        {expanded && !full && (
-          <S.ApplyForm id={form}>
-            <ActionForm
-              act={act}
-              action="apply_join"
-              disabled={busy}
-              // The fee on screen travels with the application: more is never charged without asking again
-              fixed={{max_fee: fee(country), tribe_id: country.id}}
-              onSuccess={() => setApplying(null)}
-              submit="Send application"
-            >
-              <S.Field>
-                Who pays the {count(fee(country))} TNB fee?
-                <select name="payer">
-                  <option value="personal">My wallet</option>
-                  <option value="tribe">{country.name}’s treasury</option>
-                </select>
-              </S.Field>
-              <S.Hint>
-                Charged only if the leader approves. If the fee rises above {count(fee(country))} TNB first, whoever
-                pays is asked to agree again.
-              </S.Hint>
-            </ActionForm>
-          </S.ApplyForm>
-        )}
-      </S.Apply>
-    );
-  };
+  const renderApply = (country: Tribe) => (
+    <Apply
+      act={act}
+      busy={busy}
+      country={country}
+      expanded={applying === country.id}
+      from={tribe}
+      onSent={() => setApplying(null)}
+      onToggle={() => setApplying(applying === country.id ? null : country.id)}
+      state={state}
+    />
+  );
 
   const renderCitizens = (country: Tribe) => (
     <S.Card>
@@ -425,11 +390,6 @@ const Rosters = ({act, busy, now, state, tribe, uploadEmblem}: TribesPanelProps)
           <S.Cards $min={300}>{others.map(renderCountry)}</S.Cards>
         </section>
       )}
-      <S.Banner $tone="gold">
-        Moving is atomic: if shelter or payment fails, you stay where you are and keep your work. On a successful move
-        or removal, unfinished work stops. Unused country materials return; unused pack materials reserved for that work
-        are lost. Your wallet, pack and personal listings stay yours.
-      </S.Banner>
       {tribe && removing.removal && (
         <RemovalDialog
           busy={busy}

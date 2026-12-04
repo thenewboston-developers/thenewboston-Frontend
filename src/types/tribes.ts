@@ -340,6 +340,11 @@ export interface TribesApplication {
   kind: 'application' | 'invitation';
   // The most that is charged until whoever pays agrees to more. Requests sent before fees were capped lack it.
   max_fee?: number;
+  // When it was sent. Older requests lack it.
+  created_at?: string;
+  // Sent only to the leader answering an application the applicant pays: whether their wallet covers the fee now.
+  // The balance itself stays private.
+  can_pay?: boolean;
 }
 // A player found by username for an invitation. `reason` says why they cannot be invited now.
 export interface TribesInviteCandidate {
