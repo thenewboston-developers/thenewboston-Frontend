@@ -675,6 +675,14 @@ export const PlotMap = styled.div<{$width: number}>`
   }
 `;
 
+// The dot on the capital, which lets a click through to the plot under it
+export const PlotCapital = styled.circle`
+  fill: ${palette.ink};
+  pointer-events: none;
+  stroke: ${palette.white};
+  stroke-width: 0.07;
+`;
+
 export const PlotCell = styled.rect<{$chosen: boolean; $open: boolean; $sea: boolean}>`
   cursor: ${({$open}) => ($open ? 'pointer' : 'default')};
   fill: ${({$open, $sea}) => {

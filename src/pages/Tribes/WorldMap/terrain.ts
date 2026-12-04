@@ -139,9 +139,13 @@ export const groundOf = (plots: TribesPlot[]): Ground[] => {
   });
 };
 
-// Where a country's marker and label stand: its own plot nearest the middle of its territory, preferring land
-export const capitalOf = (plots: TribesPlot[], tribeId: number) => {
-  const owned = plots.filter((plot) => plot.tribe_id === tribeId);
+// Where a country's marker and label stand: its own plot nearest the middle of its territory, preferring land. Given
+// the country's code, it is the middle of the land the country started with, so the capital stays where it is while
+// the country claims more.
+export const capitalOf = (plots: TribesPlot[], tribeId: number, home?: string | null) => {
+  const held = plots.filter((plot) => plot.tribe_id === tribeId);
+  const started = home ? held.filter((plot) => plot.country_code === home) : [];
+  const owned = started.length ? started : held;
   const land = owned.filter((plot) => plot.terrain !== 'sea');
   const pool = land.length ? land : owned;
   if (!pool.length) return null;

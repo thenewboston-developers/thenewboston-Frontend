@@ -55,43 +55,42 @@ const Armory = ({
     const blocker = blockers[item];
     const [{size}] = units;
     const weapon = catalog.units[item];
+    const purpose = weapon
+      ? `Reaches ${plural(weapon.range, 'plot')} over land and sea.`
+      : 'Blocks incoming damage in the Great War.';
     return (
-      <W.Option
-        $blocked={!!blocker}
-        aria-disabled={!!blocker}
-        aria-label={`${label(item)}: ${footprintText(size)}, ${strength(catalog, item)}. ${count(
-          units.length,
-        )} in the armory.${blocker ? ` ${blocker}` : ''}`}
-        aria-pressed={units.some((entry) => entry.id === held?.id)}
-        key={item}
-        onClick={(event) => handlePick(event, group, !!blocker)}
-        type="button"
-      >
-        <W.OptionTop>
-          <ItemIcon item={item} size={34} />
-          <W.OptionName>
-            <strong>
-              {label(item)}
-              {units.length > 1 ? ` × ${count(units.length)}` : ''}
-            </strong>
-            <small>
-              {footprintLabel(size)} ·{' '}
-              {weapon ? `${count(weapon.damage)} damage` : `${count(catalog.defenses[item] ?? 0)} defense`}
-            </small>
-          </W.OptionName>
-        </W.OptionTop>
-        <W.OptionNote $warning={!!blocker}>
-          {blocker ??
-            (weapon
-              ? `Reaches ${plural(weapon.range, 'plot')} over land and sea.`
-              : 'Blocks incoming damage in the Great War.')}
-        </W.OptionNote>
-      </W.Option>
+      <W.Slot key={item}>
+        <W.Option
+          $blocked={!!blocker}
+          aria-disabled={!!blocker}
+          aria-label={`${label(item)}: ${footprintText(size)}, ${strength(catalog, item)}. ${count(
+            units.length,
+          )} in the armory.${blocker ? ` ${blocker}` : ''}`}
+          aria-pressed={units.some((entry) => entry.id === held?.id)}
+          onClick={(event) => handlePick(event, group, !!blocker)}
+          type="button"
+        >
+          <W.OptionTop>
+            <ItemIcon item={item} size={34} />
+            <W.OptionName>
+              <strong>
+                {label(item)}
+                {units.length > 1 ? ` × ${count(units.length)}` : ''}
+              </strong>
+              <small>
+                {footprintLabel(size)} ·{' '}
+                {weapon ? `${count(weapon.damage)} damage` : `${count(catalog.defenses[item] ?? 0)} defense`}
+              </small>
+            </W.OptionName>
+          </W.OptionTop>
+          <W.OptionNote>{blocker ? <W.OptionProblem>{blocker}</W.OptionProblem> : purpose}</W.OptionNote>
+        </W.Option>
+      </W.Slot>
     );
   };
 
   return (
-    <W.Menu aria-labelledby={headingId}>
+    <W.Menu aria-labelledby={headingId} data-armory>
       <h3 id={headingId}>Armory</h3>
       <S.Hint>Pick a weapon or defense, then choose its spot on the plot. It can be moved again later.</S.Hint>
       <W.Shelf aria-labelledby={headingId} onPointerDownCapture={pickInput.onPointerDownCapture} role="group">

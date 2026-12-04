@@ -4,6 +4,9 @@ import {breakpoints} from 'styles';
 
 import {easing, fadeIn, fonts, palette, shadows} from '../theme';
 
+// The space between two cards on a shelf
+const SHELF_GAP = 10;
+
 // Under the plot map: the build menu beside what the plot holds, or one under the other on a narrow screen
 export const Below = styled.div<{$split: boolean}>`
   align-items: start;
@@ -263,12 +266,6 @@ export const Option = styled.button<{$blocked: boolean}>`
     outline: none;
   }
 
-  @media (max-width: ${breakpoints.mini}) {
-    flex: none;
-    scroll-snap-align: start;
-    width: 158px;
-  }
-
   @media (prefers-reduced-motion: reduce) {
     transition: none;
   }
@@ -293,13 +290,22 @@ export const OptionName = styled.span`
   }
 `;
 
-// What the thing is for, or why it cannot be built yet. Room for two lines is always kept.
-export const OptionNote = styled.span<{$warning: boolean}>`
-  color: ${({$warning}) => ($warning ? palette.emberDeep : palette.muted)};
+// What the thing is for. Room for two lines is always kept, so every card is the same height.
+export const OptionNote = styled.span`
+  color: ${palette.muted};
+  display: flex;
+  flex-direction: column;
   font-size: 12px;
-  font-weight: ${({$warning}) => ($warning ? 600 : 500)};
+  font-weight: 500;
+  gap: 1px;
   line-height: 1.35;
   min-height: 2.7em;
+`;
+
+// Why this card alone cannot be built yet. What holds back most of the cards is said once, above them.
+export const OptionProblem = styled.span`
+  color: ${palette.emberDeep};
+  font-weight: 600;
 `;
 
 export const OptionTop = styled.span`
@@ -325,22 +331,106 @@ export const Problem = styled.span`
   font-weight: 600;
 `;
 
-// The build menu's cards. On a phone they sit in one row that scrolls sideways, close under the plot map, so picking
-// one and placing it happen on the same screen.
+// The name of a group of cards, above the first of them, with a line that runs on over the rest of the group. The
+// line crosses the space between two cards and stops short of the next group, so it only breaks where a group ends.
+export const Rail = styled.span<{$last: boolean}>`
+  align-items: center;
+  color: ${palette.faint};
+  display: flex;
+  font: 700 10.5px/1 ${fonts.ui};
+  gap: 8px;
+  height: 14px;
+  letter-spacing: 0.08em;
+  margin-right: ${({$last}) => ($last ? `${SHELF_GAP}px` : 0)};
+  text-transform: uppercase;
+  white-space: nowrap;
+
+  &::after {
+    background: ${palette.line};
+    content: '';
+    flex: 1;
+    height: 1px;
+  }
+`;
+
+// The build menu's cards. Each card brings the space to its right with it, so a group's line can run across it; the
+// shelf reaches that much past its edge to keep the last column flush. On a phone the cards sit in one row that
+// scrolls sideways, close under the plot map, so picking one and placing it happen on the same screen.
 export const Shelf = styled.div`
   display: grid;
-  gap: 10px;
-  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-  margin-top: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(${170 + SHELF_GAP}px, 1fr));
+  margin: 10px -${SHELF_GAP}px 0 0;
+  row-gap: 12px;
 
   @media (max-width: ${breakpoints.mini}) {
     display: flex;
-    margin: 12px -16px 0;
+    margin: 10px -16px 0;
     overflow-x: auto;
     overscroll-behavior-x: contain;
-    padding: 2px 16px 10px;
+    padding: 2px ${16 - SHELF_GAP}px 10px 16px;
     scroll-padding: 0 16px;
     scroll-snap-type: x proximity;
+  }
+`;
+
+export const ShelfActions = styled.span`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+`;
+
+// What holds back most of the cards, said once, with the buttons that help. The row is always there and keeps its
+// height, so nothing moves when the store fills up or runs short. On a phone the words take two lines and the buttons
+// go under them, and room for that is kept.
+export const ShelfNote = styled.div`
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  justify-content: space-between;
+  margin-top: 12px;
+  min-height: 34px;
+
+  @media (max-width: ${breakpoints.mini}) {
+    align-content: flex-start;
+    min-height: 84px;
+  }
+`;
+
+export const ShelfText = styled.p<{$ready: boolean}>`
+  align-items: flex-start;
+  color: ${({$ready}) => ($ready ? palette.muted : palette.emberDeep)};
+  display: flex;
+  flex: 1 1 260px;
+  font-size: 12.5px;
+  font-weight: ${({$ready}) => ($ready ? 500 : 650)};
+  gap: 7px;
+  line-height: 1.45;
+  margin: 0;
+
+  svg {
+    color: ${({$ready}) => ($ready ? palette.leaf : palette.ember)};
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+`;
+
+// A card with its group's line above it, and the space that parts it from the next card
+export const Slot = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+
+  > button {
+    flex: 1;
+    margin-right: ${SHELF_GAP}px;
+  }
+
+  @media (max-width: ${breakpoints.mini}) {
+    flex: none;
+    scroll-snap-align: start;
+    width: ${158 + SHELF_GAP}px;
   }
 `;
 

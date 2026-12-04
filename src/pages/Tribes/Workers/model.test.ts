@@ -467,7 +467,7 @@ describe('jobs in words', () => {
     const state = testState();
     expect(jobFacts(state, job())).toEqual(['Delivers to country storage']);
     expect(jobFacts(state, job({destination: 'personal', item: 'timber', kind: 'gather'}))).toEqual([
-      'On Land (1, 1)',
+      'On Capital',
       'Delivers to my pack',
     ]);
     expect(jobFacts(state, job({destination: null, item: 'land', kind: 'settle', plot_id: 2}))).toEqual([]);

@@ -248,7 +248,7 @@ test('leaves browser shortcuts with ⌘, Ctrl or Alt to the browser', async () =
   const handleSelect = jest.fn();
   await render({onSelect: handleSelect});
   await act(async () => frame().focus());
-  expect(live()).toHaveTextContent('Land (32, 14): United States, your country');
+  expect(live()).toHaveTextContent('Capital (32, 14): United States, your country');
   const before = view();
   // Page zoom, Back and Forward, and Ctrl with a key the map would otherwise act on
   const shortcuts = [
@@ -265,7 +265,7 @@ test('leaves browser shortcuts with ⌘, Ctrl or Alt to the browser', async () =
   });
   expect(shortcuts.filter((event) => event.defaultPrevented)).toEqual([]);
   expect(view()).toEqual(before);
-  expect(live()).toHaveTextContent('Land (32, 14): United States, your country');
+  expect(live()).toHaveTextContent('Capital (32, 14): United States, your country');
   expect(handleSelect).not.toHaveBeenCalled();
   // '+' needs Shift, and some layouts type '-' with Option and '+' with AltGr, which also reports Ctrl
   expect((await press('+', {shiftKey: true})).defaultPrevented).toBe(true);
@@ -275,7 +275,7 @@ test('leaves browser shortcuts with ⌘, Ctrl or Alt to the browser', async () =
   expect((await press('+', {altKey: true, ctrlKey: true, modifierAltGraph: true})).defaultPrevented).toBe(true);
   expect(view().zoom).toBeCloseTo(before.zoom * 1.4);
   expect((await press('ArrowRight', {shiftKey: true})).defaultPrevented).toBe(true);
-  expect(live()).toHaveTextContent('Land (33, 14): United States, your country');
+  expect(live()).toHaveTextContent('East land (33, 14): United States, your country');
 });
 
 test('keeps the whole world in view through new snapshots once the player asks for it', async () => {
@@ -513,13 +513,13 @@ test('after the mouse, Enter first shows the keyboard cursor and then opens its 
   await render({onSelect: handleSelect});
   await act(async () => frame().focus());
   await press('ArrowRight');
-  expect(live()).toHaveTextContent('Land (33, 14): United States, your country');
+  expect(live()).toHaveTextContent('East land (33, 14): United States, your country');
   // The mouse moves over the map, so the screen shows its outline rather than the cursor
   await pointer('pointermove', 100, 100);
   expect(live().textContent).toBe('');
   await press('Enter');
   expect(handleSelect).not.toHaveBeenCalled();
-  expect(live()).toHaveTextContent('Land (33, 14): United States, your country');
+  expect(live()).toHaveTextContent('East land (33, 14): United States, your country');
   await press('Enter');
   expect(handleSelect).toHaveBeenCalledWith(idAt(32, 13));
 });
@@ -531,7 +531,7 @@ test('while the keyboard leads, Ctrl and the wheel still zoom around the mouse a
   // close to the left edge.
   await pointer('pointermove', 700, 200);
   await act(async () => frame().focus());
-  expect(live()).toHaveTextContent('Land (32, 14): United States, your country');
+  expect(live()).toHaveTextContent('Capital (32, 14): United States, your country');
   await press('+');
   await press('+');
   await pressTimes('ArrowLeft', 12);
@@ -686,7 +686,7 @@ test('the selection’s light line still shows under the keyboard cursor and the
   await render({selectedId: idAt(31, 13)});
   // The keyboard cursor starts on the selected plot, and both dark lines go under both light ones
   await act(async () => frame().focus());
-  expect(live()).toHaveTextContent('Land (32, 14): United States, your country');
+  expect(live()).toHaveTextContent('Capital (32, 14): United States, your country');
   expect(strokes()).toEqual([INK, INK, '#ffffff', palette.goldBright]);
   const over = toScreen(view(), size, 31.5, 13.5);
   await pointer('pointermove', over.x, over.y);

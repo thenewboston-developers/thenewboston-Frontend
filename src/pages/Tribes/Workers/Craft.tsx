@@ -24,18 +24,21 @@ import {
 import Overflow, {fits, reason, Remedy} from './Overflow';
 import PlaceField, {roomNotes} from './PlaceField';
 import * as S from './Styles';
+import {useAsked} from './useAsked';
 
 const PICKS = [1, 5, 10, 25];
 
 // Crafting goods and food from materials. Each recipe shows what it uses against what the chosen store holds, so a
 // player sees what can be made before trying it.
 const Craft = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) => {
-  const [item, setItem] = useState<string | null>(null);
-  // Where the goods go, once the player has said
-  const [place, setPlace] = useState<TribesAccount | null>(null);
+  const items = craftItems(state.catalog);
+  // A link from the build menu can ask for the material it is short of
+  const asked = useAsked('craft', items);
+  const [item, setItem] = useState<string | null>(asked.item);
+  // Where the goods go, once the player has said. A link from the build menu says so for them.
+  const [place, setPlace] = useState<TribesAccount | null>(asked.place);
   const [quantity, setQuantity] = useState('');
   const [source, setSource] = useState<TribesAccount>('tribe');
-  const items = craftItems(state.catalog);
   // Feeding the country comes first, so the form opens on a meal
   const first = items.find((entry) => state.catalog.food_items.includes(entry)) ?? items[0];
   const chosen = item && items.includes(item) ? item : first;
@@ -180,7 +183,7 @@ const Craft = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
   };
 
   return (
-    <S.Card>
+    <S.Card ref={asked.card} style={{scrollMarginTop: 88}}>
       <S.Head>
         <S.Eyebrow>Recipes</S.Eyebrow>
         <h2>Craft goods and food</h2>

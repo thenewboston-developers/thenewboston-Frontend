@@ -1,6 +1,6 @@
 import {Tribe, TribesJob, TribesState} from 'types/tribes';
 
-import {count, label, ownedPlots, plotName, plural} from '../common';
+import {count, label, ownedPlots, plural} from '../common';
 import {
   countryStore,
   daysText,
@@ -11,6 +11,7 @@ import {
   pluralName,
   storeSummaries,
 } from '../Inventory/model';
+import {placeName} from '../places';
 import {clock, workQueue} from '../Workers/model';
 
 const DAY = 86400000;
@@ -226,7 +227,7 @@ const armyNeed = (state: TribesState, tribe: Tribe, lastDay: boolean): BriefingI
     action: {section: 'military', text: loose === 1 ? 'Aim it' : 'Aim them'},
     detail:
       loose === 1 && plot
-        ? `${label(unaimed[0].item)} on ${plotName(plot)}.`
+        ? `${label(unaimed[0].item)} on ${placeName(state, plot)}.`
         : 'A weapon only strikes the country it is aimed at.',
     headline: `${plural(loose, 'weapon')} ${loose === 1 ? 'has' : 'have'} no target.`,
     key: 'army',

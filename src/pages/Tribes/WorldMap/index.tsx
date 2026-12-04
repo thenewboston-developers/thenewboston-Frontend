@@ -21,6 +21,7 @@ import {distance, label as itemLabel, plotName} from '../common';
 import Flag from '../components/Flag';
 import * as M from '../IsoMap/Styles';
 import {Cell, clamp, nudge, openPart, ScreenPoint} from '../mapGeometry';
+import {placeName, placeOnGrid, plotSpot} from '../places';
 import * as S from '../Styles';
 import {palette} from '../theme';
 import {useControlsInset, useFrameSize, useMapGestures, ZOOM_STEP} from '../useMapGestures';
@@ -114,7 +115,7 @@ const WorldMap = ({
   const capitals = useMemo(
     () =>
       tribes.flatMap((country) => {
-        const plot = capitalOf(plots, country.id);
+        const plot = capitalOf(plots, country.id, country.country_code);
         return plot ? [{tribeId: country.id, x: plot.x, y: plot.y}] : [];
       }),
     [plots, tribes],
@@ -209,7 +210,7 @@ const WorldMap = ({
       plot.claim ? `being claimed by ${owners.get(plot.claim.tribe_id)?.name ?? 'a country'}` : '',
       plot.buildings?.length ? `${plot.buildings.length} built` : '',
     ].filter(Boolean);
-    return `${plotName(plot)}: ${owner?.name ?? 'Unclaimed'}${own ? ', your country' : ''}${notes.length ? `, ${notes.join(', ')}` : ''}`;
+    return `${placeOnGrid(state, plot)}: ${owner?.name ?? 'Unclaimed'}${own ? ', your country' : ''}${notes.length ? `, ${notes.join(', ')}` : ''}`;
   };
 
   const fit = () => {
@@ -482,12 +483,13 @@ const WorldMap = ({
     const owner = plot.tribe_id === null ? undefined : owners.get(plot.tribe_id);
     const claimant = plot.claim ? owners.get(plot.claim.tribe_id) : undefined;
     const built = Array.from(new Set(plot.buildings ?? []));
+    const own = !!tribe && plot.tribe_id === tribe.id;
     let title = plot.terrain === 'sea' ? 'Open sea' : 'Unclaimed land';
     if (owner) title = owner.name;
     return (
       <M.Tooltip aria-hidden ref={tooltipRef}>
         <strong>{title}</strong>
-        {plotName(plot)}
+        {own ? `${placeName(state, plot)} · plot ${plotSpot(plot)}` : plotName(plot)}
         {claimant && <div>Being claimed by {claimant.name}</div>}
         {built.length > 0 && (
           <div>

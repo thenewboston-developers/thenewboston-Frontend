@@ -401,7 +401,7 @@ describe('briefing', () => {
     state.units = [unit('catapult'), unit('stone_wall')];
     expect(line(state, 'army')).toMatchObject({
       action: {section: 'military', text: 'Aim it'},
-      detail: 'Catapult on Land (1, 1).',
+      detail: 'Catapult on Capital.',
       headline: '1 weapon has no target.',
     });
     state.units.push(

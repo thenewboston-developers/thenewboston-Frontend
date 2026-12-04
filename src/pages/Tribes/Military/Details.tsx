@@ -1,26 +1,39 @@
 // What the leader sees beside the plot map: the weapon or defense in hand and what placing it on the open plot would
-// mean, the deployed one that is selected with its aim, and the list of everything the country has deployed.
+// mean, the deployed one that is selected with its aim, and the list of everything the country has deployed, kind by
+// kind.
 
-import {Crosshair, Move, Undo2} from 'lucide-react';
+import {useId, useState} from 'react';
+import {ChevronDown, Crosshair, Move, Undo2} from 'lucide-react';
 
 import {Tribe, TribesPanelProps, TribesPlot, TribesState, TribesUnit} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
-import {ActionForm, count, CountryField, label, plotName, plural} from '../common';
+import {ActionForm, count, CountryField, label, plural} from '../common';
 import Flag from '../components/Flag';
+import {placeName} from '../places';
 import {usePickInput} from '../PlotMap/usePickInput';
 import * as S from '../Styles';
 import {listWords} from '../World/Build';
 import * as W from '../World/Styles';
 
 import {strength} from './Armory';
-import {countriesInRange} from './model';
+import {aimed, countriesInRange, ForceGroup} from './model';
 import * as M from './Styles';
 
-// Where a deployed weapon or defense stands, in words
-const placeOf = (state: TribesState, unit: TribesUnit) => {
+// The plot a deployed weapon or defense stands on, by name
+const plotOf = (state: TribesState, unit: TribesUnit) => {
   const plot = state.plots.find((entry) => entry.id === unit.plot_id);
-  return `${plot ? plotName(plot) : `Plot #${unit.plot_id}`} · tile ${(unit.x ?? 0) + 1}, ${(unit.y ?? 0) + 1}`;
+  return plot ? placeName(state, plot) : `Plot #${unit.plot_id}`;
+};
+
+// Where a deployed weapon or defense stands, in words
+export const placeOf = (state: TribesState, unit: TribesUnit) =>
+  `${plotOf(state, unit)} · tile ${(unit.x ?? 0) + 1}, ${(unit.y ?? 0) + 1}`;
+
+// The plots a kind stands on: the names of one or two, or how many
+const plotsOf = (state: TribesState, units: TribesUnit[]) => {
+  const names = Array.from(new Set(units.map((unit) => plotOf(state, unit))));
+  return names.length > 2 ? plural(names.length, 'plot') : listWords(names);
 };
 
 // The weapon or defense in the leader's hand: where it is going, which countries it would reach from there, and what
@@ -61,7 +74,8 @@ export const Carrying = ({
       </S.Row>
       <M.Notes>
         <S.Hint>
-          Choose its spot on {plotName(plot)}, or open another of your plots on the world map and place it there.
+          Choose its spot on {placeName(state, plot)}, or open another of your plots on the world map and place it
+          there.
         </S.Hint>
         {renderReach()}
         {target && !reach.includes(target) && (
@@ -111,7 +125,7 @@ export const UnitCard = ({
   };
 
   return (
-    <S.Card>
+    <S.Card data-unit-card={unit.id} style={{scrollMarginTop: 96}}>
       <S.Row>
         <S.RowMain>
           <ItemIcon item={unit.item} size={30} />
@@ -168,40 +182,140 @@ export const UnitCard = ({
   );
 };
 
-// Everything the country has deployed, on any of its plots. Selecting one opens its plot.
-export const UnitList = ({
+// Everything the country has deployed, on any of its plots: weapons before defenses, one row for each kind. A kind
+// with several pieces opens to show where each stands. A weapon without a target is marked, with the button that
+// aims it. Selecting a piece opens its plot.
+export const Deployed = ({
+  groups,
+  onAim,
   onSelect,
   selectedId,
   state,
-  units,
 }: {
+  groups: ForceGroup[];
+  // Aim a weapon that has no target. Left out for those who cannot aim.
+  onAim?: (unit: TribesUnit) => void;
   onSelect: (unit: TribesUnit) => void;
   selectedId: number | null;
   state: TribesState;
-  units: TribesUnit[];
-}) => (
-  <W.Entities>
-    {units.map((unit) => {
-      const target = state.tribes.find((entry) => entry.id === unit.target_id);
-      return (
-        <W.Entity
-          $selected={unit.id === selectedId}
+}) => {
+  // The kinds the viewer opened or closed by hand. A kind opens by itself while one of its pieces is selected.
+  const [toggled, setToggled] = useState<Record<string, boolean>>({});
+  const listId = useId();
+
+  const renderAim = (unit: TribesUnit, name: string) =>
+    onAim && (
+      <S.Button
+        $size="small"
+        $variant="accent"
+        aria-label={`Aim the ${name}`}
+        onClick={() => onAim(unit)}
+        type="button"
+      >
+        Aim
+      </S.Button>
+    );
+
+  // What a weapon is aimed at, as the end of a row's facts
+  const renderTarget = (unit: TribesUnit) => {
+    const target = aimed(unit) ? state.tribes.find((entry) => entry.id === unit.target_id) : undefined;
+    return target ? ` · aimed at ${target.name}` : '';
+  };
+
+  // One piece: by its kind when it is the only one of it, by where it stands when it is listed under its kind
+  const renderUnit = (unit: TribesUnit, group: ForceGroup, alone: boolean) => {
+    const name = label(unit.item);
+    const open = group.kind === 'weapon' && !aimed(unit);
+    return (
+      <M.Force $selected={unit.id === selectedId} key={unit.id}>
+        <M.ForceMain
           aria-pressed={unit.id === selectedId}
           data-unit-id={unit.id}
-          key={unit.id}
           onClick={() => onSelect(unit)}
           type="button"
         >
-          <ItemIcon item={unit.item} size={26} />
-          <W.EntityMain>
-            {label(unit.item)}
+          {alone && <ItemIcon item={unit.item} size={26} />}
+          <M.ForceText>
+            {alone ? name : plotOf(state, unit)}
             <small>
-              {placeOf(state, unit)}
-              {target ? ` · aimed at ${target.name}` : ''}
+              {alone ? placeOf(state, unit) : `Tile ${(unit.x ?? 0) + 1}, ${(unit.y ?? 0) + 1}`}
+              {renderTarget(unit)}
             </small>
-          </W.EntityMain>
-        </W.Entity>
-      );
-    })}
-  </W.Entities>
-);
+          </M.ForceText>
+          {open && <M.NoTarget>No target</M.NoTarget>}
+        </M.ForceMain>
+        {open && renderAim(unit, name.toLowerCase())}
+      </M.Force>
+    );
+  };
+
+  const renderGroup = (group: ForceGroup) => {
+    const {item, units} = group;
+    if (units.length === 1) return renderUnit(units[0], group, true);
+    const name = label(item);
+    const open = toggled[item] ?? units.some((unit) => unit.id === selectedId);
+    const targets = Array.from(new Set(units.filter(aimed).map((unit) => unit.target_id)));
+    const target = targets.length === 1 ? state.tribes.find((entry) => entry.id === targets[0]) : undefined;
+    let aim = '';
+    if (target && !group.unaimed) aim = ` · aimed at ${target.name}`;
+    else if (targets.length > 1) aim = ` · aimed at ${count(targets.length)} countries`;
+    const first = group.unaimed ? units.find((unit) => !aimed(unit)) : undefined;
+    return (
+      <div key={item}>
+        <M.Force>
+          <M.ForceMain
+            aria-controls={`${listId}-${item}`}
+            aria-expanded={open}
+            onClick={() => setToggled((current) => ({...current, [item]: !open}))}
+            type="button"
+          >
+            <ItemIcon item={item} size={26} />
+            <M.ForceText>
+              {name} × {count(units.length)}
+              <small>
+                {count(group.strength)} {group.kind === 'weapon' ? 'damage' : 'defense'} · {plotsOf(state, units)}
+                {aim}
+              </small>
+            </M.ForceText>
+            {group.unaimed > 0 && (
+              <M.NoTarget>
+                {group.unaimed === units.length ? 'No target' : `${count(group.unaimed)} no target`}
+              </M.NoTarget>
+            )}
+            <M.ForceToggle $open={open}>
+              {open ? 'Hide' : 'Show'} tiles
+              <ChevronDown size={14} />
+            </M.ForceToggle>
+          </M.ForceMain>
+          {first && !open && renderAim(first, name.toLowerCase())}
+        </M.Force>
+        <M.ForceUnits hidden={!open} id={`${listId}-${item}`}>
+          {open && units.map((unit) => renderUnit(unit, group, false))}
+        </M.ForceUnits>
+      </div>
+    );
+  };
+
+  const renderPart = (kind: ForceGroup['kind'], title: string, unit: string) => {
+    const part = groups.filter((group) => group.kind === kind);
+    if (!part.length) return null;
+    return (
+      <>
+        <M.ForcesLabel>
+          {title}
+          <span>
+            {count(part.reduce((total, group) => total + group.strength, 0))} {unit}
+          </span>
+        </M.ForcesLabel>
+        {part.map(renderGroup)}
+      </>
+    );
+  };
+
+  return (
+    <M.Forces>
+      {renderPart('weapon', 'Weapons', 'damage')}
+      {renderPart('defense', 'Defenses', 'defense')}
+    </M.Forces>
+  );
+};

@@ -121,7 +121,7 @@ test('a removal is put to the leader with what stops, returns and is lost before
   expect(dialog()).toHaveTextContent('Remove alex?');
   expect(dialog()).toHaveTextContent('3 jobs that stop');
   expect(dialog()).toHaveTextContent('Crafting stops at 2 of 10. What is made is kept.');
-  expect(dialog()).toHaveTextContent('The unfinished house on Land (1, 1) is cleared away.');
+  expect(dialog()).toHaveTextContent('The unfinished house on Capital is cleared away.');
   expect(dialog()).toHaveTextContent('The claim is dropped. The plot stays unclaimed.');
   const [work, returned, lost, effects] = Array.from(dialog()!.querySelectorAll('section'));
   expect(Array.from(work.querySelectorAll('li')).map((row) => row.lastElementChild?.textContent)).toEqual([

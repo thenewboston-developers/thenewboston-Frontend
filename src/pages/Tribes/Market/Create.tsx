@@ -1,10 +1,11 @@
 import {Ref, useState} from 'react';
 import {Map as MapIcon, Swords, Tag} from 'lucide-react';
 
-import {TribesAccount, TribesPanelProps} from 'types/tribes';
+import {TribesAccount, TribesPanelProps, TribesUnit} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
-import {AccountField, ActionForm, count, label, NumberField, plotName, wholeNumber} from '../common';
+import {AccountField, ActionForm, count, label, NumberField, plural, wholeNumber} from '../common';
+import {placeName} from '../places';
 
 import {funds, holdings, PLACES, priceGuide} from './market';
 import * as S from './Styles';
@@ -188,15 +189,55 @@ export const CreateListing = ({
   );
 };
 
-// Only the elected leader lists the country's finished weapons and defenses, one at a time
+// Only the elected leader lists the country's finished weapons and defenses, one at a time. Each is named by where it
+// stands and what it is aimed at, so two of a kind can be told apart.
 export const WeaponListing = ({act, busy, canPlay, go, state, tribe}: TribesPanelProps) => {
   const [unit, setUnit] = useState('');
-  const weapons = state.units.filter((entry) => entry.tribe_id === tribe?.id);
+  const {catalog} = state;
+  // Weapons before defenses, each kind in the catalog's order, the armory's before the placed ones
+  const order = [...Object.keys(catalog.units), ...Object.keys(catalog.defenses)];
+  const weapons = state.units
+    .filter((entry) => entry.tribe_id === tribe?.id)
+    .sort(
+      (a, b) => order.indexOf(a.item) - order.indexOf(b.item) || (a.plot_id ?? 0) - (b.plot_id ?? 0) || a.id - b.id,
+    );
   const chosen = weapons.find((entry) => String(entry.id) === unit);
 
-  const where = (plotId: number | null) => {
-    const plot = state.plots.find((entry) => entry.id === plotId);
-    return plot ? plotName(plot) : 'in the armory';
+  // Where a weapon or defense stands, and what a weapon is aimed at
+  const where = (entry: TribesUnit) => {
+    const plot = state.plots.find((place) => place.id === entry.plot_id);
+    if (!plot) {
+      // The armory's weapons of one kind are alike, so they are counted off
+      const alike = weapons.filter((other) => other.plot_id === null && other.item === entry.item);
+      return alike.length > 1 ? `in the armory, ${alike.indexOf(entry) + 1} of ${alike.length}` : 'in the armory';
+    }
+    const spot = `${placeName(state, plot)}, tile ${(entry.x ?? 0) + 1}, ${(entry.y ?? 0) + 1}`;
+    if (!catalog.units[entry.item]) return spot;
+    const target = state.tribes.find((country) => country.id === entry.target_id);
+    return `${spot}, ${target ? `aimed at ${target.name}` : 'no target'}`;
+  };
+
+  const renderChosen = () => {
+    if (!chosen) return 'Choose which one to sell. Each is listed with where it stands.';
+    const stats = catalog.units[chosen.item];
+    const worth = stats
+      ? `${count(stats.damage)} damage, range ${plural(stats.range, 'plot')}`
+      : `${count(catalog.defenses[chosen.item] ?? 0)} defense`;
+    return `${worth}. ${chosen.target_id != null ? 'Listing it clears its target.' : 'It leaves the battle while it is listed.'}`;
+  };
+
+  const renderOptions = (kind: 'defenses' | 'units', title: string) => {
+    const part = weapons.filter((entry) => catalog[kind][entry.item] !== undefined);
+    if (!part.length) return null;
+    return (
+      <optgroup label={title}>
+        {part.map((entry) => (
+          <option key={entry.id} value={entry.id}>
+            {label(entry.item)} · {where(entry)}
+          </option>
+        ))}
+      </optgroup>
+    );
   };
 
   return (
@@ -225,14 +266,12 @@ export const WeaponListing = ({act, busy, canPlay, go, state, tribe}: TribesPane
               <ItemIcon item={chosen?.item ?? 'unknown'} size={24} />
               <select name="unit_id" onChange={(event) => setUnit(event.target.value)} required value={unit}>
                 <option value="">Choose a weapon</option>
-                {weapons.map((entry) => (
-                  <option key={entry.id} value={entry.id}>
-                    {label(entry.item)} · {where(entry.plot_id)}
-                  </option>
-                ))}
+                {renderOptions('units', 'Weapons')}
+                {renderOptions('defenses', 'Defenses')}
               </select>
             </S.IconControl>
           </S.Field>
+          <S.Hint>{renderChosen()}</S.Hint>
           <NumberField label="Price in TNB" max={1000000} name="price" />
         </ActionForm>
       ) : (

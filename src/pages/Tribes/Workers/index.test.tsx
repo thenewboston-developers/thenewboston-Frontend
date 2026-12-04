@@ -1,5 +1,6 @@
 import {act} from 'react';
 import {createRoot, Root} from 'react-dom/client';
+import {MemoryRouter} from 'react-router-dom';
 
 import {TribesJob, TribesPanelProps, TribesState} from 'types/tribes';
 
@@ -94,19 +95,22 @@ const settled = () => {
   return state;
 };
 
-const render = async (state: TribesState = testState(), props: Partial<TribesPanelProps> = {}) =>
+// The forms read the address, where a link from the build menu names the material it is short of
+const render = async (state: TribesState = testState(), props: Partial<TribesPanelProps> = {}, address = '/') =>
   act(async () => {
     root.render(
-      <Workers
-        act={action}
-        busy={false}
-        canPlay
-        go={go}
-        now={Date.parse(state.server_time)}
-        state={state}
-        tribe={state.tribes[0]}
-        {...props}
-      />,
+      <MemoryRouter initialEntries={[address]} key={address}>
+        <Workers
+          act={action}
+          busy={false}
+          canPlay
+          go={go}
+          now={Date.parse(state.server_time)}
+          state={state}
+          tribe={state.tribes[0]}
+          {...props}
+        />
+      </MemoryRouter>,
     );
   });
 
@@ -151,7 +155,7 @@ describe('the work queue', () => {
     expect(queue.querySelector('[role="progressbar"]')).toHaveAttribute('aria-valuenow', '50');
     const next = queue.querySelector('[aria-label="Up next"]')!;
     expect(next).toHaveTextContent('WheatGather');
-    expect(next).toHaveTextContent('takes 2h · about 20 expected · on Land (1, 1) · delivers to country storage');
+    expect(next).toHaveTextContent('takes 2h · about 20 expected · on Capital · delivers to country storage');
     expect(next).toHaveTextContent('The silo may be full when this arrives. What does not fit goes to your pack.');
     expect(queue).toHaveTextContent('When a job is cancelled or finished early, the work behind it moves up.');
   });
@@ -179,7 +183,7 @@ describe('the work queue', () => {
     expect(tip()).toHaveTextContent('Wheat');
     expect(tip()).toHaveTextContent('takes 2h');
     expect(tip()).toHaveTextContent('About 20 expected');
-    expect(tip()).toHaveTextContent('On Land (1, 1) · Delivers to country storage');
+    expect(tip()).toHaveTextContent('On Capital · Delivers to country storage');
 
     await point(timeline.querySelector('[data-part="1"]')!);
     expect(tip()).toHaveTextContent('Crafting now');
@@ -434,10 +438,23 @@ describe('gathering', () => {
     expect(gather).toHaveTextContent('StoneNot on your land');
     expect(gather).toHaveTextContent('2 of 3 plots have timber');
     const where = field<HTMLSelectElement>(gather, 'select[name="plot_id"]');
-    expect(Array.from(where.options).map((entry) => entry.textContent)).toEqual(['Land (2, 2)', 'Land (1, 1)']);
+    expect(Array.from(where.options).map((entry) => entry.textContent)).toEqual(['Southeast forest', 'Capital']);
     await click(option(gather, 'fish'));
     expect(gather).toHaveTextContent('1 of 3 plots has fish');
-    expect(Array.from(where.options).map((entry) => entry.textContent)).toEqual(['Sea (2, 1)']);
+    expect(Array.from(where.options).map((entry) => entry.textContent)).toEqual(['East waters']);
+  });
+
+  it('opens on the resource and the store a link from the build menu asked for', async () => {
+    await render(settled(), {}, '/?gather=wheat&to=personal');
+    const gather = card('Gather resources');
+    expect(option(gather, 'wheat')).toBeChecked();
+    expect(field(gather, 'input[name="destination"][value="personal"]')).toBeChecked();
+    // The small map marks the capital, which the other plots are named from
+    expect(mapPlot('Capital').closest('svg')!.querySelectorAll('circle')).toHaveLength(1);
+    // A resource the game does not have is not asked for, and the form opens as it always does
+    await render(settled(), {}, '/?gather=gold');
+    expect(option(card('Gather resources'), 'timber')).toBeChecked();
+    expect(field(card('Gather resources'), 'input[name="destination"][value="tribe"]')).toBeChecked();
   });
 
   it('queues the hours picked on the plot chosen from the map', async () => {
@@ -453,7 +470,7 @@ describe('gathering', () => {
     await click(labelled('Hours to gather: one more')!);
     expect(hours.value).toBe('5');
     // The second plot that holds timber, picked on the map
-    await click(mapPlot('Land (1, 1)'));
+    await click(mapPlot('Capital'));
     await click(field(gather, 'input[name="destination"][value="personal"]'));
     await submit(gather);
     expect(action).toHaveBeenCalledWith('queue_job', {

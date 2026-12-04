@@ -99,7 +99,7 @@ test('each kind of unfinished work says what becomes of it', () => {
     'The claim is dropped. The plot stays unclaimed.',
   );
   expect(workOutcome(state, work({kind: 'build', item: 'house', outcome: 'site_cleared', plot_id: 1}))).toBe(
-    'The unfinished house on Land (1, 1) is cleared away.',
+    'The unfinished house on Capital is cleared away.',
   );
   expect(workOutcome(state, work({kind: 'build', item: 'stone_wall', outcome: 'site_cleared', plot_id: 99}))).toBe(
     'The unfinished stone wall is cleared away.',

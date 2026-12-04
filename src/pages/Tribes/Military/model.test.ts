@@ -1,8 +1,17 @@
-import {TribesJob} from 'types/tribes';
+import {TribesJob, TribesUnit} from 'types/tribes';
 
 import {testState} from '../testState';
 
-import {closedReason, enoughFor, weaponPlan, weaponsUnderWay} from './model';
+import {
+  aimed,
+  closedReason,
+  enoughFor,
+  forceGroups,
+  readiness,
+  readinessNote,
+  weaponPlan,
+  weaponsUnderWay,
+} from './model';
 
 // The test tournament's server time. Its work queue is 24 hours long and it ends a week after it began.
 const NOW = Date.parse('2026-12-10T12:00:00Z');
@@ -170,5 +179,153 @@ describe('closedReason', () => {
     );
     expect(closedReason(state, tribe, false, Date.parse(state.tournament.ends_at))).toMatch(/final battle cutoff/);
     expect(closedReason(state, undefined, false, NOW)).toBe('Join a country to make weapons.');
+  });
+});
+
+// The country at arms: a catapult aimed at India, a galley that stands on a plot without a target, a catapult whose
+// target has moved out of range, a ram in the armory and three walls, on two plots of which the second is the capital
+const atArms = () => {
+  const state = testState();
+  state.catalog.defenses = {barricade: 30, stone_wall: 100};
+  state.catalog.units = {
+    battering_ram: {damage: 8, range: 1, sea: false, size: 2},
+    catapult: {damage: 80, range: 2, sea: false, size: 3},
+    war_galley: {damage: 60, range: 2, sea: true, size: 3},
+  };
+  const unit = (id: number, item: string, values: Partial<TribesUnit> = {}): TribesUnit => ({
+    controller_id: 1,
+    id,
+    item,
+    plot_id: 1,
+    quantity: 1,
+    size: 1,
+    target_id: null,
+    tribe_id: 1,
+    valid_target_ids: [],
+    x: id,
+    y: 0,
+    ...values,
+  });
+  state.units = [
+    unit(9, 'stone_wall', {plot_id: 4}),
+    unit(1, 'catapult', {target_id: 2, valid_target_ids: [2]}),
+    unit(2, 'war_galley', {valid_target_ids: [2]}),
+    unit(3, 'catapult', {target_id: 2}),
+    unit(4, 'battering_ram', {plot_id: null, x: null, y: null}),
+    unit(7, 'stone_wall'),
+    unit(8, 'stone_wall'),
+    unit(6, 'barricade'),
+    // Another country's weapon is none of this
+    unit(20, 'catapult', {target_id: 1, tribe_id: 2, valid_target_ids: [1]}),
+  ];
+  return state;
+};
+
+describe('readiness', () => {
+  it('counts the attack the way the battle will: only weapons placed and aimed at a country in range', () => {
+    const state = atArms();
+    const ready = readiness(state, state.tribes[0]);
+    expect(ready.attack).toBe(228);
+    expect(ready.counted).toBe(80);
+    expect(ready.aims.map((aim) => [aim.country.name, aim.damage])).toEqual([['India', 80]]);
+    expect(ready.unaimed.map((unit) => unit.id)).toEqual([2, 3]);
+    expect(ready.unaimedDamage).toBe(140);
+    expect(ready.waiting.map((unit) => unit.id)).toEqual([4]);
+    expect(ready.waitingDamage).toBe(8);
+    expect(ready.weapons).toBe(4);
+  });
+
+  it('adds up every defense, wherever it stands', () => {
+    const state = atArms();
+    const ready = readiness(state, state.tribes[0]);
+    expect(ready.defense).toBe(330);
+    expect(ready.defenses).toBe(4);
+  });
+});
+
+describe('readinessNote', () => {
+  it('names the weapon without a target first, and who can aim it when the viewer cannot', () => {
+    const state = atArms();
+    state.units = state.units.filter((unit) => unit.id !== 3);
+    const ready = readiness(state, state.tribes[0]);
+    expect(readinessNote(state, ready)).toEqual({
+      aim: state.units.find((unit) => unit.id === 2),
+      lead: 'War galley has no target.',
+      rest: 'Its 60 damage will not count.',
+      tone: 'alert',
+    });
+    expect(readinessNote(state, ready, 'maya').rest).toBe('Its 60 damage will not count until maya aims it.');
+    expect(readinessNote(state, ready, null).rest).toBe('Its 60 damage will not count until a leader aims it.');
+  });
+
+  it('counts several weapons without a target together', () => {
+    const state = atArms();
+    const note = readinessNote(state, readiness(state, state.tribes[0]));
+    expect(note.lead).toBe('2 weapons have no target.');
+    expect(note.rest).toBe('Their 140 damage will not count.');
+    expect(note.aim?.id).toBe(2);
+  });
+
+  it('turns to the armory once every placed weapon is aimed', () => {
+    const state = atArms();
+    state.units = state.units.filter((unit) => unit.id !== 2 && unit.id !== 3);
+    const ready = readiness(state, state.tribes[0]);
+    expect(readinessNote(state, ready)).toEqual({
+      lead: 'The battering ram waits in the armory.',
+      place: true,
+      rest: 'Its 8 damage will not count until it is placed and aimed.',
+      tone: 'alert',
+    });
+    expect(readinessNote(state, ready, 'maya').rest).toBe('Its 8 damage will not count until maya places and aims it.');
+  });
+
+  it('says when all of the attack counts, and when there is nothing to count', () => {
+    const state = atArms();
+    state.units = state.units.filter((unit) => ![2, 3, 4].includes(unit.id));
+    expect(readinessNote(state, readiness(state, state.tribes[0]))).toEqual({
+      lead: 'Every weapon is placed and aimed.',
+      rest: 'All of the attack counts.',
+      tone: 'good',
+    });
+    state.units = state.units.filter((unit) => unit.item !== 'catapult');
+    expect(readinessNote(state, readiness(state, state.tribes[0]))).toEqual({
+      lead: 'No weapons yet.',
+      rest: '4 defenses stand guard.',
+      tone: 'plain',
+    });
+    state.units = [];
+    expect(readinessNote(state, readiness(state, state.tribes[0])).lead).toBe('No weapons or defenses yet.');
+  });
+});
+
+describe('forceGroups', () => {
+  it('lists what is deployed kind by kind, weapons before defenses, with what each kind adds up to', () => {
+    const state = atArms();
+    const mine = state.units.filter((unit) => unit.tribe_id === 1);
+    expect(
+      forceGroups(state, mine).map((group) => [
+        group.item,
+        group.kind,
+        group.strength,
+        group.unaimed,
+        group.units.map((unit) => unit.id),
+      ]),
+    ).toEqual([
+      ['catapult', 'weapon', 160, 1, [1, 3]],
+      ['war_galley', 'weapon', 60, 1, [2]],
+      ['barricade', 'defense', 30, 0, [6]],
+      // Plot by plot, the oldest first, whatever order the server sent them in
+      ['stone_wall', 'defense', 300, 0, [7, 8, 9]],
+    ]);
+  });
+
+  it('tells a weapon that strikes from one that only stands there', () => {
+    const state = atArms();
+    const unit = (id: number) => state.units.find((entry) => entry.id === id)!;
+    expect(aimed(unit(1))).toBe(true);
+    // No target, a target out of range, and a weapon still in the armory
+    expect(aimed(unit(2))).toBe(false);
+    expect(aimed(unit(3))).toBe(false);
+    expect(aimed(unit(4))).toBe(false);
   });
 });

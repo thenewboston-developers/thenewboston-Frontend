@@ -4,11 +4,12 @@ import {Hourglass, MapPin, RefreshCw} from 'lucide-react';
 
 import {Tribe, TribesAccount, TribesPanelProps, TribesPlot, TribesPlotDetail, TribesState} from 'types/tribes';
 
-import {count, date, distance, duration, label, memberName, ownedPlots, plotName} from '../common';
+import {count, date, distance, duration, label, memberName, ownedPlots} from '../common';
 import Flag from '../components/Flag';
 import {goodsName} from '../Inventory/model';
 import {prefersReducedMotion} from '../IsoMap/support';
 import {Cell} from '../mapGeometry';
+import {placeName, plotSpot} from '../places';
 import PlotMap, {PlotSelection} from '../PlotMap';
 import {footprintSize, suggestSpot, terrainAt} from '../PlotMap/model';
 import {usePlotDetail} from '../PlotMap/usePlotDetail';
@@ -43,7 +44,7 @@ const claimBlocker = (state: TribesState, tribe: Tribe, plot: TribesPlot, now: n
 // without a country start with none.
 const homePlot = (state: TribesState, tribe?: Tribe) => {
   if (!tribe) return null;
-  return capitalOf(state.plots, tribe.id)?.id ?? ownedPlots(state, tribe)[0]?.id ?? null;
+  return capitalOf(state.plots, tribe.id, tribe.country_code)?.id ?? ownedPlots(state, tribe)[0]?.id ?? null;
 };
 
 // The plot with a construction site the server has accepted but the plot's next reading has yet to show, so the
@@ -377,11 +378,9 @@ const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
         <S.Card ref={plotCard} style={{scrollMarginTop: 88}}>
           <S.PanelTitle>
             <div>
-              <S.Eyebrow>
-                Plot {plot.x + 1}, {plot.y + 1}
-              </S.Eyebrow>
+              <S.Eyebrow>Plot {plotSpot(plot)}</S.Eyebrow>
               <h2 ref={plotHeading} tabIndex={-1}>
-                {plotName(plot)}
+                {placeName(state, plot)}
               </h2>
             </div>
             {renderOwner()}
@@ -401,7 +400,7 @@ const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
                 alertRef={plotAlert}
                 error={error}
                 loading={loading}
-                name={plotName(plot)}
+                name={placeName(state, plot)}
                 onRetry={reload}
                 stageRef={mapStage}
                 stale={stale}
@@ -426,6 +425,7 @@ const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
                   {building && (
                     <Build
                       choices={choices}
+                      go={go}
                       item={item}
                       now={now}
                       onPick={handlePickItem}

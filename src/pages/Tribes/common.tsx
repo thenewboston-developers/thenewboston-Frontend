@@ -37,7 +37,9 @@ export const duration = (seconds: number, showSeconds = false) => {
   if (hours < 24) return `${hours}h ${minutes % 60}m`;
   return `${Math.floor(hours / 24)}d ${hours % 24}h`;
 };
-export const plotName = (plot: TribesPlot) => `${label(plot.terrain)} (${plot.x + 1}, ${plot.y + 1})`;
+// A plot by its terrain and coordinates. The viewer's own country's plots have names: see `placeName` in places.ts.
+export const plotName = (plot: Pick<TribesPlot, 'terrain' | 'x' | 'y'>) =>
+  `${label(plot.terrain)} (${plot.x + 1}, ${plot.y + 1})`;
 export const tribeName = (state: TribesState, id: number | null | undefined) =>
   state.tribes.find((tribe) => tribe.id === id)?.name ?? 'Unassigned';
 export const memberName = (state: TribesState, id: number) =>

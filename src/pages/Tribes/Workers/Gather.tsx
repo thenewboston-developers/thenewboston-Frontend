@@ -4,7 +4,8 @@ import {CircleCheck, Clock, Info, MapPin, TriangleAlert} from 'lucide-react';
 import {TribesAccount, TribesPanelProps} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
-import {ACCOUNTS, ActionForm, count, label, ownedPlots, plotName, plural} from '../common';
+import {ACCOUNTS, ActionForm, count, label, ownedPlots, plural} from '../common';
+import {placeName, placeNames} from '../places';
 import {palette} from '../theme';
 
 import Amount from './Amount';
@@ -25,6 +26,7 @@ import Overflow, {fits, reason, Remedy} from './Overflow';
 import PlaceField, {roomNotes} from './PlaceField';
 import PlotPicker from './PlotPicker';
 import * as S from './Styles';
+import {useAsked} from './useAsked';
 
 const HOUR = 3600000;
 const PICKS = [1, 2, 4, 8];
@@ -33,12 +35,14 @@ const hoursUnit = (amount: number) => (amount === 1 ? 'hour' : 'hours');
 
 // Gathering by hand, chosen the way a player thinks of it: what is needed, where the country has it, and for how long
 const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) => {
-  const [hours, setHours] = useState('');
-  const [item, setItem] = useState<string | null>(null);
-  // Where the haul goes, once the player has said
-  const [place, setPlace] = useState<TribesAccount | null>(null);
-  const [plotId, setPlotId] = useState<number | null>(null);
   const items = gatherItems(state.catalog);
+  // A link from the build menu can ask for the resource it is short of
+  const asked = useAsked('gather', items);
+  const [hours, setHours] = useState('');
+  const [item, setItem] = useState<string | null>(asked.item);
+  // Where the haul goes, once the player has said. A link from the build menu says so for them.
+  const [place, setPlace] = useState<TribesAccount | null>(asked.place);
+  const [plotId, setPlotId] = useState<number | null>(null);
   const plots = ownedPlots(state, tribe);
   const chosen = item ?? items.find((entry) => plotsFor(plots, entry).length > 0) ?? items[0];
   const known = knowsResources(plots);
@@ -205,7 +209,7 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
             <select name="plot_id" onChange={(event) => setPlotId(Number(event.target.value))} required value={plot.id}>
               {places.map((entry) => (
                 <option key={entry.id} value={entry.id}>
-                  {plotName(entry)}
+                  {placeName(state, entry)}
                 </option>
               ))}
             </select>
@@ -213,7 +217,13 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
         </S.Field>
         {plots.length > 1 && (
           <>
-            <PlotPicker chosen={plot.id} onChoose={setPlotId} open={places.map((entry) => entry.id)} plots={plots} />
+            <PlotPicker
+              chosen={plot.id}
+              names={placeNames(state)}
+              onChoose={setPlotId}
+              open={places.map((entry) => entry.id)}
+              plots={plots}
+            />
             <S.Legend aria-hidden>
               <span>
                 <i style={{background: palette.gold}} />
@@ -229,6 +239,10 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
                   {known ? `No ${name}` : 'Cannot be chosen'}
                 </span>
               )}
+              <span>
+                <i style={{background: palette.ink, borderRadius: 999, height: 8, width: 8}} />
+                Capital
+              </span>
             </S.Legend>
           </>
         )}
@@ -237,7 +251,7 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
   };
 
   return (
-    <S.Card>
+    <S.Card ref={asked.card} style={{scrollMarginTop: 88}}>
       <S.Head>
         <S.Eyebrow>By hand</S.Eyebrow>
         <h2>Gather resources</h2>

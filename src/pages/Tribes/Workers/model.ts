@@ -1,6 +1,7 @@
 import {Tribe, TribesAccount, TribesJob, TribesPlot, TribesState} from 'types/tribes';
 
-import {ACCOUNTS, label, ownedPlots, plotName} from '../common';
+import {ACCOUNTS, label, ownedPlots} from '../common';
+import {placeName} from '../places';
 
 type Catalog = TribesState['catalog'];
 
@@ -376,7 +377,7 @@ export const jobPlot = (state: TribesState, job: TribesJob) =>
 export const jobFacts = (state: TribesState, job: TribesJob) => {
   const plot = jobPlot(state, job);
   return [
-    plot && job.kind !== 'settle' ? `On ${plotName(plot)}` : null,
+    plot && job.kind !== 'settle' ? `On ${placeName(state, plot)}` : null,
     job.destination ? `Delivers to ${ACCOUNTS.goods[job.destination].text.toLowerCase()}` : null,
   ].filter((fact): fact is string => !!fact);
 };
@@ -384,7 +385,7 @@ export const jobFacts = (state: TribesState, job: TribesJob) => {
 export const jobTitle = (state: TribesState, job: TribesJob) => {
   if (job.kind !== 'settle') return label(job.item);
   const plot = jobPlot(state, job);
-  return plot ? plotName(plot) : 'New plot';
+  return plot ? placeName(state, plot) : 'New plot';
 };
 
 // A length of time in hours and minutes. Work never runs longer than the queue, so days are not needed.

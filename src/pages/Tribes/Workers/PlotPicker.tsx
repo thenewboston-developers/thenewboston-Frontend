@@ -8,14 +8,18 @@ const CELL = 28;
 const HEIGHT = 168;
 
 // The country's plots drawn where they lie on the world map. Plots that hold the chosen resource are filled in and
-// can be picked with a click. It is a shortcut for a pointer: the list above it offers the same plots to everyone.
+// can be picked with a click. The capital carries a dot, which is what the other plots are named from. It is a
+// shortcut for a pointer: the list above it offers the same plots to everyone.
 const PlotPicker = ({
   chosen,
+  names = {},
   onChoose,
   open,
   plots,
 }: {
   chosen?: number;
+  // What the country's plots are called, by plot id
+  names?: Record<number, string>;
   onChoose: (plotId: number) => void;
   // The plots that can be picked
   open: number[];
@@ -45,10 +49,15 @@ const PlotPicker = ({
               x={plot.x - left + 0.06}
               y={plot.y - top + 0.06}
             >
-              <title>{plotName(plot)}</title>
+              <title>{names[plot.id] ?? plotName(plot)}</title>
             </S.PlotCell>
           );
         })}
+        {plots
+          .filter((plot) => names[plot.id] === 'Capital')
+          .map((plot) => (
+            <S.PlotCapital cx={plot.x - left + 0.5} cy={plot.y - top + 0.5} key={plot.id} r={0.17} />
+          ))}
       </svg>
     </S.PlotMap>
   );

@@ -11,13 +11,14 @@ import {CircleCheck, Crosshair, LoaderCircle, Move, Radar, RefreshCw, ShieldChec
 import {Tribe, TribesListing, TribesPanelProps, TribesUnit} from 'types/tribes';
 
 import ItemIcon from '../../art/ItemIcon';
-import {count, label, plotName, plural} from '../../common';
+import {count, label, plural} from '../../common';
 import Flag from '../../components/Flag';
 import {SEA_ITEMS} from '../../IsoMap/placement';
 import {Cell} from '../../mapGeometry';
 import {strength} from '../../Military/Armory';
 import {countriesInRange, suits, withUnit} from '../../Military/model';
 import {useAlert} from '../../notices';
+import {placeName} from '../../places';
 import PlotMap from '../../PlotMap';
 import {checkPlotPlacement, footprintLabel, footprintSize, suggestSpot} from '../../PlotMap/model';
 import {usePickInput} from '../../PlotMap/usePickInput';
@@ -284,7 +285,7 @@ const WeaponPurchase = ({act, busy, go, input, listing, now, onClose, returnTo, 
 
   const renderPlace = (at: Spot) => {
     const entry = state.plots.find((candidate) => candidate.id === at.plotId);
-    return `${entry ? plotName(entry) : 'your plot'}, tile ${at.x + 1}, ${at.y + 1}`;
+    return `${entry ? placeName(state, entry) : 'your plot'}, tile ${at.x + 1}, ${at.y + 1}`;
   };
 
   // What the open plot means for the thing: the countries a weapon would reach from there
@@ -306,8 +307,8 @@ const WeaponPurchase = ({act, busy, go, input, listing, now, onClose, returnTo, 
         <S.Reach $warning>
           <Radar aria-hidden size={15} />
           <span>
-            No other country is within {plural(range, 'plot')} of <strong>{plotName(plot)}</strong>. From here it could
-            be aimed at no one.
+            No other country is within {plural(range, 'plot')} of <strong>{placeName(state, plot)}</strong>. From here
+            it could be aimed at no one.
           </span>
         </S.Reach>
       );
@@ -316,7 +317,7 @@ const WeaponPurchase = ({act, busy, go, input, listing, now, onClose, returnTo, 
       <S.Reach>
         <Radar aria-hidden size={15} />
         <span>
-          From <strong>{plotName(plot)}</strong> it reaches {listWords(reach.map((entry) => entry.name))}.
+          From <strong>{placeName(state, plot)}</strong> it reaches {listWords(reach.map((entry) => entry.name))}.
         </span>
       </S.Reach>
     );
@@ -471,8 +472,8 @@ const WeaponPurchase = ({act, busy, go, input, listing, now, onClose, returnTo, 
         </S.Body>
       );
     }
-    let task = `Its spot on ${plotName(plot)}`;
-    if (carried) task = `Choose its spot on ${plotName(plot)}`;
+    let task = `Its spot on ${placeName(state, plot)}`;
+    if (carried) task = `Choose its spot on ${placeName(state, plot)}`;
     return (
       <S.Body>
         <S.Column aria-label="Your plots">
@@ -497,7 +498,7 @@ const WeaponPurchase = ({act, busy, go, input, listing, now, onClose, returnTo, 
           {renderReach()}
         </S.Column>
         <S.Column
-          aria-label={plotName(plot)}
+          aria-label={placeName(state, plot)}
           onKeyDownCapture={() => {
             keyed.current = true;
           }}
@@ -522,7 +523,7 @@ const WeaponPurchase = ({act, busy, go, input, listing, now, onClose, returnTo, 
             <PlotStage
               error={error}
               loading={loading}
-              name={plotName(plot)}
+              name={placeName(state, plot)}
               onRetry={reload}
               stageRef={stage}
               stale={stale}
