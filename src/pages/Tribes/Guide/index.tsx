@@ -247,6 +247,12 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                   The work behind it moves up, as it does when a building is finished early for TNB.
                 </li>
                 <li>
+                  Finishing a building at once costs 1 TNB for each minute until it would be done on its own, so a
+                  building that still waits in your queue pays for that wait too. Moved ahead of the waiting work it
+                  costs less. The price is broken down, and you choose the wallet or treasury that pays, before anything
+                  is charged.
+                </li>
+                <li>
                   Buildings fill a local store and pause when full. Collecting moves only what fits into country
                   storage; the rest stays in the building.
                 </li>

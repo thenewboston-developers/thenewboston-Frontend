@@ -217,6 +217,195 @@ export const Confirm = styled.div`
   ${still};
 `;
 
+// The price of finishing a building at once, opened under the job it belongs to. It takes the whole width of the
+// job's row in the list and of the card of the job under way.
+export const Finish = styled.section`
+  animation: ${fadeUp} 0.25s ${easing.out} both;
+  background: ${palette.paper};
+  border: 1px solid ${palette.line};
+  border-radius: 14px;
+  display: grid;
+  flex: 1 1 100%;
+  gap: 12px;
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: 14px 16px;
+
+  &:focus {
+    outline: none;
+  }
+
+  &:focus-visible {
+    box-shadow: ${shadows.focus};
+  }
+
+  ${still};
+`;
+
+export const FinishFoot = styled.div`
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-left: auto;
+`;
+
+export const FinishHead = styled.header`
+  align-items: flex-start;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+
+  h4 {
+    color: ${palette.text};
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.3;
+    margin: 0 0 3px;
+  }
+
+  p {
+    color: ${palette.muted};
+    font-size: 12.5px;
+    line-height: 1.5;
+    margin: 0;
+    max-width: 68ch;
+  }
+
+  button {
+    flex-shrink: 0;
+  }
+`;
+
+// What the price pays for: a line for each part with its minutes and its TNB, and the sum on the last line. On a
+// phone the minutes go under the name of the part, so the name keeps the width of the line.
+export const FinishLines = styled.dl`
+  margin: 0;
+
+  > div {
+    align-items: baseline;
+    border-top: 1px solid ${palette.lineSoft};
+    display: grid;
+    gap: 2px 16px;
+    grid-template-columns: minmax(0, 1fr) minmax(52px, auto) minmax(76px, auto);
+    padding: 8px 0;
+
+    @media (max-width: 520px) {
+      align-items: center;
+      grid-template-columns: minmax(0, 1fr) auto;
+
+      dd:not(:last-child) {
+        grid-column: 1;
+        grid-row: 2;
+        text-align: left;
+      }
+
+      dd:last-child {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+      }
+    }
+  }
+
+  > div:last-child {
+    border-top-color: ${palette.line};
+    padding-bottom: 0;
+  }
+
+  dt {
+    color: ${palette.text};
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.4;
+    min-width: 0;
+  }
+
+  dt small {
+    color: ${palette.muted};
+    font-size: 12.5px;
+    font-weight: 500;
+    margin-left: 4px;
+  }
+
+  dd {
+    color: ${palette.muted};
+    font-feature-settings: 'tnum';
+    font-size: 12.5px;
+    font-weight: 600;
+    margin: 0;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  dd:last-child {
+    color: ${palette.text};
+    font-size: 13px;
+    font-weight: 650;
+  }
+
+  > div:last-child dt,
+  > div:last-child dd:last-child {
+    font-size: 15px;
+    font-weight: 750;
+    letter-spacing: -0.01em;
+  }
+
+  s {
+    color: ${palette.faint};
+    font-size: 12.5px;
+    font-weight: 600;
+    margin-right: 8px;
+  }
+`;
+
+// The account that pays sits on the same line as the button that pays
+export const FinishPay = styled.div`
+  align-items: flex-end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+
+  > div:first-child {
+    flex: 0 1 300px;
+    min-width: min(240px, 100%);
+  }
+`;
+
+// A cheaper way to the same result, offered before the payment
+export const FinishTip = styled.div`
+  align-items: center;
+  background: ${palette.goldWash};
+  border: 1px solid #efdcae;
+  border-radius: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  justify-content: space-between;
+  padding: 10px 12px;
+
+  > div {
+    flex: 1 1 260px;
+    min-width: 0;
+  }
+
+  strong {
+    color: ${palette.text};
+    display: block;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.4;
+  }
+
+  span {
+    color: ${palette.muted};
+    display: block;
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+`;
+
 export const Head = styled.header`
   margin-bottom: 4px;
 
@@ -1084,25 +1273,6 @@ export const Remedy = styled.button`
   }
 
   ${still};
-`;
-
-export const SpeedUp = styled.div`
-  align-items: center;
-  border-top: 1px solid ${palette.lineSoft};
-  color: ${palette.muted};
-  display: flex;
-  flex-wrap: wrap;
-  font-size: 12.5px;
-  font-weight: 600;
-  gap: 8px 14px;
-  justify-content: space-between;
-  margin-top: 16px;
-  padding-top: 14px;
-
-  > div {
-    flex: 0 1 340px;
-    min-width: min(260px, 100%);
-  }
 `;
 
 export const Step = styled.div`

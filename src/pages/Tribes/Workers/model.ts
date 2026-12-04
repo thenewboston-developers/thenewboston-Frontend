@@ -29,6 +29,29 @@ export const KIND_WORDS: Record<TribesJob['kind'], {doing: string; todo: string}
   upgrade: {doing: 'Upgrading', todo: 'Upgrade'},
 };
 
+// What finishing a building at once costs, split into the two things the price pays for
+export interface FinishQuote {
+  // The unfinished work that runs before the building, in the order it runs
+  ahead: TribesJob[];
+  // TNB for the construction itself, and how much of it is left
+  buildPrice: number;
+  buildSeconds: number;
+  // When the building would be done without paying
+  doneAt: number;
+  total: number;
+  // TNB for the time the building still waits in the queue before its work starts
+  waitPrice: number;
+  waitSeconds: number;
+}
+
+// The same finish with the building moved to the front of the waiting work
+export interface CheaperFinish {
+  // The job the building would be moved in front of
+  before: TribesJob;
+  saving: number;
+  total: number;
+}
+
 // What a moment on the queue's timeline holds: the job that runs then, or the empty stretch around it
 export interface TimelineSpot {
   // Where the empty stretch begins: now, or when the job before it ends
@@ -356,9 +379,43 @@ export const timelineAt = (queue: WorkQueue, at: number, now: number): TimelineS
   return {from: Math.max(now, ...ends), job, until: starts.length ? Math.min(...starts) : undefined};
 };
 
-// The live price of finishing a building at once: one TNB for each minute left, as the server charges it
+// The live price of finishing a building at once, as the server charges it: one TNB for each minute until the work
+// is due to end. A building that still waits in the queue therefore pays for its wait as well. A started minute
+// counts as a whole one and the least is 1 TNB.
 export const speedUpPrice = (job: TribesJob, now: number) =>
   Math.max(1, Math.ceil((Date.parse(job.end_at) - now) / 60000));
+
+// The price of finishing a building at once, split into its wait in the queue and its construction. The construction's
+// minutes are counted first and the wait takes the rest, so the two parts always add up to the price.
+export const finishQuote = (queue: WorkQueue, job: TribesJob, now: number): FinishQuote => {
+  const doneAt = Date.parse(job.end_at);
+  const startsAt = Math.max(now, Date.parse(job.start_at));
+  const total = speedUpPrice(job, now);
+  const buildSeconds = Math.max(0, Math.round((doneAt - startsAt) / 1000));
+  const waitSeconds = (startsAt - now) / 1000;
+  const buildPrice = waitSeconds > 0 ? Math.min(total, Math.ceil(buildSeconds / 60)) : total;
+  return {
+    ahead: queue.jobs.slice(0, Math.max(0, queue.jobs.indexOf(job))),
+    buildPrice,
+    buildSeconds,
+    doneAt,
+    total,
+    waitPrice: total - buildPrice,
+    waitSeconds,
+  };
+};
+
+// What the same finish would cost with the building moved to the front of the waiting work, when that is less. It then
+// waits only for the job under way, which cannot be passed. The work it passes moves up as soon as the building is
+// paid for, so the rest of the queue ends up the same either way and the difference is all saving.
+export const cheaperFinish = (queue: WorkQueue, job: TribesJob, now: number): CheaperFinish | undefined => {
+  const before = queue.upcoming[0];
+  if (!before || before === job || !queue.upcoming.includes(job)) return undefined;
+  const startsAt = Math.max(now, queue.current ? Date.parse(queue.current.end_at) : now);
+  const total = Math.max(1, Math.ceil((startsAt - now + jobSeconds(job) * 1000) / 60000));
+  const saving = speedUpPrice(job, now) - total;
+  return saving > 0 ? {before, saving, total} : undefined;
+};
 
 // The store a delivery to an account ends up in: the pack, or the country's silo or warehouse
 export const storeFor = (catalog: Catalog, account: TribesAccount, item: string): Store => {

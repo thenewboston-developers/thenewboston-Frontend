@@ -4,10 +4,11 @@ import {ArrowDown, ArrowRight, ArrowUp, Timer, TriangleAlert, Zap} from 'lucide-
 import {TribesAccount, TribesJob, TribesPanelProps} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
-import {AccountField, count, duration} from '../common';
+import {count, duration} from '../common';
 import EmptyState from '../components/EmptyState';
 import Progress from '../components/Progress';
 
+import Finish from './Finish';
 import {
   canSpeedUp,
   clock,
@@ -29,9 +30,11 @@ const HOUR = 3600;
 
 // The player's own work: the job being done now with its clock, what waits behind it, and how much of the queue's
 // length is taken. A player does one job at a time, so the order is the plan. On the overview the queue stands away
-// from the forms that fill it, so it links to them.
-const Queue = ({act, busy, canPlay, go, now, overview, state}: TribesPanelProps & {overview?: boolean}) => {
+// from the forms that fill it, so it links to them. A building can be finished at once for TNB: its button opens the
+// price under the job, and nothing is paid until the price is confirmed there.
+const Queue = ({act, busy, canPlay, go, now, overview, state, tribe}: TribesPanelProps & {overview?: boolean}) => {
   const [confirming, setConfirming] = useState<number | null>(null);
+  const [finishing, setFinishing] = useState<number | null>(null);
   const [speedAccount, setSpeedAccount] = useState<TribesAccount>('personal');
   const queue = workQueue(state, now);
   const {current, jobs, upcoming} = queue;
@@ -46,7 +49,12 @@ const Queue = ({act, busy, canPlay, go, now, overview, state}: TribesPanelProps 
   const handleMove = (job: TribesJob, before?: TribesJob) =>
     act('move_job', {before_job_id: before?.id ?? null, job_id: job.id});
 
-  const handleSpeedUp = (job: TribesJob) => act('speed_up', {account: speedAccount, job_id: job.id});
+  const handleConfirm = (job: TribesJob) => {
+    setFinishing(null);
+    setConfirming(job.id);
+  };
+
+  const handleFinish = (job: TribesJob) => setFinishing((value) => (value === job.id ? null : job.id));
 
   const renderActions = (job: TribesJob) => {
     const title = jobTitle(state, job).toLowerCase();
@@ -87,22 +95,41 @@ const Queue = ({act, busy, canPlay, go, now, overview, state}: TribesPanelProps 
         )}
         {canSpeedUp(state.catalog, job) && (
           <S.Button
+            $secondary={finishing === job.id}
             $size="small"
-            $variant="accent"
-            disabled={busy || !job.speed_up_price}
-            onClick={() => handleSpeedUp(job)}
+            $variant={finishing === job.id ? undefined : 'accent'}
+            aria-expanded={finishing === job.id}
+            disabled={!job.speed_up_price}
+            onClick={() => handleFinish(job)}
+            title="See what the price covers before you pay"
             type="button"
           >
             <Zap size={14} />
             Finish · {count(speedUpPrice(job, now))} TNB
           </S.Button>
         )}
-        <S.Button $secondary $size="small" disabled={busy} onClick={() => setConfirming(job.id)} type="button">
+        <S.Button $secondary $size="small" disabled={busy} onClick={() => handleConfirm(job)} type="button">
           Cancel
         </S.Button>
       </S.NextActions>
     );
   };
+
+  const renderFinish = (job: TribesJob) =>
+    canPlay && finishing === job.id && canSpeedUp(state.catalog, job) ? (
+      <Finish
+        account={speedAccount}
+        act={act}
+        busy={busy}
+        job={job}
+        now={now}
+        onAccount={setSpeedAccount}
+        onClose={() => setFinishing(null)}
+        queue={queue}
+        state={state}
+        tribe={tribe}
+      />
+    ) : null;
 
   const renderNext = (job: TribesJob, index: number) => {
     const facts = [
@@ -126,6 +153,7 @@ const Queue = ({act, busy, canPlay, go, now, overview, state}: TribesPanelProps 
           </div>
         </S.NextBody>
         {canPlay && renderActions(job)}
+        {renderFinish(job)}
       </S.Next>
     );
   };
@@ -166,6 +194,7 @@ const Queue = ({act, busy, canPlay, go, now, overview, state}: TribesPanelProps 
           <span>{jobOutput(state.catalog, job, true) ?? `${Math.floor(progress * 100)}% done`}</span>
           {canPlay && renderActions(job)}
         </S.NowFoot>
+        {renderFinish(job)}
         {renderOverflow(job)}
       </S.Now>
     );
@@ -216,16 +245,12 @@ const Queue = ({act, busy, canPlay, go, now, overview, state}: TribesPanelProps 
           <S.NextList aria-label="Up next">{upcoming.map(renderNext)}</S.NextList>
         </>
       )}
-      {paid && (
-        <S.SpeedUp>
-          <span>Finishing a building at once costs 1 TNB for each minute left and is final.</span>
-          <AccountField label="Pay for it from" mode="tnb" onChange={setSpeedAccount} value={speedAccount} />
-        </S.SpeedUp>
-      )}
       {jobs.length > 0 && (
         <S.QueueHint>
           Cancelling returns the materials that were not used. When a job is cancelled or finished early, the work
           behind it moves up. Materials set aside for queued work keep their space in storage until they are used.
+          {paid &&
+            ' A building can be finished at once for 1 TNB for each minute until it would be done, its wait in your queue included. Finish shows what the price covers, and nothing is paid until you confirm it.'}
         </S.QueueHint>
       )}
     </S.Card>

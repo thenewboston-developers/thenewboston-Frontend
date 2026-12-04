@@ -29,7 +29,16 @@ const click = async (element: Element) =>
   });
 const field = <T extends Element = HTMLInputElement>(scope: Element, selector: string) =>
   scope.querySelector<T>(selector)!;
+// The price of finishing a building at once, open under its job
+const finish = () => container.querySelector<HTMLElement>('[role="group"][aria-label^="Finish the"]');
 const labelled = (name: string) => container.querySelector<HTMLButtonElement>(`[aria-label="${name}"]`);
+// The lines of the open price: what is paid for, its minutes and its TNB
+const lines = () =>
+  Array.from(finish()!.querySelectorAll('dl > div')).map((line) =>
+    Array.from(line.children)
+      .map((cell) => cell.textContent)
+      .join('|'),
+  );
 // Moves the mouse onto an element, or off it. React tells a leave from the mouse going out to somewhere else.
 const point = async (element: Element, kind: 'mousemove' | 'mouseout' = 'mousemove') =>
   act(async () => {
@@ -224,27 +233,170 @@ describe('the work queue', () => {
     expect(action).toHaveBeenCalledWith('move_job', {before_job_id: null, job_id: 2});
   });
 
-  it('finishes a building at once for the price of the minutes left, paid from the chosen place', async () => {
+  it('shows what finishing a building at once costs before anything is paid, and pays from the chosen place', async () => {
     const state = testState();
     state.jobs = [
       job({destination: null, end_at: '2026-12-10T13:30:00Z', item: 'farm', kind: 'build', speed_up_price: 90}),
     ];
     await render(state);
     expect(container).toHaveTextContent('Building now');
-    expect(container).toHaveTextContent('Finishing a building at once costs 1 TNB for each minute left and is final.');
+    expect(container).toHaveTextContent(
+      'Finish shows what the price covers, and nothing is paid until you confirm it.',
+    );
+    expect(finish()).toBeNull();
+
     await click(button('Finish · 90 TNB'));
-    expect(action).toHaveBeenCalledWith('speed_up', {account: 'personal', job_id: 1});
-    await click(field(container, 'input[name="account"][value="tribe"]'));
+    expect(action).not.toHaveBeenCalled();
+    expect(button('Finish · 90 TNB')).toHaveAttribute('aria-expanded', 'true');
+    expect(finish()).toHaveAttribute('aria-label', 'Finish the farm now');
+    expect(document.activeElement).toBe(finish());
+    expect(finish()).toHaveTextContent('You pay 1 TNB for each minute until it would be done on its own, at');
+    expect(lines()).toEqual(['Construction left|1h 30m|90 TNB']);
+    expect(finish()).toHaveTextContent('A started minute counts as a whole one.');
+    expect(finish()).not.toHaveTextContent('at the front of your queue');
+    expect(finish()).toHaveTextContent('Your wallet holds 1,000 TNB.');
+
+    await click(button('Pay 90 TNB'));
+    expect(action).toHaveBeenCalledWith('speed_up', {account: 'personal', job_id: 1, max_price: 90});
+    expect(finish()).toBeNull();
+
     await click(button('Finish · 90 TNB'));
-    expect(action).toHaveBeenLastCalledWith('speed_up', {account: 'tribe', job_id: 1});
+    await click(field(container, 'input[name="finish-1"][value="tribe"]'));
+    expect(finish()).toHaveTextContent('The treasury holds 200 TNB.');
+    await click(button('Pay 90 TNB'));
+    expect(action).toHaveBeenLastCalledWith('speed_up', {account: 'tribe', job_id: 1, max_price: 90});
+
+    await click(button('Finish · 90 TNB'));
+    await click(button('Not now'));
+    expect(finish()).toBeNull();
+    expect(action).toHaveBeenCalledTimes(2);
+  });
+
+  it('splits the price of a waiting building into its wait and its construction, and offers the cheaper order', async () => {
+    const state = testState();
+    const waiting = {start_at: '2026-12-10T13:00:00Z', status: 'queued' as const};
+    state.jobs = [
+      job({item: 'timber', kind: 'gather'}),
+      job({...waiting, end_at: '2026-12-10T14:00:00Z', id: 2}),
+      job({
+        destination: null,
+        end_at: '2026-12-10T15:00:00Z',
+        id: 3,
+        item: 'house',
+        kind: 'build',
+        speed_up_price: 180,
+        start_at: '2026-12-10T14:00:00Z',
+        status: 'queued',
+      }),
+    ];
+    await render(state);
+    await click(button('Finish · 180 TNB'));
+    expect(finish()).toHaveTextContent('It has not started yet, so that includes its wait in your queue.');
+    expect(lines()).toEqual([
+      'Waiting in your queue behind timber and bread|2h|120 TNB',
+      'Construction|1h|60 TNB',
+      'To finish it now|3h|180 TNB',
+    ]);
+    expect(finish()).toHaveTextContent('It costs 120 TNB at the front of your queue');
+    expect(finish()).toHaveTextContent('That is 60 TNB less.');
+    expect(finish()).toHaveTextContent('it waits only for the job you are doing now');
+
+    await click(button('Move it first'));
+    expect(action).toHaveBeenCalledWith('move_job', {before_job_id: 2, job_id: 3});
+    expect(action).toHaveBeenCalledTimes(1);
+
+    // The server's answer puts the house in front of the bread: the wait shrinks and there is nothing left to offer
+    state.jobs = [
+      state.jobs[0],
+      {...state.jobs[2], end_at: '2026-12-10T14:00:00Z', speed_up_price: 120, start_at: '2026-12-10T13:00:00Z'},
+      {...state.jobs[1], end_at: '2026-12-10T15:00:00Z', start_at: '2026-12-10T14:00:00Z'},
+    ];
+    await render({...state});
+    expect(lines()).toEqual([
+      'Waiting in your queue behind timber|1h|60 TNB',
+      'Construction|1h|60 TNB',
+      'To finish it now|2h|120 TNB',
+    ]);
+    expect(finish()).not.toHaveTextContent('at the front of your queue');
+    await click(button('Pay 120 TNB'));
+    expect(action).toHaveBeenLastCalledWith('speed_up', {account: 'personal', job_id: 3, max_price: 120});
+  });
+
+  it('does not let an account pay a price it cannot cover', async () => {
+    const state = testState();
+    state.viewer!.wallet_balance = 40;
+    state.jobs = [
+      job({destination: null, end_at: '2026-12-10T13:30:00Z', item: 'farm', kind: 'build', speed_up_price: 90}),
+    ];
+    await render(state);
+    await click(button('Finish · 90 TNB'));
+    expect(finish()).toHaveTextContent('Your wallet holds 40 TNB, 50 TNB short of the price.');
+    expect(button('Pay 90 TNB')).toBeDisabled();
+    await click(field(container, 'input[name="finish-1"][value="tribe"]'));
+    expect(finish()).toHaveTextContent('The treasury holds 200 TNB.');
+    expect(button('Pay 90 TNB')).toBeEnabled();
+  });
+
+  it('asks again when the price has risen above the one that was agreed to', async () => {
+    const state = testState();
+    const farm = job({
+      destination: null,
+      end_at: '2026-12-10T14:30:00Z',
+      id: 2,
+      item: 'farm',
+      kind: 'build',
+      speed_up_price: 150,
+      start_at: '2026-12-10T13:00:00Z',
+      status: 'queued',
+    });
+    state.jobs = [job({item: 'timber', kind: 'gather'}), farm];
+    await render(state);
+    await click(button('Finish · 150 TNB'));
+    // The server refuses: on another screen the farm was moved behind the bread after this price was shown
+    action.mockResolvedValue(false);
+    await click(button('Pay 150 TNB'));
+    expect(action).toHaveBeenCalledWith('speed_up', {account: 'personal', job_id: 2, max_price: 150});
+    expect(finish()).not.toHaveTextContent('The price rose');
+
+    state.jobs = [
+      state.jobs[0],
+      job({end_at: '2026-12-10T14:00:00Z', id: 3, start_at: '2026-12-10T13:00:00Z', status: 'queued'}),
+      {...farm, end_at: '2026-12-10T15:30:00Z', speed_up_price: 210, start_at: '2026-12-10T14:00:00Z'},
+    ];
+    await render({...state});
+    expect(finish()).toHaveTextContent(
+      'The price rose from the 150 TNB you agreed to, because your queue changed. Nothing was paid.',
+    );
+    expect(finish()!.querySelector('s')).toHaveAttribute('aria-label', 'was 150 TNB');
+    expect(lines()).toEqual([
+      'Waiting in your queue behind timber and bread|2h|120 TNB',
+      'Construction|1h 30m|90 TNB',
+      'To finish it now|3h 30m|150210 TNB',
+    ]);
+    action.mockResolvedValue(true);
+    await click(button('Pay 210 TNB'));
+    expect(action).toHaveBeenLastCalledWith('speed_up', {account: 'personal', job_id: 2, max_price: 210});
+    expect(finish()).toBeNull();
+  });
+
+  it('closes the price when the work is to be cancelled instead', async () => {
+    const state = testState();
+    state.jobs = [
+      job({destination: null, end_at: '2026-12-10T13:30:00Z', item: 'farm', kind: 'build', speed_up_price: 90}),
+    ];
+    await render(state);
+    await click(button('Finish · 90 TNB'));
+    await click(button('Cancel'));
+    expect(finish()).toBeNull();
+    expect(container).toHaveTextContent('Cancel this work?');
   });
 
   it('offers no paid finish for gathering or crafting', async () => {
     const state = testState();
     state.jobs = [job()];
     await render(state);
-    expect(container).not.toHaveTextContent('TNB');
-    expect(container.querySelector('input[name="account"]')).toBeNull();
+    expect(card('Work queue')).not.toHaveTextContent('TNB');
+    expect(container.querySelector('input[name^="finish-"]')).toBeNull();
   });
 
   it('links to Production from the overview, where the forms are not beside it', async () => {

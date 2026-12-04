@@ -4,10 +4,12 @@ import {testState} from '../testState';
 
 import {
   canSpeedUp,
+  cheaperFinish,
   craftItems,
   craftLimit,
   delivery,
   facilityReady,
+  finishQuote,
   gatherRate,
   jobFacts,
   jobOutput,
@@ -336,5 +338,79 @@ describe('jobs in words', () => {
     expect(speedUpPrice(building, Date.parse(building.end_at))).toBe(1);
     expect(canSpeedUp(catalog, job())).toBe(false);
     expect(canSpeedUp(catalog, job({item: 'catapult', kind: 'craft'}))).toBe(false);
+  });
+
+  it('splits the price of finishing a building into its wait in the queue and its construction', () => {
+    const state = testState();
+    const gather = job({item: 'timber', kind: 'gather'});
+    const house = job({
+      end_at: '2026-12-10T14:00:00Z',
+      id: 2,
+      item: 'house',
+      kind: 'build',
+      start_at: '2026-12-10T13:00:00Z',
+      status: 'queued',
+    });
+    state.jobs = [gather, house];
+    // Ten seconds into the hour: the started minute is charged, and it is the wait that carries it
+    const later = NOW + 10000;
+    expect(finishQuote(workQueue(state, later), house, later)).toEqual({
+      ahead: [gather],
+      buildPrice: 60,
+      buildSeconds: 3600,
+      doneAt: Date.parse(house.end_at),
+      total: 120,
+      waitPrice: 60,
+      waitSeconds: 3590,
+    });
+    const early = NOW - 10000;
+    expect(finishQuote(workQueue(state, early), house, early)).toMatchObject({
+      buildPrice: 60,
+      total: 121,
+      waitPrice: 61,
+    });
+    // Once the house is being built there is no wait, and the price is the construction that is left
+    const started = Date.parse(house.start_at) + 15 * 60000;
+    state.jobs = [house];
+    expect(finishQuote(workQueue(state, started), house, started)).toMatchObject({
+      ahead: [],
+      buildPrice: 45,
+      buildSeconds: 2700,
+      total: 45,
+      waitPrice: 0,
+      waitSeconds: 0,
+    });
+    // The parts add up to the price even when the work is not a whole number of minutes long
+    const odd = {...house, end_at: '2026-12-10T13:59:01Z', start_at: '2026-12-10T13:01:01Z'};
+    state.jobs = [gather, odd];
+    const quote = finishQuote(workQueue(state, NOW), odd, NOW);
+    expect([quote.waitPrice, quote.buildPrice, quote.total]).toEqual([62, 58, 120]);
+  });
+
+  it('prices the same finish at the front of the waiting work when that is cheaper', () => {
+    const state = testState();
+    const waiting = {start_at: '2026-12-10T13:00:00Z', status: 'queued' as const};
+    const gather = job({item: 'timber', kind: 'gather'});
+    const bread = job({...waiting, end_at: '2026-12-10T14:00:00Z', id: 2});
+    const house = job({
+      end_at: '2026-12-10T15:00:00Z',
+      id: 3,
+      item: 'house',
+      kind: 'build',
+      start_at: '2026-12-10T14:00:00Z',
+      status: 'queued',
+    });
+    state.jobs = [gather, bread, house];
+    // The job under way cannot be passed, so its hour is still waited for
+    expect(cheaperFinish(workQueue(state, NOW), house, NOW)).toEqual({before: bread, saving: 60, total: 120});
+    // Nothing is saved by a building that is already first in line, or already being built
+    state.jobs = [gather, {...house, end_at: bread.end_at, start_at: bread.start_at}, bread];
+    expect(cheaperFinish(workQueue(state, NOW), state.jobs[1], NOW)).toBeUndefined();
+    state.jobs = [{...house, start_at: gather.start_at, status: 'working'}, bread];
+    expect(cheaperFinish(workQueue(state, NOW), state.jobs[0], NOW)).toBeUndefined();
+    // With no job under way, the building could start at once
+    state.jobs = [bread, house];
+    const idle = Date.parse(bread.start_at) - 30 * 60000;
+    expect(cheaperFinish(workQueue(state, idle), house, idle)).toEqual({before: bread, saving: 90, total: 60});
   });
 });
