@@ -7,52 +7,60 @@ export * from '../Styles';
 
 export type RowMode = 'manage' | 'supply' | 'trade' | 'view';
 
-// A listing row and the row of column titles share one grid, so every number sits under its title. The numbers share
-// the item's line and the seller's line runs on beneath them, so a country and its lister fit without being cut off.
-// Below 560px of sheet width the cells fold into short lines beside the quantity field, and the seller takes the full
-// last line. A listing of one's own keeps the item's whole line and puts the cancel button beneath its price.
+// A listing row and the row of column titles share one grid, so every number sits under its title. The item's name and
+// its seller stack on the left, and every number, the quantity field and the button share the middle of the row, so
+// the eye runs straight across from the price to the cost. On the list of requests, what the player holds of the item
+// follows its name. Below 560px of sheet width the cells fold into short lines beside the quantity field, and the
+// seller takes the full last line. A listing of one's own keeps the item's whole line and puts the cancel button
+// beneath its price.
 const LAYOUTS: Record<RowMode, {narrow: [string, string]; wide: [string, string]}> = {
   manage: {
     narrow: [
       `'icon name name price' 'icon stock held action' 'icon seller seller action'`,
-      '34px auto minmax(0, 1fr) auto',
+      '38px auto minmax(0, 1fr) auto',
     ],
     wide: [
-      `'icon name price stock held action' 'icon seller seller seller seller action'`,
-      '36px minmax(0, 1fr) 72px 80px 112px 96px',
+      `'icon name price stock held action' 'icon seller price stock held action'`,
+      '40px minmax(0, 1fr) 72px 56px 120px 96px',
     ],
   },
   supply: {
     narrow: [
       `'icon name name price amount' 'icon stock have have amount' 'icon seller seller seller seller'`,
-      '34px auto minmax(0, 1fr) auto 84px',
+      '38px auto minmax(0, 1fr) auto 84px',
     ],
     wide: [
-      `'icon name price stock amount cost' 'icon seller seller have amount cost'`,
-      '36px minmax(0, 1fr) 72px 96px 88px 82px',
+      `'icon name have price stock amount cost' 'icon seller seller price stock amount cost'`,
+      '40px auto minmax(0, 1fr) 72px 68px 80px 82px',
     ],
   },
   trade: {
     narrow: [
       `'icon name name price amount' 'icon stock stock stock amount' 'icon seller seller seller seller'`,
-      '34px auto minmax(0, 1fr) auto 84px',
+      '38px auto minmax(0, 1fr) auto 84px',
     ],
     wide: [
-      `'icon name price stock amount cost' 'icon seller seller seller amount cost'`,
-      '36px minmax(0, 1fr) 72px 84px 88px 82px',
+      `'icon name price stock amount cost' 'icon seller price stock amount cost'`,
+      '40px minmax(0, 1fr) 72px 68px 80px 82px',
     ],
   },
   view: {
     narrow: [
       `'icon name name price' 'icon stock stock stock' 'icon seller seller seller'`,
-      '34px auto minmax(0, 1fr) auto',
+      '38px auto minmax(0, 1fr) auto',
     ],
-    wide: [`'icon name price stock' 'icon seller seller seller'`, '36px minmax(0, 1fr) 84px 110px'],
+    wide: [`'icon name price stock' 'icon seller price stock'`, '40px minmax(0, 1fr) 84px 110px'],
   },
 };
 
+// A wide row is as tall as one with a quantity field in it, whatever it holds, so the list keeps one rhythm
+const ROW_HEIGHT = 63;
+
+// The dot between two parts of a seller's line, with the space on each side of it
+const SEPARATOR = 11;
+
 const grid = css<{$mode: RowMode}>`
-  column-gap: 12px;
+  column-gap: 10px;
   display: grid;
   grid-template-areas: ${({$mode}) => LAYOUTS[$mode].wide[0]};
   grid-template-columns: ${({$mode}) => LAYOUTS[$mode].wide[1]};
@@ -254,7 +262,7 @@ export const ColumnTitles = styled.div<{$mode: RowMode}>`
   }
 
   span:first-child {
-    grid-column: 1 / 3;
+    grid-column: icon-start / price-start;
     text-align: left;
   }
 
@@ -325,23 +333,25 @@ export const Empty = styled.div`
   }
 `;
 
-// What the seller holds of the goods a request asks for, under the number wanted
+// What the player holds of the goods a request asks for, on the item's own line. Its line height sets its words on
+// the same baseline as the name beside it.
 export const Have = styled.div`
   ${numbers};
-  align-self: start;
-  color: ${palette.faint};
-  font-size: 11.5px;
+  align-self: end;
+  color: ${palette.muted};
+  font-size: 12px;
   font-weight: 500;
   grid-area: have;
-  line-height: 1.45;
+  line-height: 1.4;
   min-width: 0;
-  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 
   @container market (max-width: 560px) {
-    color: ${palette.muted};
-    font-size: 12px;
-    text-align: left;
+    align-self: center;
+    line-height: 1.45;
+    overflow: visible;
 
     /* The dot sits midway between this and the quantity before it */
     &::before {
@@ -418,7 +428,8 @@ export const Held = styled.div`
   }
 `;
 
-// The drawing fills its column with no frame around it
+// The drawing has no frame around it. Its column is a little wider than it is, so a drawing that reaches the edge of
+// its square still stands clear of the name.
 export const Icon = styled.div`
   align-self: center;
   grid-area: icon;
@@ -457,9 +468,11 @@ export const List = styled.div`
 
 export const Listing = styled.li<{$mode: RowMode; $selected?: boolean}>`
   ${grid};
+  align-content: center;
   background: ${({$selected}) => ($selected ? '#fdf6e3' : 'transparent')};
   border-bottom: 1px solid ${palette.lineSoft};
   box-shadow: ${({$selected}) => ($selected ? `inset 3px 0 0 ${palette.gold}` : 'none')};
+  min-height: ${ROW_HEIGHT}px;
   padding: 10px 22px;
   row-gap: 1px;
   transition:
@@ -475,6 +488,7 @@ export const Listing = styled.li<{$mode: RowMode; $selected?: boolean}>`
   }
 
   @container market (max-width: 560px) {
+    min-height: 0;
     padding: 10px 16px;
   }
 
@@ -884,9 +898,9 @@ export const SectionHead = styled.div`
   }
 `;
 
-// Who is offering or asking, on the row's last line
+// Who is offering or asking, under the item's name
 export const Seller = styled.div`
-  align-items: center;
+  align-items: flex-start;
   align-self: start;
   color: ${palette.muted};
   display: flex;
@@ -897,22 +911,48 @@ export const Seller = styled.div`
   line-height: 1.45;
   min-width: 0;
 
-  > span {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  > svg {
-    color: ${palette.faint};
-    flex-shrink: 0;
-  }
-
   a {
     color: ${palette.text};
     font-weight: 600;
   }
+`;
+
+// The dot before a part of a seller's line, in the room the part leaves for it on its left
+export const SellerDot = styled.span`
+  left: 0;
+  position: absolute;
+  text-align: center;
+  width: ${SEPARATOR}px;
+`;
+
+// The globe, flag or avatar before a seller. It stays beside the first line when the seller runs onto a second.
+export const SellerMark = styled.span`
+  align-items: center;
+  color: ${palette.faint};
+  display: flex;
+  flex-shrink: 0;
+  height: 1.45em;
+`;
+
+// One part of a seller's line: the country, the player, or who listed it. A part keeps to one line unless it is
+// wider than the whole column, and then it wraps instead of being cut short.
+export const SellerPart = styled.span`
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding-left: ${SEPARATOR}px;
+  position: relative;
+`;
+
+// A seller's line breaks between its parts when the column is too narrow for both. The line is pulled left by the
+// room each part leaves for its dot and cut off just past the dot, so a part that starts a line shows none before it.
+// The cut leaves the other three sides open for the focus ring of a link.
+export const SellerText = styled.span`
+  clip-path: inset(-4px -4px -4px ${SEPARATOR - 3}px);
+  display: flex;
+  flex-wrap: wrap;
+  margin-left: -${SEPARATOR}px;
+  min-width: 0;
 `;
 
 export const Sheet = styled.section`

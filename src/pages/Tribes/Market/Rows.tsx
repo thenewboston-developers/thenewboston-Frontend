@@ -14,47 +14,65 @@ import {usePickInput} from '../PlotMap/usePickInput';
 import {holdings, isOwn, isWeapon, party, PLACES, playerName} from './market';
 import * as S from './Styles';
 
-// Who is behind a listing: the world's opening stock, a country, or a player and the country they belong to now
+// Who is behind a listing: the world's opening stock, a country, or a player and the country they belong to now. The
+// line has up to two parts, and breaks between them when the column is too narrow for both.
 export const Party = ({listing, state}: {listing: TribesListing; state: TribesState}) => {
   const who = party(state, listing);
   if (who.kind === 'market')
     return (
       <S.Seller>
-        <Globe aria-hidden size={14} />
-        <span title="The world’s starting supply. It is never restocked.">Opening market</span>
+        <S.SellerMark>
+          <Globe aria-hidden size={14} />
+        </S.SellerMark>
+        <S.SellerText>
+          <S.SellerPart title="The world’s starting supply. It is never restocked.">Opening market</S.SellerPart>
+        </S.SellerText>
       </S.Seller>
     );
   if (who.kind === 'country')
     return (
       <S.Seller>
-        {who.country && <Flag code={who.country.country_code} decorative name={who.country.name} size={18} />}
-        <span>
-          <strong>{who.name}</strong>
+        {who.country && (
+          <S.SellerMark>
+            <Flag code={who.country.country_code} decorative name={who.country.name} size={18} />
+          </S.SellerMark>
+        )}
+        <S.SellerText>
+          <S.SellerPart>
+            <strong>{who.name}</strong>
+          </S.SellerPart>
           {listing.user_id !== null && (
-            <>
-              {' · listed by '}
+            <S.SellerPart>
+              <S.SellerDot aria-hidden="true"> · </S.SellerDot>
+              {'listed by '}
               <S.ProfileLink to={`/profile/${listing.user_id}`}>{playerName(state, listing.user_id)}</S.ProfileLink>
-            </>
+            </S.SellerPart>
           )}
-        </span>
+        </S.SellerText>
       </S.Seller>
     );
   return (
     <S.Seller>
-      <S.AvatarLink aria-hidden="true" tabIndex={-1} to={`/profile/${listing.user_id}`}>
-        <PlayerAvatar avatar={memberAvatar(state, listing.user_id!)} name={who.name} size={18} />
-      </S.AvatarLink>
-      <span>
-        <S.ProfileLink to={`/profile/${listing.user_id}`}>{who.name}</S.ProfileLink>
-        {' · '}
-        {who.country ? (
-          <>
-            <Flag code={who.country.country_code} decorative name={who.country.name} size={15} /> {who.country.name}
-          </>
-        ) : (
-          'no country'
-        )}
-      </span>
+      <S.SellerMark>
+        <S.AvatarLink aria-hidden="true" tabIndex={-1} to={`/profile/${listing.user_id}`}>
+          <PlayerAvatar avatar={memberAvatar(state, listing.user_id!)} name={who.name} size={18} />
+        </S.AvatarLink>
+      </S.SellerMark>
+      <S.SellerText>
+        <S.SellerPart>
+          <S.ProfileLink to={`/profile/${listing.user_id}`}>{who.name}</S.ProfileLink>
+        </S.SellerPart>
+        <S.SellerPart>
+          <S.SellerDot aria-hidden="true"> · </S.SellerDot>
+          {who.country ? (
+            <>
+              <Flag code={who.country.country_code} decorative name={who.country.name} size={15} /> {who.country.name}
+            </>
+          ) : (
+            'no country'
+          )}
+        </S.SellerPart>
+      </S.SellerText>
     </S.Seller>
   );
 };
@@ -145,6 +163,7 @@ export const Offer = ({account, amount, canPlay, leader, listing, onAmount, onPl
       <S.Name>
         <strong>{label(listing.item)}</strong>
       </S.Name>
+      {mode === 'supply' && !reason && <S.Have>You have {count(held)}</S.Have>}
       <Party listing={listing} state={state} />
       <S.Price>
         {count(listing.price)} TNB<small> each</small>
@@ -153,7 +172,6 @@ export const Offer = ({account, amount, canPlay, leader, listing, onAmount, onPl
         {count(listing.quantity)}
         <em> {selling ? 'wanted' : 'left'}</em>
       </S.Stock>
-      {mode === 'supply' && !reason && <S.Have>You have {count(held)}</S.Have>}
       {canPlay && renderControl()}
       {canPlay && !reason && !weapon && (
         <S.Cost $empty={!quantity}>{quantity ? `${count(quantity * listing.price)} TNB` : '—'}</S.Cost>
@@ -195,7 +213,9 @@ export const Managed = ({canCancel, closed, confirming, listing, onCancel, onCon
     if (personal)
       return (
         <S.Seller>
-          <span>{buying ? `Paid from ${PLACES.tnb.personal}` : `From ${PLACES.goods.personal}`}</span>
+          <S.SellerText>
+            <S.SellerPart>{buying ? `Paid from ${PLACES.tnb.personal}` : `From ${PLACES.goods.personal}`}</S.SellerPart>
+          </S.SellerText>
         </S.Seller>
       );
     let lister = country?.name ?? 'Your country';
@@ -203,8 +223,14 @@ export const Managed = ({canCancel, closed, confirming, listing, onCancel, onCon
       lister = `Listed by ${listing.user_id === state.viewer?.id ? 'you' : playerName(state, listing.user_id)}`;
     return (
       <S.Seller>
-        {country && <Flag code={country.country_code} decorative name={country.name} size={18} />}
-        <span>{lister}</span>
+        {country && (
+          <S.SellerMark>
+            <Flag code={country.country_code} decorative name={country.name} size={18} />
+          </S.SellerMark>
+        )}
+        <S.SellerText>
+          <S.SellerPart>{lister}</S.SellerPart>
+        </S.SellerText>
       </S.Seller>
     );
   };
