@@ -253,6 +253,7 @@ beforeEach(() => {
     loading: false,
     now: Date.parse(state.server_time),
     pending: null,
+    readFailed: false,
     refresh: jest.fn(),
     retry: jest.fn(),
     retrying: false,
@@ -566,12 +567,74 @@ test('lets a member manufacture weapons without choosing a deployed footprint', 
       valid_target_ids: [],
     },
   ];
+  // The country has the workshop and the lumber a catapult takes
+  state.plots[0].buildings = ['workshop'];
+  state.tribes[0].inventory = {lumber: 20};
   await render('military');
   expect(container).toHaveTextContent('In the country armory · awaiting leader placement');
   expect(armoryCard('Catapult')).toBeUndefined();
   expect(map('Plot map')).toBeNull();
+  expect(container).toHaveTextContent('Waits in the country armory until the leader places it.');
   await submit('Queue weapon');
   expect(action).toHaveBeenCalledWith('queue_job', {kind: 'craft', item: 'catapult', quantity: 1, source: 'tribe'});
+});
+
+test('shows a refused action for a moment and in its own section, without a Refresh that could not help', async () => {
+  jest.useFakeTimers();
+  try {
+    const game = jest.mocked(useTribes).getMockImplementation()!;
+    jest.mocked(useTribes).mockImplementation((...args) => ({
+      ...game(...args),
+      error: 'Not enough lumber in your pack.',
+    }));
+    await render('military');
+    const notices = () => container.querySelector('[aria-label="Notifications"]')!;
+    expect(notices()).toHaveTextContent('Not enough lumber in your pack.');
+    expect(button('Refresh')).toBeUndefined();
+    // It does not follow the player into another section
+    await act(async () => button('Production').click());
+    expect(notices()).not.toHaveTextContent('Not enough lumber');
+    // The same refusal is shown again when it happens again, and goes away by itself
+    jest.mocked(useTribes).mockImplementation(game);
+    await render('production');
+    jest.mocked(useTribes).mockImplementation((...args) => ({
+      ...game(...args),
+      error: 'Not enough lumber in your pack.',
+    }));
+    await render('production');
+    expect(notices()).toHaveTextContent('Not enough lumber in your pack.');
+    await act(async () => {
+      jest.advanceTimersByTime(8000);
+    });
+    expect(notices()).not.toHaveTextContent('Not enough lumber');
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test('keeps a failed read on screen with a Refresh until the game can be read again', async () => {
+  jest.useFakeTimers();
+  try {
+    const game = jest.mocked(useTribes).getMockImplementation()!;
+    const refresh = jest.fn();
+    jest.mocked(useTribes).mockImplementation((...args) => ({
+      ...game(...args),
+      error: 'The connection was interrupted. Check your connection and try again.',
+      readFailed: true,
+      refresh,
+    }));
+    await render('military');
+    const notices = () => container.querySelector('[aria-label="Notifications"]')!;
+    await act(async () => button('Production').click());
+    await act(async () => {
+      jest.advanceTimersByTime(8000);
+    });
+    expect(notices()).toHaveTextContent('The connection was interrupted.');
+    await act(async () => button('Refresh').click());
+    expect(refresh).toHaveBeenCalledTimes(1);
+  } finally {
+    jest.useRealTimers();
+  }
 });
 
 test('hands the leader a weapon picked from the armory and places it where the keyboard cursor stands', async () => {

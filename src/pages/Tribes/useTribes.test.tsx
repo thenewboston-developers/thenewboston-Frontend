@@ -234,7 +234,25 @@ test('a definitive action rejection releases its receipt', async () => {
   expect(api.pending).toBeNull();
   expect(api.unconfirmed).toBe(false);
   expect(api.error).toBe('Insufficient TNB.');
+  // Reading the game again would not change the answer
+  expect(api.readFailed).toBe(false);
   expect(localStorage.getItem('tribes:tournaments:pending:1:1')).toBeNull();
+});
+
+test('a failed read is told apart from a refused action, and clears once the game is read again', async () => {
+  await render();
+  expect(api.readFailed).toBe(false);
+  getState.mockRejectedValueOnce({isAxiosError: true});
+  await act(async () => {
+    await api.refresh();
+  });
+  expect(api.error).toBe('The connection was interrupted. Check your connection and try again.');
+  expect(api.readFailed).toBe(true);
+  await act(async () => {
+    await api.refresh();
+  });
+  expect(api.error).toBe('');
+  expect(api.readFailed).toBe(false);
 });
 
 test('account switching drops old responses and leaves no private state behind', async () => {

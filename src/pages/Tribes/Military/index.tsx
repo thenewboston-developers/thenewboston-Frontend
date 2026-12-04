@@ -9,7 +9,7 @@ import {RefreshCw, Swords} from 'lucide-react';
 import {TribesPanelProps, TribesUnit} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
-import {AccountField, ActionForm, count, duration, label, plotName} from '../common';
+import {count, label, plotName} from '../common';
 import Flag from '../components/Flag';
 import {SEA_ITEMS} from '../IsoMap/placement';
 import {prefersReducedMotion} from '../IsoMap/support';
@@ -26,14 +26,15 @@ import {capitalOf} from '../WorldMap/terrain';
 
 import Armory from './Armory';
 import {Carrying, UnitCard, UnitList} from './Details';
+import Manufacture from './Manufacture';
 import {armoryGroups, countriesInRange, suits, withoutUnit, withUnit} from './model';
 
 const NONE: never[] = [];
 
-const Military = ({act, busy, canPlay, now, state, tribe}: TribesPanelProps) => {
+const Military = (props: TribesPanelProps) => {
+  const {act, busy, canPlay, now, state, tribe} = props;
   // Where the weapon in hand is pinned on the plot: where a finger put it, or where an order on its way places it
   const [anchor, setAnchor] = useState<Cell | null>(null);
-  const [craftedItem, setCraftedItem] = useState(Object.keys(state.catalog.units)[0] ?? '');
   // The weapon or defense the leader picked up and has yet to put down
   const [inHand, setInHand] = useState<number | null>(null);
   // The plot the leader opened. Without one, the capital is open.
@@ -51,7 +52,6 @@ const Military = ({act, busy, canPlay, now, state, tribe}: TribesPanelProps) => 
   const pinned = useRef(false);
   const plotCard = useRef<HTMLDivElement>(null);
   const plots = useMemo(() => state.plots.filter((entry) => entry.tribe_id === tribe?.id), [state.plots, tribe?.id]);
-  const recipe = catalog.recipes[craftedItem];
   // The leader opened a plot on the world map, so its card should come into view
   const reveal = useRef(false);
   const units = useMemo(() => state.units.filter((unit) => unit.tribe_id === tribe?.id), [state.units, tribe?.id]);
@@ -397,36 +397,7 @@ const Military = ({act, busy, canPlay, now, state, tribe}: TribesPanelProps) => 
           Finished weapons wait in the country armory until the leader deploys them. They do not fight while unplaced.
         </S.Hint>
       </S.Card>
-      <S.Card>
-        <h2>Manufacture a weapon</h2>
-        <ActionForm
-          act={act}
-          action="queue_job"
-          disabled={!canPlay || busy}
-          fixed={{kind: 'craft', item: craftedItem, quantity: 1}}
-          resetOnSuccess={false}
-          submit="Queue weapon"
-        >
-          <S.Field>
-            Weapon
-            <select onChange={(event) => setCraftedItem(event.target.value)} value={craftedItem}>
-              {Object.keys(catalog.units).map((entry) => (
-                <option key={entry} value={entry}>
-                  {label(entry)}
-                </option>
-              ))}
-            </select>
-          </S.Field>
-          <S.Hint>
-            {duration(recipe?.seconds ?? 0)} ·{' '}
-            {Object.entries(recipe?.inputs ?? {})
-              .map(([good, amount]) => `${amount} ${label(good).toLowerCase()}`)
-              .join(', ')}
-            {recipe?.facility ? ` · Requires a country ${label(recipe.facility).toLowerCase()}` : ''}
-          </S.Hint>
-          <AccountField label="Materials from" mode="goods" name="source" />
-        </ActionForm>
-      </S.Card>
+      <Manufacture {...props} />
       <S.Card>
         {commanding && (
           <S.Hint>

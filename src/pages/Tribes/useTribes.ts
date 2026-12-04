@@ -501,6 +501,8 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
     markMessagesRead,
     now,
     pending: accountMatches ? pending : null,
+    // The error comes from reading the game, so reading it again may clear it. A refused action stays refused.
+    readFailed: accountMatches && !error && !!readError,
     refresh,
     retry: () => (accountMatches && pending ? send(pending, true) : Promise.resolve(false)),
     retrying: accountMatches && busy,

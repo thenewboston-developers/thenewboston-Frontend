@@ -115,8 +115,28 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
   const navigation = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const sequence = useRef(0);
-  const {act, busy, error, loading, now, pending, refresh, retry, retrying, state, unconfirmed, uploadEmblem} = game;
+  const {
+    act,
+    busy,
+    error,
+    loading,
+    now,
+    pending,
+    readFailed,
+    refresh,
+    retry,
+    retrying,
+    state,
+    unconfirmed,
+    uploadEmblem,
+  } = game;
   const loaded = !!state;
+  // What the game said when it refused the player's last action. Reading the game again does not change that answer.
+  const refusal = error && !readFailed && !unconfirmed ? error : '';
+  const lastRefusal = useRef(refusal);
+  lastRefusal.current = refusal;
+  // The section that was open before the one open now
+  const refusalSection = useRef('');
   const working = busy && !unconfirmed;
 
   const moved = section ? MOVED[section] : undefined;
@@ -233,6 +253,20 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
   useEffect(() => {
     if (!error) setDismissed('');
   }, [error]);
+
+  // A refused action is news for a moment, like every other alert, so it goes away by itself
+  useEffect(() => {
+    if (!refusal) return undefined;
+    const timer = window.setTimeout(() => setDismissed(refusal), ALERT_TIME);
+    return () => window.clearTimeout(timer);
+  }, [refusal]);
+
+  // It is also news about the section it happened in, so it does not follow the player into another one
+  useEffect(() => {
+    const left = refusalSection.current && refusalSection.current !== tab;
+    refusalSection.current = tab;
+    if (left && lastRefusal.current) setDismissed(lastRefusal.current);
+  }, [tab]);
 
   useEffect(() => {
     if (!working) {
@@ -572,7 +606,7 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
           <S.Notice role="alert">
             <TriangleAlert size={18} />
             <div>{error}</div>
-            {!pending && (
+            {readFailed && !pending && (
               <S.Button $secondary $size="small" onClick={() => refresh()}>
                 <RefreshCw size={14} /> Refresh
               </S.Button>
