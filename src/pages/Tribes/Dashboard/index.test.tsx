@@ -291,3 +291,38 @@ test('invites a player without a country to find one', async () => {
   await act(async () => buttonWith('Explore the world map').click());
   expect(go).toHaveBeenLastCalledWith('world');
 });
+
+test('leads a player without a country to the invitation or application that is waiting', async () => {
+  const state = testState();
+  state.viewer = {...state.viewer!, id: 99, is_participant: false, tribe_id: null, username: 'kai'};
+  state.applications = [
+    {
+      id: 5,
+      inviter_id: 1,
+      kind: 'invitation',
+      max_fee: 40,
+      payer: 'tribe',
+      status: 'pending',
+      tribe_id: 1,
+      user_id: 99,
+      username: 'kai',
+    },
+  ];
+  await render(state, {canPlay: false, tribe: undefined});
+  expect(container.textContent).toContain('United States invited you');
+  expect(container.textContent).toContain(
+    'Invited by maya · Fee now 40 TNB, paid from United States’ treasury. Accept or decline it on the Countries page.',
+  );
+  expect(container.textContent).not.toContain('Join a country');
+  await act(async () => buttonWith('Answer the invitation').click());
+  expect(go).toHaveBeenLastCalledWith('rosters');
+
+  state.applications = [
+    {...state.applications[0], inviter_id: null, kind: 'application', payer: 'personal', tribe_id: 2},
+  ];
+  await render(state, {canPlay: false, tribe: undefined});
+  expect(container.textContent).toContain('You applied to India');
+  expect(container.textContent).toContain('Fee now 20 TNB, paid from your wallet. The country’s leader answers it.');
+  await act(async () => buttonWith('See your application').click());
+  expect(go).toHaveBeenLastCalledWith('rosters');
+});

@@ -3,6 +3,7 @@ import axios from 'axios';
 import {
   TribesActionData,
   TribesDiplomacyUnread,
+  TribesInviteCandidate,
   TribesMessageImage,
   TribesPlotDetail,
   TribesRemovalCheck,
@@ -62,6 +63,20 @@ export const checkTribesRemoval = async (
     {tournament_id: tournamentId, user_id: userId},
     {...authorizationHeaders(), signal},
   );
+  return response.data;
+};
+
+// Players whose username matches what a leader typed, each marked with whether they can be invited now
+export const getTribesInviteCandidates = async (
+  tournamentId: number,
+  query: string,
+  signal?: AbortSignal,
+): Promise<TribesInviteCandidate[]> => {
+  const response = await axios.get(`${BASE_URL}/invite-candidates`, {
+    ...authorizationHeaders(),
+    params: {q: query, tournament_id: tournamentId},
+    signal,
+  });
   return response.data;
 };
 

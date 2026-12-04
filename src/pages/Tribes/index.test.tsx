@@ -537,13 +537,18 @@ test('shows the shared election schedule once and the setup rule once above the 
   // A citizen follows the schedule on their own ballot, so the other countries' cards do not repeat it
   expect(terms('India')).toEqual(['Shelter', 'Fee to join']);
   expect(countries()).not.toHaveTextContent(/Voting open|Not elected yet|Only the organizer can add/);
-  expect(
-    occurrences('Leaders are elected when voting closes at kickoff. Until then, only the organizer adds citizens.'),
-  ).toBe(1);
+  expect(occurrences('Applications open at kickoff, ')).toBe(1);
+  expect(occurrences('once each country has elected its leader. Until then, the organizer places players.')).toBe(1);
   expect(button('Apply to move here')).toBeUndefined();
   state.viewer!.id = 99;
   state.viewer!.tribe_id = null;
   await render('rosters');
+  // Someone without a country is told how players get one at each stage, and that this stage has no sign-up form
+  expect(container.querySelector('[aria-label="How to become a citizen"]')).toHaveTextContent(
+    'Before kickoff: the organizer places players',
+  );
+  expect(occurrences('The organizer places you before kickoff.')).toBe(1);
+  expect(container).toHaveTextContent('From kickoff: apply yourself, or be invited');
   // Without a ballot of their own, the viewer sees the schedule once, above the cards
   expect(occurrences('Voting open')).toBe(1);
   expect(occurrences('Voting closes at kickoff')).toBe(1);
@@ -570,7 +575,8 @@ test('opens the fee choice for one country at a time and closes it once the appl
   expect(container).toHaveTextContent('Who pays the 20 TNB fee?');
   await change(payers[0], 'tribe');
   await submit('Send application');
-  expect(action).toHaveBeenCalledWith('apply_join', {tribe_id: 2, payer: 'tribe'});
+  // The fee on screen travels with the application, so the applicant is never charged more without agreeing again
+  expect(action).toHaveBeenCalledWith('apply_join', {max_fee: 20, tribe_id: 2, payer: 'tribe'});
   expect(container.querySelector('[name="payer"]')).toBeNull();
   expect(apply('India')).toHaveAttribute('aria-expanded', 'false');
 });
@@ -1868,5 +1874,9 @@ test('shows a nonmember applicant’s supplied username to the receiving leader'
     },
   ];
   await render('rosters');
-  expect(container).toHaveTextContent('new-player · Fee paid by the joining player');
+  expect(container).toHaveTextContent('new-player wants to join United States');
+  expect(container).toHaveTextContent('Fee now 40 TNB, paid from new-player’s wallet');
+  // A leader finds players by username. The numeric user ID field is gone.
+  expect(container.querySelector('[role="combobox"]')).toHaveAttribute('placeholder', 'Search by username');
+  expect(container.querySelector('[name="user_id"]')).toBeNull();
 });

@@ -609,6 +609,18 @@ test('places a buy order with its TNB set aside, saying when the account is shor
   });
 });
 
+test('sends a leader with nothing to sell to where weapons and defenses are made', async () => {
+  await render();
+  const weapons = card('market-weapon-title');
+  expect(weapons).toHaveTextContent('Weapons are made in Military. Defenses are built on your land in World.');
+  expect(weapons).not.toHaveTextContent('Production');
+  expect(weapons.querySelector('[name="unit_id"]')).toBeNull();
+  await click(button('Make a weapon in Military'));
+  expect(go).toHaveBeenLastCalledWith('military');
+  await click(button('Build a defense in World'));
+  expect(go).toHaveBeenLastCalledWith('world');
+});
+
 test('lets the leader list one of the country’s weapons', async () => {
   state.units = [
     {

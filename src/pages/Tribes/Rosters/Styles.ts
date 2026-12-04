@@ -255,6 +255,59 @@ export const Candidates = styled.div`
   grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr));
 `;
 
+// The player picked for an invitation. It takes the search field's place and its height, so nothing below moves.
+export const Chosen = styled.div<{$blocked?: boolean}>`
+  align-items: center;
+  background: ${({$blocked}) => ($blocked ? palette.goldWash : '#f3f8f1')};
+  border: 1px solid ${({$blocked}) => ($blocked ? '#efdcae' : '#cfe2cb')};
+  border-radius: 12px;
+  display: flex;
+  gap: 11px;
+  min-height: 56px;
+  padding: 7px 8px 7px 10px;
+
+  > div {
+    flex: 1;
+    min-width: 0;
+  }
+
+  a {
+    color: ${palette.text};
+    display: block;
+    font-size: 14px;
+    font-weight: 700;
+    overflow: hidden;
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  a:hover {
+    text-decoration: underline;
+  }
+
+  a:focus-visible {
+    border-radius: 4px;
+    box-shadow: ${shadows.focus};
+    outline: none;
+  }
+
+  small {
+    align-items: center;
+    color: ${({$blocked}) => ($blocked ? palette.goldDeep : '#2a6248')};
+    display: flex;
+    font-size: 12px;
+    font-weight: 600;
+    gap: 5px;
+    line-height: 1.35;
+    margin-top: 1px;
+  }
+
+  small svg {
+    flex-shrink: 0;
+  }
+`;
+
 export const CountryHead = styled.div`
   align-items: center;
   display: flex;
@@ -424,6 +477,64 @@ export const GroupTitle = styled.div`
   }
 `;
 
+export const Invite = styled.form`
+  display: grid;
+  gap: 16px;
+  margin-top: 4px;
+
+  fieldset {
+    border: 0;
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    min-width: 0;
+    padding: 0;
+  }
+`;
+
+// What the invitation will say. Every row is always there, so picking a player or a payer never changes its size.
+export const InviteSummary = styled.dl`
+  background: ${palette.paper};
+  border: 1px solid ${palette.lineSoft};
+  border-radius: 12px;
+  display: grid;
+  font-size: 13px;
+  gap: 9px 14px;
+  grid-template-columns: max-content minmax(0, 1fr);
+  margin: 0;
+  padding: 13px 14px;
+
+  dt {
+    color: ${palette.muted};
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    padding-top: 2px;
+    text-transform: uppercase;
+  }
+
+  dd {
+    color: ${palette.text};
+    font-weight: 650;
+    margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  dd small {
+    color: ${palette.muted};
+    display: block;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.45;
+  }
+
+  dd[data-tone='warn'],
+  dd[data-tone='warn'] small {
+    color: ${palette.goldDeep};
+  }
+`;
+
 export const LeaderName = styled.span`
   align-items: center;
   display: inline-flex;
@@ -486,6 +597,103 @@ export const MemberChips = styled.ul`
   list-style: none;
   margin: 12px 0 0;
   padding: 0;
+`;
+
+// A line under a control that is always there, so a warning swaps its words instead of pushing the form down
+export const Note = styled.p<{$tone?: 'plain' | 'warn'}>`
+  align-items: flex-start;
+  color: ${({$tone}) => ($tone === 'warn' ? palette.goldDeep : palette.muted)};
+  display: flex;
+  font-size: 12px;
+  font-weight: ${({$tone}) => ($tone === 'warn' ? 600 : 500)};
+  gap: 6px;
+  line-height: 1.5;
+  margin: 0;
+  min-height: 36px;
+
+  > svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+`;
+
+export const Option = styled.li<{$active?: boolean}>`
+  align-items: center;
+  background: ${({$active}) => ($active ? palette.sand : 'transparent')};
+  border-radius: 9px;
+  cursor: pointer;
+  display: flex;
+  gap: 10px;
+  padding: 7px 9px;
+
+  > div {
+    flex: 1;
+    min-width: 0;
+  }
+
+  strong {
+    color: ${palette.text};
+    display: block;
+    font-size: 13.5px;
+    font-weight: 650;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  small {
+    color: #2a6248;
+    display: block;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+
+  &[aria-disabled='true'] {
+    cursor: not-allowed;
+  }
+
+  &[aria-disabled='true'] strong,
+  &[aria-disabled='true'] small {
+    color: ${palette.muted};
+  }
+
+  &[aria-disabled='true'] > span:first-child {
+    filter: grayscale(1);
+    opacity: 0.6;
+  }
+`;
+
+// Floats over the form, so results arriving never move the page
+export const Options = styled.div`
+  background: ${palette.white};
+  border: 1px solid ${palette.line};
+  border-radius: 12px;
+  box-shadow: ${shadows.lifted};
+  left: 0;
+  max-height: 296px;
+  overflow-y: auto;
+  padding: 5px;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 30;
+
+  ul {
+    display: grid;
+    gap: 1px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  p {
+    color: ${palette.muted};
+    font-size: 13px;
+    line-height: 1.5;
+    margin: 0;
+    padding: 9px 10px;
+  }
 `;
 
 export const Receipt = styled.p<{$tone: ReceiptTone}>`
@@ -839,6 +1047,75 @@ export const RemovalWork = styled.ul`
   padding: 0;
 `;
 
+export const Request = styled.li`
+  border-bottom: 1px solid ${palette.lineSoft};
+  display: grid;
+  gap: 10px;
+  padding: 14px 0;
+
+  &:first-child {
+    padding-top: 4px;
+  }
+
+  &:last-child {
+    border-bottom: 0;
+    padding-bottom: 2px;
+  }
+`;
+
+export const RequestHead = styled.div`
+  align-items: center;
+  display: flex;
+  gap: 11px;
+  min-width: 0;
+
+  > div {
+    flex: 1;
+    min-width: 0;
+  }
+
+  strong {
+    color: ${palette.text};
+    display: block;
+    font-size: 14px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  small {
+    color: ${palette.muted};
+    display: block;
+    font-size: 12.5px;
+    line-height: 1.5;
+    margin-top: 1px;
+  }
+`;
+
+export const RequestNote = styled.p`
+  align-items: flex-start;
+  background: ${palette.goldWash};
+  border-radius: 10px;
+  color: ${palette.goldDeep};
+  display: flex;
+  font-size: 12.5px;
+  font-weight: 600;
+  gap: 7px;
+  line-height: 1.5;
+  margin: 0;
+  padding: 8px 10px;
+
+  > svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+`;
+
+export const Requests = styled.ul`
+  list-style: none;
+  margin: 0;
+  padding: 0;
+`;
+
 export const Rules = styled.ul`
   color: ${palette.muted};
   display: grid;
@@ -895,6 +1172,63 @@ export const ScheduleItem = styled.li<{$current?: boolean}>`
       grid-column: 2;
       justify-self: start;
     }
+  }
+`;
+
+// The username field of an invitation. Its results float under it.
+export const Search = styled.div`
+  position: relative;
+
+  > svg {
+    color: ${palette.faint};
+    left: 14px;
+    pointer-events: none;
+    position: absolute;
+    top: 50%;
+    translate: 0 -50%;
+  }
+
+  input {
+    background: ${palette.white};
+    border: 1px solid ${palette.line};
+    border-radius: 12px;
+    color: ${palette.text};
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    min-height: 56px;
+    outline: none;
+    padding: 9px 40px 9px 42px;
+    transition:
+      border-color 0.15s ease,
+      box-shadow 0.15s ease;
+    width: 100%;
+  }
+
+  input::placeholder {
+    color: ${palette.faint};
+    font-weight: 400;
+  }
+
+  input:hover:enabled {
+    border-color: #cfc6ae;
+  }
+
+  input:focus-visible {
+    border-color: ${palette.gold};
+    box-shadow: ${shadows.focus};
+  }
+
+  input:disabled {
+    background: ${palette.sand};
+    cursor: not-allowed;
+  }
+
+  > span {
+    position: absolute;
+    right: 14px;
+    top: 50%;
+    translate: 0 -50%;
   }
 `;
 
@@ -978,6 +1312,51 @@ export const Split = styled.div`
   @media (max-width: 1100px) {
     grid-template-columns: minmax(0, 1fr);
   }
+`;
+
+// How a player gets into a tournament, one stage per row
+export const Stage = styled.li<{$now?: boolean}>`
+  align-items: flex-start;
+  display: flex;
+  gap: 12px;
+
+  > span:first-child {
+    align-items: center;
+    background: ${({$now}) => ($now ? palette.moss : palette.sand)};
+    border: 1px solid ${({$now}) => ($now ? palette.moss : palette.line)};
+    border-radius: 50%;
+    color: ${({$now}) => ($now ? palette.white : palette.muted)};
+    display: inline-flex;
+    flex-shrink: 0;
+    font-size: 12px;
+    font-weight: 700;
+    height: 26px;
+    justify-content: center;
+    width: 26px;
+  }
+
+  strong {
+    color: ${palette.text};
+    display: block;
+    font-size: 13.5px;
+    line-height: 1.4;
+  }
+
+  small {
+    color: ${palette.muted};
+    display: block;
+    font-size: 12.5px;
+    line-height: 1.55;
+    margin-top: 1px;
+  }
+`;
+
+export const Stages = styled.ol`
+  display: grid;
+  gap: 12px;
+  list-style: none;
+  margin: 16px 0;
+  padding: 0;
 `;
 
 export const Status = styled.span<{$tone: StatusTone}>`

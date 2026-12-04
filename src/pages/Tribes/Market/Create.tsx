@@ -1,5 +1,5 @@
 import {Ref, useState} from 'react';
-import {Swords, Tag} from 'lucide-react';
+import {Map as MapIcon, Swords, Tag} from 'lucide-react';
 
 import {TribesAccount, TribesPanelProps} from 'types/tribes';
 
@@ -189,7 +189,7 @@ export const CreateListing = ({
 };
 
 // Only the elected leader lists the country's finished weapons and defenses, one at a time
-export const WeaponListing = ({act, busy, canPlay, state, tribe}: TribesPanelProps) => {
+export const WeaponListing = ({act, busy, canPlay, go, state, tribe}: TribesPanelProps) => {
   const [unit, setUnit] = useState('');
   const weapons = state.units.filter((entry) => entry.tribe_id === tribe?.id);
   const chosen = weapons.find((entry) => String(entry.id) === unit);
@@ -236,7 +236,23 @@ export const WeaponListing = ({act, busy, canPlay, state, tribe}: TribesPanelPro
           <NumberField label="Price in TNB" max={1000000} name="price" />
         </ActionForm>
       ) : (
-        <S.Hint>Your country has no finished weapons or defenses to sell. They are made in Production.</S.Hint>
+        <>
+          <S.Hint>
+            Your country has no finished weapon or defense to sell. Weapons are made in Military. Defenses are built on
+            your land in World.
+          </S.Hint>
+          {/* Each kind is made in a different section, so each gets its own way there */}
+          {go && (
+            <S.Actions style={{marginTop: 12}}>
+              <S.Button $secondary $size="small" onClick={() => go('military')} type="button">
+                <Swords aria-hidden size={14} /> Make a weapon in Military
+              </S.Button>
+              <S.Button $secondary $size="small" onClick={() => go('world')} type="button">
+                <MapIcon aria-hidden size={14} /> Build a defense in World
+              </S.Button>
+            </S.Actions>
+          )}
+        </>
       )}
     </S.Card>
   );

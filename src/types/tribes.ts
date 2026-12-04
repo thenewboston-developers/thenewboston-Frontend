@@ -324,11 +324,23 @@ export interface TribesApplication {
   id: number;
   user_id: number;
   username: string;
+  // Sent while the request is pending, because the player may not be a citizen anywhere yet
+  avatar?: string | null;
   tribe_id: number;
   inviter_id?: number | null;
   payer: 'personal' | 'tribe' | 'inviter';
   status: string;
   kind: 'application' | 'invitation';
+  // The most that is charged until whoever pays agrees to more. Requests sent before fees were capped lack it.
+  max_fee?: number;
+}
+// A player found by username for an invitation. `reason` says why they cannot be invited now.
+export interface TribesInviteCandidate {
+  id: number;
+  username: string;
+  avatar: string | null;
+  eligible: boolean;
+  reason: string | null;
 }
 export interface TribesBuilding {
   id: number;
