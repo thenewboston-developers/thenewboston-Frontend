@@ -333,6 +333,17 @@ export const Empty = styled.div`
   }
 `;
 
+// What a listed weapon does and, for its own country, where it stands, after the weapon's name. It drops below the
+// name when the line is too narrow for both.
+export const Facts = styled.span`
+  ${numbers};
+  color: ${palette.muted};
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  min-width: 0;
+`;
+
 // What the player holds of the goods a request asks for, on the item's own line. Its line height sets its words on
 // the same baseline as the name beside it.
 export const Have = styled.div`
@@ -684,8 +695,8 @@ export const Own = styled.div`
   }
 `;
 
-// The way into buying a weapon or defense, which is given its spot before it is paid for. It takes the room of the
-// quantity and the cost, as a weapon has neither to fill in.
+// The way into buying a weapon, which is given its spot before it is paid for. It takes the room of the quantity and
+// the cost, as a weapon has neither to fill in.
 export const Place = styled.div`
   align-self: center;
   grid-column: amount-start / cost-end;

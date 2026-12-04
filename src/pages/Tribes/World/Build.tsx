@@ -1,16 +1,18 @@
-// The build menu: everything that can stand on the open plot, as cards in groups. Picking a card puts that building in
-// the player's hand, and the plot map takes it from there. Every card says what the thing is for. What keeps most of
-// them from being built, such as a store short of timber, is said once above the cards, with the button that helps.
+// The build menu: everything a citizen can build on the open plot, as cards in groups: buildings, defenses and weapons.
+// Picking a card puts that thing in the player's hand, and the plot map takes it from there: it is built on the tile
+// it is put on. Every card says what the thing is for. What keeps most of them from being built, such as a store
+// short of timber, is said once above the cards, with the button that helps.
 
-import {MouseEvent, useId} from 'react';
+import {MouseEvent, useEffect, useId, useRef} from 'react';
 import {CircleCheck, TriangleAlert} from 'lucide-react';
 
-import {TribesAccount, TribesInventory, TribesState} from 'types/tribes';
+import {TribesAccount, TribesInventory, TribesSiteName, TribesState} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
-import {AccountField, count, duration, label} from '../common';
+import {AccountField, count, duration, isFacility, isTown, label, plural} from '../common';
 import {goodsName, pluralName} from '../Inventory/model';
 import {SEA_ITEMS} from '../IsoMap/placement';
+import {prefersReducedMotion} from '../IsoMap/support';
 import {footprintLabel, footprintSize} from '../PlotMap/model';
 import {usePickInput} from '../PlotMap/usePickInput';
 import * as S from '../Styles';
@@ -20,13 +22,13 @@ import * as W from './Styles';
 type Catalog = TribesState['catalog'];
 
 // The menu's groups, in the order a growing country comes to need them
-const GROUPS = ['housing', 'food', 'materials', 'crafting', 'storage', 'defense'] as const;
+const GROUPS = ['housing', 'food', 'materials', 'crafting', 'defense', 'weapons'] as const;
 
 export type BuildGroup = (typeof GROUPS)[number];
 
 // Why something in the build menu cannot be built right now. `text` fits on a card.
 export interface BuildProblem {
-  kind: 'catalog' | 'end' | 'facility' | 'materials' | 'queue';
+  kind: 'catalog' | 'end' | 'facility' | 'materials' | 'only' | 'queue';
   text: string;
 }
 
@@ -47,7 +49,7 @@ const GROUP_NAMES: Record<BuildGroup, string> = {
   food: 'Food',
   housing: 'Housing',
   materials: 'Materials',
-  storage: 'Storage',
+  weapons: 'Weapons',
 };
 
 const OTHER: Record<TribesAccount, TribesAccount> = {personal: 'tribe', tribe: 'personal'};
@@ -56,14 +58,10 @@ const PLACES: Record<TribesAccount, string> = {personal: 'Your pack', tribe: 'Co
 
 // What the buildings that draw nothing from the ground are for
 const PURPOSES: Record<string, string> = {
-  furnace: 'Needed to make iron ingots.',
+  furnace: 'Where iron ingots are made.',
   house: 'A home for one more citizen.',
-  silo: 'More room for food.',
-  warehouse: 'More room for goods.',
-  workshop: 'Needed for tools and heavy weapons.',
+  workshop: 'Where tools are made. Heavy weapons and the fortress need one.',
 };
-
-const STORES = ['silo', 'warehouse'];
 
 // "stone", "timber and stone" or "timber, stone and bread"
 export const listWords = (words: string[]) =>
@@ -71,26 +69,30 @@ export const listWords = (words: string[]) =>
 
 // Which of the menu's groups something belongs to: what it gives the country decides
 export const buildGroup = (catalog: Catalog, item: string): BuildGroup => {
+  if (catalog.units[item]) return 'weapons';
   if (catalog.defenses[item] !== undefined) return 'defense';
   if (item === 'house') return 'housing';
   const resource = catalog.buildings[item]?.resource;
   if (resource) return catalog.food_items.includes(resource) ? 'food' : 'materials';
-  return STORES.includes(item) ? 'storage' : 'crafting';
+  return 'crafting';
 };
 
-// What can stand on a plot, the way the server places it: docks on the sea, every other building and defense on land.
-// They come group by group, housing first, and in the catalog's order within a group.
+// What a citizen can build on a plot, the way the server places it: docks and war galleys on the sea, every other
+// building, defense and weapon on land. The warehouse, the food store and the treasury are left out: every country
+// has one of each from kickoff and can never build another. They come group by group, housing first, and in the
+// catalog's order within a group.
 export const buildChoices = (catalog: Catalog, terrain: string | undefined) =>
-  [...Object.keys(catalog.buildings), ...Object.keys(catalog.defenses)]
-    .filter((entry) => SEA_ITEMS.includes(entry) === (terrain === 'sea'))
+  [...Object.keys(catalog.buildings), ...Object.keys(catalog.defenses), ...Object.keys(catalog.units)]
+    .filter((entry) => !isTown(catalog, entry) && SEA_ITEMS.includes(entry) === (terrain === 'sea'))
     .sort((first, second) => GROUPS.indexOf(buildGroup(catalog, first)) - GROUPS.indexOf(buildGroup(catalog, second)));
+
+// The viewer's country, which holds the stores the menu builds from and the furnace and workshop it has
+const countryOf = (state: TribesState) => state.tribes.find((entry) => entry.id === state.viewer?.tribe_id);
 
 // The goods in the place a job takes its materials from: the viewer's own pack or their country's storage. Goods set
 // aside for queued work have already left them.
 const stockOf = (state: TribesState, source: TribesAccount) =>
-  source === 'personal'
-    ? state.viewer?.inventory
-    : state.tribes.find((entry) => entry.id === state.viewer?.tribe_id)?.inventory;
+  source === 'personal' ? state.viewer?.inventory : countryOf(state)?.inventory;
 
 // What `stock` lacks for `needs`, as phrases such as "20 stone" or "40 stone blocks"
 const shortfall = (needs: TribesInventory, stock: TribesInventory | null | undefined) =>
@@ -99,16 +101,16 @@ const shortfall = (needs: TribesInventory, stock: TribesInventory | null | undef
     return missing > 0 ? [goodsName(good, missing)] : [];
   });
 
-// Whether the viewer's country has a finished facility, as crafting some things needs. The snapshot counts a
-// country's buildings by plot, sites included, and lists the construction still under way.
-const hasFacility = (state: TribesState, facility: string) => {
-  const standing = state.plots
-    .filter((plot) => plot.tribe_id !== null && plot.tribe_id === state.viewer?.tribe_id)
-    .reduce((total, plot) => total + plot.buildings.filter((entry) => entry === facility).length, 0);
-  const rising = state.jobs.filter(
-    (job) => job.kind === 'build' && job.item === facility && (job.status === 'queued' || job.status === 'working'),
-  ).length;
-  return standing > rising;
+// The viewer's country's furnace or workshop, if it has one. A site still under construction counts as having one,
+// as a country can have only one of each, but nothing can be made at it or built with it yet.
+const facilityOf = (state: TribesState, facility: string) =>
+  countryOf(state)?.sites?.[facility as TribesSiteName] ?? null;
+
+// Whether the viewer's country has a finished furnace or workshop, as heavy weapons and the fortress need. One that is
+// being upgraded stays in use.
+export const hasFacility = (state: TribesState, facility: string) => {
+  const site = facilityOf(state, facility);
+  return !!site && site.status !== 'constructing';
 };
 
 // When new work of `seconds` would finish: it waits for the viewer's own queued and running work. The server refuses
@@ -152,8 +154,8 @@ export const workBlocker = ({
   return missing.length ? `${PLACES[source]} is short of ${listWords(missing)}.` : null;
 };
 
-// Why something in the build menu cannot be built right now, in the order the server checks: the facility it needs,
-// the work queue, then the materials. Null when it can be.
+// Why something in the build menu cannot be built right now, in the order the server checks: a furnace or workshop
+// the country already has, the facility it needs, the work queue, then the materials. Null when it can be.
 export const buildProblem = ({
   item,
   now,
@@ -167,6 +169,8 @@ export const buildProblem = ({
 }): BuildProblem | null => {
   const recipe = state.catalog.recipes[item];
   if (!recipe) return {kind: 'catalog', text: 'Not in the catalog.'};
+  if (isFacility(state.catalog, item) && facilityOf(state, item))
+    return {kind: 'only', text: 'Your country has one, and can have only one.'};
   if (recipe.facility && !hasFacility(state, recipe.facility))
     return {kind: 'facility', text: `Needs a finished ${label(recipe.facility).toLowerCase()}.`};
   const {problem} = schedule(state, now, recipe.seconds);
@@ -212,14 +216,17 @@ export const shelfNote = ({
   const kindOf = (item: string) => buildProblem({item, now, source, state})?.kind;
   // The work does not fit, which the server refuses before it looks at the materials
   const late = choices.filter((item) => kindOf(item) === 'end' || kindOf(item) === 'queue');
-  const short = choices.filter((item) => lacking(inputsOf(item), stock).length > 0);
+  // What materials alone would settle: not a furnace or workshop the country already has, nor a weapon that waits for
+  // a workshop. Their own cards say so.
+  const open = choices.filter((item) => kindOf(item) !== 'only' && kindOf(item) !== 'facility');
+  const short = open.filter((item) => lacking(inputsOf(item), stock).length > 0);
   if (late.length && late.length >= choices.filter((item) => kindOf(item) === 'materials').length) {
     const ends = late.filter((item) => kindOf(item) === 'end');
     if (ends.length > late.length / 2)
       return {kind: 'end', text: `The tournament ends before ${scope(late, choices)} could be finished.`};
     return {kind: 'queue', text: `Your work queue is too full for ${scope(late, choices)}.`};
   }
-  if (!short.length) return {kind: 'ready', text: `${place} has the materials for ${scope(choices, choices)}.`};
+  if (!short.length) return {kind: 'ready', text: `${place} has the materials for ${scope(open, choices)}.`};
   // Every material some card lacks, in the order the catalog lists goods
   const listed = (good: string) => (catalog.items.includes(good) ? catalog.items.indexOf(good) : catalog.items.length);
   const goods = Array.from(new Set(short.flatMap((item) => lacking(inputsOf(item), stock)))).sort(
@@ -236,7 +243,8 @@ export const shelfNote = ({
   // The cards that are short all cost the same, as every building does, so the cost is worth saying in full
   const alike = short.every((item) => JSON.stringify(inputsOf(item)) === JSON.stringify(inputsOf(short[0])));
   if (!alike) {
-    const names = listWords(goods.map((entry) => pluralName(catalog, entry)));
+    // Weapons and defenses are each made of their own goods, and a long list of them says less than "materials"
+    const names = goods.length > 4 ? 'materials' : listWords(goods.map((entry) => pluralName(catalog, entry)));
     return {fetch, kind: 'materials', other, text: `${place} is short of ${names} for ${scope(short, choices)}.`};
   }
   const buildings = choices.filter((item) => catalog.buildings[item]);
@@ -255,8 +263,10 @@ export const shelfNote = ({
 // What a card says the thing is for
 const purposeOf = (catalog: Catalog, item: string) => {
   const resource = catalog.buildings[item]?.resource;
+  const weapon = catalog.units[item];
   if (resource) return `Makes ${label(resource).toLowerCase()} on its own.`;
-  if (catalog.defenses[item] !== undefined) return `Adds ${count(catalog.defenses[item])} defense.`;
+  if (weapon) return `${count(weapon.damage)} damage, reaching ${plural(weapon.range, 'plot')}.`;
+  if (catalog.defenses[item] !== undefined) return `Adds ${count(catalog.defenses[item])} to the country's defense.`;
   return PURPOSES[item] ?? '';
 };
 
@@ -267,6 +277,7 @@ const Build = ({
   now,
   onPick,
   onSource,
+  reveal = null,
   source,
   state,
 }: {
@@ -280,6 +291,8 @@ const Build = ({
   // A card was picked, with what picked it: 'key', 'mouse', 'pen' or 'touch'. Picking the card in hand puts it back.
   onPick: (item: string, input: string) => void;
   onSource: (source: TribesAccount) => void;
+  // A group a link asked for, such as the weapons from the Military page: its first card comes into view
+  reveal?: BuildGroup | null;
   source: TribesAccount;
   state: TribesState;
 }) => {
@@ -289,16 +302,16 @@ const Build = ({
   const pickInput = usePickInput();
   // A menu with one group, as on the sea, needs no group names
   const ruled = new Set(choices.map((entry) => buildGroup(catalog, entry))).size > 1;
+  const shelf = useRef<HTMLDivElement>(null);
   const stock = stockOf(state, source);
   // Every material something here is built from, in the order the catalog lists goods
   const materials = catalog.items.filter((good) =>
     choices.some((entry) => catalog.recipes[entry]?.inputs[good] !== undefined),
   );
 
-  // Opens Production with the form that gets the missing material, set to deliver it to the store being built from
+  // Opens Production with the form that gets the missing material
   const handleFetch = () => {
-    if (!note.fetch) return;
-    go?.(`production?${note.fetch.how}=${note.fetch.good}${source === 'personal' ? '&to=personal' : ''}`);
+    if (note.fetch) go?.(`production?${note.fetch.how}=${note.fetch.good}`);
   };
 
   const handlePick = (event: MouseEvent<HTMLButtonElement>, entry: string, blocked: boolean) => {
@@ -365,6 +378,14 @@ const Build = ({
     );
   };
 
+  // The group a link asked for is shown once, when the menu opens
+  useEffect(() => {
+    const card = reveal && shelf.current?.querySelector<HTMLElement>(`[data-group="${reveal}"]`);
+    if (!card) return;
+    card.scrollIntoView?.({behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center'});
+    card.focus({preventScroll: true});
+  }, [reveal]);
+
   if (!choices.length) {
     return (
       <div>
@@ -379,7 +400,10 @@ const Build = ({
       <W.MenuHead>
         <div>
           <h3 id={headingId}>Build</h3>
-          <S.Hint>Pick a building, then choose its spot on the plot. Finished buildings cannot be moved.</S.Hint>
+          <S.Hint>
+            Pick something, then choose its spot on the plot. It is built there and belongs to the country. Buildings
+            and defenses never move.
+          </S.Hint>
         </div>
         <W.MenuSource>
           <AccountField label="Materials from" mode="goods" name="source" onChange={onSource} value={source} />
@@ -417,7 +441,12 @@ const Build = ({
           )}
         </W.ShelfActions>
       </W.ShelfNote>
-      <W.Shelf aria-labelledby={headingId} onPointerDownCapture={pickInput.onPointerDownCapture} role="group">
+      <W.Shelf
+        aria-labelledby={headingId}
+        onPointerDownCapture={pickInput.onPointerDownCapture}
+        ref={shelf}
+        role="group"
+      >
         {choices.map(renderOption)}
       </W.Shelf>
     </W.Menu>

@@ -16,12 +16,13 @@ const about = (state: TribesState, good: Good) => {
   const facts = itemFacts(state.catalog, good.item);
   if (good.kind === 'meal')
     lines.push(
-      `Citizens eat ${state.catalog.food_per_member_day} meals each a day from the silo. With none left, gathering anything but wheat and fish slows to half speed.`,
+      `Citizens eat ${state.catalog.food_per_member_day} meals each a day, and only from the food store. Meals in a ` +
+        'pack feed no one. With none in the food store, gathering anything but wheat and fish slows to half speed.',
     );
-  if (good.kind === 'food')
-    lines.push(
-      `Citizens cannot eat it raw. Make it into ${listText(facts.makes.map((entry) => pluralName(state.catalog, entry.item)))} first.`,
-    );
+  if (good.kind === 'food') {
+    const meals = listText(facts.makes.map((entry) => pluralName(state.catalog, entry.item)));
+    lines.push(`Citizens cannot eat it raw. Make it into ${meals} first.`);
+  }
   if (good.kind === 'tool')
     lines.push('A tool in the warehouse helps no one until a citizen takes it into their pack.');
   return lines;
@@ -43,7 +44,8 @@ const About = ({good, state, tribe}: {good: Good; state: TribesState; tribe?: Tr
     good.packListed + good.countryListed > 0 &&
       'Listed goods still take space and cannot move until they sell or the listing is cancelled in the Marketplace.',
     good.packReserved + good.countryReserved > 0 &&
-      'Goods set aside for work still take space. The work uses them up as it runs, and cancelling it returns what is left.',
+      'Goods set aside for work still take space. The work uses them up as it runs, and cancelling it returns what ' +
+        'is left.',
   ]
     .filter(Boolean)
     .join(' ');

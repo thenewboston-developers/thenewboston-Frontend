@@ -16,7 +16,7 @@ jest.mock('utils/analytics', () => ({captureAnalyticsEvent: jest.fn()}));
 
 const FITS: TribesTransferCheck = {detail: null, full: false, ok: true};
 const FULL: TribesTransferCheck = {
-  detail: 'The receiving pack, warehouse or silo has no room for these goods.',
+  detail: 'The receiving pack, warehouse or food store has no room for these goods.',
   full: true,
   ok: false,
 };
@@ -93,7 +93,7 @@ const render = async (overrides: Partial<TribesPanelProps> = {}) => {
 };
 
 // The viewer's pack has 5 timber free, 2 more listed for sale and 5 set aside for work. The country has 20 timber free,
-// 3 listed and 7 set aside for work, and 8 bread in its silo.
+// 3 listed and 7 set aside for work, and 8 bread in its food store.
 const listedState = (): TribesState => {
   const state = testState();
   state.viewer!.reserved = {timber: 5};
@@ -108,6 +108,31 @@ const listedState = (): TribesState => {
   ];
   return state;
 };
+
+// The country as the server describes it now that its stores are buildings: where each stands and at what level,
+// what a level holds, and what waits in its production buildings. The warehouse is at level 2. A full lumber camp and
+// a quarry feed it, and an empty farm feeds the food store.
+const townState = (): TribesState => {
+  const state = testState();
+  const site = {level: 1, plot_id: 1, status: 'ready', x: 0, y: 0};
+  state.catalog.store_room = {food_store: 500, warehouse: 1000};
+  state.tribes[0].output = [
+    {capacity: 100, id: 21, item: 'lumber_camp', plot_id: 1, resource: 'timber', store: 'warehouse', stored: 100},
+    {capacity: 100, id: 22, item: 'quarry', plot_id: 1, resource: 'stone', store: 'warehouse', stored: 40},
+    {capacity: 100, id: 23, item: 'farm', plot_id: 1, resource: 'wheat', store: 'food_store', stored: 0},
+  ];
+  state.tribes[0].sites = {
+    food_store: {...site, id: 12},
+    furnace: null,
+    treasury: {...site, id: 13},
+    warehouse: {...site, id: 11, level: 2},
+    workshop: null,
+  };
+  state.tribes[0].storage = {food: {capacity: 500, used: 8}, materials: {capacity: 2000, used: 20}};
+  return state;
+};
+
+const store = (name: string) => container.querySelector<HTMLElement>(`[data-store="${name}"]`)!;
 
 beforeEach(() => {
   alert = jest.fn();
@@ -133,7 +158,7 @@ describe('storage', () => {
     expect(meters).toEqual([
       ['My pack space', '12 of 100 spaces used, 88 free'],
       ['Warehouse space', '30 of 100 spaces used, 70 free'],
-      ['Silo space', '8 of 100 spaces used, 92 free'],
+      ['Food store space', '8 of 100 spaces used, 92 free'],
     ]);
     const pack = container.querySelector('[aria-label="What fills your pack"]')!.textContent;
     expect(pack).toContain('5 available');
@@ -173,30 +198,187 @@ describe('storage', () => {
 
     await point(meter, 'mouseout');
     expect(tip()).toBeNull();
-    const silo = container.querySelector('[role="meter"][aria-label="Silo space"]')!;
-    await point(silo.querySelector('[data-part="available"]')!);
+    const foodStore = container.querySelector('[role="meter"][aria-label="Food store space"]')!;
+    await point(foodStore.querySelector('[data-part="available"]')!);
     expect(tip()).toHaveTextContent('8 available');
     expect(tip()).toHaveTextContent('Bread8');
   });
 
-  test('warns when a place is full', async () => {
-    const state = testState();
-    state.tribes[0].storage = {food: {capacity: 100, used: 8}, materials: {capacity: 100, used: 100}};
+  test('says what a full country store stops and how it gets room', async () => {
+    const state = townState();
+    state.tribes[0].storage!.materials = {capacity: 2000, used: 2000};
     await render({state});
 
     const warehouse = container.querySelector('[aria-label="What fills the warehouse"]')!.parentElement!;
     expect(warehouse.textContent).toContain('Full');
-    expect(container.textContent).toContain(
-      'Full. Work that delivers here puts what does not fit in the worker’s own pack, and loses it only if that is full too.',
+    expect(store('warehouse').textContent).toContain(
+      'Full. Nothing can be collected or moved into it. Upgrade it on the map, or use or sell goods.',
     );
   });
 
-  test('says a full pack has nowhere to pass work on to', async () => {
+  test('leaves upgrading out for a full store at its last level', async () => {
+    const state = townState();
+    state.tribes[0].sites!.warehouse!.level = 5;
+    state.tribes[0].storage!.materials = {capacity: 5000, used: 5000};
+    await render({state});
+
+    expect(store('warehouse').textContent).toContain(
+      'Full. Nothing can be collected or moved into it. Use or sell goods to make room.',
+    );
+  });
+
+  test('says a full pack stops gathering', async () => {
     const state = testState();
     state.viewer!.storage = {capacity: 100, used: 100};
     await render({state});
 
-    expect(container.textContent).toContain('Full. Work that delivers here loses whatever does not fit.');
+    expect(container.querySelector('[data-side="pack"]')!.textContent).toContain(
+      'Full. Gathering stops until it has room. Move goods to the warehouse or food store, or use them.',
+    );
+  });
+
+  test('says meals in the pack feed no one, with the food store one click away', async () => {
+    const state = testState();
+    state.viewer!.inventory = {bread: 3, timber: 5};
+    state.viewer!.storage = {capacity: 100, used: 8};
+    const props = await render({state});
+
+    expect(container.querySelector('[data-side="pack"]')!.textContent).toContain(
+      '3 meals here feed no one. Citizens eat only from the food store.',
+    );
+    await click(quick('pack:bread')!);
+    expect(props.act).toHaveBeenCalledWith('transfer_items', {
+      destination: 'tribe',
+      item: 'bread',
+      quantity: 3,
+      source: 'personal',
+    });
+  });
+});
+
+describe('the country stores as buildings', () => {
+  test('says the level of each store and what its levels hold', async () => {
+    await render({state: townState()});
+
+    expect(store('warehouse').textContent).toContain('Level 2 of 5. Each level holds 1,000 spaces.');
+    expect(store('food_store').textContent).toContain('Level 1 of 5. Each level holds 500 spaces.');
+  });
+
+  test('says what the first level of a food store holds when the country began with many citizens', async () => {
+    const state = townState();
+    state.tribes[0].sites!.food_store!.level = 2;
+    state.tribes[0].storage!.food = {capacity: 1100, used: 8};
+    await render({state});
+
+    expect(store('food_store').textContent).toContain(
+      'Level 2 of 5. The first level holds 600 spaces and each further level 500.',
+    );
+  });
+
+  test('opens a store on the map, where it is upgraded', async () => {
+    const state = townState();
+    state.tribes[0].sites!.food_store!.plot_id = 7;
+    const props = await render({state});
+
+    await click(buttonWith(store('food_store'), 'Upgrade it on the map'));
+    expect(props.go).toHaveBeenCalledWith('world?plot=7');
+  });
+
+  test('offers no upgrade for a store at its last level or already being upgraded', async () => {
+    const state = townState();
+    state.tribes[0].sites!.food_store!.status = 'upgrading';
+    state.tribes[0].sites!.warehouse!.level = 5;
+    await render({state});
+
+    expect(store('food_store').textContent).toContain('Level 1 of 5, being upgraded.');
+    for (const name of ['food_store', 'warehouse']) {
+      expect(buttonWith(store(name), 'Upgrade it on the map')).toBeUndefined();
+      expect(buttonWith(store(name), 'See it on the map')).toBeDefined();
+    }
+  });
+});
+
+describe('collecting from production buildings', () => {
+  const collect = (name: string) => buttonWith(store(name), 'Collect from all');
+  // What the line beside the button says about what waits
+  const note = (name: string) =>
+    document.getElementById(collect(name).getAttribute('aria-describedby')!)!.textContent!.trim();
+
+  test('collects into the warehouse from every building that feeds it', async () => {
+    const props = await render({state: townState()});
+
+    expect(collect('warehouse').textContent).toBe('Collect from all buildings');
+    expect(note('warehouse')).toBe('140 goods wait in 2 buildings. 1 is full and has stopped.');
+    await click(collect('warehouse'));
+    expect(props.act).toHaveBeenCalledWith('collect_all', {store: 'warehouse'});
+  });
+
+  test('collects into the food store from farms and docks', async () => {
+    const state = townState();
+    state.tribes[0].output![2].stored = 100;
+    const props = await render({state});
+
+    expect(collect('food_store').textContent).toBe('Collect from all farms and docks');
+    expect(note('food_store')).toBe('100 goods wait in 1 building. It is full and has stopped.');
+    await click(collect('food_store'));
+    expect(props.act).toHaveBeenCalledWith('collect_all', {store: 'food_store'});
+  });
+
+  test('is disabled and says so while nothing waits', async () => {
+    const props = await render({state: townState()});
+
+    expect(collect('food_store').disabled).toBe(true);
+    expect(note('food_store')).toBe('Nothing waits in its one building yet.');
+    await click(collect('food_store'));
+    expect(props.act).not.toHaveBeenCalled();
+  });
+
+  test('is disabled and says so while no building feeds the store', async () => {
+    const state = townState();
+    state.tribes[0].output = [];
+    await render({state});
+
+    expect(collect('warehouse').disabled).toBe(true);
+    expect(note('warehouse')).toBe('No production building feeds the warehouse yet.');
+    expect(collect('food_store').disabled).toBe(true);
+    expect(note('food_store')).toBe('No farm or dock feeds the food store yet.');
+  });
+
+  test('is disabled and says so while the store has no room at all', async () => {
+    const state = townState();
+    state.tribes[0].storage!.materials = {capacity: 2000, used: 2000};
+    await render({state});
+
+    expect(collect('warehouse').disabled).toBe(true);
+    expect(note('warehouse')).toBe(
+      '140 goods wait in 2 buildings. 1 is full and has stopped. The warehouse has no room for them.',
+    );
+  });
+
+  test('says how much fits when the store has room for only part of what waits', async () => {
+    const state = townState();
+    state.tribes[0].storage!.materials = {capacity: 2000, used: 1950};
+    await render({state});
+
+    expect(collect('warehouse').disabled).toBe(false);
+    expect(note('warehouse')).toBe(
+      '140 goods wait in 2 buildings. 1 is full and has stopped. The warehouse has room for 50.',
+    );
+  });
+
+  test('waits while another action is under way', async () => {
+    await render({busy: true, state: townState()});
+
+    expect(collect('warehouse').disabled).toBe(true);
+  });
+
+  test('is not offered once the tournament is over', async () => {
+    const state = townState();
+    state.tournament.status = 'finished';
+    await render({canPlay: false, state});
+
+    expect(collect('warehouse')).toBeUndefined();
+    expect(store('warehouse').textContent).toContain('Level 2 of 5.');
   });
 });
 
@@ -211,8 +393,8 @@ describe('stacks', () => {
     expect(labels('pack')).toEqual(['Timber: 5 in my pack, 2 listed for sale, 5 set aside for work']);
     expect(labels('country')).toEqual([
       'Timber: 20 in the warehouse, 3 listed for sale, 7 set aside for work',
-      'Wheat: none in the silo',
-      'Bread: 8 in the silo',
+      'Wheat: none in the food store',
+      'Bread: 8 in the food store',
     ]);
     // The pack keeps its spare pockets, so goods that arrive have a place to land
     expect(container.querySelectorAll('[data-side="pack"] [data-pocket]')).toHaveLength(11);
@@ -259,7 +441,7 @@ describe('stacks', () => {
     expect(panel()).toBeNull();
 
     await click(stack('country:bread')!);
-    expect(panel()!.textContent).toContain('8 free in the silo');
+    expect(panel()!.textContent).toContain('8 free in the food store');
     await act(async () => {
       pointer(heading('TNB'), 'pointerdown');
     });
@@ -284,9 +466,7 @@ describe('stacks', () => {
     expect(details.textContent).toContain(
       'cannot move until they sell or the listing is cancelled in the Marketplace.',
     );
-    expect(details.textContent).toContain(
-      'Goods set aside for work still take space. The work uses them up as it runs, and cancelling it returns what is left.',
-    );
+    expect(details.textContent).toContain('The work uses them up as it runs, and cancelling it returns what is left.');
 
     await click(buttonWith(panel()!, 'Buy or sell in the Marketplace'));
     expect(props.go).toHaveBeenCalledWith('market');
@@ -297,7 +477,7 @@ describe('stacks', () => {
 
     expect(quick('country:wheat')).toBeNull();
     await click(stack('country:wheat')!);
-    expect(panel()!.textContent).toContain('None in the silo');
+    expect(panel()!.textContent).toContain('None in the food store');
     expect(panel()!.textContent).toContain('Gather or craft wheat from Production, or buy it in the Marketplace.');
     expect(panel()!.querySelector('form')).toBeNull();
   });
@@ -803,6 +983,29 @@ describe('TNB', () => {
   });
 });
 
+describe('the treasury as a building', () => {
+  const card = () => heading('TNB').parentElement!;
+
+  test('says where the treasury stands and opens it on the map', async () => {
+    const state = townState();
+    state.tribes[0].sites!.treasury!.plot_id = 4;
+    const props = await render({state});
+
+    expect(card().textContent).toContain('The treasury is a building on the capital.');
+    await click(buttonWith(card(), 'See it on the map'));
+    expect(props.go).toHaveBeenCalledWith('world?plot=4');
+  });
+
+  test('leaves the treasury out for a player without a country', async () => {
+    const state = testState();
+    state.viewer!.tribe_id = null;
+    await render({canPlay: false, state, tribe: undefined});
+
+    expect(card().textContent).not.toContain('The treasury is a building');
+    expect(buttonWith(card(), 'See it on the map')).toBeUndefined();
+  });
+});
+
 describe('when goods cannot move', () => {
   test('explains why and disables every move once the tournament is over', async () => {
     const state = testState();
@@ -839,7 +1042,7 @@ describe('when goods cannot move', () => {
     expect(container.querySelectorAll('[role="meter"]')).toHaveLength(1);
     expect(stack('pack:timber')).not.toBeNull();
     expect(container.querySelector('[data-side="country"]')).toBeNull();
-    expect(container.textContent).toContain('Warehouse and silo');
+    expect(container.textContent).toContain('Warehouse and food store');
     expect(container.textContent).toContain('Join a country to move goods or TNB. Your pack stays with you.');
     expect(radio(sendForm(), 'from', 'country').disabled).toBe(true);
 

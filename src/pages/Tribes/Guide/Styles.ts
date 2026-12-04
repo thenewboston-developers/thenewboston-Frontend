@@ -1,3 +1,5 @@
+// The look of the player handbook: one styled wrapper whose class names lay out every chapter
+
 import styled from 'styled-components';
 
 import {fonts, palette} from '../theme';
@@ -331,6 +333,10 @@ export const FieldGuide = styled.article`
 
   .diagram-card > .guide-detail {
     margin-top: 22px;
+  }
+
+  .diagram-card > .guide-detail + .guide-detail {
+    margin-top: 10px;
   }
 
   .harvest-card {
@@ -790,24 +796,28 @@ export const FieldGuide = styled.article`
     width: 9px;
   }
 
-  .silo-note {
+  .food-store-note,
+  .town-note {
     align-items: center;
     display: flex;
     gap: 11px;
     margin-top: 17px;
   }
 
-  .silo-note > svg {
+  .food-store-note > svg,
+  .town-note > svg {
     flex-shrink: 0;
   }
 
-  .silo-note p {
+  .food-store-note p,
+  .town-note p {
     color: ${palette.muted};
     font-size: 14px;
     line-height: 1.6;
   }
 
-  .silo-note strong {
+  .food-store-note strong,
+  .town-note strong {
     color: ${palette.text};
     display: block;
   }
@@ -1188,6 +1198,13 @@ export const FieldGuide = styled.article`
   .defense-list span {
     color: ${palette.muted};
     font-size: 12px;
+  }
+
+  .defense-rule {
+    color: ${palette.muted};
+    font-size: 12px;
+    margin-top: 14px;
+    text-align: center;
   }
 
   .guide-footer {

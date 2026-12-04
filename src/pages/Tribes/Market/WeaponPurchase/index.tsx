@@ -1,22 +1,21 @@
-// Buying a weapon or defense from the market. It never enters storage: it stands on one of the buyer's plots from the
-// moment it is paid for. So the leader chooses that spot the way weapons are placed on the Military page: the world map
-// opens one of the country's plots and shows how far the weapon would reach from it, and the plot map takes the weapon
-// from there, with the mouse, the keyboard or a finger. The bar underneath says what is bought, where it will stand and
+// Buying a weapon from the market. It never enters storage: it stands on one of the buyer's plots from the moment it
+// is paid for. So the leader chooses that spot the way a weapon is moved on the Military page: the world map opens one
+// of the country's plots and shows how far the weapon would reach from it, and the plot map takes the weapon from
+// there, with the mouse, the keyboard or a finger. The bar underneath says what is bought, where it will stand and
 // what the treasury pays, and nothing is sent before the leader has read that and pressed Buy. If the order is refused,
 // or the spot is taken in the meantime, everything stays as it was and only a new spot is asked for.
 
 import {KeyboardEvent, MouseEvent, useEffect, useId, useMemo, useRef, useState} from 'react';
-import {CircleCheck, Crosshair, LoaderCircle, Move, Radar, RefreshCw, ShieldCheck, Undo2, X} from 'lucide-react';
+import {CircleCheck, Crosshair, LoaderCircle, Move, Radar, RefreshCw, Undo2, X} from 'lucide-react';
 
-import {Tribe, TribesListing, TribesPanelProps, TribesUnit} from 'types/tribes';
+import {Tribe, TribesListing, TribesPanelProps} from 'types/tribes';
 
 import ItemIcon from '../../art/ItemIcon';
 import {count, label, plural} from '../../common';
 import Flag from '../../components/Flag';
 import {SEA_ITEMS} from '../../IsoMap/placement';
 import {Cell} from '../../mapGeometry';
-import {strength} from '../../Military/Armory';
-import {countriesInRange, suits, withUnit} from '../../Military/model';
+import {countriesInRange, strength, suits, withUnit} from '../../Military/model';
 import {useAlert} from '../../notices';
 import {placeName} from '../../places';
 import PlotMap from '../../PlotMap';
@@ -52,13 +51,13 @@ interface WeaponPurchaseProps extends Pick<TribesPanelProps, 'act' | 'busy' | 'g
 }
 
 const WeaponPurchase = ({act, busy, go, input, listing, now, onClose, returnTo, state, tribe}: WeaponPurchaseProps) => {
-  // Where the thing in hand is pinned on the plot: where a finger put it, or the spot it is being moved away from
+  // Where the weapon in hand is pinned on the plot: where a finger put it, or the spot it is being moved away from
   const [anchor, setAnchor] = useState<Cell | null>(null);
   // Where it stands, once it is paid for
   const [bought, setBought] = useState<Spot | null>(null);
   // In hand and looking for a spot. It starts there, and goes back there to be moved.
   const [placing, setPlacing] = useState(true);
-  // The plot the leader opened. Without one the capital is open, or the first plot whose ground can hold the thing.
+  // The plot the leader opened. Without one the capital is open, or the first plot whose ground can hold the weapon.
   const [plotId, setPlotId] = useState<number | null>(null);
   // Why the order could not be completed as it stood: the server refused it, or something now stands on its spot
   const [problem, setProblem] = useState<'refused' | 'taken' | null>(null);
@@ -68,7 +67,7 @@ const WeaponPurchase = ({act, busy, go, input, listing, now, onClose, returnTo, 
   const {catalog} = state;
   const {item, price} = listing;
   const alert = useAlert();
-  const first = useMemo(() => firstPlot(state.plots, tribe.id, item), [item, state.plots, tribe.id]);
+  const first = useMemo(() => firstPlot(state.plots, tribe, item), [item, state.plots, tribe]);
   // The world map opens on the country's own ground and stays there while other plots are opened
   const home = useRef(first?.id);
   // The keyboard picked the listing, so the plot map takes the focus once its plot is read
@@ -77,7 +76,7 @@ const WeaponPurchase = ({act, busy, go, input, listing, now, onClose, returnTo, 
   const keyed = useRef(false);
   const name = label(item).toLowerCase();
   const pickInput = usePickInput();
-  // A finger has no pointer to carry the thing with, so it is pinned to a spot and dragged from there
+  // A finger has no pointer to carry the weapon with, so it is pinned to a spot and dragged from there
   const pinned = useRef(input === 'touch');
   const plot = state.plots.find((entry) => entry.id === plotId && entry.tribe_id === tribe.id) ?? first;
   const {detail, error, loading, reload} = usePlotDetail({plotId: plot?.id ?? null, state});
@@ -96,26 +95,14 @@ const WeaponPurchase = ({act, busy, go, input, listing, now, onClose, returnTo, 
   // A spot was just chosen with the keyboard, so the focus follows the purchase down to the way to pay for it
   const toBuy = useRef(false);
   const treasury = tribe.treasury ?? 0;
-  const weapon = catalog.units[item];
   // Sold to someone else or withdrawn while the leader was deciding
   const gone = !bought && !sending && !state.listings.some((entry) => entry.id === listing.id && entry.quantity > 0);
-  // The thing as the plot map draws it before the server has placed it. A listed weapon keeps its own number.
-  const pending = useMemo<TribesUnit>(
-    () => ({
-      controller_id: null,
-      id: listing.unit_id ?? -listing.id,
-      item,
-      plot_id: null,
-      quantity: 1,
-      size,
-      tribe_id: tribe.id,
-      valid_target_ids: [],
-      x: null,
-      y: null,
-    }),
-    [item, listing.id, listing.unit_id, size, tribe.id],
+  // The weapon as the plot map draws it before the server has placed it. It keeps its own number.
+  const pending = useMemo(
+    () => ({id: listing.unit_id ?? -listing.id, item, size}),
+    [item, listing.id, listing.unit_id, size],
   );
-  const range = weapon?.range;
+  const range = catalog.units[item]?.range;
   const ranges: MapRange[] = useMemo(
     () => (range !== undefined && plot ? [{plotId: plot.id, radius: range}] : NONE),
     // The plot is a new object in every snapshot; its number says whether another one is open
@@ -151,7 +138,7 @@ const WeaponPurchase = ({act, busy, go, input, listing, now, onClose, returnTo, 
     stage.current?.querySelector<HTMLElement>('[role="application"]')?.focus({preventScroll: true});
   }, [shown]);
 
-  // A thing lifted from its spot stays pinned there until it is carried elsewhere, so it never vanishes from the map.
+  // A weapon lifted from its spot stays pinned there until it is carried elsewhere, so it never vanishes from the map.
   // A finger has no pointer to carry one with, so there it is pinned to a free spot, ready to be dragged and placed.
   useEffect(() => {
     if (!carried || !shown || anchor) return;
@@ -176,7 +163,7 @@ const WeaponPurchase = ({act, busy, go, input, listing, now, onClose, returnTo, 
     primary.current?.focus({preventScroll: true});
   }, [busy, sending]);
 
-  // The chosen spot was taken. The thing is back in hand, left where it was so the map shows what is in the way.
+  // The chosen spot was taken. The weapon is back in hand, left where it was so the map shows what is in the way.
   useEffect(() => {
     if (!taken || !spot) return;
     setAnchor({x: spot.x, y: spot.y});
@@ -185,13 +172,13 @@ const WeaponPurchase = ({act, busy, go, input, listing, now, onClose, returnTo, 
     setSpot(null);
   }, [spot, taken]);
 
-  // A finger pinned the thing in hand to a spot, or dragged it to another
+  // A finger pinned the weapon in hand to a spot, or dragged it to another
   const handleAnchor = (cell: Cell) => {
     pinned.current = true;
     setAnchor(cell);
   };
 
-  // Escape, a right click on the plot map or its own stop button. A thing being moved goes back to the spot it had.
+  // Escape, a right click on the plot map or its own stop button. A weapon being moved goes back to the spot it had.
   // One that has no spot yet has nothing to go back to, so that ends the purchase, as it does once nothing is in hand.
   const handleBack = () => {
     if (sending) return;
@@ -237,13 +224,13 @@ const WeaponPurchase = ({act, busy, go, input, listing, now, onClose, returnTo, 
     if (event.repeat) event.preventDefault();
   };
 
-  // A weapon that was just bought aims at nothing. The Military page is where the leader aims it.
+  // A weapon that was just bought has no target. The Military page opens on it, where the leader aims it.
   const handleMilitary = () => {
     onClose();
-    go?.('military');
+    go?.(listing.unit_id ? `military?weapon=${listing.unit_id}` : 'military');
   };
 
-  // Lifts the thing from the spot chosen for it. It stays pinned there until it is carried elsewhere.
+  // Lifts the weapon from the spot chosen for it. It stays pinned there until it is carried elsewhere.
   const handleMove = (event: MouseEvent<HTMLButtonElement>) => {
     const how = pickInput.inputOf(event);
     pinned.current = how === 'touch';
@@ -264,7 +251,7 @@ const WeaponPurchase = ({act, busy, go, input, listing, now, onClose, returnTo, 
     toBuy.current = keyed.current;
   };
 
-  // The leader opens another of the country's plots on the world map. The thing goes back in hand, to be placed there.
+  // The leader opens another of the country's plots on the world map. The weapon goes back in hand, to be placed there.
   const handleSelectPlot = (id: number) => {
     const next = state.plots.find((entry) => entry.id === id);
     if (!next || sending) return;
@@ -288,20 +275,9 @@ const WeaponPurchase = ({act, busy, go, input, listing, now, onClose, returnTo, 
     return `${entry ? placeName(state, entry) : 'your plot'}, tile ${at.x + 1}, ${at.y + 1}`;
   };
 
-  // What the open plot means for the thing: the countries a weapon would reach from there
+  // What the open plot means for the weapon: the countries it would reach from there
   const renderReach = () => {
-    if (!plot) return null;
-    if (range === undefined) {
-      return (
-        <S.Reach>
-          <ShieldCheck aria-hidden size={15} />
-          <span>
-            It adds {count(catalog.defenses[item] ?? 0)} to your country’s defense from any of your{' '}
-            {SEA_ITEMS.includes(item) ? 'sea' : 'land'} plots.
-          </span>
-        </S.Reach>
-      );
-    }
+    if (!plot || range === undefined) return null;
     if (!reach.length) {
       return (
         <S.Reach $warning>
@@ -339,14 +315,12 @@ const WeaponPurchase = ({act, busy, go, input, listing, now, onClose, returnTo, 
               Bought for {count(price)} TNB from the treasury
             </strong>
             <span>
-              The {name} stands on {renderPlace(bought)}.{' '}
-              {weapon
-                ? 'It is aimed at no one yet. The Military page is where you aim it.'
-                : `It adds ${count(catalog.defenses[item] ?? 0)} to your country’s defense.`}
+              The {name} stands on {renderPlace(bought)}. It arrived with no target, so it does not fight yet. The
+              Military page is where you aim it.
             </span>
           </S.ReviewText>
           <S.Actions>
-            {weapon && go && (
+            {go && (
               <T.Button $secondary onClick={handleMilitary} type="button">
                 <Crosshair size={16} /> Aim it
               </T.Button>
@@ -482,9 +456,8 @@ const WeaponPurchase = ({act, busy, go, input, listing, now, onClose, returnTo, 
             Open one of your plots
           </h3>
           <T.Hint>
-            {range === undefined
-              ? `Any of your ${SEA_ITEMS.includes(item) ? 'sea' : 'land'} plots can hold the ${name}.`
-              : `The ring shows how far the ${name} reaches from the open plot: ${plural(range, 'plot')} over land and sea.`}
+            The ring shows how far the {name} reaches from the open plot: {plural(range ?? 0, 'plot')} over land and
+            sea. It arrives with no target.
           </T.Hint>
           <WorldMap
             countries={false}

@@ -1,15 +1,16 @@
-import {Tribe, TribesJob, TribesState} from 'types/tribes';
+import {Tribe, TribesState, TribesStore} from 'types/tribes';
 
 import {count, label, ownedPlots, plural} from '../common';
 import {
-  countryStore,
   daysText,
   fullness,
+  goods,
   goodsName,
   mealDays,
-  Place,
-  pluralName,
+  packMeals,
+  storeLevel,
   storeSummaries,
+  waitingOutput,
 } from '../Inventory/model';
 import {placeName} from '../places';
 import {clock, workQueue} from '../Workers/model';
@@ -56,8 +57,12 @@ export interface FirstStep extends Omit<BriefingItem, 'signal'> {
 export const BRIEFING_LINES = 3;
 
 const OPEN = ['queued', 'working'];
+// Work that has begun, whether or not it has ended
+const RAN = ['completed', 'working'];
 
-const PLACES: Record<Place, string> = {pack: 'your pack', silo: 'the silo', warehouse: 'the warehouse'};
+const STORES: Record<TribesStore, string> = {food_store: 'the food store', warehouse: 'the warehouse'};
+
+const capitalize = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 
 // "ana", "ana and ben", "ana, ben and 2 more"
 const listed = (names: string[]) => {
@@ -94,8 +99,9 @@ export const housesVital = (tribe: Tribe) => {
   return {citizens, free, houses, note};
 };
 
-// The meals in the silo against what the country eats before the final battle. `fill` and `mark` place the stock and
-// the battle on one bar, as shares of its width.
+// The meals in the food store against what the country eats before the final battle. Citizens eat only from the food
+// store, so meals in packs are not counted. `fill` and `mark` place the stock and the battle on one bar, as shares of
+// its width.
 export const mealsVital = (state: TribesState, tribe: Tribe, now: number) => {
   const daily = tribe.members.length * state.catalog.food_per_member_day;
   const days = mealDays(state, tribe);
@@ -107,12 +113,13 @@ export const mealsVital = (state: TribesState, tribe: Tribe, now: number) => {
   if (days !== null && scale > 0) fill = Math.min(days, scale) / scale;
   let note: Note;
   if (tribe.hungry || stock === 0)
-    note = {signal: 'alert', text: 'No meals left. Gathering is halved, except wheat and fish.'};
+    note = {signal: 'alert', text: 'No meals in the food store. Gathering is halved, except wheat and fish.'};
   else if (days === null) note = {signal: 'plain', text: 'Nobody to feed yet.'};
   else if (left <= 0) note = {signal: 'plain', text: `Lasts ${daysText(days)} ${rate}.`};
   else if (days >= left) note = {signal: 'good', text: `Lasts ${daysText(days)} ${rate}, past the final battle.`};
-  else if (days < 1) note = {signal: 'alert', text: `Under a day left ${rate}. Craft bread or smoked fish.`};
-  else note = {signal: 'warn', text: `Lasts ${daysText(days)} ${rate}. Craft more before the final battle.`};
+  else if (days < 1)
+    note = {signal: 'alert', text: `Under a day left ${rate}. The food store needs bread or smoked fish.`};
+  else note = {signal: 'warn', text: `Lasts ${daysText(days)} ${rate}. It needs more before the final battle.`};
   return {daily, days, fill, left, mark: left > 0 && scale > 0 ? left / scale : null, note, stock};
 };
 
@@ -133,21 +140,36 @@ export const landVital = (state: TribesState, tribe: Tribe) => {
   return {buildings, note, plots: plots.length, settling, standing};
 };
 
-// Weapons and defenses only fight once the leader has placed them, and a weapon only strikes the country it is aimed at
+// The country's own weapons that have no target and could be given one. A weapon listed for sale has none either,
+// but that is the leader's choice, so it is left out.
+const unaimedWeapons = (state: TribesState, tribe: Tribe) =>
+  state.units.filter(
+    (unit) =>
+      unit.tribe_id === tribe.id &&
+      !!state.catalog.units[unit.item] &&
+      unit.target_id == null &&
+      unit.listing_id == null,
+  );
+
+// Every weapon and defense stands where it was built. A weapon only strikes the country it is aimed at, so one with
+// no target does not fight.
 export const armyVital = (state: TribesState, tribe: Tribe) => {
   const units = state.units.filter((unit) => unit.tribe_id === tribe.id);
   const weapons = units.filter((unit) => state.catalog.units[unit.item]);
   const defenses = total(units.filter((unit) => state.catalog.defenses[unit.item] !== undefined));
-  const unaimed = total(weapons.filter((unit) => unit.plot_id !== null && unit.target_id == null));
-  const waiting = total(units.filter((unit) => unit.plot_id === null));
+  const forSale = total(weapons.filter((unit) => unit.listing_id != null));
+  const unaimed = total(unaimedWeapons(state, tribe));
   const guard = defenses ? ` ${plural(defenses, 'defense')} ${defenses === 1 ? 'stands' : 'stand'} guard.` : '';
   let note: Note;
   if (!units.length) note = {signal: 'plain', text: 'No weapons or defenses yet.'};
-  else if (waiting)
-    note = {signal: 'warn', text: `${count(waiting)} ${waiting === 1 ? 'waits' : 'wait'} in the armory to be placed.`};
   else if (unaimed)
     note = {signal: 'warn', text: `${plural(unaimed, 'weapon')} ${unaimed === 1 ? 'has' : 'have'} no target.${guard}`};
-  else if (weapons.length) note = {signal: 'good', text: `Every weapon is placed and aimed.${guard}`};
+  else if (forSale)
+    note = {
+      signal: 'plain',
+      text: `${plural(forSale, 'weapon')} ${forSale === 1 ? 'is' : 'are'} for sale and will not fight.${guard}`,
+    };
+  else if (weapons.length) note = {signal: 'good', text: `Every weapon has a target.${guard}`};
   else note = {signal: 'plain', text: `No weapons yet.${guard}`};
   return {
     defenses,
@@ -157,127 +179,158 @@ export const armyVital = (state: TribesState, tribe: Tribe) => {
     ),
     note,
     unaimed,
-    waiting,
     weapons: total(weapons),
   };
-};
-
-// "The warehouse is full.", "Your pack and the silo are full."
-const fullHeadline = (places: Place[]) => {
-  const text = listed(places.map((place) => PLACES[place]));
-  return `${text.charAt(0).toUpperCase()}${text.slice(1)} ${places.length === 1 ? 'is' : 'are'} full.`;
 };
 
 // The viewer's own work that is queued or under way
 const openJobs = (state: TribesState) =>
   state.jobs.filter((job) => job.user_id === state.viewer?.id && OPEN.includes(job.status));
 
-// Whether a job's goods are due in a store that has no room for them. Goods crafted from the store they return to take
-// the place of what they were made from, so those only count when the server expected them to overflow.
-const deliversTo = (state: TribesState, job: TribesJob, place: Place) => {
-  if (!job.destination) return false;
-  const store = job.destination === 'personal' ? 'pack' : countryStore(state.catalog, job.item);
-  return store === place && (job.kind === 'gather' || job.source !== job.destination || !!job.storage_warning);
-};
-
-// "1 catapult", "3 stone walls", "4 weapons and defenses"
-const unitsText = (state: TribesState, units: {item: string; quantity: number}[]) => {
-  const {catalog} = state;
-  const amount = total(units);
-  const kinds = Array.from(new Set(units.map((unit) => unit.item)));
-  if (kinds.length === 1)
-    return amount === 1 ? `1 ${label(kinds[0]).toLowerCase()}` : `${count(amount)} ${pluralName(catalog, kinds[0])}`;
-  if (kinds.every((item) => catalog.units[item])) return `${count(amount)} weapons`;
-  if (kinds.every((item) => !catalog.units[item])) return `${count(amount)} defenses`;
-  return `${count(amount)} weapons and defenses`;
-};
-
-// Only the leader places and aims. In the last day nothing else matters as much; before it, the army can wait for
-// work that is losing hours or goods now.
+// Only the leader aims weapons, and a weapon with no target sits out the battle. In the last day nothing else matters
+// as much; before it, the army can wait for work that is losing hours now.
 const armyNeed = (state: TribesState, tribe: Tribe, lastDay: boolean): BriefingItem | null => {
-  const units = state.units.filter((unit) => unit.tribe_id === tribe.id);
-  const waiting = units.filter((unit) => unit.plot_id === null);
-  const unaimed = units.filter(
-    (unit) => state.catalog.units[unit.item] && unit.plot_id !== null && unit.target_id == null,
-  );
-  if (!waiting.length && !unaimed.length) return null;
+  const unaimed = unaimedWeapons(state, tribe);
+  if (!unaimed.length) return null;
   const loose = total(unaimed);
-  const idle = total(waiting);
-  const untargeted = `${plural(loose, 'placed weapon')} ${loose === 1 ? 'has' : 'have'} no target.`;
+  const headline = `${plural(loose, 'weapon')} ${loose === 1 ? 'has' : 'have'} no target.`;
+  const [first] = unaimed;
+  const plot = state.plots.find((entry) => entry.id === first.plot_id);
+  // One weapon opens the Military page on that weapon
+  const section = unaimed.length === 1 ? `military?weapon=${first.id}` : 'military';
   if (lastDay)
     return {
-      action: {section: 'military', text: 'Ready the army'},
-      detail: [
-        idle ? `${unitsText(state, waiting)} still ${idle === 1 ? 'waits' : 'wait'} in the armory.` : '',
-        loose ? untargeted : '',
-      ]
-        .filter(Boolean)
-        .join(' '),
+      action: {section, text: 'Ready the army'},
+      detail: `${headline} A weapon with no target does not fight.`,
       headline: 'The final battle is hours away.',
       key: 'battle',
       signal: 'alert',
     };
-  if (idle)
-    return {
-      action: {section: 'military', text: idle === 1 ? 'Place it' : 'Place them'},
-      detail: `Nothing fights until it stands on your land.${loose ? ` ${untargeted}` : ''}`,
-      headline: `${unitsText(state, waiting)} ${idle === 1 ? 'waits' : 'wait'} in the armory.`,
-      key: 'army',
-      signal: 'warn',
-    };
-  const plot = state.plots.find((entry) => entry.id === unaimed[0].plot_id);
   return {
-    action: {section: 'military', text: loose === 1 ? 'Aim it' : 'Aim them'},
+    action: {section, text: loose === 1 ? 'Aim it' : 'Aim them'},
     detail:
       loose === 1 && plot
-        ? `${label(unaimed[0].item)} on ${placeName(state, plot)}.`
+        ? `The ${label(first.item).toLowerCase()} on ${placeName(state, plot)} does not fight until it is aimed.`
         : 'A weapon only strikes the country it is aimed at.',
-    headline: `${plural(loose, 'weapon')} ${loose === 1 ? 'has' : 'have'} no target.`,
+    headline,
     key: 'army',
     signal: 'warn',
   };
 };
 
-// A full store is the business of whoever can lose by it or mend it: a player whose own work is about to deliver
-// there, and the leader for the country's stores. Nobody else is shown it here; the storage card still marks it full.
-const storeNeeds = (state: TribesState, tribe: Tribe, leader: boolean) => {
-  const stores = storeSummaries(state, tribe);
-  const jobs = openJobs(state);
-  const full = (['warehouse', 'silo', 'pack'] as const).filter((place) => {
-    const store = stores[place];
-    return !!store && fullness(store) === 'full';
+// The viewer's latest gather that ended early because their pack had no room, while it is still news. The server
+// keeps finished work in its answer for a long time, so the stop only counts while it is younger than a full queue
+// and the viewer has not gathered since: a later gather that ran means the pack was seen to.
+const stoppedGather = (state: TribesState, now: number) => {
+  const gathers = state.jobs.filter((job) => job.user_id === state.viewer?.id && job.kind === 'gather');
+  const [latest] = gathers
+    .filter((job) => job.stopped === 'pack_full')
+    .sort((a, b) => Date.parse(b.end_at) - Date.parse(a.end_at) || b.id - a.id);
+  if (!latest) return null;
+  const at = Date.parse(latest.end_at);
+  const since = gathers.some((job) => !job.stopped && RAN.includes(job.status) && Date.parse(job.start_at) >= at);
+  return since || now - at > state.catalog.queue_seconds * 1000 ? null : latest;
+};
+
+// "It brought in 10 of 40.", for a gather that stopped early
+const broughtIn = (job: {completed: number; expected_amount?: number}) => {
+  if (!job.completed) return 'It brought in nothing.';
+  return job.expected_amount
+    ? `It brought in ${count(job.completed)} of ${count(job.expected_amount)}.`
+    : `It brought in ${count(job.completed)}.`;
+};
+
+// The viewer's own pack. Everything they gather goes into it, so a full pack stops their gathering. It presses when a
+// gather of theirs has just stopped or is about to; with no gathering in sight it can wait. A gather that stopped is
+// still said once the pack has room again, because it does not resume by itself.
+const packNeed = (state: TribesState, tribe: Tribe, now: number): BriefingItem | null => {
+  const {pack} = storeSummaries(state, tribe);
+  const full = !!pack && fullness(pack) === 'full';
+  const stopped = stoppedGather(state, now);
+  const remedy = 'Move goods to the warehouse or food store, or use them.';
+  if (full && stopped)
+    return {
+      action: {section: 'inventory', text: 'Open inventory'},
+      detail: `${broughtIn(stopped)} ${remedy}`,
+      headline: `Your pack is full and your ${goodsName(stopped.item)} gather stopped.`,
+      key: 'pack',
+      signal: 'alert',
+    };
+  if (full)
+    return {
+      action: {section: 'inventory', text: 'Open inventory'},
+      detail: `A gather into a full pack ends at once. ${remedy}`,
+      headline: 'Your pack is full.',
+      key: 'pack',
+      signal: openJobs(state).some((job) => job.kind === 'gather') ? 'alert' : 'warn',
+    };
+  if (stopped)
+    return {
+      action: {section: `production?gather=${stopped.item}`, text: 'Gather again'},
+      detail: `${broughtIn(stopped)} Your pack was full then and has room now.`,
+      headline: `Your ${goodsName(stopped.item)} gather stopped early.`,
+      key: 'pack',
+      signal: 'warn',
+    };
+  return null;
+};
+
+// A full warehouse or food store takes nothing more: buildings cannot be collected into it and goods cannot be moved
+// in. Every citizen can use, sell or move goods and can upgrade the store, so every citizen is told.
+const storesNeed = (state: TribesState, tribe: Tribe): BriefingItem | null => {
+  const summaries = storeSummaries(state, tribe);
+  const full = (['warehouse', 'food_store'] as const).filter((store) => {
+    const summary = summaries[store];
+    return !!summary && fullness(summary) === 'full';
   });
-  const bound = (place: Place) => jobs.filter((job) => deliversTo(state, job, place));
-  const mine = full.filter((place) => bound(place).length);
-  const coming = mine.flatMap(bound);
-  const others = leader ? full.filter((place) => place !== 'pack' && !mine.includes(place)) : [];
-  const action = {section: 'inventory', text: 'Open inventory'};
-  // What a full warehouse or silo cannot take goes to the worker's own pack, so it is lost only when that is full too
-  const rest = full.includes('pack') ? 'What does not fit is lost.' : 'What does not fit goes to your pack instead.';
-  const own: BriefingItem | null = mine.length
-    ? {
-        action,
-        detail: `${
-          coming.length === 1
-            ? `Your ${goodsName(coming[0].item)} job delivers there.`
-            : `${count(coming.length)} of your jobs deliver there.`
-        } ${rest}`,
-        headline: fullHeadline(mine),
-        key: 'store-mine',
-        signal: 'alert',
-      }
-    : null;
-  const country: BriefingItem | null = others.length
-    ? {
-        action,
-        detail:
-          'Work delivered there goes to the worker’s own pack instead, or is lost if that is full. Use, sell or move goods to make room.',
-        headline: fullHeadline(others),
-        key: 'store-country',
-        signal: 'warn',
-      }
-    : null;
-  return {country, own};
+  if (!full.length) return null;
+  const levels = full.map((store) => storeLevel(state, tribe, store));
+  const grows = levels.some((level) => level && level.level < level.max);
+  const one = full.length === 1;
+  const [level] = levels;
+  return {
+    // One store that can still grow opens on the map, where it is upgraded
+    action:
+      one && grows && level
+        ? {section: `world?plot=${level.plotId}`, text: 'Open it on the map'}
+        : {section: 'inventory', text: 'Open inventory'},
+    detail: `Nothing can be collected or moved into ${one ? 'it' : 'them'}. ${
+      grows ? `Upgrade ${one ? 'it' : 'them'} on the map, or use or sell goods.` : 'Use or sell goods to make room.'
+    }`,
+    headline: `${capitalize(listed(full.map((store) => STORES[store])))} ${one ? 'is' : 'are'} full.`,
+    key: 'stores',
+    signal: 'warn',
+  };
+};
+
+// A production building that holds all it can has stopped, and makes nothing more until it is collected from. That
+// costs the country goods by the hour, and any citizen can collect, so every citizen is told.
+const outputNeed = (state: TribesState, tribe: Tribe): BriefingItem | null => {
+  const full = (tribe.output ?? []).filter((entry) => entry.capacity > 0 && entry.stored >= entry.capacity);
+  if (!full.length) return null;
+  const summaries = storeSummaries(state, tribe);
+  const stores = (['warehouse', 'food_store'] as const).filter((store) => full.some((entry) => entry.store === store));
+  // The stores these buildings are collected into that have room for at least something
+  const open = stores.filter((store) => (summaries[store]?.free ?? 0) > 0);
+  const [first] = full;
+  const one = full.length === 1;
+  const plot = one ? state.plots.find((entry) => entry.id === first.plot_id) : undefined;
+  const stopped = one ? 'It has stopped producing.' : 'They have stopped producing.';
+  // One building is collected from where it stands. Several are collected from on the Inventory page, which is also
+  // where room is made when their stores have none.
+  let action = {section: 'inventory', text: open.length ? 'Collect' : 'Open inventory'};
+  if (plot && open.length) action = {section: `world?plot=${plot.id}`, text: 'Collect'};
+  return {
+    action,
+    detail: open.length
+      ? `${stopped} Collect from ${one ? 'it' : 'them'} into ${listed(open.map((store) => STORES[store]))}.`
+      : `${stopped} Make room in ${listed(stores.map((store) => STORES[store]))} to collect from ${one ? 'it' : 'them'}.`,
+    headline: plot
+      ? `The ${label(first.item).toLowerCase()} on ${placeName(state, plot)} is full.`
+      : `${plural(full.length, 'building')} ${one ? 'is' : 'are'} full.`,
+    key: 'output',
+    signal: 'alert',
+  };
 };
 
 // The leader decides who becomes a citizen. Someone waiting on that answer is pressing while there is a house to
@@ -305,13 +358,18 @@ const needs = (state: TribesState, tribe: Tribe, now: number): BriefingItem[] =>
   const left = daysToBattle(state, now);
   const army = leader ? armyNeed(state, tribe, left > 0 && left < 1) : null;
   const applicants = leader ? applicantsNeed(state, tribe) : null;
-  const stores = storeNeeds(state, tribe, leader);
-  const craft = {section: 'production', text: 'Craft food'};
   const meals = mealsVital(state, tribe, now);
+  const pack = packNeed(state, tribe, now);
+  // Meals in the viewer's pack feed no one, so storing them is the quickest way to feed the country
+  const stray = packMeals(goods(state, tribe));
+  const feed = stray ? {section: 'inventory', text: 'Store your meals'} : {section: 'production', text: 'Craft food'};
+  const carried = `The ${plural(stray, 'meal')} in your pack ${stray === 1 ? 'feeds' : 'feed'} no one.`;
   const hungry: BriefingItem | null = tribe.hungry
     ? {
-        action: craft,
-        detail: 'Gathering runs at half speed, except for wheat and fish.',
+        action: feed,
+        detail: `The food store has no meals, so gathering runs at half speed, except for wheat and fish.${
+          stray ? ` ${carried}` : ''
+        }`,
         headline: 'Your citizens are hungry.',
         key: 'hungry',
         signal: 'alert',
@@ -320,8 +378,10 @@ const needs = (state: TribesState, tribe: Tribe, now: number): BriefingItem[] =>
   const lowMeals: BriefingItem | null =
     !tribe.hungry && meals.days !== null && meals.days < 1 && meals.days < meals.left
       ? {
-          action: craft,
-          detail: `Citizens eat ${count(meals.daily)} a day. An empty silo halves gathering.`,
+          action: feed,
+          detail: `Citizens eat ${count(meals.daily)} a day, only from the food store. ${
+            stray ? carried : 'An empty food store halves gathering.'
+          }`,
           headline: 'Meals run out in under a day.',
           key: 'meals',
           signal: 'warn',
@@ -342,14 +402,49 @@ const needs = (state: TribesState, tribe: Tribe, now: number): BriefingItem[] =>
     when(army, 'alert'),
     hungry,
     when(applicants, 'alert'),
-    stores.own,
+    when(pack, 'alert'),
+    outputNeed(state, tribe),
     // What is worth a look soon
     lowMeals,
-    stores.country,
+    storesNeed(state, tribe),
+    when(pack, 'warn'),
     idle,
     when(army, 'warn'),
     when(applicants, 'warn'),
   ].filter((entry): entry is BriefingItem => !!entry);
+};
+
+// What the country's production buildings offer when nothing presses: goods to collect, or a first one to raise.
+// The town on the capital makes nothing, so it does not count here.
+const buildingsMove = (tribe: Tribe): BriefingItem => {
+  const waiting = (['warehouse', 'food_store'] as const).map((store) => waitingOutput(tribe, store));
+  const buildings = waiting.reduce((sum, entry) => sum + entry.buildings, 0);
+  const amount = waiting.reduce((sum, entry) => sum + entry.goods, 0);
+  if (!waiting.some((entry) => entry.feeders))
+    return {
+      action: {section: 'world', text: 'Open the map'},
+      detail: 'Farms, mines and docks make goods while you are away.',
+      headline: 'Raise your first production building.',
+      key: 'buildings',
+      signal: 'plain',
+    };
+  if (!amount)
+    return {
+      action: {section: 'world', text: 'Manage buildings'},
+      detail: 'They make goods while you are away, and stop when they are full.',
+      headline: 'Look after your buildings.',
+      key: 'buildings',
+      signal: 'plain',
+    };
+  return {
+    action: {section: 'inventory', text: 'Collect'},
+    detail: `${plural(amount, 'good')} ${amount === 1 ? 'waits' : 'wait'} in ${plural(buildings, 'building')}. ${
+      buildings === 1 ? 'It stops when it is' : 'They stop when they are'
+    } full.`,
+    headline: 'Collect from your buildings.',
+    key: 'buildings',
+    signal: 'plain',
+  };
 };
 
 // What is worth doing when nothing presses. These fill the briefing up to its three lines.
@@ -360,22 +455,15 @@ const nextMoves = (state: TribesState, tribe: Tribe, now: number, canPlay: boole
   if (canPlay && queue.jobs.length && hours >= 1)
     moves.push({
       action: {section: 'production', text: 'Add work'},
-      detail: `It runs until ${clock(queue.endsAt, now)}, and ${plural(hours, 'more hour')} ${hours === 1 ? 'fits' : 'fit'}.`,
+      detail: `It runs until ${clock(queue.endsAt, now)}, and ${plural(hours, 'more hour')} ${
+        hours === 1 ? 'fits' : 'fit'
+      }.`,
       headline: 'Keep your queue full.',
       key: 'queue',
       signal: 'plain',
     });
-  const {standing} = landVital(state, tribe);
   moves.push(
-    {
-      action: {section: 'world', text: 'Manage buildings'},
-      detail: standing
-        ? 'They make goods while you are away, until their stores fill.'
-        : 'Farms, mines and docks make goods while you are away.',
-      headline: standing ? 'Collect from your buildings.' : 'Raise your first building.',
-      key: 'buildings',
-      signal: 'plain',
-    },
+    buildingsMove(tribe),
     {
       action: {section: 'rosters', text: 'Country and elections'},
       detail: 'See its citizens, its leader and how the votes stand.',

@@ -7,10 +7,11 @@ import {Place} from './model';
 export * from '../Styles';
 
 // Each place keeps one color everywhere it appears: leather for the player's own pack, slate for the country's
-// warehouse and wheat for the country's silo. Fills keep at least 3:1 against the meter track; text colors keep 4.5:1.
+// warehouse and wheat for the country's food store. Fills keep at least 3:1 against the meter track; text colors keep
+// 4.5:1.
 export const PLACE_COLORS: Record<Place, {fill: string; light: string; line: string; text: string; wash: string}> = {
   pack: {fill: '#a4673a', light: '#e2b48a', line: '#ecd6bf', text: '#7a4a26', wash: '#f8efe4'},
-  silo: {fill: '#a8761c', light: '#e9c77a', line: '#efdcae', text: '#7d5710', wash: '#fbf3df'},
+  food_store: {fill: '#a8761c', light: '#e9c77a', line: '#efdcae', text: '#7d5710', wash: '#fbf3df'},
   warehouse: {fill: '#4f6b7a', light: '#a9bfcb', line: '#d3e0e6', text: '#34505e', wash: '#edf3f6'},
 };
 
@@ -19,7 +20,7 @@ export const PLACE_COLORS: Record<Place, {fill: string; light: string; line: str
 // 4.5:1 on the frame.
 const PLACE_FRAMES: Record<Place, {deep: string; frame: string; inside: string; pale: string; tint: string}> = {
   pack: {deep: '#5f3719', frame: '#8a5430', inside: '#2b1b10', pale: '#f6e2c9', tint: '#e2b48a'},
-  silo: {deep: '#5a3e09', frame: '#8a5f12', inside: '#30230b', pale: '#f8e7bd', tint: '#e9c77a'},
+  food_store: {deep: '#5a3e09', frame: '#8a5f12', inside: '#30230b', pale: '#f8e7bd', tint: '#e9c77a'},
   warehouse: {deep: '#263c48', frame: '#3d5a69', inside: '#1c2a32', pale: '#dbe7ed', tint: '#a9bfcb'},
 };
 
@@ -27,6 +28,8 @@ const BURLAP = '#e6d2a2';
 const CANVAS = '#f6e9d3';
 const FULL = {fill: palette.ember, text: palette.emberDeep, wash: palette.emberWash};
 const FULL_ON_DARK = '#f08a6d';
+// What is wrong with a place, written on its frame
+const ALERT_ON_DARK = '#ffd9cd';
 const LABEL = '#fbf3e2';
 // One shelf row: the crate or sack, then the plank it stands on
 const BOX = 70;
@@ -111,7 +114,7 @@ const partBackground = (place: Place, part: 'available' | 'listed' | 'reserved',
   return onDark ? PLACE_FRAMES[place].tint : PLACE_COLORS[place].fill;
 };
 
-// A pocket sewn into the pack's lining, a crate on the warehouse's shelves and a sack in the silo
+// A pocket sewn into the pack's lining, a crate on the warehouse's shelves and a sack in the food store
 const boxSkin = (place: Place, empty?: boolean) => {
   if (place === 'pack')
     return empty
@@ -195,7 +198,7 @@ const boxSkin = (place: Place, empty?: boolean) => {
 
         /* The neck of the sack, tied with twine */
         &::before {
-          background: linear-gradient(180deg, #e9d6a8 0 55%, ${PLACE_COLORS.silo.fill} 55% 78%, #d6bf88 78%);
+          background: linear-gradient(180deg, #e9d6a8 0 55%, ${PLACE_COLORS.food_store.fill} 55% 78%, #d6bf88 78%);
           border-radius: 5px 5px 2px 2px;
           content: '';
           height: 11px;
@@ -328,6 +331,33 @@ export const Coins = styled.form`
   gap: 12px;
 `;
 
+// The button that collects from the buildings that feed a store, with what waits there beside it
+export const Collect = styled.div`
+  align-items: center;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding-top: 10px;
+`;
+
+// Room for two lines is kept whatever the line says, so a number that grows or a reason that comes and goes never
+// moves what is under the store
+export const CollectNote = styled.p`
+  flex: 1 1 190px;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.45;
+  margin: 0;
+  min-height: 2.9em;
+  min-width: 0;
+
+  strong {
+    color: ${ALERT_ON_DARK};
+    font-weight: 650;
+  }
+`;
+
 export const Composer = styled.form`
   container-type: inline-size;
   display: grid;
@@ -350,7 +380,7 @@ export const ComposerGrid = styled.div`
   }
 `;
 
-// The country's side of the page: its warehouse above its silo
+// The country's side of the page: its warehouse above its food store
 export const Country = styled.div`
   display: grid;
   gap: 46px;
@@ -542,7 +572,7 @@ export const Level = styled.span<{$level: 'full' | 'high'}>`
   white-space: nowrap;
 `;
 
-// What stands in for the warehouse and silo of a player without a country
+// What stands in for the warehouse and food store of a player without a country
 export const Locked = styled.div`
   align-items: center;
   color: ${PLACE_FRAMES.warehouse.pale};
@@ -888,17 +918,14 @@ export const PlaceFoot = styled.div<{$place: Place}>`
 `;
 
 // One storage place, framed in what it is made of: a leather pack with a carrying handle, a warehouse under a slate
-// roof, a silo under its dome. While a stack is carried toward it, the place it can go lights up.
+// roof, a food store under its thatch. While a stack is carried toward it, the place it can go lights up.
 export const PlaceFrame = styled.section<{$over?: boolean; $place: Place; $target?: boolean}>`
   background: linear-gradient(
     172deg,
     ${({$place}) => PLACE_FRAMES[$place].frame} 0%,
     ${({$place}) => PLACE_FRAMES[$place].deep} 100%
   );
-  border-radius: ${({$place}) => {
-    if ($place === 'pack') return '30px';
-    return $place === 'silo' ? '4px 4px 20px 20px' : '6px 6px 20px 20px';
-  }};
+  border-radius: ${({$place}) => ($place === 'pack' ? '30px' : '6px 6px 20px 20px')};
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.18),
     inset 0 -3px 0 rgba(0, 0, 0, 0.2),
@@ -1006,7 +1033,8 @@ export const PlaceHead = styled.header<{$flap?: boolean}>`
     `}
 `;
 
-// The inside of a place, where its goods are. The warehouse and the silo show their back wall between two posts.
+// The inside of a place, where its goods are. The warehouse and the food store show their back wall between two
+// posts.
 export const PlaceInside = styled.div<{$place: Place}>`
   background: ${({$place}) => PLACE_FRAMES[$place].inside};
   border-radius: ${({$place}) => ($place === 'pack' ? '20px' : '12px')};
@@ -1040,15 +1068,66 @@ export const PlaceLegend = styled.div`
   justify-content: space-between;
 `;
 
+// The level of a country store and what its levels hold, with the way to it on the map
+export const PlaceLevel = styled.p`
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  font-weight: 500;
+  gap: 2px 7px;
+  line-height: 1.45;
+  margin: 0;
+
+  > svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  > span {
+    flex: 1 1 200px;
+    min-width: 0;
+    opacity: 0.9;
+  }
+`;
+
+// A link written on the frame of a place. White keeps 4.5:1 there.
+export const PlaceLink = styled.button`
+  align-items: center;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  color: ${palette.white};
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-weight: 650;
+  gap: 4px;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+
+  &:hover {
+    color: ${palette.goldBright};
+  }
+
+  &:focus-visible {
+    box-shadow: ${shadows.focus};
+    outline: none;
+  }
+`;
+
+// One line is always shown, and room for two is kept, so the place keeps its size as the line changes
 export const PlaceNote = styled.p<{$tone?: 'alert' | 'plain'}>`
   align-items: flex-start;
-  color: ${({$tone}) => ($tone === 'alert' ? '#ffd9cd' : 'inherit')};
+  color: ${({$tone}) => ($tone === 'alert' ? ALERT_ON_DARK : 'inherit')};
   display: flex;
   font-size: 12.5px;
   font-weight: ${({$tone}) => ($tone === 'alert' ? 650 : 500)};
   gap: 7px;
   line-height: 1.45;
   margin: 0;
+  min-height: 2.9em;
   opacity: ${({$tone}) => ($tone === 'alert' ? 1 : 0.9)};
 
   svg {
@@ -1091,7 +1170,7 @@ export const PlaceRoom = styled.p`
 `;
 
 // One column on a phone, with the player's pack first. Once there is room the pack stands on the left, as the
-// player's own place does everywhere in the game, and the country's warehouse and silo on the right.
+// player's own place does everywhere in the game, and the country's warehouse and food store on the right.
 export const Places = styled.div`
   align-items: start;
   display: grid;
@@ -1169,14 +1248,15 @@ export const Reason = styled.p`
   }
 `;
 
-// What stands on top of the country's places: the warehouse's pitched roof and the silo's dome
-export const Roof = styled.div<{$place: Place}>`
-  height: ${({$place}) => ($place === 'silo' ? '40px' : '46px')};
-  left: ${({$place}) => ($place === 'silo' ? '0' : '-10px')};
+// What stands on top of the country's places: the warehouse's slate roof and the food store's thatch. Both overhang
+// their walls by the same amount, into the gap the places leave above them.
+export const Roof = styled.div`
+  height: 46px;
+  left: -10px;
   pointer-events: none;
   position: absolute;
-  right: ${({$place}) => ($place === 'silo' ? '0' : '-10px')};
-  top: ${({$place}) => ($place === 'silo' ? '-30px' : '-36px')};
+  right: -10px;
+  top: -36px;
 
   svg {
     display: block;
@@ -1202,6 +1282,43 @@ export const RoofCrest = styled.span`
   top: 13px;
   translate: -50% 0;
   width: 26px;
+`;
+
+// The board that hangs in the food store's gable, painted with a loaf so the place reads as where the food is kept
+export const RoofSign = styled.span`
+  align-items: center;
+  background: ${LABEL};
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 2px ${art.woodDark},
+    0 2px 4px rgba(0, 0, 0, 0.35);
+  display: flex;
+  height: 22px;
+  justify-content: center;
+  left: 50%;
+  position: absolute;
+  top: 19px;
+  translate: -50% 0;
+  width: 34px;
+
+  /* The two cords it hangs by */
+  &::after,
+  &::before {
+    background: ${art.woodDark};
+    bottom: 100%;
+    content: '';
+    height: 8px;
+    position: absolute;
+    width: 2px;
+  }
+
+  &::after {
+    right: 6px;
+  }
+
+  &::before {
+    left: 6px;
+  }
 `;
 
 export const Route = styled.p`
@@ -1281,7 +1398,7 @@ export const Spot = styled.li`
   }
 `;
 
-// The pack is a grid of pockets. The warehouse and the silo are shelves: every row of crates or sacks stands on a
+// The pack is a grid of pockets. The warehouse and the food store are shelves: every row of crates or sacks stands on a
 // plank that runs the width of the place, with each good's name on the plank's edge.
 export const Spots = styled.ul<{$place: Place}>`
   display: grid;

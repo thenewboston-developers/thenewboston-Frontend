@@ -325,6 +325,42 @@ export const Outlook = styled.p`
   min-height: 3em;
 `;
 
+// One of the country's own places, opened under the plot map: its shelves, its form or what is made there
+export const Place = styled.section`
+  animation: ${fadeIn} 0.2s ${easing.out} both;
+  border-top: 1px solid ${palette.line};
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 20px;
+  padding-top: 18px;
+
+  h4 {
+    color: ${palette.text};
+    font: 650 14px/1.3 ${fonts.ui};
+    margin: 0 0 2px;
+  }
+`;
+
+export const PlaceHead = styled.div`
+  align-items: center;
+  display: flex;
+  gap: 12px;
+
+  > div {
+    flex: 1;
+    min-width: 0;
+  }
+
+  h3 {
+    margin: 0;
+  }
+
+  p {
+    margin: 2px 0 0;
+  }
+`;
+
 // Why an action is not available right now, inside an Outlook line. Empty while it is.
 export const Problem = styled.span`
   color: ${palette.emberDeep};
@@ -452,5 +488,50 @@ export const Stock = styled.div`
     > span {
       flex: none;
     }
+  }
+`;
+
+// Something a workshop lets the country build, which can be picked up from the workshop's own panel
+export const Unlock = styled(Entity)<{$blocked: boolean}>`
+  cursor: ${({$blocked}) => ($blocked ? 'not-allowed' : 'pointer')};
+  opacity: ${({$blocked}) => ($blocked ? 0.72 : 1)};
+
+  &:hover {
+    border-color: ${({$blocked}) => ($blocked ? palette.line : palette.gold)};
+  }
+`;
+
+export const Unlocks = styled.div`
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  margin-top: 10px;
+`;
+
+// The crafting queued or under way at a furnace or workshop, one line for each citizen's batch
+export const Works = styled.ul`
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li {
+    align-items: center;
+    color: ${palette.text};
+    display: flex;
+    font: 500 13px/1.3 ${fonts.ui};
+    gap: 8px;
+  }
+
+  span {
+    flex: 1;
+    min-width: 0;
+  }
+
+  small {
+    color: ${palette.muted};
+    font-size: 12px;
   }
 `;

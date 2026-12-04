@@ -31,6 +31,19 @@ export interface PatternIds {
   target: string;
 }
 
+// What a marked plot holds: weapons of the viewer's country that all fight ('aimed'), weapons of the viewer's country
+// of which at least one does not ('idle'), or another country's weapons that could reach the viewer's country
+// ('threat')
+export type WeaponKind = 'aimed' | 'idle' | 'threat';
+
+// A weapon marker is told apart by its shape and its fill as well as its colour: a full diamond, a hollow diamond and
+// a triangle that points down
+const WEAPON_PAINT: Record<WeaponKind, {fill: string; stroke: string}> = {
+  aimed: {fill: palette.goldBright, stroke: INK},
+  idle: {fill: INK, stroke: palette.goldBright},
+  threat: {fill: TARGET, stroke: INK},
+};
+
 // A darker shade of a #rrggbb colour
 export const darken = (color: string, amount: number) => {
   if (!/^#[0-9a-f]{6}$/i.test(color)) return color;
@@ -67,6 +80,12 @@ export const tint = (color: string, opacity: number) => {
   const channel = (index: number) => parseInt(color.slice(index, index + 2), 16);
   return `rgba(${channel(1)}, ${channel(3)}, ${channel(5)}, ${opacity})`;
 };
+
+// A weapon marker's outline inside the plot whose top left corner is given
+const weaponPath = (kind: WeaponKind, x = 0, y = 0) =>
+  kind === 'threat'
+    ? `M${x + 0.16} ${y + 0.2}h0.68l-0.34 0.64z`
+    : `M${x + 0.5} ${y + 0.14}l0.36 0.36l-0.36 0.36l-0.36 -0.36z`;
 
 // Sea ripples, the stripes of a claim in progress and the hatching on targets, all in plot units
 export const Patterns = ({ids}: {ids: PatternIds}) => (
@@ -285,4 +304,34 @@ export const Marks = memo(
       )}
     </g>
   ),
+);
+
+// A marker on every plot that holds weapons the page points out
+export const Weapons = memo(({weapons}: {weapons: (Cell & {kind: WeaponKind})[]}) => (
+  <g strokeLinejoin="round">
+    {group(weapons, (weapon) => weapon.kind).map(([kind, cells]) => (
+      <path
+        d={cells.map(({x, y}) => weaponPath(kind as WeaponKind, x, y)).join('')}
+        fill={WEAPON_PAINT[kind as WeaponKind].fill}
+        key={kind}
+        stroke={WEAPON_PAINT[kind as WeaponKind].stroke}
+        strokeWidth={1.6}
+        vectorEffect="non-scaling-stroke"
+      />
+    ))}
+  </g>
+));
+
+// The map key's sample of a weapon marker
+export const WeaponSample = ({kind}: {kind: WeaponKind}) => (
+  <svg aria-hidden height={16} viewBox="0 0 1 1" width={16}>
+    <path
+      d={weaponPath(kind)}
+      fill={WEAPON_PAINT[kind].fill}
+      stroke={WEAPON_PAINT[kind].stroke}
+      strokeLinejoin="round"
+      strokeWidth={1.6}
+      vectorEffect="non-scaling-stroke"
+    />
+  </svg>
 );

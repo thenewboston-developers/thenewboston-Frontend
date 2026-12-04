@@ -26,7 +26,21 @@ import * as S from '../Styles';
 import {palette} from '../theme';
 import {useControlsInset, useFrameSize, useMapGestures, ZOOM_STEP} from '../useMapGestures';
 
-import {BoardMarks, Borders, Grid, Houses, INK, Land, Marks, PatternIds, Patterns, tint} from './Board';
+import {
+  BoardMarks,
+  Borders,
+  Grid,
+  Houses,
+  INK,
+  Land,
+  Marks,
+  PatternIds,
+  Patterns,
+  tint,
+  WeaponKind,
+  Weapons,
+  WeaponSample,
+} from './Board';
 import * as W from './Styles';
 import {capitalOf, groundOf, worldSize} from './terrain';
 import {
@@ -45,6 +59,12 @@ import {
 export interface MapRange {
   plotId: number;
   radius: number;
+}
+
+// A plot to mark as holding weapons, and whose they are
+export interface MapWeapon {
+  kind: WeaponKind;
+  plotId: number;
 }
 
 // How the view was last chosen. 'auto' is the map's own choice (a linked plot, the viewer's country on a phone or the
@@ -67,6 +87,13 @@ const NONE: never[] = [];
 // The key's sample of the viewer's country takes a little more of its colour than the wash on the map, as the page
 // behind the key is paler than the ground
 const OWN_SWATCH_OPACITY = 0.6;
+// What each weapon marker stands for, in the order the map key lists them. A plot says the same when it is read out
+// or pointed at.
+const WEAPON_KEYS: {kind: WeaponKind; note: string; text: string}[] = [
+  {kind: 'aimed', note: 'your weapons stand here', text: 'Your weapons'},
+  {kind: 'idle', note: 'a weapon of yours here is not fighting', text: 'Your weapon, not fighting'},
+  {kind: 'threat', note: 'weapons here could reach your country', text: 'Could reach you'},
+];
 
 const cellOf = (item?: Cell | null) => (item ? {x: item.x, y: item.y} : null);
 
@@ -86,6 +113,7 @@ const WorldMap = ({
   state,
   targets = NONE,
   tribe,
+  weapons = NONE,
 }: {
   // Mark the unclaimed plots next to the viewer's country
   available?: boolean;
@@ -102,6 +130,8 @@ const WorldMap = ({
   // Countries the shown weapons are aimed at
   targets?: number[];
   tribe?: Tribe;
+  // Plots to mark as holding weapons
+  weapons?: MapWeapon[];
 }) => {
   const [announcement, setAnnouncement] = useState('');
   const [cursor, setCursor] = useState<Cell | null>(null);
@@ -115,7 +145,7 @@ const WorldMap = ({
   const capitals = useMemo(
     () =>
       tribes.flatMap((country) => {
-        const plot = capitalOf(plots, country.id, country.country_code);
+        const plot = capitalOf(plots, country.id, country.country_code, country.capital_id);
         return plot ? [{tribeId: country.id, x: plot.x, y: plot.y}] : [];
       }),
     [plots, tribes],
@@ -195,6 +225,15 @@ const WorldMap = ({
     };
   }, [available, owners, plots, ranges, targets, tribe]);
 
+  const pins = useMemo(
+    () =>
+      weapons.flatMap(({kind, plotId}) => {
+        const plot = plots.find((entry) => entry.id === plotId);
+        return plot ? [{kind, x: plot.x, y: plot.y}] : [];
+      }),
+    [plots, weapons],
+  );
+
   // The world's edge stops at the edge of the frame's open part: only open sea lies past it
   const settle = useCallback(
     (next: FlatView) => clampView(next, frame, columns, rows, minZoom, MAX_ZOOM, 0, inset),
@@ -209,6 +248,7 @@ const WorldMap = ({
     const notes = [
       plot.claim ? `being claimed by ${owners.get(plot.claim.tribe_id)?.name ?? 'a country'}` : '',
       plot.buildings?.length ? `${plot.buildings.length} built` : '',
+      weaponNote(plot),
     ].filter(Boolean);
     return `${placeOnGrid(state, plot)}: ${owner?.name ?? 'Unclaimed'}${own ? ', your country' : ''}${notes.length ? `, ${notes.join(', ')}` : ''}`;
   };
@@ -289,6 +329,12 @@ const WorldMap = ({
     cellOf(selected) ??
     cellOf(focusPlot) ??
     cellOf(home) ?? {x: Math.floor(columns / 2), y: Math.floor(rows / 2)};
+
+  // What a plot's weapon marker stands for, or nothing for a plot without one
+  const weaponNote = (plot: TribesPlot) => {
+    const marked = weapons.find((weapon) => weapon.plotId === plot.id);
+    return WEAPON_KEYS.find((key) => key.kind === marked?.kind)?.note ?? '';
+  };
 
   // Each step builds on the latest view, so wheel steps that arrive before the map has redrawn add up rather than replace
   // each other. The keys and the buttons zoom around the middle of the open part of the frame and, while the keyboard
@@ -484,6 +530,7 @@ const WorldMap = ({
     const claimant = plot.claim ? owners.get(plot.claim.tribe_id) : undefined;
     const built = Array.from(new Set(plot.buildings ?? []));
     const own = !!tribe && plot.tribe_id === tribe.id;
+    const weaponry = weaponNote(plot);
     let title = plot.terrain === 'sea' ? 'Open sea' : 'Unclaimed land';
     if (owner) title = owner.name;
     return (
@@ -500,6 +547,7 @@ const WorldMap = ({
             {built.length > 3 ? ` and ${built.length - 3} more` : ''}
           </div>
         )}
+        {weaponry && <div>{weaponry.charAt(0).toUpperCase() + weaponry.slice(1)}</div>}
       </M.Tooltip>
     );
   };
@@ -595,6 +643,7 @@ const WorldMap = ({
               <Borders columns={columns} owners={owners} plots={plots} rows={rows} viewerId={tribe?.id} />
               <Marks columns={columns} ids={patterns} marks={marks} rows={rows} />
               {view.zoom >= DETAIL_ZOOM && <Houses plots={plots} />}
+              <Weapons weapons={pins} />
               {renderPointers()}
             </g>
           )}
@@ -664,6 +713,12 @@ const WorldMap = ({
               Target in range
             </M.Key>
           )}
+          {WEAPON_KEYS.filter(({kind}) => weapons.some((weapon) => weapon.kind === kind)).map(({kind, text}) => (
+            <M.Key key={kind}>
+              <WeaponSample kind={kind} />
+              {text}
+            </M.Key>
+          ))}
         </M.Legend>
       )}
       {countries && (

@@ -186,7 +186,7 @@ const Vitals = ({
         value={
           <>
             <AnimatedNumber value={meals.stock} />
-            <small>in the silo</small>
+            <small>in the food store</small>
           </>
         }
       >

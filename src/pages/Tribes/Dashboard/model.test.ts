@@ -1,4 +1,4 @@
-import {TribesState, TribesUnit} from 'types/tribes';
+import {TribesJob, TribesState, TribesUnit} from 'types/tribes';
 
 import {testState} from '../testState';
 
@@ -47,6 +47,47 @@ const settled = () => {
   return state;
 };
 
+// Gives the country its stores as buildings on the capital, each at level 1 of what the catalog says a level holds
+const withTown = (state: TribesState) => {
+  const site = {level: 1, plot_id: 1, status: 'ready', x: 0, y: 0};
+  state.catalog.store_room = {food_store: 500, warehouse: 1000};
+  state.tribes[0].sites = {
+    food_store: {...site, id: 12},
+    furnace: null,
+    treasury: {...site, id: 13},
+    warehouse: {...site, id: 11},
+    workshop: null,
+  };
+  state.tribes[0].storage = {food: {capacity: 500, used: 8}, materials: {capacity: 1000, used: 20}};
+  return state;
+};
+
+// A timber gather of the viewer's that ended an hour ago with 10 of the 40 it was due
+const gather = (values: Partial<TribesJob> = {}): TribesJob => ({
+  completed: 10,
+  destination: 'personal',
+  end_at: '2026-12-10T11:00:00Z',
+  expected_amount: 40,
+  id: 2,
+  item: 'timber',
+  kind: 'gather',
+  plot_id: 1,
+  quantity: 4,
+  source: 'personal',
+  start_at: '2026-12-10T10:00:00Z',
+  status: 'completed',
+  tribe_id: 1,
+  user_id: 1,
+  ...values,
+});
+
+// One that ended early because the viewer's pack was full
+const stoppedGather = () => gather({stopped: 'pack_full'});
+
+// One that begins once the work under way is done
+const laterGather = (values: Partial<TribesJob> = {}) =>
+  gather({end_at: '2026-12-10T14:00:00Z', id: 3, start_at: '2026-12-10T13:00:00Z', status: 'queued', ...values});
+
 const brief = (state: TribesState, now = NOW, canPlay = true) => briefing(state, state.tribes[0], now, canPlay);
 const keys = (state: TribesState, now = NOW, canPlay = true) =>
   brief(state, now, canPlay).items.map((item) => item.key);
@@ -85,9 +126,12 @@ describe('meals', () => {
     return mealsVital(state, state.tribes[0], now);
   };
 
-  test('warns when the silo empties within a day', () => {
+  test('warns when the food store empties within a day', () => {
     const vital = meals(3);
-    expect(vital.note).toEqual({signal: 'alert', text: 'Under a day left at 6 a day. Craft bread or smoked fish.'});
+    expect(vital.note).toEqual({
+      signal: 'alert',
+      text: 'Under a day left at 6 a day. The food store needs bread or smoked fish.',
+    });
     expect(vital.fill).toBeCloseTo(0.5 / 6.5);
     expect(vital.mark).toBe(1);
   });
@@ -96,7 +140,7 @@ describe('meals', () => {
     const vital = meals(24);
     expect(vital.note).toEqual({
       signal: 'warn',
-      text: 'Lasts 4 days at 6 a day. Craft more before the final battle.',
+      text: 'Lasts 4 days at 6 a day. It needs more before the final battle.',
     });
     expect(vital.fill).toBeCloseTo(4 / 6.5);
     expect(vital.mark).toBe(1);
@@ -121,9 +165,17 @@ describe('meals', () => {
     });
     expect(vital.note).toEqual({
       signal: 'alert',
-      text: 'No meals left. Gathering is halved, except wheat and fish.',
+      text: 'No meals in the food store. Gathering is halved, except wheat and fish.',
     });
     expect(vital.fill).toBe(0);
+  });
+
+  test('counts only the meals in the food store, not those in packs', () => {
+    const vital = meals(0, (state) => {
+      state.viewer!.inventory = {bread: 50};
+    });
+    expect(vital.stock).toBe(0);
+    expect(vital.note.signal).toBe('alert');
   });
 
   test('drops the battle mark once the cutoff has passed', () => {
@@ -174,14 +226,14 @@ describe('army', () => {
     });
   });
 
-  test('is content once every weapon is placed and aimed', () => {
+  test('is content once every weapon has a target', () => {
     expect(army([unit('catapult', {target_id: 2}), unit('stone_wall'), unit('stone_wall')])).toMatchObject({
       defenses: 2,
       lineup: [
         {item: 'catapult', quantity: 1},
         {item: 'stone_wall', quantity: 2},
       ],
-      note: {signal: 'good', text: 'Every weapon is placed and aimed. 2 defenses stand guard.'},
+      note: {signal: 'good', text: 'Every weapon has a target. 2 defenses stand guard.'},
       weapons: 1,
     });
   });
@@ -193,10 +245,10 @@ describe('army', () => {
     });
   });
 
-  test('points out what still waits in the armory before anything else', () => {
-    const vital = army([unit('catapult', {plot_id: null}), unit('stone_wall', {plot_id: null}), unit('catapult')]);
-    expect(vital.note).toEqual({signal: 'warn', text: '2 wait in the armory to be placed.'});
-    expect(vital).toMatchObject({unaimed: 1, waiting: 2});
+  test('takes a weapon listed for sale as one that will not fight, not as one to aim', () => {
+    const vital = army([unit('catapult', {target_id: 2}), unit('catapult', {listing_id: 5})]);
+    expect(vital.note).toEqual({signal: 'plain', text: '1 weapon is for sale and will not fight.'});
+    expect(vital).toMatchObject({unaimed: 0, weapons: 2});
   });
 
   test('notes a country that has only defenses', () => {
@@ -228,11 +280,31 @@ describe('briefing', () => {
       ['country', 'plain', 'rosters'],
     ]);
     expect(calm.items[0].detail).toContain('23 more hours fit.');
-    expect(calm.items[1].headline).toBe('Raise your first building.');
+    expect(calm.items[1].headline).toBe('Raise your first production building.');
+  });
 
-    const built = settled();
-    built.plots[0].buildings = ['farm'];
-    expect(line(built, 'buildings')!.headline).toBe('Collect from your buildings.');
+  test('offers what waits in the production buildings as a next move', () => {
+    const state = settled();
+    state.tribes[0].output = [
+      {capacity: 100, id: 21, item: 'farm', plot_id: 1, resource: 'wheat', store: 'food_store', stored: 0},
+      {capacity: 100, id: 22, item: 'quarry', plot_id: 1, resource: 'stone', store: 'warehouse', stored: 0},
+    ];
+    expect(line(state, 'buildings')).toMatchObject({
+      action: {section: 'world', text: 'Manage buildings'},
+      detail: 'They make goods while you are away, and stop when they are full.',
+      headline: 'Look after your buildings.',
+    });
+
+    state.tribes[0].output[0].stored = 30;
+    expect(line(state, 'buildings')).toEqual({
+      action: {section: 'inventory', text: 'Collect'},
+      detail: '30 goods wait in 1 building. It stops when it is full.',
+      headline: 'Collect from your buildings.',
+      key: 'buildings',
+      signal: 'plain',
+    });
+    state.tribes[0].output[1].stored = 12;
+    expect(line(state, 'buildings')!.detail).toBe('42 goods wait in 2 buildings. They stop when they are full.');
   });
 
   test('offers only next moves to someone who cannot play', () => {
@@ -254,64 +326,128 @@ describe('briefing', () => {
     expect(keys(state)[2]).toBe('queue');
   });
 
-  test('shows a full country store to the leader, and to a citizen only when their own work delivers there', () => {
-    const state = settled();
-    state.tribes[0].storage!.food = {capacity: 100, used: 140};
-    expect(line(state, 'store-country')).toMatchObject({
-      detail:
-        'Work delivered there goes to the worker’s own pack instead, or is lost if that is full. Use, sell or move goods to make room.',
-      headline: 'The silo is full.',
+  test('tells every citizen when a country store is full and how it gets room', () => {
+    const state = withTown(settled());
+    state.tribes[0].sites!.food_store!.plot_id = 7;
+    state.tribes[0].storage!.food = {capacity: 500, used: 500};
+    expect(line(state, 'stores')).toEqual({
+      action: {section: 'world?plot=7', text: 'Open it on the map'},
+      detail: 'Nothing can be collected or moved into it. Upgrade it on the map, or use or sell goods.',
+      headline: 'The food store is full.',
+      key: 'stores',
       signal: 'warn',
     });
-    state.tribes[0].storage!.materials = {capacity: 100, used: 100};
-    expect(line(state, 'store-country')!.headline).toBe('The warehouse and the silo are full.');
 
-    // Somebody else's problem: a citizen whose own work goes elsewhere is not shown it
-    state.tribes[0].leader_id = 2;
-    expect(brief(state).needs).toBe(0);
-
-    state.jobs.push({...state.jobs[0], id: 2, item: 'timber', kind: 'gather', status: 'queued'});
-    expect(brief(state).items[0]).toMatchObject({
+    state.tribes[0].storage!.materials = {capacity: 1000, used: 1000};
+    expect(line(state, 'stores')).toMatchObject({
       action: {section: 'inventory', text: 'Open inventory'},
-      detail: 'Your timber job delivers there. What does not fit goes to your pack instead.',
-      headline: 'The warehouse is full.',
-      key: 'store-mine',
-      signal: 'alert',
+      detail: 'Nothing can be collected or moved into them. Upgrade them on the map, or use or sell goods.',
+      headline: 'The warehouse and the food store are full.',
     });
-    // The pack is the only place left for it: with that full as well, the goods are lost
-    state.viewer!.storage = {capacity: 100, used: 100};
-    expect(brief(state).items[0].detail).toBe('Your timber job delivers there. What does not fit is lost.');
-    state.viewer!.storage = {capacity: 100, used: 5};
-    // The leader sees one line for the store their work is headed to and one for the other
-    state.tribes[0].leader_id = 1;
-    expect(keys(state).slice(0, 2)).toEqual(['store-mine', 'store-country']);
-    expect(line(state, 'store-country')!.headline).toBe('The silo is full.');
-  });
 
-  test('counts goods crafted back into their own store only when the server expects them to overflow', () => {
-    const state = settled();
-    state.tribes[0].leader_id = 2;
-    state.tribes[0].storage!.food = {capacity: 100, used: 100};
-    expect(brief(state).needs).toBe(0);
-    state.jobs[0].storage_warning = true;
-    expect(brief(state).items[0]).toMatchObject({headline: 'The silo is full.', key: 'store-mine'});
-    state.jobs[0] = {...state.jobs[0], source: 'personal', storage_warning: false};
-    expect(keys(state)[0]).toBe('store-mine');
-  });
-
-  test('mentions a full pack only while work is on its way into it', () => {
-    const state = settled();
-    state.viewer!.storage = {capacity: 100, used: 100};
-    expect(brief(state).needs).toBe(0);
-    state.jobs.push(
-      {...state.jobs[0], destination: 'personal', id: 2, item: 'timber', kind: 'gather', status: 'queued'},
-      {...state.jobs[0], destination: 'personal', id: 3, item: 'wheat', kind: 'gather', status: 'queued'},
+    // A store at its last level cannot grow
+    state.tribes[0].sites!.food_store!.level = 5;
+    state.tribes[0].sites!.warehouse!.level = 5;
+    expect(line(state, 'stores')!.detail).toBe(
+      'Nothing can be collected or moved into them. Use or sell goods to make room.',
     );
-    expect(brief(state).items[0]).toMatchObject({
-      detail: '2 of your jobs deliver there. What does not fit is lost.',
+
+    state.tribes[0].leader_id = 2;
+    expect(keys(state)[0]).toBe('stores');
+  });
+
+  test('says a full pack stops gathering, and presses once a gather is on its way', () => {
+    const state = settled();
+    state.viewer!.storage = {capacity: 100, used: 100};
+    expect(brief(state).items[0]).toEqual({
+      action: {section: 'inventory', text: 'Open inventory'},
+      detail: 'A gather into a full pack ends at once. Move goods to the warehouse or food store, or use them.',
       headline: 'Your pack is full.',
+      key: 'pack',
+      signal: 'warn',
+    });
+
+    state.jobs.push(laterGather());
+    expect(line(state, 'pack')!.signal).toBe('alert');
+  });
+
+  test('says when a gather stopped early because the pack was full', () => {
+    const state = settled();
+    state.viewer!.storage = {capacity: 100, used: 100};
+    state.jobs.push(stoppedGather());
+    expect(brief(state).items[0]).toEqual({
+      action: {section: 'inventory', text: 'Open inventory'},
+      detail: 'It brought in 10 of 40. Move goods to the warehouse or food store, or use them.',
+      headline: 'Your pack is full and your timber gather stopped.',
+      key: 'pack',
       signal: 'alert',
     });
+
+    // A stopped gather does not resume, so it is still said once the pack has room
+    state.viewer!.storage = {capacity: 100, used: 60};
+    expect(line(state, 'pack')).toEqual({
+      action: {section: 'production?gather=timber', text: 'Gather again'},
+      detail: 'It brought in 10 of 40. Your pack was full then and has room now.',
+      headline: 'Your timber gather stopped early.',
+      key: 'pack',
+      signal: 'warn',
+    });
+    state.jobs[1].completed = 0;
+    expect(line(state, 'pack')!.detail).toBe('It brought in nothing. Your pack was full then and has room now.');
+  });
+
+  test('stops mentioning a stopped gather once it is old news', () => {
+    const state = settled();
+    state.jobs.push(stoppedGather());
+    expect(keys(state)).toContain('pack');
+    // A gather still waiting in the queue says nothing about the pack having been seen to
+    state.jobs.push(laterGather());
+    expect(keys(state)).toContain('pack');
+    // One that has run since does
+    state.jobs[2] = laterGather({start_at: '2026-12-10T11:30:00Z', status: 'working'});
+    expect(keys(state)).not.toContain('pack');
+
+    state.jobs.pop();
+    expect(keys(state, NOW + 22 * HOUR)).toContain('pack');
+    expect(keys(state, NOW + 24 * HOUR)).not.toContain('pack');
+
+    // Another citizen's stopped gather is theirs to hear about
+    state.jobs[1].user_id = 2;
+    expect(keys(state)).not.toContain('pack');
+  });
+
+  test('says when production buildings are full and have stopped', () => {
+    const state = withTown(settled());
+    state.tribes[0].output = [
+      {capacity: 100, id: 21, item: 'lumber_camp', plot_id: 1, resource: 'timber', store: 'warehouse', stored: 100},
+      {capacity: 100, id: 22, item: 'farm', plot_id: 1, resource: 'wheat', store: 'food_store', stored: 40},
+    ];
+    expect(brief(state).items[0]).toEqual({
+      action: {section: 'world?plot=1', text: 'Collect'},
+      detail: 'It has stopped producing. Collect from it into the warehouse.',
+      headline: 'The lumber camp on Capital is full.',
+      key: 'output',
+      signal: 'alert',
+    });
+
+    state.tribes[0].output[1].stored = 100;
+    expect(line(state, 'output')).toMatchObject({
+      action: {section: 'inventory', text: 'Collect'},
+      detail: 'They have stopped producing. Collect from them into the warehouse and the food store.',
+      headline: '2 buildings are full.',
+    });
+
+    // Nothing can be collected into a full store, so making room comes first
+    state.tribes[0].storage = {food: {capacity: 500, used: 500}, materials: {capacity: 1000, used: 1000}};
+    expect(line(state, 'output')).toMatchObject({
+      action: {section: 'inventory', text: 'Open inventory'},
+      detail: 'They have stopped producing. Make room in the warehouse and the food store to collect from them.',
+    });
+    expect(keys(state).slice(0, 2)).toEqual(['output', 'stores']);
+
+    // Any citizen can collect, so every citizen is told
+    state.tribes[0].leader_id = 2;
+    expect(keys(state)[0]).toBe('output');
   });
 
   test('warns a day before the meals run out, unless the battle comes first', () => {
@@ -322,7 +458,34 @@ describe('briefing', () => {
       headline: 'Meals run out in under a day.',
       signal: 'warn',
     });
+    expect(brief(state).items[0].detail).toBe(
+      'Citizens eat 6 a day, only from the food store. An empty food store halves gathering.',
+    );
     expect(brief(state, Date.parse(state.tournament.ends_at) - HOUR).needs).toBe(0);
+  });
+
+  test('points to the meals in the player’s own pack when the country runs short', () => {
+    const state = settled();
+    state.tribes[0].hungry = true;
+    expect(line(state, 'hungry')!.detail).toBe(
+      'The food store has no meals, so gathering runs at half speed, except for wheat and fish.',
+    );
+
+    state.viewer!.inventory = {bread: 4};
+    expect(line(state, 'hungry')).toMatchObject({
+      action: {section: 'inventory', text: 'Store your meals'},
+      detail:
+        'The food store has no meals, so gathering runs at half speed, except for wheat and fish. The 4 meals in ' +
+        'your pack feed no one.',
+    });
+
+    state.tribes[0].food = 3;
+    state.tribes[0].hungry = false;
+    state.viewer!.inventory = {bread: 1};
+    expect(line(state, 'meals')).toMatchObject({
+      action: {section: 'inventory', text: 'Store your meals'},
+      detail: 'Citizens eat 6 a day, only from the food store. The 1 meal in your pack feeds no one.',
+    });
   });
 
   test('shows the leader a player waiting to join ahead of a full store', () => {
@@ -333,7 +496,7 @@ describe('briefing', () => {
       applicant(8, 'ben', {kind: 'invitation', payer: 'tribe'}),
       applicant(7, 'cy', {tribe_id: 2}),
     ];
-    expect(keys(state).slice(0, 2)).toEqual(['applicants', 'store-country']);
+    expect(keys(state).slice(0, 2)).toEqual(['applicants', 'stores']);
     expect(brief(state).items[0]).toMatchObject({
       action: {section: 'rosters', text: 'Review'},
       detail: '1 request waiting.',
@@ -349,14 +512,14 @@ describe('briefing', () => {
 
     // Nobody can be welcomed without a free house, so the request can wait behind the store
     state.tribes[0].shelter = 2;
-    expect(keys(state).slice(0, 2)).toEqual(['store-country', 'applicants']);
+    expect(keys(state).slice(0, 2)).toEqual(['stores', 'applicants']);
     expect(line(state, 'applicants')).toMatchObject({
       detail: 'Every house is taken. Build another first.',
       signal: 'warn',
     });
 
     state.tribes[0].leader_id = 2;
-    expect(brief(state).needs).toBe(0);
+    expect(keys(state)).not.toContain('applicants');
   });
 
   test('nudges a player whose queue is empty', () => {
@@ -377,11 +540,11 @@ describe('briefing', () => {
   test('sends the leader to the army in the last day, ahead of everything else', () => {
     const state = settled();
     state.tribes[0].hungry = true;
-    state.units = [unit('catapult', {plot_id: null}), unit('catapult'), unit('catapult')];
+    state.units = [unit('catapult'), unit('catapult'), unit('catapult', {target_id: 2})];
     const lastDay = Date.parse(state.tournament.ends_at) - HOUR;
     expect(brief(state, lastDay).items[0]).toEqual({
       action: {section: 'military', text: 'Ready the army'},
-      detail: '1 catapult still waits in the armory. 2 placed weapons have no target.',
+      detail: '2 weapons have no target. A weapon with no target does not fight.',
       headline: 'The final battle is hours away.',
       key: 'battle',
       signal: 'alert',
@@ -389,9 +552,9 @@ describe('briefing', () => {
     // Before the last day the army comes after what is losing goods or hours now
     expect(keys(state)).toEqual(['hungry', 'army', 'queue']);
     expect(line(state, 'army')).toMatchObject({
-      action: {section: 'military', text: 'Place it'},
-      detail: 'Nothing fights until it stands on your land. 2 placed weapons have no target.',
-      headline: '1 catapult waits in the armory.',
+      action: {section: 'military', text: 'Aim them'},
+      detail: 'A weapon only strikes the country it is aimed at.',
+      headline: '2 weapons have no target.',
       signal: 'warn',
     });
     state.tribes[0].leader_id = 2;
@@ -399,26 +562,18 @@ describe('briefing', () => {
     expect(keys(state)).not.toContain('army');
   });
 
-  test('names the one weapon that has no target and where it stands', () => {
+  test('names the one weapon that has no target and opens the army on it', () => {
     const state = settled();
-    state.units = [unit('catapult'), unit('stone_wall')];
+    state.units = [unit('catapult', {id: 31}), unit('stone_wall')];
     expect(line(state, 'army')).toMatchObject({
-      action: {section: 'military', text: 'Aim it'},
-      detail: 'Catapult on Capital.',
+      action: {section: 'military?weapon=31', text: 'Aim it'},
+      detail: 'The catapult on Capital does not fight until it is aimed.',
       headline: '1 weapon has no target.',
     });
-    state.units.push(
-      unit('catapult'),
-      unit('stone_wall', {plot_id: null, quantity: 2}),
-      unit('catapult', {plot_id: null}),
-    );
-    expect(line(state, 'army')!.headline).toBe('3 weapons and defenses wait in the armory.');
-    state.units = [unit('catapult'), unit('catapult')];
-    expect(line(state, 'army')).toMatchObject({
-      action: {section: 'military', text: 'Aim them'},
-      detail: 'A weapon only strikes the country it is aimed at.',
-      headline: '2 weapons have no target.',
-    });
+
+    // A weapon listed for sale has no target by the leader's choice
+    state.units = [unit('catapult', {listing_id: 4}), unit('catapult', {target_id: 2})];
+    expect(keys(state)).not.toContain('army');
   });
 
   test('shows the three most pressing things and counts the rest', () => {
@@ -429,7 +584,7 @@ describe('briefing', () => {
     state.applications = [applicant(9, 'ana')];
     state.units = [unit('catapult')];
     expect(brief(state).needs).toBe(5);
-    expect(keys(state)).toEqual(['hungry', 'applicants', 'store-country']);
+    expect(keys(state)).toEqual(['hungry', 'applicants', 'stores']);
   });
 });
 

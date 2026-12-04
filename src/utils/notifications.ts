@@ -63,6 +63,9 @@ export const getNotificationPath = (payload: NotificationPayload): string | null
     case NotificationType.TRIBES_FOOD_LOW:
     case NotificationType.TRIBES_QUEUE_EMPTY:
       return getTribesPath(payload.tournament_id, 'production');
+    case NotificationType.TRIBES_GATHER_STOPPED:
+      // Room is made in a pack by moving goods into the country's stores
+      return getTribesPath(payload.tournament_id, 'inventory');
     case NotificationType.TRIBES_MENTION:
       return `${getTribesPath(payload.tournament_id, 'home')}?message=${payload.message_id}`;
     case NotificationType.TRIBES_TOURNAMENT_FINISHED:

@@ -1,3 +1,6 @@
+// The rows of the Marketplace: who stands behind a listing, a listing someone else offers or asks for with what the
+// player can do about it, and a listing of the player's own or their country's with the way to cancel it.
+
 import {ReactNode, useEffect, useRef} from 'react';
 import {Globe, MapPin} from 'lucide-react';
 
@@ -11,7 +14,7 @@ import {SEA_ITEMS} from '../IsoMap/placement';
 import {suits} from '../Military/model';
 import {usePickInput} from '../PlotMap/usePickInput';
 
-import {holdings, isOwn, isWeapon, party, PLACES, playerName} from './market';
+import {holdings, isOwn, isWeapon, party, PLACES, playerName, weaponFacts} from './market';
 import * as S from './Styles';
 
 // Who is behind a listing: the world's opening stock, a country, or a player and the country they belong to now. The
@@ -84,7 +87,7 @@ interface OfferProps {
   leader: boolean;
   listing: TribesListing;
   onAmount: (listing: TribesListing, text: string) => void;
-  // The leader picked a weapon or defense to buy, with what picked it: 'key', 'mouse', 'pen' or 'touch'
+  // The leader picked a weapon to buy, with what picked it: 'key', 'mouse', 'pen' or 'touch'
   onPlace: (listing: TribesListing, input: string) => void;
   state: TribesState;
   tribe?: Tribe;
@@ -117,8 +120,8 @@ export const Offer = ({account, amount, canPlay, leader, listing, onAmount, onPl
 
   const renderControl = () => {
     if (reason) return <S.Own>{reason}</S.Own>;
-    // A weapon or defense is never part of the goods order. It is bought on its own, where it is given its spot on
-    // the country's land. The treasury pays for it, whichever account the goods order uses.
+    // A weapon is never part of the goods order. It is bought on its own, where it is given its spot on the country's
+    // land. The treasury pays for it, whichever account the goods order uses.
     if (weapon)
       return (
         <S.Place onPointerDownCapture={pickInput.onPointerDownCapture}>
@@ -162,6 +165,7 @@ export const Offer = ({account, amount, canPlay, leader, listing, onAmount, onPl
       </S.Icon>
       <S.Name>
         <strong>{label(listing.item)}</strong>
+        {weapon && <S.Facts>{weaponFacts(state, tribe, listing)}</S.Facts>}
       </S.Name>
       {mode === 'supply' && !reason && <S.Have>You have {count(held)}</S.Have>}
       <Party listing={listing} state={state} />
@@ -188,20 +192,21 @@ interface ManagedProps {
   onCancel: (listing: TribesListing) => void;
   onConfirm: (listing: TribesListing | null) => void;
   state: TribesState;
+  tribe?: Tribe;
 }
 
 // One of the player's own listings or their country's, with what cancelling it gives back
-export const Managed = ({canCancel, closed, confirming, listing, onCancel, onConfirm, state}: ManagedProps) => {
+export const Managed = ({canCancel, closed, confirming, listing, onCancel, onConfirm, state, tribe}: ManagedProps) => {
   const keep = useRef<HTMLButtonElement>(null);
   const buying = listing.kind === 'buy';
-  const country = state.tribes.find((tribe) => tribe.id === listing.tribe_id);
+  const country = state.tribes.find((entry) => entry.id === listing.tribe_id);
   const name = label(listing.item).toLowerCase();
   const personal = listing.account === 'personal';
   const weapon = isWeapon(state, listing.item);
   let returned = `${count(listing.quantity)} ${name} go back to ${PLACES.goods[listing.account]}.`;
   if (buying)
     returned = `The ${count(listing.quantity * listing.price)} TNB set aside returns to ${PLACES.tnb[listing.account]}.`;
-  if (weapon) returned = `The ${name} returns to your country and can fight again.`;
+  if (weapon) returned = `The ${name} stays where it stands. It has no target, so it fights again once it is aimed.`;
 
   // The question takes the focus so a keyboard player answers it straight away
   useEffect(() => {
@@ -267,6 +272,7 @@ export const Managed = ({canCancel, closed, confirming, listing, onCancel, onCon
       <S.Name>
         <strong>{label(listing.item)}</strong>
         <S.Kind $buying={buying}>{buying ? 'Buying' : 'Selling'}</S.Kind>
+        {weapon && <S.Facts>{weaponFacts(state, tribe, listing)}</S.Facts>}
       </S.Name>
       {renderOwner()}
       <S.Price>

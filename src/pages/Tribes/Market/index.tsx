@@ -1,3 +1,6 @@
+// The Marketplace: every open listing on one sheet, with an order that fills many goods listings at once, the forms
+// that create listings beside it, and the dialog in which a leader places and buys a weapon.
+
 import {FormEvent, ReactNode, useEffect, useRef, useState} from 'react';
 import {
   CircleCheck,
@@ -8,6 +11,7 @@ import {
   Plus,
   Search,
   Store,
+  Swords,
   TriangleAlert,
   UserRound,
   X,
@@ -68,7 +72,7 @@ const Market = (props: TribesPanelProps) => {
   const [category, setCategory] = useState<Category>('all');
   const [confirming, setConfirming] = useState<number | null>(null);
   const [kind, setKind] = useState<ListingKind>('sell');
-  // The weapon or defense the leader is buying, with what picked it: 'key', 'mouse', 'pen' or 'touch'
+  // The weapon the leader is buying, with what picked it: 'key', 'mouse', 'pen' or 'touch'
   const [purchase, setPurchase] = useState<{input: string; listing: TribesListing} | null>(null);
   const [query, setQuery] = useState('');
   const [receipt, setReceipt] = useState<{id: number; text: string} | null>(null);
@@ -98,7 +102,7 @@ const Market = (props: TribesPanelProps) => {
   const filtering = category !== 'all' || !!query.trim();
 
   const held = holdings(state, tribe, account);
-  // Goods are ordered by quantity, many lines at once. A weapon or defense is bought on its own, where it is placed.
+  // Goods are ordered by quantity, many lines at once. A weapon is bought on its own, where it is placed.
   const tradeable = (listing: TribesListing) =>
     trading &&
     !isOwn(state, tribe, listing) &&
@@ -209,8 +213,8 @@ const Market = (props: TribesPanelProps) => {
             {count(tribe?.storage?.materials.capacity)}
           </span>
           <span>
-            <ItemIcon item="silo" size={18} />
-            Silo <strong>{count(tribe?.storage?.food.used)}</strong> / {count(tribe?.storage?.food.capacity)}
+            <ItemIcon item="food_store" size={18} />
+            Food store <strong>{count(tribe?.storage?.food.used)}</strong> / {count(tribe?.storage?.food.capacity)}
           </span>
         </S.Balances>
       );
@@ -385,6 +389,7 @@ const Market = (props: TribesPanelProps) => {
             onCancel={handleCancel}
             onConfirm={(value) => setConfirming(value?.id ?? null)}
             state={state}
+            tribe={tribe}
           />
         ) : (
           <Offer
@@ -657,8 +662,8 @@ const Market = (props: TribesPanelProps) => {
             <li>
               <ItemIcon item="treasury" size={22} />
               <span>
-                <strong>Country trades</strong> use the treasury, warehouse and silo. Any citizen can cancel country
-                goods listings; the leader manages weapons.
+                <strong>Country trades</strong> use the treasury, warehouse and food store. Any citizen can cancel
+                country goods listings; the leader manages weapons.
               </span>
             </li>
             <li>
@@ -671,7 +676,15 @@ const Market = (props: TribesPanelProps) => {
             <li>
               <CircleCheck aria-hidden size={18} />
               <span>
-                <strong>Orders are all or nothing.</strong> Every line completes together, or none of them does.
+                <strong>Orders are all or nothing.</strong> Every line completes together, or none of them does. An
+                order is refused when the pack, warehouse or food store that receives the goods has no room for them.
+              </span>
+            </li>
+            <li>
+              <Swords aria-hidden size={18} />
+              <span>
+                <strong>Weapons are sold where they stand.</strong> Only a leader lists one, and only a leader buys one,
+                for the country. A listed weapon has no target and does not fight. Defenses are never sold.
               </span>
             </li>
             <li>

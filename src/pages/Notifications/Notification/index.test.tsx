@@ -380,6 +380,33 @@ describe('news from a country tournament', () => {
       expect(query('a[href^="/profile"]')).toBeNull();
     });
 
+    it('tells a gatherer what they brought in before their pack filled up', async () => {
+      const stopped = {
+        gathers: [{expected: 20, gathered: 10, item: 'timber'}],
+        notification_type: NotificationType.TRIBES_GATHER_STOPPED,
+        queue_empty: false,
+      };
+      await show(stopped);
+
+      expect(linkName()).toBe('Your pack is full, so your gathering stopped | Open your pack');
+      expect(container).toHaveTextContent(
+        'You gathered 10 of 20 timber. Move goods into the warehouse or the food store to make room.',
+      );
+      expect(container).not.toHaveTextContent('Your work queue is now empty.');
+      // Room is made in the pack on the Inventory page
+      expect(link()).toHaveAttribute('href', '/tribes/tournaments/2/inventory');
+
+      // Gathers that were waiting behind it found the pack full, and the stop emptied the queue
+      await show({
+        ...stopped,
+        gathers: [...stopped.gathers, {expected: 40, gathered: 0, item: 'iron_ore'}],
+        queue_empty: true,
+      });
+      expect(container).toHaveTextContent(
+        'You gathered 10 of 20 timber and no iron ore. Move goods into the warehouse or the food store to make room. Your work queue is now empty.',
+      );
+    });
+
     it('names the job in the words of the game', async () => {
       await show({...reminder, last_job: {item: 'bread', kind: 'craft', quantity: 20}});
       expect(container).toHaveTextContent('Your last job, making 20 bread, has finished.');

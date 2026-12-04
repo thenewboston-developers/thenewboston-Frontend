@@ -3,7 +3,7 @@ import {createRoot, Root} from 'react-dom/client';
 import {MemoryRouter} from 'react-router-dom';
 
 import {getTribesPlot} from 'api/tribes';
-import {TribesBuilding, TribesJob, TribesPlotDetail, TribesState, TribesUnit} from 'types/tribes';
+import {TribesBuilding, TribesJob, TribesPlotDetail, TribesSite, TribesState} from 'types/tribes';
 
 import Tribes from './index';
 import {testState} from './testState';
@@ -21,6 +21,8 @@ let container: HTMLDivElement;
 let root: Root;
 let state: TribesState;
 const action = jest.fn();
+// What the server said the last action did, when it said anything
+const takeNotice = jest.fn<string | null, []>(() => null);
 const button = (text: string) =>
   Array.from(container.querySelectorAll('button')).find((entry) => entry.textContent?.trim() === text)!;
 const render = async (section = 'home') =>
@@ -145,64 +147,6 @@ const plotDetail = (plotId: number, buildings: TribesBuilding[] = []): TribesPlo
 // Answers each plot request with that plot's detail
 const servePlots = (buildings: Record<number, TribesBuilding[]> = {}) =>
   jest.mocked(getTribesPlot).mockImplementation(async (_tournament, plotId) => plotDetail(plotId, buildings[plotId]));
-// A card in the armory, found by the name of what waits there
-const armoryCard = (name: string) =>
-  Array.from(container.querySelectorAll<HTMLButtonElement>('button[aria-label*=" in the armory."]')).find((entry) =>
-    entry.getAttribute('aria-label')!.startsWith(`${name}:`),
-  )!;
-// An entry in the list of what the country has deployed
-const deployedUnit = (id: number) => container.querySelector(`button[data-unit-id="${id}"]`) as HTMLButtonElement;
-// A catapult as the snapshot lists it: in the armory unless told where it stands
-const catapultUnit = (id: number, placed: Partial<TribesUnit> = {}): TribesUnit => ({
-  controller_id: 1,
-  id,
-  item: 'catapult',
-  plot_id: null,
-  quantity: 1,
-  size: 3,
-  target_id: null,
-  tribe_id: 1,
-  valid_target_ids: [],
-  x: null,
-  y: null,
-  ...placed,
-});
-// Makes the server keep what the leader deploys: each accepted order moves the weapon in the snapshot, and each plot
-// is read with the weapons that stand on it
-const keepDeployments = () => {
-  action.mockImplementation(async (name: string, data: Record<string, number | null>) => {
-    if (name !== 'deploy') return true;
-    state.units = state.units.map((unit) =>
-      unit.id === data.unit_id
-        ? {
-            ...unit,
-            plot_id: data.plot_id ?? unit.plot_id,
-            target_id: data.target_id,
-            x: data.tile_x ?? unit.x,
-            y: data.tile_y ?? unit.y,
-          }
-        : unit,
-    );
-    return true;
-  });
-  jest.mocked(getTribesPlot).mockImplementation(async (_tournament, plotId) =>
-    plotDetail(
-      plotId,
-      state.units
-        .filter((unit) => unit.plot_id === plotId)
-        .map((unit) => ({
-          ...farm,
-          capacity: 0,
-          id: unit.id,
-          item: unit.item,
-          rate: 0,
-          size: unit.size,
-          x: unit.x!,
-          y: unit.y!,
-        })),
-    ),
-  );
-};
 // Keeps the next action on its way, as a slow server would, until the returned function settles it
 const holdNextAction = () => {
   let settle: (done: boolean) => void = () => undefined;
@@ -228,6 +172,17 @@ const farm: TribesBuilding = {
 };
 // A house to stand beside the farm. Houses cannot be demolished.
 const house: TribesBuilding = {...farm, capacity: 0, id: 12, item: 'house', level: 1, rate: 0, x: 8, y: 8};
+// A country with none of its own buildings standing, and one of them as the snapshot lists it
+const NO_SITES = {food_store: null, furnace: null, treasury: null, warehouse: null, workshop: null};
+const site = (id: number, placed: Partial<TribesSite> = {}): TribesSite => ({
+  id,
+  level: 1,
+  plot_id: 1,
+  status: 'ready',
+  x: 0,
+  y: 0,
+  ...placed,
+});
 // The viewer's own work, running for 23½ more hours, so a 24-hour queue has no room for another hour
 const fullQueue: TribesJob = {
   id: 9,
@@ -261,6 +216,7 @@ beforeEach(() => {
     retry: jest.fn(),
     retrying: false,
     state,
+    takeNotice,
     unconfirmed: false,
     uploadEmblem: jest.fn(),
     uploadMessageImage: jest.fn(),
@@ -657,8 +613,10 @@ test('reminds citizens on the overview while their country votes, without naming
   expect(container).toHaveTextContent('Last result · Election 1');
 });
 
-test('only the leader can remove members and manage weapon targets', async () => {
+test('shows a citizen the Military page without the leader’s orders', async () => {
+  // India holds land within a catapult's reach of the capital, and the country's catapult has no target yet
   state.viewer!.id = 2;
+  state.plots.push({id: 5, x: 2, y: 0, terrain: 'land', tribe_id: 2, country_code: 'IN', price: 0, buildings: []});
   state.units = [
     {
       id: 5,
@@ -675,45 +633,14 @@ test('only the leader can remove members and manage weapon targets', async () =>
     },
   ];
   await render('military');
-  expect(container).toHaveTextContent('Build together. The leader aims.');
-  expect(button('Move')).toBeUndefined();
-  expect(button('Set target')).toBeUndefined();
-  expect(map('Plot map')).toBeNull();
-  expect(getTribesPlot).not.toHaveBeenCalled();
-  // A member sees what is missing and who can settle it, and can still select the weapon to see its range
-  expect(container).toHaveTextContent('Catapult has no target. Its 80 damage will not count until maya aims it.');
-  expect(deployedUnit(5)).toHaveTextContent('CatapultCapital · tile 5, 5No target');
-  expect(button('Aim')).toBeUndefined();
+  // A citizen sees what is missing and who can settle it, with nothing to aim, move or sell
+  expect(container).toHaveTextContent('Only the leader, maya, moves, aims and sells weapons.');
+  expect(container).toHaveTextContent(
+    'The catapult has no target. It does not fight until maya aims it, so its 80 damage does not count.',
+  );
   expect(button('Aim at India')).toBeUndefined();
-});
-
-test('lets a member manufacture weapons without choosing a deployed footprint', async () => {
-  state.viewer!.id = 2;
-  state.units = [
-    {
-      id: 5,
-      tribe_id: 1,
-      controller_id: 1,
-      item: 'catapult',
-      quantity: 1,
-      plot_id: null,
-      x: null,
-      y: null,
-      size: 3,
-      target_id: null,
-      valid_target_ids: [],
-    },
-  ];
-  // The country has the workshop and the lumber a catapult takes
-  state.plots[0].buildings = ['workshop'];
-  state.tribes[0].inventory = {lumber: 20};
-  await render('military');
-  expect(container).toHaveTextContent('1 catapult waits for maya to place it. It does not fight until then.');
-  expect(armoryCard('Catapult')).toBeUndefined();
-  expect(map('Plot map')).toBeNull();
-  expect(container).toHaveTextContent('Waits in the country armory until the leader places it.');
-  await submit('Queue weapon');
-  expect(action).toHaveBeenCalledWith('queue_job', {kind: 'craft', item: 'catapult', quantity: 1, source: 'tribe'});
+  expect(button('Move')).toBeUndefined();
+  expect(action).not.toHaveBeenCalled();
 });
 
 test('shows a refused action for a moment and in its own section, without a Refresh that could not help', async () => {
@@ -774,284 +701,6 @@ test('keeps a failed read on screen with a Refresh until the game can be read ag
   }
 });
 
-test('hands the leader a weapon picked from the armory and places it where the keyboard cursor stands', async () => {
-  state.units = [catapultUnit(5)];
-  keepDeployments();
-  await render('military');
-  // The capital is open from the start, and nothing is asked about tiles or plots
-  expect(getTribesPlot).toHaveBeenCalledWith(1, 1, expect.any(AbortSignal));
-  expect(container.querySelector('[name="plot_id"], [name="tile_x"], [name="tile_y"]')).toBeNull();
-  expect(container).toHaveTextContent('Nothing is deployed yet.');
-  expect(armoryCard('Catapult')).toHaveAttribute(
-    'aria-label',
-    'Catapult: 3 × 3 tiles, 80 damage, range 2 plots. 1 in the armory.',
-  );
-  // A card picked with the keyboard hands the catapult to the plot map, whose cursor starts in the middle of the plot
-  await act(async () => armoryCard('Catapult').click());
-  expect(armoryCard('Catapult')).toHaveAttribute('aria-pressed', 'true');
-  expect(map('Plot map: choose where the catapult stands')).toHaveFocus();
-  expect(container).toHaveTextContent('Tile 9, 9: Grass. Catapult from tile 8, 8: fits here');
-  expect(container).toHaveTextContent('Enter places it here.');
-  expect(container).not.toHaveTextContent('Hold Shift');
-  expect(container).toHaveTextContent('Placing the catapult');
-  expect(container).toHaveTextContent('No other country is within 2 plots of this plot.');
-  await press(map('Plot map'), ['ArrowLeft', 'Enter']);
-  expect(action).toHaveBeenCalledTimes(1);
-  expect(action).toHaveBeenCalledWith('deploy', {plot_id: 1, target_id: null, tile_x: 6, tile_y: 7, unit_id: 5});
-  // Nothing is left in hand or in the armory, and the catapult is open where it stands
-  expect(map('Plot map: choose')).toBeNull();
-  expect(armoryCard('Catapult')).toBeUndefined();
-  expect(container).toHaveTextContent('The armory is empty.');
-  expect(deployedUnit(5)).toHaveAttribute('aria-pressed', 'true');
-  expect(deployedUnit(5)).toHaveTextContent('CatapultCapital · tile 7, 8');
-  expect(button('Move')).toBeDefined();
-});
-
-test('shows one card for the armory’s weapons of a kind, and takes the next one while Shift is held', async () => {
-  state.units = [catapultUnit(5), catapultUnit(6)];
-  keepDeployments();
-  await render('military');
-  expect(armoryCard('Catapult')).toHaveTextContent('Catapult × 2');
-  await act(async () => armoryCard('Catapult').click());
-  expect(container).toHaveTextContent('Enter places it here. Hold Shift to place the next one.');
-  await act(async () => {
-    map('Plot map').dispatchEvent(new KeyboardEvent('keydown', {bubbles: true, key: 'Enter', shiftKey: true}));
-  });
-  expect(action).toHaveBeenLastCalledWith('deploy', {plot_id: 1, target_id: null, tile_x: 7, tile_y: 7, unit_id: 5});
-  // The second catapult is in hand, and it is the last
-  expect(map('Plot map: choose where the catapult stands')).not.toBeNull();
-  expect(armoryCard('Catapult')).toHaveAttribute('aria-pressed', 'true');
-  expect(armoryCard('Catapult')).toHaveAttribute('aria-label', expect.stringContaining('1 in the armory.'));
-  expect(container).not.toHaveTextContent('Hold Shift');
-  // It cannot stand on the first one
-  await press(map('Plot map'), ['Enter']);
-  expect(action).toHaveBeenCalledTimes(1);
-  expect(container).toHaveTextContent('Part of this footprint is already built on.');
-  await press(map('Plot map'), [...repeat('ArrowRight', 3), 'Enter']);
-  expect(action).toHaveBeenLastCalledWith('deploy', {plot_id: 1, target_id: null, tile_x: 10, tile_y: 7, unit_id: 6});
-  expect(map('Plot map: choose')).toBeNull();
-  // Escape puts a weapon back from anywhere on the page
-  state.units = [...state.units, catapultUnit(7)];
-  await render('military');
-  await act(async () => armoryCard('Catapult').click());
-  expect(map('Plot map: choose')).not.toBeNull();
-  await act(async () => {
-    document.dispatchEvent(new KeyboardEvent('keydown', {bubbles: true, key: 'Escape'}));
-  });
-  expect(map('Plot map: choose')).toBeNull();
-  expect(armoryCard('Catapult')).toHaveAttribute('aria-pressed', 'false');
-});
-
-test('opens the plot a deployed weapon stands on, where the leader aims it and moves it over its own tiles', async () => {
-  state.plots.push(
-    {id: 3, x: 0, y: 1, terrain: 'land', tribe_id: 1, country_code: 'US', price: 0, buildings: []},
-    {id: 4, x: 1, y: 1, terrain: 'land', tribe_id: 2, country_code: 'IN', price: 0, buildings: []},
-  );
-  state.units = [catapultUnit(5, {plot_id: 3, target_id: 2, valid_target_ids: [2], x: 4, y: 4})];
-  keepDeployments();
-  await render('military');
-  expect(container).toHaveTextContent('Plot 1, 1');
-  expect(deployedUnit(5)).toHaveTextContent('CatapultSouth land · tile 5, 5 · aimed at India');
-  expect(button('Move')).toBeUndefined();
-  await act(async () => deployedUnit(5).click());
-  expect(getTribesPlot).toHaveBeenLastCalledWith(1, 3, expect.any(AbortSignal));
-  expect(container).toHaveTextContent('Plot 1, 2');
-  expect(container).toHaveTextContent('Aimed at India');
-  // Only the countries in range are offered as targets
-  expect(Array.from(field('target_id').querySelectorAll('option'), (option) => option.textContent)).toEqual([
-    'No target',
-    'India',
-  ]);
-  expect(field('target_id').value).toBe('2');
-  await change(field('target_id'), '');
-  await submit('Set target');
-  expect(action).toHaveBeenLastCalledWith('deploy', {target_id: null, unit_id: 5});
-  expect(container).toHaveTextContent('No target');
-  expect(field('target_id').value).toBe('');
-  await change(field('target_id'), '2');
-  await submit('Set target');
-  expect(action).toHaveBeenLastCalledWith('deploy', {target_id: 2, unit_id: 5});
-  // Move picks it up. The keyboard cursor starts where it stands, and its own tiles are free for it.
-  await act(async () => button('Move').click());
-  expect(map('Plot map: choose where the catapult stands')).toHaveFocus();
-  expect(container).toHaveTextContent('From this plot it reaches India.');
-  expect(button('Leave it where it is')).toBeDefined();
-  await press(map('Plot map'), [...repeat('ArrowRight', 2), 'Enter']);
-  expect(action).toHaveBeenLastCalledWith('deploy', {plot_id: 3, target_id: 2, tile_x: 6, tile_y: 4, unit_id: 5});
-  expect(map('Plot map: choose')).toBeNull();
-  expect(deployedUnit(5)).toHaveTextContent('CatapultSouth land · tile 7, 5 · aimed at India');
-  // Leaving it where it is sends nothing
-  await act(async () => button('Move').click());
-  await act(async () => button('Leave it where it is').click());
-  expect(action).toHaveBeenCalledTimes(3);
-  expect(map('Plot map: choose')).toBeNull();
-});
-
-test('carries a weapon in hand to another of the country’s plots, and clears a target that is out of range there', async () => {
-  state.plots.push(
-    {id: 3, x: 0, y: 1, terrain: 'land', tribe_id: 2, country_code: 'IN', price: 0, buildings: []},
-    {id: 4, x: 2, y: 0, terrain: 'sea', tribe_id: null, price: 30, buildings: []},
-    {id: 5, x: 3, y: 0, terrain: 'land', tribe_id: 1, country_code: 'US', price: 0, buildings: []},
-  );
-  state.units = [catapultUnit(5, {plot_id: 1, target_id: 2, valid_target_ids: [2], x: 4, y: 4})];
-  keepDeployments();
-  await render('military');
-  await act(async () => deployedUnit(5).click());
-  await act(async () => button('Move').click());
-  expect(container).toHaveTextContent('From this plot it reaches India.');
-  // Another country's plot is not a place for it, and it stays in hand
-  await pick('World map', ['ArrowDown']);
-  expect(container).toHaveTextContent('Weapons and defenses stand on your own country’s plots.');
-  expect(container).toHaveTextContent('Plot 1, 1');
-  // One of the country's own plots opens, three plots from India: too far for a catapult
-  await pick('World map', ['ArrowUp', ...repeat('ArrowRight', 3)]);
-  expect(getTribesPlot).toHaveBeenLastCalledWith(1, 5, expect.any(AbortSignal));
-  expect(container).toHaveTextContent('Plot 4, 1');
-  expect(container).toHaveTextContent('No other country is within 2 plots of this plot.');
-  expect(container).toHaveTextContent(
-    'It is aimed at India, which is out of range from this plot. Placing it here clears its target.',
-  );
-  await pick('Plot map');
-  expect(action).toHaveBeenCalledTimes(1);
-  expect(action).toHaveBeenCalledWith('deploy', {plot_id: 5, target_id: null, tile_x: 7, tile_y: 7, unit_id: 5});
-  expect(deployedUnit(5)).toHaveTextContent('CatapultEast land · tile 8, 8');
-  expect(deployedUnit(5)).not.toHaveTextContent('aimed at');
-});
-
-test('pins a weapon picked by a finger to a free spot, where Place deploys it and a refused order leaves it', async () => {
-  state.units = [catapultUnit(5)];
-  // jsdom lays nothing out, and the pin's buttons are placed against the map's frame
-  const measured = jest.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
-    bottom: 450,
-    height: 450,
-    left: 0,
-    right: 600,
-    toJSON: () => ({}),
-    top: 0,
-    width: 600,
-    x: 0,
-    y: 0,
-  });
-  const pin = () => container.querySelector('[role="group"][aria-label="Place the catapult"]');
-  try {
-    servePlots();
-    await render('military');
-    // A press by a finger on the card, then the click that follows it
-    await act(async () => {
-      const down = new MouseEvent('pointerdown', {bubbles: true});
-      Object.defineProperty(down, 'pointerType', {value: 'touch'});
-      armoryCard('Catapult').dispatchEvent(down);
-      armoryCard('Catapult').dispatchEvent(new MouseEvent('click', {bubbles: true, detail: 1}));
-    });
-    expect(pin()).not.toBeNull();
-    expect(container).toHaveTextContent('Drag it into place, then tap Place.');
-    action.mockResolvedValueOnce(false);
-    await act(async () => (pin()!.querySelector('button') as HTMLButtonElement).click());
-    expect(action).toHaveBeenLastCalledWith('deploy', {plot_id: 1, target_id: null, tile_x: 6, tile_y: 6, unit_id: 5});
-    expect(pin()).not.toBeNull();
-    keepDeployments();
-    await act(async () => (pin()!.querySelector('button') as HTMLButtonElement).click());
-    expect(action).toHaveBeenCalledTimes(2);
-    expect(pin()).toBeNull();
-    expect(deployedUnit(5)).toHaveTextContent('CatapultCapital · tile 7, 7');
-  } finally {
-    measured.mockRestore();
-  }
-});
-
-test('opens the country’s sea for a war galley picked on land, and says so when the country holds none', async () => {
-  state.catalog.units.war_galley = {damage: 60, range: 2, sea: true, size: 3};
-  state.units = [{...catapultUnit(5), item: 'war_galley'}];
-  servePlots();
-  await render('military');
-  expect(armoryCard('War galley')).toHaveAttribute('aria-disabled', 'true');
-  expect(armoryCard('War galley')).toHaveTextContent('Needs a sea plot, and your country holds none.');
-  await act(async () => armoryCard('War galley').click());
-  expect(map('Plot map: choose')).toBeNull();
-  // With a sea plot of its own, picking the galley opens that plot instead of the capital's land
-  state.plots = state.plots.map((plot) => (plot.id === 2 ? {...plot, country_code: 'US', tribe_id: 1} : plot));
-  await render('military');
-  expect(armoryCard('War galley')).toHaveAttribute('aria-disabled', 'false');
-  await act(async () => armoryCard('War galley').click());
-  expect(getTribesPlot).toHaveBeenLastCalledWith(1, 2, expect.any(AbortSignal));
-  expect(container).toHaveTextContent('Plot 2, 1');
-  expect(map('Plot map: choose where the war galley stands')).not.toBeNull();
-  expect(container).toHaveTextContent('War galley from tile 8, 8: fits here');
-});
-
-test('lists what is deployed kind by kind, and its pieces plot by plot whatever order the server sends them in', async () => {
-  state.plots.push({id: 5, x: 3, y: 0, terrain: 'land', tribe_id: 1, country_code: 'US', price: 0, buildings: []});
-  state.units = [
-    catapultUnit(9, {plot_id: 5, x: 1, y: 1}),
-    catapultUnit(7, {plot_id: 1, x: 8, y: 8}),
-    catapultUnit(6, {plot_id: 1, x: 1, y: 1}),
-  ];
-  servePlots();
-  await render('military');
-  const pieces = () =>
-    Array.from(container.querySelectorAll('button[data-unit-id]')).map((entry) => entry.getAttribute('data-unit-id'));
-  // Three of a kind are one row, which says what they add up to and where they stand
-  const kind = container.querySelector<HTMLButtonElement>('button[aria-expanded]')!;
-  expect(kind).toHaveTextContent('Catapult × 3240 damage · Capital and East landNo targetShow tiles');
-  expect(kind).toHaveAttribute('aria-expanded', 'false');
-  expect(pieces()).toEqual([]);
-  // The row's own button aims the first of them
-  expect(button('Aim')).toHaveAttribute('aria-label', 'Aim the catapult');
-  // Opened, the kind lists its pieces by where each stands
-  await act(async () => kind.click());
-  expect(kind).toHaveAttribute('aria-expanded', 'true');
-  expect(kind).toHaveTextContent('Hide tiles');
-  expect(pieces()).toEqual(['6', '7', '9']);
-  expect(deployedUnit(6)).toHaveTextContent('CapitalTile 2, 2No target');
-  expect(deployedUnit(9)).toHaveTextContent('East landTile 2, 2No target');
-});
-
-test('says at the top of Military what counts in the battle, and aims a weapon without a target from there', async () => {
-  const wall = (id: number, x: number): TribesUnit => ({
-    ...catapultUnit(id, {plot_id: 1, x, y: 0}),
-    item: 'stone_wall',
-  });
-  state.plots.push({id: 4, x: 1, y: 1, terrain: 'land', tribe_id: 2, country_code: 'IN', price: 0, buildings: []});
-  state.units = [
-    catapultUnit(5, {plot_id: 1, target_id: 2, valid_target_ids: [2], x: 1, y: 1}),
-    catapultUnit(6, {plot_id: 1, valid_target_ids: [2], x: 8, y: 8}),
-    wall(7, 12),
-    wall(8, 13),
-  ];
-  keepDeployments();
-  await render('military');
-  const strip = () => container.querySelector('[aria-label="Battle readiness"]')!;
-  expect(strip()).toHaveTextContent('Attack160damage80 aimed at India · 80 not aimed');
-  expect(strip()).toHaveTextContent('Defense200blocked2 pieces take that much off the damage aimed at you');
-  expect(strip().querySelector('[role="status"]')).toHaveTextContent(
-    'Catapult has no target. Its 80 damage will not count.',
-  );
-  // The list marks the same weapon under its kind, with weapons before defenses
-  const kinds = Array.from(container.querySelectorAll('button[aria-expanded]'), (entry) => entry.textContent);
-  expect(kinds).toEqual([
-    'Catapult × 2160 damage · Capital1 no targetShow tiles',
-    'Stone wall × 2200 defense · CapitalShow tiles',
-  ]);
-  // Only the weapons can be aimed. The button on the row opens the weapon where its target is chosen.
-  expect(Array.from(container.querySelectorAll('button')).filter((entry) => entry.textContent === 'Aim')).toHaveLength(
-    1,
-  );
-  await act(async () => button('Aim').click());
-  expect(deployedUnit(6)).toHaveAttribute('aria-pressed', 'true');
-  expect(field('target_id')).toHaveFocus();
-  expect(field('target_id').value).toBe('');
-  // It reaches one country only, so the strip aims it there in one press
-  await act(async () => button('Aim at India').click());
-  expect(action).toHaveBeenLastCalledWith('deploy', {target_id: 2, unit_id: 6});
-  await render('military');
-  expect(strip()).toHaveTextContent('Attack160damageall aimed at India');
-  expect(strip().querySelector('[role="status"]')).toHaveTextContent(
-    'Every weapon is placed and aimed. All of the attack counts.',
-  );
-  expect(button('Aim at India')).toBeUndefined();
-  expect(button('Aim')).toBeUndefined();
-});
-
 test('opens a plot from the world map and builds what is picked from the menu where the keyboard cursor stands', async () => {
   state.plots.push({id: 3, x: 0, y: 1, terrain: 'land', tribe_id: 1, country_code: 'US', price: 0, buildings: []});
   state.tribes[0].inventory = {timber: 20, stone: 20, bread: 8};
@@ -1067,8 +716,8 @@ test('opens a plot from the world map and builds what is picked from the menu wh
   expect(getTribesPlot).toHaveBeenCalledTimes(2);
   expect(getTribesPlot).toHaveBeenLastCalledWith(1, 3, expect.any(AbortSignal));
   expect(container).toHaveTextContent('Plot 1, 2');
-  // The menu holds what is built in place. Weapons are deployed from the armory.
-  expect(menu()).toEqual(['House', 'Farm', 'Stone wall']);
+  // The menu holds everything that stands on a tile: buildings, defenses and weapons
+  expect(menu()).toEqual(['House', 'Farm', 'Stone wall', 'Catapult']);
   // A card picked with the keyboard hands the house to the plot map, whose cursor starts in the middle of the plot
   await act(async () => menuCard('House').click());
   expect(menuCard('House')).toHaveAttribute('aria-pressed', 'true');
@@ -1082,12 +731,10 @@ test('opens a plot from the world map and builds what is picked from the menu wh
   expect(action).toHaveBeenCalledWith('queue_job', {
     kind: 'build',
     item: 'house',
-    quantity: 1,
     plot_id: 3,
     tile_x: 2,
     tile_y: 3,
     source: 'tribe',
-    destination: 'tribe',
   });
   // Nothing is left in hand, and the new site is open with its progress and the way to cancel it
   expect(menuCard('House')).toHaveAttribute('aria-pressed', 'false');
@@ -1180,12 +827,12 @@ test('keeps the open plot on the map, faded, until the next one arrives', async 
   expect(map('Plot map')).toBe(frame);
   expect(frame.closest('[aria-busy="true"]')).not.toBeNull();
   expect(container).toHaveTextContent('Opening South land…');
-  expect(container).not.toHaveTextContent('Pick a building');
+  expect(container).not.toHaveTextContent('Pick something, then choose its spot');
   await act(async () => arrive(plotDetail(3)));
   expect(map('Plot map')).toBe(frame);
   expect(frame.closest('[aria-busy="true"]')).toBeNull();
   expect(container).not.toHaveTextContent('Opening South land…');
-  expect(container).toHaveTextContent('Pick a building');
+  expect(container).toHaveTextContent('Pick something, then choose its spot');
 });
 
 test('reads the open plot again only when the snapshot shows a change there or a minute has passed', async () => {
@@ -1238,7 +885,7 @@ test('offers only what can stand on the plot’s ground, and puts what is in han
   state.tribes[0].inventory = {timber: 20, stone: 20};
   servePlots();
   await render('world');
-  expect(menu()).toEqual(['House', 'Farm', 'Stone wall']);
+  expect(menu()).toEqual(['House', 'Farm', 'Stone wall', 'Catapult']);
   await act(async () => menuCard('House').click());
   expect(menuCard('House')).toHaveAttribute('aria-pressed', 'true');
   // Escape puts the house back wherever the focus is
@@ -1258,7 +905,7 @@ test('offers only what can stand on the plot’s ground, and puts what is in han
   expect(container).toHaveTextContent('Plot 2, 1');
   expect(menu()).toEqual(['Dock']);
   await pick('World map', ['ArrowLeft']);
-  expect(menu()).toEqual(['House', 'Farm', 'Stone wall']);
+  expect(menu()).toEqual(['House', 'Farm', 'Stone wall', 'Catapult']);
   expect(menuCard('House')).toHaveAttribute('aria-pressed', 'false');
 });
 
@@ -1468,16 +1115,19 @@ test('sends a player from the build menu to gather what it is short of, with the
   await act(async () => container.querySelector<HTMLInputElement>('input[name="source"][value="personal"]')!.click());
   expect(menuNote()).toHaveTextContent('The house needs 20 timber and 20 stone. Your pack has no stone.');
   await act(async () => button('Gather stone').click());
-  // Production opens with the gather form on stone, set to deliver to the pack the house would be built from
+  // Production opens with the gather form on stone. What is gathered always goes to the gatherer's pack, so the
+  // form asks for no place to deliver it.
   const gather = Array.from(container.querySelectorAll('h2'))
     .find((heading) => heading.textContent === 'Gather resources')!
     .closest('section')!;
   expect(gather.querySelector<HTMLInputElement>('input[name="item"][value="stone"]')).toBeChecked();
-  expect(gather.querySelector<HTMLInputElement>('input[name="destination"][value="personal"]')).toBeChecked();
+  expect(gather.querySelector('[name="destination"]')).toBeNull();
 });
 
 test('counts stone blocks and iron ingots in the plural in what building costs and what storage lacks', async () => {
-  // The server's fortress, raised in a country workshop, and its stone wall, which covers a single tile
+  // The server's fortress, raised in a country workshop, and its stone wall, which covers a single tile. No weapons
+  // here, so the menu's note stays short enough to name every good.
+  state.catalog.units = {};
   state.catalog.defenses.fortress = 400;
   state.catalog.defense_sizes = {fortress: 2, stone_wall: 1};
   state.catalog.recipes.fortress = {inputs: {stone_block: 40, iron_ingot: 10}, seconds: 14400, facility: 'workshop'};
@@ -1498,12 +1148,13 @@ test('counts stone blocks and iron ingots in the plural in what building costs a
   );
   expect(menuCard('Fortress')).toHaveTextContent('Needs a finished workshop.');
   // A workshop still being built is not one yet
-  const building: TribesJob = {...fullQueue, item: 'workshop', kind: 'build', plot_id: 1, user_id: 2};
-  state = {...state, jobs: [building], plots: [{...state.plots[0], buildings: ['workshop']}, state.plots[1]]};
+  const workshop = site(30, {status: 'constructing'});
+  state = {...state, tribes: [{...state.tribes[0], sites: {...NO_SITES, workshop}}, ...state.tribes.slice(1)]};
   await render('world');
   expect(menuCard('Fortress')).toHaveTextContent('Needs a finished workshop.');
   // Once it stands, the fortress is short of its materials. A single stone block short reads in the singular.
-  state = {...state, jobs: [], tribes: [{...state.tribes[0], inventory: {stone_block: 9}}, ...state.tribes.slice(1)]};
+  const sites = {...NO_SITES, workshop: {...workshop, status: 'ready' as const}};
+  state = {...state, tribes: [{...state.tribes[0], inventory: {stone_block: 9}, sites}, ...state.tribes.slice(1)]};
   await render('world');
   expect(named('Fortress')).toBe(
     'Fortress: 2 by 2 tiles, 4h 0m, costs 40 stone blocks and 10 iron ingots. Short of 31 stone blocks and 10 iron ingots.',
@@ -1565,6 +1216,198 @@ test('shows what claiming a neighbouring plot costs, why it cannot be claimed an
   expect(container).toHaveTextContent('India is claiming this plot. Settling takes 2h 0m. sam’s claim ends around');
   expect(container).toHaveTextContent('2h 0m from now.');
   expect(button('Claim in progress')).toBeDisabled();
+});
+
+// The country's own buildings as a plot's detail lists them
+const standing = (item: string, id: number, placed: Partial<TribesBuilding> = {}): TribesBuilding => ({
+  ...farm,
+  capacity: 0,
+  id,
+  item,
+  level: 1,
+  rate: 0,
+  ...placed,
+});
+// The catalog of a game with a town on every capital and a workshop to build
+const withTown = () => {
+  state.catalog.buildings = {
+    ...state.catalog.buildings,
+    food_store: {resource: null, size: 3},
+    treasury: {resource: null, size: 2},
+    warehouse: {resource: null, size: 3},
+    workshop: {resource: null, size: 2},
+  };
+  state.catalog.facilities = ['furnace', 'workshop'];
+  state.catalog.town = ['warehouse', 'food_store', 'treasury'];
+  state.tribes[0].capital_id = 1;
+};
+// What opens under the plot map for one of the country's places
+const place = (name: string) => container.querySelector<HTMLElement>(`section[aria-label="${name}"]`);
+
+test('builds a weapon where it will stand, and says which countries it reaches from there', async () => {
+  // India holds land two plots east of the capital, within a catapult's reach. The country has its workshop.
+  state.plots.push({id: 5, x: 2, y: 0, terrain: 'land', tribe_id: 2, country_code: 'IN', price: 0, buildings: []});
+  state.tribes[0].inventory = {lumber: 20};
+  state.tribes[0].sites = {...NO_SITES, workshop: site(30)};
+  servePlots();
+  await render('world');
+  expect(menuCard('Catapult')).toHaveAttribute('aria-label', 'Catapult: 3 by 3 tiles, 2h 0m, costs 20 lumber.');
+  expect(menuCard('Catapult')).toHaveTextContent('80 damage, reaching 2 plots.');
+  await act(async () => menuCard('Catapult').click());
+  expect(map('Plot map: choose where the catapult stands')).toHaveFocus();
+  expect(container).toHaveTextContent('From this plot it reaches India.');
+  // It is built on the tiles it will stand on, as a house is, and nothing asks where it should be delivered
+  await press(map('Plot map'), ['Enter']);
+  expect(action).toHaveBeenCalledTimes(1);
+  expect(action).toHaveBeenCalledWith('queue_job', {
+    item: 'catapult',
+    kind: 'build',
+    plot_id: 1,
+    source: 'tribe',
+    tile_x: 7,
+    tile_y: 7,
+  });
+  // With no other country that near, the map says the weapon would have nothing to aim at
+  state = {...state, plots: state.plots.filter((entry) => entry.id !== 5)};
+  await render('world');
+  await act(async () => menuCard('Catapult').click());
+  expect(container).toHaveTextContent('From this plot it reaches no other country, so it would have no target.');
+});
+
+test('opens the weapons of the build menu for a link from Military', async () => {
+  state.tribes[0].inventory = {lumber: 20};
+  state.tribes[0].sites = {...NO_SITES, workshop: site(30)};
+  servePlots();
+  await render('world?build=weapons');
+  expect(menuCard('Catapult')).toHaveFocus();
+});
+
+test('leaves the country’s own buildings out of the build menu, and allows one workshop', async () => {
+  withTown();
+  state.catalog.recipes.workshop = {inputs: {timber: 10}, seconds: 3600, facility: null};
+  servePlots();
+  await render('world');
+  // A warehouse, a food store and a treasury stand on every capital from kickoff: none can be built
+  expect(menu()).toEqual(['House', 'Farm', 'Workshop', 'Stone wall', 'Catapult']);
+  expect(menuCard('Workshop')).toHaveAttribute('aria-disabled', 'false');
+  // A country that has its workshop cannot build another
+  state = {
+    ...state,
+    tribes: [{...state.tribes[0], sites: {...NO_SITES, workshop: site(30)}}, ...state.tribes.slice(1)],
+  };
+  await render('world');
+  expect(menuCard('Workshop')).toHaveAttribute('aria-disabled', 'true');
+  expect(menuCard('Workshop')).toHaveAttribute(
+    'aria-label',
+    expect.stringContaining('Your country has one, and can have only one.'),
+  );
+});
+
+test('opens the treasury, the warehouse and the food store from the plot map, and never offers to demolish them', async () => {
+  withTown();
+  state.tribes[0].inventory = {stone: 20, timber: 20};
+  state.tribes[0].sites = {
+    ...NO_SITES,
+    food_store: site(42, {x: 4}),
+    treasury: site(43, {x: 8}),
+    warehouse: site(41),
+  };
+  servePlots({
+    1: [
+      standing('warehouse', 41, {size: 3, x: 0, y: 0}),
+      standing('food_store', 42, {size: 3, x: 4, y: 0}),
+      standing('treasury', 43, {x: 8, y: 0}),
+    ],
+  });
+  await render('world');
+  expect(place('Treasury')).toBeNull();
+  // The treasury opens the form that deposits and withdraws TNB, under the map it was clicked on
+  await act(async () => entity('Treasury').click());
+  expect(place('Treasury')).toHaveTextContent(
+    'Every citizen can deposit into it, and spend or withdraw what it holds.',
+  );
+  expect(place('Treasury')!.querySelector('input[type="radio"][value="deposit"]')).not.toBeNull();
+  expect(container).toHaveTextContent('It cannot be upgraded or demolished.');
+  // The treasury holds TNB, not goods, so its card counts no spaces
+  expect(container).not.toHaveTextContent('spaces used');
+  expect(button('Upgrade')).toBeUndefined();
+  expect(button('Demolish · no refund')).toBeUndefined();
+  // Close puts it away, and the treasury stays chosen on the map
+  await act(async () => button('Close').click());
+  expect(place('Treasury')).toBeNull();
+  // The warehouse and the food store open their shelves. Each grows only by upgrading.
+  await act(async () => entity('Warehouse').click());
+  expect(place('Warehouse')).toHaveTextContent('The country’s materials and tools.');
+  expect(place('Warehouse')!.querySelector('[data-store="warehouse"]')).not.toBeNull();
+  expect(place('Warehouse')!.querySelector('[data-store="food_store"]')).toBeNull();
+  expect(button('Collect from all buildings')).toBeDefined();
+  expect(container).toHaveTextContent('It cannot be demolished, and it grows only by upgrading.');
+  expect(button('Demolish · no refund')).toBeUndefined();
+  await act(async () => entity('Food store').click());
+  expect(place('Warehouse')).toBeNull();
+  expect(place('Food store')).toHaveTextContent('Citizens eat only the meals kept here.');
+  // Picking something to build puts the open place away, so the map is clear for placing
+  await act(async () => menuCard('House').click());
+  expect(place('Food store')).toBeNull();
+});
+
+test('opens the workshop on what is made there and what it lets the country build, and hands over a weapon to place', async () => {
+  withTown();
+  state.catalog.recipes.pickaxe = {inputs: {timber: 2}, seconds: 600, facility: 'workshop'};
+  state.catalog.items = [...state.catalog.items, 'pickaxe'];
+  state.tribes[0].inventory = {lumber: 20, timber: 20};
+  state.tribes[0].sites = {...NO_SITES, workshop: site(30)};
+  state.jobs = [{...fullQueue, destination: 'tribe', facility_id: 30, id: 51, item: 'pickaxe', plot_id: 1, user_id: 2}];
+  servePlots({1: [standing('workshop', 30)]});
+  await render('world');
+  await act(async () => entity('Workshop').click());
+  // The work under way at the workshop is listed on its card, and it stands until that work is done
+  expect(container.querySelector('[aria-label="Work at the workshop"]')).toHaveTextContent('alex · 1 pickaxe');
+  expect(button('Demolish · no refund')).toBeDisabled();
+  expect(container).toHaveTextContent(
+    'Work is queued or running here. It can be demolished once that work is finished or cancelled.',
+  );
+  // Under the map are the workshop's recipes, and the weapons and defenses that need a workshop
+  const workshop = place('Workshop')!;
+  expect(workshop.querySelector('input[name="item"][value="pickaxe"]')).not.toBeNull();
+  expect(workshop.querySelector('input[name="item"][value="bread"]')).toBeNull();
+  expect(workshop).toHaveTextContent('Built with the workshop');
+  const unlock = workshop.querySelector<HTMLButtonElement>('button[aria-label^="Catapult:"]')!;
+  expect(unlock).toHaveAttribute('aria-label', 'Catapult: 80 damage, reaching 2 plots.');
+  // Picking the catapult there puts it in hand over this plot, as its card in the build menu does
+  await act(async () => unlock.click());
+  expect(place('Workshop')).toBeNull();
+  expect(map('Plot map: choose where the catapult stands')).not.toBeNull();
+  expect(menuCard('Catapult')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('says when a production building is full, and what a collection left behind', async () => {
+  servePlots({
+    1: [
+      {...farm, stored: 40},
+      {...farm, id: 13, stored: 100, x: 8},
+    ],
+  });
+  await render('world');
+  await act(async () => container.querySelector<HTMLButtonElement>('button[data-building-id="11"]')!.click());
+  expect(container).toHaveTextContent('40 / 100 stored · 10 / hour');
+  expect(container).toHaveTextContent(
+    'It keeps what it makes until a citizen collects it into the food store, and stops when it is full.',
+  );
+  await act(async () => container.querySelector<HTMLButtonElement>('button[data-building-id="13"]')!.click());
+  expect(container).toHaveTextContent('100 / 100 stored · 10 / hour');
+  expect(container).toHaveTextContent(
+    'Full, so it has stopped. It starts again once its wheat is collected into the food store.',
+  );
+  // The server says what a collection moved and what stayed behind, and that is what the player is told
+  takeNotice.mockReturnValueOnce(
+    'Collected 30 wheat into the food store. 70 wheat stayed in the farm: the food store is full.',
+  );
+  await act(async () => button('Collect what fits').click());
+  expect(action).toHaveBeenCalledWith('collect_building', {building_id: 13, plot_id: 1});
+  expect(container).toHaveTextContent(
+    'Collected 30 wheat into the food store. 70 wheat stayed in the farm: the food store is full.',
+  );
 });
 
 test('asks before demolishing a building and keeps it when the player says so', async () => {
@@ -1742,8 +1585,8 @@ test('keeps another country’s target secret during the tournament', async () =
     {...catapult, id: 5, tribe_id: 1, controller_id: 1, plot_id: 1, target_id: null},
     {...catapult, id: 7, tribe_id: 2, controller_id: 3, plot_id: 3},
   ];
-  const site = {item: 'catapult', x: 4, y: 4, size: 3, level: 1, capacity: 0, rate: 0, status: 'ready'};
-  servePlots({1: [{...site, id: 5}], 3: [{...site, id: 7}]});
+  const built = {item: 'catapult', x: 4, y: 4, size: 3, level: 1, capacity: 0, rate: 0, status: 'ready'};
+  servePlots({1: [{...built, id: 5}], 3: [{...built, id: 7}]});
   await render('world?plot=3');
   await act(async () => entity('Catapult').click());
   expect(container).toHaveTextContent('80 damage · range 2 plots · Target classified');
@@ -1752,25 +1595,17 @@ test('keeps another country’s target secret during the tournament', async () =
   expect(container).toHaveTextContent('80 damage · range 2 plots · No target');
 });
 
-test('delivers crafted food to the player’s pack when the silo is full', async () => {
-  state.tribes[0].storage!.food = {used: 100, capacity: 100};
+test('crafts from the player’s pack and sends what is made back there, with no place to choose', async () => {
   state.viewer!.inventory = {timber: 5, wheat: 8};
   await render('production');
   // The amount is the player's to type: nothing is filled in ahead of them
   expect(field('quantity').value).toBe('');
   await act(async () => (container.querySelector('[name="source"][value="personal"]') as HTMLInputElement).click());
   await change(field('quantity'), '2');
-  // A full silo is not chosen ahead of a pack with room, so there is nothing to warn about
-  expect(container).not.toHaveTextContent('would be lost');
+  // What is made goes back to where its materials came from, so the form asks for no place to deliver it
+  expect(container.querySelector('[name="destination"]')).toBeNull();
   await submit('Queue crafting');
-  expect(action).toHaveBeenCalledWith('queue_job', {
-    kind: 'craft',
-    plot_id: 1,
-    item: 'bread',
-    quantity: 2,
-    destination: 'personal',
-    source: 'personal',
-  });
+  expect(action).toHaveBeenCalledWith('queue_job', {item: 'bread', kind: 'craft', quantity: 2, source: 'personal'});
 });
 
 test('lets a current member cancel another citizen’s country goods listing', async () => {
@@ -1911,7 +1746,7 @@ test('shows country damage to members and safe leader attribution in battle hist
 
 test('puts countries with equal scores on the same podium step', async () => {
   state.tournament.status = 'finished';
-  const standing = (tribe_id: number, name: string, score: number, rank: number) => ({
+  const placing = (tribe_id: number, name: string, score: number, rank: number) => ({
     attacks: [],
     blocked: 0,
     defense: 0,
@@ -1931,10 +1766,10 @@ test('puts countries with equal scores on the same podium step', async () => {
   state.battle = {
     attacks: [],
     standings: [
-      standing(1, 'United States', 0, 1),
-      standing(2, 'India', 0, 1),
-      standing(3, 'Brazil', 0, 1),
-      standing(4, 'Canada', 0, 1),
+      placing(1, 'United States', 0, 1),
+      placing(2, 'India', 0, 1),
+      placing(3, 'Brazil', 0, 1),
+      placing(4, 'Canada', 0, 1),
     ],
   };
   await render('history');
@@ -1951,10 +1786,10 @@ test('puts countries with equal scores on the same podium step', async () => {
   state.battle = {
     attacks: [],
     standings: [
-      standing(1, 'United States', 40, 1),
-      standing(2, 'India', 40, 1),
-      standing(3, 'Brazil', -30, 3),
-      standing(4, 'Canada', -50, 4),
+      placing(1, 'United States', 40, 1),
+      placing(2, 'India', 40, 1),
+      placing(3, 'Brazil', -30, 3),
+      placing(4, 'Canada', -50, 4),
     ],
   };
   await render('history');

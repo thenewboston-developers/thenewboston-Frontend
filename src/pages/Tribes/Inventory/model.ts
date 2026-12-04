@@ -1,15 +1,14 @@
-import {Tribe, TribesActionData, TribesCapacity, TribesState} from 'types/tribes';
+import {Tribe, TribesActionData, TribesCapacity, TribesState, TribesStore} from 'types/tribes';
 
-import {count, itemKind, label} from '../common';
+import {count, itemKind, label, plural, storeOf} from '../common';
 import {availableRoom} from '../economy';
 
-// Where goods can sit. A player's pack is theirs alone; the warehouse (materials) and the silo (food) belong to the
-// player's country.
-export type Place = 'pack' | 'silo' | 'warehouse';
-export type CountryStore = Exclude<Place, 'pack'>;
-// The two sides of every move the player starts: their own pack, or their country's warehouse or silo
+// Where goods can sit. A player's pack is theirs alone; the warehouse (materials) and the food store (food) belong
+// to the player's country.
+export type Place = TribesStore | 'pack';
+// The two sides of every move the player starts: their own pack, or their country's warehouse or food store
 export type Side = 'country' | 'pack';
-// Where a move can send goods: the other side, a teammate's pack, or another country's warehouse or silo
+// Where a move can send goods: the other side, a teammate's pack, or another country's warehouse or food store
 export type Destination = 'abroad' | 'country' | 'pack' | 'teammate';
 // Where the send form can send goods: beyond the player's own pack and their country's storage
 export type Outside = 'abroad' | 'teammate';
@@ -33,8 +32,39 @@ export interface StoreSummary {
   used: number;
 }
 
+// How a country store grows. It is never built or demolished: it stands on the capital and holds more with each level.
+export interface StoreLevel {
+  // What each level after the first holds
+  each: number;
+  // What the first level holds
+  first: number;
+  level: number;
+  max: number;
+  // The plot the store stands on
+  plotId: number;
+  upgrading: boolean;
+}
+
+// What waits to be collected in the production buildings that feed a store
+export interface Waiting {
+  // The buildings with goods waiting
+  buildings: number;
+  // Every finished building that feeds the store, with or without goods waiting
+  feeders: number;
+  // The buildings that hold all they can
+  full: number;
+  goods: number;
+}
+
+export interface CollectOffer {
+  // Why nothing can be collected right now, or null when something can
+  blocked: string | null;
+  // What waits in the buildings. Empty when nothing does.
+  waiting: string;
+}
+
 export interface Good {
-  // Available in the player's country (warehouse or silo)
+  // Available in the player's country (warehouse or food store)
   country: number;
   countryListed: number;
   countryReserved: number;
@@ -44,7 +74,7 @@ export interface Good {
   pack: number;
   packListed: number;
   packReserved: number;
-  store: CountryStore;
+  store: TribesStore;
 }
 
 export interface ItemFacts {
@@ -77,7 +107,7 @@ export const KIND_TITLES: Record<GoodKind, string> = {
   tool: 'Tools',
 };
 
-export const PLACE_NAMES: Record<Place, string> = {pack: 'My pack', silo: 'Silo', warehouse: 'Warehouse'};
+export const PLACE_NAMES: Record<Place, string> = {pack: 'My pack', food_store: 'Food store', warehouse: 'Warehouse'};
 
 export const KIND_ORDER: GoodKind[] = ['resource', 'material', 'tool', 'food', 'meal'];
 // A pack is drawn with at least this many pockets, and grows by as many when it holds more kinds of goods
@@ -107,9 +137,6 @@ const entries = (values: Record<string, number> | null | undefined, keep: (item:
 const total = (list: [string, number][]) => list.reduce((sum, [, value]) => sum + value, 0);
 
 export const isFood = (catalog: TribesState['catalog'], item: string) => catalog.food_items.includes(item);
-
-export const countryStore = (catalog: TribesState['catalog'], item: string): CountryStore =>
-  isFood(catalog, item) ? 'silo' : 'warehouse';
 
 export const goodKind = (catalog: TribesState['catalog'], item: string): GoodKind => {
   if (isFood(catalog, item)) return catalog.recipes[item] ? 'meal' : 'food';
@@ -194,7 +221,7 @@ export const storeSummaries = (state: TribesState, tribe?: Tribe) => {
           reserved: state.viewer.reserved,
         })
       : null,
-    silo: tribe?.inventory ? summary('silo', tribe.storage?.food, country, food) : null,
+    food_store: tribe?.inventory ? summary('food_store', tribe.storage?.food, country, food) : null,
     warehouse: tribe?.inventory ? summary('warehouse', tribe.storage?.materials, country, materials) : null,
   };
 };
@@ -214,7 +241,7 @@ export const goods = (state: TribesState, tribe?: Tribe): Good[] => {
         pack: Math.max(0, state.viewer?.inventory[item] ?? 0),
         packListed: listed.pack[item] ?? 0,
         packReserved: Math.max(0, reserved.pack[item] ?? 0),
-        store: countryStore(catalog, item),
+        store: storeOf(catalog, item),
       },
       index,
     }))
@@ -297,7 +324,7 @@ export const purpose = (catalog: TribesState['catalog'], item: string) => {
   return uses.length ? `Used for ${listText(uses)}` : 'Traded in the Marketplace';
 };
 
-// How long the meals in the silo feed every citizen, in days
+// How long the meals in the food store feed every citizen, in days
 export const mealDays = (state: TribesState, tribe: Tribe) => {
   const daily = tribe.members.length * state.catalog.food_per_member_day;
   return daily > 0 ? Math.max(0, tribe.food ?? 0) / daily : null;
@@ -331,6 +358,72 @@ export const fullness = (store: StoreSummary) => {
   return store.capacity > 0 && store.used / store.capacity >= 0.85 ? 'high' : 'ok';
 };
 
+// The meals a pack holds free to move. Citizens eat only from the food store, so these feed no one.
+export const packMeals = (list: Good[]) =>
+  list.filter((good) => good.kind === 'meal').reduce((sum, good) => sum + good.pack, 0);
+
+// The level of the country's warehouse or food store, and what its levels hold. All of a store's room comes from its
+// level, so the first level holds whatever the levels above it do not account for: more than the others in a food
+// store whose country began with many citizens.
+export const storeLevel = (state: TribesState, tribe: Tribe | undefined, store: TribesStore): StoreLevel | null => {
+  const each = state.catalog.store_room?.[store];
+  const room = tribe?.storage?.[store === 'food_store' ? 'food' : 'materials'];
+  const site = tribe?.sites?.[store];
+  if (!each || !room || !site) return null;
+  return {
+    each,
+    first: Math.max(each, room.capacity - each * (site.level - 1)),
+    level: site.level,
+    max: state.catalog.max_building_level,
+    plotId: site.plot_id,
+    upgrading: site.status === 'upgrading',
+  };
+};
+
+// "Level 2 of 5. Each level holds 1,000 spaces."
+export const levelText = ({each, first, level, max, upgrading}: StoreLevel) => {
+  const reached = `Level ${count(level)} of ${count(max)}${upgrading ? ', being upgraded' : ''}.`;
+  return first > each
+    ? `${reached} The first level holds ${count(first)} spaces and each further level ${count(each)}.`
+    : `${reached} Each level holds ${count(each)} spaces.`;
+};
+
+// What waits in the finished production buildings that feed a store. A building that holds all it can has stopped.
+export const waitingOutput = (tribe: Tribe | undefined, store: TribesStore): Waiting => {
+  const feeders = (tribe?.output ?? []).filter((entry) => entry.store === store);
+  const waiting = feeders.filter((entry) => entry.stored > 0);
+  return {
+    buildings: waiting.length,
+    feeders: feeders.length,
+    full: waiting.filter((entry) => entry.stored >= entry.capacity).length,
+    goods: waiting.reduce((sum, entry) => sum + entry.stored, 0),
+  };
+};
+
+// What collecting from every building that feeds a store would find: what waits there, and why nothing can be
+// collected when that is so. Collecting takes what fits, the fullest building first, and leaves the rest.
+export const collectOffer = (tribe: Tribe | undefined, store: TribesStore, free: number): CollectOffer => {
+  const name = PLACE_NAMES[store].toLowerCase();
+  const {buildings, feeders, full, goods: amount} = waitingOutput(tribe, store);
+  if (!feeders)
+    return {
+      blocked: `No ${store === 'food_store' ? 'farm or dock' : 'production building'} feeds the ${name} yet.`,
+      waiting: '',
+    };
+  if (!amount)
+    return {
+      blocked: `Nothing waits in ${feeders === 1 ? 'its one building' : `its ${count(feeders)} buildings`} yet.`,
+      waiting: '',
+    };
+  let stopped = '';
+  if (full) stopped = ` ${count(full)} ${full === 1 ? 'is full and has' : 'are full and have'} stopped.`;
+  if (full && buildings === 1) stopped = ' It is full and has stopped.';
+  const places = plural(buildings, 'building');
+  const waiting = `${plural(amount, 'good')} ${amount === 1 ? 'waits' : 'wait'} in ${places}.${stopped}`;
+  if (!free) return {blocked: `The ${name} has no room for them.`, waiting};
+  return {blocked: null, waiting: amount > free ? `${waiting} The ${name} has room for ${count(free)}.` : waiting};
+};
+
 export const OUTSIDE: Outside[] = ['teammate', 'abroad'];
 
 // The other side of the player's own storage: goods in the pack go to the country, and the country's go to the pack
@@ -355,7 +448,7 @@ export const pocketCount = (stacks: number) => Math.max(POCKETS, Math.ceil(stack
 
 export const stackKey = (stack: Stack) => `${stack.side}:${stack.item}`;
 
-// The server's transfer_items action: a pack is "personal" storage and a warehouse or silo is "tribe" storage
+// The server's transfer_items action: a pack is "personal" storage and a warehouse or food store is "tribe" storage
 export const transferData = ({
   from,
   item,

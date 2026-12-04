@@ -119,6 +119,62 @@ test('storage controls switch illustrative ownership and capacity with readable 
   expect(storage).toHaveTextContent('92 / 100');
 });
 
+test('the room of the warehouse and the food store follows the catalog', async () => {
+  await render({
+    ...catalog(),
+    food_room_per_founder: 20,
+    max_building_level: 4,
+    store_room: {food_store: 800, warehouse: 2000},
+  });
+  const group = container.querySelector('[role="group"][aria-label="Storage example"]')!;
+  const card = group.closest('article')!;
+  await act(async () => group.querySelectorAll('button')[1].click());
+  expect(card.querySelector('[aria-live="polite"]')).toHaveTextContent('1,840 / 2,000');
+  expect(card).toHaveTextContent('The warehouse holds 2,000 items for each level');
+  expect(card).toHaveTextContent('The food store holds 800 for each level');
+  expect(card).toHaveTextContent('at least 20 for each citizen the country started with');
+  expect(card).toHaveTextContent('grow by upgrading, up to level 4');
+});
+
+test('the guide explains who owns what and that nothing is lost for lack of room', async () => {
+  await render(catalog());
+  const work = container.querySelector('#guide-work')!;
+  const space = container.querySelector('#guide-space')!;
+  expect(container.querySelector('#guide-start')).toHaveTextContent('Meals feed your country only from its food store');
+  expect(work).toHaveTextContent('Everything you gather goes into your own pack');
+  expect(work).toHaveTextContent('A gather stops when your pack is full');
+  expect(work).toHaveTextContent('The finished goods always go back to that same place');
+  expect(work).toHaveTextContent('Collect from all buildings');
+  expect(work).toHaveTextContent('eaten hourly from the food store. Meals in a pack feed no one');
+  expect(work.querySelector('img.harvest-art')).toHaveAttribute(
+    'alt',
+    'A wheat field, a farm building and a food store with sacks of grain, a barrel of fish and loaves of bread',
+  );
+  expect(space).toHaveTextContent('Your town stands on the capital');
+  expect(space).toHaveTextContent('Click the warehouse, the food store or the treasury on the map to open it');
+  expect(space).toHaveTextContent('Goods move between a pack and a store only when a citizen moves them');
+  expect(space).toHaveTextContent('Nothing is ever lost or passed on for lack of room');
+  expect(space).toHaveTextContent('never a house, the warehouse, the food store or the treasury');
+  expect(container).not.toHaveTextContent(/goes to the worker|fits in neither|Deliver meals|demolishing storage|silo/i);
+});
+
+test('weapons and defenses are built where they stand and nothing mentions an armory', async () => {
+  await render(catalog());
+  const battle = container.querySelector('#guide-battle')!;
+  expect(battle).toHaveTextContent('Any citizen can build a weapon or a defense');
+  expect(battle).toHaveTextContent('Weapons and defenses are built where they stand');
+  expect(battle).toHaveTextContent('pick one from Weapons or Defense and place it on a tile');
+  expect(battle).toHaveTextContent('Weapons and defenses cannot be finished early with TNB');
+  expect(battle).toHaveTextContent('Only the leader moves, aims or sells a weapon');
+  expect(battle).toHaveTextContent('a weapon with no target does not fight');
+  expect(battle).toHaveTextContent('does not fight until it is sold or the listing is cancelled');
+  expect(battle).toHaveTextContent('A defense never moves and cannot be sold');
+  expect(battle).toHaveTextContent('Defense is one number for the whole country');
+  const checks = Array.from(battle.querySelectorAll('.battle-checklist span')).map((item) => item.textContent?.trim());
+  expect(checks).toEqual(['Weapon finished', 'Aimed at an enemy country', 'Target in range', 'Not listed for sale']);
+  expect(container).not.toHaveTextContent(/armory|deploy|craft (a )?weapons?|unplaced/i);
+});
+
 test('each chapter and the introductory shortcut link to an existing section', async () => {
   await render(catalog());
   const navigation = container.querySelector('nav[aria-label="Guide chapters"]')!;
@@ -139,26 +195,35 @@ test('each chapter and the introductory shortcut link to an existing section', a
 
 test('native reference disclosures expose recipe, weapon and defense details on demand', async () => {
   const rules = catalog();
+  rules.buildings.furnace = {resource: null, size: 2};
+  rules.buildings.warehouse = {resource: null, size: 3};
   rules.defenses.fortress = 400;
   rules.defense_sizes = {fortress: 2, stone_wall: 1};
+  rules.recipes.iron_ingot = {inputs: {iron_ore: 2, coal: 1}, seconds: 180, facility: 'furnace'};
+  rules.recipes.warehouse = {inputs: {timber: 20, stone: 20}, seconds: 3600, facility: null};
   await render(rules);
   const shelf = container.querySelector('#guide-reference')!;
   const [recipes, weapons] = Array.from(shelf.querySelectorAll('details'));
   const recipeSummary = recipes.querySelector('summary')!;
   const weaponSummary = weapons.querySelector('summary')!;
-  expect(recipeSummary).toHaveTextContent(`Recipes · ${Object.keys(rules.recipes).length} things to make`);
+  // The warehouse stands on the capital from kickoff and cannot be built, so it is not a thing to make
+  expect(recipeSummary).toHaveTextContent('Recipes · 5 things to make');
   expect(weaponSummary).toHaveTextContent('Weapons & defenses');
   expect(recipes).not.toHaveAttribute('open');
   expect(weapons).not.toHaveAttribute('open');
 
   await act(async () => recipeSummary.click());
   expect(recipes).toHaveAttribute('open');
-  const bread = Array.from(recipes.querySelectorAll('tbody tr')).find((row) => row.textContent?.includes('Bread'))!;
-  expect(Array.from(bread.querySelectorAll('td')).map((cell) => cell.textContent)).toEqual([
-    'Bread',
-    '4 wheat',
-    '3m',
-    'None',
+  // Goods are made by hand or at the furnace or workshop, and whatever stands on a tile is built there
+  const rows = Array.from(recipes.querySelectorAll('tbody tr')).map((row) =>
+    Array.from(row.querySelectorAll('td')).map((cell) => cell.textContent),
+  );
+  expect(rows).toEqual([
+    ['House', '20 timber + 20 stone', '1h 0m', 'On its own tiles'],
+    ['Bread', '4 wheat', '3m', 'By hand'],
+    ['Catapult', '20 lumber', '2h 0m', 'On its own tiles, needs a finished workshop'],
+    ['Smoked fish', '4 fish', '3m', 'By hand'],
+    ['Iron ingot', '2 iron ore + 1 coal', '3m', 'At the furnace'],
   ]);
   await act(async () => weaponSummary.click());
   expect(weapons).toHaveAttribute('open');
@@ -170,6 +235,7 @@ test('native reference disclosures expose recipe, weapon and defense details on 
   // Each defense says how much ground it covers: a stone wall a single tile, a fortress four
   const defenses = Array.from(weapons.querySelectorAll('.defense-list > div')).map((entry) => entry.textContent);
   expect(defenses).toEqual(['Stone wall100 defense1 tile', 'Fortress400 defense2 × 2 tiles']);
+  expect(weapons).toHaveTextContent('Defense counts for the whole country, wherever it stands');
   await act(async () => recipeSummary.click());
   expect(recipes).not.toHaveAttribute('open');
 });

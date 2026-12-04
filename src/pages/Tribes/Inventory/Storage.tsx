@@ -1,6 +1,7 @@
-import {AlertTriangle, Info, Soup, UserRound} from 'lucide-react';
+import {ReactNode, useId} from 'react';
+import {AlertTriangle, ArrowDownToLine, ArrowRight, Info, Layers, Soup, UserRound} from 'lucide-react';
 
-import {Tribe} from 'types/tribes';
+import {Tribe, TribesAction, TribesStore} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
 import {count, label as itemLabel, plural} from '../common';
@@ -8,7 +9,7 @@ import AnimatedNumber from '../components/AnimatedNumber';
 import Flag from '../components/Flag';
 import useBarTip, {BarPointer} from '../useBarTip';
 
-import {daysText, fullness, PLACE_NAMES, StorePart, StoreSummary} from './model';
+import {collectOffer, daysText, fullness, levelText, PLACE_NAMES, StoreLevel, StorePart, StoreSummary} from './model';
 import * as S from './Styles';
 
 const PART_LABELS = {available: 'available', listed: 'listed for sale', reserved: 'reserved for work'} as const;
@@ -35,9 +36,9 @@ const partAt = (store: StoreSummary, share: number) => {
   });
 };
 
-// How full a pack, warehouse or silo is, split into goods free to use, goods in sell listings and goods set aside
-// for work. Each part keeps its place's color, and the parts that hold nothing are left out. Pointing at a part says
-// what it is and which goods are in it. On the Inventory page the meter lies on the dark frame of its place.
+// How full a pack, warehouse or food store is, split into goods free to use, goods in sell listings and goods set
+// aside for work. Each part keeps its place's color, and the parts that hold nothing are left out. Pointing at a part
+// says what it is and which goods are in it. On the Inventory page the meter lies on the dark frame of its place.
 export const StorageMeter = ({label, onDark, store}: {label: string; onDark?: boolean; store: StoreSummary}) => {
   const tip = useBarTip();
   const full = fullness(store) === 'full';
@@ -110,45 +111,128 @@ export const StorageMeter = ({label, onDark, store}: {label: string; onDark?: bo
   );
 };
 
-const PlaceNote = ({days, store, tribe}: {days: number | null; store: StoreSummary; tribe?: Tribe}) => {
-  const level = fullness(store);
-  if (store.place === 'silo' && tribe?.hungry)
+// "Collect from all buildings": brings what waits in the country's production buildings into the store they feed, as
+// far as it has room. The line beside the button says what waits, and why nothing can be collected when that is so.
+// It keeps room for two lines, so nothing under it moves as the numbers change.
+export const Collect = ({
+  act,
+  busy,
+  free,
+  store,
+  tribe,
+}: {
+  act: TribesAction;
+  busy: boolean;
+  free: number;
+  store: TribesStore;
+  tribe: Tribe;
+}) => {
+  const id = useId();
+  const offer = collectOffer(tribe, store, free);
+  return (
+    <S.Collect>
+      <S.Button
+        $secondary
+        $size="small"
+        aria-describedby={id}
+        disabled={busy || !!offer.blocked}
+        onClick={() => act('collect_all', {store})}
+        type="button"
+      >
+        <ArrowDownToLine aria-hidden size={14} />
+        {store === 'food_store' ? 'Collect from all farms and docks' : 'Collect from all buildings'}
+      </S.Button>
+      <S.CollectNote id={id}>
+        {offer.waiting} {offer.blocked && (offer.waiting ? <strong>{offer.blocked}</strong> : offer.blocked)}
+      </S.CollectNote>
+    </S.Collect>
+  );
+};
+
+// What the player should know about a place right now. One line is always shown, and it keeps room for two, so the
+// place does not change size as the line changes.
+const PlaceNote = ({
+  days,
+  level,
+  meals,
+  store,
+  tribe,
+}: {
+  days: number | null;
+  level?: StoreLevel | null;
+  meals: number;
+  store: StoreSummary;
+  tribe?: Tribe;
+}) => {
+  if (store.place === 'food_store' && tribe?.hungry)
     return (
       <S.PlaceNote $tone="alert">
         <AlertTriangle aria-hidden size={14} />
-        No meals left. Gathering anything but wheat and fish runs at half speed until the silo holds bread or smoked
-        fish.
+        No meals left. Gathering anything but wheat and fish runs at half speed until the food store holds bread or
+        smoked fish.
       </S.PlaceNote>
     );
-  if (level === 'full')
+  if (fullness(store) === 'full') {
+    let text = 'Full. Nothing more fits until goods leave it.';
+    if (store.place === 'pack' && tribe)
+      text = 'Full. Gathering stops until it has room. Move goods to the warehouse or food store, or use them.';
+    if (store.place !== 'pack')
+      text = `Full. Nothing can be collected or moved into it. ${
+        level && level.level >= level.max
+          ? 'Use or sell goods to make room.'
+          : 'Upgrade it on the map, or use or sell goods.'
+      }`;
     return (
       <S.PlaceNote $tone="alert">
         <AlertTriangle aria-hidden size={14} />
-        {store.place === 'pack'
-          ? 'Full. Work that delivers here loses whatever does not fit.'
-          : 'Full. Work that delivers here puts what does not fit in the worker’s own pack, and loses it only if that is full too.'}
+        {text}
       </S.PlaceNote>
     );
-  if (store.place === 'silo' && tribe && days !== null)
+  }
+  if (store.place === 'pack' && meals > 0)
+    return (
+      <S.PlaceNote $tone={tribe?.hungry ? 'alert' : 'plain'}>
+        <Soup aria-hidden size={14} />
+        {plural(meals, 'meal')} here {meals === 1 ? 'feeds' : 'feed'} no one. Citizens eat only from the food store.
+      </S.PlaceNote>
+    );
+  if (store.place === 'food_store' && tribe && days !== null)
     return (
       <S.PlaceNote>
         <Soup aria-hidden size={14} />
         {plural(tribe.food ?? 0, 'meal')} feed {plural(tribe.members.length, 'citizen')} for {daysText(days)}.
       </S.PlaceNote>
     );
+  let text = 'Stays with you if you change countries.';
+  if (store.place === 'food_store') text = 'Holds wheat, fish and meals. Citizens eat only the meals kept here.';
+  if (store.place === 'warehouse')
+    text = 'Holds raw resources, refined goods and tools. Wheat, fish and meals go to the food store.';
   return (
     <S.PlaceNote>
       <Info aria-hidden size={14} />
-      {store.place === 'pack'
-        ? 'Stays with you if you change countries.'
-        : 'Each warehouse level adds 500 spaces. Meals and raw food go to the silo.'}
+      {text}
     </S.PlaceNote>
   );
 };
 
-// What fills a place, and what the player should know about it right now
-export const PlaceFoot = ({days, store, tribe}: {days: number | null; store: StoreSummary; tribe?: Tribe}) => {
-  const level = fullness(store);
+// What fills a place, and what the player should know about it right now. A country store adds its level and its
+// collect button under that.
+export const PlaceFoot = ({
+  children,
+  days,
+  level,
+  meals = 0,
+  store,
+  tribe,
+}: {
+  children?: ReactNode;
+  days: number | null;
+  level?: StoreLevel | null;
+  meals?: number;
+  store: StoreSummary;
+  tribe?: Tribe;
+}) => {
+  const fill = fullness(store);
   const name = PLACE_NAMES[store.place];
   return (
     <S.PlaceFoot $place={store.place}>
@@ -158,19 +242,35 @@ export const PlaceFoot = ({days, store, tribe}: {days: number | null; store: Sto
             .filter((part) => part === 'available' || store[part] > 0)
             .map((part) => (
               <li key={part}>
-                <S.Swatch $full={level === 'full'} $onDark $part={part} $place={store.place} aria-hidden />
+                <S.Swatch $full={fill === 'full'} $onDark $part={part} $place={store.place} aria-hidden />
                 <span>
                   <b>{count(store[part])}</b> {PART_LABELS[part]}
                 </span>
               </li>
             ))}
         </S.Legend>
-        {level !== 'ok' && <S.Level $level={level}>{level === 'full' ? 'Full' : 'Nearly full'}</S.Level>}
+        {fill !== 'ok' && <S.Level $level={fill}>{fill === 'full' ? 'Full' : 'Nearly full'}</S.Level>}
       </S.PlaceLegend>
-      <PlaceNote days={days} store={store} tribe={tribe} />
+      <PlaceNote days={days} level={level} meals={meals} store={store} tribe={tribe} />
+      {children}
     </S.PlaceFoot>
   );
 };
+
+// The level a country store has reached and what its levels hold. A store grows only by being upgraded where it
+// stands, so the line leads to it on the map when the page it is on has a way there.
+export const PlaceLevel = ({level, onMap}: {level: StoreLevel; onMap?: () => void}) => (
+  <S.PlaceLevel>
+    <Layers aria-hidden size={14} />
+    <span>{levelText(level)}</span>
+    {onMap && (
+      <S.PlaceLink onClick={onMap} type="button">
+        {level.level < level.max && !level.upgrading ? 'Upgrade it on the map' : 'See it on the map'}
+        <ArrowRight aria-hidden size={13} />
+      </S.PlaceLink>
+    )}
+  </S.PlaceLevel>
+);
 
 // A place's name, whose it is and how much room it has left. On the pack it is drawn as the flap that closes it.
 export const PlaceHead = ({id, store, tribe}: {id: string; store: StoreSummary; tribe?: Tribe}) => {

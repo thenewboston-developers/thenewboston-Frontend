@@ -44,9 +44,9 @@ const capitalize = (text: string) => text.replace(/^./, (char) => char.toUpperCa
 const verb = (amount: number) => (amount === 1 ? 'is' : 'are');
 
 // Opens under the stack the player picked. It moves the stack to the other side of the player's own storage: out of
-// the pack into the country's warehouse or silo, or out of them into the pack. Left empty, the amount is the whole
-// stack, or as much of it as the other side has room for, so two clicks move everything. It also says what the good
-// is for, and leads to the form that sends goods to a teammate or another country.
+// the pack into the country's warehouse or food store, or out of them into the pack. Left empty, the amount is the
+// whole stack, or as much of it as the other side has room for, so two clicks move everything. It also says what the
+// good is for, and leads to the form that sends goods to a fellow citizen or another country where the page has one.
 const MovePanel = ({
   aboutOpen,
   anchor,
@@ -72,7 +72,7 @@ const MovePanel = ({
   onClose: () => void;
   onMarket?: () => void;
   onMove: (stack: Stack, quantity: number) => Promise<boolean>;
-  onSend: (stack: Stack) => void;
+  onSend?: (stack: Stack) => void;
   panel: RefObject<HTMLDivElement | null>;
   stack: Stack;
   state: TribesState;
@@ -275,7 +275,7 @@ const MovePanel = ({
         renderForm()
       )}
       <S.MoverLinks>
-        {tribe && !closed && available > 0 && (
+        {onSend && tribe && !closed && available > 0 && (
           <S.TextButton onClick={() => onSend(stack)} type="button">
             <Send aria-hidden size={14} />
             Give to a fellow citizen or another country

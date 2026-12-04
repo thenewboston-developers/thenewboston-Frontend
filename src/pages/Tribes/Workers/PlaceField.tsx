@@ -1,21 +1,9 @@
-import {Tribe, TribesAccount, TribesState} from 'types/tribes';
+import {TribesAccount} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
-import {ACCOUNTS, count, label} from '../common';
-import {availableRoom} from '../economy';
+import {ACCOUNTS} from '../common';
 
-import {storeFor} from './model';
 import * as S from './Styles';
-
-// How much room a delivery of an item would find in each place, in a few words
-export const roomNotes = (state: TribesState, tribe: Tribe | undefined, item: string) => {
-  const note = (account: TribesAccount) => {
-    const room = availableRoom(state, tribe, account, item);
-    if (account === 'personal') return room ? `${count(room)} free` : 'Full';
-    return `${label(storeFor(state.catalog, account, item))} · ${room ? `${count(room)} free` : 'full'}`;
-  };
-  return {personal: note('personal'), tribe: note('tribe')};
-};
 
 // The player's own pack or the country's storage, each with a line on what choosing it means right now. The player's
 // own is always on the left and the country's on the right, as everywhere else in the game.

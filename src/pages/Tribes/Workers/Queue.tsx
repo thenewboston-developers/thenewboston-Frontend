@@ -10,6 +10,7 @@ import Progress from '../components/Progress';
 
 import Finish from './Finish';
 import {
+  cannotSpeedUp,
   canSpeedUp,
   clock,
   jobFacts,
@@ -19,9 +20,10 @@ import {
   jobSeconds,
   jobTitle,
   KIND_WORDS,
-  overflowNote,
   span,
   speedUpPrice,
+  stoppedGathers,
+  stoppedText,
   workQueue,
 } from './model';
 import * as S from './Styles';
@@ -32,7 +34,8 @@ const HOUR = 3600;
 // The player's own work: the job being done now with its clock, what waits behind it, and how much of the queue's
 // length is taken. A player does one job at a time, so the order is the plan. On the overview the queue stands away
 // from the forms that fill it, so it links to them. A building can be finished at once for TNB: its button opens the
-// price under the job, and nothing is paid until the price is confirmed there.
+// price under the job, and nothing is paid until the price is confirmed there. A gather that a full pack ended early
+// has left the queue, so the foot of the card says what became of it. Nothing above it moves when it appears.
 const Queue = ({act, busy, canPlay, go, now, overview, state, tribe}: TribesPanelProps & {overview?: boolean}) => {
   const [confirming, setConfirming] = useState<number | null>(null);
   const [finishing, setFinishing] = useState<number | null>(null);
@@ -40,7 +43,8 @@ const Queue = ({act, busy, canPlay, go, now, overview, state, tribe}: TribesPane
   const queue = workQueue(state, now);
   const {current, jobs, upcoming} = queue;
   const length = state.catalog.queue_seconds;
-  const paid = canPlay && jobs.some((job) => canSpeedUp(state.catalog, job));
+  const paid = canPlay && jobs.some(canSpeedUp);
+  const stopped = stoppedGathers(state, now);
 
   const handleCancel = async (job: TribesJob) => {
     await act('cancel_job', {job_id: job.id});
@@ -94,13 +98,12 @@ const Queue = ({act, busy, canPlay, go, now, overview, state, tribe}: TribesPane
             </S.IconButton>
           </>
         )}
-        {canSpeedUp(state.catalog, job) && (
+        {canSpeedUp(job) && (
           <S.Button
             $secondary={finishing === job.id}
             $size="small"
             $variant={finishing === job.id ? undefined : 'accent'}
             aria-expanded={finishing === job.id}
-            disabled={!job.speed_up_price}
             onClick={() => handleFinish(job)}
             title="See what the price covers before you pay"
             type="button"
@@ -109,6 +112,7 @@ const Queue = ({act, busy, canPlay, go, now, overview, state, tribe}: TribesPane
             Finish · {count(speedUpPrice(job, now))} TNB
           </S.Button>
         )}
+        {cannotSpeedUp(state.catalog, job) && <S.NoFinish>Cannot be finished early with TNB</S.NoFinish>}
         <S.Button $secondary $size="small" disabled={busy} onClick={() => handleConfirm(job)} type="button">
           Cancel
         </S.Button>
@@ -117,7 +121,7 @@ const Queue = ({act, busy, canPlay, go, now, overview, state, tribe}: TribesPane
   };
 
   const renderFinish = (job: TribesJob) =>
-    canPlay && finishing === job.id && canSpeedUp(state.catalog, job) ? (
+    canPlay && finishing === job.id && canSpeedUp(job) ? (
       <Finish
         account={speedAccount}
         act={act}
@@ -136,7 +140,7 @@ const Queue = ({act, busy, canPlay, go, now, overview, state, tribe}: TribesPane
     const facts = [
       `Starts ${clock(Date.parse(job.start_at), now)}`,
       `takes ${span(jobSeconds(job))}`,
-      jobOutput(state.catalog, job, false),
+      jobOutput(job, false),
       ...jobFacts(state, job).map((fact) => fact.replace(/^./, (char) => char.toLowerCase())),
     ].filter(Boolean);
     return (
@@ -150,7 +154,6 @@ const Queue = ({act, busy, canPlay, go, now, overview, state, tribe}: TribesPane
               <S.KindTag $kind={job.kind}>{KIND_WORDS[job.kind].todo}</S.KindTag>
             </strong>
             <small>{facts.join(' · ')}</small>
-            {renderOverflow(job)}
           </div>
         </S.NextBody>
         {canPlay && renderActions(job)}
@@ -192,24 +195,37 @@ const Queue = ({act, busy, canPlay, go, now, overview, state, tribe}: TribesPane
           />
         </S.NowBar>
         <S.NowFoot>
-          <span>{jobOutput(state.catalog, job, true) ?? `${Math.floor(progress * 100)}% done`}</span>
+          <span>{jobOutput(job, true) ?? `${Math.floor(progress * 100)}% done`}</span>
           {canPlay && renderActions(job)}
         </S.NowFoot>
         {renderFinish(job)}
-        {renderOverflow(job)}
       </S.Now>
     );
   };
 
-  const renderOverflow = (job: TribesJob) => {
-    const note = overflowNote(state.catalog, job);
-    return note ? (
-      <S.Note $tone="warn" role="status">
-        <TriangleAlert size={14} />
-        {note}
-      </S.Note>
-    ) : null;
-  };
+  const renderStopped = () => (
+    <S.Stopped role="status">
+      <TriangleAlert size={14} />
+      <div>
+        {stopped.map((job) => (
+          <p key={job.id}>{stoppedText(job, now)}</p>
+        ))}
+        {canPlay && (
+          <small>
+            A stopped gather does not start again.{' '}
+            {go ? (
+              <S.TextButton onClick={() => go('inventory')} type="button">
+                Make room in Inventory
+              </S.TextButton>
+            ) : (
+              'Make room in Inventory'
+            )}
+            , then queue another.
+          </small>
+        )}
+      </div>
+    </S.Stopped>
+  );
 
   return (
     <S.Card>
@@ -236,8 +252,8 @@ const Queue = ({act, busy, canPlay, go, now, overview, state, tribe}: TribesPane
       {current && renderNow(current)}
       {!jobs.length && (
         <EmptyState scene="camp" title="Nothing in your queue">
-          Gather or craft {overview ? 'in Production' : 'below'}, or place a building on the world map. You do one job
-          at a time, and up to {span(length)} of work can wait in line.
+          Gather or craft {overview ? 'in Production' : 'below'}, or build on the world map. You do one job at a time,
+          and up to {span(length)} of work can wait in line.
         </EmptyState>
       )}
       {upcoming.length > 0 && (
@@ -250,12 +266,14 @@ const Queue = ({act, busy, canPlay, go, now, overview, state, tribe}: TribesPane
       )}
       {jobs.length > 0 && (
         <S.QueueHint>
-          Cancelling returns the materials that were not used. When a job is cancelled or finished early, the work
-          behind it moves up. Materials set aside for queued work keep their space in storage until they are used.
+          Cancelling keeps what was already made or gathered and returns the unused materials to where they came from.
+          When a job is cancelled, finished early or stopped by a full pack, the work behind it moves up. Materials set
+          aside for queued work keep their space in storage until they are used.
           {paid &&
             ' A building can be finished at once for 1 TNB for each minute until it would be done, its wait in your queue included. Finish shows what the price covers, and nothing is paid until you confirm it.'}
         </S.QueueHint>
       )}
+      {stopped.length > 0 && renderStopped()}
     </S.Card>
   );
 };

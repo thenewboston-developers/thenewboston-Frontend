@@ -1,5 +1,6 @@
-// The works: the furnace, the workshop, the warehouse and the silo. Each is built like the house, from separate
-// stones, timbers, planks and tiles, and stands on a yard of its own with the things that say what it does.
+// The works and the town's stores: the furnace, the workshop, the warehouse, the food store and the treasury. Each is
+// built like the house, from separate stones, timbers, planks and tiles, and stands on a yard of its own with the
+// things that say what it does.
 
 import {Object3D} from 'three';
 
@@ -10,6 +11,7 @@ import {
   chunk,
   cone,
   cylinder,
+  dye,
   facing,
   group,
   hash,
@@ -17,10 +19,12 @@ import {
   jitter,
   ModelBuilder,
   Paint,
+  pennant,
   roller,
   shade,
   slab,
   Surface,
+  vary,
   Wash,
 } from './kit';
 import {
@@ -36,13 +40,13 @@ import {
   footing,
   gablePoints,
   kerb,
+  lantern,
   outAt,
   pitch,
   plate,
   sack,
   stone,
   stoneCourse,
-  tiledCone,
   tiledRoof,
   tuft,
   UNDER,
@@ -276,53 +280,6 @@ const boarding = (
 
 // The planks of a barn wall, a touch browner than fresh-sawn boards
 const WEATHERED: Color[] = ['woodLight', '#bf8950', '#c9955b', 'woodLight', '#b88249'];
-
-// Parts built facing +z at z = 0, moved onto a round wall of the given radius about (cx, cz) and turned to face
-// outward at `angle` from +z toward +x
-const around = (cx: number, cz: number, radius: number, angle: number, y: number, ...children: Object3D[]) => {
-  const pivot = group(...children);
-  pivot.position.set(cx + Math.sin(angle) * radius, y, cz + Math.cos(angle) * radius);
-  pivot.rotation.y = angle;
-  return pivot;
-};
-
-interface Round {
-  count?: number;
-  paint?: Color;
-  // How far round the ring the first stone starts, as a share of one stone, so that courses break joint
-  shift?: number;
-}
-
-// One course of a round wall about (cx, cz): a dark core inside a ring of stones
-const roundCourse = (
-  cx: number,
-  cz: number,
-  radius: number,
-  y: number,
-  h: number,
-  deep: number,
-  seed: number,
-  {count = 14, paint = 'stone', shift = 0}: Round = {},
-) => {
-  const wide = 2 * (radius - deep * 0.3) * Math.tan(Math.PI / count) - 0.006;
-  const parts: Object3D[] = [cylinder(radius - 0.03, h, MORTAR, cx, y, cz, {segments: 16})];
-  for (let index = 0; index < count; index += 1) {
-    const angle = ((index + shift) / count) * Math.PI * 2;
-    parts.push(
-      stone(
-        wide,
-        h * (0.95 + hash(seed, index, 21) * 0.07),
-        deep,
-        cx + Math.sin(angle) * (radius - deep / 2),
-        y,
-        cz + Math.cos(angle) * (radius - deep / 2),
-        seed * 7 + index,
-        {paint, turn: angle},
-      ),
-    );
-  }
-  return group(...parts);
-};
 
 // A ladder leaning on a wall at z = 0 that faces +z: its head on the wall at `tall`, its feet `out` from it
 const ladder = (tall: number, out: number, wide = 0.2, paint: Color = 'woodLight') => {
@@ -1255,231 +1212,639 @@ export const warehouse: ModelBuilder = ({seed}) => {
   return group(...parts);
 };
 
-// A silo: three round granaries of differing height. The tall one is plaster in a timber frame on a stone base,
-// the next is stone, the smallest is a staved bin on staddle stones under thatch; grain runs down a chute onto a
-// loading platform, and sacks stand about a kerbed lawn. Silos differ in where the sacks stand and how full they are.
-export const silo: ModelBuilder = ({seed}) => {
-  const timber: Surface = 'timber';
-  const parts: Object3D[] = [];
+// The food store roof from ridge to eave: thatch, its last row swinging out over the open front
+const MARKET = pitch(0.74, 0.6, 4, 0.45);
 
-  // The lot: a kerbed lawn with a flagged path to the tall tower's door, tufts and flowers
-  parts.push(slab(2.8, 0.012, 2.8, 'lawn', 1.5, 0, 1.5));
-  parts.push(kerb(seed, [['z', 1.17, 1.57]], 3));
-  parts.push(flags(1.37, 1.58, 1.37, 2.99, 0.36, seed + 5));
-  [
-    [0.2, 1.5],
-    [0.24, 0.3],
-    [1.7, 0.16],
-    [2.8, 0.3],
-    [2.82, 1.3],
-    [1.0, 2.8],
-    [1.7, 2.82],
-    [0.9, 1.75],
-    [2.84, 2.8],
-  ].forEach(([x, z], index) => parts.push(tuft(x, z, seed + index)));
-  [
-    [0.22, 1.72],
-    [1.05, 2.6],
-    [2.8, 0.52],
-    [0.3, 0.2],
-  ].forEach(([x, z], index) => parts.push(flower(x, z, seed + index, index % 2 ? 'petalRed' : 'petalYellow')));
+const CRUST: Hex = '#dba04a';
+const SCORE: Hex = '#f6dfae';
+const SCALES: Hex = '#8db8cb';
+const SMOKED: Hex = '#b9722f';
+const BRINE: Hex = '#e4f1f3';
+// The inside of an open building, seen past what stands in its doorway
+const GLOOM: Wash = {color: '#3a2a20', drift: 0};
+// A market cloth: stripes of red and cream
+const STRIPES: Color[] = ['red', 'cloth'];
 
-  // The tall tower: three courses of stone, then a plaster drum that narrows a little as it rises, hooped and
-  // posted in timber
-  const ax = 1.05;
-  const az = 0.92;
-  const foot = 0.54;
-  const wallTop = 1.66;
-  const girth = (y: number) => 0.5 - 0.03 * ((y - foot) / (wallTop - foot));
-  [0, 1, 2].forEach((course) =>
-    parts.push(
-      roundCourse(ax, az, 0.56, course * 0.18, 0.18, 0.13, seed + course * 3, {count: 15, shift: course % 2 ? 0.5 : 0}),
+// A loaf of bread `long` from end to end lying on (x, y, z), scored twice across its crust
+const loaf = (x: number, y: number, z: number, long: number, turn: number, salt: number) => {
+  const bread = group(
+    blob(
+      long / 2,
+      long * 0.27,
+      long * 0.32,
+      {color: vary(CRUST, salt, 0.06), mottle: 0.05, rise: 0.2},
+      0,
+      long * 0.25,
+      0,
+      1,
+    ),
+    ...[-0.15, 0.13].map((at) =>
+      chunk(0.014, long * 0.06 + 0.008, long * 0.36, SCORE, long * at, long * 0.47, 0, {radius: 0, turn: 0.5}),
     ),
   );
-  parts.push(cylinder(0.5, wallTop - foot, 'plaster', ax, foot, az, {segments: 18, top: 0.94}));
-  const hoops = [foot, 1.08, wallTop - 0.08];
-  hoops.forEach((y) => parts.push(cylinder(girth(y) + 0.03, 0.08, timber, ax, y, az, {segments: 18})));
-  [0, 1].forEach((tier) => {
-    const from = hoops[tier] + 0.08;
-    const to = hoops[tier + 1];
-    for (let index = 0; index < 8; index += 1) {
-      const angle = ((index + tier * 0.5) / 8) * Math.PI * 2;
-      const reach = girth((from + to) / 2) + 0.004;
-      parts.push(
-        chunk(0.075, to - from, 0.05, timber, ax + Math.sin(angle) * reach, from, az + Math.cos(angle) * reach, {
-          radius: 0.016,
-          seat: true,
-          turn: angle,
-        }),
-      );
-    }
+  bread.position.set(x, y, z);
+  bread.rotation.y = turn;
+  return bread;
+};
+
+// A full sack lying on (x, y, z), its tied neck toward +x before it is turned
+const bag = (x: number, y: number, z: number, turn: number, salt: number, cloth: Color = 'canvas') => {
+  const sackcloth: Wash = {color: vary(cloth, salt, 0.04), mottle: 0.05, rise: 0.12};
+  const result = group(
+    blob(0.15, 0.075, 0.105, sackcloth, 0, 0.07, 0, 1),
+    roller(0.034, 0.03, 'rope', 0.142, 0.075, 0, 'x', 6),
+    blob(0.03, 0.046, 0.056, sackcloth, 0.175, 0.075, 0, 0),
+  );
+  result.position.set(x, y, z);
+  result.rotation.y = turn;
+  return result;
+};
+
+// An open sack of grain standing on (x, y, z), its rim rolled back
+const grainSack = (x: number, y: number, z: number, size = 1, cloth: Surface = 'canvas') => [
+  blob(0.1 * size, 0.11 * size, 0.095 * size, cloth, x, y + 0.085 * size, z, 1),
+  cylinder(0.076 * size, 0.04 * size, cloth, x, y + 0.16 * size, z, {segments: 8, top: 1.12}),
+  blob(0.074 * size, 0.034 * size, 0.074 * size, 'wheat', x, y + 0.198 * size, z, 0),
+];
+
+// A fish `long` from nose to tail, lying along x with its nose toward +x and its middle at the origin
+const fish = (long: number, paint: Color, salt: number) =>
+  group(
+    blob(
+      long * 0.4,
+      long * 0.13,
+      long * 0.075,
+      {color: vary(paint, salt, 0.05), mottle: 0.05, rise: 0.3},
+      long * 0.08,
+      0,
+      0,
+      0,
+    ),
+    plate(
+      [
+        [-long * 0.26, 0],
+        [-long * 0.5, long * 0.16],
+        [-long * 0.43, 0],
+        [-long * 0.5, -long * 0.16],
+      ],
+      0.014,
+      shade(paint, -0.1),
+      0,
+      0,
+      -0.007,
+      'z',
+    ),
+  );
+
+// An open barrel standing on (x, y, z), brine to the brim and the catch packed in it tails up
+const fishBarrel = (x: number, y: number, z: number, size: number, seed: number) => {
+  const brim = y + 0.27 * size;
+  const parts: Object3D[] = [
+    ...barrel(x, y, z, {size}).slice(0, 4),
+    cylinder(0.084 * size, 0.012, {color: BRINE, drift: 0}, x, brim, z, {segments: 9}),
+  ];
+  for (let index = 0; index < 5; index += 1) {
+    const angle = index * 1.26 + jitter(seed, index) * 0.5;
+    const reach = index === 4 ? 0 : 0.044 * size;
+    const packed = fish(0.18 * size, SCALES, seed + index);
+    packed.position.set(x - Math.cos(angle) * reach, brim + 0.02 * size, z + Math.sin(angle) * reach);
+    packed.rotation.set(0, angle, 0.28 - Math.PI / 2);
+    parts.push(packed);
+  }
+  return parts;
+};
+
+// A drying rack along x round (x, z): smoked fish hung from a rail on two braced posts
+const fishRack = (x: number, z: number, seed: number) => {
+  const parts: Object3D[] = [roller(0.022, 0.74, 'woodLight', x, 0.66, z, 'x', 6)];
+  [-1, 1].forEach((end) => {
+    parts.push(chunk(0.05, 0.69, 0.05, 'timber', x + end * 0.31, 0.02, z, {radius: 0.012, seat: true}));
+    [-1, 1].forEach((lean) =>
+      parts.push(beam(0.035, 'timber', [x + end * 0.31, 0.3, z], [x + end * 0.31, 0.03, z + lean * 0.15], {radius: 0})),
+    );
   });
-  parts.push(tiledCone(0.66, 0.8, ax, wallTop - 0.01, az, {finial: 'brass', rows: 6, seed}));
+  for (let index = 0; index < 5; index += 1) {
+    const long = 0.2 - jitter(seed, index) * 0.03;
+    const hung = fish(long, SMOKED, seed + index);
+    hung.position.set(x - 0.22 + index * 0.11, 0.66 - long * 0.52, z);
+    hung.rotation.z = Math.PI / 2;
+    parts.push(hung);
+  }
+  return parts;
+};
 
-  // Its door in the stone base, and a ladder up to the loading hatch
-  parts.push(
-    around(
-      ax,
-      az,
-      0.565,
-      0.5,
-      0,
-      chunk(0.4, 0.05, 0.16, 'stoneLight', 0, 0, 0.06, {radius: 0.016, seat: true}),
-      facing(0, 0.05, 0, 0, doorUnit(0.25, 0.46, {paint: 'red', straps: true})),
-    ),
-  );
-  const hatch = doorLeaf(0.2, 0.28, 'red', seed + 1);
-  hatch.position.set(-0.1, 0, 0.012);
-  parts.push(
-    around(
-      ax,
-      az,
-      girth(1.3),
-      0,
-      1.2,
-      hatch,
-      chunk(0.3, 0.05, 0.07, timber, 0, -0.05, 0.02, {radius: 0.014}),
-      chunk(0.3, 0.05, 0.06, timber, 0, 0.285, 0.015, {radius: 0.014}),
-    ),
-  );
-  parts.push(around(ax, az, girth(1.15) + 0.03, 0, 0.02, ...ladder(1.13, 0.42)));
-
-  // The stone tower: seven courses under a timber ring and a tiled cone
-  const bx = 2.22;
-  const bz = 0.86;
-  const rise = 0.165;
-  for (let course = 0; course < 7; course += 1) {
+// A market stall built round the origin: loaves on a plank table and long loaves in a basket, under a striped cloth
+// that falls a little toward +z. The table stands out past the cloth, so the bread is seen from in front.
+const breadStall = (seed: number) => {
+  const parts: Object3D[] = [];
+  const cloth = (z: number) => 0.93 - z * 0.24;
+  [-1, 1].forEach((side) => {
+    [-0.24, 0.22].forEach((z) =>
+      parts.push(chunk(0.05, cloth(z) - 0.05, 0.05, 'timber', side * 0.38, 0.02, z, {radius: 0.012, seat: true})),
+    );
     parts.push(
-      roundCourse(bx, bz, 0.4, course * rise, rise, 0.11, seed + 20 + course * 3, {
-        count: 12,
-        paint: 'stoneGrey',
-        shift: course % 2 ? 0.5 : 0,
+      beam(0.04, 'timber', [side * 0.38, cloth(-0.3) - 0.03, -0.3], [side * 0.38, cloth(0.28) - 0.03, 0.28], {
+        radius: 0,
       }),
     );
-  }
-  parts.push(cylinder(0.42, 0.07, timber, bx, rise * 7, bz, {segments: 16}));
-  parts.push(tiledCone(0.54, 0.64, bx, rise * 7 + 0.06, bz, {finial: 'brass', rows: 5, seed: seed + 1}));
-
-  // Its hatch and the chute that runs the grain down onto the platform
-  const chuteTop: [number, number, number] = [0, 0.62, 0.02];
-  const chuteEnd: [number, number, number] = [0, 0.4, 0.62];
-  parts.push(
-    around(
-      bx,
-      bz,
-      0.4,
-      0.12,
-      0,
-      chunk(0.18, 0.2, 0.014, {color: '#2b2420', drift: 0}, 0, 0.6, 0.004, {radius: 0}),
-      chunk(0.28, 0.06, 0.06, timber, 0, 0.8, 0.02, {radius: 0.014}),
-      beam(0.03, 'woodLight', chuteTop, chuteEnd, {depth: 0.16, radius: 0.008}),
-      beam(0.02, 'wheat', [0, 0.64, 0.02], [0, 0.42, 0.62], {depth: 0.1, radius: 0}),
-      ...[-1, 1].map((edge) =>
-        beam(0.07, timber, [edge * 0.085, 0.64, 0.02], [edge * 0.085, 0.42, 0.62], {depth: 0.03, radius: 0.008}),
-      ),
-      ...[-1, 1].map((edge) => chunk(0.045, 0.2, 0.045, timber, edge * 0.1, 0.2, 0.52, {radius: 0})),
-    ),
-  );
-
-  // The loading platform: boards on a low frame, a step up to it, and the grain heaped where the chute drops it
-  const px = 2.2;
-  const pz = 1.76;
-  const deck = 0.2;
-  [-1, 1].forEach((side) => {
-    parts.push(chunk(0.88, 0.07, 0.08, timber, px, deck - 0.105, pz + side * 0.27, {radius: 0.018}));
-    [-1, 1].forEach((end) =>
-      parts.push(
-        chunk(0.09, deck - 0.03, 0.09, timber, px + end * 0.38, 0.012, pz + side * 0.27, {radius: 0.018, seat: true}),
-      ),
+    [0, 0.3].forEach((z) =>
+      parts.push(chunk(0.055, 0.27, 0.055, 'timber', side * 0.25, 0.02, z, {radius: 0, seat: true})),
     );
   });
   for (let index = 0; index < 6; index += 1) {
-    parts.push(
-      chunk(0.138, 0.036, 0.68, pick(PLANKS, seed + 30, index), px - 0.365 + index * 0.146, deck - 0.036, pz, {
-        radius: 0.008,
-        salt: seed + index,
-        seat: true,
-      }),
-    );
+    const x = -0.35 + index * 0.14;
+    const stripe: Wash = {color: STRIPES[index % 2], drift: 0.01, mottle: 0.04};
+    parts.push(beam(0.022, stripe, [x, cloth(-0.32), -0.32], [x, cloth(0.3), 0.3], {depth: 0.136, radius: 0}));
+    parts.push(chunk(0.136, 0.06, 0.014, stripe, x, cloth(0.3) - 0.065, 0.293, {radius: 0}));
   }
-  parts.push(chunk(0.34, 0.09, 0.15, 'woodLight', px - 0.18, 0.012, pz + 0.42, {radius: 0.014, seat: true}));
-  const heapX = bx + Math.sin(0.12) * 1.02;
-  const heapZ = bz + Math.cos(0.12) * 1.02 + 0.06;
-  parts.push(cone(0.25, 0.2, 'wheat', heapX, deck, heapZ, 10));
-  parts.push(blob(0.31, 0.035, 0.27, 'wheatLight', heapX, deck, heapZ, 1));
-  parts.push(blob(0.2, 0.07, 0.15, 'wheat', heapX + 0.2, 0.02, heapZ + 0.36, 1));
-  parts.push(blob(0.1, 0.04, 0.09, 'wheatLight', heapX + 0.32, 0.02, heapZ + 0.25, 0));
-  parts.push(
-    beam(0.028, 'woodCut', [heapX - 0.1, deck + 0.08, heapZ + 0.12], [heapX - 0.26, deck + 0.42, heapZ + 0.24]),
+  parts.push(chunk(0.64, 0.04, 0.46, 'woodLight', 0, 0.29, 0.15, {radius: 0.012}));
+  [-0.19, -0.01, 0.17].forEach((x, index) =>
+    parts.push(loaf(x, 0.33, 0.27, 0.18, 0.25 + (jitter(seed, index) - 0.5) * 0.5, seed + index)),
   );
-  parts.push(chunk(0.1, 0.03, 0.12, 'woodCut', heapX - 0.08, deck + 0.05, heapZ + 0.1, {radius: 0.008, turn: 0.9}));
+  [-0.12, 0.06].forEach((x, index) => parts.push(loaf(x, 0.33, 0.08, 0.14, index * 1.3, seed + 10 + index)));
+  parts.push(cylinder(0.062, 0.09, 'thatchDark', 0.24, 0.33, 0.06, {segments: 8, top: 1.2}));
+  [-1, 0, 1].forEach((lean) => {
+    const pivot = group(blob(0.024, 0.1, 0.03, {color: vary(CRUST, seed + lean, 0.06), rise: 0.2}, 0, 0.1, 0, 0));
+    pivot.position.set(0.24 + lean * 0.022, 0.36, 0.06);
+    pivot.rotation.z = -lean * 0.28;
+    pivot.rotation.x = lean ? 0.12 : -0.2;
+    parts.push(pivot);
+  });
+  return parts;
+};
 
-  // The little granary: a staved bin on staddle stones, hooped with iron under a cone of thatch
-  const gx = 0.56;
-  const gz = 2.3;
-  for (let index = 0; index < 5; index += 1) {
-    const angle = (index / 5) * Math.PI * 2 + 0.3;
-    const x = gx + Math.sin(angle) * 0.23;
-    const z = gz + Math.cos(angle) * 0.23;
-    parts.push(cylinder(0.055, 0.15, 'stone', x, 0.012, z, {segments: 6, top: 0.65}));
-    parts.push(cylinder(0.09, 0.045, 'stoneLight', x, 0.16, z, {segments: 8}));
-  }
-  parts.push(cylinder(0.34, 0.06, timber, gx, 0.205, gz, {segments: 14}));
-  parts.push(cylinder(0.27, 0.56, {color: shade('wood', -0.1), drift: 0}, gx, 0.265, gz, {segments: 14}));
-  for (let index = 0; index < 14; index += 1) {
-    const angle = (index / 14) * Math.PI * 2;
+// A food store: an open-fronted market hall of plaster and timber under thatch. A striped cloth hangs along its
+// front, where sacks of grain, shelves of bread and barrels of fish stand in the three bays and out on the flags
+// before them; a bread stall under a striped cloth and a rack of smoked fish stand in the yard. Food stores differ in
+// which end holds the grain and which the fish.
+export const foodStore: ModelBuilder = ({seed}) => {
+  const timber: Surface = 'timber';
+  const side = jitter(seed, 3) > 0.5 ? 1 : -1;
+  const cx = 1.5;
+  const cz = 0.94;
+  const w = 2.3;
+  const d = 1.16;
+  const x0 = cx - w / 2;
+  const x1 = cx + w / 2;
+  const z0 = cz - d / 2;
+  const z1 = cz + d / 2;
+  const base = 0.12;
+  const floor = base + 0.016;
+  const top = 1.24;
+  const ridge = top + dropAt(MARKET, d / 2) + UNDER;
+  const length = w + 0.22;
+  const under = (out: number) => ridge - UNDER - dropAt(MARKET, out);
+  const bay = (w - 0.14) / 3;
+  const bayX = (index: number) => x0 + 0.07 + bay * (index + 0.5);
+  const grainX = bayX(side === 1 ? 0 : 2);
+  const fishX = bayX(side === 1 ? 2 : 0);
+  const parts: Object3D[] = [];
+
+  // The lot: a kerbed lawn with a flagged market place before the open front, tufts and flowers
+  parts.push(slab(2.8, 0.012, 2.8, 'lawn', 1.5, 0, 1.5));
+  parts.push(kerb(seed, [['z', 1.02, 1.98]], 3));
+  parts.push(...paving(0.3, z1 + 0.05, 2.7, 2.83, seed + 11, {deep: 0.42, each: 0.5}));
+  parts.push(flags(cx, 2.84, cx, 2.99, 0.9, seed + 5));
+  [
+    [0.18, 2.6],
+    [0.2, 1.3],
+    [0.22, 0.2],
+    [1.2, 0.17],
+    [2.3, 0.2],
+    [2.83, 0.5],
+    [2.84, 1.9],
+    [2.82, 2.84],
+    [0.2, 2.86],
+  ].forEach(([x, z], index) => parts.push(tuft(x, z, seed + index)));
+  [
+    [0.18, 2.3],
+    [0.2, 0.7],
+    [2.84, 1.2],
+    [2.84, 2.5],
+  ].forEach(([x, z], index) => parts.push(flower(x, z, seed + index, index % 2 ? 'petalRed' : 'petalYellow')));
+
+  // The floor: a low stone platform with piers under the corner posts, flagged over
+  parts.push(footing(x0, z0, x1, z1, base, seed));
+  parts.push(stoneCourse(x0 + 0.13, z1 - 0.005, x1 - 0.13, z1 - 0.005, 0, base, 0.08, seed + 1));
+  parts.push(stoneCourse(x1 - 0.005, z0 + 0.13, x1 - 0.005, z1 - 0.13, 0, base, 0.08, seed + 2));
+  parts.push(stoneCourse(x0 + 0.13, z0 + 0.005, x1 - 0.13, z0 + 0.005, 0, base, 0.08, seed + 3));
+  parts.push(stoneCourse(x0 + 0.005, z0 + 0.13, x0 + 0.005, z1 - 0.13, 0, base, 0.08, seed + 4));
+  const flagged = group(...paving(x0 + 0.07, z0 + 0.1, x1 - 0.07, z1 - 0.05, seed + 12, {deep: 0.34, each: 0.5}));
+  flagged.position.y = base - 0.014;
+  parts.push(flagged);
+
+  // Three walls of plaster, dark on the inside, and the loft under the roof
+  parts.push(slab(w - 0.1, top - base, 0.06, 'plaster', cx, base, z0 + 0.03));
+  parts.push(chunk(w - 0.14, top - base, 0.012, GLOOM, cx, base, z0 + 0.068, {radius: 0}));
+  [x0 + 0.03, x1 - 0.03].forEach((x, index) => {
+    parts.push(slab(0.06, top - base, d - 0.1, 'plaster', x, base, cz));
+    parts.push(chunk(0.012, top - base, d - 0.14, GLOOM, x + (index ? -0.038 : 0.038), base, cz, {radius: 0}));
+  });
+  const loft = gablePoints(MARKET, d / 2 - 0.02, ridge - top);
+  parts.push(plate(loft, w - 0.04, GLOOM, x0 + 0.02, top - 0.02, cz, 'x'));
+  parts.push(plate(loft, 0.03, 'plaster', x1 - 0.02, top, cz, 'x'));
+  parts.push(plate(loft, 0.03, 'plaster', x0 - 0.01, top, cz, 'x'));
+
+  // The frame: corner posts, three posts and a rail along the back, and four posts under a plate across the front
+  [
+    [x0 + 0.03, z0 + 0.03],
+    [x1 - 0.03, z0 + 0.03],
+    [x0 + 0.03, z1 - 0.03],
+    [x1 - 0.03, z1 - 0.03],
+  ].forEach(([x, z]) => parts.push(chunk(0.13, top - 0.28, 0.13, timber, x, 0.29, z, {radius: 0.026})));
+  parts.push(beam(0.075, timber, [x0 + 0.1, 0.66, z0 - 0.012], [x1 - 0.1, 0.66, z0 - 0.012], {depth: 0.06}));
+  parts.push(beam(0.11, timber, [x0, top - 0.06, z0 - 0.012], [x1, top - 0.06, z0 - 0.012], {depth: 0.08}));
+  [-0.74, 0, 0.74].forEach((offset) =>
+    parts.push(chunk(0.09, top - base - 0.02, 0.07, timber, cx + offset, base, z0 - 0.012, {radius: 0.02})),
+  );
+  parts.push(
+    beam(0.125, timber, [x0 - 0.035, top - 0.07, z1 + 0.01], [x1 + 0.035, top - 0.07, z1 + 0.01], {
+      depth: 0.11,
+      radius: 0.026,
+    }),
+  );
+  [1, 2].forEach((index) => {
+    const x = x0 + 0.07 + bay * index;
+    parts.push(stone(0.17, base + 0.05, 0.16, x, 0, z1 - 0.02, seed + 60 + index));
+    parts.push(chunk(0.11, top - base - 0.17, 0.11, timber, x, base + 0.05, z1 - 0.02, {radius: 0.024}));
+  });
+  [0, 1, 2, 3].forEach((index) => {
+    const x = x0 + 0.07 + bay * index;
+    [-1, 1].forEach((lean) => {
+      if (index + lean >= 0 && index + lean <= 3) {
+        parts.push(
+          beam(0.06, timber, [x + lean * 0.05, top - 0.36, z1 - 0.02], [x + lean * 0.24, top - 0.14, z1 - 0.02], {
+            radius: 0.016,
+          }),
+        );
+      }
+    });
+  });
+
+  // The striped cloth hung along the front under the plate, cut longer and shorter by turns
+  const strips = 18;
+  for (let index = 0; index < strips; index += 1) {
+    const wide = (w - 0.2) / strips;
+    const tall = index % 2 ? 0.1 : 0.13;
     parts.push(
       chunk(
-        0.128,
-        0.56,
-        0.04,
-        pick(PLANKS, seed + 40, index),
-        gx + Math.sin(angle) * 0.285,
-        0.265,
-        gz + Math.cos(angle) * 0.285,
+        wide - 0.004,
+        tall,
+        0.014,
+        {color: STRIPES[index % 2], drift: 0.01, mottle: 0.04},
+        x0 + 0.1 + wide * (index + 0.5),
+        top - 0.13 - tall,
+        z1 + 0.05,
+        {radius: 0},
+      ),
+    );
+  }
+
+  // The gable ends: a tie beam, a king post and two struts over a rail. One end has a shuttered window under the
+  // sign, the other the door.
+  [x1 + 0.012, x0 - 0.012].forEach((x, index) => {
+    parts.push(
+      beam(0.125, timber, [x, top - 0.07, z0 - 0.035], [x, top - 0.07, z1 + 0.035], {depth: 0.1, radius: 0.026}),
+    );
+    parts.push(beam(0.075, timber, [x, 0.66, z0 + 0.1], [x, 0.66, z1 - 0.1], {depth: 0.06, radius: 0.018}));
+    parts.push(chunk(0.07, under(0) - top - 0.02, 0.1, timber, x, top - 0.02, cz, {radius: 0.02}));
+    [-1, 1].forEach((lean) =>
+      parts.push(
+        beam(0.07, timber, [x, top + 0.05, cz + lean * 0.05], [x, under(0.3) - 0.03, cz + lean * 0.3], {
+          depth: 0.06,
+          radius: 0.018,
+        }),
+      ),
+    );
+    if (index === 0) {
+      parts.push(facing(x1, 0.34, cz, 1, windowUnit(0.24, 0.24, {seed: seed + 2, shutters: 'red'})));
+    } else {
+      parts.push(chunk(0.2, 0.045, 0.44, 'stoneLight', x0 - 0.1, 0, cz, {radius: 0.016, seat: true}));
+      parts.push(facing(x0, 0.045, cz, 3, doorUnit(0.3, 0.6, {paint: 'red', straps: true})));
+    }
+  });
+
+  // The sign: a painted board with a gilt loaf on each face, hung from an iron bracket on the gable
+  const signX = x1 + 0.19;
+  const signY = top + 0.1;
+  parts.push(beam(0.03, 'ironDark', [x1, signY + 0.3, cz], [x1 + 0.33, signY + 0.3, cz], {radius: 0}));
+  parts.push(chunk(0.26, 0.24, 0.035, 'teal', signX, signY, cz, {radius: 0.01}));
+  [0, 0.215].forEach((up) =>
+    parts.push(chunk(0.28, 0.03, 0.05, 'brass', signX, signY - 0.003 + up, cz, {radius: 0.008})),
+  );
+  [-1, 1].forEach((face) => {
+    parts.push(blob(0.085, 0.055, 0.012, 'gold', signX, signY + 0.12, cz + face * 0.02, 0));
+    parts.push(chunk(0.024, 0.06, 0.024, 'ironDark', signX + face * 0.09, signY + 0.235, cz, {radius: 0}));
+  });
+
+  // Thatch and the boards under its ends
+  parts.push(
+    tiledRoof(
+      {
+        gap: 0.006,
+        length,
+        paint: 'thatch',
+        profile: MARKET,
+        ridge: false,
+        seed,
+        thick: 0.075,
+        under: shade('thatchDark', -0.22),
+        width: 0.165,
+      },
+      cx,
+      ridge,
+      cz,
+      'x',
+    ),
+  );
+  [-1, 1].forEach((end) =>
+    parts.push(facing(cx, ridge, cz, 0, bargeBoards(MARKET, 0.09, 0.06, timber, end * (length / 2 - 0.02), 0.085))),
+  );
+  // The ridge: a roll of darker thatch in six lengths
+  for (let index = 0; index < 6; index += 1) {
+    parts.push(
+      roller(0.085, length / 6 - 0.01, 'thatchDark', cx - length / 2 + (length / 6) * (index + 0.5), ridge, cz, 'x', 8),
+    );
+  }
+
+  // The grain: sacks piled in their bay and two open ones out on the flags
+  const pileZ = z1 - 0.3;
+  [-0.2, 0, 0.2].forEach((offset, index) =>
+    parts.push(bag(grainX + offset, floor, pileZ, Math.PI / 2, seed + index, index === 1 ? '#dcc594' : 'canvas')),
+  );
+  [-0.1, 0.1].forEach((offset, index) =>
+    parts.push(bag(grainX + offset, floor + 0.125, pileZ, Math.PI / 2, seed + 5 + index)),
+  );
+  parts.push(bag(grainX, floor + 0.25, pileZ, Math.PI / 2, seed + 9, '#dcc594'));
+  parts.push(...grainSack(grainX - 0.16, 0.03, z1 + 0.2, 1.3));
+  parts.push(...grainSack(grainX + 0.12, 0.03, z1 + 0.26, 1.15, '#dcc594'));
+
+  // The bread: two shelves at the front of the middle bay, the upper one set back, with loaves on both
+  const breadX = bayX(1);
+  [
+    [0.2, z1 - 0.11],
+    [0.4, z1 - 0.3],
+  ].forEach(([up, z], shelf) => {
+    parts.push(chunk(0.58, 0.035, 0.2, 'woodLight', breadX, floor + up, z, {radius: 0.01}));
+    [-1, 1].forEach((end) =>
+      parts.push(chunk(0.04, up, 0.18, timber, breadX + end * 0.26, floor, z, {radius: 0, seat: true})),
+    );
+    [-0.18, 0, 0.18].forEach((offset, index) =>
+      parts.push(
+        loaf(
+          breadX + offset,
+          floor + up + 0.035,
+          z,
+          shelf ? 0.15 : 0.18,
+          Math.PI / 2 + (jitter(seed, shelf * 3 + index) - 0.5) * 0.5,
+          seed + shelf * 7 + index,
+        ),
+      ),
+    );
+  });
+
+  // The fish: two barrels of the catch in their bay and one out on the flags
+  parts.push(...fishBarrel(fishX - 0.15, floor, z1 - 0.14, 1.15, seed + 1));
+  parts.push(...fishBarrel(fishX + 0.14, floor, z1 - 0.34, 1.2, seed + 2));
+  parts.push(...fishBarrel(fishX + 0.12, 0.03, z1 + 0.22, 1.25, seed + 3));
+
+  // In the yard: the bread stall at one front corner, where it hides nothing in the bays, and the rack of smoked
+  // fish at the other
+  parts.push(facing(0.76, 0.012, 2.34, 0, ...breadStall(seed)));
+  parts.push(...fishRack(2.24, 2.5, seed + 4));
+  parts.push(...sack(1.36, 0.03, 2.62, {cloth: '#dcc594', size: 1.1, tie: 'red'}));
+
+  // Round the ends and the back: crates and a barrel by the window, a sack by the door, and barrels and a crate
+  // below two windows in the back wall
+  parts.push(crate(0.24, x1 + 0.17, 0.012, cz + 0.38, 0.1, seed + 70));
+  parts.push(...barrel(x1 + 0.16, 0.012, cz - 0.4, {size: 1.05}));
+  parts.push(...sack(x0 - 0.15, 0.012, cz + 0.4, {size: 1.2}));
+  parts.push(...sack(x0 - 0.16, 0.012, cz - 0.38, {cloth: '#dcc594', size: 1.1, tie: 'red'}));
+  [-0.37, 0.37].forEach((offset, index) =>
+    parts.push(facing(cx + offset, 0.8, z0, 2, windowUnit(0.2, 0.2, {seed: seed + 5 + index, shutters: null}))),
+  );
+  parts.push(...barrel(cx - 0.9, 0.012, z0 - 0.15, {size: 1.1}));
+  parts.push(...barrel(cx - 0.66, 0.012, z0 - 0.14, {lid: 'woodCut', staves: 'woodLight'}));
+  parts.push(crate(0.25, cx + 0.84, 0.012, z0 - 0.16, -0.1, seed + 71));
+  return group(...parts);
+};
+
+// The treasury roof from ridge to eave: steep slate between two stepped gables
+const VAULT = pitch(0.68, 0.74, 5, 0.18);
+
+const OAK: Hex = '#5b3b26';
+
+// A barred window in a stone wall at z = 0 that faces +z, its sill on y = 0 around x = 0
+const barredWindow = (seed: number) =>
+  group(
+    chunk(0.17, 0.21, 0.02, {color: '#2b2420', drift: 0}, 0, 0.045, 0.004, {radius: 0}),
+    ...[-0.05, 0, 0.05].map((x) => chunk(0.018, 0.21, 0.018, 'ironDark', x, 0.045, 0.02, {radius: 0})),
+    chunk(0.17, 0.018, 0.02, 'ironDark', 0, 0.14, 0.022, {radius: 0}),
+    stone(0.26, 0.05, 0.07, 0, 0, 0.022, seed, {paint: 'stoneLight'}),
+    stone(0.26, 0.055, 0.06, 0, 0.25, 0.018, seed + 1, {paint: 'stoneLight'}),
+  );
+
+// An iron-bound chest built round the origin, its lid thrown back on a heap of coin
+const coinChest = (seed: number) => {
+  const lid = group(
+    chunk(0.32, 0.07, 0.21, 'wood', 0, 0, 0.105, {radius: 0.016}),
+    ...[-0.1, 0.1].map((x) => chunk(0.04, 0.076, 0.216, 'ironDark', x, -0.003, 0.105, {radius: 0})),
+  );
+  lid.position.set(0, 0.17, -0.1);
+  lid.rotation.x = -1.95;
+  const parts: Object3D[] = [
+    chunk(0.32, 0.17, 0.21, 'wood', 0, 0, 0, {radius: 0.014, seat: true}),
+    ...[-0.1, 0.1].map((x) => chunk(0.04, 0.174, 0.216, 'ironDark', x, 0, 0, {radius: 0, seat: true})),
+    chunk(0.06, 0.07, 0.02, 'brass', 0, 0.08, 0.108, {radius: 0}),
+    blob(0.13, 0.055, 0.08, {color: 'gold', mottle: 0.1, rise: 0.2}, 0, 0.17, 0, 1),
+    lid,
+  ];
+  for (let index = 0; index < 6; index += 1) {
+    const angle = index * 1.05 + jitter(seed, index);
+    parts.push(
+      cylinder(
+        0.024,
+        0.012,
+        'gold',
+        Math.cos(angle) * 0.09,
+        0.2 + jitter(seed, index + 9) * 0.02,
+        Math.sin(angle) * 0.045,
         {
-          radius: 0.008,
-          salt: seed + index,
-          seat: true,
-          turn: angle,
+          segments: 6,
         },
       ),
     );
   }
-  [0.36, 0.7].forEach((y) => parts.push(cylinder(0.318, 0.04, 'ironDark', gx, y, gz, {segments: 14})));
-  parts.push(
-    tiledCone(0.44, 0.5, gx, 0.82, gz, {
-      finial: 'thatchDark',
-      paint: 'thatch',
-      rows: 4,
-      seed: seed + 2,
-      under: shade('thatchDark', -0.2),
-      width: 0.14,
-    }),
-  );
-  const flap = doorLeaf(0.16, 0.26, 'red', seed + 2);
-  flap.position.set(-0.08, 0, 0.012);
-  parts.push(around(gx, gz, 0.31, 0.9, 0.34, flap));
-  parts.push(around(gx, gz, 0.33, 0.9, 0.02, ...ladder(0.3, 0.14, 0.16)));
+  return parts;
+};
 
-  // Sacks of grain on the platform, by the path and in the corner of the yard
-  parts.push(...sack(px - 0.3, deck, pz - 0.12, {size: 1.2}));
-  parts.push(...sack(px - 0.26, deck, pz + 0.12, {cloth: '#dcc594', size: 1.1, tie: 'red'}));
+// A treasury: a strongroom of grey stone with pale quoins on a stone platform, under a steep slate roof between two
+// stepped gables topped with gilt balls. An oak door banded with iron stands below a great gilt coin, between two
+// lanterns; the windows are barred, a chest of coin stands open by the steps and the country's flag flies in the
+// yard. Treasuries differ in which side of the steps the chest stands.
+export const treasury: ModelBuilder = ({color, seed}) => {
+  const side = jitter(seed, 3) > 0.5 ? 1 : -1;
+  const cx = 1;
+  const cz = 0.88;
+  const w = 1.2;
+  const d = 1.08;
+  const x0 = cx - w / 2;
+  const x1 = cx + w / 2;
+  const z0 = cz - d / 2;
+  const z1 = cz + d / 2;
+  const platform = 0.12;
+  const rise = 0.17;
+  const courses = 5;
+  const top = platform + rise * courses;
+  const ridge = top + dropAt(VAULT, w / 2) + UNDER;
+  const step = 0.15;
+  const parts: Object3D[] = [];
+
+  // The yard: flagstones on dark earth, with grass coming up at the edges
+  parts.push(chunk(1.86, 0.014, 1.86, EARTH, 1, 0, 1, {radius: 0}));
+  parts.push(...paving(0.06, 0.06, 1.94, 1.94, seed, {hole: [x0 - 0.04, z0 - 0.04, x1 + 0.04, z1 + 0.04]}));
   [
-    [2.56, 2.5],
-    [2.74, 2.36],
-    [2.66, 2.68],
-    [1.72, 2.36],
-    [1.9, 2.5],
-    [1.66, 1.5],
-  ].forEach(([x, z], index) =>
+    [0.09, 1.9],
+    [1.9, 0.1],
+    [1.92, 1.9],
+    [0.1, 0.1],
+    [0.08, 0.9],
+  ].forEach(([x, z], index) => parts.push(tuft(x, z, seed + index)));
+
+  // The platform, and five courses of wall: a dark course at the foot, a pale one under the eaves
+  parts.push(
+    ringCourse(cx, cz, w + 0.2, d + 0.2, 0, platform, 0.18, seed, {each: 0.3, paint: shade('stoneDark', -0.08)}),
+  );
+  const walls: Color[] = [shade('stoneDark', -0.05), 'stoneDark', 'stoneDark', 'stoneDark', 'stone'];
+  walls.forEach((paint, index) => {
+    const out = index === courses - 1 ? 0.05 : 0;
     parts.push(
-      ...sack(x + (jitter(seed, index + 10) - 0.5) * 0.08, 0.012, z + (jitter(seed, index + 20) - 0.5) * 0.08, {
-        cloth: index % 2 ? '#dcc594' : 'canvas',
-        size: 1.1 + jitter(seed, index) * 0.25,
-        tie: index % 3 === 1 ? 'red' : 'rope',
+      ringCourse(cx, cz, w + out, d + out, platform + index * rise, rise, 0.13, seed + 10 + index * 4, {
+        each: 0.25,
+        lap: index % 2 === 0,
+        paint,
       }),
+    );
+  });
+
+  // Quoins: pale stones at the corners, long and short by turns
+  for (let index = 0; index < courses - 1; index += 1) {
+    [-1, 1].forEach((sideX) =>
+      [-1, 1].forEach((sideZ) => {
+        const long = index % 2 ? 0.24 : 0.16;
+        const short = index % 2 ? 0.16 : 0.24;
+        parts.push(
+          stone(
+            long,
+            rise - 0.008,
+            short,
+            cx + sideX * (w / 2 + 0.014 - long / 2),
+            platform + index * rise,
+            cz + sideZ * (d / 2 + 0.014 - short / 2),
+            seed + 30 + index * 4 + sideX + sideZ * 2,
+            {paint: 'stone'},
+          ),
+        );
+      }),
+    );
+  }
+
+  // The stepped gables: each course stops short of the one below, a pale cap on every step and a gilt ball on top
+  const halves = Array.from({length: 6}, (_, index) =>
+    Math.max(0.11, Math.min(w / 2 + 0.025, outAt(VAULT, ridge + 0.17 - (top + (index + 1) * step)))),
+  );
+  [z1 - 0.08, z0 + 0.08].forEach((z, end) => {
+    halves.forEach((half, index) => {
+      const y = top + index * step;
+      const next = halves[index + 1] ?? 0;
+      parts.push(chunk(half * 2 - 0.04, step, 0.1, MORTAR, cx, y, z, {radius: 0}));
+      parts.push(
+        stoneCourse(cx - half, z, cx + half, z, y, step, 0.16, seed + 50 + index * 2 + end, {
+          each: 0.21,
+          paint: 'stoneDark',
+        }),
+      );
+      if (!next) {
+        parts.push(stone(half * 2 + 0.04, 0.04, 0.2, cx, y + step, z, seed + index, {paint: 'stoneLight'}));
+      } else if (half - next > 0.05) {
+        [-1, 1].forEach((sideX) =>
+          parts.push(
+            stone(half - next + 0.03, 0.04, 0.2, cx + sideX * ((half + next) / 2 + 0.005), y + step, z, seed + index, {
+              paint: 'stoneLight',
+            }),
+          ),
+        );
+      }
+    });
+    parts.push(blob(0.055, 0.06, 0.055, 'gold', cx, top + halves.length * step + 0.09, z, 1));
+  });
+
+  // Slate between the gables
+  parts.push(
+    tiledRoof(
+      {length: d - 0.3, paint: 'roofSlate', profile: VAULT, seed, under: shade('roofSlateDark', -0.14)},
+      cx,
+      ridge,
+      cz,
+      'z',
     ),
   );
+
+  // The door in the front gable: oak banded and studded, a brass lock, an arch of pale stones
+  parts.push(
+    facing(
+      cx,
+      platform,
+      z1,
+      0,
+      plate(archPoints(0.38, 0.68), 0.03, {color: OAK, mottle: 0.08, rise: 0.1}, 0, 0, 0.004, 'z'),
+      chunk(0.016, 0.62, 0.006, shade(OAK, -0.1), 0, 0, 0.034, {radius: 0}),
+      ...[0.1, 0.28, 0.46].flatMap((y) => [
+        chunk(0.36, 0.045, 0.014, 'ironDark', 0, y, 0.034, {radius: 0}),
+        ...[-0.14, -0.05, 0.05, 0.14].map((x) => chunk(0.024, 0.024, 0.012, 'brass', x, y + 0.01, 0.046, {radius: 0})),
+      ]),
+      chunk(0.07, 0.09, 0.018, 'brass', 0.095, 0.17, 0.036, {radius: 0.006}),
+      chunk(0.02, 0.04, 0.008, 'ironDark', 0.095, 0.19, 0.054, {radius: 0}),
+      archStones(0.38, 0.68, 0.1, 0.07, seed + 70, 'stone'),
+    ),
+  );
+
+  // Over it a great gilt coin, and a lantern on an iron bracket at either hand
+  parts.push(roller(0.15, 0.03, 'brass', cx, top + 0.26, z1 + 0.015, 'z', 14));
+  parts.push(roller(0.118, 0.04, 'gold', cx, top + 0.26, z1 + 0.022, 'z', 14));
+  parts.push(blob(0.04, 0.04, 0.014, 'brass', cx, top + 0.26, z1 + 0.044, 0));
+  [-1, 1].forEach((hand) => {
+    const x = cx + hand * 0.4;
+    parts.push(beam(0.028, 'ironDark', [x, 0.86, z1], [x, 0.86, z1 + 0.13], {radius: 0}));
+    parts.push(...lantern(x, 0.87, z1 + 0.1));
+  });
+
+  // Steps down from the platform
+  parts.push(chunk(0.62, 0.08, 0.16, 'stoneLight', cx, 0.012, z1 + 0.18, {radius: 0.018, seat: true}));
+  parts.push(chunk(0.74, 0.04, 0.16, 'stone', cx, 0.012, z1 + 0.32, {radius: 0.014, seat: true}));
+
+  // Barred windows and a buttress in each side wall, and one window in the back gable over the country's banner
+  [
+    [x1, 1],
+    [x0, 3],
+  ].forEach(([x, quarter], wall) => {
+    [-0.3, 0.3].forEach((offset, index) =>
+      parts.push(facing(x, 0.46, cz + offset, quarter, barredWindow(seed + 80 + wall * 4 + index * 2))),
+    );
+    const out = wall ? -0.05 : 0.05;
+    parts.push(stone(0.13, 0.36, 0.2, x + out, platform, cz, seed + 90 + wall, {paint: 'stone'}));
+    parts.push(stone(0.1, 0.3, 0.17, x + out * 0.7, platform + 0.36, cz, seed + 92 + wall, {paint: 'stone'}));
+  });
+  parts.push(facing(cx, top + 0.12, z0, 2, barredWindow(seed + 96)));
+  parts.push(beam(0.03, 'ironDark', [cx - 0.24, 0.9, z0 - 0.04], [cx + 0.24, 0.9, z0 - 0.04], {radius: 0}));
+  parts.push(chunk(0.38, 0.56, 0.012, dye(color, {double: true}), cx, 0.32, z0 - 0.04, {radius: 0}));
+  parts.push(chunk(0.38, 0.05, 0.016, 'gold', cx, 0.3, z0 - 0.04, {radius: 0}));
+
+  // By the steps: the open chest, a stack of coin and a tied purse on one side, the country's flag on the other
+  parts.push(facing(cx + side * 0.56, 0.03, z1 + 0.3, 0, ...coinChest(seed)));
+  parts.push(cylinder(0.03, 0.06, 'gold', cx + side * 0.48, 0.03, z1 + 0.48, {segments: 8}));
+  parts.push(cylinder(0.03, 0.035, 'gold', cx + side * 0.56, 0.03, z1 + 0.5, {segments: 8}));
+  parts.push(...sack(cx + side * 0.8, 0.03, z1 + 0.44, {size: 0.75, tie: 'brass'}));
+  parts.push(pennant(color, cx - side * 0.78, 0.03, z1 + 0.06, 1.05));
   return group(...parts);
 };

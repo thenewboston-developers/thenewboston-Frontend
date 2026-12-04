@@ -1,5 +1,5 @@
 import {FormEvent, ReactNode, useId, useState} from 'react';
-import {AlertCircle, ArrowDownToLine, ArrowUpFromLine, CheckCircle2, Info, Minus, Plus} from 'lucide-react';
+import {AlertCircle, ArrowDownToLine, ArrowUpFromLine, CheckCircle2, Info, MapPin, Minus, Plus} from 'lucide-react';
 
 import {Tribe, TribesAction, TribesState} from 'types/tribes';
 
@@ -24,17 +24,21 @@ const TONE_ICONS: Record<Tone, ReactNode> = {
 };
 
 // The player's wallet beside their country's treasury, and the form that moves TNB between them. TNB never takes
-// storage space, and every member can spend or withdraw what is in the treasury.
+// storage space, and every citizen can spend or withdraw what is in the treasury. The Inventory page shows it, and so
+// does the map when the treasury is opened there, so nothing it says depends on where it stands.
 const Coins = ({
   act,
   busy,
   closed,
+  go,
   state,
   tribe,
 }: {
   act: TribesAction;
   busy: boolean;
   closed: string | null;
+  // Opens another part of the game. Given, the card links to the treasury on the map; the map itself leaves it out.
+  go?: (section: string) => void;
   state: TribesState;
   tribe?: Tribe;
 }) => {
@@ -47,6 +51,7 @@ const Coins = ({
   const amountText = amount ? `${count(amount)} TNB` : 'TNB';
   const deposit = direction === 'deposit';
   const held = buyOrderEscrow(state, tribe);
+  const site = tribe?.sites?.treasury;
   const treasury = tribe?.treasury ?? 0;
   const wallet = state.viewer?.wallet_balance ?? 0;
   const source = deposit ? wallet : treasury;
@@ -105,7 +110,16 @@ const Coins = ({
   return (
     <S.Card aria-labelledby={`${formId}-title`}>
       <h2 id={`${formId}-title`}>TNB</h2>
-      <S.Muted>Money never takes storage space. Buy orders hold their TNB until they fill or are cancelled.</S.Muted>
+      <S.Muted>
+        Money never takes storage space. Buy orders hold their TNB until they fill or are cancelled.
+        {tribe && ' The treasury is a building on the capital.'}{' '}
+        {go && site && (
+          <S.TextButton onClick={() => go(`world?plot=${site.plot_id}`)} type="button">
+            <MapPin aria-hidden size={14} />
+            See it on the map
+          </S.TextButton>
+        )}
+      </S.Muted>
       <S.Coins noValidate onSubmit={handleSubmit}>
         <S.Balances>
           <S.Balance $place="pack">

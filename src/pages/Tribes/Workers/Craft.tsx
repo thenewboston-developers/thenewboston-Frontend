@@ -1,117 +1,109 @@
 import {useState} from 'react';
-import {Hash, Info, Lock, TriangleAlert} from 'lucide-react';
+import {Info, Lock, TriangleAlert} from 'lucide-react';
 
 import {TribesAccount, TribesPanelProps} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
-import {ACCOUNTS, ActionForm, count, label, ownedPlots} from '../common';
+import {ACCOUNTS, ActionForm, count, label, plural} from '../common';
 import {palette} from '../theme';
 
 import Amount from './Amount';
 import {
   clock,
-  craftItems,
+  CraftGroup,
+  craftGroups,
   craftLimit,
-  defaultPlace,
-  delivery,
+  craftRoom,
+  defaultSource,
   facilityReady,
+  facilitySite,
   ingredients,
+  isMeal,
+  madeAt,
   MAX_CRAFT,
-  safeRoom,
   span,
+  storeName,
   workQueue,
 } from './model';
-import Overflow, {fits, reason, Remedy} from './Overflow';
-import PlaceField, {roomNotes} from './PlaceField';
+import PlaceField from './PlaceField';
 import * as S from './Styles';
 import {useAsked} from './useAsked';
 
 const PICKS = [1, 5, 10, 25];
+const PLACES: TribesAccount[] = ['personal', 'tribe'];
 
 // Crafting goods and food from materials. Each recipe shows what it uses against what the chosen store holds, so a
-// player sees what can be made before trying it.
-const Craft = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) => {
-  const items = craftItems(state.catalog);
+// player sees what can be made before trying it. The materials come from the player's own pack or from the country's
+// stores, and what is made goes back to the same place, where it takes the place of what it used. Given a facility,
+// the form lists only what is made there: the map opens it from the country's furnace and from its workshop.
+const Craft = ({act, busy, canPlay, facility, go, now, state, tribe}: TribesPanelProps & {facility?: string}) => {
+  const groups = craftGroups(state.catalog, facility);
+  const items = groups.flatMap((group) => group.items);
   // A link from the build menu can ask for the material it is short of
   const asked = useAsked('craft', items);
   const [item, setItem] = useState<string | null>(asked.item);
-  // Where the goods go, once the player has said. A link from the build menu says so for them.
-  const [place, setPlace] = useState<TribesAccount | null>(asked.place);
+  // Where the materials come from, once the player has said
+  const [picked, setPicked] = useState<TribesAccount | null>(null);
   const [quantity, setQuantity] = useState('');
-  const [source, setSource] = useState<TribesAccount>('tribe');
   // Feeding the country comes first, so the form opens on a meal
-  const first = items.find((entry) => state.catalog.food_items.includes(entry)) ?? items[0];
+  const first = items.find((entry) => isMeal(state.catalog, entry)) ?? items[0];
   const chosen = item && items.includes(item) ? item : first;
-  const queue = workQueue(state, now);
   const recipe = state.catalog.recipes[chosen];
+
+  // A facility that makes no goods has no recipes to show
+  if (!recipe) return null;
+
   const amount = Number(quantity) || 0;
+  const queue = workQueue(state, now);
+  // Until the player chooses, the country's stores supply the materials, unless only the pack holds enough of them
+  const source = picked ?? defaultSource(state, tribe, chosen, amount);
   const limit = craftLimit(state, tribe, chosen, source, queue);
   const name = label(chosen).toLowerCase();
   const parts = ingredients(state, tribe, chosen, source, amount);
-  // Goods are made at a plot of the country, though which one makes no difference to them
-  const plot = ownedPlots(state, tribe)[0];
-  const ready = facilityReady(state, tribe, recipe?.facility ?? null);
+  const ready = facilityReady(tribe, recipe.facility);
+  const room = craftRoom(state, tribe, chosen, source, amount);
   const short = parts.filter((entry) => entry.short);
   const sourceName = ACCOUNTS.goods[source].text.toLowerCase();
+  const blocked = !ready || (amount > 0 && (short.length > 0 || amount > limit.time));
 
-  if (!recipe) return null;
-
-  // Until the player chooses, the goods go where there is room for them, so that nobody fills a full warehouse or
-  // silo by default. Goods made from a full store's own materials still fit there.
-  const destination = place ?? defaultPlace(state, tribe, {item: chosen, source});
-  const other: TribesAccount = destination === 'personal' ? 'tribe' : 'personal';
-  // With no amount chosen yet, a single one shows whether the place it is sent to has any room at all
-  const batch = {
-    amount: amount || 1,
-    endsAt: queue.endsAt + recipe.seconds * (amount || 1) * 1000,
-    item: chosen,
-    source,
-  };
-  const forecast = delivery(state, tribe, {...batch, destination});
-  const elsewhere = delivery(state, tribe, {...batch, destination: other});
-  const blocked = !plot || !ready || (amount > 0 && (short.length > 0 || amount > limit.time));
-  const losing = !blocked && amount > 0 && forecast.lost > 0;
-
-  // The ways to lose less: send the goods to the other place, or make only as many as there is room for
-  const remedies = () => {
-    const found: Remedy[] = [];
-    const fewer = amount - forecast.lost;
-    if (elsewhere.lost < forecast.lost)
-      found.push({
-        icon: <ItemIcon item={ACCOUNTS.goods[other].icon} size={24} />,
-        key: 'place',
-        onChoose: () => setPlace(other),
-        // A store shown as full still takes goods made from what it holds, which is worth saying
-        result: !elsewhere.lost && elsewhere.room < amount ? 'Fits where its materials were' : fits(elsewhere),
-        text: `Deliver to ${ACCOUNTS.goods[other].text.toLowerCase()}`,
-      });
-    // Making fewer only helps when each one needs a free space of its own, which the store then runs out of
-    if (fewer >= 1 && fewer <= safeRoom(forecast))
-      found.push({
-        icon: <Hash size={18} />,
-        key: 'amount',
-        onChoose: () => setQuantity(String(fewer)),
-        result: fewer === 1 ? 'It fits' : 'All of them fit',
-        text: `Craft ${count(fewer)}`,
-      });
-    return found;
-  };
+  const renderGroup = (group: CraftGroup) => (
+    <S.OptionGroup key={group.facility ?? 'hand'}>
+      {!facility && (
+        <S.OptionGroupLabel>
+          {madeAt(group.facility)}
+          {group.facility && !facilityReady(tribe, group.facility) && (
+            <span>{facilitySite(tribe, group.facility) ? 'Being built' : 'Not built yet'}</span>
+          )}
+        </S.OptionGroupLabel>
+      )}
+      <S.Options>{group.items.map(renderOption)}</S.Options>
+    </S.OptionGroup>
+  );
 
   const renderNote = () => {
-    if (!plot)
-      return (
-        <S.Note $tone="alert" role="status">
-          <TriangleAlert size={14} />
-          Your country needs a plot to work on.
-        </S.Note>
-      );
-    if (!ready)
+    if (!ready && recipe.facility) {
+      const place = label(recipe.facility).toLowerCase();
       return (
         <S.Note $tone="alert" role="status">
           <Lock size={14} />
-          Needs a finished {label(recipe.facility!).toLowerCase()}. Build one on the world map.
+          {facilitySite(tribe, recipe.facility) ? (
+            `Needs a finished ${place}. Your country’s ${place} is still being built.`
+          ) : (
+            <span>
+              Needs a finished {place}, and your country has none.{' '}
+              {go ? (
+                <S.TextButton onClick={() => go('world')} type="button">
+                  Build one from the World tab’s build menu
+                </S.TextButton>
+              ) : (
+                'Build one from the World tab’s build menu'
+              )}
+              .
+            </span>
+          )}
         </S.Note>
       );
+    }
     if (short.length)
       return (
         <S.Note $tone="alert" role="status">
@@ -128,45 +120,36 @@ const Craft = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
           {limit.time ? `Only ${count(limit.time)} still fit in your queue.` : 'Your queue has no room for this.'}
         </S.Note>
       );
-    // A warehouse or silo with too little room passes the rest on to the player's own pack
-    if (amount > 0 && forecast.over > 0)
+    // Citizens eat from the food store only, and nothing moves a meal there from a pack but its owner
+    if (room.store === 'pack' && isMeal(state.catalog, chosen))
       return (
         <S.Note $tone="warn" role="status">
           <TriangleAlert size={14} />
-          {reason(forecast)} {forecast.over < amount ? `${count(forecast.over)} of them go` : 'All of it goes'} to your
-          pack instead.
-        </S.Note>
-      );
-    if (!amount && forecast.over > 0)
-      return (
-        <S.Note $tone="warn" role="status">
-          <TriangleAlert size={14} />
-          {reason(forecast)}{' '}
-          {forecast.pack && !forecast.lost
-            ? 'What you craft goes to your pack instead.'
-            : `${forecast.pack ? 'So is your pack. ' : ''}What you craft is lost unless space opens up before it arrives.`}
+          These meals go to your pack. They will not feed the country until you put them in the food store.
         </S.Note>
       );
     return (
       <S.Note>
         <Info color={palette.faint} size={14} />
-        {recipe.facility
-          ? `Made in your country’s ${label(recipe.facility).toLowerCase()}. Each one is delivered as it is finished.`
-          : 'Each one is delivered as soon as it is finished.'}
+        {recipe.facility ? `Worked at your country’s ${label(recipe.facility).toLowerCase()}. ` : ''}
+        Each one arrives as it is finished and takes the place of its materials, so it always fits.
       </S.Note>
     );
   };
 
   const renderOption = (entry: string) => {
     const entryRecipe = state.catalog.recipes[entry];
-    const locked = !facilityReady(state, tribe, entryRecipe.facility);
-    const makes = craftLimit(state, tribe, entry, source, queue).materials;
+    const locked = !facilityReady(tribe, entryRecipe.facility);
+    // Until the player says where the materials come from, either place may supply them
+    const stocked = (picked ? [picked] : PLACES).some(
+      (place) => craftLimit(state, tribe, entry, place, queue).materials > 0,
+    );
     const renderDetail = () => {
       if (locked) return `Needs ${label(entryRecipe.facility!).toLowerCase()}`;
-      return makes > 0 ? `${span(entryRecipe.seconds)} each` : 'No materials';
+      return stocked ? `${span(entryRecipe.seconds)} each` : 'No materials';
     };
     return (
-      <S.Option $locked={locked} $off={locked || makes < 1} key={entry}>
+      <S.Option $locked={locked} $off={locked || !stocked} key={entry}>
         <input checked={entry === chosen} name="item" onChange={() => setItem(entry)} type="radio" value={entry} />
         <span>
           <ItemIcon item={entry} size={34} />
@@ -182,12 +165,27 @@ const Craft = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
     );
   };
 
+  // The room where the goods go: now, and what the batch leaves there. Until an amount is chosen it says what each
+  // one made does to the room, so the line is there from the start.
+  const renderRoom = () => {
+    const free = room.now ? `${count(room.now)} free now` : 'Full now';
+    if (amount)
+      return `${free} · ${count(room.then)} free when ${amount === 1 ? 'it is' : `all ${count(amount)} are`} made`;
+    return room.each
+      ? `${free} · each one made frees ${plural(room.each, 'space')}`
+      : `${free} · each one takes the place of its materials`;
+  };
+
   return (
     <S.Card ref={asked.card} style={{scrollMarginTop: 88}}>
       <S.Head>
         <S.Eyebrow>Recipes</S.Eyebrow>
-        <h2>Craft goods and food</h2>
-        <S.Muted>Turn raw resources into materials, tools and meals. Some recipes need a furnace or workshop.</S.Muted>
+        <h2>{facility ? `Made at the ${label(facility).toLowerCase()}` : 'Craft goods and food'}</h2>
+        <S.Muted>
+          {facility
+            ? `Goods worked at your country’s ${label(facility).toLowerCase()}. Any number of citizens can work there at once.`
+            : 'Turn raw resources into materials, tools and meals. What you make goes back to where its materials came from.'}
+        </S.Muted>
       </S.Head>
       <ActionForm
         act={act}
@@ -196,15 +194,13 @@ const Craft = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
         fixed={{kind: 'craft'}}
         onSuccess={() => setQuantity('')}
         resetOnSuccess={false}
-        submit={losing ? 'Queue anyway' : 'Queue crafting'}
+        submit="Queue crafting"
         submitDisabled={blocked}
-        variant={losing ? 'danger' : undefined}
       >
         <S.Step aria-label="Recipe to craft" role="radiogroup">
           <S.StepLabel>What to craft</S.StepLabel>
-          <S.Options>{items.map(renderOption)}</S.Options>
+          {groups.map(renderGroup)}
         </S.Step>
-        {plot && <input name="plot_id" type="hidden" value={plot.id} />}
         <PlaceField
           label="Take materials from"
           name="source"
@@ -212,7 +208,7 @@ const Craft = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
             personal: `Enough for ${count(craftLimit(state, tribe, chosen, 'personal', queue).materials)}`,
             tribe: `Enough for ${count(craftLimit(state, tribe, chosen, 'tribe', queue).materials)}`,
           }}
-          onChange={setSource}
+          onChange={setPicked}
           value={source}
         />
         <S.Step>
@@ -256,13 +252,19 @@ const Craft = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
             value={quantity}
           />
         </S.Step>
-        <PlaceField
-          label="Deliver to"
-          name="destination"
-          notes={roomNotes(state, tribe, chosen)}
-          onChange={setPlace}
-          value={destination}
-        />
+        <S.Step>
+          <S.StepLabel>
+            Where the goods go
+            <span>where their materials came from</span>
+          </S.StepLabel>
+          <S.Route>
+            <ItemIcon item={room.store} size={26} />
+            <span>
+              <b>Back to {storeName(room.store)}</b>
+              <small>{renderRoom()}</small>
+            </span>
+          </S.Route>
+        </S.Step>
         <S.Summary>
           <S.SummaryMain>
             <ItemIcon item={chosen} size={34} />
@@ -278,16 +280,7 @@ const Craft = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
               </small>
             </div>
           </S.SummaryMain>
-          {losing ? (
-            <Overflow
-              forecast={forecast}
-              name={name}
-              onMakeRoom={go && (() => go('inventory'))}
-              remedies={remedies()}
-            />
-          ) : (
-            renderNote()
-          )}
+          {renderNote()}
         </S.Summary>
       </ActionForm>
     </S.Card>

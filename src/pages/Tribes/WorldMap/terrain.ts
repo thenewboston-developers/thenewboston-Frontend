@@ -142,7 +142,10 @@ export const groundOf = (plots: TribesPlot[]): Ground[] => {
 // Where a country's marker and label stand: its own plot nearest the middle of its territory, preferring land. Given
 // the country's code, it is the middle of the land the country started with, so the capital stays where it is while
 // the country claims more.
-export const capitalOf = (plots: TribesPlot[], tribeId: number, home?: string | null) => {
+export const capitalOf = (plots: TribesPlot[], tribeId: number, home?: string | null, capitalId?: number | null) => {
+  // The server names the capital once the tournament has kicked off: the plot the country's town stands on
+  const named = capitalId ? plots.find((plot) => plot.id === capitalId && plot.tribe_id === tribeId) : undefined;
+  if (named) return named;
   const held = plots.filter((plot) => plot.tribe_id === tribeId);
   const started = home ? held.filter((plot) => plot.country_code === home) : [];
   const owned = started.length ? started : held;

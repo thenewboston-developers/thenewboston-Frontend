@@ -5,22 +5,27 @@ import {testState} from '../testState';
 import {
   buyOrderEscrow,
   closedReason,
+  collectOffer,
   daysText,
   firstSelection,
   goods,
   goodsName,
   holds,
   itemFacts,
+  levelText,
   mealDays,
   moveAmount,
   otherSide,
   ownMove,
+  packMeals,
   pocketCount,
   purpose,
   stackCounts,
   stackKey,
+  storeLevel,
   storeSummaries,
   transferData,
+  waitingOutput,
 } from './model';
 
 const stocked = (): TribesState => {
@@ -36,6 +41,28 @@ const stocked = (): TribesState => {
     {account: 'personal', id: 4, item: 'wheat', kind: 'buy', price: 2, quantity: 10, tribe_id: 1, user_id: 1},
     {account: 'tribe', id: 5, item: 'wheat', kind: 'buy', price: 3, quantity: 5, tribe_id: 1, user_id: 2},
   ];
+  return state;
+};
+
+// A country whose stores are buildings on its capital: the warehouse at level 2 and the food store at level 1. A full
+// lumber camp and a quarry feed the warehouse, and an empty farm feeds the food store.
+const town = (): TribesState => {
+  const state = stocked();
+  const site = {level: 1, plot_id: 4, status: 'ready', x: 0, y: 0};
+  state.catalog.store_room = {food_store: 500, warehouse: 1000};
+  state.tribes[0].output = [
+    {capacity: 100, id: 21, item: 'lumber_camp', plot_id: 4, resource: 'timber', store: 'warehouse', stored: 100},
+    {capacity: 100, id: 22, item: 'quarry', plot_id: 5, resource: 'stone', store: 'warehouse', stored: 40},
+    {capacity: 100, id: 23, item: 'farm', plot_id: 5, resource: 'wheat', store: 'food_store', stored: 0},
+  ];
+  state.tribes[0].sites = {
+    food_store: {...site, id: 12},
+    furnace: null,
+    treasury: {...site, id: 13},
+    warehouse: {...site, id: 11, level: 2},
+    workshop: null,
+  };
+  state.tribes[0].storage = {food: {capacity: 500, used: 8}, materials: {capacity: 2000, used: 25}};
   return state;
 };
 
@@ -68,16 +95,16 @@ describe('storeSummaries', () => {
     const state = stocked();
     expect(storeSummaries(state, state.tribes[0])).toMatchObject({
       pack: {available: 5, capacity: 100, free: 88, listed: 4, place: 'pack', reserved: 3, used: 12},
-      silo: {available: 8, capacity: 100, free: 92, listed: 0, place: 'silo', reserved: 0, used: 8},
+      food_store: {available: 8, capacity: 100, free: 92, listed: 0, place: 'food_store', reserved: 0, used: 8},
       warehouse: {available: 20, capacity: 100, free: 75, listed: 3, place: 'warehouse', reserved: 2, used: 25},
     });
   });
 
-  it('names the goods in each part, the most of first, and keeps food to the silo', () => {
+  it('names the goods in each part, the most of first, and keeps food to the food store', () => {
     const state = stocked();
     state.tribes[0].inventory = {bread: 8, lumber: 30, stone: 0, timber: 20, wheat: 12};
     state.tribes[0].reserved = {timber: 1, wheat: 3};
-    const {pack, silo, warehouse} = storeSummaries(state, state.tribes[0]);
+    const {food_store, pack, warehouse} = storeSummaries(state, state.tribes[0]);
     expect(warehouse!.contents).toEqual({
       available: [
         ['lumber', 30],
@@ -86,7 +113,7 @@ describe('storeSummaries', () => {
       listed: [['timber', 3]],
       reserved: [['timber', 1]],
     });
-    expect(silo!.contents).toEqual({
+    expect(food_store!.contents).toEqual({
       available: [
         ['wheat', 12],
         ['bread', 8],
@@ -101,7 +128,7 @@ describe('storeSummaries', () => {
 
   it('leaves out the country stores for a player without a country', () => {
     const state = stocked();
-    expect(storeSummaries(state, undefined)).toMatchObject({silo: null, warehouse: null});
+    expect(storeSummaries(state, undefined)).toMatchObject({food_store: null, warehouse: null});
   });
 
   it("counts reserved goods from the server's list by item when it sends one", () => {
@@ -110,7 +137,7 @@ describe('storeSummaries', () => {
     state.tribes[0].reserved = {timber: 1, wheat: 3};
     expect(storeSummaries(state, state.tribes[0])).toMatchObject({
       pack: {reserved: 3},
-      silo: {reserved: 3},
+      food_store: {reserved: 3},
       warehouse: {reserved: 1},
     });
   });
@@ -140,7 +167,7 @@ describe('goods', () => {
         pack: 0,
         packListed: 0,
         packReserved: 0,
-        store: 'silo',
+        store: 'food_store',
       },
       {
         country: 8,
@@ -151,7 +178,7 @@ describe('goods', () => {
         pack: 0,
         packListed: 0,
         packReserved: 0,
-        store: 'silo',
+        store: 'food_store',
       },
     ]);
   });
@@ -205,7 +232,7 @@ describe('stacks', () => {
     const bread = list.find((good) => good.item === 'bread')!;
     const timber = list.find((good) => good.item === 'timber')!;
 
-    // The warehouse has 75 spaces free, the pack 88 and the silo 92
+    // The warehouse has 75 spaces free, the pack 88 and the food store 92
     expect(ownMove(state, tribe, timber, 'pack')).toEqual({available: 5, limit: 5, room: 75});
     expect(ownMove(state, tribe, timber, 'country')).toEqual({available: 20, limit: 20, room: 88});
     expect(ownMove(state, tribe, bread, 'pack')).toEqual({available: 0, limit: 0, room: 92});
@@ -228,6 +255,91 @@ describe('stacks', () => {
     expect(pocketCount(7)).toBe(12);
     expect(pocketCount(12)).toBe(12);
     expect(pocketCount(13)).toBe(24);
+  });
+});
+
+describe('store levels', () => {
+  it('reads the level of a store and what its levels hold', () => {
+    const state = town();
+    expect(storeLevel(state, state.tribes[0], 'warehouse')).toEqual({
+      each: 1000,
+      first: 1000,
+      level: 2,
+      max: 5,
+      plotId: 4,
+      upgrading: false,
+    });
+    expect(levelText(storeLevel(state, state.tribes[0], 'food_store')!)).toBe(
+      'Level 1 of 5. Each level holds 500 spaces.',
+    );
+  });
+
+  it('gives the first level of a food store whatever the other levels do not account for', () => {
+    const state = town();
+    state.tribes[0].sites!.food_store = {...state.tribes[0].sites!.food_store!, level: 3, status: 'upgrading'};
+    state.tribes[0].storage!.food = {capacity: 1600, used: 8};
+    const level = storeLevel(state, state.tribes[0], 'food_store')!;
+    expect(level).toMatchObject({each: 500, first: 600, level: 3, upgrading: true});
+    expect(levelText(level)).toBe(
+      'Level 3 of 5, being upgraded. The first level holds 600 spaces and each further level 500.',
+    );
+  });
+
+  it('knows no level for a country that is not the viewer’s own', () => {
+    const state = town();
+    expect(storeLevel(state, state.tribes[1], 'warehouse')).toBeNull();
+    expect(storeLevel(state, undefined, 'warehouse')).toBeNull();
+  });
+});
+
+describe('collecting from production buildings', () => {
+  it('adds up what waits in the buildings that feed a store', () => {
+    const state = town();
+    expect(waitingOutput(state.tribes[0], 'warehouse')).toEqual({buildings: 2, feeders: 2, full: 1, goods: 140});
+    expect(waitingOutput(state.tribes[0], 'food_store')).toEqual({buildings: 0, feeders: 1, full: 0, goods: 0});
+    expect(waitingOutput(state.tribes[1], 'warehouse')).toEqual({buildings: 0, feeders: 0, full: 0, goods: 0});
+  });
+
+  it('says what waits and how many buildings have stopped', () => {
+    const [tribe] = town().tribes;
+    expect(collectOffer(tribe, 'warehouse', 1975)).toEqual({
+      blocked: null,
+      waiting: '140 goods wait in 2 buildings. 1 is full and has stopped.',
+    });
+    tribe.output![1].stored = 100;
+    expect(collectOffer(tribe, 'warehouse', 1975).waiting).toBe(
+      '200 goods wait in 2 buildings. 2 are full and have stopped.',
+    );
+    tribe.output = [{...tribe.output![2], stored: 1}];
+    expect(collectOffer(tribe, 'food_store', 492).waiting).toBe('1 good waits in 1 building.');
+    tribe.output[0].stored = 100;
+    expect(collectOffer(tribe, 'food_store', 492).waiting).toBe(
+      '100 goods wait in 1 building. It is full and has stopped.',
+    );
+  });
+
+  it('says how much fits when the store has room for only part of what waits', () => {
+    expect(collectOffer(town().tribes[0], 'warehouse', 50)).toEqual({
+      blocked: null,
+      waiting: '140 goods wait in 2 buildings. 1 is full and has stopped. The warehouse has room for 50.',
+    });
+  });
+
+  it('says why nothing can be collected', () => {
+    const [tribe] = town().tribes;
+    expect(collectOffer(tribe, 'warehouse', 0)).toEqual({
+      blocked: 'The warehouse has no room for them.',
+      waiting: '140 goods wait in 2 buildings. 1 is full and has stopped.',
+    });
+    expect(collectOffer(tribe, 'food_store', 492)).toEqual({
+      blocked: 'Nothing waits in its one building yet.',
+      waiting: '',
+    });
+    tribe.output = tribe.output!.map((entry) => ({...entry, stored: 0}));
+    expect(collectOffer(tribe, 'warehouse', 1975).blocked).toBe('Nothing waits in its 2 buildings yet.');
+    tribe.output = [];
+    expect(collectOffer(tribe, 'warehouse', 1975).blocked).toBe('No production building feeds the warehouse yet.');
+    expect(collectOffer(tribe, 'food_store', 492).blocked).toBe('No farm or dock feeds the food store yet.');
   });
 });
 
@@ -305,13 +417,20 @@ describe('item descriptions', () => {
 });
 
 describe('food and money', () => {
-  it('turns the meals in the silo into days of food', () => {
+  it('turns the meals in the food store into days of food', () => {
     const state = stocked();
     const tribe = state.tribes[0];
     expect(daysText(mealDays(state, {...tribe, food: 3})!)).toBe('under a day');
     expect(daysText(mealDays(state, {...tribe, food: 12})!)).toBe('2 days');
     expect(daysText(mealDays(state, {...tribe, food: 15})!)).toBe('about 2 days');
     expect(daysText(mealDays(state, {...tribe, food: 0})!)).toBe('none left');
+  });
+
+  it('counts the meals in the pack, which feed no one', () => {
+    const state = stocked();
+    expect(packMeals(goods(state, state.tribes[0]))).toBe(0);
+    state.viewer!.inventory = {bread: 3, timber: 5, wheat: 9};
+    expect(packMeals(goods(state, state.tribes[0]))).toBe(3);
   });
 
   it('adds up the TNB held in open buy orders', () => {

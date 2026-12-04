@@ -1,9 +1,15 @@
+// What the Marketplace works out from the snapshot: which listings a player sees and in what order, who stands behind
+// each, what a weapon listing says about its weapon, and every rule the server applies to an order that the page can
+// already check. The server stays the judge of every trade.
+
 import {Tribe, TribesAccount, TribesListing, TribesState} from 'types/tribes';
 
 import {count, label} from '../common';
 import {availableRoom} from '../economy';
+import {strength} from '../Military/model';
+import {placeName} from '../places';
 
-export type Category = 'all' | 'food' | 'military' | 'raw' | 'refined' | 'tools';
+export type Category = 'all' | 'food' | 'raw' | 'refined' | 'tools' | 'weapons';
 export type Sort = 'available' | 'item' | 'newest' | 'price-high' | 'price-low';
 export type View = 'mine' | 'sale' | 'wanted';
 
@@ -18,7 +24,7 @@ export const CATEGORIES: {id: Category; text: string}[] = [
   {id: 'refined', text: 'Refined'},
   {id: 'food', text: 'Food'},
   {id: 'tools', text: 'Tools'},
-  {id: 'military', text: 'Military'},
+  {id: 'weapons', text: 'Weapons'},
 ];
 
 export const SORTS: {id: Sort; text: string}[] = [
@@ -35,15 +41,15 @@ export const PLACES = {
   tnb: {personal: 'your wallet', tribe: 'the treasury'},
 };
 
-const STORES: Record<string, string> = {food: 'The silo', materials: 'The warehouse', pack: 'Your pack'};
+const STORES: Record<string, string> = {food: 'The food store', materials: 'The warehouse', pack: 'Your pack'};
 
-export const isWeapon = (state: TribesState, item: string) =>
-  !!state.catalog.units[item] || !!state.catalog.defenses[item];
+// Weapons are the only things on the market that stand on a plot. Defenses are never sold.
+export const isWeapon = (state: TribesState, item: string) => !!state.catalog.units[item];
 
 export const inCategory = (state: TribesState, item: string, category: Category) => {
   const {catalog} = state;
   if (category === 'all') return true;
-  if (category === 'military') return isWeapon(state, item);
+  if (category === 'weapons') return isWeapon(state, item);
   if (category === 'food') return catalog.food_items.includes(item);
   if (category === 'tools') return item === 'axe' || item === 'pickaxe';
   if (isWeapon(state, item) || item === 'axe' || item === 'pickaxe') return false;
@@ -181,7 +187,7 @@ export const checkOrder = (
       problem: `This order costs ${count(total - available)} TNB more than ${PLACES.tnb[account]} holds.`,
       short: total - available,
     };
-  // Bought goods land in the pack, or in the warehouse or silo by what they are. Weapons and defenses go on a plot.
+  // Bought goods land in the pack, or in the warehouse or food store by what they are. A weapon goes on a plot.
   const needed = new Map<string, {item: string; quantity: number}>();
   lines
     .filter(({listing}) => !isWeapon(state, listing.item))
@@ -214,4 +220,13 @@ export const priceGuide = (state: TribesState, item: string) => {
     offer: offers.length ? Math.min(...offers) : null,
     request: requests.length ? Math.max(...requests) : null,
   };
+};
+
+// What a weapon listing says beside the weapon's name: what the weapon does and, for its own country only, where it
+// stands. Other countries are not told where a weapon for sale stands.
+export const weaponFacts = (state: TribesState, tribe: Tribe | undefined, listing: TribesListing) => {
+  const worth = strength(state.catalog, listing.item);
+  const unit = state.units.find((entry) => entry.id === listing.unit_id && entry.tribe_id === tribe?.id);
+  const plot = unit && state.plots.find((entry) => entry.id === unit.plot_id);
+  return unit && plot ? `${worth} · ${placeName(state, plot)}, tile ${unit.x + 1}, ${unit.y + 1}` : worth;
 };

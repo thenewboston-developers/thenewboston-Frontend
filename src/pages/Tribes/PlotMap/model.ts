@@ -28,9 +28,9 @@ export const entityKind = (catalog: Catalog, item: string): EntityKind => {
   return 'building';
 };
 
-// The work under way on a building, from the viewer's own country's jobs: its construction or upgrade, or for a defense
-// the crafting that raises it on its site. Only these jobs name a building, so the kind does not matter. Other
-// countries' jobs are private, so their sites show the work without saying how far along it is.
+// The work under way on a building, defense or weapon, from the viewer's own country's jobs: its construction, or a
+// building's upgrade. Only these jobs name what they work on, so the kind does not matter. Other countries' jobs are
+// private, so their sites show the work without saying how far along it is.
 export const workOn = (jobs: TribesJob[], buildingId: number) =>
   jobs.find((job) => job.building_id === buildingId && (job.status === 'queued' || job.status === 'working'));
 

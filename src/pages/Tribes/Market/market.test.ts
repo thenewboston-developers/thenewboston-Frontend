@@ -13,6 +13,7 @@ import {
   party,
   priceGuide,
   sortListings,
+  weaponFacts,
 } from './market';
 
 let state: TribesState;
@@ -38,15 +39,14 @@ beforeEach(() => {
   state = testState();
 });
 
-test('sorts goods into raw, refined, food, tools and military', () => {
+test('sorts goods into raw, refined, food, tools and weapons', () => {
   const categories = (item: string) =>
-    (['raw', 'refined', 'food', 'tools', 'military'] as const).filter((category) => inCategory(state, item, category));
+    (['raw', 'refined', 'food', 'tools', 'weapons'] as const).filter((category) => inCategory(state, item, category));
   expect(categories('timber')).toEqual(['raw']);
   expect(categories('wheat')).toEqual(['raw', 'food']);
   expect(categories('bread')).toEqual(['refined', 'food']);
   expect(categories('axe')).toEqual(['tools']);
-  expect(categories('catapult')).toEqual(['military']);
-  expect(categories('stone_wall')).toEqual(['military']);
+  expect(categories('catapult')).toEqual(['weapons']);
   expect(inCategory(state, 'catapult', 'all')).toBe(true);
 });
 
@@ -191,13 +191,13 @@ test('says how much TNB the paying account lacks', () => {
   );
 });
 
-test('checks the pack, warehouse and silo for room, leaving weapons out', () => {
+test('checks the pack, warehouse and food store for room, leaving weapons out', () => {
   const tribe = state.tribes[0];
   state.viewer!.storage = {used: 5, capacity: 100};
   expect(checkOrder(state, tribe, 'personal', [line(96, {id: 1, price: 1, quantity: 96})]).problem).toBe(
     'Your pack has room for 95 more goods; this order brings 96.',
   );
-  // Timber goes to the warehouse (80 free) and wheat to the silo (92 free)
+  // Timber goes to the warehouse (80 free) and wheat to the food store (92 free)
   expect(
     checkOrder(state, tribe, 'tribe', [
       line(50, {id: 1, price: 1, quantity: 90}),
@@ -205,7 +205,7 @@ test('checks the pack, warehouse and silo for room, leaving weapons out', () => 
     ]).problem,
   ).toBe('The warehouse has room for 80 more goods; this order brings 81.');
   expect(checkOrder(state, tribe, 'tribe', [line(93, {id: 1, item: 'wheat', price: 1, quantity: 93})]).problem).toBe(
-    'The silo has room for 92 more goods; this order brings 93.',
+    'The food store has room for 92 more goods; this order brings 93.',
   );
   expect(
     checkOrder(state, tribe, 'tribe', [
@@ -233,4 +233,21 @@ test('finds the lowest offer and the best paid request for an item', () => {
   ];
   expect(priceGuide(state, 'timber')).toEqual({offer: 3, request: 2});
   expect(priceGuide(state, 'bread')).toEqual({offer: null, request: null});
+});
+
+test('says what a listed weapon does, and where it stands only to its own country', () => {
+  const sold = {controller_id: null, item: 'catapult', quantity: 1, size: 3, valid_target_ids: []};
+  state.units = [
+    {...sold, id: 9, listing_id: 23, plot_id: 1, tribe_id: 1, x: 4, y: 6},
+    {...sold, id: 10, listing_id: 24, plot_id: 3, tribe_id: 2, x: 1, y: 1},
+  ];
+  const [own, other] = [
+    listing({account: 'tribe', id: 23, item: 'catapult', tribe_id: 1, unit_id: 9, user_id: 1}),
+    listing({account: 'tribe', id: 24, item: 'catapult', unit_id: 10}),
+  ];
+  expect(weaponFacts(state, state.tribes[0], own)).toBe('80 damage, range 2 plots · Capital, tile 5, 7');
+  expect(weaponFacts(state, state.tribes[0], other)).toBe('80 damage, range 2 plots');
+  // India is not told where the United States' catapult stands
+  expect(weaponFacts(state, state.tribes[1], own)).toBe('80 damage, range 2 plots');
+  expect(weaponFacts(state, undefined, own)).toBe('80 damage, range 2 plots');
 });

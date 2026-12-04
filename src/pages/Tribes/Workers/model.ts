@@ -1,6 +1,10 @@
-import {Tribe, TribesAccount, TribesJob, TribesPlot, TribesState} from 'types/tribes';
+// What the Production page works out before anything is sent: the viewer's work queue and what still fits in it, what
+// a gather would bring into a pack with only so much room, what a recipe uses and where its goods go back to, and what
+// finishing a building early costs. The server stays the authority on all of it.
 
-import {ACCOUNTS, label, ownedPlots} from '../common';
+import {Tribe, TribesAccount, TribesJob, TribesPlot, TribesSiteName, TribesState, TribesStore} from 'types/tribes';
+
+import {count, isPlaced, label, ownedPlots, storeOf} from '../common';
 import {placeName} from '../places';
 
 type Catalog = TribesState['catalog'];
@@ -9,6 +13,8 @@ const HOUR = 3600;
 // Raw food is gathered at full speed even while the country is hungry
 const HUNGER_PROOF = ['fish', 'wheat'];
 const OPEN = ['queued', 'working'];
+// How many gathers that stopped early are kept in view at once
+const STOPS_SHOWN = 3;
 
 // The most one crafting job may make, and the longest one gathering job may run
 export const MAX_CRAFT = 1000;
@@ -80,11 +86,40 @@ export interface WorkQueue {
   windowSeconds: number;
 }
 
+// The goods made in one place: by hand, which needs no facility, or at the furnace or the workshop
+export interface CraftGroup {
+  facility: string | null;
+  items: string[];
+}
+
+// The room in the place a craft's goods go back to, which is the place its materials come from
+export interface CraftRoom {
+  // The spaces each one made opens up there: the materials it uses up, less the space it takes itself
+  each: number;
+  // Free spaces there now
+  now: number;
+  store: Store;
+  // Free spaces there once the whole batch is made, if nothing else changes
+  then: number;
+}
+
 export interface GatherRate {
   boosted: boolean;
   halved: boolean;
   perHour: number;
   tool: string | null;
+}
+
+// What a gather of some hours comes to in a pack with only so much room
+export interface Haul {
+  // What the gather is likely to bring in
+  amount: number;
+  // The whole hours of gathering the pack has room for
+  fitHours: number;
+  // How long the gather runs: the hours asked for, or until the pack is full
+  seconds: number;
+  // The pack fills before the hours are up, which ends the gather early
+  stops: boolean;
 }
 
 export interface Ingredient {
@@ -95,36 +130,19 @@ export interface Ingredient {
   short: boolean;
 }
 
-export type Store = 'pack' | 'silo' | 'warehouse';
-
-// What a job's output is likely to find in the store it is sent to
-export interface Delivery {
-  // What the job is expected to bring in
-  amount: number;
-  capacity: number;
-  // How much of the amount is likely to be lost: what finds no room in the store nor, for goods sent to the country,
-  // in the worker's own pack behind it
-  lost: number;
-  // How much of the amount the store itself is likely to have no room for
-  over: number;
-  // What the goods a full warehouse or silo passes on are likely to find in the worker's own pack. Only for goods
-  // sent to the country, and only when its store is likely to run out of room.
-  pack?: Delivery;
-  // Space that work already queued is due to take in the store before this job ends. Negative when that work uses
-  // up more of what the store holds than it brings in.
-  queued: number;
-  // The free spaces this job can count on
-  room: number;
-  store: Store;
-  // What the store holds now, goods set aside for queued work included
-  used: number;
+// The whole goods the viewer's pack has room for. Gathered goods go nowhere else.
+export interface PackRoom {
+  // When new work would start, after the work already queued
+  ahead: number;
+  now: number;
 }
+
+// Where goods are kept: a citizen's own pack, or one of the country's two stores
+export type Store = 'pack' | TribesStore;
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
 
-const isFood = (catalog: Catalog, item: string) => catalog.food_items.includes(item);
-
-const unique = (values: string[]) => values.filter((value, index) => values.indexOf(value) === index);
+const unique = <T>(values: T[]) => values.filter((value, index) => values.indexOf(value) === index);
 
 // The viewer's own unfinished work, in the order it runs
 export const activeJobs = (state: TribesState) =>
@@ -140,9 +158,11 @@ export const buildingCounts = (state: TribesState, tribe?: Tribe) => {
     .filter((entry) => entry.count > 0);
 };
 
-// Only the construction and upgrade of buildings can be finished at once for TNB
-export const canSpeedUp = (catalog: Catalog, job: TribesJob) =>
-  ['build', 'upgrade'].includes(job.kind) && !!catalog.buildings[job.item];
+// A weapon or a defense under construction. TNB finishes only the construction and upgrades of buildings early.
+export const cannotSpeedUp = (catalog: Catalog, job: TribesJob) => job.kind === 'build' && !catalog.buildings[job.item];
+
+// Whether a job can be finished at once for TNB. The server prices each job that can.
+export const canSpeedUp = (job: TribesJob) => job.speed_up_price !== undefined;
 
 // A clock time, with the weekday once it falls on another day
 export const clock = (at: number, now: number) => {
@@ -153,11 +173,21 @@ export const clock = (at: number, now: number) => {
     : `${moment.toLocaleDateString([], {weekday: 'short'})} ${text}`;
 };
 
-// Goods and food a player can craft by hand. Buildings, weapons and defenses are placed on the map instead.
-export const craftItems = (catalog: Catalog) =>
+// The goods and food a player can craft, in the catalog's order: every recipe for something that is not built on a
+// tile. Given a facility, only what is made there.
+export const craftItems = (catalog: Catalog, facility?: string) =>
   Object.keys(catalog.recipes).filter(
-    (item) => !catalog.buildings[item] && !catalog.units[item] && !catalog.defenses[item],
+    (item) => !isPlaced(catalog, item) && (facility === undefined || catalog.recipes[item].facility === facility),
   );
+
+// The same goods by where they are made: by hand first, then at each facility
+export const craftGroups = (catalog: Catalog, facility?: string): CraftGroup[] => {
+  const items = craftItems(catalog, facility);
+  const madeAt = (item: string) => catalog.recipes[item].facility;
+  return unique<string | null>([null, ...items.map(madeAt)])
+    .map((place) => ({facility: place, items: items.filter((item) => madeAt(item) === place)}))
+    .filter((group) => group.items.length > 0);
+};
 
 export const stockOf = (state: TribesState, tribe: Tribe | undefined, account: TribesAccount) =>
   (account === 'personal' ? state.viewer?.inventory : tribe?.inventory) ?? {};
@@ -215,135 +245,61 @@ export const craftLimit = (
   return {materials, most: Math.max(0, Math.min(materials, time)), time};
 };
 
-// Whether two goods share a store there. A pack holds everything; a country keeps food in its silo and the rest in
-// its warehouse.
-const sharesStore = (catalog: Catalog, account: TribesAccount, a: string, b: string) =>
-  account === 'personal' || isFood(catalog, a) === isFood(catalog, b);
+// Where an account keeps a good: the pack, or the country's food store or warehouse
+export const storeFor = (catalog: Catalog, account: TribesAccount, item: string): Store =>
+  account === 'personal' ? 'pack' : storeOf(catalog, item);
 
-// The space each one of a recipe's inputs frees in a store shared with another good
-const spaceFreed = (catalog: Catalog, account: TribesAccount, recipe: string, beside: string) =>
-  Object.entries(catalog.recipes[recipe]?.inputs ?? {})
-    .filter(([good]) => sharesStore(catalog, account, good, beside))
+// A store as a sentence names it: "your pack", "the warehouse", "the food store"
+export const storeName = (store: Store) => (store === 'pack' ? 'your pack' : `the ${label(store).toLowerCase()}`);
+
+// The spaces the materials of one of a recipe take in the place its goods are kept. A pack holds everything; the
+// country keeps food in its food store and the rest in its warehouse.
+const spaceUsed = (catalog: Catalog, account: TribesAccount, item: string) =>
+  Object.entries(catalog.recipes[item]?.inputs ?? {})
+    .filter(([good]) => storeFor(catalog, account, good) === storeFor(catalog, account, item))
     .reduce((total, [, each]) => total + each, 0);
 
-// The space that work already queued is due to take in a store by a moment: what it brings there by then, less the
-// materials set aside in that store that it uses up by then. This follows the estimate the server makes when a job is
-// queued. The materials of upgrades and land claims are not known here, so their space counts as taken.
-const queuedSpace = (state: TribesState, tribe: Tribe | undefined, account: TribesAccount, item: string, at: number) =>
-  state.jobs.reduce((total, job) => {
-    const begins = Date.parse(job.start_at);
-    const finishes = Date.parse(job.end_at);
-    const owns = account === 'personal' ? job.user_id === state.viewer?.id : job.tribe_id === tribe?.id;
-    if (!owns || !OPEN.includes(job.status) || begins >= at || finishes <= begins) return total;
-    const recipe = state.catalog.recipes[job.item];
-    let made = 0;
-    let used = 0;
-    if (job.kind === 'gather') {
-      made = Math.max(
-        0,
-        (job.expected_amount ?? job.quantity) * clamp((at - begins) / (finishes - begins)) - job.completed,
-      );
-    } else if (job.kind === 'craft' && recipe && state.catalog.trade_items.includes(job.item)) {
-      const done = Math.min(job.quantity, Math.floor((Math.min(at, finishes) - begins) / 1000 / recipe.seconds));
-      made = Math.max(0, done - job.completed);
-      used = made;
-    } else if (['build', 'craft'].includes(job.kind) && finishes <= at) {
-      // A building, weapon or defense uses its materials up when it is finished
-      used = job.quantity;
-    }
-    const brings = job.destination === account && sharesStore(state.catalog, account, job.item, item) ? made : 0;
-    const frees = job.source === account ? used * spaceFreed(state.catalog, account, job.item, item) : 0;
-    return total + brings - frees;
-  }, 0);
-
-// What a job's output is likely to find where it is delivered, by the time the job ends. Goods find their room when
-// they arrive, so it is counted after the work already queued. Materials set aside for a job keep their space until
-// they are used: goods crafted from the store they return to take the place of what they were made from, while goods
-// sent to another store need a free space each. What a warehouse or silo has no room for goes into the worker's own
-// pack, so goods sent to the country are lost only when they fit in neither. A pack has no store behind it.
-export const delivery = (
+// The room where a craft's goods go, which is where its materials come from: now, and once the batch is made. The
+// materials keep their space until they are used, and each one made then takes the place of what it used up. A recipe
+// uses at least as much as it makes, so a craft never runs out of room, and most leave more room than they found.
+export const craftRoom = (
   state: TribesState,
   tribe: Tribe | undefined,
-  job: {amount: number; destination: TribesAccount; endsAt: number; item: string; source?: TribesAccount},
-): Delivery => {
-  const {catalog} = state;
-  const {amount, destination, endsAt, item, source} = job;
-  const store = storeFor(catalog, destination, item);
+  item: string,
+  source: TribesAccount,
+  quantity: number,
+): CraftRoom => {
+  const store = storeFor(state.catalog, source, item);
   const held =
-    destination === 'personal' ? state.viewer?.storage : tribe?.storage?.[isFood(catalog, item) ? 'food' : 'materials'];
-  if (!held) return {amount, capacity: 0, lost: 0, over: 0, queued: 0, room: 0, store, used: 0};
-  // Whole spaces, rounded up. Rounding first keeps a fraction left over by the arithmetic from costing a space.
-  const queued = Math.ceil(Math.round(queuedSpace(state, tribe, destination, item, endsAt) * 1e6) / 1e6);
-  const space = held.capacity - held.used - queued;
-  const freed = source === destination ? spaceFreed(catalog, destination, item, item) : 0;
-  let over = Math.max(0, amount - Math.max(0, space));
-  if (freed) {
-    // Each one made frees the space of its own materials first, then takes one space if there is one
-    let free = space;
-    over = 0;
-    for (let made = 0; made < amount; made += 1) {
-      free += freed;
-      if (free >= 1) free -= 1;
-      else over += 1;
-    }
-  }
-  const pack =
-    destination === 'tribe' && over > 0
-      ? delivery(state, tribe, {...job, amount: over, destination: 'personal'})
-      : undefined;
-  const lost = pack ? pack.lost : over;
-  return {amount, capacity: held.capacity, lost, over, pack, queued, room: Math.max(0, space), store, used: held.used};
+    store === 'pack' ? state.viewer?.storage : tribe?.storage?.[store === 'food_store' ? 'food' : 'materials'];
+  const each = spaceUsed(state.catalog, source, item) - 1;
+  const free = held ? held.capacity - held.used : 0;
+  return {each, now: Math.max(0, free), store, then: Math.max(0, free + each * quantity)};
 };
 
-// The spaces a delivery can count on before anything is lost: the store's own and, for goods sent to the country, the
-// pack's behind it
-export const safeRoom = ({pack, room}: Delivery) => room + (pack?.room ?? 0);
-
-// Where work delivers until the player chooses. Goods are made for the whole country, so its storage comes first. The
-// player's own pack takes its place when the country's store has no room for any of them and the pack has. This goes
-// by the room each place has now, which is what the choice shows, and leaves the work already queued to the forecast.
-export const defaultPlace = (
+// Where a craft takes its materials from until the player chooses. Goods are made for the whole country, so its
+// stores come first. The player's own pack takes their place when it alone holds enough for the amount being made.
+export const defaultSource = (
   state: TribesState,
   tribe: Tribe | undefined,
-  job: {item: string; source?: TribesAccount},
+  item: string,
+  quantity: number,
 ): TribesAccount => {
-  const takes = (destination: TribesAccount) =>
-    delivery(state, tribe, {...job, amount: 1, destination, endsAt: 0}).over === 0;
-  return !takes('tribe') && takes('personal') ? 'personal' : 'tribe';
+  const enough = (source: TribesAccount) =>
+    ingredients(state, tribe, item, source, quantity).every((entry) => !entry.short);
+  return !enough('tribe') && enough('personal') ? 'personal' : 'tribe';
 };
 
-// What the queue says under a job whose goods may not all end up where they were sent: what has gone elsewhere or
-// been lost so far, or else what the server expected when the job was queued. A job queued before the server said
-// whether the pack would have room leaves that open.
-export const overflowNote = (catalog: Catalog, job: TribesJob) => {
-  if (!job.destination) return null;
-  const amount = (value: number) => value.toLocaleString();
-  const store = storeFor(catalog, job.destination, job.item);
-  const {output_lost: lost, output_to_pack: kept} = job;
-  if (store === 'pack') {
-    if (lost) return `${amount(lost)} lost so far: your pack was full.`;
-    return job.storage_warning ? 'Your pack may be full when this arrives. What does not fit is lost.' : null;
-  }
-  if (lost)
-    return `${kept ? `${amount(kept)} put in your pack and ` : ''}${amount(lost)} lost so far: the ${store} and your pack were full.`;
-  if (kept) return `${amount(kept)} put in your pack so far: the ${store} was full.`;
-  if (!job.storage_warning) return null;
-  if (job.storage_loss)
-    return `The ${store} and your pack may both be full when this arrives. What fits in neither is lost.`;
-  const rest = job.storage_loss === false ? '' : ', or is lost if that is full too';
-  return `The ${store} may be full when this arrives. What does not fit goes to your pack${rest}.`;
-};
+// The country's furnace or workshop, from the moment its construction is queued. A country has at most one of each,
+// and only its own citizens are told where it stands.
+export const facilitySite = (tribe: Tribe | undefined, facility: string) =>
+  tribe?.sites?.[facility as TribesSiteName] ?? null;
 
-// A recipe's facility counts once one has been finished: a furnace or workshop still being built does not
-export const facilityReady = (state: TribesState, tribe: Tribe | undefined, facility: string | null) => {
+// A recipe's facility counts once it is finished. One that is being upgraded keeps working.
+export const facilityReady = (tribe: Tribe | undefined, facility: string | null) => {
   if (!facility) return true;
-  const standing = ownedPlots(state, tribe)
-    .flatMap((plot) => plot.buildings)
-    .filter((entry) => entry === facility).length;
-  const rising = state.jobs.filter(
-    (job) => job.tribe_id === tribe?.id && job.kind === 'build' && job.item === facility && OPEN.includes(job.status),
-  ).length;
-  return standing > rising;
+  const site = facilitySite(tribe, facility);
+  return !!site && site.status !== 'constructing';
 };
 
 // Every resource that can be gathered by hand, in the catalog's order
@@ -356,6 +312,31 @@ export const gatherRate = (state: TribesState, tribe: Tribe | undefined, item: s
   return {boosted, halved, perHour: state.catalog.gather_rate * (boosted ? 2 : 1) * (halved ? 0.5 : 1), tool};
 };
 
+// What a gather of some hours comes to at a rate, in a pack with room for only so much. Goods arrive as they are
+// gathered, and the gather ends the moment the pack is full.
+export const haul = (room: number, perHour: number, hours: number): Haul => {
+  const stops = hours * perHour > room;
+  return {
+    amount: stops ? room : hours * perHour,
+    fitHours: Math.floor(room / perHour),
+    seconds: (stops ? room / perHour : hours) * HOUR,
+    stops,
+  };
+};
+
+// A meal is food that has been prepared. Citizens eat only meals: wheat and fish feed no one as they are.
+export const isMeal = (catalog: Catalog, item: string) => catalog.food_items.includes(item) && !!catalog.recipes[item];
+
+// The meals as a sentence lists them: "bread and smoked fish"
+export const mealNames = (catalog: Catalog) =>
+  catalog.food_items
+    .filter((item) => isMeal(catalog, item))
+    .map((item) => label(item).toLowerCase())
+    .join(' and ');
+
+// Where goods are made, as a heading or a job puts it: by hand, or at the country's one furnace or workshop
+export const madeAt = (facility: string | null) => (facility ? `At the ${label(facility).toLowerCase()}` : 'By hand');
+
 export const jobProgress = (job: TribesJob, now: number) => {
   const start = Date.parse(job.start_at);
   const end = Date.parse(job.end_at);
@@ -367,19 +348,23 @@ export const jobSeconds = (job: TribesJob) => Math.max(0, (Date.parse(job.end_at
 // A land claim has no item of its own, so it is named and pictured by the plot being claimed
 export const jobIcon = (job: TribesJob) => (job.kind === 'settle' ? 'plains' : job.item);
 
-// The plot a job is tied to. Crafted goods are made at a plot only in name, so it is left out for them.
+// The plot a job is tied to: the one gathered from, built on or claimed, or the one its furnace or workshop stands
+// on. A craft done by hand happens nowhere in particular.
 export const jobPlot = (state: TribesState, job: TribesJob) =>
-  job.plot_id === null || (job.kind === 'craft' && state.catalog.trade_items.includes(job.item))
-    ? undefined
-    : state.plots.find((plot) => plot.id === job.plot_id);
+  job.plot_id === null ? undefined : state.plots.find((plot) => plot.id === job.plot_id);
 
-// Where a job happens and where what it makes ends up
+// Where the viewer's job happens and where what it makes ends up. A country has one furnace and one workshop, so work
+// there is placed by the building and not by its plot. Gathered goods go to the gatherer's pack, and crafted goods go
+// back to where their materials came from.
 export const jobFacts = (state: TribesState, job: TribesJob) => {
+  const facility = job.facility_id === undefined ? null : state.catalog.recipes[job.item]?.facility;
   const plot = jobPlot(state, job);
-  return [
-    plot && job.kind !== 'settle' ? `On ${placeName(state, plot)}` : null,
-    job.destination ? `Delivers to ${ACCOUNTS.goods[job.destination].text.toLowerCase()}` : null,
-  ].filter((fact): fact is string => !!fact);
+  const store = job.destination && storeName(storeFor(state.catalog, job.destination, job.item));
+  let where = plot && job.kind !== 'settle' ? `On ${placeName(state, plot)}` : null;
+  if (facility) where = madeAt(facility);
+  return [where, store ? `${job.kind === 'gather' ? 'Goes to' : 'Goes back to'} ${store}` : null].filter(
+    (fact): fact is string => !!fact,
+  );
 };
 
 export const jobTitle = (state: TribesState, job: TribesJob) => {
@@ -395,15 +380,15 @@ export const span = (seconds: number) => {
   return minutes % 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${minutes / 60}h`;
 };
 
-// What a job has made so far, or will make, in a few words. Buildings, weapons and land have nothing to count.
-export const jobOutput = (catalog: Catalog, job: TribesJob, running: boolean) => {
-  const amount = (value: number) => value.toLocaleString();
+// What a job has made so far, or will make, in a few words. Buildings, weapons, defenses and land have nothing to
+// count.
+export const jobOutput = (job: TribesJob, running: boolean) => {
   if (job.kind === 'gather') {
-    const expected = `about ${amount(job.expected_amount ?? job.quantity)} expected`;
-    return running ? `${amount(job.completed)} gathered, ${expected}` : expected;
+    const expected = `about ${count(job.expected_amount ?? job.quantity)} expected`;
+    return running ? `${count(job.completed)} gathered, ${expected}` : expected;
   }
-  if (job.kind === 'craft' && catalog.trade_items.includes(job.item))
-    return running ? `${amount(job.completed)} of ${amount(job.quantity)} made` : `${amount(job.quantity)} to make`;
+  if (job.kind === 'craft')
+    return running ? `${count(job.completed)} of ${count(job.quantity)} made` : `${count(job.quantity)} to make`;
   return null;
 };
 
@@ -413,6 +398,28 @@ export const maxHours = (queue: WorkQueue) => Math.min(MAX_HOURS, Math.floor(que
 // Whether the server said which resources the country's plots hold. An older server leaves that out.
 export const knowsResources = (plots: TribesPlot[]) => plots.some((plot) => !!plot.resources);
 
+// The room in the viewer's pack: now, and when new work would start. Work runs one job after another, so by then
+// everything already queued is over. Each gather before it has filled the pack as far as it goes, at the rate it
+// runs at now. Each item crafted from the pack's materials has taken the place of what it used, and what was built
+// from the pack has used its materials up. The materials an upgrade holds are not known here, so their space counts
+// as taken.
+export const packRoom = (state: TribesState, tribe: Tribe | undefined, now: number): PackRoom => {
+  const held = state.viewer?.storage;
+  const free = held ? held.capacity - held.used : 0;
+  const ahead = activeJobs(state).reduce((room, job) => {
+    if (job.kind === 'gather') {
+      const hours = Math.max(0, Date.parse(job.end_at) - Math.max(now, Date.parse(job.start_at))) / 1000 / HOUR;
+      return room - Math.min(Math.max(0, room), hours * gatherRate(state, tribe, job.item).perHour);
+    }
+    if (job.source !== 'personal') return room;
+    if (job.kind === 'craft')
+      return room + (job.quantity - job.completed) * (spaceUsed(state.catalog, 'personal', job.item) - 1);
+    return job.kind === 'build' ? room + spaceUsed(state.catalog, 'personal', job.item) : room;
+  }, free);
+  // Rounded before it is cut to whole goods, so the noise of the arithmetic never costs a space
+  return {ahead: Math.max(0, Math.floor(Math.round(ahead * 1e6) / 1e6)), now: Math.max(0, free)};
+};
+
 // The plots a resource can be gathered on, the ones with the most of it first. Without the server's word on what a
 // plot holds, only the plain rule is applied: fish come from the sea and everything else from land.
 export const plotsFor = (plots: TribesPlot[], item: string) =>
@@ -421,6 +428,29 @@ export const plotsFor = (plots: TribesPlot[], item: string) =>
       plot.resources ? (plot.resources[item] ?? 0) > 0 : (plot.terrain === 'sea') === (item === 'fish'),
     )
     .sort((a, b) => (b.resources?.[item] ?? 0) - (a.resources?.[item] ?? 0) || a.id - b.id);
+
+// The viewer's own gathers that ended early because their pack was full, the latest first. A gather that has stopped
+// has left the queue, so the last few are kept in view for as long as a queue is.
+export const stoppedGathers = (state: TribesState, now: number) =>
+  state.jobs
+    .filter(
+      (job) =>
+        job.user_id === state.viewer?.id &&
+        job.stopped === 'pack_full' &&
+        now - Date.parse(job.end_at) < state.catalog.queue_seconds * 1000,
+    )
+    .sort((a, b) => Date.parse(b.end_at) - Date.parse(a.end_at) || b.id - a.id)
+    .slice(0, STOPS_SHOWN);
+
+// What a gather that stopped early came to, in the words the country's record uses for it: how much it brought in of
+// what it set out for, when it ended and why
+export const stoppedText = (job: TribesJob, now: number) => {
+  const at = clock(Date.parse(job.end_at), now);
+  const name = label(job.item).toLowerCase();
+  if (!job.completed) return `You could not gather ${name} at ${at}: your pack was full.`;
+  const expected = count(job.expected_amount ?? job.quantity);
+  return `You gathered ${count(job.completed)} of about ${expected} ${name} and stopped at ${at}: your pack was full.`;
+};
 
 // The job that runs at a moment, or the empty stretch that moment falls in. New work always starts after the last
 // job, so a gap between two jobs (left by cancelled work) stays empty until the queue is reordered.
@@ -467,10 +497,4 @@ export const cheaperFinish = (queue: WorkQueue, job: TribesJob, now: number): Ch
   const total = Math.max(1, Math.ceil((startsAt - now + jobSeconds(job) * 1000) / 60000));
   const saving = speedUpPrice(job, now) - total;
   return saving > 0 ? {before, saving, total} : undefined;
-};
-
-// The store a delivery to an account ends up in: the pack, or the country's silo or warehouse
-export const storeFor = (catalog: Catalog, account: TribesAccount, item: string): Store => {
-  if (account === 'personal') return 'pack';
-  return isFood(catalog, item) ? 'silo' : 'warehouse';
 };

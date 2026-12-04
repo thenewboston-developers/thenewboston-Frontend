@@ -185,6 +185,14 @@ export const Label = styled.div<{$own?: boolean; $tone: 'country' | 'entity'}>`
   will-change: transform;
 `;
 
+// A label that asks for something, as over a building that is full and has stopped
+export const LabelAlert = styled.span`
+  align-items: center;
+  color: ${palette.goldBright};
+  display: flex;
+  gap: 4px;
+`;
+
 export const Labels = styled.div`
   inset: 0;
   overflow: hidden;
@@ -365,6 +373,12 @@ export const PlacingText = styled.div`
   strong {
     color: ${palette.white};
     font: 650 13.5px/1.25 ${fonts.ui};
+  }
+
+  em {
+    color: ${palette.goldBright};
+    font: 600 12px/1.35 ${fonts.ui};
+    margin-top: 2px;
   }
 
   span {

@@ -97,7 +97,11 @@ test('an action and emblem upload retain explicit tournament scope', async () =>
 
 test('a transfer check posts the transfer fields with authentication and can be cancelled', async () => {
   const {signal} = new AbortController();
-  const answer = {ok: false, full: true, detail: 'The receiving pack, warehouse or silo has no room for these goods.'};
+  const answer = {
+    ok: false,
+    full: true,
+    detail: 'The receiving pack, warehouse or food store has no room for these goods.',
+  };
   const payload = {
     destination: 'tribe',
     item: 'timber',

@@ -9,6 +9,7 @@ import Flag from '../components/Flag';
 import {goodsName} from '../Inventory/model';
 import {prefersReducedMotion} from '../IsoMap/support';
 import {Cell} from '../mapGeometry';
+import {countriesInRange} from '../Military/model';
 import {placeName, plotSpot} from '../places';
 import PlotMap, {PlotSelection} from '../PlotMap';
 import {footprintSize, suggestSpot, terrainAt} from '../PlotMap/model';
@@ -17,8 +18,9 @@ import * as S from '../Styles';
 import WorldMap, {MapRange} from '../WorldMap';
 import {capitalOf} from '../WorldMap/terrain';
 
-import Build, {buildBlocker, buildChoices, listWords, schedule, workBlocker} from './Build';
+import Build, {buildBlocker, buildChoices, BuildGroup, listWords, schedule, workBlocker} from './Build';
 import {EntityCard, EntityList, TileCard} from './Details';
+import Place, {opensPlace} from './Place';
 import PlotStage, {revealStage} from './PlotStage';
 import * as W from './Styles';
 
@@ -44,7 +46,11 @@ const claimBlocker = (state: TribesState, tribe: Tribe, plot: TribesPlot, now: n
 // without a country start with none.
 const homePlot = (state: TribesState, tribe?: Tribe) => {
   if (!tribe) return null;
-  return capitalOf(state.plots, tribe.id, tribe.country_code)?.id ?? ownedPlots(state, tribe)[0]?.id ?? null;
+  return (
+    capitalOf(state.plots, tribe.id, tribe.country_code, tribe.capital_id)?.id ??
+    ownedPlots(state, tribe)[0]?.id ??
+    null
+  );
 };
 
 // The plot with a construction site the server has accepted but the plot's next reading has yet to show, so the
@@ -61,6 +67,8 @@ const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
   // A plot opened from a link, such as from the overview's map. Without one, a player starts on their capital.
   const location = useLocation();
   const linked = Number(new URLSearchParams(location.search).get('plot')) || null;
+  // A group of the build menu a link asked for, as the Military page asks for the weapons
+  const asked = new URLSearchParams(location.search).get('build') as BuildGroup | null;
   // Where the building in hand is pinned on the plot: where a finger put it, or where an order on its way builds it
   const [anchor, setAnchor] = useState<Cell | null>(null);
   const [focusId] = useState(linked);
@@ -128,14 +136,32 @@ const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
     selection?.kind === 'entity' ? shown?.buildings.find((entry) => entry.id === selection.id) : undefined;
   const selectedTerrain = selection?.kind === 'tile' && shown ? terrainAt(shown, selection) : undefined;
   const stale = !!detail && !shown;
-  // A selected weapon shows its reach and its target on the world map
-  const weapon = selected && catalog.units[selected.item];
+  // One of the country's own places is open under the map: its shelves, its form or what is made there
+  const opened = own && !item && selected && opensPlace(catalog, selected) ? selected : null;
+  // A weapon in hand shows on the world map how far it would reach from this plot and which countries lie within
+  // that. A selected weapon shows its reach and its target.
+  const held = item ? catalog.units[item] : undefined;
+  const weapon = held ?? (selected && catalog.units[selected.item]);
   const ranges: MapRange[] = useMemo(
     () => (weapon && plotId !== null ? [{plotId, radius: weapon.range}] : NONE),
     [plotId, weapon],
   );
-  const target = weapon ? state.units.find((unit) => unit.id === selected?.id)?.target_id : undefined;
-  const targets = useMemo(() => (target ? [target] : NONE), [target]);
+  const reach = useMemo(
+    () => (held && item && plot && tribe ? countriesInRange(state, plot, item, tribe.id) : NONE),
+    [held, item, plot, state, tribe],
+  );
+  const target = !held && weapon ? state.units.find((unit) => unit.id === selected?.id)?.target_id : undefined;
+  const targets = useMemo(() => {
+    if (held) return reach.length ? reach.map((entry) => entry.id) : NONE;
+    return target ? [target] : NONE;
+  }, [held, reach, target]);
+  // What the plot map says about the spot while a weapon is in hand. A weapon aims at one country in its range, so one
+  // that reaches none would not fight.
+  let reachNote: string | undefined;
+  if (held && item)
+    reachNote = reach.length
+      ? `From this plot it reaches ${listWords(reach.map((entry) => entry.name))}.`
+      : 'From this plot it reaches no other country, so it would have no target.';
 
   // A finger pinned the building in hand to a spot, or dragged it to another
   const handleAnchor = (cell: Cell) => {
@@ -150,12 +176,11 @@ const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
     if (!item || !plot || busy || sending) return;
     setAnchor(cell);
     setSending(true);
+    // Buildings, defenses and weapons alike are built on the tile they are put on
     const success = await act('queue_job', {
-      destination: 'tribe',
       item,
-      kind: catalog.buildings[item] ? 'build' : 'craft',
+      kind: 'build',
       plot_id: plot.id,
-      quantity: 1,
       source,
       tile_x: cell.x,
       tile_y: cell.y,
@@ -355,7 +380,7 @@ const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
         <h2>Countries, coastlines and open water</h2>
         <S.Muted>
           Claim a neighboring plot to grow. Land is never captured. Sea supports fishing and war galleys; houses need
-          land.
+          land. Your country&apos;s warehouse, food store and treasury stand on its capital: click one to open it.
         </S.Muted>
         <WorldMap
           available
@@ -415,11 +440,28 @@ const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
                   onCancel={stale ? undefined : handleCancel}
                   onSelect={stale ? undefined : setSelection}
                   owner={stale ? state.tribes.find((entry) => entry.id === detail.plot.tribe_id) : owner}
-                  placing={!stale && item ? {item} : null}
+                  placing={!stale && item ? {item, note: reachNote} : null}
                   selection={stale ? null : selection}
                   state={state}
                 />
               </PlotStage>
+              {shown && opened && (
+                <Place
+                  act={act}
+                  building={opened}
+                  busy={busy}
+                  canPlay={canPlay}
+                  choices={choices}
+                  go={go}
+                  key={opened.id}
+                  now={now}
+                  onClose={() => setSelection(null)}
+                  onHold={handlePickItem}
+                  source={source}
+                  state={state}
+                  tribe={tribe}
+                />
+              )}
               {shown && (
                 <W.Below $split={building}>
                   {building && (
@@ -430,6 +472,7 @@ const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
                       now={now}
                       onPick={handlePickItem}
                       onSource={setSource}
+                      reveal={asked}
                       source={source}
                       state={state}
                     />
@@ -452,6 +495,7 @@ const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
                         plot={plot}
                         source={source}
                         state={state}
+                        tribe={tribe}
                       />
                     )}
                     {!item && selection?.kind === 'tile' && selectedTerrain && (

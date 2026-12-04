@@ -11,8 +11,8 @@ import * as S from './Styles';
 import Transfer from './Transfer';
 
 // What the player and their country hold, drawn as the places that hold it: the player's leather pack beside the
-// country's warehouse and silo. Goods move between them on the stacks themselves. Under them are the form that sends
-// goods to a teammate or another country, and the player's wallet beside the country's treasury.
+// country's warehouse and food store. Goods move between them on the stacks themselves. Under them are the form that
+// sends goods to a fellow citizen or another country, and the player's wallet beside the country's treasury.
 const Inventory = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) => {
   const [request, setRequest] = useState<{from: Side; id: number} | null>(null);
   const [selection, setSelection] = useState<Selection>(() => firstSelection(goods(state, tribe)));
@@ -21,7 +21,7 @@ const Inventory = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps
   const list = useMemo(() => goods(state, tribe), [state, tribe]);
   const stores = useMemo(() => storeSummaries(state, tribe), [state, tribe]);
 
-  // A stack hands itself to the form that sends goods to a teammate or another country
+  // A stack hands itself to the form that sends goods to a fellow citizen or another country
   const handleSend = (stack: Stack) => {
     setSelection({from: stack.side, item: stack.item});
     setRequest((value) => ({from: stack.side, id: (value?.id ?? 0) + 1}));
@@ -31,7 +31,7 @@ const Inventory = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps
     return (
       <S.Card>
         <EmptyState scene="camp" title="Sign in to see your inventory">
-          Your pack, your country&apos;s warehouse and silo, and your TNB appear here once you sign in.
+          Your pack, your country&apos;s warehouse and food store, and your TNB appear here once you sign in.
         </EmptyState>
       </S.Card>
     );
@@ -45,6 +45,7 @@ const Inventory = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps
         days={days}
         goods={list}
         onFind={go ? () => go('rosters') : undefined}
+        onMap={go ? (plotId) => go(`world?plot=${plotId}`) : undefined}
         onMarket={go ? () => go('market') : undefined}
         onSend={handleSend}
         state={state}
@@ -63,7 +64,7 @@ const Inventory = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps
           state={state}
           tribe={tribe}
         />
-        <Coins act={act} busy={busy} closed={closed} state={state} tribe={tribe} />
+        <Coins act={act} busy={busy} closed={closed} go={go} state={state} tribe={tribe} />
       </S.Lower>
     </S.Inventory>
   );

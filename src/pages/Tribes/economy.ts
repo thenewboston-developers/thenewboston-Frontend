@@ -13,6 +13,6 @@ export const canCancelListing = (state: TribesState, listing: TribesListing) => 
   if (listing.account === 'personal') return listing.user_id === state.viewer.id;
   const country = state.tribes.find((entry) => entry.id === state.viewer?.tribe_id);
   if (!country || country.id !== listing.tribe_id) return false;
-  const weapon = !!state.catalog.units[listing.item] || !!state.catalog.defenses[listing.item];
-  return !weapon || country.leader_id === state.viewer.id;
+  // A weapon belongs to the country and only its leader sells it, so only its leader takes it off the market
+  return !state.catalog.units[listing.item] || country.leader_id === state.viewer.id;
 };

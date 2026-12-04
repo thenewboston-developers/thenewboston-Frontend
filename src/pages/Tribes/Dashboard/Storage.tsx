@@ -7,16 +7,18 @@ import ItemIcon from '../art/ItemIcon';
 import {count} from '../common';
 import AnimatedNumber from '../components/AnimatedNumber';
 import Flag from '../components/Flag';
-import {fullness, PLACE_NAMES, storeSummaries, StoreSummary} from '../Inventory/model';
+import {fullness, PLACE_NAMES, storeLevel, storeSummaries, StoreSummary} from '../Inventory/model';
 import {StorageMeter} from '../Inventory/Storage';
 
 import * as S from './Styles';
 
-// One storage place at a glance. It is drawn like its tile on the Inventory page, which adds what fills it.
-const Store = ({store, tribe}: {store: StoreSummary; tribe: Tribe}) => {
+// One storage place at a glance. It is drawn like its tile on the Inventory page, which adds what fills it. A country
+// store also says its level, since its level is where all of its room comes from.
+const Store = ({state, store, tribe}: {state: TribesState; store: StoreSummary; tribe: Tribe}) => {
   const id = useId();
   const level = fullness(store);
   const name = PLACE_NAMES[store.place];
+  const reached = store.place === 'pack' ? null : storeLevel(state, tribe, store.place);
   return (
     <S.Store $place={store.place} aria-labelledby={id}>
       <S.StoreHead>
@@ -37,7 +39,7 @@ const Store = ({store, tribe}: {store: StoreSummary; tribe: Tribe}) => {
             ) : (
               <>
                 <Flag code={tribe.country_code} decorative size={16} />
-                {tribe.name} · shared
+                {tribe.name} · shared{reached && ` · level ${reached.level}`}
               </>
             )}
           </S.Owner>
@@ -59,10 +61,10 @@ const Store = ({store, tribe}: {store: StoreSummary; tribe: Tribe}) => {
   );
 };
 
-// How much room is left in the country's warehouse and silo and in the player's own pack
+// How much room is left in the country's warehouse and food store and in the player's own pack
 const Storage = ({go, state, tribe}: {go?: (section: string) => void; state: TribesState; tribe: Tribe}) => {
   const summaries = storeSummaries(state, tribe);
-  const stores = [summaries.warehouse, summaries.silo, summaries.pack].filter(
+  const stores = [summaries.warehouse, summaries.food_store, summaries.pack].filter(
     (store): store is StoreSummary => !!store,
   );
   if (!stores.length) return null;
@@ -75,8 +77,8 @@ const Storage = ({go, state, tribe}: {go?: (section: string) => void; state: Tri
           </S.Eyebrow>
           <h2>Room for goods</h2>
           <S.Muted>
-            Work that finishes with nowhere to put its goods loses them. Goods listed for sale or set aside for work
-            still take space.
+            A full pack stops your gathering. A full warehouse or food store takes nothing more from buildings or packs.
+            Goods listed for sale or set aside for work still take space.
           </S.Muted>
         </div>
         {go && (
@@ -87,7 +89,7 @@ const Storage = ({go, state, tribe}: {go?: (section: string) => void; state: Tri
       </S.StorageHead>
       <S.StoreStrip>
         {stores.map((store) => (
-          <Store key={store.place} store={store} tribe={tribe} />
+          <Store key={store.place} state={state} store={store} tribe={tribe} />
         ))}
       </S.StoreStrip>
     </S.Card>

@@ -1,12 +1,13 @@
-// Whether the country is ready for the final battle, at the top of the Military page: what its weapons add up to and
-// how much of that counts, what its defenses block, and the one thing still to do with the button that does it.
+// Whether the country is ready for the final battle, at the top of the Military page: the attack that counts and what
+// it is aimed at, what the defenses block, and the one thing still to do with the button that does it.
 
 import {CircleCheck, Info, Shield, Swords, TriangleAlert} from 'lucide-react';
 
 import {Tribe, TribesState, TribesUnit} from 'types/tribes';
 
-import {count, memberName, plural} from '../common';
+import {count, memberName} from '../common';
 import Flag from '../components/Flag';
+import {usePickInput} from '../PlotMap/usePickInput';
 import * as S from '../Styles';
 
 import {readiness, readinessNote} from './model';
@@ -19,33 +20,38 @@ const Readiness = ({
   busy,
   commanding,
   onAim,
-  onPlace,
+  onChoose,
+  onMove,
   state,
   tribe,
 }: {
   busy: boolean;
-  // The viewer is the leader of a country in play, who places and aims
+  // The viewer is the leader of a country in play, who moves and aims its weapons
   commanding: boolean;
-  // Aim a weapon. With a country, it is aimed there at once; without one, its card opens for the choice.
-  onAim: (unit: TribesUnit, target?: Tribe) => void;
-  // Show the armory, where weapons wait to be placed
-  onPlace: () => void;
+  // Aim a weapon at the only country it reaches
+  onAim: (unit: TribesUnit, target: Tribe) => void;
+  // Bring up the choice of target of a weapon that reaches several countries
+  onChoose: (unit: TribesUnit) => void;
+  // Pick a weapon up, with what asked for it: 'key', 'mouse', 'pen' or 'touch'
+  onMove: (unit: TribesUnit, input: string) => void;
   state: TribesState;
   tribe: Tribe;
 }) => {
-  const ready = readiness(state, tribe);
   // Someone who cannot act is told who can
   const leader = tribe.leader_id === null ? null : memberName(state, tribe.leader_id);
-  const note = readinessNote(state, ready, commanding ? undefined : leader);
+  const pickInput = usePickInput();
+  const ready = readiness(state, tribe);
+  const note = readinessNote(ready, commanding ? undefined : leader);
   // A weapon that reaches one country only can be aimed there with one press
-  const reach = note.aim && ready.unaimed.length === 1 ? note.aim.valid_target_ids : [];
+  const reach = note.aim && ready.idle.length === 1 ? note.aim.valid_target_ids : [];
   const only = reach.length === 1 ? state.tribes.find((entry) => entry.id === reach[0]) : undefined;
 
   const renderAttack = () => {
     if (!ready.weapons) return 'No weapons yet';
+    const whole = ready.aims.length === 1 && !ready.idleDamage && !ready.listedDamage && !ready.strandedDamage;
     const parts = ready.aims.slice(0, NAMED).map(({country, damage}) => (
       <span key={country.id}>
-        {ready.counted === ready.attack && ready.aims.length === 1 ? 'all' : count(damage)} aimed at{' '}
+        {whole ? 'all' : count(damage)} aimed at{' '}
         <Flag code={country.country_code} decorative name={country.name} size={14} /> {country.name}
       </span>
     ));
@@ -58,8 +64,9 @@ const Readiness = ({
         </span>,
       );
     }
-    if (ready.unaimedDamage) parts.push(<span key="unaimed">{count(ready.unaimedDamage)} not aimed</span>);
-    if (ready.waitingDamage) parts.push(<span key="waiting">{count(ready.waitingDamage)} in the armory</span>);
+    if (ready.idleDamage) parts.push(<span key="idle">{count(ready.idleDamage)} with no target</span>);
+    if (ready.strandedDamage) parts.push(<span key="stranded">{count(ready.strandedDamage)} out of range</span>);
+    if (ready.listedDamage) parts.push(<span key="listed">{count(ready.listedDamage)} for sale</span>);
     return parts.flatMap((part, index) => (index ? [' · ', part] : [part]));
   };
 
@@ -68,17 +75,31 @@ const Readiness = ({
     if (note.aim) {
       const unit = note.aim;
       return (
-        <S.Button $size="small" $variant="accent" disabled={busy} onClick={() => onAim(unit, only)} type="button">
-          {only ? `Aim at ${only.name}` : `Aim ${ready.unaimed.length === 1 ? 'it' : 'them'}`}
+        <S.Button
+          $size="small"
+          $variant="accent"
+          disabled={busy && !!only}
+          onClick={() => (only ? onAim(unit, only) : onChoose(unit))}
+          type="button"
+        >
+          {only ? `Aim at ${only.name}` : 'Choose target'}
         </S.Button>
       );
     }
-    if (note.place)
+    if (note.move) {
+      const unit = note.move;
       return (
-        <S.Button $size="small" $variant="accent" onClick={onPlace} type="button">
-          Place {ready.waiting.length === 1 ? 'it' : 'them'}
+        <S.Button
+          $size="small"
+          $variant="accent"
+          disabled={busy}
+          onClick={(event) => onMove(unit, pickInput.inputOf(event))}
+          type="button"
+        >
+          Move {ready.stranded.length === 1 ? 'it' : 'one'}
         </S.Button>
       );
+    }
     return null;
   };
 
@@ -109,13 +130,12 @@ const Readiness = ({
             <span>blocked</span>
           </M.TotalValue>
           <M.TotalNote>
-            {ready.defenses
-              ? `${plural(ready.defenses, 'piece')} ${ready.defenses === 1 ? 'takes' : 'take'} that much off the damage aimed at you`
-              : 'No defenses yet'}
+            One number for the whole country. It blocks that much incoming damage in the final battle and counts the
+            same wherever a defense stands.
           </M.TotalNote>
         </M.Total>
       </M.Totals>
-      <M.ReadyNote $tone={note.tone}>
+      <M.ReadyNote $tone={note.tone} onPointerDownCapture={pickInput.onPointerDownCapture}>
         <p role="status">
           {renderIcon()}
           <span>

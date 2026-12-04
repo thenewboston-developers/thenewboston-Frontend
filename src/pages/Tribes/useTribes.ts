@@ -111,6 +111,7 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
   const accountMatches = account.current === scope;
   const generation = useRef(0);
   const inflight = useRef<{generation: number; requestId: string} | null>(null);
+  const notice = useRef<string | null>(null);
   const offset = useRef(0);
   const optimistic = useRef<{key: string; message: TribesMessage} | null>(null);
   const readSequence = useRef(0);
@@ -256,6 +257,7 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
         setUnconfirmed(false);
         if (retry) telemetry.current('game_recovery_state_changed', {recovery_state: 'recovered'});
         if (snapshot.tournament.id === tournamentId) setState(snapshot);
+        notice.current = snapshot.notice ?? null;
         return true;
       } catch (failure) {
         // Authentication, throttling, and network/server failures cannot prove that
@@ -289,6 +291,13 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
     },
     [refresh, scope, tournamentId, userId],
   );
+
+  // What the server said the last action did, handed over once to whoever confirms the action to the player
+  const takeNotice = useCallback(() => {
+    const text = notice.current;
+    notice.current = null;
+    return text;
+  }, []);
 
   const act = useCallback(
     async (action: string, data: TribesActionData = {}): Promise<boolean> => {
@@ -507,6 +516,7 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
     retry: () => (accountMatches && pending ? send(pending, true) : Promise.resolve(false)),
     retrying: accountMatches && busy,
     state: visibleState,
+    takeNotice,
     unconfirmed: accountMatches && unconfirmed && !!pending,
     uploadEmblem,
     uploadMessageImage,

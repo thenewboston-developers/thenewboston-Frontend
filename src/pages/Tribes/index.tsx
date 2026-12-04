@@ -76,11 +76,12 @@ const CONFIRMATIONS: Record<string, string> = {
   cancel_job: 'Work cancelled. Unused materials returned.',
   cancel_listing: 'Listing cancelled. Committed goods or TNB released.',
   create_listing: 'Your listing is on the market.',
-  deploy: 'Deployment saved.',
+  deploy: 'Weapon orders saved.',
   fill_listing: 'Trade complete.',
   fill_listings: 'Trade complete.',
   purchase_land: 'Settlement queued. The plot becomes usable when your claim finishes.',
   queue_job: 'Added to your queue.',
+  collect_all: 'Collected into country storage.',
   collect_building: 'Collected into country storage.',
   vote: 'Vote saved.',
   apply_join: 'Application sent.',
@@ -137,6 +138,7 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
     retry,
     retrying,
     state,
+    takeNotice,
     unconfirmed,
     uploadEmblem,
   } = game;
@@ -221,10 +223,13 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
   const handleAct = useCallback<TribesAction>(
     async (action, data) => {
       const success = await act(action, data);
-      if (success && CONFIRMATIONS[action]) setToast({id: Date.now(), text: CONFIRMATIONS[action]});
+      // The server's own account of what the action did comes before the stock answer, as after a collection that
+      // left goods behind
+      const text = takeNotice() || CONFIRMATIONS[action];
+      if (success && text) setToast({id: Date.now(), text});
       return success;
     },
-    [act],
+    [act, takeNotice],
   );
 
   // Places the sliding highlight under the current section and notes which edges of the navigation are cut off

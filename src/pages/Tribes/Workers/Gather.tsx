@@ -1,47 +1,45 @@
 import {useState} from 'react';
-import {CircleCheck, Clock, Info, MapPin, TriangleAlert} from 'lucide-react';
+import {CircleCheck, Info, MapPin, TriangleAlert} from 'lucide-react';
 
-import {TribesAccount, TribesPanelProps} from 'types/tribes';
+import {TribesPanelProps} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
-import {ACCOUNTS, ActionForm, count, label, ownedPlots, plural} from '../common';
+import {ActionForm, count, label, ownedPlots, plural} from '../common';
 import {placeName, placeNames} from '../places';
 import {palette} from '../theme';
 
 import Amount from './Amount';
 import {
   clock,
-  defaultPlace,
-  delivery,
   gatherItems,
   gatherRate,
+  haul,
   knowsResources,
   MAX_HOURS,
   maxHours,
+  mealNames,
+  packRoom,
   plotsFor,
-  safeRoom,
+  span,
   workQueue,
 } from './model';
-import Overflow, {fits, reason, Remedy} from './Overflow';
-import PlaceField, {roomNotes} from './PlaceField';
 import PlotPicker from './PlotPicker';
 import * as S from './Styles';
 import {useAsked} from './useAsked';
 
-const HOUR = 3600000;
 const PICKS = [1, 2, 4, 8];
 
 const hoursUnit = (amount: number) => (amount === 1 ? 'hour' : 'hours');
 
-// Gathering by hand, chosen the way a player thinks of it: what is needed, where the country has it, and for how long
+// Gathering by hand, chosen the way a player thinks of it: what is needed, where the country has it, and for how
+// long. What is gathered goes into the gatherer's own pack and nowhere else, and a gather ends the moment the pack is
+// full. So the form says how much the pack still takes, in goods and in hours, next to the hours it limits.
 const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) => {
   const items = gatherItems(state.catalog);
   // A link from the build menu can ask for the resource it is short of
   const asked = useAsked('gather', items);
   const [hours, setHours] = useState('');
   const [item, setItem] = useState<string | null>(asked.item);
-  // Where the haul goes, once the player has said. A link from the build menu says so for them.
-  const [place, setPlace] = useState<TribesAccount | null>(asked.place);
   const [plotId, setPlotId] = useState<number | null>(null);
   const plots = ownedPlots(state, tribe);
   const chosen = item ?? items.find((entry) => plotsFor(plots, entry).length > 0) ?? items[0];
@@ -52,41 +50,24 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
   const queue = workQueue(state, now);
   const most = maxHours(queue);
   const rate = gatherRate(state, tribe, chosen);
+  const room = packRoom(state, tribe, now);
   const amount = Number(hours) || 0;
-  const expected = amount * rate.perHour;
-  // Until the player chooses, the haul goes where there is room for it, so that nobody fills a full warehouse or silo
-  // by default
-  const destination = place ?? defaultPlace(state, tribe, {item: chosen});
-  const other: TribesAccount = destination === 'personal' ? 'tribe' : 'personal';
-  // With no hours chosen yet, an hour's haul shows whether the place it is sent to has any room at all
-  const haul = {amount: expected || rate.perHour, endsAt: queue.endsAt + (amount || 1) * HOUR, item: chosen};
-  const forecast = delivery(state, tribe, {...haul, destination});
-  const elsewhere = delivery(state, tribe, {...haul, destination: other});
-  const blocked = !plot || most < 1 || amount > most;
-  const losing = !blocked && amount > 0 && forecast.lost > 0;
+  const plan = haul(room.ahead, rate.perHour, amount);
+  // The pack is full and nothing queued makes room in it, so a gather would end the moment it starts. One queued
+  // behind work that fills the pack can still be worth queueing: there is time to make room before it starts.
+  const full = room.now < 1 && room.ahead < 1;
+  const blocked = !plot || most < 1 || amount > most || full;
+  // The hours chosen are counted only while the pack is due to have room for any of the haul
+  const planned = amount > 0 && room.ahead >= 1;
 
-  // The ways to lose less: send the haul to the other place, or gather only for as long as there is room
-  const remedies = () => {
-    const found: Remedy[] = [];
-    const fitting = Math.floor(safeRoom(forecast) / rate.perHour);
-    if (elsewhere.lost < forecast.lost)
-      found.push({
-        icon: <ItemIcon item={ACCOUNTS.goods[other].icon} size={24} />,
-        key: 'place',
-        onChoose: () => setPlace(other),
-        result: fits(elsewhere, true),
-        text: `Deliver to ${ACCOUNTS.goods[other].text.toLowerCase()}`,
-      });
-    if (fitting >= 1)
-      found.push({
-        icon: <Clock size={18} />,
-        key: 'amount',
-        onChoose: () => setHours(String(fitting)),
-        result: `About ${count(fitting * rate.perHour)} ${name}, all of it fits`,
-        text: `Gather ${plural(fitting, 'hour')}`,
-      });
-    return found;
-  };
+  const renderInventoryLink = (text: string) =>
+    go ? (
+      <S.TextButton onClick={() => go('inventory')} type="button">
+        {text}
+      </S.TextButton>
+    ) : (
+      text
+    );
 
   const renderNote = () => {
     if (!plot)
@@ -110,25 +91,6 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
           Only {plural(most, 'hour')} still {most === 1 ? 'fits' : 'fit'} in your queue.
         </S.Note>
       );
-    // A warehouse or silo with too little room passes the rest on to the player's own pack
-    if (amount > 0 && forecast.over > 0)
-      return (
-        <S.Note $tone="warn" role="status">
-          <TriangleAlert size={14} />
-          {reason(forecast)} {forecast.over < expected ? `About ${count(forecast.over)} of it goes` : 'All of it goes'}{' '}
-          to your pack instead.
-        </S.Note>
-      );
-    if (!amount && forecast.room < 1)
-      return (
-        <S.Note $tone="warn" role="status">
-          <TriangleAlert size={14} />
-          {reason(forecast)}{' '}
-          {forecast.pack && forecast.pack.room >= 1
-            ? 'What you gather goes to your pack instead.'
-            : `${forecast.pack ? 'So is your pack. ' : ''}What you gather is lost unless space opens up before it arrives.`}
-        </S.Note>
-      );
     if (rate.halved)
       return (
         <S.Note $tone="warn">
@@ -148,6 +110,15 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
         <S.Note>
           <Info color={palette.faint} size={14} />
           Carry {rate.tool === 'axe' ? 'an axe' : 'a pickaxe'} in your pack to gather twice as much.
+        </S.Note>
+      );
+    // Raw food in a pack is easy to take for the country's food, which it is not
+    if (state.catalog.food_items.includes(chosen))
+      return (
+        <S.Note>
+          <Info color={palette.faint} size={14} />
+          {label(chosen)} in your pack feeds no one. Citizens eat only {mealNames(state.catalog)}, and only from the
+          food store.
         </S.Note>
       );
     return (
@@ -188,6 +159,57 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
         </span>
       </S.Option>
     );
+  };
+
+  // How much the pack still takes, which decides how long a gather can run. Work already queued is named only when
+  // it changes the answer.
+  const renderRoom = () => {
+    const lasting = plan.fitHours >= 1 ? `about ${plural(plan.fitHours, 'hour')}` : 'less than an hour';
+    if (full)
+      return (
+        <S.PackRoom $tone="alert" role="status">
+          <TriangleAlert size={14} />
+          <span>
+            Your pack is full, so a gather would end at once.{' '}
+            {renderInventoryLink('Move goods into the warehouse or the food store')} in Inventory to make room.
+          </span>
+        </S.PackRoom>
+      );
+    if (room.ahead < 1)
+      return (
+        <S.PackRoom $tone="warn" role="status">
+          <TriangleAlert size={14} />
+          <span>
+            The work already queued will fill your pack, so this gather would end as it starts.{' '}
+            {renderInventoryLink('Make room in Inventory')} before then.
+          </span>
+        </S.PackRoom>
+      );
+    if (plan.stops)
+      return (
+        <S.PackRoom $tone="warn" role="status">
+          <TriangleAlert size={14} />
+          This gather will stop when your pack is full, after about {span(plan.seconds)}. It will bring about{' '}
+          {count(plan.amount)} {name}, and the rest of your queue then moves up.
+        </S.PackRoom>
+      );
+    return (
+      <S.PackRoom>
+        <Info color={palette.faint} size={14} />
+        {room.ahead === room.now
+          ? `Your pack has room for ${count(room.ahead)} more ${name}: ${lasting}.`
+          : `After the work already queued, your pack will have room for ${count(room.ahead)} more ${name}: ${lasting}.`}
+      </S.PackRoom>
+    );
+  };
+
+  const renderWhen = () => {
+    if (!amount) return 'Choose how long to gather';
+    if (!planned) return 'Ends at once in a full pack';
+    const ready = clock(queue.endsAt + plan.seconds * 1000, now);
+    return plan.stops
+      ? `Stops after about ${span(plan.seconds)} · around ${ready}`
+      : `${plural(amount, 'hour')} of work · ready ${ready}`;
   };
 
   const renderWhere = () => {
@@ -255,7 +277,10 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
       <S.Head>
         <S.Eyebrow>By hand</S.Eyebrow>
         <h2>Gather resources</h2>
-        <S.Muted>Work a plot of your country for raw resources. Any number of citizens can gather at once.</S.Muted>
+        <S.Muted>
+          Work a plot of your country for raw resources. What you gather goes into your own pack. Any number of citizens
+          can gather at once.
+        </S.Muted>
       </S.Head>
       <ActionForm
         act={act}
@@ -264,9 +289,8 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
         fixed={{kind: 'gather'}}
         onSuccess={() => setHours('')}
         resetOnSuccess={false}
-        submit={losing ? 'Queue anyway' : 'Queue gathering'}
+        submit="Queue gathering"
         submitDisabled={blocked}
-        variant={losing ? 'danger' : undefined}
       >
         <S.Step aria-label="Resource to gather" role="radiogroup">
           <S.StepLabel>What to gather</S.StepLabel>
@@ -291,37 +315,19 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
             unit={hoursUnit}
             value={hours}
           />
+          {renderRoom()}
         </S.Step>
-        <PlaceField
-          label="Deliver to"
-          name="destination"
-          notes={roomNotes(state, tribe, chosen)}
-          onChange={setPlace}
-          value={destination}
-        />
         <S.Summary>
           <S.SummaryMain>
             <ItemIcon item={chosen} size={34} />
             <div>
-              <strong>{amount ? `About ${count(expected)} ${name}` : `${count(rate.perHour)} ${name} an hour`}</strong>
-              <small>
-                {amount
-                  ? `${plural(amount, 'hour')} of work · ready ${clock(queue.endsAt + amount * HOUR, now)}`
-                  : 'Choose how long to gather'}
-              </small>
+              <strong>
+                {planned ? `About ${count(plan.amount)} ${name}` : `${count(rate.perHour)} ${name} an hour`}
+              </strong>
+              <small>{renderWhen()}</small>
             </div>
           </S.SummaryMain>
-          {losing ? (
-            <Overflow
-              about
-              forecast={forecast}
-              name={name}
-              onMakeRoom={go && (() => go('inventory'))}
-              remedies={remedies()}
-            />
-          ) : (
-            renderNote()
-          )}
+          {renderNote()}
         </S.Summary>
       </ActionForm>
     </S.Card>

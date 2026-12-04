@@ -13,9 +13,9 @@ const COMPACT = new Intl.NumberFormat('en', {maximumFractionDigits: 1, notation:
 // A count short enough for the corner of a pocket or a crate: "2,030", then "125K"
 const short = (value: number) => (value < 100000 ? count(value) : COMPACT.format(value));
 
-// One good in one place: a pocket of the pack, a crate on the warehouse's shelves or a sack in the silo. Its count is
-// the goods free to use or move, and goods in sell listings or set aside for work hang on it as tags. A spot the place
-// holds nothing in stays on the shelf, so the player sees what could stand there.
+// One good in one place: a pocket of the pack, a crate on the warehouse's shelves or a sack in the food store. Its
+// count is the goods free to use or move, and goods in sell listings or set aside for work hang on it as tags. A spot
+// the place holds nothing in stays on the shelf, so the player sees what could stand there.
 const Spot = ({
   carried,
   good,

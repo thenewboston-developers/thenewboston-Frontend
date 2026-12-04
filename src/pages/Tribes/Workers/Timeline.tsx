@@ -56,7 +56,7 @@ const Timeline = ({now, queue, state}: {now: number; queue: WorkQueue; state: Tr
     const start = Date.parse(job.start_at);
     const end = Date.parse(job.end_at);
     const facts = jobFacts(state, job);
-    const output = jobOutput(state.catalog, job, running);
+    const output = jobOutput(job, running);
     const words = KIND_WORDS[job.kind];
     return (
       <>

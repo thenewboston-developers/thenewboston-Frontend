@@ -1,10 +1,14 @@
+// The two forms that put something on the market: goods at a price of one's own, from the pack or from the country's
+// stores, and one of the country's weapons, which only the leader sells.
+
 import {Ref, useState} from 'react';
-import {Map as MapIcon, Swords, Tag} from 'lucide-react';
+import {Hammer, Swords, Tag} from 'lucide-react';
 
 import {TribesAccount, TribesPanelProps, TribesUnit} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
-import {AccountField, ActionForm, count, label, NumberField, plural, wholeNumber} from '../common';
+import {AccountField, ActionForm, count, label, NumberField, wholeNumber} from '../common';
+import {strength} from '../Military/model';
 import {placeName} from '../places';
 
 import {funds, holdings, PLACES, priceGuide} from './market';
@@ -189,55 +193,33 @@ export const CreateListing = ({
   );
 };
 
-// Only the elected leader lists the country's finished weapons and defenses, one at a time. Each is named by where it
-// stands and what it is aimed at, so two of a kind can be told apart.
+// Only the elected leader lists the country's finished weapons, one at a time. A weapon is sold from where it
+// stands, so each is named by its plot and tile and by what it is aimed at, which also tells two of a kind apart.
 export const WeaponListing = ({act, busy, canPlay, go, state, tribe}: TribesPanelProps) => {
   const [unit, setUnit] = useState('');
   const {catalog} = state;
-  // Weapons before defenses, each kind in the catalog's order, the armory's before the placed ones
-  const order = [...Object.keys(catalog.units), ...Object.keys(catalog.defenses)];
-  const weapons = state.units
-    .filter((entry) => entry.tribe_id === tribe?.id)
-    .sort(
-      (a, b) => order.indexOf(a.item) - order.indexOf(b.item) || (a.plot_id ?? 0) - (b.plot_id ?? 0) || a.id - b.id,
-    );
+  const order = Object.keys(catalog.units);
+  const owned = state.units.filter((entry) => entry.tribe_id === tribe?.id && !!catalog.units[entry.item]);
+  // The ones not for sale yet, each kind in the catalog's order, plot by plot
+  const weapons = owned
+    .filter((entry) => entry.listing_id == null)
+    .sort((a, b) => order.indexOf(a.item) - order.indexOf(b.item) || a.plot_id - b.plot_id || a.id - b.id);
   const chosen = weapons.find((entry) => String(entry.id) === unit);
 
-  // Where a weapon or defense stands, and what a weapon is aimed at
+  // Where a weapon stands, and what it is aimed at
   const where = (entry: TribesUnit) => {
     const plot = state.plots.find((place) => place.id === entry.plot_id);
-    if (!plot) {
-      // The armory's weapons of one kind are alike, so they are counted off
-      const alike = weapons.filter((other) => other.plot_id === null && other.item === entry.item);
-      return alike.length > 1 ? `in the armory, ${alike.indexOf(entry) + 1} of ${alike.length}` : 'in the armory';
-    }
-    const spot = `${placeName(state, plot)}, tile ${(entry.x ?? 0) + 1}, ${(entry.y ?? 0) + 1}`;
-    if (!catalog.units[entry.item]) return spot;
+    const spot = `${plot ? placeName(state, plot) : `Plot #${entry.plot_id}`}, tile ${entry.x + 1}, ${entry.y + 1}`;
     const target = state.tribes.find((country) => country.id === entry.target_id);
     return `${spot}, ${target ? `aimed at ${target.name}` : 'no target'}`;
   };
 
   const renderChosen = () => {
-    if (!chosen) return 'Choose which one to sell. Each is listed with where it stands.';
-    const stats = catalog.units[chosen.item];
-    const worth = stats
-      ? `${count(stats.damage)} damage, range ${plural(stats.range, 'plot')}`
-      : `${count(catalog.defenses[chosen.item] ?? 0)} defense`;
-    return `${worth}. ${chosen.target_id != null ? 'Listing it clears its target.' : 'It leaves the battle while it is listed.'}`;
-  };
-
-  const renderOptions = (kind: 'defenses' | 'units', title: string) => {
-    const part = weapons.filter((entry) => catalog[kind][entry.item] !== undefined);
-    if (!part.length) return null;
-    return (
-      <optgroup label={title}>
-        {part.map((entry) => (
-          <option key={entry.id} value={entry.id}>
-            {label(entry.item)} · {where(entry)}
-          </option>
-        ))}
-      </optgroup>
-    );
+    if (!chosen) return 'Choose which weapon to sell. Each is listed with where it stands.';
+    const target = state.tribes.find((country) => country.id === chosen.target_id);
+    return `${strength(catalog, chosen.item)}. ${
+      target ? `Listing it clears its target, ${target.name}.` : 'It has no target to lose.'
+    }`;
   };
 
   return (
@@ -247,8 +229,8 @@ export const WeaponListing = ({act, busy, canPlay, go, state, tribe}: TribesPane
       </S.Eyebrow>
       <h2 id="market-weapon-title">Sell a weapon</h2>
       <S.Muted>
-        Another country’s leader buys it and places it on their land. A listed weapon cannot fight until it sells or you
-        cancel the listing.
+        A listed weapon stays where it stands. It loses its target and does not fight until it is bought or you cancel
+        the listing. The leader who buys it places it on their own country’s land.
       </S.Muted>
       {weapons.length ? (
         <ActionForm
@@ -266,8 +248,11 @@ export const WeaponListing = ({act, busy, canPlay, go, state, tribe}: TribesPane
               <ItemIcon item={chosen?.item ?? 'unknown'} size={24} />
               <select name="unit_id" onChange={(event) => setUnit(event.target.value)} required value={unit}>
                 <option value="">Choose a weapon</option>
-                {renderOptions('units', 'Weapons')}
-                {renderOptions('defenses', 'Defenses')}
+                {weapons.map((entry) => (
+                  <option key={entry.id} value={entry.id}>
+                    {label(entry.item)} · {where(entry)}
+                  </option>
+                ))}
               </select>
             </S.IconControl>
           </S.Field>
@@ -277,17 +262,14 @@ export const WeaponListing = ({act, busy, canPlay, go, state, tribe}: TribesPane
       ) : (
         <>
           <S.Hint>
-            Your country has no finished weapon or defense to sell. Weapons are made in Military. Defenses are built on
-            your land in World.
+            {owned.length
+              ? 'Every finished weapon of your country is listed already.'
+              : 'Your country has no finished weapon to sell. Weapons are built on your land, from the build menu in World.'}
           </S.Hint>
-          {/* Each kind is made in a different section, so each gets its own way there */}
           {go && (
             <S.Actions style={{marginTop: 12}}>
-              <S.Button $secondary $size="small" onClick={() => go('military')} type="button">
-                <Swords aria-hidden size={14} /> Make a weapon in Military
-              </S.Button>
-              <S.Button $secondary $size="small" onClick={() => go('world')} type="button">
-                <MapIcon aria-hidden size={14} /> Build a defense in World
+              <S.Button $secondary $size="small" onClick={() => go('world?build=weapons')} type="button">
+                <Hammer aria-hidden size={14} /> Build a weapon in World
               </S.Button>
             </S.Actions>
           )}

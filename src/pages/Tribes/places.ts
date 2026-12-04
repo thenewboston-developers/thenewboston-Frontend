@@ -57,7 +57,7 @@ export const placeNames = (state: TribesState): Record<number, string> => {
   const names: Record<number, string> = {};
   cache.set(state, names);
   const country = state.tribes.find((entry) => entry.id === state.viewer?.tribe_id);
-  const capital = country && capitalOf(state.plots, country.id, country.country_code);
+  const capital = country && capitalOf(state.plots, country.id, country.country_code, country.capital_id);
   if (!country || !capital) return names;
   const owned = state.plots.filter((plot) => plot.tribe_id === country.id);
   const land = owned.filter((plot) => plot.terrain !== 'sea');

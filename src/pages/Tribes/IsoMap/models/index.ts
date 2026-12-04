@@ -8,7 +8,7 @@ import {farm, house} from './homestead';
 import {coalMine, huntingLodge, ironMine, lumberCamp, oilWell, quarry} from './industry';
 import {ModelBuilder, ModelOptions} from './kit';
 import {batteringRam, bombard, fireThrower, scorpion, trebuchet} from './siege';
-import {furnace, silo, warehouse, workshop} from './works';
+import {foodStore, furnace, treasury, warehouse, workshop} from './works';
 
 export type {ModelBuilder, ModelOptions};
 
@@ -21,6 +21,7 @@ export const MODELS: Record<string, ModelBuilder> = {
   dock,
   farm,
   fire_thrower: fireThrower,
+  food_store: foodStore,
   fortress,
   furnace,
   house,
@@ -30,8 +31,8 @@ export const MODELS: Record<string, ModelBuilder> = {
   oil_well: oilWell,
   quarry,
   scorpion,
-  silo,
   stone_wall: stoneWall,
+  treasury,
   trebuchet,
   war_galley: warGalley,
   warehouse,

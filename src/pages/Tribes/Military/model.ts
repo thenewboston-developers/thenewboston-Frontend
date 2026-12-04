@@ -1,200 +1,85 @@
-// What the Military page works out before anything is sent. For the whole country: how much of its attack counts in
-// the final battle and what its defenses block. For a weapon about to be made: whether it can be queued now, what
-// stands in the way and what would clear it. For the leader's side: which of the armory's weapons are alike, which
-// ground a weapon can stand on, which countries it would reach from a plot, and what a plot looks like with a weapon
-// picked up from it or just put down on it. The server stays the authority on all of it.
+// What the Military page works out from the snapshot before anything is sent. For the whole country: the attack that
+// counts in the final battle, what its defenses block, and the one thing most worth doing. For each weapon: whether it
+// fights, and what keeps it from fighting. For the map: where the country's weapons stand, and which other countries
+// have weapons that could reach it. For a weapon the leader moves: which ground it can stand on, which countries it
+// would reach from a plot, and what a plot looks like with the weapon picked up from it or just put down on it. The
+// server stays the authority on all of it.
 
-import {Tribe, TribesAccount, TribesJob, TribesPlotDetail, TribesState, TribesUnit} from 'types/tribes';
+import {Tribe, TribesJob, TribesPlotDetail, TribesState, TribesUnit} from 'types/tribes';
 
 import {count, distance, label, plural} from '../common';
 import {SEA_ITEMS} from '../IsoMap/placement';
 import {Cell} from '../mapGeometry';
-import {facilityReady, Ingredient, ingredients, MAX_CRAFT, workQueue} from '../Workers/model';
+import {MapWeapon} from '../WorldMap';
 
-const OPEN = ['queued', 'working'];
+type Catalog = TribesState['catalog'];
 
-// The armory's weapons or defenses of one kind. They are alike until they are placed, so the armory shows one card
-// for all of them.
-export interface ArmoryGroup {
+// Whether a weapon fights, and what keeps it from fighting: 'idle' has a country in its range but no target,
+// 'stranded' has no country in its range, and 'listed' is for sale
+export type WeaponStatus = 'aimed' | 'idle' | 'listed' | 'stranded';
+
+// The country's defenses of one kind
+export interface DefenseGroup {
+  count: number;
+  // What one of them blocks
+  each: number;
   item: string;
-  units: TribesUnit[];
-}
-
-// The country's deployed weapons or defenses of one kind, plot by plot and the oldest first
-export interface ForceGroup {
-  item: string;
-  kind: 'defense' | 'weapon';
-  // The damage they deal together, or the damage they block together
-  strength: number;
-  // How many of them are weapons without a target
-  unaimed: number;
-  units: TribesUnit[];
+  // The plots they stand on, where the leader can demolish one
+  plotIds: number[];
+  total: number;
 }
 
 // What the country brings to the final battle, the way the server will count it
 export interface Readiness {
   // The damage aimed at each country, the most first
   aims: {country: Tribe; damage: number}[];
-  // The damage of every finished weapon, whether or not it counts yet
+  // The damage that counts: weapons aimed at a country in their range
   attack: number;
-  // The damage that counts: weapons that stand on a plot and are aimed at a country in their range
-  counted: number;
-  // What the defenses block of the damage that comes in
+  // What the defenses block of the damage that comes in, wherever they stand
   defense: number;
   // How many defenses that is
   defenses: number;
-  // Placed weapons without a target, plot by plot, and their damage, which does not count
-  unaimed: TribesUnit[];
-  unaimedDamage: number;
-  // Weapons still in the armory, and their damage, which does not count
-  waiting: TribesUnit[];
-  waitingDamage: number;
+  // Weapons that could be aimed and are not, and their damage, which does not count
+  idle: TribesUnit[];
+  idleDamage: number;
+  // Weapons listed for sale, and their damage, which does not count
+  listed: TribesUnit[];
+  listedDamage: number;
+  // Weapons with no country in their range, and their damage, which does not count
+  stranded: TribesUnit[];
+  strandedDamage: number;
   weapons: number;
 }
 
-// The one thing most worth doing before the battle, or that all is done. `aim` and `place` name what the leader's
-// button would do: aim that weapon, or go and place what waits in the armory.
+// The one thing most worth doing before the battle, or that all is done. `aim` and `move` name the weapon the
+// leader's button would act on: one to aim, or one to move closer to another country.
 export interface ReadinessNote {
   aim?: TribesUnit;
   // What is said first, in bold
   lead: string;
-  place?: boolean;
+  move?: TribesUnit;
   rest: string;
   tone: 'alert' | 'good' | 'plain';
 }
 
-// What keeps a weapon from being queued right now. Only the first thing in the way is named: a missing facility, then
-// missing materials, then a queue without room.
-export type WeaponBlocker =
-  // The recipe's facility is not standing. `readyAt` is when one under construction will be.
-  | {facility: string; kind: 'facility'; readyAt: number | null}
-  // The chosen store is short. `fix` says what would help: the other store has it all ('switch'), the two stores have
-  // it between them ('combine'), or the country has to get more ('none').
-  | {fix: 'combine' | 'none' | 'switch'; kind: 'materials'; other: TribesAccount; short: string[]}
-  // The work does not fit: the queue is booked ('full'), or the tournament ends before it would be finished ('ends')
-  | {kind: 'queue'; reason: 'ends' | 'full'};
-
-// A weapon as it would be queued now: what it uses against what the chosen store holds, and when it would be made
-export interface WeaponPlan {
-  blocker: WeaponBlocker | null;
-  // When the viewer's work under way and waiting ends, which is when this would start
-  bookedUntil: number;
-  parts: Ingredient[];
-  readyAt: number;
-  seconds: number;
-  startsAt: number;
+// Another country whose weapons could reach the viewer's country
+export interface Threat {
+  country: Tribe;
+  // What those weapons could deal together
+  damage: number;
+  // The plots those weapons stand on
+  plotIds: number[];
+  weapons: number;
 }
 
-// What waits in the armory, by kind, in the order the kinds first arrived
-export const armoryGroups = (units: TribesUnit[]) =>
-  units
-    .filter((unit) => unit.plot_id === null)
-    .reduce<ArmoryGroup[]>((groups, unit) => {
-      const group = groups.find((entry) => entry.item === unit.item);
-      if (group) group.units.push(unit);
-      else groups.push({item: unit.item, units: [unit]});
-      return groups;
-    }, []);
+const OPEN = ['queued', 'working'];
 
-// Whether a placed weapon strikes in the final battle: it is aimed at a country the server found in its range
-export const aimed = (unit: TribesUnit) =>
-  unit.plot_id !== null && unit.target_id != null && unit.valid_target_ids.includes(unit.target_id);
+// The order the list of weapons keeps: the ones that wait for the leader first
+const STATUS_ORDER: WeaponStatus[] = ['idle', 'stranded', 'listed', 'aimed'];
 
-// The deployed weapons and defenses in the order the list keeps: plot by plot, the oldest first. The server lists them
-// in no settled order, and a row should never move under a hand reaching for it.
-export const deployedUnits = (units: TribesUnit[]) =>
-  units.filter((unit) => unit.plot_id !== null).sort((a, b) => (a.plot_id ?? 0) - (b.plot_id ?? 0) || a.id - b.id);
-
-// What is deployed, kind by kind: weapons before defenses, each in the catalog's order
-export const forceGroups = (state: TribesState, units: TribesUnit[]): ForceGroup[] => {
-  const {catalog} = state;
-  const deployed = deployedUnits(units);
-  const group = (item: string): ForceGroup[] => {
-    const alike = deployed.filter((unit) => unit.item === item);
-    if (!alike.length) return [];
-    const weapon = catalog.units[item];
-    const each = weapon ? weapon.damage : (catalog.defenses[item] ?? 0);
-    return [
-      {
-        item,
-        kind: weapon ? 'weapon' : 'defense',
-        strength: alike.reduce((total, unit) => total + each * unit.quantity, 0),
-        unaimed: weapon ? alike.filter((unit) => !aimed(unit)).length : 0,
-        units: alike,
-      },
-    ];
-  };
-  return [...Object.keys(catalog.units), ...Object.keys(catalog.defenses)].flatMap(group);
-};
-
-// How ready the country is for the final battle. The server adds up every defense, and only the weapons that stand
-// on a plot with a target in range.
-export const readiness = (state: TribesState, tribe: Tribe): Readiness => {
-  const {catalog} = state;
-  const units = state.units.filter((unit) => unit.tribe_id === tribe.id);
-  const weapons = units.filter((unit) => catalog.units[unit.item]);
-  const guards = units.filter((unit) => catalog.defenses[unit.item] !== undefined);
-  const damage = (list: TribesUnit[]) =>
-    list.reduce((total, unit) => total + catalog.units[unit.item].damage * unit.quantity, 0);
-  const striking = weapons.filter(aimed);
-  const unaimed = deployedUnits(weapons).filter((unit) => !aimed(unit));
-  const waiting = weapons.filter((unit) => unit.plot_id === null);
-  const aims = state.tribes
-    .map((country) => ({country, damage: damage(striking.filter((unit) => unit.target_id === country.id))}))
-    .filter((entry) => entry.damage > 0)
-    .sort((a, b) => b.damage - a.damage || a.country.id - b.country.id);
-  return {
-    aims,
-    attack: damage(weapons),
-    counted: damage(striking),
-    defense: guards.reduce((total, unit) => total + catalog.defenses[unit.item] * unit.quantity, 0),
-    defenses: guards.reduce((total, unit) => total + unit.quantity, 0),
-    unaimed,
-    unaimedDamage: damage(unaimed),
-    waiting,
-    waitingDamage: damage(waiting),
-    weapons: weapons.reduce((total, unit) => total + unit.quantity, 0),
-  };
-};
-
-// What the readiness strip says under the sums. Only the most pressing thing is said, so the strip keeps its height
-// as the country's state changes: weapons without a target first, as one step settles them, then weapons that still
-// wait in the armory. `leader` is the name of the one who can act, when the viewer cannot.
-export const readinessNote = (state: TribesState, ready: Readiness, leader?: string | null): ReadinessNote => {
-  const who = leader ?? 'a leader';
-  const name = (unit: TribesUnit) => label(unit.item);
-  if (ready.unaimed.length) {
-    const one = ready.unaimed.length === 1;
-    const [first] = ready.unaimed;
-    const lead = one ? `${name(first)} has no target.` : `${count(ready.unaimed.length)} weapons have no target.`;
-    const rest = `${one ? 'Its' : 'Their'} ${count(ready.unaimedDamage)} damage will not count`;
-    const until = leader === undefined ? '.' : ` until ${who} aims ${one ? 'it' : 'them'}.`;
-    return {aim: first, lead, rest: `${rest}${until}`, tone: 'alert'};
-  }
-  if (ready.waiting.length) {
-    const one = ready.waiting.length === 1;
-    const lead = one
-      ? `The ${name(ready.waiting[0]).toLowerCase()} waits in the armory.`
-      : `${count(ready.waiting.length)} weapons wait in the armory.`;
-    const rest = `${one ? 'Its' : 'Their'} ${count(ready.waitingDamage)} damage will not count until`;
-    const until =
-      leader === undefined
-        ? `${one ? 'it is' : 'they are'} placed and aimed.`
-        : `${who} places and aims ${one ? 'it' : 'them'}.`;
-    return {lead, place: true, rest: `${rest} ${until}`, tone: 'alert'};
-  }
-  if (ready.weapons)
-    return {lead: 'Every weapon is placed and aimed.', rest: 'All of the attack counts.', tone: 'good'};
-  if (ready.defenses) {
-    const guard = `${plural(ready.defenses, 'defense')} ${ready.defenses === 1 ? 'stands' : 'stand'} guard.`;
-    return {lead: 'No weapons yet.', rest: guard, tone: 'plain'};
-  }
-  return {
-    lead: 'No weapons or defenses yet.',
-    rest: 'Make a weapon below, or build defenses on the World page.',
-    tone: 'plain',
-  };
-};
+// Whether a weapon strikes in the final battle: it is aimed at a country the server found in its range. A weapon
+// listed for sale has no target.
+export const aimed = (unit: TribesUnit) => unit.target_id != null && unit.valid_target_ids.includes(unit.target_id);
 
 // The countries a weapon standing on a plot could be aimed at: every other country with a plot within its range, which
 // counts whole plots over land and sea. Defenses aim at nothing.
@@ -208,84 +93,179 @@ export const countriesInRange = (state: TribesState, plot: Cell, item: string, o
   );
 };
 
-// Why weapons cannot be made, for someone who can see the page but not play on it
-export const closedReason = (state: TribesState, tribe: Tribe | undefined, canPlay: boolean, now: number) => {
-  if (canPlay) return null;
-  if (!state.viewer) return 'Sign in to make weapons.';
-  if (state.tournament.status === 'finished') return 'This tournament is over. Weapons can no longer be made.';
-  if (state.tournament.status === 'upcoming') return 'Weapons can be made once the tournament begins.';
-  if (now >= Date.parse(state.tournament.ends_at))
-    return 'The final battle cutoff has passed. Weapons can no longer be made.';
-  if (!tribe) return 'Join a country to make weapons.';
-  return 'Weapons cannot be made right now.';
+// The country's defenses kind by kind, in the catalog's order. Where one stands changes nothing about what it blocks.
+export const defenseGroups = (state: TribesState, tribe?: Tribe): DefenseGroup[] =>
+  Object.entries(state.catalog.defenses).flatMap(([item, each]) => {
+    const alike = state.units.filter((unit) => unit.tribe_id === tribe?.id && unit.item === item);
+    if (!alike.length) return [];
+    const pieces = alike.reduce((total, unit) => total + unit.quantity, 0);
+    const plotIds = Array.from(new Set(alike.map((unit) => unit.plot_id))).sort((a, b) => a - b);
+    return [{count: pieces, each, item, plotIds, total: each * pieces}];
+  });
+
+// How ready the country is for the final battle. The server adds up every defense, and only the weapons aimed at a
+// country in their range.
+export const readiness = (state: TribesState, tribe: Tribe): Readiness => {
+  const {catalog} = state;
+  const weapons = weaponsOf(state, tribe);
+  const damage = (list: TribesUnit[]) =>
+    list.reduce((total, unit) => total + catalog.units[unit.item].damage * unit.quantity, 0);
+  const having = (status: WeaponStatus) => weapons.filter((unit) => weaponStatus(unit) === status);
+  const guards = defenseGroups(state, tribe);
+  const striking = having('aimed');
+  const aims = state.tribes
+    .map((country) => ({country, damage: damage(striking.filter((unit) => unit.target_id === country.id))}))
+    .filter((entry) => entry.damage > 0)
+    .sort((a, b) => b.damage - a.damage || a.country.id - b.country.id);
+  return {
+    aims,
+    attack: damage(striking),
+    defense: guards.reduce((total, group) => total + group.total, 0),
+    defenses: guards.reduce((total, group) => total + group.count, 0),
+    idle: having('idle'),
+    idleDamage: damage(having('idle')),
+    listed: having('listed'),
+    listedDamage: damage(having('listed')),
+    stranded: having('stranded'),
+    strandedDamage: damage(having('stranded')),
+    weapons: weapons.reduce((total, unit) => total + unit.quantity, 0),
+  };
 };
 
-// How many of a weapon a store's materials are enough for
-export const enoughFor = (state: TribesState, tribe: Tribe | undefined, item: string, source: TribesAccount) =>
-  Math.min(
-    MAX_CRAFT,
-    ...ingredients(state, tribe, item, source, 1).map((entry) => Math.floor(entry.have / entry.each)),
-  );
+// What the readiness strip says under the sums. Only the most pressing thing is said, so the strip keeps its height
+// as the country's state changes: weapons that only wait for a target first, as one step settles them, then weapons
+// that reach no country. `leader` is the name of the one who can act, when the viewer cannot.
+export const readinessNote = (ready: Readiness, leader?: string | null): ReadinessNote => {
+  const who = leader ?? 'a leader';
+  const name = (unit: TribesUnit) => label(unit.item).toLowerCase();
+  if (ready.idle.length) {
+    const one = ready.idle.length === 1;
+    const [first] = ready.idle;
+    const until = leader === undefined ? `${one ? 'it is' : 'they are'} aimed` : `${who} aims ${one ? 'it' : 'them'}`;
+    return {
+      aim: first,
+      lead: one ? `The ${name(first)} has no target.` : `${count(ready.idle.length)} weapons have no target.`,
+      rest: `${one ? 'It does' : 'They do'} not fight until ${until}, so ${one ? 'its' : 'their'} ${count(
+        ready.idleDamage,
+      )} damage does not count.`,
+      tone: 'alert',
+    };
+  }
+  if (ready.stranded.length) {
+    const one = ready.stranded.length === 1;
+    const [first] = ready.stranded;
+    const fight = `closer to one before ${one ? 'it' : 'they'} can fight.`;
+    const mover = `${who.replace(/^a /, 'A ')} must move ${one ? 'it' : 'them'}`;
+    return {
+      lead: one
+        ? `The ${name(first)} reaches no country.`
+        : `${count(ready.stranded.length)} weapons reach no country.`,
+      move: first,
+      rest: `${leader === undefined ? `${one ? 'It' : 'They'} must be moved` : mover} ${fight}`,
+      tone: 'alert',
+    };
+  }
+  if (ready.listed.length) {
+    const one = ready.listed.length === 1;
+    const others = ready.weapons > ready.listed.length ? ' Every other weapon has a target.' : '';
+    return {
+      lead: one
+        ? `The ${name(ready.listed[0])} is listed for sale.`
+        : `${count(ready.listed.length)} weapons are listed for sale.`,
+      rest: `${one ? 'It does' : 'They do'} not fight until ${
+        one ? 'it is' : 'they are'
+      } bought or the listing is cancelled.${others}`,
+      tone: 'plain',
+    };
+  }
+  if (ready.weapons) return {lead: 'Every weapon has a target.', rest: 'All of your attack counts.', tone: 'good'};
+  if (ready.defenses) {
+    const blocked = `${plural(ready.defenses, 'defense')} ${ready.defenses === 1 ? 'blocks' : 'block'}`;
+    return {lead: 'No weapons yet.', rest: `${blocked} ${count(ready.defense)} damage.`, tone: 'plain'};
+  }
+  return {
+    lead: 'No weapons or defenses yet.',
+    rest: 'Both are built on your land, from the build menu in World.',
+    tone: 'plain',
+  };
+};
 
-// The country's weapons that are being made or wait in a citizen's queue, the first to be finished first
-export const weaponsUnderWay = (state: TribesState, tribe?: Tribe): TribesJob[] =>
+// The country's weapons and defenses that are still being built, the first to be finished first. Each is a
+// construction site on the tile it will stand on.
+export const sitesUnderWay = (state: TribesState, tribe?: Tribe): TribesJob[] =>
   state.jobs
     .filter(
       (job) =>
         job.tribe_id === tribe?.id &&
-        job.kind === 'craft' &&
-        !!state.catalog.units[job.item] &&
+        job.kind === 'build' &&
+        (!!state.catalog.units[job.item] || state.catalog.defenses[job.item] !== undefined) &&
         OPEN.includes(job.status),
     )
     .sort((a, b) => Date.parse(a.end_at) - Date.parse(b.end_at) || a.id - b.id);
 
-// The checks the server makes when a weapon is queued, made ahead of it so the form can say what is missing
-export const weaponPlan = (
-  state: TribesState,
-  tribe: Tribe | undefined,
-  item: string,
-  source: TribesAccount,
-  now: number,
-): WeaponPlan => {
-  const recipe = state.catalog.recipes[item];
-  const seconds = recipe?.seconds ?? 0;
-  const facility = recipe?.facility ?? null;
-  const other: TribesAccount = source === 'personal' ? 'tribe' : 'personal';
-  const parts = ingredients(state, tribe, item, source, 1);
-  const queue = workQueue(state, now);
-  const short = parts.filter((entry) => entry.short);
-  let blocker: WeaponBlocker | null = null;
-  if (facility && !facilityReady(state, tribe, facility)) {
-    const rising = state.jobs
-      .filter(
-        (job) =>
-          job.tribe_id === tribe?.id && job.kind === 'build' && job.item === facility && OPEN.includes(job.status),
-      )
-      .map((job) => Date.parse(job.end_at));
-    blocker = {facility, kind: 'facility', readyAt: rising.length ? Math.min(...rising) : null};
-  } else if (short.length) {
-    const others = ingredients(state, tribe, item, other, 1);
-    let fix: 'combine' | 'none' | 'switch' = 'none';
-    if (others.every((entry) => !entry.short)) fix = 'switch';
-    else if (parts.every((entry, index) => entry.have + others[index].have >= entry.need)) fix = 'combine';
-    blocker = {fix, kind: 'materials', other, short: short.map((entry) => entry.item)};
-  } else if (seconds > queue.freeSeconds) {
-    // A full day of queue would hold it, so it is the tournament's end that cuts it off
-    const fitsQueue = seconds <= state.catalog.queue_seconds - queue.bookedSeconds;
-    blocker = {kind: 'queue', reason: fitsQueue ? 'ends' : 'full'};
-  }
-  return {
-    blocker,
-    bookedUntil: queue.endsAt,
-    parts,
-    readyAt: queue.endsAt + seconds * 1000,
-    seconds,
-    startsAt: queue.endsAt,
-  };
+// What a weapon does, in the few words a card or a market listing has room for
+export const strength = (catalog: Catalog, item: string) => {
+  const weapon = catalog.units[item];
+  return weapon ? `${count(weapon.damage)} damage, range ${plural(weapon.range, 'plot')}` : '';
 };
 
-// Whether a plot's ground can hold the thing: sea for war galleys, land for every other weapon and defense
+// Whether a plot's ground can hold a weapon: sea for war galleys, land for every other
 export const suits = (plot: {terrain: string}, item: string) => SEA_ITEMS.includes(item) === (plot.terrain === 'sea');
+
+// The other countries with weapons that could reach the viewer's country, the most damage first: finished weapons
+// that are not for sale and stand within their range of any of its plots. What they are aimed at stays hidden until
+// the battle, so this is what could come, not what will.
+export const threats = (state: TribesState, tribe: Tribe): Threat[] => {
+  const {catalog} = state;
+  const own = state.plots.filter((plot) => plot.tribe_id === tribe.id);
+  const places = new Map(state.plots.map((plot) => [plot.id, plot]));
+  const found = new Map<number, Threat>();
+  state.units.forEach((unit) => {
+    const weapon = catalog.units[unit.item];
+    const country = state.tribes.find((entry) => entry.id === unit.tribe_id);
+    const origin = places.get(unit.plot_id);
+    if (!weapon || !country || !origin || country.id === tribe.id || unit.listing_id != null) return;
+    if (!own.some((plot) => distance(origin, plot) <= weapon.range)) return;
+    const threat = found.get(country.id) ?? {country, damage: 0, plotIds: [], weapons: 0};
+    threat.damage += weapon.damage * unit.quantity;
+    threat.weapons += unit.quantity;
+    if (!threat.plotIds.includes(origin.id)) threat.plotIds.push(origin.id);
+    found.set(country.id, threat);
+  });
+  return Array.from(found.values()).sort((a, b) => b.damage - a.damage || a.country.id - b.country.id);
+};
+
+// What the world map marks: every plot one of the country's weapons stands on, set apart when a weapon there does not
+// fight, and every plot that holds another country's weapon that could reach the country
+export const weaponMarks = (state: TribesState, tribe: Tribe): MapWeapon[] => {
+  const weapons = weaponsOf(state, tribe);
+  const held = Array.from(new Set(weapons.map((unit) => unit.plot_id)));
+  return [
+    ...held.map((plotId): MapWeapon => {
+      const fighting = weapons.filter((unit) => unit.plot_id === plotId).every(aimed);
+      return {kind: fighting ? 'aimed' : 'idle', plotId};
+    }),
+    ...threats(state, tribe).flatMap((threat) => threat.plotIds.map((plotId): MapWeapon => ({kind: 'threat', plotId}))),
+  ];
+};
+
+// The country's finished weapons in the order the list keeps: the ones that wait for the leader first, then plot by
+// plot, the oldest first. The server lists them in no settled order.
+export const weaponsOf = (state: TribesState, tribe?: Tribe): TribesUnit[] =>
+  state.units
+    .filter((unit) => unit.tribe_id === tribe?.id && !!state.catalog.units[unit.item])
+    .sort(
+      (a, b) =>
+        STATUS_ORDER.indexOf(weaponStatus(a)) - STATUS_ORDER.indexOf(weaponStatus(b)) ||
+        a.plot_id - b.plot_id ||
+        a.id - b.id,
+    );
+
+export const weaponStatus = (unit: TribesUnit): WeaponStatus => {
+  if (unit.listing_id != null) return 'listed';
+  if (aimed(unit)) return 'aimed';
+  return unit.valid_target_ids.length ? 'idle' : 'stranded';
+};
 
 // The plot without a weapon the leader picked up from it, so the map shows it in hand and its own tiles as free
 export const withoutUnit = (detail: TribesPlotDetail, unitId: number): TribesPlotDetail => ({
@@ -295,7 +275,11 @@ export const withoutUnit = (detail: TribesPlotDetail, unitId: number): TribesPlo
 
 // The plot with a weapon the server has just accepted on a tile, until the plot's next reading shows it there, so the
 // weapon never blinks out between the two
-export const withUnit = (detail: TribesPlotDetail, unit: TribesUnit, cell: Cell): TribesPlotDetail => ({
+export const withUnit = (
+  detail: TribesPlotDetail,
+  unit: Pick<TribesUnit, 'id' | 'item' | 'size'>,
+  cell: Cell,
+): TribesPlotDetail => ({
   ...detail,
   buildings: [
     ...detail.buildings.filter((entry) => entry.id !== unit.id),

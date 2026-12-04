@@ -1,17 +1,18 @@
-// One plot as a miniature: its sixteen by sixteen tiles, and everything built, being built or deployed on them. The
-// map is for looking (hover for details, select a building or a tile) and for placing, the way building games do it.
-// A translucent model of what was picked follows the mouse or the keyboard cursor, green where the server will accept
+// One plot as a miniature: its sixteen by sixteen tiles, and everything built or being built on them. The map is for
+// looking (hover for details, select a building or a tile) and for placing, the way building games do it. A
+// translucent model of what was picked follows the mouse or the keyboard cursor, green where the server will accept
 // it and red where it will not, and one click or Enter builds it there. A touch screen has no pointer to follow, so
 // there the model is pinned to a spot: a tap moves it, a finger drags it, and the buttons beside it build it or put it
-// away. A finished weapon or defense is put down the same way.
+// away. A finished weapon the leader moves is put down the same way. On the viewer's own country's plots the map also
+// says where goods wait to be collected, which buildings are full, and where a furnace or workshop is in use.
 
 import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
-import {Check, Hammer, X} from 'lucide-react';
+import {Check, CircleAlert, Hammer, X} from 'lucide-react';
 
 import {Tribe, TribesPlotDetail, TribesState} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
-import {count, label} from '../common';
+import {count, label, plural} from '../common';
 import IsoViewport, {MapLabel, MapPick, MapPin} from '../IsoMap/IsoViewport';
 import {PickGrid} from '../IsoMap/picking';
 import {anchorAt, CellProblem, covers, PLOT_TILES, PROBLEM_SHORT, PROBLEM_TEXT} from '../IsoMap/placement';
@@ -25,6 +26,7 @@ import {
   checkPlotPlacement,
   cursorFor,
   entityAt,
+  entityKind,
   footprintLabel,
   footprintSize,
   jobFraction,
@@ -38,6 +40,8 @@ export type PlotSelection = {id: number; kind: 'entity'} | (Cell & {kind: 'tile'
 
 export interface Placing {
   item: string;
+  // Something worth knowing about the spot before it is chosen, such as which countries a weapon reaches from here
+  note?: string;
   // Whether Shift keeps placing: always while building, and for a finished thing while another like it waits
   repeat?: boolean;
   // Building raises something new on the spot. Placing puts down something finished, such as a weapon.
@@ -50,6 +54,7 @@ const BOUNDS: Bounds = {maxH: 1.6, maxX: PLOT_TILES, maxY: PLOT_TILES, minH: -0.
 // Work on another country's plot is private: its sites look a third of the way done
 const UNKNOWN_PROGRESS = 0.34;
 const STATUS: Record<string, string> = {constructing: 'under construction', upgrading: 'upgrading'};
+const OPEN = ['queued', 'working'];
 // What the map says while placing, by what placing does
 const WORDS = {
   build: {
@@ -245,29 +250,78 @@ const PlotMap = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [progressKey]);
 
+  // The furnaces and workshops where a citizen is crafting now. Only the viewer's own country's work is known.
+  const inUse = jobs
+    .filter((job) => job.facility_id !== undefined && job.status === 'working')
+    .map((job) => job.facility_id)
+    .sort()
+    .join(',');
+
   const labels: MapLabel[] = useMemo(
     () =>
-      detail.buildings.flatMap((building) => {
+      detail.buildings.flatMap((building): MapLabel[] => {
+        const at = {
+          h: 0.7 + building.size * 0.32,
+          x: building.x + building.size / 2,
+          y: building.y + building.size / 2,
+        };
         const entry = fractions.find((fraction) => fraction?.id === building.id);
-        if (!entry) return [];
-        const text = entry.fraction === null ? label(building.status) : `${Math.floor(entry.fraction * 100)}%`;
-        return [
-          {
-            content: (
-              <>
-                <Hammer aria-hidden size={11} />
-                {text}
-              </>
-            ),
-            h: 0.7 + building.size * 0.32,
-            id: `work-${building.id}`,
-            x: building.x + building.size / 2,
-            y: building.y + building.size / 2,
-          },
-        ];
+        if (entry) {
+          const text = entry.fraction === null ? label(building.status) : `${Math.floor(entry.fraction * 100)}%`;
+          return [
+            {
+              ...at,
+              content: (
+                <>
+                  <Hammer aria-hidden size={11} />
+                  {text}
+                </>
+              ),
+              id: `work-${building.id}`,
+            },
+          ];
+        }
+        // What a production building holds until someone collects it. A full one has stopped. Only the country that
+        // owns the building is told.
+        const resource = catalog.buildings[building.item]?.resource;
+        if (resource && building.stored) {
+          const full = building.stored >= building.capacity;
+          return [
+            {
+              ...at,
+              content: full ? (
+                <M.LabelAlert>
+                  <CircleAlert aria-hidden size={11} />
+                  Full
+                </M.LabelAlert>
+              ) : (
+                <>
+                  <ItemIcon item={resource} size={13} />
+                  {count(building.stored)}
+                </>
+              ),
+              id: `output-${building.id}`,
+            },
+          ];
+        }
+        if (inUse.split(',').includes(String(building.id))) {
+          return [
+            {
+              ...at,
+              content: (
+                <>
+                  <Hammer aria-hidden size={11} />
+                  In use
+                </>
+              ),
+              id: `use-${building.id}`,
+            },
+          ];
+        }
+        return [];
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [detail.buildings, progressKey],
+    [catalog.buildings, detail.buildings, inUse, progressKey],
   );
 
   const describe = useCallback(
@@ -347,7 +401,12 @@ const PlotMap = ({
       );
     }
     const job = workOn(jobs, entity.id);
-    let status = `Level ${entity.level}`;
+    const kind = entityKind(catalog, entity.item);
+    const full = entity.stored !== undefined && entity.capacity > 0 && entity.stored >= entity.capacity;
+    const makes = !!catalog.buildings[entity.item]?.resource;
+    const working = jobs.filter((work) => work.facility_id === entity.id && OPEN.includes(work.status)).length;
+    // Only buildings have levels: a defense or a weapon is simply there
+    let status = kind === 'building' && entity.item !== 'treasury' ? `Level ${entity.level}` : 'Ready';
     if (entity.status === 'constructing') status = 'Under construction';
     if (entity.status === 'upgrading') status = `Upgrading to level ${entity.level + 1}`;
     return (
@@ -356,11 +415,12 @@ const PlotMap = ({
         {status}
         {job ? ` · ${Math.floor(jobFraction(job, now) * 100)}%` : ''}
         {entity.rate > 0 && <div>{count(entity.rate)} per hour</div>}
-        {entity.stored !== undefined && entity.rate > 0 && (
+        {entity.stored !== undefined && makes && (
           <div>
-            {count(entity.stored)} of {count(entity.capacity)} stored
+            {count(entity.stored)} of {count(entity.capacity)} stored{full ? ': full, so it has stopped' : ''}
           </div>
         )}
+        {working > 0 && <div>{plural(working, 'job')} queued or under way here</div>}
       </>
     );
   };
@@ -427,6 +487,7 @@ const PlotMap = ({
               {label(item)} · {footprintLabel(size)}
             </strong>
             <span>{guide}</span>
+            {placing?.note && <em>{placing.note}</em>}
           </M.PlacingText>
           <M.ControlButton aria-label="Stop placing" onClick={onCancel} title="Stop placing (Esc)" type="button">
             <X size={16} />

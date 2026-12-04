@@ -1,6 +1,6 @@
 export type TribesAccount = 'personal' | 'tribe';
 export type TribesInventory = Record<string, number>;
-// One line of a market order: how many to take from a listing, and where a weapon or defense will stand
+// One line of a market order: how many to take from a listing, and where a bought weapon will stand
 export interface TribesOrderLine {
   listing_id: number;
   plot_id?: number;
@@ -48,6 +48,36 @@ export interface Tribe {
   inventory: TribesInventory | null;
   // Goods set aside for the country's queued or running work, by item. Null for other countries.
   reserved?: TribesInventory | null;
+  // The plot the country's town stands on: its warehouse, food store and treasury. Chosen at kickoff, and it never
+  // changes.
+  capital_id?: number | null;
+  // Where the country's one warehouse, food store, treasury, furnace and workshop stand. A furnace or workshop it has
+  // not built is null. Sent only for the viewer's own country.
+  sites?: Record<TribesSiteName, TribesSite | null> | null;
+  // What waits inside the country's production buildings to be collected. Sent only for the viewer's own country.
+  output?: TribesOutput[] | null;
+}
+export type TribesSiteName = 'food_store' | 'furnace' | 'treasury' | 'warehouse' | 'workshop';
+// The country stores goods are collected into: food goes to the food store and everything else to the warehouse
+export type TribesStore = 'food_store' | 'warehouse';
+export interface TribesSite {
+  id: number;
+  plot_id: number;
+  x: number;
+  y: number;
+  level: number;
+  status: string;
+}
+// One production building and what it holds. A building that holds its capacity has stopped.
+export interface TribesOutput {
+  id: number;
+  plot_id: number;
+  // The building, such as a lumber camp, and the resource it makes
+  item: string;
+  resource: string;
+  store: TribesStore;
+  stored: number;
+  capacity: number;
 }
 export interface TribesPlot {
   id: number;
@@ -70,40 +100,46 @@ export interface TribesJob {
   tribe_id: number;
   kind: 'gather' | 'craft' | 'build' | 'settle' | 'upgrade';
   item: string;
-  // The building a construction or upgrade works on
+  // The building, defense or weapon a construction or upgrade works on
   building_id?: number;
+  // The furnace or workshop a craft is worked at. Crafts done by hand have none.
+  facility_id?: number;
   quantity: number;
   completed: number;
   expected_amount?: number;
-  // The store this job delivers to is likely to be full for some of its output
-  storage_warning?: boolean;
-  // Some of that output is likely to be lost: for goods sent to the country, the worker's pack is likely to be full
-  // as well. Left out by jobs queued before the server said.
-  storage_loss?: boolean;
-  // What a full warehouse or silo has passed on to the worker's own pack so far, and what fitted in neither
-  output_to_pack?: number;
-  output_lost?: number;
+  // Set on a gather that ended early because the gatherer's pack had no room. It keeps what it gathered, counts as
+  // completed and does not resume.
+  stopped?: 'pack_full';
   speed_up_price?: number;
+  // Where the work happens: the plot gathered from or built on, or the plot of the furnace or workshop. Null for
+  // crafts done by hand.
   plot_id: number | null;
   start_at: string;
   end_at: string;
   status: 'queued' | 'working' | 'completed' | 'cancelled';
   source: TribesAccount;
-  // Null for buildings, weapons and defenses: they never enter a pack or warehouse.
+  // Gathered goods go to the gatherer's pack, and crafted goods go back to where their materials came from. Null
+  // for buildings, weapons and defenses, which never enter a pack or store.
   destination: TribesAccount | null;
 }
+// A finished weapon or defense. It stands on the tile it was built on and belongs to its country.
 export interface TribesUnit {
   id: number;
   tribe_id: number;
   controller_id: number | null;
   item: string;
   quantity: number;
-  plot_id: number | null;
+  plot_id: number;
+  // A weapon's aim. Left out for other countries' weapons while the tournament runs. Null for a weapon with no
+  // target, which does not fight, and for one that is listed for sale.
   target_id?: number | null;
   valid_target_ids: number[];
-  x: number | null;
-  y: number | null;
+  x: number;
+  y: number;
   size: number;
+  // The sell listing of a weapon on the market. It stays where it stands until it is bought or the listing is
+  // cancelled.
+  listing_id?: number;
 }
 export interface TribesListing {
   id: number;
@@ -197,8 +233,17 @@ export interface TribesState {
     // Tiles along each side of a defense's footprint. A defense missing from it covers 2 × 2.
     defense_sizes?: Record<string, number>;
     buildings: Record<string, {resource: string | null; size: number}>;
+    // The buildings iron ingots and tools are made at. A country has at most one of each.
+    facilities?: string[];
+    // The buildings every country has one of on its capital from kickoff. They cannot be built or demolished.
+    town?: string[];
+    // What each level of a warehouse or food store holds
+    store_room?: Record<TribesStore, number>;
+    // A food store's first level holds this much for each citizen the country began with, when that is more
+    food_room_per_founder?: number;
     items: string[];
     trade_items: string[];
+    // What can be listed for sale: goods and weapons. A defense never leaves its tile, so it is not sold.
     market_items?: string[];
     queue_seconds: number;
     tile_size: number;
@@ -251,6 +296,9 @@ export interface TribesState {
     created_at: string;
   }[];
   battle: null | {standings: TribesStanding[]; attacks: TribesAttack[]};
+  // Sent only in the answer to an action, where the snapshot alone would not say what it did: after a collection, what
+  // moved into the store, what stayed in the buildings and why
+  notice?: string;
 }
 export type TribesAction = (action: string, data?: TribesActionData) => Promise<boolean>;
 export type TribesEmblemUpload = (image: File) => Promise<boolean>;
@@ -277,7 +325,7 @@ export interface TribesCapacity {
 // Whether a transfer_items action would go through now. It never says how much room is left.
 export interface TribesTransferCheck {
   ok: boolean;
-  // Only the receiving pack, warehouse or silo lacks room
+  // Only the receiving pack, warehouse or food store lacks room
   full: boolean;
   detail: string | null;
 }

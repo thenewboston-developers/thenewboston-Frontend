@@ -1,3 +1,6 @@
+// The player handbook: how a country works and eats, where its goods are kept, who its citizens are and how the
+// final battle is prepared. It is shown inside a tournament and on the public guide page.
+
 import {ReactNode, useState} from 'react';
 import {
   ArrowDown,
@@ -21,12 +24,12 @@ import {
 } from 'lucide-react';
 
 import battleArt from 'assets/tribes-guide/battle-preparation-v1.webp';
-import harvestArt from 'assets/tribes-guide/harvest-and-store-v1.webp';
+import harvestArt from 'assets/tribes-guide/harvest-and-store.svg';
 import countryCover from 'assets/tribes-tournaments/countries-playground-v1.webp';
 import {TribesState} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
-import {count, duration, label} from '../common';
+import {count, duration, isPlaced, isTown, label} from '../common';
 import {footprintSize, footprintText} from '../PlotMap/model';
 
 import {FieldGuide} from './Styles';
@@ -58,6 +61,15 @@ const Detail = ({children, title}: {children: ReactNode; title: string}) => (
     <div className="detail-content">{children}</div>
   </details>
 );
+
+// Where a recipe is carried out: goods are made by hand or at the furnace or workshop, and whatever stands on a tile
+// is built on that tile
+const madeWhere = (catalog: TribesState['catalog'], item: string) => {
+  const {facility} = catalog.recipes[item];
+  const building = facility ? label(facility).toLowerCase() : '';
+  if (!isPlaced(catalog, item)) return facility ? `At the ${building}` : 'By hand';
+  return facility ? `On its own tiles, needs a finished ${building}` : 'On its own tiles';
+};
 
 const PlotDiagram = () => (
   <div className="plot-canvas">
@@ -111,11 +123,15 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
   const [storage, setStorage] = useState<'personal' | 'country'>('personal');
   const dailyFood = catalog?.food_per_member_day ?? 3;
   const fishRecipe = catalog?.recipes.smoked_fish ?? {inputs: {fish: 4}, seconds: 180, facility: null};
+  const foodRoom = catalog?.store_room?.food_store ?? 500;
   const immigration = catalog?.immigration_per_member ?? 20;
+  const levels = catalog?.max_building_level ?? 5;
   const mealRecipe = catalog?.recipes.bread ?? {inputs: {wheat: 4}, seconds: 180, facility: null};
   const meals = citizens * dailyFood;
+  const recipes = catalog ? Object.entries(catalog.recipes).filter(([item]) => !isTown(catalog, item)) : [];
   const recipeSeconds = mealRecipe.seconds;
-  const storageCapacity = storage === 'personal' ? 100 : 1000;
+  const warehouseRoom = catalog?.store_room?.warehouse ?? 1000;
+  const storageCapacity = storage === 'personal' ? 100 : warehouseRoom;
   const wheat = mealRecipe.inputs.wheat ?? 4;
 
   return (
@@ -170,19 +186,22 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
             <span className="step-number">02</span>
             <ItemIcon item="timber" size={30} />
             <h3>Gather something</h3>
-            <p>Open Production. Choose an owned plot, a resource and a few hours of work.</p>
+            <p>
+              Open Production. Choose one of your country’s plots, a resource and a few hours. It all goes into your
+              pack.
+            </p>
           </li>
           <li>
             <span className="step-number">03</span>
             <ItemIcon item="bread" size={30} />
             <h3>Keep meals coming</h3>
-            <p>Craft wheat into bread or fish into smoked fish. Deliver meals to country stores.</p>
+            <p>Craft wheat into bread or fish into smoked fish. Meals feed your country only from its food store.</p>
           </li>
           <li>
             <span className="step-number">04</span>
             <ItemIcon item="farm" size={32} />
             <h3>Build, then collect</h3>
-            <p>Place a production building on the map. Return to collect what it makes.</p>
+            <p>Place a production building on the map. Come back to collect what it makes into the country’s stores.</p>
           </li>
         </ol>
       </section>
@@ -224,7 +243,7 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
               </div>
             </div>
             <img
-              alt="A farm and grain silo with wheat and bread"
+              alt="A wheat field, a farm building and a food store with sacks of grain, a barrel of fish and loaves of bread"
               className="harvest-art"
               loading="lazy"
               src={harvestArt}
@@ -236,15 +255,37 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 can produce together.
               </p>
             </div>
-            <Detail title="Tools, queues and production">
+            <Detail title="Gathering and crafting">
               <ul>
                 <li>
                   An axe doubles timber gathering. A pickaxe doubles stone, iron ore and coal gathering. Keep the tool
                   in your pack; stored or listed tools do not help.
                 </li>
                 <li>
-                  Reorder work that has not started. Cancel your own work to return unused ingredients to their source.
-                  The work behind it moves up, as it does when a building is finished early for TNB.
+                  Everything you gather goes into your own pack as it is gathered. The gather form shows how many hours
+                  fit in the room your pack has left.
+                </li>
+                <li>
+                  A gather stops when your pack is full. It keeps what it gathered, your next job moves up, and a
+                  notification tells you how much came in. Nothing spills into the country’s stores and nothing is lost.
+                </li>
+                <li>
+                  Lumber, leather, stone blocks, bread and smoked fish are made by hand, with no building. Iron ingots
+                  are made at the furnace, and axes and pickaxes at the workshop. A country has at most one furnace and
+                  one workshop, and any number of citizens can work there at once.
+                </li>
+                <li>
+                  You choose where the materials come from: your pack or the country’s stores. The finished goods always
+                  go back to that same place, so an axe made from the country’s materials is the country’s.
+                </li>
+              </ul>
+            </Detail>
+            <Detail title="Queues and production buildings">
+              <ul>
+                <li>
+                  Reorder work that has not started. Cancel your own work to keep what is already made and get the
+                  unused materials back where they came from. The work behind it moves up, as it does when a building is
+                  finished early for TNB.
                 </li>
                 <li>
                   Finishing a building at once costs 1 TNB for each minute until it would be done on its own, so a
@@ -253,13 +294,19 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                   is charged.
                 </li>
                 <li>
-                  Buildings fill a local store and pause when full. Collecting moves only what fits into country
-                  storage; the rest stays in the building.
+                  Only the construction and upgrades of buildings can be finished early with TNB. Weapons and defenses
+                  cannot.
                 </li>
                 <li>
-                  Upgrades increase production and storage where applicable. Only building construction and upgrades can
-                  be sped up with TNB.
+                  A production building keeps what it makes, up to 100 for each of its levels, and stops when it is
+                  full. Its goods stay there until a citizen collects them.
                 </li>
+                <li>
+                  Collecting moves what fits into the warehouse, or into the food store from a farm or a dock. The rest
+                  stays in the building. The warehouse and the food store each offer Collect from all buildings, which
+                  empties the fullest first.
+                </li>
+                <li>Upgrading a production building makes it work faster and hold more.</li>
               </ul>
             </Detail>
           </article>
@@ -285,8 +332,8 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
               </div>
             </div>
             <p className="small-copy">
-              Or {fishRecipe.inputs.fish ?? 4} fish → 1 smoked fish in {duration(fishRecipe.seconds)}. No workshop
-              needed.
+              Or {fishRecipe.inputs.fish ?? 4} fish → 1 smoked fish in {duration(fishRecipe.seconds)}. Both are made by
+              hand.
             </p>
             <div className="food-calculator">
               <div className="calculator-label">
@@ -310,7 +357,9 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 </span>
                 <small>{count(meals * wheat)} wheat to make them</small>
               </div>
-              <p>{dailyFood} meals per citizen each day, consumed hourly from country stores.</p>
+              <p>
+                {dailyFood} meals per citizen each day, eaten hourly from the food store. Meals in a pack feed no one.
+              </p>
               <p className="calculator-time">
                 One worker needs {duration(meals * recipeSeconds)} to craft that much bread. This is an example, not
                 your country’s current food supply.
@@ -359,11 +408,19 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
             <p className="small-copy">
               Illustrative layout. Choose visible terrain; discover a location’s yield after the building finishes.
             </p>
+            <div className="town-note">
+              <ItemIcon item="treasury" size={40} />
+              <p>
+                <strong>Your town stands on the capital.</strong> A house for each starting citizen, the warehouse, the
+                food store and the treasury are there from kickoff. Click the warehouse, the food store or the treasury
+                on the map to open it.
+              </p>
+            </div>
             <Detail title="Placement, deposits and expansion">
               <ul>
                 <li>
-                  Every plot has 16 × 16 tiles. Footprints must fit and cannot overlap buildings, weapons or
-                  reservations.
+                  Every plot has 16 × 16 tiles. Footprints must fit and cannot overlap anything that is built or being
+                  built: buildings, weapons and defenses alike.
                 </li>
                 <li>
                   Production uses a matching deposit under or immediately beside the footprint. Richness stays hidden
@@ -374,12 +431,13 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                   Timber, wheat, hide and fish regrow.
                 </li>
                 <li>
-                  Docks and war galleys need sea. Houses need land and cannot cover mineral veins. Finished houses are
-                  permanent; other buildings cannot move and leader demolition gives no refund.
+                  Docks and war galleys need sea. Houses need land and cannot cover mineral veins. Buildings and
+                  defenses never move. The leader can demolish most of them, with no refund, but never a house, the
+                  warehouse, the food store or the treasury.
                 </li>
                 <li>
                   Claim adjacent land or sea when you need resources, space or weapon range. Claims cost country TNB,
-                  materials and time. Land is never captured.
+                  materials and time. Land is never captured, and the capital never changes.
                 </li>
               </ul>
             </Detail>
@@ -401,7 +459,7 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
             </div>
             <div aria-live="polite" className="storage-example">
               <div className="storage-title">
-                <ItemIcon item={storage === 'personal' ? 'inventory' : 'warehouse'} size={40} />
+                <ItemIcon item={storage === 'personal' ? 'pack' : 'warehouse'} size={40} />
                 <div>
                   <strong>{storage === 'personal' ? 'Your pack' : 'Country warehouse'}</strong>
                   <span>Illustrative capacity</span>
@@ -443,31 +501,42 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
               <LockKeyhole aria-hidden size={17} />
               <p>Reserved ingredients and sell listings still occupy their original storage. TNB never takes space.</p>
             </div>
-            <div className="silo-note">
-              <ItemIcon item="silo" size={40} />
+            <div className="food-store-note">
+              <ItemIcon item="food_store" size={40} />
               <p>
-                <strong>Food has its own space.</strong> Wheat, fish and prepared meals share the country silo. Only
-                bread and smoked fish feed citizens.
+                <strong>Food has its own building.</strong> Wheat, fish, bread and smoked fish are kept in the food
+                store. Citizens eat only bread and smoked fish, and only from there.
               </p>
             </div>
-            <Detail title="Capacity, overflow and shared trust">
+            <Detail title="Capacity, ownership and shared trust">
               <ul>
                 <li>
-                  Your pack holds 100 items. Countries begin with 1,000 material spaces and at least 500 food spaces;
-                  you can start without building storage.
+                  Your pack holds 100 items and is yours. The warehouse and the food store are the country’s. Goods move
+                  between a pack and a store only when a citizen moves them, and every move is recorded.
                 </li>
                 <li>
-                  Each finished warehouse or silo level adds 500 spaces. Before demolishing storage, free enough room
-                  for all available and committed goods.
+                  A country has one warehouse, one food store and one treasury. None can be built again or demolished.
+                  The warehouse and the food store grow by upgrading, up to level {levels}, and keep working while they
+                  are upgraded.
                 </li>
                 <li>
-                  Hand gathering and crafting never wait for room. What a full warehouse or silo cannot take goes to the
-                  worker’s own pack, and only what fits in neither is lost. The forms warn before you queue, and the
-                  activity log says what was moved or lost. Transfers and purchases require space first.
+                  The warehouse holds {count(warehouseRoom)} items for each level: raw materials, refined goods and
+                  tools. The food store holds {count(foodRoom)} for each level. At level 1 it holds at least{' '}
+                  {catalog?.food_room_per_founder ?? 15} for each citizen the country started with. There is no other
+                  country storage.
                 </li>
                 <li>
-                  Personal trades use your pack and wallet. Country trades use shared stores and treasury. Any citizen
-                  can trade country goods or withdraw country goods and TNB; every action is recorded.
+                  Nothing is ever lost or passed on for lack of room. A gather into a full pack stops. A full building
+                  stops. Crafted goods take the place of their materials. Collecting takes only what fits. Buying,
+                  sending and moving goods are refused when the receiving pack or store has no room.
+                </li>
+                <li>
+                  Bread or smoked fish made from food in your pack comes back to your pack. Move it to the food store
+                  before it can feed anyone.
+                </li>
+                <li>
+                  Personal trades use your pack and wallet. Country trades use the country’s stores and treasury. Any
+                  citizen can trade country goods or withdraw country goods and TNB; every action is recorded.
                 </li>
                 <li>
                   Only you cancel your personal listings. Any citizen can cancel country goods listings. The leader
@@ -536,8 +605,8 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 <UserRound aria-hidden size={22} />
               </div>
               <p>
-                Every country starts with a house for each citizen. A new citizen is accepted only while a house stands
-                free, so build one first. More citizens also need more meals.
+                Every country starts with a house for each citizen, in the town on its capital. A new citizen is
+                accepted only while a house stands free, so build one first. More citizens also need more meals.
               </p>
             </article>
             <article>
@@ -564,8 +633,8 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
           <Detail title="Leader powers and election rules">
             <ul>
               <li>
-                The organizer assigns starting citizens to real countries for free. Starting countries have a house and
-                three days of meals for each of those citizens.
+                The organizer assigns starting citizens to real countries for free. Starting countries have a house for
+                each of those citizens and three days of meals for them in the food store.
               </li>
               <li>
                 Later elections follow the tournament schedule. Only current citizens’ votes for current citizens count
@@ -575,16 +644,16 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 Ties choose randomly among tied candidates. With no votes, a current citizen is selected at random.
               </li>
               <li>
-                Leaders invite and remove citizens, demolish buildings, and deploy, aim and trade weapons. No removals
-                during voting; a leader waits for a successor before moving.
+                Leaders invite and remove citizens, demolish buildings and defenses, and move, aim and sell weapons. Any
+                citizen can build. No removals during voting; a leader waits for a successor before moving.
               </li>
             </ul>
           </Detail>
           <Detail title="Joining, moving and leaving">
             <ul>
               <li>
-                Apply to another country while staying in yours, or accept an invitation. Only one membership request
-                can be pending.
+                Apply to another country while staying in yours, or accept an invitation. Only one request to join can
+                be pending.
               </li>
               <li>
                 A free house and the payment are checked together at acceptance. If either fails, you stay where you are
@@ -595,8 +664,8 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 reservations return; unused personal reservations are lost.
               </li>
               <li>
-                Your wallet, pack and personal listings stay yours. Buildings, weapons, stored production and country
-                listings stay with the old country.
+                Your wallet, pack and personal listings stay yours. Buildings, weapons, defenses, stored production and
+                country listings stay with the old country.
               </li>
             </ul>
           </Detail>
@@ -604,7 +673,7 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
       </section>
       <section className="guide-chapter" id="guide-battle">
         <ChapterHeading number="04" title="One battle. Every decision counts.">
-          Make weapons together. Let the leader decide where they stand and whom they target.
+          Any citizen can build a weapon or a defense. The leader decides whom each weapon targets.
         </ChapterHeading>
         <div className="battle-board">
           <div className="battle-intro">
@@ -612,7 +681,7 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
               <Swords aria-hidden size={14} /> The final reckoning
             </span>
             <h3>
-              Build. Deploy.
+              Build it where it stands.
               <br />
               <em>Choose your target.</em>
             </h3>
@@ -629,12 +698,12 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
             <div className="battle-path">
               <span>
                 <ItemIcon item="scorpion" size={38} />
-                Citizens craft
+                Citizens build on the map
               </span>
               <ArrowRight aria-hidden size={17} />
               <span>
                 <Crown aria-hidden size={27} />
-                Leader deploys & aims
+                Leader aims
               </span>
             </div>
           </div>
@@ -667,7 +736,10 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 <strong>+30</strong>final score
               </span>
             </div>
-            <p>Higher net damage earns a higher rank. Equal scores share a rank.</p>
+            <p>
+              Defense is one number for the whole country. Higher net damage earns a higher rank. Equal scores share a
+              rank.
+            </p>
           </div>
         </div>
         <div className="battle-checklist">
@@ -677,7 +749,7 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
           </span>
           <span>
             <Check aria-hidden size={17} />
-            Deployed on free tiles
+            Aimed at an enemy country
           </span>
           <span>
             <Check aria-hidden size={17} />
@@ -688,40 +760,63 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
             Not listed for sale
           </span>
         </div>
-        <Detail title="Weapons, range and settlement">
-          <ul>
-            <li>
-              Weapons wait in the armory after crafting. Only the leader places and aims them. Unplaced or listed
-              weapons do not fight.
-            </li>
-            <li>
-              Range counts whole plots across land and sea, including diagonals. Only war galleys stand on sea. Targets
-              remain private until the battle.
-            </li>
-            <li>
-              Battering rams and scorpions need no workshop. Advanced weapons need one; fire throwers, bombards and war
-              galleys also use oil.
-            </li>
-            <li>
-              Defense reduces incoming damage proportionally across attackers. Rank measures effective damage dealt
-              minus effective damage received.
-            </li>
-            <li>
-              Remaining treasury is split among current citizens regardless of rank. Unfilled buy orders are refunded to
-              their source before that split.
-            </li>
-            <li>
-              Land, opening-market purchases, immigration and speed-ups fund shared computer-game win rewards.
-              Tournament goods expire at the end.
-            </li>
-          </ul>
-        </Detail>
+        <div className="two-column compact-details">
+          <Detail title="Building, aiming and selling">
+            <ul>
+              <li>
+                Weapons and defenses are built where they stand. Open the build menu on the World tab, pick one from
+                Weapons or Defense and place it on a tile. While you place a weapon, the map shows its range and the
+                countries it would reach.
+              </li>
+              <li>
+                Any citizen can build one, with materials from their pack or the country’s stores. It belongs to the
+                country. Cancelling returns the materials. Weapons and defenses cannot be finished early with TNB.
+              </li>
+              <li>
+                Battering rams and scorpions need no workshop. Advanced weapons need the country’s finished workshop but
+                are still built on their own tiles; fire throwers, bombards and war galleys also use oil.
+              </li>
+              <li>
+                Only the leader moves, aims or sells a weapon. It aims at one enemy country within range. Moving it out
+                of range clears its target, and a weapon with no target does not fight.
+              </li>
+              <li>
+                A weapon listed for sale stays where it stands, has no target and does not fight until it is sold or the
+                listing is cancelled. The buyer places it on their own land.
+              </li>
+              <li>
+                A defense never moves and cannot be sold; the leader can demolish it. It adds to one defense number for
+                the whole country, which counts the same wherever the defense stands.
+              </li>
+            </ul>
+          </Detail>
+          <Detail title="Range, damage and settlement">
+            <ul>
+              <li>
+                Range counts whole plots across land and sea, including diagonals. Only war galleys stand on sea.
+                Targets remain private until the battle.
+              </li>
+              <li>
+                Defense reduces incoming damage proportionally across attackers. Rank measures effective damage dealt
+                minus effective damage received.
+              </li>
+              <li>
+                Remaining treasury is split among current citizens regardless of rank. Unfilled buy orders are refunded
+                to their source before that split.
+              </li>
+              <li>
+                Land, opening-market purchases, immigration and speed-ups fund shared computer-game win rewards.
+                Tournament goods expire at the end.
+              </li>
+            </ul>
+          </Detail>
+        </div>
       </section>
       <section className="guide-chapter reference-shelf" id="guide-reference">
         <ChapterHeading number="05" title="The reference shelf.">
           Look up a recipe or compare weapons when you need the details.
         </ChapterHeading>
-        <Detail title={`Recipes${catalog ? ` · ${Object.keys(catalog.recipes).length} things to make` : ''}`}>
+        <Detail title={`Recipes${catalog ? ` · ${recipes.length} things to make` : ''}`}>
           {catalog ? (
             <div aria-label="Recipe reference" className="table-scroll" role="region" tabIndex={0}>
               <table>
@@ -730,11 +825,11 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                     <th>Make</th>
                     <th>Ingredients</th>
                     <th>Time</th>
-                    <th>Facility</th>
+                    <th>Where</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {Object.entries(catalog.recipes).map(([item, recipe]) => (
+                  {recipes.map(([item, recipe]) => (
                     <tr key={item}>
                       <td>
                         <span className="table-item">
@@ -748,7 +843,7 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                           .join(' + ')}
                       </td>
                       <td>{duration(recipe.seconds)}</td>
-                      <td>{recipe.facility ? label(recipe.facility) : 'None'}</td>
+                      <td>{madeWhere(catalog, item)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -803,6 +898,7 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                   </div>
                 ))}
               </div>
+              <p className="defense-rule">Defense counts for the whole country, wherever it stands.</p>
             </>
           ) : (
             <p>The live weapon catalog appears here when it finishes loading.</p>

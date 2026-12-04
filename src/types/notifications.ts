@@ -223,6 +223,16 @@ export interface TribesFoodLowPayload extends TribesNoticePayload {
   notification_type: NotificationType.TRIBES_FOOD_LOW;
 }
 
+// The player's pack filled up, which ended their gathering early. Each gather kept what it had brought in. With the
+// pack full, the gathers queued behind the first end as their turn comes, so one notice can tell of several.
+export interface TribesGatherStoppedPayload extends TribesNoticePayload {
+  // In the order they stopped
+  gathers: {expected: number; gathered: number; item: string}[];
+  notification_type: NotificationType.TRIBES_GATHER_STOPPED;
+  // The stop left the player with no work queued
+  queue_empty: boolean;
+}
+
 // The player this leader invited accepted or declined
 export interface TribesInvitationAnsweredPayload extends TribesNoticePayload {
   application_id: number;
@@ -271,6 +281,7 @@ export type TribesNotificationPayload =
   | TribesElectionClosedPayload
   | TribesElectionOpenedPayload
   | TribesFoodLowPayload
+  | TribesGatherStoppedPayload
   | TribesInvitationAnsweredPayload
   | TribesInvitationReceivedPayload
   | TribesMemberRemovedPayload

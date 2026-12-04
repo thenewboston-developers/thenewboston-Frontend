@@ -8,6 +8,7 @@ import {
   mdiEmail,
   mdiFoodOff,
   mdiHammer,
+  mdiPackageVariantClosed,
   mdiPassport,
   mdiSwordCross,
   mdiTrophy,
@@ -16,7 +17,12 @@ import {
 
 import {NotificationType} from 'enums';
 import Flag from 'pages/Tribes/components/Flag';
-import {TribesNotificationPayload, TribesQueueEmptyPayload, TribesRequestStatus} from 'types/notifications';
+import {
+  TribesGatherStoppedPayload,
+  TribesNotificationPayload,
+  TribesQueueEmptyPayload,
+  TribesRequestStatus,
+} from 'types/notifications';
 
 import * as S from './Styles';
 import {NotificationOutcome, NotificationView} from './types';
@@ -54,6 +60,15 @@ const getJobText = ({item, kind, quantity}: TribesQueueEmptyPayload['last_job'])
     default:
       return '';
   }
+};
+
+// What gathers brought in before a full pack stopped them: "10 of 20 timber", "10 of 20 timber and no stone"
+const getGatheredText = (gathers: TribesGatherStoppedPayload['gathers']) => {
+  const parts = gathers.map(({expected, gathered, item}) => {
+    const name = item.replace(/_/g, ' ');
+    return gathered ? `${gathered.toLocaleString()} of ${expected.toLocaleString()} ${name}` : `no ${name}`;
+  });
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : (parts[0] ?? '');
 };
 
 const getOrdinal = (value: number) => `${value.toLocaleString()}${ORDINAL_SUFFIXES[ORDINAL_RULES.select(value)]}`;
@@ -234,6 +249,22 @@ export const getTribesView = (payload: TribesNotificationPayload, {now, selfId}:
         details: getDetails(payload),
         leading: renderPlate(payload.tribe),
         summary: <>{place} has less than a day of meals</>,
+      };
+    }
+    case NotificationType.TRIBES_GATHER_STOPPED: {
+      const {gathers, queue_empty} = payload;
+      const gathered = getGatheredText(gathers);
+      let note = gathered ? `You gathered ${gathered}.` : 'Nothing more fits in your pack.';
+      note += ' Move goods into the warehouse or the food store to make room.';
+      if (queue_empty) note += ' Your work queue is now empty.';
+
+      return {
+        action: {isPrimary: true, text: 'Open your pack'},
+        badge: {icon: mdiPackageVariantClosed, kind: 'warning'},
+        body: renderNote(note),
+        details: getDetails(payload),
+        leading: renderPlate(payload.tribe),
+        summary: 'Your pack is full, so your gathering stopped',
       };
     }
     case NotificationType.TRIBES_INVITATION_ANSWERED: {

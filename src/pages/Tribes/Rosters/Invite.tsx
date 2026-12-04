@@ -84,7 +84,7 @@ const Invite = ({
     return (
       <dd>
         {count(free)} of {count(country.shelter)} free
-        <small>A new citizen takes one house and eats from the silo.</small>
+        <small>A new citizen takes one house and eats from the food store.</small>
       </dd>
     );
   };

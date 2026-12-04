@@ -2,16 +2,89 @@ import styled from 'styled-components';
 
 import {breakpoints} from 'styles';
 
-import {Actions as UActions} from '../Styles';
+import {Actions as UActions, Hint as UHint} from '../Styles';
 import {easing, fonts, palette, shadows} from '../theme';
+
+// The countries a weapon can be aimed at, as buttons of which one is pressed
+export const Aim = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+`;
+
+// One choice of target. The pressed one is the weapon's target now.
+export const AimChoice = styled.button`
+  align-items: center;
+  background: ${palette.paper};
+  border: 1px solid ${palette.line};
+  border-radius: 999px;
+  color: ${palette.text};
+  cursor: pointer;
+  display: inline-flex;
+  font: 600 12.5px/1 ${fonts.ui};
+  gap: 6px;
+  min-height: 32px;
+  padding: 6px 12px;
+  transition:
+    background 0.15s ${easing.out},
+    border-color 0.15s ${easing.out};
+
+  &:hover:not(:disabled) {
+    border-color: ${palette.gold};
+  }
+
+  &:focus-visible {
+    box-shadow: ${shadows.focus};
+    outline: none;
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+
+  &[aria-pressed='true'] {
+    background: ${palette.goldWash};
+    border-color: ${palette.gold};
+    color: ${palette.goldDeep};
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+`;
+
+// What the group of target buttons is for
+export const AimLabel = styled.p`
+  color: ${palette.muted};
+  flex-basis: 100%;
+  font-size: 12px;
+  font-weight: 650;
+  margin: 0;
+`;
 
 // The buttons that close a card, set off from what is said above them
 export const CardActions = styled(UActions)`
   margin-top: 14px;
 `;
 
-// A kind of weapon or defense in the list of what is deployed, or one piece of a kind: what it is on the left, and
-// on the right what it lacks and the button that settles it
+// Under the plot map: the list of weapons beside the card of the selected one, or one under the other on a narrow
+// screen
+export const Command = styled.div`
+  align-items: start;
+  display: grid;
+  gap: 22px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 20px;
+
+  @media (max-width: 1100px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+`;
+
+// A weapon in the list: what it is on the left, and on the right what keeps it from fighting and the button that
+// settles it
 export const Force = styled.div<{$selected?: boolean}>`
   align-items: center;
   background: ${({$selected}) => ($selected ? palette.goldWash : palette.paper)};
@@ -37,7 +110,7 @@ export const Force = styled.div<{$selected?: boolean}>`
   }
 `;
 
-// The part of a row that selects the piece, or opens the kind to show its pieces
+// The part of a row that selects the weapon
 export const ForceMain = styled.button`
   align-items: center;
   background: none;
@@ -72,44 +145,7 @@ export const ForceText = styled.span`
   }
 `;
 
-// The turning arrow of a kind that holds several pieces
-export const ForceToggle = styled.span<{$open: boolean}>`
-  align-items: center;
-  color: ${palette.faint};
-  display: inline-flex;
-  flex-shrink: 0;
-  font-size: 11.5px;
-  font-weight: 600;
-  gap: 3px;
-  white-space: nowrap;
-
-  svg {
-    transform: rotate(${({$open}) => ($open ? 180 : 0)}deg);
-    transition: transform 0.15s ${easing.out};
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    svg {
-      transition: none;
-    }
-  }
-`;
-
-// The pieces of one kind, set in under the kind's row
-export const ForceUnits = styled.div`
-  border-left: 2px solid ${palette.line};
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  margin: 6px 0 4px 21px;
-  padding-left: 10px;
-
-  &[hidden] {
-    display: none;
-  }
-`;
-
-// Everything deployed, weapons first
+// The country's weapons, the ones that do not fight first
 export const Forces = styled.div`
   display: flex;
   flex-direction: column;
@@ -141,85 +177,26 @@ export const ForcesLabel = styled.p`
   }
 `;
 
-// A list under a card's heading, set off from the line above it
-export const Listing = styled.div`
-  margin-top: 12px;
-
-  h3 {
-    margin-bottom: 4px;
-  }
+// What the world map shows, said above it
+export const MapNote = styled(UHint)`
+  margin-bottom: 10px;
 `;
 
-// The country's weapons that are being made, beside the form that queues one
-export const Making = styled.aside`
-  border-left: 1px solid ${palette.lineSoft};
-  min-width: 0;
-  padding-left: 22px;
-
-  > button {
-    margin-top: 12px;
-  }
-
-  @media (max-width: 1100px) {
-    border-left: 0;
-    border-top: 1px solid ${palette.lineSoft};
-    padding: 2px 0 0;
-  }
-`;
-
-// A weapon that was queued a moment ago, so the player sees where their order went
-export const MakingNew = styled.span`
-  background: #e8f2e6;
-  border: 1px solid #cfe2cb;
-  border-radius: 999px;
-  color: #2a6248;
-  font-size: 10.5px;
-  font-weight: 750;
-  letter-spacing: 0.05em;
-  line-height: 1;
-  padding: 4px 8px;
-  text-transform: uppercase;
-  white-space: nowrap;
-`;
-
-// A weapon without a target, marked where it is listed
-export const NoTarget = styled.span`
-  background: ${palette.goldWash};
-  border: 1px solid #efdcae;
-  border-radius: 999px;
-  color: ${palette.goldDeep};
-  flex-shrink: 0;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1;
-  padding: 5px 8px;
-  white-space: nowrap;
-`;
-
-// What a card says about its weapon or defense, line under line
+// What a card says about its weapon, line under line
 export const Notes = styled.div`
   display: grid;
   gap: 4px;
   margin-top: 12px;
 `;
 
-// What stands in the way of the weapon, with the one step that clears it. The row keeps room for two lines and a
-// button whether or not it holds them, so the form does not move as choices change.
-export const PlanNote = styled.div`
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 14px;
-  justify-content: space-between;
-  min-height: 38px;
-
-  > p {
-    flex: 1 1 240px;
-  }
-
-  > button {
-    flex-shrink: 0;
-  }
+// What moving the weapon in hand to the open plot would mean. Room for three lines is kept whatever it says, so the
+// button under it stays put as the leader tries one plot after another.
+export const Outlook = styled.p`
+  color: ${palette.faint};
+  font-size: 12px;
+  line-height: 1.55;
+  margin: 0;
+  min-height: 4.65em;
 `;
 
 // Whether the country is ready for the final battle: its attack and its defense, then the one thing still to do
@@ -231,7 +208,7 @@ export const Ready = styled.div`
 `;
 
 // What is still to do, with the button that does it. The row keeps its height whatever it says, so nothing below it
-// moves when a weapon is aimed or placed.
+// moves when a weapon is aimed or moved.
 export const ReadyNote = styled.div<{$tone: 'alert' | 'good' | 'plain'}>`
   align-items: center;
   border-top: 1px solid ${palette.lineSoft};
@@ -272,6 +249,35 @@ export const ReadyNote = styled.div<{$tone: 'alert' | 'good' | 'plain'}>`
   }
 `;
 
+// What keeps a weapon from fighting, marked where it is listed: gold for one that waits for the leader, plain for one
+// that is for sale
+export const Standing = styled.span<{$tone: 'alert' | 'plain'}>`
+  background: ${({$tone}) => ($tone === 'alert' ? palette.goldWash : palette.paper)};
+  border: 1px solid ${({$tone}) => ($tone === 'alert' ? '#efdcae' : palette.line)};
+  border-radius: 999px;
+  color: ${({$tone}) => ($tone === 'alert' ? palette.goldDeep : palette.muted)};
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 5px 8px;
+  white-space: nowrap;
+`;
+
+// What a list adds up to, under its last row
+export const Sum = styled.p`
+  border-top: 1px solid ${palette.lineSoft};
+  color: ${palette.muted};
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 4px 0 0;
+  padding-top: 12px;
+
+  strong {
+    color: ${palette.text};
+  }
+`;
+
 // One of the two sums: what it is, the number, and what the number is made of
 export const Total = styled.div`
   min-width: 0;
@@ -293,8 +299,8 @@ export const TotalLabel = styled.p`
   text-transform: uppercase;
 `;
 
-// What a sum is made of. Each part stays on one line where there is room. On a phone the column is too narrow for
-// that, so the parts wrap, and room for two lines is kept.
+// What a sum is made of. Each part of the attack stays on one line where there is room. On a phone the column is too
+// narrow for that, so the parts wrap.
 export const TotalNote = styled.p`
   color: ${palette.muted};
   font-size: 12.5px;
@@ -306,8 +312,6 @@ export const TotalNote = styled.p`
   }
 
   @media (max-width: ${breakpoints.mini}) {
-    min-height: 3em;
-
     > span {
       white-space: normal;
     }
@@ -331,16 +335,4 @@ export const TotalValue = styled.p`
 export const Totals = styled.div`
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-`;
-
-// The form that makes a weapon, with what the country is already making beside it
-export const Workshop = styled.div`
-  align-items: start;
-  display: grid;
-  gap: 22px;
-  grid-template-columns: minmax(0, 1.75fr) minmax(260px, 1fr);
-
-  @media (max-width: 1100px) {
-    grid-template-columns: minmax(0, 1fr);
-  }
 `;

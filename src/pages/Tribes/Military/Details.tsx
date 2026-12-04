@@ -1,43 +1,61 @@
-// What the leader sees beside the plot map: the weapon or defense in hand and what placing it on the open plot would
-// mean, the deployed one that is selected with its aim, and the list of everything the country has deployed, kind by
-// kind.
+// What stands under the plot map: the list of the country's weapons with the ones that do not fight first, the card
+// of the selected weapon with the leader's ways to aim, move and sell it, and the card of a weapon the leader has
+// picked up, which says what putting it down on the open plot would mean.
 
-import {useId, useState} from 'react';
-import {ChevronDown, Crosshair, Move, Undo2} from 'lucide-react';
+import {Crosshair, Move, Store, Undo2} from 'lucide-react';
 
-import {Tribe, TribesPanelProps, TribesPlot, TribesState, TribesUnit} from 'types/tribes';
+import {Tribe, TribesPlot, TribesState, TribesUnit} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
-import {ActionForm, count, CountryField, label, plural} from '../common';
+import {count, label, plural} from '../common';
 import Flag from '../components/Flag';
+import {Cell} from '../mapGeometry';
 import {placeName} from '../places';
 import {usePickInput} from '../PlotMap/usePickInput';
 import * as S from '../Styles';
 import {listWords} from '../World/Build';
 import * as W from '../World/Styles';
 
-import {strength} from './Armory';
-import {aimed, countriesInRange, ForceGroup} from './model';
+import {countriesInRange, strength, weaponStatus} from './model';
 import * as M from './Styles';
 
-// The plot a deployed weapon or defense stands on, by name
-const plotOf = (state: TribesState, unit: TribesUnit) => {
+// What keeps a weapon from fighting, in the two words its row has room for
+const STANDINGS = {idle: 'No target', listed: 'For sale', stranded: 'Out of range'};
+
+// Where a weapon stands, in words: the plot by name and the tile
+export const placeOf = (state: TribesState, unit: TribesUnit) => {
   const plot = state.plots.find((entry) => entry.id === unit.plot_id);
-  return plot ? placeName(state, plot) : `Plot #${unit.plot_id}`;
+  return `${plot ? placeName(state, plot) : `Plot #${unit.plot_id}`} · tile ${unit.x + 1}, ${unit.y + 1}`;
 };
 
-// Where a deployed weapon or defense stands, in words
-export const placeOf = (state: TribesState, unit: TribesUnit) =>
-  `${plotOf(state, unit)} · tile ${(unit.x ?? 0) + 1}, ${(unit.y ?? 0) + 1}`;
-
-// The plots a kind stands on: the names of one or two, or how many
-const plotsOf = (state: TribesState, units: TribesUnit[]) => {
-  const names = Array.from(new Set(units.map((unit) => plotOf(state, unit))));
-  return names.length > 2 ? plural(names.length, 'plot') : listWords(names);
+// What moving a weapon to a plot would mean: the countries it would reach from there, and what becomes of its aim.
+// `clears` says the move would leave it without the target it has. The plot map says both sentences where the weapon
+// is carried, and the card beside the map repeats them.
+export const moveOutlook = (state: TribesState, plot: Cell, unit: TribesUnit) => {
+  const reach = countriesInRange(state, plot, unit.item, unit.tribe_id);
+  const target = state.tribes.find((entry) => entry.id === unit.target_id);
+  const clears = !!target && !reach.includes(target);
+  let aim = '';
+  if (target) {
+    aim = clears
+      ? `${target.name} is out of range from here, so moving it here clears its target.`
+      : `It stays aimed at ${target.name}.`;
+  }
+  return {
+    aim,
+    clears,
+    reach: reach.length
+      ? `From this plot it reaches ${listWords(reach.map((entry) => entry.name))}.`
+      : 'From this plot it reaches no other country, so it would have no target.',
+  };
 };
 
-// The weapon or defense in the leader's hand: where it is going, which countries it would reach from there, and what
-// becomes of its aim
+// The countries a weapon reaches from where it stands, which the server works out
+const reachOf = (state: TribesState, unit: TribesUnit) =>
+  state.tribes.filter((entry) => unit.valid_target_ids.includes(entry.id));
+
+// The weapon in the leader's hand: where it is going, which countries it would reach from there, and what becomes of
+// its aim
 export const Carrying = ({
   onCancel,
   plot,
@@ -45,83 +63,111 @@ export const Carrying = ({
   unit,
 }: {
   onCancel: () => void;
-  // The open plot, where it would be placed
+  // The open plot, where it would be put down
   plot: TribesPlot;
   state: TribesState;
   unit: TribesUnit;
 }) => {
   const name = label(unit.item).toLowerCase();
-  const reach = countriesInRange(state, plot, unit.item, unit.tribe_id);
-  const target = state.tribes.find((entry) => entry.id === unit.target_id);
-  const weapon = state.catalog.units[unit.item];
-
-  const renderReach = () => {
-    if (!weapon) return null;
-    if (!reach.length) {
-      return <S.Hint>No other country is within {plural(weapon.range, 'plot')} of this plot.</S.Hint>;
-    }
-    return <S.Hint>From this plot it reaches {listWords(reach.map((entry) => entry.name))}.</S.Hint>;
-  };
+  const outlook = moveOutlook(state, plot, unit);
 
   return (
     <S.Card>
       <S.Row>
         <S.RowMain>
           <ItemIcon item={unit.item} size={30} />
-          <strong>Placing the {name}</strong>
+          <strong>Moving the {name}</strong>
         </S.RowMain>
         <S.Badge $tone="gold">In hand</S.Badge>
       </S.Row>
       <M.Notes>
         <S.Hint>
-          Choose its spot on {placeName(state, plot)}, or open another of your plots on the world map and place it
+          Choose its tile on {placeName(state, plot)}, or open another of your plots on the world map and put it down
           there.
         </S.Hint>
-        {renderReach()}
-        {target && !reach.includes(target) && (
-          <S.Hint>
-            <W.Problem>
-              It is aimed at {target.name}, which is out of range from this plot. Placing it here clears its target.
-            </W.Problem>
-          </S.Hint>
-        )}
+        <M.Outlook role="status">
+          {outlook.reach} {outlook.clears ? <W.Problem>{outlook.aim}</W.Problem> : outlook.aim}
+        </M.Outlook>
       </M.Notes>
       <M.CardActions>
-        <S.Button $secondary onClick={onCancel}>
-          <Undo2 size={16} /> {unit.plot_id === null ? 'Back to the armory' : 'Leave it where it is'}
+        <S.Button $secondary onClick={onCancel} type="button">
+          <Undo2 size={16} /> Leave it where it is
         </S.Button>
       </M.CardActions>
     </S.Card>
   );
 };
 
-// A deployed weapon or defense: where it stands, what it does and what it is aimed at, with the leader's ways to aim
-// it and to move it
-export const UnitCard = ({
-  act,
+// The selected weapon: where it stands, what it does, whether it fights and which countries it reaches. The leader
+// of a country in play aims it with one press, picks it up to move it, or goes to sell it.
+export const WeaponCard = ({
   busy,
+  onAim,
   onMove,
+  onSell,
   state,
   unit,
-}: Pick<TribesPanelProps, 'act' | 'busy' | 'state'> & {
+}: {
+  busy: boolean;
+  // Aim it at a country, or at none. Left out, with the other orders, for those who cannot give them.
+  onAim?: (unit: TribesUnit, target: Tribe | null) => void;
   // Pick it up, with what asked for it: 'key', 'mouse', 'pen' or 'touch'
-  onMove: (unit: TribesUnit, input: string) => void;
+  onMove?: (unit: TribesUnit, input: string) => void;
+  // Open the market, where the leader lists it or sees its listing
+  onSell?: () => void;
+  state: TribesState;
   unit: TribesUnit;
 }) => {
   const {catalog} = state;
-  // Countries in range of where it stands now, which the server works out
-  const countries = state.tribes.filter((entry) => unit.valid_target_ids.includes(entry.id));
+  const name = label(unit.item).toLowerCase();
   const pickInput = usePickInput();
-  const target = state.tribes.find((entry) => entry.id === unit.target_id);
-  const weapon = catalog.units[unit.item];
+  const reach = reachOf(state, unit);
+  const status = weaponStatus(unit);
+  const target = status === 'aimed' ? state.tribes.find((entry) => entry.id === unit.target_id) : undefined;
 
-  const renderAim = (aim?: Tribe) => {
-    if (!aim) return 'No target';
+  const renderAim = () => {
+    if (status === 'listed') {
+      return 'Listed for sale. It stays where it stands, has no target and does not fight until it is bought or the listing is cancelled.';
+    }
+    if (target) {
+      return (
+        <>
+          <Crosshair size={12} /> Aimed at <Flag code={target.country_code} decorative name={target.name} size={14} />{' '}
+          {target.name}
+        </>
+      );
+    }
+    return 'No target. It does not fight until it is aimed.';
+  };
+
+  const renderChoice = (country: Tribe | null) => {
+    const pressed = (country?.id ?? null) === (target?.id ?? null);
     return (
-      <>
-        Aimed at <Flag code={aim.country_code} decorative name={aim.name} size={14} /> {aim.name}
-      </>
+      <M.AimChoice
+        aria-pressed={pressed}
+        disabled={busy}
+        key={country?.id ?? 'none'}
+        // Pressing the choice in force sends nothing
+        onClick={() => !pressed && onAim?.(unit, country)}
+        type="button"
+      >
+        {country && <Flag code={country.country_code} decorative name={country.name} size={14} />}
+        {country?.name ?? 'No target'}
+      </M.AimChoice>
     );
+  };
+
+  const renderReach = () => {
+    if (status === 'listed') return null;
+    if (!reach.length) {
+      return (
+        <S.Hint>
+          No other country is within {plural(catalog.units[unit.item]?.range ?? 0, 'plot')} of this plot. It must be
+          moved closer to one before it can fight.
+        </S.Hint>
+      );
+    }
+    return <S.Hint>From here it can reach {listWords(reach.map((entry) => entry.name))}.</S.Hint>;
   };
 
   return (
@@ -135,187 +181,175 @@ export const UnitCard = ({
       </S.Row>
       <M.Notes>
         <S.Hint>{placeOf(state, unit)}</S.Hint>
-        {weapon ? (
-          <S.Hint>
-            <Crosshair size={12} /> {renderAim(target)}
-          </S.Hint>
-        ) : (
-          <S.Hint>
-            Adds {count(catalog.defenses[unit.item] ?? 0)} to the country&apos;s defense, which blocks that much
-            incoming damage in the Great War.
-          </S.Hint>
-        )}
-        {weapon && !countries.length && (
-          <S.Hint>
-            No other country is within {plural(weapon.range, 'plot')} of this plot. Move it closer to aim it.
-          </S.Hint>
-        )}
+        <S.Hint>{renderAim()}</S.Hint>
+        {renderReach()}
       </M.Notes>
-      {weapon && countries.length > 0 && (
-        // A new target starts the form again, so the choice shown is always the one in force
-        <ActionForm
-          act={act}
-          action="deploy"
-          disabled={busy}
-          fixed={{unit_id: unit.id}}
-          inline
-          key={`${unit.id}:${unit.target_id ?? ''}`}
-          resetOnSuccess={false}
-          secondary
-          submit="Set target"
-        >
-          <CountryField
-            countries={countries}
-            initial={unit.target_id}
-            label="Target"
-            name="target_id"
-            placeholder="No target"
-          />
-        </ActionForm>
+      {onAim && status !== 'listed' && reach.length > 0 && (
+        <M.Aim aria-label={`Target of the ${name}`} role="group">
+          <M.AimLabel>Target</M.AimLabel>
+          {renderChoice(null)}
+          {reach.map(renderChoice)}
+        </M.Aim>
       )}
-      <M.CardActions onPointerDownCapture={pickInput.onPointerDownCapture}>
-        <S.Button $secondary disabled={busy} onClick={(event) => onMove(unit, pickInput.inputOf(event))}>
-          <Move size={16} /> Move
-        </S.Button>
-      </M.CardActions>
+      {(onMove || onSell) && (
+        <M.CardActions onPointerDownCapture={pickInput.onPointerDownCapture}>
+          {onMove && status !== 'listed' && (
+            <S.Button
+              $secondary
+              disabled={busy}
+              onClick={(event) => onMove(unit, pickInput.inputOf(event))}
+              type="button"
+            >
+              <Move size={16} /> Move
+            </S.Button>
+          )}
+          {onSell && (
+            <S.Button $secondary onClick={onSell} type="button">
+              <Store size={16} /> {status === 'listed' ? 'See its listing' : 'Sell on the market'}
+            </S.Button>
+          )}
+        </M.CardActions>
+      )}
     </S.Card>
   );
 };
 
-// Everything the country has deployed, on any of its plots: weapons before defenses, one row for each kind. A kind
-// with several pieces opens to show where each stands. A weapon without a target is marked, with the button that
-// aims it. Selecting a piece opens its plot.
-export const Deployed = ({
-  groups,
+// Every weapon the country has, in the order the model keeps: the ones that do not fight first, each marked with
+// what keeps it from fighting and, for the leader, with the button that settles it. Selecting one opens the plot it
+// stands on and shows its reach on the world map.
+export const Weapons = ({
+  busy,
   onAim,
+  onChoose,
+  onMove,
   onSelect,
   selectedId,
   state,
+  weapons,
 }: {
-  groups: ForceGroup[];
-  // Aim a weapon that has no target. Left out for those who cannot aim.
-  onAim?: (unit: TribesUnit) => void;
+  busy: boolean;
+  // Aim a weapon at the only country it reaches. Left out, with the other orders, for those who cannot give them.
+  onAim?: (unit: TribesUnit, target: Tribe) => void;
+  // Bring up the choice of target of a weapon that reaches several countries
+  onChoose?: (unit: TribesUnit) => void;
+  // Pick a weapon up, with what asked for it: 'key', 'mouse', 'pen' or 'touch'
+  onMove?: (unit: TribesUnit, input: string) => void;
   onSelect: (unit: TribesUnit) => void;
   selectedId: number | null;
   state: TribesState;
+  weapons: TribesUnit[];
 }) => {
-  // The kinds the viewer opened or closed by hand. A kind opens by itself while one of its pieces is selected.
-  const [toggled, setToggled] = useState<Record<string, boolean>>({});
-  const listId = useId();
+  const {catalog} = state;
+  const fighting = weapons.filter((unit) => weaponStatus(unit) === 'aimed');
+  const pickInput = usePickInput();
+  const resting = weapons.filter((unit) => weaponStatus(unit) !== 'aimed');
 
-  const renderAim = (unit: TribesUnit, name: string) =>
-    onAim && (
-      <S.Button
-        $size="small"
-        $variant="accent"
-        aria-label={`Aim the ${name}`}
-        onClick={() => onAim(unit)}
-        type="button"
-      >
-        Aim
-      </S.Button>
-    );
+  const damageOf = (units: TribesUnit[]) =>
+    units.reduce((total, unit) => total + (catalog.units[unit.item]?.damage ?? 0) * unit.quantity, 0);
 
-  // What a weapon is aimed at, as the end of a row's facts
-  const renderTarget = (unit: TribesUnit) => {
-    const target = aimed(unit) ? state.tribes.find((entry) => entry.id === unit.target_id) : undefined;
-    return target ? ` · aimed at ${target.name}` : '';
+  // What a row says under the weapon's name: where it stands, then whether it fights
+  const renderFacts = (unit: TribesUnit) => {
+    const status = weaponStatus(unit);
+    const place = placeOf(state, unit);
+    if (status === 'listed') return `${place} · does not fight while it is for sale`;
+    if (status === 'stranded') return `${place} · reaches no country, so it must be moved closer`;
+    if (status === 'idle') return `${place} · can reach ${listWords(reachOf(state, unit).map((entry) => entry.name))}`;
+    return `${place} · aimed at ${state.tribes.find((entry) => entry.id === unit.target_id)?.name ?? 'a country'}`;
   };
 
-  // One piece: by its kind when it is the only one of it, by where it stands when it is listed under its kind
-  const renderUnit = (unit: TribesUnit, group: ForceGroup, alone: boolean) => {
-    const name = label(unit.item);
-    const open = group.kind === 'weapon' && !aimed(unit);
-    return (
-      <M.Force $selected={unit.id === selectedId} key={unit.id}>
-        <M.ForceMain
-          aria-pressed={unit.id === selectedId}
-          data-unit-id={unit.id}
-          onClick={() => onSelect(unit)}
+  // The step that lets a weapon fight, for the one who can take it
+  const renderOrder = (unit: TribesUnit, name: string) => {
+    const status = weaponStatus(unit);
+    const reach = reachOf(state, unit);
+    if (status === 'idle' && reach.length === 1 && onAim) {
+      const [only] = reach;
+      return (
+        <S.Button
+          $size="small"
+          $variant="accent"
+          aria-label={`Aim the ${name} at ${only.name}`}
+          disabled={busy}
+          onClick={() => onAim(unit, only)}
           type="button"
         >
-          {alone && <ItemIcon item={unit.item} size={26} />}
-          <M.ForceText>
-            {alone ? name : plotOf(state, unit)}
-            <small>
-              {alone ? placeOf(state, unit) : `Tile ${(unit.x ?? 0) + 1}, ${(unit.y ?? 0) + 1}`}
-              {renderTarget(unit)}
-            </small>
-          </M.ForceText>
-          {open && <M.NoTarget>No target</M.NoTarget>}
-        </M.ForceMain>
-        {open && renderAim(unit, name.toLowerCase())}
-      </M.Force>
-    );
+          Aim at {only.name}
+        </S.Button>
+      );
+    }
+    if (status === 'idle' && onChoose) {
+      return (
+        <S.Button
+          $size="small"
+          $variant="accent"
+          aria-label={`Choose a target for the ${name}`}
+          onClick={() => onChoose(unit)}
+          type="button"
+        >
+          Choose target
+        </S.Button>
+      );
+    }
+    if (status === 'stranded' && onMove) {
+      return (
+        <S.Button
+          $size="small"
+          $variant="accent"
+          aria-label={`Move the ${name}`}
+          disabled={busy}
+          onClick={(event) => onMove(unit, pickInput.inputOf(event))}
+          type="button"
+        >
+          Move
+        </S.Button>
+      );
+    }
+    return null;
   };
 
-  const renderGroup = (group: ForceGroup) => {
-    const {item, units} = group;
-    if (units.length === 1) return renderUnit(units[0], group, true);
-    const name = label(item);
-    const open = toggled[item] ?? units.some((unit) => unit.id === selectedId);
-    const targets = Array.from(new Set(units.filter(aimed).map((unit) => unit.target_id)));
-    const target = targets.length === 1 ? state.tribes.find((entry) => entry.id === targets[0]) : undefined;
-    let aim = '';
-    if (target && !group.unaimed) aim = ` · aimed at ${target.name}`;
-    else if (targets.length > 1) aim = ` · aimed at ${count(targets.length)} countries`;
-    const first = group.unaimed ? units.find((unit) => !aimed(unit)) : undefined;
-    return (
-      <div key={item}>
-        <M.Force>
-          <M.ForceMain
-            aria-controls={`${listId}-${item}`}
-            aria-expanded={open}
-            onClick={() => setToggled((current) => ({...current, [item]: !open}))}
-            type="button"
-          >
-            <ItemIcon item={item} size={26} />
-            <M.ForceText>
-              {name} × {count(units.length)}
-              <small>
-                {count(group.strength)} {group.kind === 'weapon' ? 'damage' : 'defense'} · {plotsOf(state, units)}
-                {aim}
-              </small>
-            </M.ForceText>
-            {group.unaimed > 0 && (
-              <M.NoTarget>
-                {group.unaimed === units.length ? 'No target' : `${count(group.unaimed)} no target`}
-              </M.NoTarget>
-            )}
-            <M.ForceToggle $open={open}>
-              {open ? 'Hide' : 'Show'} tiles
-              <ChevronDown size={14} />
-            </M.ForceToggle>
-          </M.ForceMain>
-          {first && !open && renderAim(first, name.toLowerCase())}
-        </M.Force>
-        <M.ForceUnits hidden={!open} id={`${listId}-${item}`}>
-          {open && units.map((unit) => renderUnit(unit, group, false))}
-        </M.ForceUnits>
-      </div>
-    );
-  };
-
-  const renderPart = (kind: ForceGroup['kind'], title: string, unit: string) => {
-    const part = groups.filter((group) => group.kind === kind);
-    if (!part.length) return null;
+  const renderPart = (title: string, units: TribesUnit[], note: string) => {
+    if (!units.length) return null;
     return (
       <>
         <M.ForcesLabel>
           {title}
           <span>
-            {count(part.reduce((total, group) => total + group.strength, 0))} {unit}
+            {count(damageOf(units))} damage {note}
           </span>
         </M.ForcesLabel>
-        {part.map(renderGroup)}
+        {units.map(renderUnit)}
       </>
     );
   };
 
+  const renderStanding = (unit: TribesUnit) => {
+    const status = weaponStatus(unit);
+    if (status === 'aimed') return null;
+    return <M.Standing $tone={status === 'listed' ? 'plain' : 'alert'}>{STANDINGS[status]}</M.Standing>;
+  };
+
+  const renderUnit = (unit: TribesUnit) => (
+    <M.Force $selected={unit.id === selectedId} key={unit.id}>
+      <M.ForceMain
+        aria-pressed={unit.id === selectedId}
+        data-unit-id={unit.id}
+        onClick={() => onSelect(unit)}
+        type="button"
+      >
+        <ItemIcon item={unit.item} size={26} />
+        <M.ForceText>
+          {label(unit.item)}
+          <small>{renderFacts(unit)}</small>
+        </M.ForceText>
+        {renderStanding(unit)}
+      </M.ForceMain>
+      {renderOrder(unit, label(unit.item).toLowerCase())}
+    </M.Force>
+  );
+
   return (
-    <M.Forces>
-      {renderPart('weapon', 'Weapons', 'damage')}
-      {renderPart('defense', 'Defenses', 'defense')}
+    <M.Forces onPointerDownCapture={pickInput.onPointerDownCapture}>
+      {renderPart('Not fighting', resting, 'does not count')}
+      {renderPart('Fighting', fighting, 'counts')}
     </M.Forces>
   );
 };

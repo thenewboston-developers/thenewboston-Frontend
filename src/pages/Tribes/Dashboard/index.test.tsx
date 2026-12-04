@@ -87,7 +87,7 @@ test('shows houses, meals, land and army, each with a way to the section that ch
   expect(vital('Houses').textContent).toContain('2 houses free for new citizens.');
   expect(meter('Houses').getAttribute('aria-valuetext')).toBe('2 of 4 houses taken, 2 free');
   expect(meter('Houses').children).toHaveLength(4);
-  expect(vital('Meals').textContent).toContain('8in the silo');
+  expect(vital('Meals').textContent).toContain('8in the food store');
   expect(meter('Meals').getAttribute('aria-valuetext')).toBe(
     'Meals last about 1 day. The final battle is about 6 days away.',
   );
@@ -113,7 +113,10 @@ test('shows houses, meals, land and army, each with a way to the section that ch
 test('draws a large country as one bar and sums up a long list of buildings', async () => {
   const state = testState();
   state.catalog.buildings = Object.fromEntries(
-    ['house', 'farm', 'dock', 'silo', 'quarry', 'furnace', 'workshop'].map((item) => [item, {resource: null, size: 2}]),
+    ['house', 'farm', 'dock', 'food_store', 'quarry', 'furnace', 'workshop'].map((item) => [
+      item,
+      {resource: null, size: 2},
+    ]),
   );
   state.plots[0].buildings = Object.keys(state.catalog.buildings);
   state.tribes[0].shelter = 40;
@@ -126,7 +129,7 @@ test('draws a large country as one bar and sums up a long list of buildings', as
   expect(buildings.lastElementChild!.textContent).toBe('+3and 3 more kinds');
 });
 
-test('shows the room left in the warehouse, the silo and the pack', async () => {
+test('shows the room left in the warehouse, the food store and the pack', async () => {
   const state = testState();
   state.tribes[0].storage = {food: {capacity: 100, used: 90}, materials: {capacity: 100, used: 120}};
   await render(state);
@@ -138,16 +141,40 @@ test('shows the room left in the warehouse, the silo and the pack', async () => 
   ]);
   expect(stores).toEqual([
     ['Warehouse', '120 of 100 spaces used, 0 free', '100'],
-    ['Silo', '90 of 100 spaces used, 10 free', '90'],
+    ['Food store', '90 of 100 spaces used, 10 free', '90'],
     ['My pack', '5 of 100 spaces used, 95 free', '5'],
   ]);
   expect(container.textContent).toContain('WarehouseFull');
-  expect(container.textContent).toContain('SiloNearly full');
+  expect(container.textContent).toContain('Food storeNearly full');
   expect(container.textContent).toContain('United States · shared');
   expect(container.textContent).toContain('Yours alone');
 
+  expect(container.textContent).toContain(
+    'A full pack stops your gathering. A full warehouse or food store takes nothing more from buildings or packs.',
+  );
+
   await act(async () => buttonWith('Open inventory').click());
   expect(go).toHaveBeenLastCalledWith('inventory');
+});
+
+test('says the level each country store has reached', async () => {
+  const state = testState();
+  const site = {level: 1, plot_id: 1, status: 'ready', x: 0, y: 0};
+  state.catalog.store_room = {food_store: 500, warehouse: 1000};
+  state.tribes[0].sites = {
+    food_store: {...site, id: 12},
+    furnace: null,
+    treasury: {...site, id: 13},
+    warehouse: {...site, id: 11, level: 3},
+    workshop: null,
+  };
+  state.tribes[0].storage = {food: {capacity: 500, used: 8}, materials: {capacity: 3000, used: 20}};
+  await render(state);
+
+  const owners = Array.from(container.querySelectorAll('section[aria-labelledby]:has([role="meter"])')).map(
+    (store) => store.querySelector('h3')!.parentElement!.nextElementSibling!.textContent,
+  );
+  expect(owners).toEqual(['United States · shared · level 3', 'United States · shared · level 1', 'Yours alone']);
 });
 
 test('lists what needs the player now, the most pressing first, with the way to each', async () => {
@@ -158,15 +185,69 @@ test('lists what needs the player now, the most pressing first, with the way to 
 
   expect(container.querySelector('h2')!.textContent).toBe('United States · 2 things need you');
   expect(lines()).toEqual([
-    '1Needs you now: Your citizens are hungry. Gathering runs at half speed, except for wheat and fish.Craft food',
+    '1Needs you now: Your citizens are hungry. The food store has no meals, so gathering runs at half speed, ' +
+      'except for wheat and fish.Craft food',
     '2Needs you soon: You have no work queued. You do one job at a time. Idle hours never come back.Queue work',
-    'Next move: Raise your first building. Farms, mines and docks make goods while you are away.Manage buildings',
+    'Next move: Raise your first production building. Farms, mines and docks make goods while you are away.' +
+      'Open the map',
   ]);
-  expect(vital('Meals').textContent).toContain('No meals left. Gathering is halved, except wheat and fish.');
+  expect(vital('Meals').textContent).toContain(
+    'No meals in the food store. Gathering is halved, except wheat and fish.',
+  );
   await act(async () => buttonWith('Craft food').click());
   expect(go).toHaveBeenLastCalledWith('production');
-  await act(async () => buttonWith('Manage buildings').click());
+  await act(async () => buttonWith('Open the map').click());
   expect(go).toHaveBeenLastCalledWith('world');
+});
+
+test('says when a building, a gather or a weapon has stopped, with the way to each', async () => {
+  const state = seasoned();
+  state.jobs[0] = {...state.jobs[0], completed: 10, expected_amount: 40, stopped: 'pack_full'};
+  state.tribes[0].food = 100;
+  state.tribes[0].output = [
+    {capacity: 100, id: 21, item: 'lumber_camp', plot_id: 1, resource: 'timber', store: 'warehouse', stored: 100},
+  ];
+  state.units = [
+    {
+      controller_id: 1,
+      id: 31,
+      item: 'catapult',
+      plot_id: 1,
+      quantity: 1,
+      size: 3,
+      target_id: null,
+      tribe_id: 1,
+      valid_target_ids: [2],
+      x: 0,
+      y: 0,
+    },
+  ];
+  await render(state);
+
+  expect(container.querySelector('h2')!.textContent).toBe('United States · 4 things need you');
+  expect(lines()).toEqual([
+    '1Needs you now: The lumber camp on Capital is full. It has stopped producing. Collect from it into the ' +
+      'warehouse.Collect',
+    '2Needs you soon: Your timber gather stopped early. It brought in 10 of 40. Your pack was full then and has ' +
+      'room now.Gather again',
+    '3Needs you soon: You have no work queued. You do one job at a time. Idle hours never come back.Queue work',
+  ]);
+  expect(vital('Army').textContent).toContain('1 weapon has no target.');
+  await act(async () => buttonWith('Collect').click());
+  expect(go).toHaveBeenLastCalledWith('world?plot=1');
+  await act(async () => buttonWith('Gather again').click());
+  expect(go).toHaveBeenLastCalledWith('production?gather=timber');
+
+  // With work under way and the pack seen to, the weapon that sits out the battle comes up
+  state.jobs.push({...state.jobs[0], end_at: '2026-12-10T13:00:00Z', id: 2, start_at: '2026-12-10T11:30:00Z'});
+  delete state.jobs[1].stopped;
+  state.jobs[1].status = 'working';
+  await render({...state});
+  expect(lines()[1]).toBe(
+    '2Needs you soon: 1 weapon has no target. The catapult on Capital does not fight until it is aimed.Aim it',
+  );
+  await act(async () => buttonWith('Aim it').click());
+  expect(go).toHaveBeenLastCalledWith('military?weapon=31');
 });
 
 test('keeps three lines when nothing needs the player, and says when more than three things do', async () => {
@@ -227,7 +308,8 @@ test('welcomes a citizen on their first visit with three first steps', async () 
   await render(working);
   expect(container.querySelector('h2')!.textContent).toBe('United States · 1 thing needs you');
   expect(lines().slice(0, 2)).toEqual([
-    '1Needs you now: Your citizens are hungry. Gathering runs at half speed, except for wheat and fish.Craft food',
+    '1Needs you now: Your citizens are hungry. The food store has no meals, so gathering runs at half speed, ' +
+      'except for wheat and fish.Craft food',
     'Next move: Say hello in the chat. Ask what the country needs most.Open the chat',
   ]);
   await act(async () => buttonWith('Open the chat').click());

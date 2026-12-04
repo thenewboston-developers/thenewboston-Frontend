@@ -1,7 +1,7 @@
 import {FormEvent, ReactNode, useEffect, useRef, useState} from 'react';
 import {Globe} from 'lucide-react';
 
-import {Tribe, TribesAccount, TribesAction, TribesActionData, TribesPlot, TribesState} from 'types/tribes';
+import {Tribe, TribesAccount, TribesAction, TribesActionData, TribesPlot, TribesState, TribesStore} from 'types/tribes';
 import {captureGameplayEvent} from 'utils/gameplayAnalytics';
 
 import ItemIcon from './art/ItemIcon';
@@ -70,16 +70,31 @@ export const itemKind = (catalog: TribesState['catalog'], item: string): ItemKin
   return catalog.recipes[item] ? 'material' : 'resource';
 };
 
+// The furnace and the workshop: a country has at most one of each, and their recipes are worked at them
 export const isFacility = (catalog: TribesState['catalog'], item: string) =>
-  ['furnace', 'workshop'].includes(item) && !!catalog.buildings[item];
+  (catalog.facilities ?? ['furnace', 'workshop']).includes(item) && !!catalog.buildings[item];
+
+// The warehouse, the food store and the treasury: every country has one of each on its capital from kickoff. They
+// cannot be built or demolished.
+export const isTown = (catalog: TribesState['catalog'], item: string) =>
+  (catalog.town ?? ['warehouse', 'food_store', 'treasury']).includes(item);
+
+// Whether something is built on a tile, as buildings, defenses and weapons are, rather than crafted into a pack or
+// a country store
+export const isPlaced = (catalog: TribesState['catalog'], item: string) =>
+  !!catalog.buildings[item] || !!catalog.units[item] || catalog.defenses[item] !== undefined;
+
+// The country store that keeps a good: food goes to the food store and everything else to the warehouse
+export const storeOf = (catalog: TribesState['catalog'], item: string): TribesStore =>
+  catalog.food_items.includes(item) ? 'food_store' : 'warehouse';
 
 export const kindName = (catalog: TribesState['catalog'], item: string) => label(itemKind(catalog, item));
 
 export const ITEM_NOTES: Record<string, string> = {
   axe: 'Speeds up timber gathering while carried in your pack. Listed tools do not help.',
   pickaxe: 'Speeds up ore, coal and stone gathering while carried in your pack.',
-  bread: 'Food for your country, held in the silo.',
-  smoked_fish: 'Food for your country. Crafted from four fish without a facility.',
+  bread: 'A meal, made by hand from four wheat. Citizens eat only the meals kept in the food store.',
+  smoked_fish: 'A meal, made by hand from four fish. Citizens eat only the meals kept in the food store.',
   house: 'A permanent home for one citizen. Finished houses cannot be demolished.',
   oil: 'A finite resource for fire throwers, bombards and war galleys.',
 };
@@ -205,8 +220,9 @@ export const NumberField = ({
   </S.Field>
 );
 
-// The four places things are kept, named and pictured the same way everywhere: goods sit in a player's own pack or
-// the tribe's shared warehouse, and TNB sits in a player's own wallet or the tribe's shared treasury.
+// The places things are kept, named and pictured the same way everywhere: goods sit in a player's own pack or in the
+// country's stores (its warehouse and its food store), and TNB sits in a player's own wallet or the country's
+// treasury.
 export const ACCOUNTS = {
   goods: {personal: {icon: 'pack', text: 'My pack'}, tribe: {icon: 'warehouse', text: 'Country storage'}},
   tnb: {personal: {icon: 'tnb', text: 'My wallet'}, tribe: {icon: 'treasury', text: 'Treasury'}},

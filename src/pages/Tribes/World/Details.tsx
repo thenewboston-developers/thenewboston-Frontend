@@ -1,14 +1,14 @@
-// What the side of the plot map says about the selection: a building, defense or weapon with its production, work in
-// progress and actions, or a bare tile and what its ground is good for. Everything here is also reachable without the
-// map, through the list of what stands on the plot.
+// What the side of the plot map says about the selection: a building, defense or weapon with what it holds, the work
+// on it and what can be done with it, or a bare tile and what its ground is good for. Everything here is also
+// reachable without the map, through the list of what stands on the plot.
 
 import {KeyboardEvent, useEffect, useId, useRef, useState} from 'react';
-import {Crosshair, Hammer, Lock, X} from 'lucide-react';
+import {CircleAlert, Crosshair, Hammer, Lock, Shield, X} from 'lucide-react';
 
-import {TribesAccount, TribesBuilding, TribesPanelProps, TribesPlot, TribesState} from 'types/tribes';
+import {Tribe, TribesAccount, TribesBuilding, TribesPanelProps, TribesPlot, TribesState} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
-import {count, date, duration, label} from '../common';
+import {count, date, duration, isFacility, isTown, label, memberName, storeOf} from '../common';
 import Flag from '../components/Flag';
 import {goodsName} from '../Inventory/model';
 import {VEIN_TERRAINS} from '../IsoMap/placement';
@@ -21,10 +21,30 @@ import * as W from './Styles';
 
 type Catalog = TribesState['catalog'];
 
+const OPEN = ['queued', 'working'];
+
+// Why each of the country's own buildings cannot be demolished
+const TOWN_NOTES: Record<string, string> = {
+  food_store:
+    'Every country has one food store, on its capital since kickoff. It cannot be demolished, and it grows only by upgrading.',
+  treasury: 'Every country has one treasury, on its capital since kickoff. It cannot be upgraded or demolished.',
+  warehouse:
+    'Every country has one warehouse, on its capital since kickoff. It cannot be demolished, and it grows only by upgrading.',
+};
+
+// Only buildings have levels, and the treasury has just the one
 const statusText = (catalog: Catalog, building: TribesBuilding) => {
   if (building.status === 'constructing') return 'Under construction';
   if (building.status === 'upgrading') return `Upgrading to level ${building.level + 1}`;
-  return entityKind(catalog, building.item) === 'building' ? `Level ${building.level}` : 'Ready';
+  return entityKind(catalog, building.item) === 'building' && building.item !== 'treasury'
+    ? `Level ${building.level}`
+    : 'Ready';
+};
+
+// How much the country's warehouse or food store holds of what it has room for
+const storeRoom = (tribe: Tribe | undefined, item: string) => {
+  if (item !== 'food_store' && item !== 'warehouse') return null;
+  return tribe?.storage?.[item === 'food_store' ? 'food' : 'materials'] ?? null;
 };
 
 export const EntityCard = ({
@@ -41,7 +61,8 @@ export const EntityCard = ({
   plot,
   source,
   state,
-}: Pick<TribesPanelProps, 'act' | 'busy' | 'canPlay' | 'go' | 'now' | 'state'> & {
+  tribe,
+}: Pick<TribesPanelProps, 'act' | 'busy' | 'canPlay' | 'go' | 'now' | 'state' | 'tribe'> & {
   building: TribesBuilding;
   leader: boolean;
   onChanged: () => void;
@@ -57,24 +78,45 @@ export const EntityCard = ({
   const card = useRef<HTMLDivElement>(null);
   const {catalog} = state;
   const kind = entityKind(catalog, building.item);
-  // Only the leader demolishes, and never a house or a site still being worked on
+  const town = isTown(catalog, building.item);
+  const weapon = catalog.units[building.item];
+  const unit = weapon ? state.units.find((entry) => entry.id === building.id) : undefined;
+  const listed = unit?.listing_id !== undefined;
+  // Crafting queued or under way at this furnace or workshop, the soonest to finish first
+  const crafts =
+    own && isFacility(catalog, building.item)
+      ? state.jobs
+          .filter((entry) => entry.facility_id === building.id && OPEN.includes(entry.status))
+          .sort((a, b) => Date.parse(a.end_at) - Date.parse(b.end_at))
+      : [];
+  // Only the leader demolishes, and never a house, one of the country's own three buildings, a site still being
+  // worked on or a weapon that is for sale
   const demolishable =
-    own && canPlay && leader && kind === 'building' && building.item !== 'house' && building.status === 'ready';
+    own && canPlay && leader && building.item !== 'house' && !town && building.status === 'ready' && !listed;
+  const demolishBlocker = crafts.length
+    ? 'Work is queued or running here. It can be demolished once that work is finished or cancelled.'
+    : null;
   const demolishButton = useRef<HTMLButtonElement>(null);
+  const demolishReasonId = useId();
+  const full = own && building.stored !== undefined && building.capacity > 0 && building.stored >= building.capacity;
   const job = own ? workOn(state.jobs, building.id) : undefined;
+  const makes = catalog.buildings[building.item]?.resource ?? null;
+  const room = own && town ? storeRoom(tribe, building.item) : null;
   // Work is cancelled only by the player who queued it. Everything it set aside comes back.
   const cancellable = !!job && canPlay && job.user_id === state.viewer?.id;
   const fraction = job ? jobFraction(job, now) : null;
   const keepButton = useRef<HTMLButtonElement>(null);
   const name = label(building.item).toLowerCase();
-  const weapon = catalog.units[building.item];
-  const unit = weapon ? state.units.find((entry) => entry.id === building.id) : undefined;
   const target = state.tribes.find((entry) => entry.id === unit?.target_id);
+  // Houses and the treasury stay as they are
   const upgradable =
     kind === 'building' &&
     building.status === 'ready' &&
     building.item !== 'house' &&
+    building.item !== 'treasury' &&
     building.level < catalog.max_building_level;
+  // What one more level of a warehouse or food store adds
+  const upgradeRoom = catalog.store_room?.[building.item as 'food_store' | 'warehouse'];
   // An upgrade costs the building's recipe and an hour of work for each level it already has
   const upgradeNeeds = Object.fromEntries(
     Object.entries(catalog.recipes[building.item]?.inputs ?? {}).map(([good, amount]) => [
@@ -144,7 +186,8 @@ export const EntityCard = ({
           <Lock size={12} /> Target classified
         </>
       );
-    if (!target) return 'No target';
+    if (listed) return 'For sale, so it has no target';
+    if (!target) return 'No target, so it does not fight';
     return (
       <>
         Aimed at <Flag code={target.country_code} decorative name={target.name} size={14} /> {target.name}
@@ -187,11 +230,49 @@ export const EntityCard = ({
         </S.Hint>
       )}
       {cancellable && <S.Hint>Cancelling returns its materials to where they came from.</S.Hint>}
-      {building.rate > 0 && (
+      {job && kind !== 'building' && (
+        <S.Hint>A {kind} is built where it stands. Its work cannot be finished early with TNB.</S.Hint>
+      )}
+      {(building.rate > 0 || (own && makes && building.status !== 'constructing')) && (
         <p>
           {own ? `${count(building.stored)} / ${count(building.capacity)} stored · ` : ''}
           {count(building.rate)} / hour
         </p>
+      )}
+      {own && makes && building.status !== 'constructing' && (
+        <S.Hint>
+          {full ? (
+            <>
+              <CircleAlert size={12} /> Full, so it has stopped. It starts again once its {label(makes).toLowerCase()}{' '}
+              is collected into the {label(storeOf(catalog, makes)).toLowerCase()}.
+            </>
+          ) : (
+            `It keeps what it makes until a citizen collects it into the ${label(storeOf(catalog, makes)).toLowerCase()}, and stops when it is full.`
+          )}
+        </S.Hint>
+      )}
+      {room && (
+        <p>
+          {count(room.used)} / {count(room.capacity)} spaces used
+        </p>
+      )}
+      {own && building.item === 'treasury' && <p>{count(tribe?.treasury)} TNB</p>}
+      {crafts.length > 0 && (
+        <W.Works aria-label={`Work at the ${name}`}>
+          {crafts.map((entry) => (
+            <li key={entry.id}>
+              <ItemIcon item={entry.item} size={18} />
+              <span>
+                {memberName(state, entry.user_id)} · {goodsName(entry.item, entry.quantity)}
+              </span>
+              <small>
+                {entry.status === 'working'
+                  ? `${duration(Math.max(0, Date.parse(entry.end_at) - now) / 1000)} left`
+                  : 'Queued'}
+              </small>
+            </li>
+          ))}
+        </W.Works>
       )}
       {building.remaining_seconds !== null && building.remaining_seconds !== undefined && (
         <S.Hint>
@@ -210,10 +291,18 @@ export const EntityCard = ({
           )}
         </S.Hint>
       )}
+      {weapon && unit && own && (
+        <S.Hint>
+          {listed
+            ? 'It stays here and does not fight until it is bought or its listing is cancelled.'
+            : 'It belongs to the country. Only the leader moves, aims or sells it.'}
+        </S.Hint>
+      )}
       {kind === 'defense' && (
         <S.Hint>
-          Adds {count(catalog.defenses[building.item])} to the country&apos;s defense, which blocks that much incoming
-          damage in the Great War.
+          <Shield size={12} /> Adds {count(catalog.defenses[building.item])} to the country&apos;s defense, which blocks
+          that much incoming damage in the Great War. It counts the same wherever it stands: it protects the whole
+          country, not this plot. A defense is never moved or sold.
         </S.Hint>
       )}
       {own && canPlay && upgradable && (
@@ -224,6 +313,7 @@ export const EntityCard = ({
               .map(([good, amount]) => goodsName(good, amount))
               .join(', ')}{' '}
             from {source === 'tribe' ? 'country storage' : 'your pack'}.
+            {upgradeRoom ? ` Adds room for ${count(upgradeRoom)} more.` : ''}
           </S.Hint>
           <W.Outlook>
             <W.Problem aria-live="polite" id={upgradeReasonId}>
@@ -237,7 +327,7 @@ export const EntityCard = ({
       )}
       {own && canPlay && (
         <S.Actions>
-          {building.rate > 0 && (
+          {makes && building.status !== 'constructing' && (
             <S.Button disabled={busy || (building.stored ?? 0) <= 0} onClick={handleCollect}>
               Collect what fits
             </S.Button>
@@ -252,9 +342,9 @@ export const EntityCard = ({
               Upgrade
             </S.Button>
           )}
-          {weapon && go && (
-            <S.Button $secondary onClick={() => go('military')}>
-              Aim or move in Military
+          {weapon && unit && go && (
+            <S.Button $secondary onClick={() => go(`military?weapon=${unit.id}`)}>
+              {leader && !listed ? 'Aim or move in Military' : 'See it in Military'}
             </S.Button>
           )}
           {cancellable && (
@@ -265,8 +355,9 @@ export const EntityCard = ({
           {demolishable && (
             <S.Button
               $variant="danger"
+              aria-describedby={demolishBlocker ? demolishReasonId : undefined}
               aria-expanded={confirming}
-              disabled={busy}
+              disabled={busy || !!demolishBlocker}
               onClick={() => setConfirming((value) => !value)}
               ref={demolishButton}
             >
@@ -275,11 +366,13 @@ export const EntityCard = ({
           )}
         </S.Actions>
       )}
-      {confirming && demolishable && (
+      {demolishable && demolishBlocker && <S.Hint id={demolishReasonId}>{demolishBlocker}</S.Hint>}
+      {confirming && demolishable && !demolishBlocker && (
         <W.Confirm aria-label="Confirm demolition" role="group">
           <p>
             <strong>
-              Demolish this {name} (level {building.level})?
+              Demolish this {name}
+              {kind === 'building' ? ` (level ${building.level})` : ''}?
             </strong>{' '}
             This cannot be undone, and nothing is refunded.
           </p>
@@ -302,6 +395,7 @@ export const EntityCard = ({
       {building.item === 'house' && building.status === 'ready' && (
         <S.Hint>A permanent home for one citizen. This house cannot be demolished.</S.Hint>
       )}
+      {town && <S.Hint>{TOWN_NOTES[building.item]}</S.Hint>}
     </S.Card>
   );
 };

@@ -29,9 +29,6 @@ const NOTE_COLORS: Record<NoteTone, string> = {
 
 const SELECTED = {line: palette.moss, wash: '#eef6ee'};
 
-// A likely loss of goods: amber, darker than a passing warning so it holds 4.5:1 on its own wash
-const LOSS = {line: '#efdcae', text: '#7a5210'};
-
 const still = css`
   @media (prefers-reduced-motion: reduce) {
     animation: none;
@@ -518,71 +515,6 @@ export const KindTag = styled.span<{$kind: Kind}>`
   white-space: nowrap;
 `;
 
-export const Ledger = styled.dl<{$columns?: number}>`
-  background: rgba(255, 255, 255, 0.72);
-  border: 1px solid ${LOSS.line};
-  border-radius: 10px;
-  display: grid;
-  grid-template-columns: repeat(${({$columns = 3}) => $columns}, minmax(0, 1fr));
-  margin: 0;
-
-  > div {
-    min-width: 0;
-    padding: 7px 9px 8px;
-  }
-
-  > div + div {
-    border-left: 1px solid ${LOSS.line};
-  }
-
-  dt {
-    color: ${palette.muted};
-    font-size: 11px;
-    font-weight: 650;
-    line-height: 1.35;
-    white-space: nowrap;
-  }
-
-  dd {
-    color: ${palette.text};
-    font-feature-settings: 'tnum';
-    font-size: 15px;
-    font-weight: 750;
-    letter-spacing: -0.02em;
-    line-height: 1.3;
-    margin: 2px 0 0;
-  }
-
-  dd small {
-    color: ${palette.muted};
-    font-size: 11.5px;
-    font-weight: 600;
-    letter-spacing: 0;
-    white-space: nowrap;
-  }
-
-  /* Four figures do not fit side by side in a narrow panel: two rows of two */
-  ${({$columns = 3}) =>
-    $columns > 3 &&
-    css`
-      @container tribes-loss (max-width: 320px) {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-
-        > div:nth-child(odd) {
-          border-left: 0;
-        }
-
-        > div:nth-child(n + 3) {
-          border-top: 1px solid ${LOSS.line};
-        }
-      }
-    `}
-`;
-export const LedgerLoss = styled.div`
-  dd {
-    color: ${palette.emberDeep};
-  }
-`;
 export const Legend = styled.p`
   align-items: center;
   color: ${palette.muted};
@@ -604,56 +536,6 @@ export const Legend = styled.p`
     display: inline-block;
     height: 10px;
     width: 10px;
-  }
-`;
-// A delivery that will not all fit: what would be lost and the ways to avoid it
-export const Loss = styled.div`
-  background: ${palette.goldWash};
-  border: 1px solid ${LOSS.line};
-  border-radius: 12px;
-  container: tribes-loss / inline-size;
-  display: grid;
-  gap: 10px;
-  padding: 12px;
-`;
-export const LossFoot = styled.p`
-  color: ${palette.muted};
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.45;
-  margin: 0;
-`;
-export const LossHead = styled.div`
-  align-items: flex-start;
-  display: flex;
-  gap: 8px;
-
-  svg {
-    color: ${LOSS.text};
-    flex-shrink: 0;
-    margin-top: 2px;
-  }
-
-  div {
-    min-width: 0;
-  }
-
-  strong {
-    color: ${LOSS.text};
-    display: block;
-    font-size: 14px;
-    font-weight: 750;
-    letter-spacing: -0.01em;
-    line-height: 1.35;
-  }
-
-  span {
-    color: ${palette.text};
-    display: block;
-    font-size: 12.5px;
-    font-weight: 500;
-    line-height: 1.45;
-    margin-top: 1px;
   }
 `;
 
@@ -810,6 +692,16 @@ export const NextTitle = styled.h3`
     letter-spacing: 0;
     text-transform: none;
   }
+`;
+
+// Said where the Finish button would stand, on work that TNB cannot hurry
+export const NoFinish = styled.span`
+  color: ${palette.muted};
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  max-width: 21ch;
+  text-align: right;
 `;
 
 export const Note = styled.p<{$tone?: NoteTone}>`
@@ -1043,6 +935,28 @@ export const Option = styled.label<{$locked?: boolean; $off?: boolean}>`
   ${still};
 `;
 
+// The recipes made in one place, under the name of that place
+export const OptionGroup = styled.div`
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+`;
+
+export const OptionGroupLabel = styled.div`
+  align-items: baseline;
+  color: ${palette.faint};
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  font-weight: 650;
+  gap: 2px 10px;
+  justify-content: space-between;
+
+  span {
+    color: ${palette.goldDeep};
+  }
+`;
+
 export const OptionMark = styled.i<{$tone: 'boost' | 'lock' | 'slow'}>`
   align-items: center;
   background: ${({$tone}) => ($tone === 'boost' ? palette.goldBright : palette.white)};
@@ -1073,7 +987,18 @@ export const Options = styled.div`
   grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
 `;
 
-// Where goods come from or go to: the player's own pack or the country's storage, each with what matters about it now
+// How much the gatherer's pack still takes, under the hours it limits. Room for two lines is kept, and for three
+// where the form is narrow, so a line that changes with the hours never moves what is below it.
+export const PackRoom = styled(Note)`
+  min-height: calc(2 * 1.45em);
+
+  @media (max-width: 520px) {
+    min-height: calc(3 * 1.45em);
+  }
+`;
+
+// Where a craft's materials come from: the player's own pack or the country's storage, each with what matters about
+// it now
 export const Place = styled.label`
   display: block;
   min-width: 0;
@@ -1235,37 +1160,17 @@ export const QuickButton = styled.button<{$on: boolean}>`
 
   ${still};
 `;
-export const Remedies = styled.div`
-  display: grid;
-  gap: 6px;
-  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
-`;
-// One way out of a loss. Choosing it changes the form, so the player sees what will be queued before queueing it.
-export const Remedy = styled.button`
+
+// Where a craft's goods go back to, and the room there. It is a statement and not a choice, so it is drawn flat.
+export const Route = styled.div`
   align-items: center;
-  background: ${palette.white};
-  border: 1px solid ${LOSS.line};
-  border-radius: 10px;
-  color: ${palette.text};
-  cursor: pointer;
+  background: ${palette.paper};
+  border: 1px solid ${palette.lineSoft};
+  border-radius: 12px;
   display: flex;
-  font: inherit;
-  gap: 9px;
+  gap: 10px;
   min-width: 0;
-  padding: 8px 8px 8px 10px;
-  text-align: left;
-  transition:
-    border-color 0.15s ease,
-    box-shadow 0.15s ease;
-
-  > svg {
-    color: ${palette.moss};
-    flex-shrink: 0;
-  }
-
-  > svg:last-child {
-    color: ${palette.faint};
-  }
+  padding: 9px 12px 9px 10px;
 
   > span {
     flex: 1;
@@ -1273,6 +1178,7 @@ export const Remedy = styled.button`
   }
 
   b {
+    color: ${palette.text};
     display: block;
     font-size: 13px;
     font-weight: 650;
@@ -1280,25 +1186,13 @@ export const Remedy = styled.button`
   }
 
   small {
-    color: #2a6248;
+    color: ${palette.muted};
     display: block;
     font-feature-settings: 'tnum';
     font-size: 11.5px;
     font-weight: 600;
     line-height: 1.35;
   }
-
-  &:hover {
-    border-color: ${palette.moss};
-    box-shadow: 0 1px 2px rgba(28, 43, 37, 0.08);
-  }
-
-  &:focus-visible {
-    box-shadow: ${shadows.focus};
-    outline: none;
-  }
-
-  ${still};
 `;
 
 export const Step = styled.div`
@@ -1324,7 +1218,44 @@ export const StepLabel = styled.div`
   }
 `;
 
-// What the work will make and when, kept in one place that is always there so nothing jumps as choices change
+// Gathers that a full pack ended early, said at the foot of the queue they have left
+export const Stopped = styled.div`
+  align-items: flex-start;
+  background: ${palette.goldWash};
+  border: 1px solid #efdcae;
+  border-radius: 12px;
+  color: ${palette.text};
+  display: flex;
+  font-size: 12.5px;
+  gap: 8px;
+  line-height: 1.45;
+  margin-top: 14px;
+  padding: 10px 12px;
+
+  > svg {
+    color: ${palette.goldDeep};
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  > div {
+    min-width: 0;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  small {
+    color: ${palette.muted};
+    display: block;
+    font-size: inherit;
+    margin-top: 2px;
+  }
+`;
+
+// What the work will make and when, kept in one place that is always there so nothing jumps as choices change. Its
+// note keeps room for two lines, and for three where the form is narrow, which is as far as the longest one runs.
 export const Summary = styled.div`
   background: ${palette.paper};
   border: 1px dashed ${palette.line};
@@ -1332,6 +1263,16 @@ export const Summary = styled.div`
   display: grid;
   gap: 10px;
   padding: 12px 14px;
+
+  > p {
+    min-height: calc(2 * 1.45em);
+  }
+
+  @media (max-width: 520px) {
+    > p {
+      min-height: calc(3 * 1.45em);
+    }
+  }
 `;
 
 export const SummaryMain = styled.div`
@@ -1382,6 +1323,7 @@ export const TextButton = styled.button`
     outline: none;
   }
 `;
+
 export const Timeline = styled.div`
   margin: 16px 0 18px;
 `;
@@ -1447,9 +1389,4 @@ export const VisuallyHidden = styled.span`
   position: absolute;
   white-space: nowrap;
   width: 1px;
-`;
-
-export const Where = styled.div`
-  display: grid;
-  gap: 8px;
 `;

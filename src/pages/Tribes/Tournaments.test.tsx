@@ -173,7 +173,7 @@ test('signed-out visitors can read country rules even when the catalog is unavai
   for (const rule of [
     'Nobody sees the running totals',
     'population',
-    'Finished houses are permanent',
+    'never a house, the warehouse, the food store or the treasury',
     'Reserved ingredients and sell listings still occupy their original storage',
     'unused personal reservations are lost',
     'shared computer-game win rewards',

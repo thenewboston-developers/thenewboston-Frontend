@@ -45,11 +45,11 @@ const capitalize = (text: string) => text.replace(/^./, (char) => char.toUpperCa
 const possessive = (name: string) => (name.endsWith('s') ? `${name}'` : `${name}'s`);
 const verb = (amount: number) => (amount === 1 ? 'is' : 'are');
 
-// Sends goods beyond the player's own storage: to a teammate's pack, or to another country's warehouse or silo. Moves
-// between the player's pack and their own country's storage are made on the stacks themselves, above this form. Every
-// choice names whose storage it is, and the form checks what it can before sending: the amount free at the source and
-// the room at the destination. Another country's room is private, so the server is asked whether the chosen amount
-// fits.
+// Sends goods beyond the player's own storage: to a fellow citizen's pack, or to another country's warehouse or food
+// store. Moves between the player's pack and their own country's storage are made on the stacks themselves, above
+// this form. Every choice names whose storage it is, and the form checks what it can before sending: the amount free
+// at the source and the room at the destination. Another country's room is private, so the server is asked whether
+// the chosen amount fits.
 const Transfer = ({
   act,
   busy,
@@ -351,8 +351,10 @@ const Transfer = ({
       <h2 id={`${formId}-title`}>Give or send goods</h2>
       <S.Muted>
         {tribe
-          ? `From your pack or ${possessive(tribe.name)} storage to a fellow citizen's pack, or to another country's warehouse or silo.`
-          : "From your pack to another country's warehouse or silo. Giving to a fellow citizen takes a country of your own."}
+          ? `From your pack or ${possessive(tribe.name)} storage to a fellow citizen's pack, or to another country's ` +
+            'warehouse or food store.'
+          : "From your pack to another country's warehouse or food store. Giving to a fellow citizen takes a country " +
+            'of your own.'}
       </S.Muted>
       <S.Composer noValidate onSubmit={handleSubmit}>
         <S.ComposerGrid>

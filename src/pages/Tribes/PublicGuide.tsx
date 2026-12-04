@@ -1,3 +1,5 @@
+// The public handbook page: the guide with the live catalog, for anyone who has not opened a tournament
+
 import {useEffect, useState} from 'react';
 import {Link} from 'react-router-dom';
 import {ArrowLeft, RefreshCw} from 'lucide-react';
