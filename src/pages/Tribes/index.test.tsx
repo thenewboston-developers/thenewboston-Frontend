@@ -1608,6 +1608,61 @@ test('shows country damage to members and safe leader attribution in battle hist
   expect(container.querySelector('a[href="/profile/null"]')).toBeNull();
 });
 
+test('puts countries with equal scores on the same podium step', async () => {
+  state.tournament.status = 'finished';
+  const standing = (tribe_id: number, name: string, score: number, rank: number) => ({
+    attacks: [],
+    blocked: 0,
+    defense: 0,
+    incoming: 0,
+    name,
+    outgoing: score,
+    rank,
+    raw_incoming: 0,
+    score,
+    tribe_id,
+  });
+  const step = (rank: number) => container.querySelector(`[aria-label="Rank ${rank}"]`);
+  state.tribes.push(
+    {...state.tribes[1], country_code: 'BR', id: 3, members: [], name: 'Brazil'},
+    {...state.tribes[1], country_code: 'CA', id: 4, members: [], name: 'Canada'},
+  );
+  state.battle = {
+    attacks: [],
+    standings: [
+      standing(1, 'United States', 0, 1),
+      standing(2, 'India', 0, 1),
+      standing(3, 'Brazil', 0, 1),
+      standing(4, 'Canada', 0, 1),
+    ],
+  };
+  await render('history');
+  // Nobody attacked: all four countries are first, the fourth included, on one step that carries the rank once
+  expect(step(1)).toHaveTextContent('United StatesIndiaBrazilCanadaTied at 0 net1');
+  expect(step(1)!.querySelectorAll('[role="img"]')).toHaveLength(4);
+  expect(new Set([...step(1)!.querySelectorAll('[role="img"] svg')].map((flag) => flag.getAttribute('width')))).toEqual(
+    new Set(['66']),
+  );
+  expect(step(2)).toBeNull();
+  expect(step(3)).toBeNull();
+  expect(container).toHaveTextContent('Your country rank#1tied');
+
+  state.battle = {
+    attacks: [],
+    standings: [
+      standing(1, 'United States', 40, 1),
+      standing(2, 'India', 40, 1),
+      standing(3, 'Brazil', -30, 3),
+      standing(4, 'Canada', -50, 4),
+    ],
+  };
+  await render('history');
+  expect(step(1)).toHaveTextContent('United StatesIndiaTied at +40 net1');
+  expect(step(2)).toBeNull();
+  expect(step(3)).toHaveTextContent('Brazil-30 net3');
+  expect(container).toHaveTextContent('Your country rank#1tied');
+});
+
 test('shows a nonmember applicant’s supplied username to the receiving leader', async () => {
   state.applications = [
     {

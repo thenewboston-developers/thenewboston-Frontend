@@ -8,16 +8,16 @@ import AnimatedNumber from '../components/AnimatedNumber';
 import EmptyState from '../components/EmptyState';
 import Flag from '../components/Flag';
 
+import {isTied, podiumSteps} from './podium';
 import * as S from './Styles';
 
+const signed = (score: number) => `${score > 0 ? '+' : ''}${count(score)}`;
+
 const History = ({state, tribe}: TribesPanelProps) => {
-  const result = state.battle?.standings.find((row) => row.tribe_id === tribe?.id);
+  const standings = state.battle?.standings ?? [];
+  const result = standings.find((row) => row.tribe_id === tribe?.id);
   const team = (id: number) => state.tribes.find((entry) => entry.id === id);
-  const podium = state.battle?.standings.filter((row) => row.rank <= 3).slice(0, 3) ?? [];
-  const strongest = Math.max(
-    1,
-    ...(state.battle?.standings.map((row) => Math.max(row.outgoing, row.raw_incoming)) ?? []),
-  );
+  const strongest = Math.max(1, ...standings.map((row) => Math.max(row.outgoing, row.raw_incoming)));
   const heaviest = Math.max(1, ...(state.battle?.attacks.map((attack) => attack.raw_damage) ?? []));
   return (
     <S.Stack>
@@ -39,21 +39,25 @@ const History = ({state, tribe}: TribesPanelProps) => {
           </EmptyState>
         ) : (
           <S.Podium>
-            {podium.map((row, index) => {
-              const entry = team(row.tribe_id);
-              const place = Math.min(3, index + 1);
-              return (
-                <S.Pedestal $place={place} key={row.tribe_id}>
-                  <Flag code={entry?.country_code} name={entry?.name ?? row.name} size={place === 1 ? 66 : 52} />
-                  <strong>{row.name}</strong>
-                  <small>
-                    {row.score > 0 ? '+' : ''}
-                    {count(row.score)} net
-                  </small>
-                  <div>{row.rank}</div>
-                </S.Pedestal>
-              );
-            })}
+            {podiumSteps(standings).map(({rank, rows}) => (
+              <S.Step $rank={rank} $size={rows.length} aria-label={`Rank ${rank}`} key={rank} role="group">
+                <S.Winners>
+                  {rows.map((row) => {
+                    const entry = team(row.tribe_id);
+                    return (
+                      <S.Winner key={row.tribe_id}>
+                        <Flag code={entry?.country_code} name={entry?.name ?? row.name} size={rank === 1 ? 66 : 52} />
+                        <strong>{row.name}</strong>
+                      </S.Winner>
+                    );
+                  })}
+                </S.Winners>
+                <S.StepScore $shared={rows.length > 1}>
+                  {rows.length > 1 ? `Tied at ${signed(rows[0].score)} net` : `${signed(rows[0].score)} net`}
+                </S.StepScore>
+                <S.Pedestal $rank={rank}>{rank}</S.Pedestal>
+              </S.Step>
+            ))}
           </S.Podium>
         )}
       </S.Card>
@@ -99,10 +103,7 @@ const History = ({state, tribe}: TribesPanelProps) => {
                       </td>
                       <td>{count(row.blocked)}</td>
                       <td>
-                        <S.Score $positive={row.score >= 0}>
-                          {row.score > 0 ? '+' : ''}
-                          {count(row.score)}
-                        </S.Score>
+                        <S.Score $positive={row.score >= 0}>{signed(row.score)}</S.Score>
                       </td>
                     </tr>
                   );
@@ -121,6 +122,7 @@ const History = ({state, tribe}: TribesPanelProps) => {
             <div>
               <span>Your country rank</span>
               <strong>#{result.rank}</strong>
+              {isTied(standings, result) && <small>tied</small>}
             </div>
           </S.Stat>
           <S.Stat>

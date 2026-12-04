@@ -1,5 +1,7 @@
 import styled, {keyframes} from 'styled-components';
 
+import {breakpoints} from 'styles';
+
 import {easing, fonts, palette} from '../theme';
 
 export * from '../Styles';
@@ -92,59 +94,31 @@ export const Intro = styled.div`
   }
 `;
 
-export const Pedestal = styled.div<{$place: number}>`
-  align-items: center;
+// One step of the podium. Its height, colour and place in the row come from the rank alone, so countries that share a
+// rank stand on the same step.
+export const Pedestal = styled.div<{$rank: number}>`
+  align-items: flex-start;
+  animation: ${grow} 0.9s ${easing.out} both;
+  animation-delay: ${({$rank}) => (3 - $rank) * 0.15}s;
+  background: ${({$rank}) =>
+    ({
+      1: `linear-gradient(180deg, ${palette.goldBright}, ${palette.gold})`,
+      2: 'linear-gradient(180deg, #dfe6ea, #a9b6be)',
+      3: 'linear-gradient(180deg, #d9a273, #a86a32)',
+    })[$rank]};
+  border-radius: 14px 14px 0 0;
+  color: #2b1e05;
   display: flex;
-  flex: 1;
-  flex-direction: column;
-  max-width: 220px;
-  min-width: 0;
-  order: ${({$place}) => ({1: 2, 2: 1, 3: 3})[$place] ?? $place};
-  text-align: center;
-
-  strong {
-    color: ${palette.white};
-    display: block;
-    font-size: 15px;
-    margin-top: 8px;
-    overflow-wrap: anywhere;
-  }
-
-  small {
-    color: #a9bfb1;
-    display: block;
-    font-size: 12px;
-    font-weight: 600;
-    margin-bottom: 10px;
-  }
-
-  > div {
-    align-items: flex-start;
-    animation: ${grow} 0.9s ${easing.out} both;
-    animation-delay: ${({$place}) => (3 - $place) * 0.15}s;
-    background: ${({$place}) =>
-      ({
-        1: `linear-gradient(180deg, ${palette.goldBright}, ${palette.gold})`,
-        2: 'linear-gradient(180deg, #dfe6ea, #a9b6be)',
-        3: 'linear-gradient(180deg, #d9a273, #a86a32)',
-      })[$place]};
-    border-radius: 14px 14px 0 0;
-    color: #2b1e05;
-    display: flex;
-    font-family: ${fonts.display};
-    font-size: 34px;
-    font-weight: 700;
-    height: ${({$place}) => ({1: 132, 2: 96, 3: 70})[$place]}px;
-    justify-content: center;
-    padding-top: 10px;
-    transform-origin: 50% 100%;
-    width: 100%;
-  }
+  font-family: ${fonts.display};
+  font-size: 34px;
+  font-weight: 700;
+  height: ${({$rank}) => ({1: 132, 2: 96, 3: 70})[$rank]}px;
+  justify-content: center;
+  padding-top: 10px;
+  transform-origin: 50% 100%;
 
   @media (prefers-reduced-motion: reduce) {
-    > div {
-      animation: none;
-    }
+    animation: none;
   }
 `;
 
@@ -198,6 +172,26 @@ export const Side = styled.div`
   }
 `;
 
+// A step is as wide as up to three countries; a larger tie wraps onto more rows above it instead. However crowded
+// its neighbours are, a step keeps the width it has on a podium of three, so a country's name still fits on it.
+export const Step = styled.div<{$rank: number; $size: number}>`
+  display: flex;
+  flex: ${({$size}) => Math.min($size, 3)} 1 0;
+  flex-direction: column;
+  max-width: ${({$size}) => Math.min($size, 3) * 220}px;
+  min-width: min(96px, 30%);
+  order: ${({$rank}) => ({1: 2, 2: 1, 3: 3})[$rank] ?? $rank};
+  text-align: center;
+`;
+
+export const StepScore = styled.small<{$shared: boolean}>`
+  color: #a9bfb1;
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  margin: ${({$shared}) => ($shared ? 8 : 0)}px 0 10px;
+`;
+
 export const Tile = styled.div`
   align-items: center;
   background: #faf7ee;
@@ -219,4 +213,32 @@ export const Tile = styled.div`
     font-size: 20px;
     letter-spacing: -0.02em;
   }
+`;
+
+export const Winner = styled.div`
+  align-items: center;
+  display: flex;
+  flex: 1 1 96px;
+  flex-direction: column;
+  max-width: 220px;
+  min-width: 0;
+
+  strong {
+    color: ${palette.white};
+    display: block;
+    font-size: 15px;
+    margin-top: 8px;
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: ${breakpoints.mini}) {
+    flex-basis: 84px;
+  }
+`;
+
+export const Winners = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 10px;
+  justify-content: center;
 `;
