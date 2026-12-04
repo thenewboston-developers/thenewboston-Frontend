@@ -1712,22 +1712,29 @@ test('checks the combined order against pack capacity', async () => {
   expect(action).not.toHaveBeenCalled();
 });
 
-test('includes weapon footprint placement in a country order', async () => {
+test('buys a weapon for the country on the spot the leader chose on the plot map', async () => {
   state.listings = [
     {id: 7, kind: 'sell', item: 'catapult', quantity: 1, price: 20, user_id: 3, tribe_id: 2, account: 'tribe'},
   ];
+  servePlots();
   await render('market');
   expect(container.querySelector('[name="quantity-7"]')).toBeNull();
-  await act(async () => button('Buy for United States').click());
-  await act(async () => button('Add').click());
-  await change(container.querySelector('[name="plot-7"]')!, '1');
-  await change(container.querySelector('[name="column-7"]')!, '5');
-  await change(container.querySelector('[name="row-7"]')!, '6');
-  await submit('Buy');
+  await act(async () => button('Place and buy').click());
+  // The purchase takes over the screen. It is drawn over the whole page, outside the game's own element.
+  const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+  expect(container.contains(dialog)).toBe(false);
+  expect(dialog).toHaveAccessibleName('Buy and place the catapult');
+  const plotMap = dialog.querySelector<HTMLElement>('[role="application"][aria-label^="Plot map"]')!;
+  await press(plotMap, [...repeat('ArrowLeft', 3), ...repeat('ArrowUp', 2), 'Enter']);
+  expect(action).not.toHaveBeenCalled();
+  expect(dialog).toHaveTextContent('Catapult from India, standing on Land (1, 1), tile 5, 6');
+  const buy = Array.from(dialog.querySelectorAll('button')).find((entry) => entry.textContent === 'Buy for 20 TNB')!;
+  await act(async () => buy.click());
   expect(action).toHaveBeenCalledWith('fill_listings', {
     account: 'tribe',
-    orders: [{listing_id: 7, quantity: 1, plot_id: 1, tile_x: 4, tile_y: 5}],
+    orders: [{listing_id: 7, plot_id: 1, quantity: 1, tile_x: 4, tile_y: 5}],
   });
+  expect(dialog).toHaveTextContent('Bought for 20 TNB from the treasury');
 });
 
 test('only reorders the viewer’s unstarted jobs', async () => {

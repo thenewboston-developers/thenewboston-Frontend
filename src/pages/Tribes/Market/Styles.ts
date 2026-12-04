@@ -279,7 +279,7 @@ export const Cost = styled.div<{$empty?: boolean}>`
   }
 `;
 
-// A second line inside a row: where a weapon will stand, or the question before a listing is cancelled
+// A second line inside a row: the question before a listing is cancelled
 export const Detail = styled.div<{$tone?: 'ember'}>`
   align-items: center;
   animation: ${fadeIn} 0.2s ${easing.out} both;
@@ -670,6 +670,33 @@ export const Own = styled.div`
   }
 `;
 
+// The way into buying a weapon or defense, which is given its spot before it is paid for. It takes the room of the
+// quantity and the cost, as a weapon has neither to fill in.
+export const Place = styled.div`
+  align-self: center;
+  grid-column: amount-start / cost-end;
+  grid-row: 1 / span 2;
+  min-width: 0;
+
+  button {
+    line-height: 1.2;
+    width: 100%;
+  }
+
+  @container market (max-width: 560px) {
+    grid-area: amount;
+
+    button {
+      gap: 5px;
+      padding: 6px 8px;
+    }
+
+    svg {
+      display: none;
+    }
+  }
+`;
+
 // The column title says "price" on a wide sheet; a narrow one has no titles, so the price says "each" itself
 export const Price = styled.div`
   ${numbers};
@@ -709,26 +736,6 @@ export const PriceGuide = styled.p`
     ${numbers};
     color: ${palette.text};
     font-weight: 650;
-  }
-`;
-
-export const Placement = styled.div`
-  display: grid;
-  flex: 1 1 100%;
-  gap: 10px;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
-
-  input,
-  select {
-    min-height: 38px !important;
-  }
-
-  @container market (max-width: 560px) {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-
-    label:first-child {
-      grid-column: 1 / -1;
-    }
   }
 `;
 
@@ -1013,42 +1020,6 @@ export const TabCount = styled.b`
   line-height: 1;
   min-width: 20px;
   padding: 4px 6px;
-`;
-
-export const Toggle = styled.button<{$on?: boolean}>`
-  align-items: center;
-  background: ${({$on}) => ($on ? palette.forest : palette.white)};
-  border: 1px solid ${({$on}) => ($on ? palette.forest : palette.line)};
-  border-radius: 10px;
-  color: ${({$on}) => ($on ? palette.white : palette.text)};
-  cursor: pointer;
-  display: inline-flex;
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 650;
-  gap: 6px;
-  justify-content: center;
-  min-height: 38px;
-  padding: 6px 10px;
-  transition:
-    background 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease;
-  width: 100%;
-
-  &:hover:enabled {
-    border-color: ${({$on}) => ($on ? palette.forest : '#cfc6ae')};
-  }
-
-  &:focus-visible {
-    box-shadow: ${shadows.focus};
-    outline: none;
-  }
-
-  &:disabled {
-    cursor: not-allowed;
-    opacity: 0.55;
-  }
 `;
 
 export const Toolbar = styled.div`

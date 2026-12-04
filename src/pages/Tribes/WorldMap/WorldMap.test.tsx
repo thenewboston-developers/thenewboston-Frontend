@@ -717,3 +717,11 @@ test('keys the viewer’s own country in its colour, only for a viewer who has o
   expect(cssOf(swatch('Your country')!, 'background')).toBe('rgba(40, 92, 123, 0.6)');
   expect(cssOf(swatch('Target in range')!, 'border-color')).toBe('#e2553f');
 });
+
+test('lists every country under the map, unless the map is told to go without the list', async () => {
+  await render();
+  expect(container).toHaveTextContent('India');
+  await render({countries: false});
+  expect(container).not.toHaveTextContent('India');
+  expect(swatch('Your country')).toBeDefined();
+});
