@@ -1022,14 +1022,14 @@ export const ThreadEmpty = styled.div`
   margin: auto 0;
 `;
 
-// Holds the conversation and what floats over it: the list of its pins and the place to drop pictures
+// Holds the conversation and what floats over it: the list of its pins and the place to drop pictures. It keeps one
+// height however little has been said. The height follows the window, so the whole chat still fits on the screen.
 export const ThreadFrame = styled.div`
   display: flex;
-  flex: 1;
+  flex: 1 0 auto;
   flex-direction: column;
+  height: clamp(320px, 52vh, 560px);
   isolation: isolate;
-  max-height: 380px;
-  min-height: 220px;
   position: relative;
 `;
 
