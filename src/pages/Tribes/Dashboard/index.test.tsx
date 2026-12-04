@@ -40,8 +40,34 @@ const render = async (state: TribesState = testState(), props: Partial<TribesPan
     );
   });
 
+// A citizen who has already worked here, so the overview opens on the briefing and not on the welcome
+const seasoned = () => {
+  const state = testState();
+  state.jobs = [
+    {
+      completed: 1,
+      destination: 'tribe',
+      end_at: '2026-12-10T11:00:00Z',
+      id: 1,
+      item: 'timber',
+      kind: 'gather',
+      plot_id: 1,
+      quantity: 1,
+      source: 'tribe',
+      start_at: '2026-12-10T10:00:00Z',
+      status: 'completed',
+      tribe_id: 1,
+      user_id: 1,
+    },
+  ];
+  return state;
+};
+
+const lines = () => Array.from(container.querySelectorAll('ol > li')).map((item) => item.textContent);
+
 beforeEach(() => {
   jest.clearAllMocks();
+  localStorage.clear();
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -105,7 +131,7 @@ test('shows the room left in the warehouse, the silo and the pack', async () => 
   state.tribes[0].storage = {food: {capacity: 100, used: 90}, materials: {capacity: 100, used: 120}};
   await render(state);
 
-  const stores = Array.from(container.querySelectorAll('section[aria-labelledby]')).map((store) => [
+  const stores = Array.from(container.querySelectorAll('section[aria-labelledby]:has([role="meter"])')).map((store) => [
     store.querySelector('h3')!.textContent,
     store.querySelector('[role="meter"]')!.getAttribute('aria-valuetext'),
     store.querySelector('[role="meter"]')!.getAttribute('aria-valuenow'),
@@ -124,19 +150,127 @@ test('shows the room left in the warehouse, the silo and the pack', async () => 
   expect(go).toHaveBeenLastCalledWith('inventory');
 });
 
-test('leads with what needs the player now and opens the section that fixes it', async () => {
-  const state = testState();
+test('lists what needs the player now, the most pressing first, with the way to each', async () => {
+  const state = seasoned();
   state.tribes[0].hungry = true;
   state.tribes[0].food = 0;
   await render(state);
 
-  expect(container.textContent).toContain('United States · Needs attention');
-  expect(container.textContent).toContain('Your citizens are hungry.');
+  expect(container.querySelector('h2')!.textContent).toBe('United States · 2 things need you');
+  expect(lines()).toEqual([
+    '1Needs you now: Your citizens are hungry. Gathering runs at half speed, except for wheat and fish.Craft food',
+    '2Needs you soon: You have no work queued. You do one job at a time. Idle hours never come back.Queue work',
+    'Next move: Raise your first building. Farms, mines and docks make goods while you are away.Manage buildings',
+  ]);
   expect(vital('Meals').textContent).toContain('No meals left. Gathering is halved, except wheat and fish.');
   await act(async () => buttonWith('Craft food').click());
   expect(go).toHaveBeenLastCalledWith('production');
-  await act(async () => buttonWith('Country and elections').click());
+  await act(async () => buttonWith('Manage buildings').click());
+  expect(go).toHaveBeenLastCalledWith('world');
+});
+
+test('keeps three lines when nothing needs the player, and says when more than three things do', async () => {
+  const state = seasoned();
+  state.jobs[0] = {...state.jobs[0], end_at: '2026-12-10T13:00:00Z', status: 'working'};
+  state.tribes[0].food = 100;
+  await render(state);
+  expect(container.querySelector('h2')!.textContent).toBe('United States · All caught up');
+  expect(lines()).toHaveLength(3);
+  expect(container.textContent).not.toContain('Top 3 shown');
+
+  state.jobs[0].status = 'completed';
+  state.tribes[0].hungry = true;
+  state.tribes[0].storage!.materials = {capacity: 100, used: 100};
+  state.applications = [
+    {id: 1, kind: 'application', payer: 'personal', status: 'pending', tribe_id: 1, user_id: 9, username: 'ana'},
+  ];
+  await render({...state});
+  expect(container.querySelector('h2')!.textContent).toBe('United States · 4 things need you');
+  expect(container.textContent).toContain('Top 3 shown');
+  expect(lines()).toHaveLength(3);
+  expect(lines()[1]).toBe('2Needs you now: ana wants to join. 1 request waiting.Review');
+  await act(async () => buttonWith('Review').click());
   expect(go).toHaveBeenLastCalledWith('rosters');
+});
+
+test('welcomes a citizen on their first visit with three first steps', async () => {
+  const chat = document.createElement('div');
+  chat.id = 'messages';
+  chat.appendChild(document.createElement('textarea'));
+  document.body.appendChild(chat);
+  const state = testState();
+  state.tribes[0].hungry = true;
+  await render(state);
+
+  expect(container.querySelector('h2')!.textContent).toBe('Welcome to United States, maya.');
+  expect(container.textContent).not.toContain('Your citizens are hungry.');
+  expect(lines()).toEqual([
+    '1Queue some work. Gather, craft or build. You do one job at a time.Queue work',
+    '2Say hello in the chat. Ask what the country needs most.Open the chat',
+    '3Skim the guide. How the days and the final battle work.Read the guide',
+  ]);
+
+  await act(async () => buttonWith('Queue work').click());
+  expect(go).toHaveBeenLastCalledWith('production');
+  await act(async () => buttonWith('Open the chat').click());
+  expect(document.activeElement).toBe(chat.querySelector('textarea'));
+  expect(go).toHaveBeenCalledTimes(1);
+  await act(async () => buttonWith('Read the guide').click());
+  expect(go).toHaveBeenLastCalledWith('guide');
+  expect(lines()[2]).toBe('Skim the guide. How the days and the final battle work. Done');
+
+  // The welcome ends with the first work queued, so it never hides what needs the player. The steps still open
+  // carry on as next moves.
+  const working = seasoned();
+  working.jobs[0] = {...working.jobs[0], end_at: '2026-12-10T13:00:00Z', status: 'working'};
+  working.tribes[0].hungry = true;
+  await render(working);
+  expect(container.querySelector('h2')!.textContent).toBe('United States · 1 thing needs you');
+  expect(lines().slice(0, 2)).toEqual([
+    '1Needs you now: Your citizens are hungry. Gathering runs at half speed, except for wheat and fish.Craft food',
+    'Next move: Say hello in the chat. Ask what the country needs most.Open the chat',
+  ]);
+  await act(async () => buttonWith('Open the chat').click());
+  expect(document.activeElement).toBe(chat.querySelector('textarea'));
+
+  // The message is read from the country's own record
+  const spoken = {...working, messages: [...working.messages]};
+  spoken.messages.push({
+    created_at: working.server_time,
+    from_tribe_id: 1,
+    id: 1,
+    text: 'Hello',
+    to_tribe_id: 1,
+    user_id: 1,
+    username: 'maya',
+  });
+  await render(spoken);
+  expect(container.textContent).not.toContain('Say hello in the chat.');
+  expect(container.textContent).not.toContain('Skim the guide.');
+  chat.remove();
+});
+
+test('lets a new citizen skip the welcome, and does not bring it back', async () => {
+  await render();
+  await act(async () => buttonWith('Skip').click());
+  expect(container.querySelector('h2')!.textContent).toBe('United States · 1 thing needs you');
+  expect(lines()[0]).toContain('You have no work queued.');
+
+  await act(async () => root.unmount());
+  root = createRoot(container);
+  await render();
+  expect(container.querySelector('h2')!.textContent).toBe('United States · 1 thing needs you');
+});
+
+test('does not welcome a player who has already worked here, or one who cannot play', async () => {
+  await render(seasoned());
+  expect(container.textContent).not.toContain('Welcome to United States');
+
+  localStorage.clear();
+  await act(async () => root.unmount());
+  root = createRoot(container);
+  await render(testState(), {canPlay: false});
+  expect(container.querySelector('h2')!.textContent).toBe('United States · All caught up');
 });
 
 test('leaves the world map to the World section', async () => {

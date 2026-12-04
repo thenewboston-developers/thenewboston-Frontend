@@ -2,7 +2,7 @@ import {TribesState, TribesUnit} from 'types/tribes';
 
 import {testState} from '../testState';
 
-import {armyVital, briefing, landVital, mealsVital, shelterVital} from './model';
+import {armyVital, briefing, firstSteps, isNewcomer, landVital, mealsVital, shelterVital} from './model';
 
 // The test tournament ends six and a half days after this moment, and its two citizens eat six meals a day
 const NOW = Date.parse('2026-12-10T12:00:00Z');
@@ -48,6 +48,9 @@ const settled = () => {
 };
 
 const brief = (state: TribesState, now = NOW, canPlay = true) => briefing(state, state.tribes[0], now, canPlay);
+const keys = (state: TribesState, now = NOW, canPlay = true) =>
+  brief(state, now, canPlay).items.map((item) => item.key);
+const line = (state: TribesState, key: string, now = NOW) => brief(state, now).items.find((item) => item.key === key);
 
 describe('shelter', () => {
   test('counts the beds left for new citizens', () => {
@@ -202,87 +205,161 @@ describe('army', () => {
 });
 
 describe('briefing', () => {
-  test('keeps the standing advice while nothing is pressing', () => {
-    expect(brief(settled())).toMatchObject({
-      action: {section: 'world', text: 'Manage buildings'},
-      headline: 'Feed your citizens. Build your country.',
-      signal: 'plain',
-    });
+  const applicant = (id: number, username: string, values = {}) => ({
+    id,
+    kind: 'application' as const,
+    payer: 'personal' as const,
+    status: 'pending',
+    tribe_id: 1,
+    user_id: id,
+    username,
+    ...values,
   });
 
-  test('keeps the standing advice for someone who cannot play', () => {
+  test('fills its three lines with next moves while nothing is pressing', () => {
+    const calm = brief(settled());
+    expect(calm.needs).toBe(0);
+    expect(calm.items.map((item) => [item.key, item.signal, item.action.section])).toEqual([
+      ['queue', 'plain', 'production'],
+      ['buildings', 'plain', 'world'],
+      ['country', 'plain', 'rosters'],
+    ]);
+    expect(calm.items[0].detail).toContain('23 more hours fit.');
+    expect(calm.items[1].headline).toBe('Raise your first building.');
+
+    const built = settled();
+    built.plots[0].buildings = ['farm'];
+    expect(line(built, 'buildings')!.headline).toBe('Collect from your buildings.');
+  });
+
+  test('offers only next moves to someone who cannot play', () => {
     const state = settled();
     state.tribes[0].hungry = true;
-    expect(brief(state, NOW, false).signal).toBe('plain');
+    expect(brief(state, NOW, false).needs).toBe(0);
+    expect(keys(state, NOW, false)).toEqual(['buildings', 'country', 'market']);
   });
 
-  test('puts hunger first', () => {
+  test('puts what costs the country now ahead of what can wait', () => {
     const state = settled();
     state.tribes[0].hungry = true;
     state.tribes[0].storage!.materials = {capacity: 100, used: 100};
-    expect(brief(state)).toMatchObject({
-      action: {section: 'production', text: 'Craft food'},
-      headline: 'Your citizens are hungry.',
-      signal: 'alert',
-    });
+    expect(brief(state).needs).toBe(2);
+    expect(brief(state).items.slice(0, 2)).toMatchObject([
+      {action: {section: 'production', text: 'Craft food'}, headline: 'Your citizens are hungry.', signal: 'alert'},
+      {action: {section: 'inventory', text: 'Open inventory'}, headline: 'The warehouse is full.', signal: 'warn'},
+    ]);
+    expect(keys(state)[2]).toBe('queue');
   });
 
-  test('names the storage place that is full', () => {
+  test('shows a full country store to the leader, and to a citizen only when their own work delivers there', () => {
     const state = settled();
     state.tribes[0].storage!.food = {capacity: 100, used: 140};
-    expect(brief(state)).toMatchObject({
+    expect(line(state, 'store-country')).toMatchObject({headline: 'The silo is full.', signal: 'warn'});
+    state.tribes[0].storage!.materials = {capacity: 100, used: 100};
+    expect(line(state, 'store-country')!.headline).toBe('The warehouse and the silo are full.');
+
+    // Somebody else's problem: a citizen whose own work goes elsewhere is not shown it
+    state.tribes[0].leader_id = 2;
+    expect(brief(state).needs).toBe(0);
+
+    state.jobs.push({...state.jobs[0], id: 2, item: 'timber', kind: 'gather', status: 'queued'});
+    expect(brief(state).items[0]).toMatchObject({
       action: {section: 'inventory', text: 'Open inventory'},
-      headline: 'The silo is full.',
+      detail: 'Your timber job delivers there. What does not fit is lost.',
+      headline: 'The warehouse is full.',
+      key: 'store-mine',
       signal: 'alert',
     });
-    state.tribes[0].storage!.materials = {capacity: 100, used: 100};
-    expect(brief(state).headline).toBe('The warehouse is full.');
-    state.tribes[0].storage = {food: {capacity: 100, used: 8}, materials: {capacity: 100, used: 20}};
+    // The leader sees one line for the store their work is headed to and one for the other
+    state.tribes[0].leader_id = 1;
+    expect(keys(state).slice(0, 2)).toEqual(['store-mine', 'store-country']);
+    expect(line(state, 'store-country')!.headline).toBe('The silo is full.');
+  });
+
+  test('counts goods crafted back into their own store only when the server expects them to overflow', () => {
+    const state = settled();
+    state.tribes[0].leader_id = 2;
+    state.tribes[0].storage!.food = {capacity: 100, used: 100};
+    expect(brief(state).needs).toBe(0);
+    state.jobs[0].storage_warning = true;
+    expect(brief(state).items[0]).toMatchObject({headline: 'The silo is full.', key: 'store-mine'});
+    state.jobs[0] = {...state.jobs[0], source: 'personal', storage_warning: false};
+    expect(keys(state)[0]).toBe('store-mine');
+  });
+
+  test('mentions a full pack only while work is on its way into it', () => {
+    const state = settled();
     state.viewer!.storage = {capacity: 100, used: 100};
-    expect(brief(state).headline).toBe('Your pack is full.');
+    expect(brief(state).needs).toBe(0);
+    state.jobs.push(
+      {...state.jobs[0], destination: 'personal', id: 2, item: 'timber', kind: 'gather', status: 'queued'},
+      {...state.jobs[0], destination: 'personal', id: 3, item: 'wheat', kind: 'gather', status: 'queued'},
+    );
+    expect(brief(state).items[0]).toMatchObject({
+      detail: '2 of your jobs deliver there. What does not fit is lost.',
+      headline: 'Your pack is full.',
+      signal: 'alert',
+    });
   });
 
   test('warns a day before the meals run out, unless the battle comes first', () => {
     const state = settled();
     state.tribes[0].food = 3;
-    expect(brief(state)).toMatchObject({
+    expect(brief(state).items[0]).toMatchObject({
       action: {section: 'production', text: 'Craft food'},
       headline: 'Meals run out in under a day.',
       signal: 'warn',
     });
-    expect(brief(state, Date.parse(state.tournament.ends_at) - HOUR).signal).toBe('plain');
+    expect(brief(state, Date.parse(state.tournament.ends_at) - HOUR).needs).toBe(0);
   });
 
-  test('tells the leader about players waiting to join', () => {
+  test('shows the leader a player waiting to join ahead of a full store', () => {
     const state = settled();
+    state.tribes[0].storage!.materials = {capacity: 100, used: 100};
     state.applications = [
-      {id: 1, kind: 'application', payer: 'personal', status: 'pending', tribe_id: 1, user_id: 9, username: 'ana'},
-      {id: 2, kind: 'invitation', payer: 'tribe', status: 'pending', tribe_id: 1, user_id: 8, username: 'ben'},
-      {id: 3, kind: 'application', payer: 'personal', status: 'pending', tribe_id: 2, user_id: 7, username: 'cy'},
+      applicant(9, 'ana'),
+      applicant(8, 'ben', {kind: 'invitation', payer: 'tribe'}),
+      applicant(7, 'cy', {tribe_id: 2}),
     ];
-    expect(brief(state)).toMatchObject({
-      action: {section: 'rosters', text: 'Review application'},
-      headline: '1 player wants to join United States.',
+    expect(keys(state).slice(0, 2)).toEqual(['applicants', 'store-country']);
+    expect(brief(state).items[0]).toMatchObject({
+      action: {section: 'rosters', text: 'Review'},
+      detail: '1 request waiting.',
+      headline: 'ana wants to join.',
+      signal: 'alert',
+    });
+
+    state.applications.push(applicant(6, 'bo'), applicant(5, 'di'), applicant(4, 'ed'));
+    expect(line(state, 'applicants')).toMatchObject({
+      detail: 'ana, bo and 2 more.',
+      headline: '4 players want to join.',
+    });
+
+    // Nobody can be welcomed without a bed, so the request can wait behind the store
+    state.tribes[0].shelter = 2;
+    expect(keys(state).slice(0, 2)).toEqual(['store-country', 'applicants']);
+    expect(line(state, 'applicants')).toMatchObject({
+      detail: 'Every bed is taken. Build a house first.',
       signal: 'warn',
     });
-    state.tribes[0].shelter = 2;
-    expect(brief(state).text).toBe('Every bed is taken, so nobody can be welcomed yet. Build a house first.');
+
     state.tribes[0].leader_id = 2;
-    expect(brief(state).signal).toBe('plain');
+    expect(brief(state).needs).toBe(0);
   });
 
   test('nudges a player whose queue is empty', () => {
     const state = settled();
     state.jobs[0].status = 'completed';
-    expect(brief(state)).toMatchObject({
+    expect(brief(state).items[0]).toMatchObject({
       action: {section: 'production', text: 'Queue work'},
       headline: 'You have no work queued.',
       signal: 'warn',
     });
+    expect(keys(state)).toEqual(['idle', 'buildings', 'country']);
     state.jobs[0] = {...state.jobs[0], status: 'queued', user_id: 2};
-    expect(brief(state).headline).toBe('You have no work queued.');
+    expect(keys(state)[0]).toBe('idle');
     state.jobs[0].user_id = 1;
-    expect(brief(state).signal).toBe('plain');
+    expect(brief(state).needs).toBe(0);
   });
 
   test('sends the leader to the army in the last day, ahead of everything else', () => {
@@ -290,14 +367,93 @@ describe('briefing', () => {
     state.tribes[0].hungry = true;
     state.units = [unit('catapult', {plot_id: null}), unit('catapult'), unit('catapult')];
     const lastDay = Date.parse(state.tournament.ends_at) - HOUR;
-    expect(brief(state, lastDay)).toEqual({
+    expect(brief(state, lastDay).items[0]).toEqual({
       action: {section: 'military', text: 'Ready the army'},
+      detail: '1 catapult still waits in the armory. 2 placed weapons have no target.',
       headline: 'The final battle is hours away.',
+      key: 'battle',
       signal: 'alert',
-      text: '1 of your weapons and defenses still waits in the armory and will not fight until placed. 2 placed weapons have no target.',
     });
-    expect(brief(state).headline).toBe('Your citizens are hungry.');
+    // Before the last day the army comes after what is losing goods or hours now
+    expect(keys(state)).toEqual(['hungry', 'army', 'queue']);
+    expect(line(state, 'army')).toMatchObject({
+      action: {section: 'military', text: 'Place it'},
+      detail: 'Nothing fights until it stands on your land. 2 placed weapons have no target.',
+      headline: '1 catapult waits in the armory.',
+      signal: 'warn',
+    });
     state.tribes[0].leader_id = 2;
-    expect(brief(state, lastDay).headline).toBe('Your citizens are hungry.');
+    expect(keys(state, lastDay)[0]).toBe('hungry');
+    expect(keys(state)).not.toContain('army');
+  });
+
+  test('names the one weapon that has no target and where it stands', () => {
+    const state = settled();
+    state.units = [unit('catapult'), unit('stone_wall')];
+    expect(line(state, 'army')).toMatchObject({
+      action: {section: 'military', text: 'Aim it'},
+      detail: 'Catapult on Land (1, 1).',
+      headline: '1 weapon has no target.',
+    });
+    state.units.push(
+      unit('catapult'),
+      unit('stone_wall', {plot_id: null, quantity: 2}),
+      unit('catapult', {plot_id: null}),
+    );
+    expect(line(state, 'army')!.headline).toBe('3 weapons and defenses wait in the armory.');
+    state.units = [unit('catapult'), unit('catapult')];
+    expect(line(state, 'army')).toMatchObject({
+      action: {section: 'military', text: 'Aim them'},
+      detail: 'A weapon only strikes the country it is aimed at.',
+      headline: '2 weapons have no target.',
+    });
+  });
+
+  test('shows the three most pressing things and counts the rest', () => {
+    const state = settled();
+    state.jobs[0].status = 'completed';
+    state.tribes[0].hungry = true;
+    state.tribes[0].storage!.materials = {capacity: 100, used: 100};
+    state.applications = [applicant(9, 'ana')];
+    state.units = [unit('catapult')];
+    expect(brief(state).needs).toBe(5);
+    expect(keys(state)).toEqual(['hungry', 'applicants', 'store-country']);
+  });
+});
+
+describe('first steps', () => {
+  test('ticks off the work and the message a new citizen has left in the record', () => {
+    const state = testState();
+    expect(isNewcomer(state)).toBe(true);
+    expect(firstSteps(state, false).map((step) => [step.key, step.done, step.action.section])).toEqual([
+      ['work', false, 'production'],
+      ['hello', false, 'messages'],
+      ['guide', false, 'guide'],
+    ]);
+
+    const worked = settled();
+    worked.jobs[0].status = 'completed';
+    expect(isNewcomer(worked)).toBe(false);
+    expect(firstSteps(worked, true).map((step) => step.done)).toEqual([true, false, true]);
+  });
+
+  test('carry on as next moves once the player is at work, behind anything that needs them', () => {
+    const state = settled();
+    state.tribes[0].hungry = true;
+    const open = firstSteps(state, false).filter((step) => !step.done);
+    const {items, needs} = briefing(state, state.tribes[0], NOW, true, open);
+    expect(needs).toBe(1);
+    expect(items.map((item) => [item.key, item.signal, item.action.section])).toEqual([
+      ['hungry', 'alert', 'production'],
+      ['hello', 'plain', 'messages'],
+      ['guide', 'plain', 'guide'],
+    ]);
+  });
+
+  test('does not take a read guide or another citizen’s work for the player’s own', () => {
+    const state = settled();
+    state.jobs[0].user_id = 2;
+    expect(isNewcomer(state)).toBe(true);
+    expect(firstSteps(state, true).map((step) => step.done)).toEqual([false, false, true]);
   });
 });
