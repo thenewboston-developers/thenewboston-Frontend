@@ -80,15 +80,18 @@ const total = (entries: {quantity: number}[]) => entries.reduce((sum, entry) => 
 const daysToBattle = (state: TribesState, now: number) =>
   state.tournament.status === 'active' ? Math.max(0, Date.parse(state.tournament.ends_at) - now) / DAY : 0;
 
-// A country takes a new citizen only while a bed is free
-export const shelterVital = (tribe: Tribe) => {
-  const beds = Math.max(0, tribe.shelter);
+// One house holds one citizen, so a country takes a new citizen only while a house stands free
+export const housesVital = (tribe: Tribe) => {
+  const houses = Math.max(0, tribe.shelter);
   const citizens = tribe.members.length;
-  const free = Math.max(0, beds - citizens);
+  const free = Math.max(0, houses - citizens);
   const note: Note = free
-    ? {signal: 'good', text: `${plural(free, 'bed')} free for new citizens.`}
-    : {signal: 'warn', text: 'Every bed is taken. Build a house to welcome more.'};
-  return {beds, citizens, free, note};
+    ? {
+        signal: 'good',
+        text: free === 1 ? '1 house free for a new citizen.' : `${count(free)} houses free for new citizens.`,
+      }
+    : {signal: 'warn', text: 'Every house is taken. Build another to welcome a new citizen.'};
+  return {citizens, free, houses, note};
 };
 
 // The meals in the silo against what the country eats before the final battle. `fill` and `mark` place the stock and
@@ -277,22 +280,22 @@ const storeNeeds = (state: TribesState, tribe: Tribe, leader: boolean) => {
   return {country, own};
 };
 
-// The leader decides who becomes a citizen. Someone waiting on that answer is pressing while there is a bed to give
-// them, and can wait while there is none.
+// The leader decides who becomes a citizen. Someone waiting on that answer is pressing while there is a house to
+// give them, and can wait while there is none.
 const applicantsNeed = (state: TribesState, tribe: Tribe): BriefingItem | null => {
   const names = (state.applications ?? [])
     .filter((entry) => entry.kind === 'application' && entry.status === 'pending' && entry.tribe_id === tribe.id)
     .map((entry) => entry.username);
   if (!names.length) return null;
-  const bed = tribe.members.length < tribe.shelter;
-  let detail = 'Every bed is taken. Build a house first.';
-  if (bed) detail = names.length === 1 ? '1 request waiting.' : `${listed(names)}.`;
+  const house = tribe.members.length < tribe.shelter;
+  let detail = 'Every house is taken. Build another first.';
+  if (house) detail = names.length === 1 ? '1 request waiting.' : `${listed(names)}.`;
   return {
     action: {section: 'rosters', text: 'Review'},
     detail,
     headline: names.length === 1 ? `${names[0]} wants to join.` : `${plural(names.length, 'player')} want to join.`,
     key: 'applicants',
-    signal: bed ? 'alert' : 'warn',
+    signal: house ? 'alert' : 'warn',
   };
 };
 

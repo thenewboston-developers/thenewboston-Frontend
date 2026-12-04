@@ -50,7 +50,7 @@ const Apply = ({
         {from ? 'Apply to move here' : 'Apply to join'}
         <ChevronDown aria-hidden size={15} />
       </S.Button>
-      {full && <S.Hint>No free beds right now.</S.Hint>}
+      {full && <S.Hint>No free houses right now.</S.Hint>}
       {expanded && !full && (
         <S.ApplyForm id={form}>
           <ActionForm

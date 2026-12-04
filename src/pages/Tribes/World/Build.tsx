@@ -57,7 +57,7 @@ const PLACES: Record<TribesAccount, string> = {personal: 'Your pack', tribe: 'Co
 // What the buildings that draw nothing from the ground are for
 const PURPOSES: Record<string, string> = {
   furnace: 'Needed to make iron ingots.',
-  house: 'Beds for four citizens.',
+  house: 'A home for one more citizen.',
   silo: 'More room for food.',
   warehouse: 'More room for goods.',
   workshop: 'Needed for tools and heavy weapons.',

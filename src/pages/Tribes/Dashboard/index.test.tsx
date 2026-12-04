@@ -78,15 +78,15 @@ afterEach(async () => {
   container.remove();
 });
 
-test('shows shelter, meals, land and army, each with a way to the section that changes it', async () => {
+test('shows houses, meals, land and army, each with a way to the section that changes it', async () => {
   const state = testState();
   state.plots[0].buildings = ['house', 'farm'];
   await render(state);
 
-  expect(vital('Shelter').textContent).toContain('2of 4 beds taken');
-  expect(vital('Shelter').textContent).toContain('2 beds free for new citizens.');
-  expect(meter('Beds').getAttribute('aria-valuetext')).toBe('2 of 4 beds taken, 2 free');
-  expect(meter('Beds').children).toHaveLength(4);
+  expect(vital('Houses').textContent).toContain('2of 4 taken');
+  expect(vital('Houses').textContent).toContain('2 houses free for new citizens.');
+  expect(meter('Houses').getAttribute('aria-valuetext')).toBe('2 of 4 houses taken, 2 free');
+  expect(meter('Houses').children).toHaveLength(4);
   expect(vital('Meals').textContent).toContain('8in the silo');
   expect(meter('Meals').getAttribute('aria-valuetext')).toBe(
     'Meals last about 1 day. The final battle is about 6 days away.',
@@ -97,7 +97,7 @@ test('shows shelter, meals, land and army, each with a way to the section that c
   expect(vital('Army').textContent).toContain('0weapons');
   expect(vital('Army').querySelector('[aria-label="No weapons or defenses yet"]')).not.toBeNull();
 
-  const sections = ['Shelter', 'Meals', 'Land', 'Army'].map((name) => {
+  const sections = ['Houses', 'Meals', 'Land', 'Army'].map((name) => {
     const open = vital(name).querySelector('button')!;
     act(() => open.click());
     return [open.getAttribute('aria-label'), go.mock.calls[go.mock.calls.length - 1][0]];
@@ -119,8 +119,8 @@ test('draws a large country as one bar and sums up a long list of buildings', as
   state.tribes[0].shelter = 40;
   await render(state);
 
-  const beds = vital('Shelter').querySelector('[role="progressbar"]')!;
-  expect(beds.getAttribute('aria-label')).toBe('Beds: 2 of 40 beds taken, 38 free');
+  const houses = vital('Houses').querySelector('[role="progressbar"]')!;
+  expect(houses.getAttribute('aria-label')).toBe('Houses: 2 of 40 houses taken, 38 free');
   const buildings = vital('Land').querySelector('[aria-label="Buildings on your land"]')!;
   expect(buildings.children).toHaveLength(5);
   expect(buildings.lastElementChild!.textContent).toBe('+3and 3 more kinds');

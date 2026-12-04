@@ -2,7 +2,7 @@ import {TribesState, TribesUnit} from 'types/tribes';
 
 import {testState} from '../testState';
 
-import {armyVital, briefing, firstSteps, isNewcomer, landVital, mealsVital, shelterVital} from './model';
+import {armyVital, briefing, firstSteps, housesVital, isNewcomer, landVital, mealsVital} from './model';
 
 // The test tournament ends six and a half days after this moment, and its two citizens eat six meals a day
 const NOW = Date.parse('2026-12-10T12:00:00Z');
@@ -52,25 +52,28 @@ const keys = (state: TribesState, now = NOW, canPlay = true) =>
   brief(state, now, canPlay).items.map((item) => item.key);
 const line = (state: TribesState, key: string, now = NOW) => brief(state, now).items.find((item) => item.key === key);
 
-describe('shelter', () => {
-  test('counts the beds left for new citizens', () => {
-    expect(shelterVital(testState().tribes[0])).toEqual({
-      beds: 4,
+describe('houses', () => {
+  test('counts the houses left for new citizens, one citizen to a house', () => {
+    const [country] = testState().tribes;
+    expect(housesVital(country)).toEqual({
       citizens: 2,
       free: 2,
-      note: {signal: 'good', text: '2 beds free for new citizens.'},
+      houses: 4,
+      note: {signal: 'good', text: '2 houses free for new citizens.'},
     });
+    country.shelter = 3;
+    expect(housesVital(country).note).toEqual({signal: 'good', text: '1 house free for a new citizen.'});
   });
 
-  test('says how to make room once every bed is taken', () => {
+  test('says how to make room once every house is taken', () => {
     const [country] = testState().tribes;
     country.shelter = 2;
-    expect(shelterVital(country).note).toEqual({
+    expect(housesVital(country).note).toEqual({
       signal: 'warn',
-      text: 'Every bed is taken. Build a house to welcome more.',
+      text: 'Every house is taken. Build another to welcome a new citizen.',
     });
     country.shelter = 1;
-    expect(shelterVital(country).free).toBe(0);
+    expect(housesVital(country).free).toBe(0);
   });
 });
 
@@ -344,11 +347,11 @@ describe('briefing', () => {
       headline: '4 players want to join.',
     });
 
-    // Nobody can be welcomed without a bed, so the request can wait behind the store
+    // Nobody can be welcomed without a free house, so the request can wait behind the store
     state.tribes[0].shelter = 2;
     expect(keys(state).slice(0, 2)).toEqual(['store-country', 'applicants']);
     expect(line(state, 'applicants')).toMatchObject({
-      detail: 'Every bed is taken. Build a house first.',
+      detail: 'Every house is taken. Build another first.',
       signal: 'warn',
     });
 

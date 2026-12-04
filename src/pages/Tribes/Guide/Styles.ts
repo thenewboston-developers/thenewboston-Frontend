@@ -914,9 +914,12 @@ export const FieldGuide = styled.article`
     top: 25px;
   }
 
-  .four-citizens {
+  .house-citizen {
+    align-items: center;
     color: #678b68;
     display: flex;
+    font-size: 18px;
+    font-weight: 700;
     gap: 10px;
   }
 

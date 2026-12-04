@@ -281,12 +281,12 @@ afterEach(async () => {
   container.remove();
 });
 
-test('keeps tournament navigation and shows country food, shelter and storage', async () => {
+test('keeps tournament navigation and shows country food, houses and storage', async () => {
   state.tribes[0].food = 60;
   state.jobs = [fullQueue];
   await render();
   expect(container).toHaveTextContent('United States · All caught up');
-  expect(container).toHaveTextContent('Shelter2of 4 beds taken');
+  expect(container).toHaveTextContent('Houses2of 4 taken');
   expect(container).toHaveTextContent('Lasts 10 days at 6 a day, past the final battle.');
   expect(container).toHaveTextContent('Warehouse');
   expect(container).toHaveTextContent('20 of 100 used');
@@ -538,7 +538,7 @@ test('shows the shared election schedule once and the setup rule once above the 
   });
   await render('rosters');
   // A citizen follows the schedule on their own ballot, so the other countries' cards do not repeat it
-  expect(terms('India')).toEqual(['Shelter', 'Fee to join']);
+  expect(terms('India')).toEqual(['Houses', 'Fee to join']);
   expect(countries()).not.toHaveTextContent(/Voting open|Not elected yet|Only the organizer can add/);
   expect(occurrences('Applications open at kickoff, ')).toBe(1);
   expect(occurrences('once each country has elected its leader. Until then, the organizer places players.')).toBe(1);
@@ -563,7 +563,7 @@ test('opens the fee choice for one country at a time and closes it once the appl
   state.viewer!.id = 99;
   state.viewer!.tribe_id = null;
   await render('rosters');
-  expect(terms('United States')).toEqual(['Leader', 'Shelter', 'Fee to join']);
+  expect(terms('United States')).toEqual(['Leader', 'Houses', 'Fee to join']);
   expect(apply('United States')).toHaveTextContent('Apply to join');
   expect(container.querySelector('[name="payer"]')).toBeNull();
   await act(async () => apply('United States').click());
@@ -594,7 +594,7 @@ test('says once why the viewer cannot apply, and on a card only when that countr
   state.tribes[1].shelter = 1;
   await render('rosters');
   expect(button('Apply to move here')).toBeDisabled();
-  expect(countries()).toHaveTextContent('No free beds right now.');
+  expect(countries()).toHaveTextContent('No free houses right now.');
   state.applications = [
     {id: 9, user_id: 2, username: 'alex', tribe_id: 2, payer: 'personal', status: 'pending', kind: 'application'},
   ];
@@ -1113,7 +1113,7 @@ test('builds nothing over what stands there, and offers no demolition for a comp
   await pick('Plot map', [...repeat('ArrowLeft', 8), ...repeat('ArrowUp', 8)]);
   expect(container).toHaveTextContent('Tile 1, 1: Grass, House');
   expect(button('Demolish · no refund')).toBeUndefined();
-  expect(container).toHaveTextContent('Permanent shelter. This house cannot be demolished.');
+  expect(container).toHaveTextContent('A permanent home for one citizen. This house cannot be demolished.');
   // A new house held over the old one is not built: the map says why, and Enter sends nothing
   await act(async () => menuCard('House').click());
   expect(container).toHaveTextContent('House from tile 1, 1: Part of this footprint is already built on.');
@@ -1422,7 +1422,7 @@ test('says on a card why it cannot be built yet, and why an upgrade cannot be qu
   expect(menuCard('House')).toHaveAttribute('aria-disabled', 'true');
   // The shortfall is said once, above the cards, with the way to end it. The card keeps to what a house is for.
   expect(menuNote()).toHaveTextContent('The house needs 20 timber and 20 stone. Country storage has no stone.');
-  expect(menuCard('House')).toHaveTextContent('Beds for four citizens.');
+  expect(menuCard('House')).toHaveTextContent('A home for one more citizen.');
   expect(menuCard('House')).not.toHaveTextContent('Short of');
   // Such a card puts nothing in hand
   await act(async () => menuCard('House').click());
@@ -1607,7 +1607,7 @@ test('leaves the player where they are when a slow demolition comes back after t
   // The house stays open with the focus where the player put it, and the plot is read again
   expect(entity('House')).toHaveAttribute('aria-pressed', 'true');
   expect(entity('House')).toHaveFocus();
-  expect(container).toHaveTextContent('Permanent shelter. This house cannot be demolished.');
+  expect(container).toHaveTextContent('A permanent home for one citizen. This house cannot be demolished.');
   expect(getTribesPlot).toHaveBeenCalledTimes(2);
 });
 
@@ -1651,7 +1651,7 @@ test('keeps the house open and moves the focus to the list when a slow demolitio
   expect(entity('Farm')).toBeUndefined();
   expect(onThisPlot()).toHaveFocus();
   expect(entity('House')).toHaveAttribute('aria-pressed', 'true');
-  expect(container).toHaveTextContent('Permanent shelter. This house cannot be demolished.');
+  expect(container).toHaveTextContent('A permanent home for one citizen. This house cannot be demolished.');
   expect(getTribesPlot).toHaveBeenCalledTimes(2);
 });
 
@@ -1705,7 +1705,7 @@ test('leaves the focus on the page when a slow demolition comes back after the p
   await finish(true);
   // The house stays open, and the focus stays where the player left it rather than jumping to the list
   expect(entity('House')).toHaveAttribute('aria-pressed', 'true');
-  expect(container).toHaveTextContent('Permanent shelter. This house cannot be demolished.');
+  expect(container).toHaveTextContent('A permanent home for one citizen. This house cannot be demolished.');
   expect(entity('Farm')).toBeUndefined();
   expect(document.body).toHaveFocus();
   expect(getTribesPlot).toHaveBeenCalledTimes(2);

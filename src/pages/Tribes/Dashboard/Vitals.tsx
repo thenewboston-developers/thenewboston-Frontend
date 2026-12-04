@@ -9,11 +9,11 @@ import AnimatedNumber from '../components/AnimatedNumber';
 import Progress from '../components/Progress';
 import {daysText} from '../Inventory/model';
 
-import {armyVital, landVital, mealsVital, Note, shelterVital, Tally} from './model';
+import {armyVital, housesVital, landVital, mealsVital, Note, Tally} from './model';
 import * as S from './Styles';
 
-// More beds than this are drawn as one bar. Up to here every bed is its own block.
-const BEDS_DRAWN = 24;
+// More houses than this are drawn as one bar. Up to here every house is its own block.
+const HOUSES_DRAWN = 24;
 // The kinds pictured before the rest are summed up as "+3"
 const LINEUP_SHOWN = 5;
 
@@ -94,7 +94,8 @@ const Vital = ({
   );
 };
 
-// The four things a country lives on: beds for its citizens, meals for them, land to work and arms for the final battle
+// The four things a country lives on: houses for its citizens, meals for them, land to work and arms for the final
+// battle
 const Vitals = ({
   go,
   now,
@@ -109,26 +110,26 @@ const Vitals = ({
   const army = armyVital(state, tribe);
   const land = landVital(state, tribe);
   const meals = mealsVital(state, tribe, now);
-  const shelter = shelterVital(tribe);
+  const homes = housesVital(tribe);
   const open = (section: string) => (go ? () => go(section) : undefined);
 
-  const renderBeds = () => {
-    const text = `${count(shelter.citizens)} of ${plural(shelter.beds, 'bed')} taken, ${count(shelter.free)} free`;
-    if (shelter.beds > BEDS_DRAWN || shelter.beds === 0)
-      return <Progress color="#a4673a" label={`Beds: ${text}`} max={shelter.beds} thick value={shelter.citizens} />;
+  const renderHouses = () => {
+    const text = `${count(homes.citizens)} of ${plural(homes.houses, 'house')} taken, ${count(homes.free)} free`;
+    if (homes.houses > HOUSES_DRAWN || homes.houses === 0)
+      return <Progress color="#a4673a" label={`Houses: ${text}`} max={homes.houses} thick value={homes.citizens} />;
     return (
-      <S.Beds
-        aria-label="Beds"
-        aria-valuemax={shelter.beds}
+      <S.Houses
+        aria-label="Houses"
+        aria-valuemax={homes.houses}
         aria-valuemin={0}
-        aria-valuenow={Math.min(shelter.citizens, shelter.beds)}
+        aria-valuenow={Math.min(homes.citizens, homes.houses)}
         aria-valuetext={text}
         role="meter"
       >
-        {Array.from({length: shelter.beds}, (_, index) => (
-          <S.Bed $taken={index < shelter.citizens} key={index} />
+        {Array.from({length: homes.houses}, (_, index) => (
+          <S.House $taken={index < homes.citizens} key={index} />
         ))}
-      </S.Beds>
+      </S.Houses>
     );
   };
 
@@ -160,20 +161,20 @@ const Vitals = ({
   return (
     <S.Vitals aria-label="Your country at a glance" role="group">
       <Vital
-        hue="shelter"
+        hue="houses"
         icon="house"
-        name="Shelter"
-        note={shelter.note}
+        name="Houses"
+        note={homes.note}
         onOpen={open('rosters')}
         section="Countries"
         value={
           <>
-            <AnimatedNumber value={shelter.citizens} />
-            <small>of {plural(shelter.beds, 'bed')} taken</small>
+            <AnimatedNumber value={homes.citizens} />
+            <small>of {count(homes.houses)} taken</small>
           </>
         }
       >
-        {renderBeds()}
+        {renderHouses()}
       </Vital>
       <Vital
         hue="meals"

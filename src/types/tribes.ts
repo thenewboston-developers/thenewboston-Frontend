@@ -37,6 +37,7 @@ export interface Tribe {
   motto: string;
   leader_id: number | null;
   country_code: string;
+  // The number of houses the country has. One house holds one citizen.
   shelter: number;
   hungry: boolean;
   food: number | null;

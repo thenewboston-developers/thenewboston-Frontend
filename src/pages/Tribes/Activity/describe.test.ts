@@ -10,6 +10,6 @@ test('shows the words of the server as they are and takes its word for what they
   expect(describe({...entry, text: letter, topic: 'tribe'})).toEqual({text: letter, topic: 'tribe'});
 });
 test('counts an entry without a topic as news of the country', () => {
-  const text = 'The tournament began. Every founding citizen has a bed and three days of food.';
+  const text = 'The tournament began. Every founding citizen has a house and three days of food.';
   expect(describe({...entry, text, user_id: null, username: ''})).toEqual({text, topic: 'tribe'});
 });

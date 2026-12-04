@@ -28,7 +28,7 @@ export const goodsList = (catalog: TribesState['catalog'], goods: TribesInventor
       return (first < 0 ? Infinity : first) - (second < 0 ? Infinity : second) || a.item.localeCompare(b.item);
     });
 
-// What changes for the country besides the work: one citizen fewer changes the beds, the fee, the meals and how the
+// What changes for the country besides the work: one citizen fewer changes the free houses, the fee, the meals and how the
 // treasury is shared out when the tournament ends
 export const removalEffects = (state: TribesState, country: Tribe): RemovalEffect[] => {
   const {catalog} = state;
@@ -40,7 +40,7 @@ export const removalEffects = (state: TribesState, country: Tribe): RemovalEffec
     {
       after: count(Math.max(0, country.shelter - left)),
       before: count(Math.max(0, country.shelter - citizens)),
-      label: 'Free beds',
+      label: 'Free houses',
     },
     {
       after: `${count(left * catalog.immigration_per_member)} TNB`,

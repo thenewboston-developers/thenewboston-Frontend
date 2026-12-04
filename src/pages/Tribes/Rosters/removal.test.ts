@@ -40,19 +40,19 @@ test('goods are listed in the catalog order, without the ones there are none of'
   ]);
 });
 
-test('one citizen fewer changes the beds, the fee, the meals and the share of the treasury', () => {
+test('one citizen fewer changes the free houses, the fee, the meals and the share of the treasury', () => {
   expect(removalEffects(state, state.tribes[0])).toEqual([
     {after: '1', before: '2', label: 'Citizens'},
-    {after: '3', before: '2', label: 'Free beds'},
+    {after: '3', before: '2', label: 'Free houses'},
     {after: '20 TNB', before: '40 TNB', label: 'Fee to join'},
     {after: '3', before: '6', label: 'Meals eaten a day'},
     {after: 'All of it', before: '1/2 each', label: 'Share of the treasury at the end'},
   ]);
 });
 
-test('a crowded country has no free beds before and one after', () => {
+test('a crowded country has no free houses before and one after', () => {
   const country = {...state.tribes[0], shelter: 2};
-  expect(removalEffects(state, country)[1]).toEqual({after: '1', before: '0', label: 'Free beds'});
+  expect(removalEffects(state, country)[1]).toEqual({after: '1', before: '0', label: 'Free houses'});
 });
 
 test('the signature follows only the unfinished work of that citizen in that country', () => {

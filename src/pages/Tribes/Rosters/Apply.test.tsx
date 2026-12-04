@@ -124,6 +124,6 @@ test('a full country takes no applications', async () => {
   state.tribes[1].shelter = 1;
   await render(state.tribes[1], state.tribes[0]);
   expect(container.querySelector('button')).toBeDisabled();
-  expect(container).toHaveTextContent('No free beds right now.');
+  expect(container).toHaveTextContent('No free houses right now.');
   expect(payer()).toBeNull();
 });

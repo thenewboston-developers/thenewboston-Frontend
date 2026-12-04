@@ -80,7 +80,7 @@ const Rosters = ({act, busy, now, state, tribe, uploadEmblem}: TribesPanelProps)
         </div>
         <S.Badge>
           <Home aria-hidden size={14} />
-          {country.members.length} / {plural(country.shelter, 'bed')}
+          {country.members.length} / {plural(country.shelter, 'house')}
         </S.Badge>
       </S.PanelTitle>
       {leader && active && voting && (
@@ -161,9 +161,9 @@ const Rosters = ({act, busy, now, state, tribe, uploadEmblem}: TribesPanelProps)
               <dd>{renderLeader(country)}</dd>
             </>
           )}
-          <dt>Shelter</dt>
+          <dt>Houses</dt>
           <dd>
-            {country.members.length} of {plural(country.shelter, 'bed')} · {free} free
+            {country.members.length} of {count(country.shelter)} taken · {free} free
           </dd>
           <dt>Fee to join</dt>
           <dd>{count(fee(country))} TNB</dd>
@@ -226,7 +226,7 @@ const Rosters = ({act, busy, now, state, tribe, uploadEmblem}: TribesPanelProps)
           <S.CountryName>
             <S.Eyebrow>Your country</S.Eyebrow>
             <h2>{country.name}</h2>
-            <S.Hint>Citizens elect a leader, build shelter and decide who can join.</S.Hint>
+            <S.Hint>Citizens elect a leader, build houses and decide who can join.</S.Hint>
           </S.CountryName>
           {country.emblem_image && (
             <S.EmblemImage $color={country.color} $size={48} title="Country emblem">
@@ -240,9 +240,9 @@ const Rosters = ({act, busy, now, state, tribe, uploadEmblem}: TribesPanelProps)
             <strong>{renderLeader(country)}</strong>
           </S.Fact>
           <S.Fact>
-            <span>Shelter</span>
+            <span>Houses</span>
             <strong>
-              {country.members.length} of {plural(country.shelter, 'bed')} used
+              {country.members.length} of {count(country.shelter)} taken
             </strong>
           </S.Fact>
           <S.Fact>
@@ -303,11 +303,11 @@ const Rosters = ({act, busy, now, state, tribe, uploadEmblem}: TribesPanelProps)
   const renderStages = () => {
     const upcoming = state.tournament.status === 'upcoming';
     const perCitizen = count(state.catalog.immigration_per_member);
-    let placed = 'Starting citizens were placed in their real countries, free of charge and with a bed.';
+    let placed = 'Starting citizens were placed in their real countries, free of charge and with a house each.';
     if (upcoming)
       placed = state.viewer?.is_participant
         ? 'You are in this tournament and wait for a country. The organizer places you before kickoff.'
-        : 'The organizer adds players by username and places them in their real countries, free of charge and with a bed. There is no sign-up form for this stage.';
+        : 'The organizer adds players by username and places them in their real countries, free of charge and with a house each. There is no sign-up form for this stage.';
     return (
       <S.Stages aria-label="How to become a citizen">
         <S.Stage $now={upcoming}>
@@ -333,7 +333,7 @@ const Rosters = ({act, busy, now, state, tribe, uploadEmblem}: TribesPanelProps)
               {upcoming ? 'From kickoff: apply yourself, or be invited' : 'Now: apply yourself, or be invited'}
             </strong>
             <small>
-              {state.viewer ? 'Apply' : 'Sign in to apply'} to any country below with a free bed, or accept a leader’s
+              {state.viewer ? 'Apply' : 'Sign in to apply'} to any country below with a free house, or accept a leader’s
               invitation. Joining costs {perCitizen} TNB for each citizen the country already has. Personal market
               listings you already have stay yours.
             </small>
@@ -350,7 +350,7 @@ const Rosters = ({act, busy, now, state, tribe, uploadEmblem}: TribesPanelProps)
       </S.Eyebrow>
       <h2>{state.viewer ? 'You are not a citizen of any country yet' : 'Countries and their leaders'}</h2>
       <S.Muted>
-        Citizens share their country’s land, storage and treasury. They elect a leader, build shelter and decide who can
+        Citizens share their country’s land, storage and treasury. They elect a leader, build houses and decide who can
         join.
       </S.Muted>
       {active && renderStages()}

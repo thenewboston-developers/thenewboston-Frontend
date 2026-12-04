@@ -6,7 +6,7 @@ import {
   applyPlan,
   feePayerId,
   feeSum,
-  freeBeds,
+  freeHouses,
   joinFee,
   movingNote,
   payerNote,
@@ -44,10 +44,10 @@ test('the fee is a set amount for each citizen the country already has', () => {
   expect(feeSum(state, state.tribes[1])).toBe('20 TNB × 1 citizen');
 });
 
-test('counts free beds and never goes below none', () => {
-  expect(freeBeds(state.tribes[0])).toBe(2);
+test('counts free houses and never goes below none', () => {
+  expect(freeHouses(state.tribes[0])).toBe(2);
   state.tribes[0].shelter = 1;
-  expect(freeBeds(state.tribes[0])).toBe(0);
+  expect(freeHouses(state.tribes[0])).toBe(0);
 });
 
 test('names the player who answers for the account that pays', () => {
@@ -138,14 +138,14 @@ test('an invited player who pays is shown the new fee on the button they press',
   expect(short.notes).toEqual([{text: 'Your wallet holds 10 TNB, less than the fee.', tone: 'warn'}]);
 });
 
-test('an invitation cannot be accepted without a bed or a place in the tournament', () => {
+test('an invitation cannot be accepted without a free house or a place in the tournament', () => {
   asNewcomer();
   state.tribes[0].shelter = 2;
   state.tournament.player_count = 100;
   const view = requestView(state, request());
   expect(view.answer!.blocked).toBe(true);
   expect(view.notes.map((note) => note.text)).toEqual([
-    'Every bed in United States is taken. You can accept once a house is built.',
+    'Every house in United States is taken. You can accept once another is built.',
     'This tournament has reached its player limit.',
   ]);
 });
@@ -174,7 +174,7 @@ test('a leader approves or declines an application and is told when the country 
   const full = requestView(state, {...application, payer: 'tribe'});
   expect(full.answer!.blocked).toBe(true);
   expect(full.notes.map((note) => note.text)).toEqual([
-    'Every bed is taken. Build a house before welcoming another citizen.',
+    'Every house is taken. Build another before welcoming a new citizen.',
     'The treasury holds 10 TNB, less than the fee.',
   ]);
 });

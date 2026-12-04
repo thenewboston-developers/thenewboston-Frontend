@@ -80,7 +80,7 @@ export const ITEM_NOTES: Record<string, string> = {
   pickaxe: 'Speeds up ore, coal and stone gathering while carried in your pack.',
   bread: 'Food for your country, held in the silo.',
   smoked_fish: 'Food for your country. Crafted from four fish without a facility.',
-  house: 'Four permanent beds. Finished houses cannot be demolished.',
+  house: 'A permanent home for one citizen. Finished houses cannot be demolished.',
   oil: 'A finite resource for fire throwers, bombards and war galleys.',
 };
 

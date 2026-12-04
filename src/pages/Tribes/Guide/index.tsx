@@ -164,7 +164,7 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
             <span className="step-number">01</span>
             <Vote aria-hidden size={25} />
             <h3>Meet your country</h3>
-            <p>Check your citizens, food and shelter. Vote for a leader before kickoff.</p>
+            <p>Check your citizens, food and houses. Vote for a leader before kickoff.</p>
           </li>
           <li>
             <span className="step-number">02</span>
@@ -337,7 +337,7 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 <li>
                   <i className="legend-house" />
                   <strong>House</strong>
-                  <small>2 × 2 · four beds</small>
+                  <small>2 × 2 · home for one citizen</small>
                 </li>
                 <li>
                   <i className="legend-farm" />
@@ -480,7 +480,7 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
       </section>
       <section className="guide-chapter" id="guide-citizens">
         <ChapterHeading number="03" title="A country is its citizens.">
-          More hands help you grow. Beds, food and trust keep everyone together.
+          More hands help you grow. Houses, food and trust keep everyone together.
         </ChapterHeading>
         <div className="citizen-board">
           <div className="election-story">
@@ -528,14 +528,17 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
               <span className="eyebrow">Make room first</span>
               <h3>
                 One house.
-                <br /> Four more beds.
+                <br /> One citizen.
               </h3>
-              <div aria-label="Four beds" className="four-citizens">
-                {[1, 2, 3, 4].map((person) => (
-                  <UserRound aria-hidden key={person} size={22} />
-                ))}
+              <div aria-label="One house holds one citizen" className="house-citizen" role="img">
+                <House aria-hidden size={22} />
+                <span aria-hidden>=</span>
+                <UserRound aria-hidden size={22} />
               </div>
-              <p>A free bed is required when a new citizen is accepted. More citizens also need more meals.</p>
+              <p>
+                Every country starts with a house for each citizen. A new citizen is accepted only while a house stands
+                free, so build one first. More citizens also need more meals.
+              </p>
             </article>
             <article>
               <span className="fact-icon">
@@ -561,8 +564,8 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
           <Detail title="Leader powers and election rules">
             <ul>
               <li>
-                The organizer assigns starting citizens to real countries for free. Starting countries have shelter and
-                three days of meals for those citizens.
+                The organizer assigns starting citizens to real countries for free. Starting countries have a house and
+                three days of meals for each of those citizens.
               </li>
               <li>
                 Later elections follow the tournament schedule. Only current citizens’ votes for current citizens count
@@ -584,8 +587,8 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 can be pending.
               </li>
               <li>
-                Shelter and payment are checked together at acceptance. If either fails, you stay where you are and your
-                work remains untouched.
+                A free house and the payment are checked together at acceptance. If either fails, you stay where you are
+                and your work remains untouched.
               </li>
               <li>
                 A successful move or removal settles work so far, then cancels the remainder. Unused country

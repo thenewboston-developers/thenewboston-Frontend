@@ -14,7 +14,7 @@ const COPY: Record<string, {icons: string[]; points: string[]; text: string; tit
       'A treasury funded with real TNB from your wallet',
       'Every transfer recorded for the country to see',
     ],
-    text: 'Goods and the shared treasury open the moment the tournament starts. Your country starts with shelter and three days of food for its original citizens.',
+    text: 'Goods and the shared treasury open the moment the tournament starts. Your country starts with a house and three days of food for each of its original citizens.',
     title: 'Empty shelves, for now',
   },
   market: {

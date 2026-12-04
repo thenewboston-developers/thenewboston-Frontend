@@ -7,12 +7,12 @@ import {Tribe, TribesAction, TribesInviteCandidate, TribesState} from 'types/tri
 import {count, plural} from '../common';
 import Flag from '../components/Flag';
 
-import {feeSum, freeBeds, joinFee, Payer, payerNote, tournamentFull} from './membership';
+import {feeSum, freeHouses, joinFee, Payer, payerNote, tournamentFull} from './membership';
 import PlayerSearch from './PlayerSearch';
 import * as S from './Styles';
 
 // A leader invites a player who is not in the tournament yet. The player is found by username, and the card says
-// what the invitation costs, who pays and whether there is a bed, before anything is sent.
+// what the invitation costs, who pays and whether there is a free house, before anything is sent.
 const Invite = ({
   act,
   busy,
@@ -28,7 +28,7 @@ const Invite = ({
   const [player, setPlayer] = useState<TribesInviteCandidate | null>(null);
   // Who the last invitation went to. Said under the button while it is still waiting for their answer.
   const [sent, setSent] = useState<TribesInviteCandidate | null>(null);
-  const beds = freeBeds(country);
+  const free = freeHouses(country);
   const fee = joinFee(state, country);
   const full = tournamentFull(state);
   const funds = payerNote(payer, fee, state, country, player?.username);
@@ -64,7 +64,7 @@ const Invite = ({
     setPlayer(null);
   };
 
-  const renderShelter = () => {
+  const renderHouses = () => {
     if (full)
       return (
         <dd data-tone="warn">
@@ -74,17 +74,17 @@ const Invite = ({
           </small>
         </dd>
       );
-    if (!beds)
+    if (!free)
       return (
         <dd data-tone="warn">
-          No free bed
-          <small>They can accept once {country.name} builds a house.</small>
+          No free house
+          <small>They can accept once {country.name} builds another.</small>
         </dd>
       );
     return (
       <dd>
-        {count(beds)} of {plural(country.shelter, 'bed')} free
-        <small>A new citizen takes one bed and eats from the silo.</small>
+        {count(free)} of {count(country.shelter)} free
+        <small>A new citizen takes one house and eats from the silo.</small>
       </dd>
     );
   };
@@ -144,8 +144,8 @@ const Invite = ({
               When they accept
               <small>Never more than {count(fee)} TNB, unless whoever pays agrees to a new fee first.</small>
             </dd>
-            <dt>Shelter</dt>
-            {renderShelter()}
+            <dt>Houses</dt>
+            {renderHouses()}
           </S.InviteSummary>
           <S.Button $block disabled={busy || !player?.eligible} type="submit">
             <Send aria-hidden size={15} />

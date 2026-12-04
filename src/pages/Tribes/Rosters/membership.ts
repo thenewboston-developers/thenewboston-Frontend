@@ -33,7 +33,8 @@ export const joinFee = (state: TribesState, country: Tribe) =>
 export const feeSum = (state: TribesState, country: Tribe) =>
   `${count(state.catalog.immigration_per_member)} TNB × ${plural(country.members.length, 'citizen')}`;
 
-export const freeBeds = (country: Tribe) => Math.max(0, country.shelter - country.members.length);
+// One house holds one citizen
+export const freeHouses = (country: Tribe) => Math.max(0, country.shelter - country.members.length);
 
 // The player who answers for the account that pays the fee. Only they can agree to a price.
 export const feePayerId = (application: TribesApplication, country?: Tribe) => {
@@ -163,12 +164,12 @@ export const requestView = (state: TribesState, application: TribesApplication):
     }
   }
   if (answering && country) {
-    if (!freeBeds(country)) {
+    if (!freeHouses(country)) {
       blocked = true;
       notes.push({
         text: leading
-          ? 'Every bed is taken. Build a house before welcoming another citizen.'
-          : `Every bed in ${place} is taken. You can accept once a house is built.`,
+          ? 'Every house is taken. Build another before welcoming a new citizen.'
+          : `Every house in ${place} is taken. You can accept once another is built.`,
         tone: 'warn',
       });
     }

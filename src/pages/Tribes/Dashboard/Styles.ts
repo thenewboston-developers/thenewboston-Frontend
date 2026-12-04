@@ -9,14 +9,14 @@ import {Signal} from './model';
 
 export * from '../Inventory/Styles';
 
-export type Hue = 'army' | 'land' | 'meals' | 'shelter';
+export type Hue = 'army' | 'houses' | 'land' | 'meals';
 
 // Each of the four figures keeps one color for its picture and its meter
 const HUES: Record<Hue, {fill: string; line: string; wash: string}> = {
   army: {fill: '#4f6b7a', line: '#d3e0e6', wash: '#edf3f6'},
+  houses: {fill: '#a4673a', line: '#ecd6bf', wash: '#f8efe4'},
   land: {fill: palette.moss, line: '#d3e3cc', wash: '#e9f2e4'},
   meals: {fill: '#a8761c', line: '#efdcae', wash: '#fbf3df'},
-  shelter: {fill: '#a4673a', line: '#ecd6bf', wash: '#f8efe4'},
 };
 
 // Text colors keep 4.5:1 on white
@@ -28,20 +28,6 @@ const SIGNALS: Record<Signal, {dot: string; fill: string; text: string}> = {
 };
 
 const TRACK = '#ece6d6';
-
-export const Bed = styled.span<{$taken: boolean}>`
-  background: ${({$taken}) => ($taken ? HUES.shelter.fill : TRACK)};
-  border-radius: 3px;
-  flex: 1;
-  height: 10px;
-  min-width: 0;
-`;
-
-export const Beds = styled.div`
-  display: flex;
-  gap: 3px;
-  width: 100%;
-`;
 
 // What a mark says on the dark card: red for now, gold for soon, an outline for a next move, green for a step done
 const MARKS: Record<Signal, {back: string; edge: string; ink: string}> = {
@@ -199,6 +185,21 @@ export const BriefTitle = styled.h2`
     margin: 0;
     text-transform: uppercase;
   }
+`;
+
+// One block for each house: filled while a citizen lives in it
+export const House = styled.span<{$taken: boolean}>`
+  background: ${({$taken}) => ($taken ? HUES.houses.fill : TRACK)};
+  border-radius: 3px;
+  flex: 1;
+  height: 10px;
+  min-width: 0;
+`;
+
+export const Houses = styled.div`
+  display: flex;
+  gap: 3px;
+  width: 100%;
 `;
 
 export const Lineup = styled.ul`

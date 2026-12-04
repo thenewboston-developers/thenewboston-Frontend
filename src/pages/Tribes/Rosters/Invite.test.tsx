@@ -105,7 +105,7 @@ test('Enter picks the highlighted player without sending, and the invitation car
   expect(container).toHaveTextContent('kai pays from their own wallet when they accept.');
   expect(container).toHaveTextContent('Fee now40 TNB20 TNB × 2 citizens');
   expect(container).toHaveTextContent('Never more than 40 TNB, unless whoever pays agrees to a new fee first.');
-  expect(container).toHaveTextContent('2 of 4 beds free');
+  expect(container).toHaveTextContent('Houses2 of 4 freeA new citizen takes one house and eats from the silo.');
   await act(async () => payer('tribe').click());
   expect(container).toHaveTextContent('The treasury holds 200 TNB.');
   await submit();
@@ -191,11 +191,11 @@ test('says so when nobody matches and when the search fails', async () => {
   );
 });
 
-test('warns before sending when the country has no free bed or the tournament is full', async () => {
+test('warns before sending when the country has no free house or the tournament is full', async () => {
   state.tribes[0].shelter = 2;
   state.tribes[0].treasury = 10;
   await render();
-  expect(container).toHaveTextContent('No free bedThey can accept once United States builds a house.');
+  expect(container).toHaveTextContent('No free houseThey can accept once United States builds another.');
   await act(async () => payer('tribe').click());
   expect(container).toHaveTextContent('The treasury holds 10 TNB, less than the fee. Top it up before they accept.');
   state.tournament.player_count = 100;

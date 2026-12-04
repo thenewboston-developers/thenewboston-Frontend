@@ -25,7 +25,7 @@ const Dashboard = (props: TribesPanelProps) => {
     const view = request ? requestView(state, request) : null;
     let open = 'View countries';
     let text =
-      'Every country shares its land, storage and treasury among its citizens. Apply to one with a free bed, or look over the map first. Your existing personal market listings remain active.';
+      'Every country shares its land, storage and treasury among its citizens. Apply to one with a free house, or look over the map first. Your existing personal market listings remain active.';
     if (view && request?.kind === 'invitation') {
       open = 'Answer the invitation';
       text = `${view.detail}. Accept or decline it on the Countries page. You become a citizen the moment you accept.`;
