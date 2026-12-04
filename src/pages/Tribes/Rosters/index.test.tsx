@@ -1,0 +1,294 @@
+import {act} from 'react';
+import {createRoot, Root} from 'react-dom/client';
+import {MemoryRouter} from 'react-router-dom';
+
+import {checkTribesRemoval} from 'api/tribes';
+import {TribesJob, TribesRemoval, TribesRemovalCheck, TribesState} from 'types/tribes';
+
+import {NoticeContext} from '../notices';
+import {testState} from '../testState';
+
+import Rosters from './index';
+
+jest.mock('api/tribes', () => ({checkTribesRemoval: jest.fn()}));
+
+(globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
+
+let container: HTMLDivElement;
+let modalRoot: HTMLDivElement;
+let root: Root;
+let state: TribesState;
+const action = jest.fn();
+const alert = jest.fn();
+
+const job = (changes: Partial<TribesJob> = {}): TribesJob => ({
+  id: 5,
+  user_id: 2,
+  tribe_id: 1,
+  kind: 'craft',
+  item: 'bread',
+  quantity: 10,
+  completed: 2,
+  plot_id: null,
+  start_at: '2026-12-10T12:00:00Z',
+  end_at: '2026-12-10T12:30:00Z',
+  status: 'working',
+  source: 'tribe',
+  destination: 'tribe',
+  ...changes,
+});
+
+// Bread from country wheat, a house from alex's own pack and a claim paid for by the country
+const answer = (changes: Partial<TribesRemoval> = {}): TribesRemoval => ({
+  detail: null,
+  lost: {stone: 20, timber: 20},
+  member: {id: 2, username: 'alex'},
+  ok: true,
+  returned: {bread: 10, wheat: 32},
+  returned_tnb: 30,
+  work: [
+    {...job(), lost: {}, outcome: 'stopped', returned: {wheat: 32}, returned_tnb: 0},
+    {
+      ...job({building_id: 9, completed: 0, destination: null, id: 6, item: 'house', kind: 'build', plot_id: 1}),
+      lost: {stone: 20, timber: 20},
+      outcome: 'site_cleared',
+      returned: {},
+      returned_tnb: 0,
+      source: 'personal',
+      status: 'queued',
+    },
+    {
+      ...job({completed: 0, destination: null, id: 7, item: 'land', kind: 'settle', plot_id: 2, status: 'queued'}),
+      lost: {},
+      outcome: 'claim_dropped',
+      returned: {bread: 10},
+      returned_tnb: 30,
+    },
+  ],
+  ...changes,
+});
+
+const click = async (element: HTMLElement) => act(async () => element.click());
+const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
+const dialogButton = (name: string) =>
+  Array.from(dialog()!.querySelectorAll('button')).find((button) => button.textContent?.trim() === name)!;
+const removeButton = (name: string) =>
+  container.querySelector<HTMLButtonElement>(`button[aria-label="Remove ${name}"]`)!;
+const render = async () =>
+  act(async () => {
+    root.render(
+      <MemoryRouter future={{v7_relativeSplatPath: true, v7_startTransition: true}}>
+        <NoticeContext.Provider value={alert}>
+          <Rosters
+            act={action}
+            busy={false}
+            canPlay
+            now={Date.parse(state.server_time)}
+            state={state}
+            tribe={state.tribes[0]}
+          />
+        </NoticeContext.Provider>
+      </MemoryRouter>,
+    );
+  });
+
+beforeEach(() => {
+  action.mockReset().mockResolvedValue(true);
+  alert.mockReset();
+  jest.mocked(checkTribesRemoval).mockReset().mockResolvedValue(answer());
+  state = testState();
+  state.tribes[0].members.push({id: 4, username: 'noor'});
+  state.jobs = [job()];
+  container = document.createElement('div');
+  modalRoot = document.createElement('div');
+  modalRoot.id = 'modal-root';
+  document.body.append(container, modalRoot);
+  root = createRoot(container);
+});
+
+afterEach(async () => {
+  await act(async () => root.unmount());
+  container.remove();
+  modalRoot.remove();
+});
+
+test('a removal is put to the leader with what stops, returns and is lost before anyone is removed', async () => {
+  await render();
+  await click(removeButton('alex'));
+
+  expect(checkTribesRemoval).toHaveBeenCalledWith(1, 2);
+  expect(action).not.toHaveBeenCalled();
+  expect(dialog()).toHaveTextContent('Remove alex?');
+  expect(dialog()).toHaveTextContent('3 jobs that stop');
+  expect(dialog()).toHaveTextContent('Crafting stops at 2 of 10. What is made is kept.');
+  expect(dialog()).toHaveTextContent('The unfinished house on Land (1, 1) is cleared away.');
+  expect(dialog()).toHaveTextContent('The claim is dropped. The plot stays unclaimed.');
+  const [work, returned, lost, effects] = Array.from(dialog()!.querySelectorAll('section'));
+  expect(Array.from(work.querySelectorAll('li')).map((row) => row.lastElementChild?.textContent)).toEqual([
+    'Materials return',
+    'Materials lost',
+    'Materials and TNB return',
+  ]);
+  expect(returned).toHaveTextContent('Returns to United States');
+  expect(Array.from(returned.querySelectorAll('li')).map((row) => row.textContent)).toEqual([
+    '32 Wheat',
+    '10 Bread',
+    '30 TNB',
+  ]);
+  expect(lost).toHaveTextContent('Lost for good');
+  expect(Array.from(lost.querySelectorAll('li')).map((row) => row.textContent)).toEqual(['20 Timber', '20 Stone']);
+  expect(effects).toHaveTextContent('Also changes for United States');
+  expect(effects).toHaveTextContent('Fee to join60 TNB40 TNB');
+  expect(document.activeElement).toBe(dialogButton('Keep alex'));
+
+  await click(dialogButton('Remove alex'));
+  expect(action).toHaveBeenCalledTimes(1);
+  expect(action).toHaveBeenCalledWith('remove_member', {user_id: 2});
+  expect(dialog()).toBeNull();
+});
+
+test('keeping the citizen closes the question and removes nobody', async () => {
+  await render();
+  await click(removeButton('alex'));
+  await click(dialogButton('Keep alex'));
+  expect(dialog()).toBeNull();
+  expect(action).not.toHaveBeenCalled();
+});
+
+test('the button waits in place while the server is asked, and no other removal can start', async () => {
+  let finish: (value: TribesRemovalCheck) => void = () => undefined;
+  jest.mocked(checkTribesRemoval).mockReturnValue(
+    new Promise((resolve) => {
+      finish = resolve;
+    }),
+  );
+  await render();
+  await click(removeButton('alex'));
+  expect(removeButton('alex')).toHaveAttribute('aria-busy', 'true');
+  expect(removeButton('alex')).toBeDisabled();
+  expect(removeButton('noor')).toBeDisabled();
+  expect(dialog()).toBeNull();
+
+  await act(async () => finish(answer()));
+  expect(dialog()).toHaveTextContent('Remove alex?');
+  expect(removeButton('alex')).toHaveAttribute('aria-busy', 'false');
+});
+
+test('a removal the server refuses is said by the page and no question opens', async () => {
+  jest
+    .mocked(checkTribesRemoval)
+    .mockResolvedValue({detail: 'Members cannot be removed while voting is open.', ok: false});
+  await render();
+  await click(removeButton('alex'));
+  expect(alert).toHaveBeenCalledWith('Members cannot be removed while voting is open.');
+  expect(dialog()).toBeNull();
+  expect(removeButton('alex')).toBeEnabled();
+  expect(action).not.toHaveBeenCalled();
+});
+
+test('the rules are given when the amounts cannot be fetched, and the leader can still remove', async () => {
+  jest.mocked(checkTribesRemoval).mockRejectedValue(new Error('offline'));
+  await render();
+  await click(removeButton('alex'));
+  expect(alert).not.toHaveBeenCalled();
+  expect(dialog()).toHaveTextContent('The exact amounts could not be worked out right now.');
+  expect(dialog()).toHaveTextContent('Materials from alex’s own pack that were set aside for that work are lost');
+  expect(dialog()).not.toHaveTextContent('Returns to United States');
+  expect(dialog()).toHaveTextContent('Also changes for United States');
+
+  await click(dialogButton('Remove alex'));
+  expect(action).toHaveBeenCalledWith('remove_member', {user_id: 2});
+});
+
+test('a citizen without unfinished work costs the country nothing', async () => {
+  jest
+    .mocked(checkTribesRemoval)
+    .mockResolvedValue(answer({lost: {}, member: {id: 4, username: 'noor'}, returned: {}, returned_tnb: 0, work: []}));
+  await render();
+  await click(removeButton('noor'));
+  expect(checkTribesRemoval).toHaveBeenCalledWith(1, 4);
+  expect(dialog()).toHaveTextContent(
+    'noor has no unfinished work, so nothing is returned to United States and nothing is lost.',
+  );
+  expect(dialog()).not.toHaveTextContent('Lost for good');
+  expect(dialog()).not.toHaveTextContent('Returns to United States');
+});
+
+test('work that holds nothing says so in both lists', async () => {
+  const gather = job({completed: 0, id: 8, item: 'timber', kind: 'gather'});
+  jest.mocked(checkTribesRemoval).mockResolvedValue(
+    answer({
+      lost: {},
+      returned: {},
+      returned_tnb: 0,
+      work: [{...gather, lost: {}, outcome: 'stopped', returned: {}, returned_tnb: 0}],
+    }),
+  );
+  await render();
+  await click(removeButton('alex'));
+  expect(dialog()).toHaveTextContent('1 job that stops');
+  expect(dialog()).toHaveTextContent('Gathering stops before anything is gathered.');
+  expect(dialog()).toHaveTextContent('Nothing. None of that work was holding country materials or TNB.');
+  expect(dialog()).toHaveTextContent('Nothing. None of that work was using materials from alex’s own pack.');
+});
+
+test('the amounts are asked for again when the work moves on while the question is open', async () => {
+  await render();
+  await click(removeButton('alex'));
+  expect(checkTribesRemoval).toHaveBeenCalledTimes(1);
+
+  // The same work in a fresh snapshot changes nothing
+  state = {...state, jobs: [job()], server_time: '2026-12-10T12:00:15Z'};
+  await render();
+  expect(checkTribesRemoval).toHaveBeenCalledTimes(1);
+
+  const next = answer({returned: {bread: 10, wheat: 28}});
+  next.work[0] = {...next.work[0], completed: 3, returned: {wheat: 28}};
+  jest.mocked(checkTribesRemoval).mockResolvedValue(next);
+  state = {...state, jobs: [job({completed: 3})]};
+  await render();
+  expect(checkTribesRemoval).toHaveBeenCalledTimes(2);
+  expect(dialog()).toHaveTextContent('Crafting stops at 3 of 10. What is made is kept.');
+  expect(dialog()).toHaveTextContent('28 Wheat');
+  expect(dialog()).not.toHaveTextContent('32 Wheat');
+});
+
+test('the question closes when a fresh check refuses the removal', async () => {
+  await render();
+  await click(removeButton('alex'));
+  jest
+    .mocked(checkTribesRemoval)
+    .mockResolvedValue({detail: 'Members cannot be removed while voting is open.', ok: false});
+  state = {...state, jobs: [job({completed: 3})]};
+  await render();
+  expect(alert).toHaveBeenCalledWith('Members cannot be removed while voting is open.');
+  expect(dialog()).toBeNull();
+});
+
+test('the question closes when the citizen is gone before the leader answers', async () => {
+  await render();
+  await click(removeButton('alex'));
+  const [country] = state.tribes;
+  const left = {...country, members: country.members.filter((member) => member.id !== 2)};
+  state = {...state, jobs: [], tribes: [left, ...state.tribes.slice(1)]};
+  await render();
+  expect(dialog()).toBeNull();
+  expect(action).not.toHaveBeenCalled();
+});
+
+test('the question stays open while the removal is sent, and closes even when it is refused', async () => {
+  let finish: (value: boolean) => void = () => undefined;
+  action.mockReturnValue(
+    new Promise<boolean>((resolve) => {
+      finish = resolve;
+    }),
+  );
+  await render();
+  await click(removeButton('alex'));
+  await click(dialogButton('Remove alex'));
+  expect(dialog()).not.toBeNull();
+
+  await act(async () => finish(false));
+  expect(dialog()).toBeNull();
+  expect(action).toHaveBeenCalledTimes(1);
+});

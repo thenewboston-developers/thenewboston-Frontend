@@ -1,5 +1,5 @@
 import {useId, useState} from 'react';
-import {ChevronDown, Crown, Home, Info, Users, Vote} from 'lucide-react';
+import {ChevronDown, Crown, Home, Info, LoaderCircle, Users, Vote} from 'lucide-react';
 
 import {Tribe, TribesPanelProps} from 'types/tribes';
 
@@ -10,7 +10,9 @@ import PlayerAvatar from '../components/PlayerAvatar';
 
 import Election, {ElectionStatus, ElectionWhen, Results} from './ElectionCard';
 import {electionPhase, electionSchedule, sharedSchedule} from './elections';
+import RemovalDialog from './RemovalDialog';
 import * as S from './Styles';
+import {useRemoval} from './useRemoval';
 
 const PAYERS = {inviter: 'the inviter', personal: 'the joining player', tribe: 'the receiving treasury'};
 
@@ -36,6 +38,7 @@ const Rosters = ({act, busy, now, state, tribe, uploadEmblem}: TribesPanelProps)
   const canApply = !!state.viewer && active && !leader && !openApplication;
   const others = state.tribes.filter((country) => country.id !== tribe?.id);
   const ownElection = tribe ? electionSchedule(tribe.elections).current : undefined;
+  const removing = useRemoval(state, tribe);
   const voting = !!ownElection && electionPhase(ownElection, now) === 'open';
 
   const fee = (country: Tribe) => country.members.length * state.catalog.immigration_per_member;
@@ -43,6 +46,13 @@ const Rosters = ({act, busy, now, state, tribe, uploadEmblem}: TribesPanelProps)
   const handlePick = ({file, preview}: PickedEmblem) => {
     URL.revokeObjectURL(preview);
     uploadEmblem?.(file);
+  };
+
+  // Whether it goes through or not, the question closes: a refusal is said by the page, like any other failed action
+  const handleRemovalConfirm = async () => {
+    if (!removing.removal) return;
+    await act('remove_member', {user_id: removing.removal.member.id});
+    removing.close();
   };
 
   // One button per country. The fee choice opens for the country picked, one country at a time.
@@ -127,11 +137,18 @@ const Rosters = ({act, busy, now, state, tribe, uploadEmblem}: TribesPanelProps)
               <S.Button
                 $size="small"
                 $variant="danger"
+                aria-busy={removing.checking === member.id}
+                aria-haspopup="dialog"
                 aria-label={`Remove ${member.username}`}
-                disabled={busy || voting}
-                onClick={() => act('remove_member', {user_id: member.id})}
+                disabled={busy || voting || removing.checking !== null}
+                onClick={() => removing.begin(member)}
               >
-                Remove
+                <S.RemovalLabel $busy={removing.checking === member.id}>Remove</S.RemovalLabel>
+                {removing.checking === member.id && (
+                  <S.RemovalWaiting aria-hidden>
+                    <LoaderCircle size={14} />
+                  </S.RemovalWaiting>
+                )}
               </S.Button>
             )}
           </S.Actions>
@@ -444,6 +461,17 @@ const Rosters = ({act, busy, now, state, tribe, uploadEmblem}: TribesPanelProps)
         or removal, unfinished work stops. Unused country materials return; unused pack materials reserved for that work
         are lost. Your wallet, pack and personal listings stay yours.
       </S.Banner>
+      {tribe && removing.removal && (
+        <RemovalDialog
+          busy={busy}
+          check={removing.removal.check}
+          country={tribe}
+          member={removing.removal.member}
+          onClose={removing.close}
+          onConfirm={handleRemovalConfirm}
+          state={state}
+        />
+      )}
     </S.Stack>
   );
 };

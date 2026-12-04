@@ -1,9 +1,10 @@
 import styled, {css} from 'styled-components';
 
+import UModal from 'components/Modal';
 import {breakpoints} from 'styles';
 
-import {Banner as UBanner} from '../Styles';
-import {easing, fadeUp, palette, pop, shadows} from '../theme';
+import {Banner as UBanner, Button as UButton, Spinner as USpinner} from '../Styles';
+import {easing, fadeUp, fonts, palette, pop, shadows} from '../theme';
 
 export * from '../Styles';
 
@@ -521,6 +522,321 @@ export const ReceiptRegion = styled.div`
   @media (max-width: ${breakpoints.mini}) {
     flex: none;
   }
+`;
+
+// The scrolling part of the removal question. Its buttons stay in view below it.
+export const RemovalBody = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 18px 20px 20px;
+
+  section {
+    min-width: 0;
+  }
+
+  @media (max-width: ${breakpoints.mini}) {
+    padding: 16px;
+  }
+`;
+
+// The one button of the game that takes something away for good, so it is the only solid red one
+export const RemovalConfirm = styled(UButton)`
+  background: linear-gradient(180deg, ${palette.ember} 0%, ${palette.emberDeep} 100%);
+  border-color: ${palette.emberDeep};
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 1px 2px rgba(13, 31, 26, 0.25);
+  color: ${palette.white};
+`;
+
+export const RemovalEffects = styled.dl`
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+
+  > div {
+    background: ${palette.white};
+    border: 1px solid ${palette.lineSoft};
+    border-radius: 10px;
+    padding: 9px 11px 10px;
+  }
+
+  // The last fact has the longest name, so it takes the room the grid has left
+  > div:last-child {
+    grid-column: span 2;
+  }
+
+  dt {
+    color: ${palette.muted};
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 1.35;
+  }
+
+  dd {
+    align-items: center;
+    color: ${palette.faint};
+    display: flex;
+    flex-wrap: wrap;
+    font-size: 13.5px;
+    font-variant-numeric: tabular-nums;
+    gap: 2px 6px;
+    margin: 3px 0 0;
+  }
+
+  dd strong {
+    color: ${palette.text};
+    font-weight: 700;
+  }
+
+  @media (max-width: ${breakpoints.mini}) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+`;
+
+export const RemovalEmpty = styled.p`
+  background: ${palette.white};
+  border: 1px dashed ${palette.line};
+  border-radius: 12px;
+  color: ${palette.muted};
+  font-size: 13px;
+  line-height: 1.55;
+  margin: 0;
+  padding: 12px 14px;
+`;
+
+export const RemovalFate = styled.span<{$tone: 'ember' | 'green'}>`
+  background: ${({$tone}) => ($tone === 'ember' ? palette.emberWash : '#e8f2e6')};
+  border-radius: 999px;
+  color: ${({$tone}) => ($tone === 'ember' ? palette.emberDeep : '#2a6248')};
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 5px 9px;
+  white-space: nowrap;
+`;
+
+export const RemovalFooter = styled.div`
+  background: ${palette.white};
+  border-radius: 0 0 20px 20px;
+  border-top: 1px solid ${palette.line};
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
+  padding: 14px 20px;
+
+  @media (max-width: ${breakpoints.mini}) {
+    padding: 12px 16px;
+
+    > button {
+      flex: 1 1 140px;
+    }
+  }
+`;
+
+export const RemovalGoods = styled.ul`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li {
+    align-items: center;
+    background: ${palette.white};
+    border: 1px solid rgba(28, 43, 37, 0.08);
+    border-radius: 999px;
+    color: ${palette.text};
+    display: inline-flex;
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
+    gap: 5px;
+    padding: 4px 11px 4px 5px;
+  }
+
+  strong {
+    font-weight: 750;
+  }
+`;
+
+export const RemovalHeading = styled.h3<{$tone?: 'ember' | 'green'}>`
+  align-items: center;
+  color: ${({$tone}) => ({ember: palette.emberDeep, green: '#2a6248', none: palette.goldDeep})[$tone ?? 'none']};
+  display: flex;
+  font-size: 11px;
+  font-weight: 750;
+  gap: 6px;
+  letter-spacing: 0.1em;
+  line-height: 1.3;
+  margin: 0 0 9px;
+  text-transform: uppercase;
+`;
+
+export const RemovalJob = styled.li`
+  align-items: center;
+  display: flex;
+  gap: 11px;
+  padding: 10px 12px;
+
+  & + & {
+    border-top: 1px solid ${palette.lineSoft};
+  }
+
+  > div {
+    flex: 1;
+    min-width: 0;
+  }
+
+  strong {
+    align-items: center;
+    color: ${palette.text};
+    display: flex;
+    flex-wrap: wrap;
+    font-size: 13.5px;
+    font-weight: 650;
+    gap: 4px 8px;
+  }
+
+  small {
+    color: ${palette.muted};
+    display: block;
+    font-size: 12.5px;
+    line-height: 1.5;
+    margin-top: 2px;
+  }
+
+  // On a phone the sentence takes the row's full width and what happens to the materials sits under it
+  @media (max-width: ${breakpoints.mini}) {
+    flex-wrap: wrap;
+    gap: 6px 11px;
+
+    > div {
+      flex-basis: calc(100% - 41px);
+    }
+
+    > span {
+      margin-left: 41px;
+    }
+  }
+`;
+
+export const RemovalKind = styled.span`
+  background: #f1ede2;
+  border-radius: 999px;
+  color: ${palette.muted};
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  padding: 4px 7px;
+  text-transform: uppercase;
+`;
+
+// The row's Remove button keeps its size while the server is asked: the word makes way for the spinner in place
+export const RemovalLabel = styled.span<{$busy: boolean}>`
+  visibility: ${({$busy}) => ($busy ? 'hidden' : 'visible')};
+`;
+
+export const RemovalLead = styled.div`
+  align-items: center;
+  display: flex;
+  gap: 12px;
+
+  p {
+    color: ${palette.muted};
+    font-size: 13.5px;
+    line-height: 1.55;
+    margin: 0;
+  }
+
+  p strong {
+    color: ${palette.text};
+  }
+`;
+
+export const RemovalLedger = styled.section<{$tone: 'ember' | 'green'}>`
+  background: ${({$tone}) => ($tone === 'ember' ? palette.emberWash : '#eef5ec')};
+  border: 1px solid ${({$tone}) => ($tone === 'ember' ? '#f3cdc2' : '#cfe2cb')};
+  border-radius: 12px;
+  padding: 12px 14px 13px;
+
+  p {
+    color: ${palette.muted};
+    font-size: 12.5px;
+    line-height: 1.5;
+    margin: 0;
+  }
+
+  ul + p {
+    margin-top: 9px;
+  }
+`;
+
+export const RemovalLedgers = styled.div`
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  @media (max-width: ${breakpoints.mini}) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+`;
+
+// The shared modal, dressed for the game. Its last child holds everything under the title bar: it becomes a column so
+// the body can scroll while the buttons stay put.
+export const RemovalModal = styled(UModal)`
+  background: ${palette.paper};
+  color: ${palette.text};
+  font-family: ${fonts.ui};
+  max-height: calc(100dvh - 24px);
+  width: 580px;
+
+  > div:last-child {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+`;
+
+export const RemovalNote = styled.p`
+  color: ${palette.faint};
+  font-size: 12px;
+  line-height: 1.55;
+  margin: 0;
+`;
+
+export const RemovalRules = styled(UBanner)`
+  animation: none;
+  font-size: 13px;
+`;
+
+export const RemovalSpinner = styled(USpinner)`
+  color: inherit;
+`;
+
+export const RemovalWaiting = styled(USpinner)`
+  color: inherit;
+  left: calc(50% - 7px);
+  position: absolute;
+  top: calc(50% - 7px);
+`;
+
+export const RemovalWork = styled.ul`
+  background: ${palette.white};
+  border: 1px solid ${palette.lineSoft};
+  border-radius: 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
 `;
 
 export const Rules = styled.ul`

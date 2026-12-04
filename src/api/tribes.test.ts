@@ -1,6 +1,7 @@
 import axios from 'axios';
 
 import {
+  checkTribesRemoval,
   checkTribesTransfer,
   getTribesActivity,
   getTribesCatalog,
@@ -98,6 +99,18 @@ test('a transfer check posts the transfer fields with authentication and can be 
     headers: {Authorization: 'Bearer test'},
     signal,
   });
+});
+
+test('a removal check names the tournament and the member with authentication and can be cancelled', async () => {
+  const {signal} = new AbortController();
+  const answer = {ok: false, detail: 'Members cannot be removed while voting is open.'};
+  jest.mocked(axios.post).mockResolvedValueOnce({data: answer});
+  expect(await checkTribesRemoval(12, 7, signal)).toEqual(answer);
+  expect(axios.post).toHaveBeenCalledWith(
+    expect.stringMatching(/\/tribes\/removals\/check$/),
+    {tournament_id: 12, user_id: 7},
+    {headers: {Authorization: 'Bearer test'}, signal},
+  );
 });
 
 test('opens and paginates one private tribe conversation with authentication', async () => {

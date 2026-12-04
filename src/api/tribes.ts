@@ -5,6 +5,7 @@ import {
   TribesDiplomacyUnread,
   TribesMessageImage,
   TribesPlotDetail,
+  TribesRemovalCheck,
   TribesState,
   TribesTournament,
   TribesTransferCheck,
@@ -47,6 +48,20 @@ export const checkTribesTransfer = async (
   signal?: AbortSignal,
 ): Promise<TribesTransferCheck> => {
   const response = await axios.post(`${BASE_URL}/transfers/check`, payload, {...authorizationHeaders(), signal});
+  return response.data;
+};
+
+// Asks what a remove_member action would stop, give back and destroy now. Nothing changes.
+export const checkTribesRemoval = async (
+  tournamentId: number,
+  userId: number,
+  signal?: AbortSignal,
+): Promise<TribesRemovalCheck> => {
+  const response = await axios.post(
+    `${BASE_URL}/removals/check`,
+    {tournament_id: tournamentId, user_id: userId},
+    {...authorizationHeaders(), signal},
+  );
   return response.data;
 };
 

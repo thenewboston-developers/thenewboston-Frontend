@@ -270,6 +270,33 @@ export interface TribesTransferCheck {
   full: boolean;
   detail: string | null;
 }
+// One piece of a member's unfinished work, with what stopping it gives back and what is lost with it
+export interface TribesRemovalWork extends TribesJob {
+  // The level a building stays at when its upgrade stops
+  level?: number;
+  // Materials from the member's own pack. Nobody gets them back.
+  lost: TribesInventory;
+  // What becomes of the thing being worked on: a site under construction is cleared, an upgraded building stays as it
+  // is, a claimed plot stays unclaimed, and gathering or crafting simply stops
+  outcome: 'claim_dropped' | 'site_cleared' | 'stopped' | 'upgrade_stopped';
+  // Materials that go back to country storage
+  returned: TribesInventory;
+  // Claim TNB that goes back to the treasury
+  returned_tnb: number;
+}
+// What removing a member would change now: the work that stops and the totals of what returns and what is lost
+export interface TribesRemoval {
+  detail: null;
+  lost: TribesInventory;
+  member: {id: number; username: string};
+  ok: true;
+  returned: TribesInventory;
+  returned_tnb: number;
+  // In the order it runs
+  work: TribesRemovalWork[];
+}
+// Only the leader who can remove the member gets the answer. Anyone else gets the reason the removal is refused.
+export type TribesRemovalCheck = TribesRemoval | {detail: string; ok: false};
 interface TribesElectionTimes {
   id: number;
   opens_at: string;
