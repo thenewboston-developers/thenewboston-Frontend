@@ -136,6 +136,7 @@ describe('the work queue', () => {
         kind: 'gather',
         start_at: '2026-12-10T13:00:00Z',
         status: 'queued',
+        storage_loss: false,
         storage_warning: true,
       }),
     ];
@@ -151,7 +152,7 @@ describe('the work queue', () => {
     const next = queue.querySelector('[aria-label="Up next"]')!;
     expect(next).toHaveTextContent('WheatGather');
     expect(next).toHaveTextContent('takes 2h · about 20 expected · on Land (1, 1) · delivers to country storage');
-    expect(next).toHaveTextContent('Storage may be full when this arrives. What does not fit is lost.');
+    expect(next).toHaveTextContent('The silo may be full when this arrives. What does not fit goes to your pack.');
     expect(queue).toHaveTextContent('When a job is cancelled or finished early, the work behind it moves up.');
   });
 
@@ -481,9 +482,33 @@ describe('gathering', () => {
     expect(gather).toHaveTextContent('Your country is hungry, so timber comes in at half speed.');
   });
 
-  it('says what a haul that will not fit would lose, and still lets it be queued', async () => {
+  it('sends what the warehouse cannot take to the player’s pack, and says so', async () => {
     const state = settled();
     state.tribes[0].storage!.materials = {capacity: 100, used: 75};
+    await render(state);
+    const gather = card('Gather resources');
+    await click(button('2h'));
+    expect(gather).not.toHaveTextContent('goes to your pack');
+    await click(button('4h'));
+    expect(gather).toHaveTextContent(
+      'Only 25 spaces are free in the warehouse. About 15 of it goes to your pack instead.',
+    );
+    // Nothing is lost, so there is nothing to confirm
+    expect(gather).not.toHaveTextContent('would be lost');
+    await click(button('Queue gathering'));
+    expect(action).toHaveBeenCalledWith('queue_job', {
+      destination: 'tribe',
+      hours: 4,
+      item: 'timber',
+      kind: 'gather',
+      plot_id: 3,
+    });
+  });
+
+  it('says what a haul that fits in neither would lose, and still lets it be queued', async () => {
+    const state = settled();
+    state.tribes[0].storage!.materials = {capacity: 100, used: 75};
+    state.viewer!.storage = {capacity: 100, used: 90};
     await render(state);
     const gather = card('Gather resources');
     await click(button('2h'));
@@ -491,9 +516,12 @@ describe('gathering', () => {
     expect(button('Queue gathering')).toBeDefined();
     await click(button('4h'));
     expect(gather.querySelector('[role="status"]')).toHaveTextContent(
-      'About 15 timber would be lostOnly 25 spaces are free in the warehouse. Whatever does not fit when it arrives is lost.',
+      'About 5 timber would be lostOnly 25 spaces are free in the warehouse. What the warehouse cannot take goes to your pack, which has room for only 10. Whatever fits in neither is lost.',
     );
-    expect(gather.querySelector('dl')).toHaveTextContent('Expected40Free space25 of 100Likely lost15');
+    expect(gather.querySelector('dl')).toHaveTextContent('Expected40Warehouse25 freeYour pack10 freeLikely lost5');
+    // The pack alone would take less, so it is not offered
+    expect(gather.textContent).not.toContain('Deliver to my pack');
+    expect(button('Gather 3 hoursAbout 30 timber, all of it fits')).toBeDefined();
     expect(gather).toHaveTextContent('Or queue it anyway, if you expect space to open up before it arrives.');
     // Queueing it stays possible: space can open up before the goods arrive
     expect(button('Queue gathering')).toBeUndefined();
@@ -514,17 +542,66 @@ describe('gathering', () => {
     await render(state);
     const gather = card('Gather resources');
     await click(button('4h'));
-    // The pack has room for 30 of the 40, which is more than the warehouse has
-    await click(button('Deliver to my packAbout 30 of 40 fit'));
-    expect(field(gather, 'input[name="destination"][value="personal"]')).toBeChecked();
-    expect(gather).toHaveTextContent('About 10 timber would be lost');
-    // Nothing is offered that would lose more than the choice already made
-    expect(gather).not.toHaveTextContent('Deliver to country storage');
+    // A pack has no store behind it: it has room for 30 of the 40 and the rest would be lost
+    await click(field(gather, 'input[name="destination"][value="personal"]'));
+    expect(gather.querySelector('[role="status"]')).toHaveTextContent(
+      'About 10 timber would be lostOnly 30 spaces are free in your pack. Whatever does not fit when it arrives is lost.',
+    );
+    expect(gather.querySelector('dl')).toHaveTextContent('Expected40Free space30 of 100Likely lost10');
     await click(button('Gather 3 hoursAbout 30 timber, all of it fits'));
     expect(field(gather, 'input[name="hours"]').value).toBe('3');
     expect(gather).not.toHaveTextContent('would be lost');
     expect(button('Queue gathering')).toBeDefined();
+    // Sent to the country, the warehouse takes 25 and the pack the other 15
+    await click(button('4h'));
+    await click(button('Deliver to country storageAll of it fits'));
+    expect(field(gather, 'input[name="destination"][value="tribe"]')).toBeChecked();
+    expect(gather).not.toHaveTextContent('would be lost');
     expect(action).not.toHaveBeenCalled();
+  });
+
+  it('delivers to the player’s pack by default when the warehouse is full and the pack is not', async () => {
+    const state = settled();
+    state.tribes[0].storage!.materials = {capacity: 100, used: 100};
+    await render(state);
+    const gather = card('Gather resources');
+    expect(gather).toHaveTextContent('My pack95 free');
+    expect(gather).toHaveTextContent('Country storageWarehouse · full');
+    expect(field(gather, 'input[name="destination"][value="personal"]')).toBeChecked();
+    expect(gather).not.toHaveTextContent('is full.');
+    // Wheat goes to the silo, which has room
+    await click(option(gather, 'wheat'));
+    expect(field(gather, 'input[name="destination"][value="tribe"]')).toBeChecked();
+    await click(option(gather, 'timber'));
+    await click(button('2h'));
+    await click(button('Queue gathering'));
+    expect(action).toHaveBeenCalledWith('queue_job', {
+      destination: 'personal',
+      hours: 2,
+      item: 'timber',
+      kind: 'gather',
+      plot_id: 3,
+    });
+  });
+
+  it('keeps the place the player has chosen, and says where a full warehouse sends the haul', async () => {
+    const state = settled();
+    state.tribes[0].storage!.materials = {capacity: 100, used: 100};
+    await render(state);
+    const gather = card('Gather resources');
+    await click(field(gather, 'input[name="destination"][value="tribe"]'));
+    expect(gather).toHaveTextContent('The warehouse is full. What you gather goes to your pack instead.');
+    await click(button('2h'));
+    expect(gather).toHaveTextContent('The warehouse is full. All of it goes to your pack instead.');
+    expect(gather).not.toHaveTextContent('would be lost');
+    // Room opening or closing elsewhere does not undo the choice
+    state.viewer!.storage = {capacity: 100, used: 0};
+    await render(state);
+    await click(option(gather, 'wheat'));
+    await click(option(gather, 'timber'));
+    expect(field(gather, 'input[name="destination"][value="tribe"]')).toBeChecked();
+    await click(button('Queue gathering'));
+    expect(action).toHaveBeenCalledWith('queue_job', expect.objectContaining({destination: 'tribe'}));
   });
 
   it('warns about a full store before any hours are chosen, and points to Inventory when nowhere has room', async () => {
@@ -533,16 +610,28 @@ describe('gathering', () => {
     state.viewer!.storage = {capacity: 100, used: 100};
     await render(state);
     const gather = card('Gather resources');
+    // With no room anywhere the country stays the choice
+    expect(field(gather, 'input[name="destination"][value="tribe"]')).toBeChecked();
     expect(gather).toHaveTextContent(
-      'The warehouse is full. What you gather is lost unless space opens up before it arrives.',
+      'The warehouse is full. So is your pack. What you gather is lost unless space opens up before it arrives.',
     );
     expect(button('Queue gathering')).toBeDefined();
     await click(button('1h'));
-    expect(gather.querySelector('dl')).toHaveTextContent('Expected10Free space0 of 100Likely lost10');
+    expect(gather.querySelector('[role="status"]')).toHaveTextContent(
+      'About 10 timber would be lostThe warehouse is full. What the warehouse cannot take goes to your pack, which is full too. Whatever fits in neither is lost.',
+    );
+    expect(gather.querySelector('dl')).toHaveTextContent('Expected10Warehouse0 freeYour pack0 freeLikely lost10');
     expect(gather).toHaveTextContent('Nowhere else has more room.');
     expect(gather.textContent).not.toContain('Deliver to my pack');
     await click(button('make room in Inventory'));
     expect(go).toHaveBeenCalledWith('inventory');
+    // A full pack on its own has nothing behind it
+    await click(field(gather, 'input[name="destination"][value="personal"]'));
+    await click(button('Max · 24h'));
+    await type(field(gather, 'input[name="hours"]'), '');
+    expect(gather).toHaveTextContent(
+      'Your pack is full. What you gather is lost unless space opens up before it arrives.',
+    );
   });
 
   it('counts the work already queued for the same store', async () => {
@@ -561,12 +650,18 @@ describe('gathering', () => {
     ];
     await render(state);
     const gather = card('Gather resources');
+    // The country stays the choice while its warehouse shows room
     expect(gather).toHaveTextContent('Country storageWarehouse · 40 free');
+    expect(field(gather, 'input[name="destination"][value="tribe"]')).toBeChecked();
     await click(button('1h'));
     expect(gather).toHaveTextContent(
-      'About 10 timber would be lostThe warehouse will be full by then, counting the work already queued.',
+      'The warehouse will be full by then, counting the work already queued. All of it goes to your pack instead.',
     );
-    expect(button('Deliver to my packAll of it fits')).toBeDefined();
+    state.viewer!.storage = {capacity: 100, used: 100};
+    await render(state);
+    expect(gather).toHaveTextContent(
+      'About 10 timber would be lostThe warehouse will be full by then, counting the work already queued. What the warehouse cannot take goes to your pack, which is full too.',
+    );
   });
 
   it('cannot queue more hours than the queue has room for', async () => {
@@ -660,20 +755,39 @@ describe('crafting', () => {
     state.tribes[0].storage!.food = {capacity: 100, used: 100};
     await render(state);
     const craft = card('Craft goods and food');
+    // Made from the silo's wheat, the bread still goes to the silo
+    expect(field(craft, 'input[name="destination"][value="tribe"]')).toBeChecked();
     await click(button('5'));
+    expect(craft).not.toHaveTextContent('goes to your pack');
     expect(craft).not.toHaveTextContent('would be lost');
     expect(button('Queue crafting')).toBeDefined();
-    await click(field(craft, 'input[name="source"][value="personal"]'));
-    await click(button('1'));
-    expect(craft).toHaveTextContent('1 bread would be lostThe silo is full.');
-    expect(button('Queue anyway')).toBeDefined();
-    // Sent to the pack its wheat came from, the loaf takes the place of that wheat
-    await click(button('Deliver to my packAll of it fits'));
-    expect(field(craft, 'input[name="destination"][value="personal"]')).toBeChecked();
-    expect(craft).not.toHaveTextContent('would be lost');
   });
 
-  it('offers to make only as many as the store has room for', async () => {
+  it('delivers bread made from the pack’s wheat to the pack by default when the silo is full', async () => {
+    const state = stocked();
+    state.tribes[0].storage!.food = {capacity: 100, used: 100};
+    await render(state);
+    const craft = card('Craft goods and food');
+    await click(field(craft, 'input[name="source"][value="personal"]'));
+    expect(field(craft, 'input[name="destination"][value="personal"]')).toBeChecked();
+    // Sent to the full silo all the same, each loaf goes to the pack, where it takes the place of its wheat
+    await click(field(craft, 'input[name="destination"][value="tribe"]'));
+    expect(craft).toHaveTextContent('The silo is full. What you craft goes to your pack instead.');
+    await click(button('1'));
+    expect(craft).toHaveTextContent('The silo is full. All of it goes to your pack instead.');
+    expect(craft).not.toHaveTextContent('would be lost');
+    await click(button('Queue crafting'));
+    expect(action).toHaveBeenCalledWith('queue_job', {
+      destination: 'tribe',
+      item: 'bread',
+      kind: 'craft',
+      plot_id: 1,
+      quantity: 1,
+      source: 'personal',
+    });
+  });
+
+  it('says how many go to the pack when the silo has room for some', async () => {
     const state = stocked();
     state.tribes[0].storage!.food = {capacity: 100, used: 97};
     state.viewer!.inventory = {wheat: 40};
@@ -682,11 +796,44 @@ describe('crafting', () => {
     const craft = card('Craft goods and food');
     await click(field(craft, 'input[name="source"][value="personal"]'));
     await click(button('5'));
-    expect(craft.querySelector('dl')).toHaveTextContent('Expected5Free space3 of 100Likely lost2');
     // A full pack still takes bread made from the wheat it holds
-    expect(button('Deliver to my packFits where its materials were')).toBeDefined();
+    expect(craft).toHaveTextContent('Only 3 spaces are free in the silo. 2 of them go to your pack instead.');
+    expect(craft).not.toHaveTextContent('would be lost');
+    expect(button('Queue crafting')).toBeDefined();
+  });
+
+  it('offers to make only as many as fit when the pack behind the silo is full as well', async () => {
+    const state = stocked();
+    // Bread made from the warehouse's goods frees no room in the silo or in the pack
+    state.catalog.recipes.bread = {facility: null, inputs: {timber: 1}, seconds: 180};
+    state.tribes[0].inventory = {timber: 50};
+    state.tribes[0].storage!.food = {capacity: 100, used: 97};
+    state.viewer!.storage = {capacity: 100, used: 100};
+    await render(state);
+    const craft = card('Craft goods and food');
+    await click(button('5'));
+    expect(craft.querySelector('[role="status"]')).toHaveTextContent(
+      '2 bread would be lostOnly 3 spaces are free in the silo. What the silo cannot take goes to your pack, which is full too. Whatever fits in neither is lost.',
+    );
+    expect(craft.querySelector('dl')).toHaveTextContent('Expected5Silo3 freeYour pack0 freeLikely lost2');
+    expect(craft.textContent).not.toContain('Deliver to my pack');
     await click(button('Craft 3All of them fit'));
     expect(field(craft, 'input[name="quantity"]').value).toBe('3');
+    expect(craft).not.toHaveTextContent('would be lost');
+  });
+
+  it('offers the store the materials came from when a full pack would lose the goods', async () => {
+    const state = stocked();
+    state.tribes[0].storage!.food = {capacity: 100, used: 100};
+    state.viewer!.storage = {capacity: 100, used: 100};
+    await render(state);
+    const craft = card('Craft goods and food');
+    await click(field(craft, 'input[name="destination"][value="personal"]'));
+    await click(button('5'));
+    expect(craft.querySelector('dl')).toHaveTextContent('Expected5Free space0 of 100Likely lost5');
+    // A silo shown as full still takes bread made from the wheat it holds
+    await click(button('Deliver to country storageFits where its materials were'));
+    expect(field(craft, 'input[name="destination"][value="tribe"]')).toBeChecked();
     expect(craft).not.toHaveTextContent('would be lost');
   });
 });

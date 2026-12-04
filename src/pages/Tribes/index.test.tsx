@@ -1649,7 +1649,7 @@ test('keeps another country’s target secret during the tournament', async () =
   expect(container).toHaveTextContent('80 damage · range 2 plots · No target');
 });
 
-test('warns before crafting more food than the silo can hold', async () => {
+test('delivers crafted food to the player’s pack when the silo is full', async () => {
   state.tribes[0].storage!.food = {used: 100, capacity: 100};
   state.viewer!.inventory = {timber: 5, wheat: 8};
   await render('production');
@@ -1657,15 +1657,15 @@ test('warns before crafting more food than the silo can hold', async () => {
   expect(field('quantity').value).toBe('');
   await act(async () => (container.querySelector('[name="source"][value="personal"]') as HTMLInputElement).click());
   await change(field('quantity'), '2');
-  expect(container).toHaveTextContent('2 bread would be lostThe silo is full.');
-  // Queueing stays possible, under a button that says what it is
-  await submit('Queue anyway');
+  // A full silo is not chosen ahead of a pack with room, so there is nothing to warn about
+  expect(container).not.toHaveTextContent('would be lost');
+  await submit('Queue crafting');
   expect(action).toHaveBeenCalledWith('queue_job', {
     kind: 'craft',
     plot_id: 1,
     item: 'bread',
     quantity: 2,
-    destination: 'tribe',
+    destination: 'personal',
     source: 'personal',
   });
 });

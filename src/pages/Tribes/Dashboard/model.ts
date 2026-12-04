@@ -248,6 +248,8 @@ const storeNeeds = (state: TribesState, tribe: Tribe, leader: boolean) => {
   const coming = mine.flatMap(bound);
   const others = leader ? full.filter((place) => place !== 'pack' && !mine.includes(place)) : [];
   const action = {section: 'inventory', text: 'Open inventory'};
+  // What a full warehouse or silo cannot take goes to the worker's own pack, so it is lost only when that is full too
+  const rest = full.includes('pack') ? 'What does not fit is lost.' : 'What does not fit goes to your pack instead.';
   const own: BriefingItem | null = mine.length
     ? {
         action,
@@ -255,7 +257,7 @@ const storeNeeds = (state: TribesState, tribe: Tribe, leader: boolean) => {
           coming.length === 1
             ? `Your ${goodsName(coming[0].item)} job delivers there.`
             : `${count(coming.length)} of your jobs deliver there.`
-        } What does not fit is lost.`,
+        } ${rest}`,
         headline: fullHeadline(mine),
         key: 'store-mine',
         signal: 'alert',
@@ -264,7 +266,8 @@ const storeNeeds = (state: TribesState, tribe: Tribe, leader: boolean) => {
   const country: BriefingItem | null = others.length
     ? {
         action,
-        detail: 'Work delivered there is lost. Use, sell or move goods to make room.',
+        detail:
+          'Work delivered there goes to the worker’s own pack instead, or is lost if that is full. Use, sell or move goods to make room.',
         headline: fullHeadline(others),
         key: 'store-country',
         signal: 'warn',

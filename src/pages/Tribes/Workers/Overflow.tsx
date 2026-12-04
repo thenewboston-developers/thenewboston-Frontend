@@ -1,7 +1,7 @@
 import {ReactNode} from 'react';
 import {ChevronRight, TriangleAlert} from 'lucide-react';
 
-import {count, plural} from '../common';
+import {count, label, plural} from '../common';
 
 import {Delivery} from './model';
 import * as S from './Styles';
@@ -34,6 +34,15 @@ export const reason = ({capacity, room, store, used}: Delivery) => {
     : `${place} will be full by then, counting the work already queued.`;
 };
 
+// Why goods would be lost. What a warehouse or silo cannot take goes to the player's own pack, so goods sent to the
+// country are lost only when the pack runs out of room as well.
+const explain = (forecast: Delivery) => {
+  const {pack, store} = forecast;
+  if (!pack) return `${reason(forecast)} Whatever does not fit when it arrives is lost.`;
+  const behind = pack.room ? `which has room for only ${count(pack.room)}` : 'which is full too';
+  return `${reason(forecast)} What the ${store} cannot take goes to your pack, ${behind}. Whatever fits in neither is lost.`;
+};
+
 // What a delivery that will not fit comes to: how much is expected, how much room it will find and how much is likely
 // to be lost, with the changes that would save it. Queueing it anyway stays possible, since space can open up before
 // the goods arrive.
@@ -51,7 +60,7 @@ const Overflow = ({
   onMakeRoom?: () => void;
   remedies: Remedy[];
 }) => {
-  const {amount, capacity, lost, room} = forecast;
+  const {amount, capacity, lost, pack, room, store} = forecast;
 
   return (
     <S.Loss>
@@ -62,20 +71,37 @@ const Overflow = ({
             {about && 'About '}
             {count(lost)} {name} would be lost
           </strong>
-          <span>{reason(forecast)} Whatever does not fit when it arrives is lost.</span>
+          <span>{explain(forecast)}</span>
         </div>
       </S.LossHead>
-      <S.Ledger>
+      <S.Ledger $columns={pack ? 4 : 3}>
         <div>
           <dt>Expected</dt>
           <dd>{count(amount)}</dd>
         </div>
-        <div>
-          <dt>Free space</dt>
-          <dd>
-            {count(room)} <small>of {count(capacity)}</small>
-          </dd>
-        </div>
+        {pack ? (
+          <>
+            <div>
+              <dt>{label(store)}</dt>
+              <dd>
+                {count(room)} <small>free</small>
+              </dd>
+            </div>
+            <div>
+              <dt>Your pack</dt>
+              <dd>
+                {count(pack.room)} <small>free</small>
+              </dd>
+            </div>
+          </>
+        ) : (
+          <div>
+            <dt>Free space</dt>
+            <dd>
+              {count(room)} <small>of {count(capacity)}</small>
+            </dd>
+          </div>
+        )}
         <S.LedgerLoss>
           <dt>Likely lost</dt>
           <dd>{count(lost)}</dd>

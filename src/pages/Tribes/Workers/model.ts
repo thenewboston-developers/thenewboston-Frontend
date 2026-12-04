@@ -101,8 +101,14 @@ export interface Delivery {
   // What the job is expected to bring in
   amount: number;
   capacity: number;
-  // How much of the amount is likely to find no room
+  // How much of the amount is likely to be lost: what finds no room in the store nor, for goods sent to the country,
+  // in the worker's own pack behind it
   lost: number;
+  // How much of the amount the store itself is likely to have no room for
+  over: number;
+  // What the goods a full warehouse or silo passes on are likely to find in the worker's own pack. Only for goods
+  // sent to the country, and only when its store is likely to run out of room.
+  pack?: Delivery;
   // Space that work already queued is due to take in the store before this job ends. Negative when that work uses
   // up more of what the store holds than it brings in.
   queued: number;
@@ -249,10 +255,11 @@ const queuedSpace = (state: TribesState, tribe: Tribe | undefined, account: Trib
     return total + brings - frees;
   }, 0);
 
-// What a job's output is likely to find where it is delivered, by the time the job ends. Goods that find no room when
-// they arrive are lost, so the room is counted after the work already queued. Materials set aside for a job keep their
-// space until they are used: goods crafted from the store they return to take the place of what they were made from,
-// while goods sent to another store need a free space each.
+// What a job's output is likely to find where it is delivered, by the time the job ends. Goods find their room when
+// they arrive, so it is counted after the work already queued. Materials set aside for a job keep their space until
+// they are used: goods crafted from the store they return to take the place of what they were made from, while goods
+// sent to another store need a free space each. What a warehouse or silo has no room for goes into the worker's own
+// pack, so goods sent to the country are lost only when they fit in neither. A pack has no store behind it.
 export const delivery = (
   state: TribesState,
   tribe: Tribe | undefined,
@@ -263,23 +270,67 @@ export const delivery = (
   const store = storeFor(catalog, destination, item);
   const held =
     destination === 'personal' ? state.viewer?.storage : tribe?.storage?.[isFood(catalog, item) ? 'food' : 'materials'];
-  if (!held) return {amount, capacity: 0, lost: 0, queued: 0, room: 0, store, used: 0};
+  if (!held) return {amount, capacity: 0, lost: 0, over: 0, queued: 0, room: 0, store, used: 0};
   // Whole spaces, rounded up. Rounding first keeps a fraction left over by the arithmetic from costing a space.
   const queued = Math.ceil(Math.round(queuedSpace(state, tribe, destination, item, endsAt) * 1e6) / 1e6);
   const space = held.capacity - held.used - queued;
   const freed = source === destination ? spaceFreed(catalog, destination, item, item) : 0;
-  let lost = Math.max(0, amount - Math.max(0, space));
+  let over = Math.max(0, amount - Math.max(0, space));
   if (freed) {
     // Each one made frees the space of its own materials first, then takes one space if there is one
     let free = space;
-    lost = 0;
+    over = 0;
     for (let made = 0; made < amount; made += 1) {
       free += freed;
       if (free >= 1) free -= 1;
-      else lost += 1;
+      else over += 1;
     }
   }
-  return {amount, capacity: held.capacity, lost, queued, room: Math.max(0, space), store, used: held.used};
+  const pack =
+    destination === 'tribe' && over > 0
+      ? delivery(state, tribe, {...job, amount: over, destination: 'personal'})
+      : undefined;
+  const lost = pack ? pack.lost : over;
+  return {amount, capacity: held.capacity, lost, over, pack, queued, room: Math.max(0, space), store, used: held.used};
+};
+
+// The spaces a delivery can count on before anything is lost: the store's own and, for goods sent to the country, the
+// pack's behind it
+export const safeRoom = ({pack, room}: Delivery) => room + (pack?.room ?? 0);
+
+// Where work delivers until the player chooses. Goods are made for the whole country, so its storage comes first. The
+// player's own pack takes its place when the country's store has no room for any of them and the pack has. This goes
+// by the room each place has now, which is what the choice shows, and leaves the work already queued to the forecast.
+export const defaultPlace = (
+  state: TribesState,
+  tribe: Tribe | undefined,
+  job: {item: string; source?: TribesAccount},
+): TribesAccount => {
+  const takes = (destination: TribesAccount) =>
+    delivery(state, tribe, {...job, amount: 1, destination, endsAt: 0}).over === 0;
+  return !takes('tribe') && takes('personal') ? 'personal' : 'tribe';
+};
+
+// What the queue says under a job whose goods may not all end up where they were sent: what has gone elsewhere or
+// been lost so far, or else what the server expected when the job was queued. A job queued before the server said
+// whether the pack would have room leaves that open.
+export const overflowNote = (catalog: Catalog, job: TribesJob) => {
+  if (!job.destination) return null;
+  const amount = (value: number) => value.toLocaleString();
+  const store = storeFor(catalog, job.destination, job.item);
+  const {output_lost: lost, output_to_pack: kept} = job;
+  if (store === 'pack') {
+    if (lost) return `${amount(lost)} lost so far: your pack was full.`;
+    return job.storage_warning ? 'Your pack may be full when this arrives. What does not fit is lost.' : null;
+  }
+  if (lost)
+    return `${kept ? `${amount(kept)} put in your pack and ` : ''}${amount(lost)} lost so far: the ${store} and your pack were full.`;
+  if (kept) return `${amount(kept)} put in your pack so far: the ${store} was full.`;
+  if (!job.storage_warning) return null;
+  if (job.storage_loss)
+    return `The ${store} and your pack may both be full when this arrives. What fits in neither is lost.`;
+  const rest = job.storage_loss === false ? '' : ', or is lost if that is full too';
+  return `The ${store} may be full when this arrives. What does not fit goes to your pack${rest}.`;
 };
 
 // A recipe's facility counts once one has been finished: a furnace or workshop still being built does not

@@ -254,7 +254,12 @@ describe('briefing', () => {
   test('shows a full country store to the leader, and to a citizen only when their own work delivers there', () => {
     const state = settled();
     state.tribes[0].storage!.food = {capacity: 100, used: 140};
-    expect(line(state, 'store-country')).toMatchObject({headline: 'The silo is full.', signal: 'warn'});
+    expect(line(state, 'store-country')).toMatchObject({
+      detail:
+        'Work delivered there goes to the worker’s own pack instead, or is lost if that is full. Use, sell or move goods to make room.',
+      headline: 'The silo is full.',
+      signal: 'warn',
+    });
     state.tribes[0].storage!.materials = {capacity: 100, used: 100};
     expect(line(state, 'store-country')!.headline).toBe('The warehouse and the silo are full.');
 
@@ -265,11 +270,15 @@ describe('briefing', () => {
     state.jobs.push({...state.jobs[0], id: 2, item: 'timber', kind: 'gather', status: 'queued'});
     expect(brief(state).items[0]).toMatchObject({
       action: {section: 'inventory', text: 'Open inventory'},
-      detail: 'Your timber job delivers there. What does not fit is lost.',
+      detail: 'Your timber job delivers there. What does not fit goes to your pack instead.',
       headline: 'The warehouse is full.',
       key: 'store-mine',
       signal: 'alert',
     });
+    // The pack is the only place left for it: with that full as well, the goods are lost
+    state.viewer!.storage = {capacity: 100, used: 100};
+    expect(brief(state).items[0].detail).toBe('Your timber job delivers there. What does not fit is lost.');
+    state.viewer!.storage = {capacity: 100, used: 5};
     // The leader sees one line for the store their work is headed to and one for the other
     state.tribes[0].leader_id = 1;
     expect(keys(state).slice(0, 2)).toEqual(['store-mine', 'store-country']);

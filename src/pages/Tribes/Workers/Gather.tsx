@@ -10,6 +10,7 @@ import {palette} from '../theme';
 import Amount from './Amount';
 import {
   clock,
+  defaultPlace,
   delivery,
   gatherItems,
   gatherRate,
@@ -17,6 +18,7 @@ import {
   MAX_HOURS,
   maxHours,
   plotsFor,
+  safeRoom,
   workQueue,
 } from './model';
 import Overflow, {fits, reason, Remedy} from './Overflow';
@@ -31,9 +33,10 @@ const hoursUnit = (amount: number) => (amount === 1 ? 'hour' : 'hours');
 
 // Gathering by hand, chosen the way a player thinks of it: what is needed, where the country has it, and for how long
 const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) => {
-  const [destination, setDestination] = useState<TribesAccount>('tribe');
   const [hours, setHours] = useState('');
   const [item, setItem] = useState<string | null>(null);
+  // Where the haul goes, once the player has said
+  const [place, setPlace] = useState<TribesAccount | null>(null);
   const [plotId, setPlotId] = useState<number | null>(null);
   const items = gatherItems(state.catalog);
   const plots = ownedPlots(state, tribe);
@@ -47,6 +50,9 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
   const rate = gatherRate(state, tribe, chosen);
   const amount = Number(hours) || 0;
   const expected = amount * rate.perHour;
+  // Until the player chooses, the haul goes where there is room for it, so that nobody fills a full warehouse or silo
+  // by default
+  const destination = place ?? defaultPlace(state, tribe, {item: chosen});
   const other: TribesAccount = destination === 'personal' ? 'tribe' : 'personal';
   // With no hours chosen yet, an hour's haul shows whether the place it is sent to has any room at all
   const haul = {amount: expected || rate.perHour, endsAt: queue.endsAt + (amount || 1) * HOUR, item: chosen};
@@ -58,12 +64,12 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
   // The ways to lose less: send the haul to the other place, or gather only for as long as there is room
   const remedies = () => {
     const found: Remedy[] = [];
-    const fitting = Math.floor(forecast.room / rate.perHour);
+    const fitting = Math.floor(safeRoom(forecast) / rate.perHour);
     if (elsewhere.lost < forecast.lost)
       found.push({
         icon: <ItemIcon item={ACCOUNTS.goods[other].icon} size={24} />,
         key: 'place',
-        onChoose: () => setDestination(other),
+        onChoose: () => setPlace(other),
         result: fits(elsewhere, true),
         text: `Deliver to ${ACCOUNTS.goods[other].text.toLowerCase()}`,
       });
@@ -100,11 +106,23 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
           Only {plural(most, 'hour')} still {most === 1 ? 'fits' : 'fit'} in your queue.
         </S.Note>
       );
+    // A warehouse or silo with too little room passes the rest on to the player's own pack
+    if (amount > 0 && forecast.over > 0)
+      return (
+        <S.Note $tone="warn" role="status">
+          <TriangleAlert size={14} />
+          {reason(forecast)} {forecast.over < expected ? `About ${count(forecast.over)} of it goes` : 'All of it goes'}{' '}
+          to your pack instead.
+        </S.Note>
+      );
     if (!amount && forecast.room < 1)
       return (
         <S.Note $tone="warn" role="status">
           <TriangleAlert size={14} />
-          {reason(forecast)} What you gather is lost unless space opens up before it arrives.
+          {reason(forecast)}{' '}
+          {forecast.pack && forecast.pack.room >= 1
+            ? 'What you gather goes to your pack instead.'
+            : `${forecast.pack ? 'So is your pack. ' : ''}What you gather is lost unless space opens up before it arrives.`}
         </S.Note>
       );
     if (rate.halved)
@@ -264,7 +282,7 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
           label="Deliver to"
           name="destination"
           notes={roomNotes(state, tribe, chosen)}
-          onChange={setDestination}
+          onChange={setPlace}
           value={destination}
         />
         <S.Summary>

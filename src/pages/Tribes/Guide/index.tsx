@@ -461,8 +461,9 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                   for all available and committed goods.
                 </li>
                 <li>
-                  Hand gathering and crafting lose output that cannot fit. Queue warnings flag likely overflow.
-                  Transfers and purchases require space first.
+                  Hand gathering and crafting never wait for room. What a full warehouse or silo cannot take goes to the
+                  worker’s own pack, and only what fits in neither is lost. The forms warn before you queue, and the
+                  activity log says what was moved or lost. Transfers and purchases require space first.
                 </li>
                 <li>
                   Personal trades use your pack and wallet. Country trades use shared stores and treasury. Any member

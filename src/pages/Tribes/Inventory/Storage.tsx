@@ -124,7 +124,9 @@ const PlaceNote = ({days, store, tribe}: {days: number | null; store: StoreSumma
     return (
       <S.PlaceNote $tone="alert">
         <AlertTriangle aria-hidden size={14} />
-        Full. Work loses whatever does not fit here.
+        {store.place === 'pack'
+          ? 'Full. Work that delivers here loses whatever does not fit.'
+          : 'Full. Work that delivers here puts what does not fit in the worker’s own pack, and loses it only if that is full too.'}
       </S.PlaceNote>
     );
   if (store.place === 'silo' && tribe && days !== null)

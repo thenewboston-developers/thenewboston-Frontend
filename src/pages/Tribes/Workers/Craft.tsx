@@ -8,7 +8,19 @@ import {ACCOUNTS, ActionForm, count, label, ownedPlots} from '../common';
 import {palette} from '../theme';
 
 import Amount from './Amount';
-import {clock, craftItems, craftLimit, delivery, facilityReady, ingredients, MAX_CRAFT, span, workQueue} from './model';
+import {
+  clock,
+  craftItems,
+  craftLimit,
+  defaultPlace,
+  delivery,
+  facilityReady,
+  ingredients,
+  MAX_CRAFT,
+  safeRoom,
+  span,
+  workQueue,
+} from './model';
 import Overflow, {fits, reason, Remedy} from './Overflow';
 import PlaceField, {roomNotes} from './PlaceField';
 import * as S from './Styles';
@@ -18,8 +30,9 @@ const PICKS = [1, 5, 10, 25];
 // Crafting goods and food from materials. Each recipe shows what it uses against what the chosen store holds, so a
 // player sees what can be made before trying it.
 const Craft = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) => {
-  const [destination, setDestination] = useState<TribesAccount>('tribe');
   const [item, setItem] = useState<string | null>(null);
+  // Where the goods go, once the player has said
+  const [place, setPlace] = useState<TribesAccount | null>(null);
   const [quantity, setQuantity] = useState('');
   const [source, setSource] = useState<TribesAccount>('tribe');
   const items = craftItems(state.catalog);
@@ -40,6 +53,9 @@ const Craft = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
 
   if (!recipe) return null;
 
+  // Until the player chooses, the goods go where there is room for them, so that nobody fills a full warehouse or
+  // silo by default. Goods made from a full store's own materials still fit there.
+  const destination = place ?? defaultPlace(state, tribe, {item: chosen, source});
   const other: TribesAccount = destination === 'personal' ? 'tribe' : 'personal';
   // With no amount chosen yet, a single one shows whether the place it is sent to has any room at all
   const batch = {
@@ -61,13 +77,13 @@ const Craft = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
       found.push({
         icon: <ItemIcon item={ACCOUNTS.goods[other].icon} size={24} />,
         key: 'place',
-        onChoose: () => setDestination(other),
+        onChoose: () => setPlace(other),
         // A store shown as full still takes goods made from what it holds, which is worth saying
         result: !elsewhere.lost && elsewhere.room < amount ? 'Fits where its materials were' : fits(elsewhere),
         text: `Deliver to ${ACCOUNTS.goods[other].text.toLowerCase()}`,
       });
     // Making fewer only helps when each one needs a free space of its own, which the store then runs out of
-    if (fewer >= 1 && fewer <= forecast.room)
+    if (fewer >= 1 && fewer <= safeRoom(forecast))
       found.push({
         icon: <Hash size={18} />,
         key: 'amount',
@@ -109,11 +125,23 @@ const Craft = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
           {limit.time ? `Only ${count(limit.time)} still fit in your queue.` : 'Your queue has no room for this.'}
         </S.Note>
       );
-    if (!amount && forecast.lost > 0)
+    // A warehouse or silo with too little room passes the rest on to the player's own pack
+    if (amount > 0 && forecast.over > 0)
       return (
         <S.Note $tone="warn" role="status">
           <TriangleAlert size={14} />
-          {reason(forecast)} What you craft is lost unless space opens up before it arrives.
+          {reason(forecast)} {forecast.over < amount ? `${count(forecast.over)} of them go` : 'All of it goes'} to your
+          pack instead.
+        </S.Note>
+      );
+    if (!amount && forecast.over > 0)
+      return (
+        <S.Note $tone="warn" role="status">
+          <TriangleAlert size={14} />
+          {reason(forecast)}{' '}
+          {forecast.pack && !forecast.lost
+            ? 'What you craft goes to your pack instead.'
+            : `${forecast.pack ? 'So is your pack. ' : ''}What you craft is lost unless space opens up before it arrives.`}
         </S.Note>
       );
     return (
@@ -229,7 +257,7 @@ const Craft = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
           label="Deliver to"
           name="destination"
           notes={roomNotes(state, tribe, chosen)}
-          onChange={setDestination}
+          onChange={setPlace}
           value={destination}
         />
         <S.Summary>
