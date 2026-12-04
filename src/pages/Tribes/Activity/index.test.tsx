@@ -62,11 +62,13 @@ it('loads older permanent records with the oldest cursor and avoids duplicating 
   expect(firstEntry.querySelector('a:not([aria-hidden])')).toHaveAttribute('href', '/profile/7');
   expect(firstEntry.querySelector('a:not([aria-hidden])')).toHaveTextContent('maya');
   const systemEntry = container.querySelectorAll('article')[1];
+  // News nobody caused stands alone: no name in front of it and no profile to open
   expect(systemEntry.querySelector('a')).toBeNull();
-  expect(systemEntry).toHaveTextContent('Tournament');
+  expect(systemEntry.querySelector('strong')).toBeNull();
+  expect(systemEntry.querySelector('p')).toHaveTextContent(/^Action 399$/);
   await load();
   expect(getTribesActivity).toHaveBeenCalledWith(1, 201, expect.any(AbortSignal));
-  expect(container).toHaveTextContent('earlier treasury transfer');
+  expect(container).toHaveTextContent('Earlier treasury transfer');
   expect(container.querySelectorAll('article')).toHaveLength(201);
   expect(loader()).toBeUndefined();
   const updated = {
@@ -74,9 +76,21 @@ it('loads older permanent records with the oldest cursor and avoids duplicating 
     activity: state.activity.map((entry) => ({...entry, id: entry.id + 200, text: `Action ${entry.id + 200}`})),
   };
   await render(updated);
-  expect(container).toHaveTextContent('action 201');
-  expect(container).toHaveTextContent('earlier treasury transfer');
+  expect(container).toHaveTextContent('Action 201');
+  expect(container).toHaveTextContent('Earlier treasury transfer');
   expect(container.querySelectorAll('article')).toHaveLength(401);
+});
+
+it('shows the newest copy of an entry that counts up, even after earlier activity was loaded', async () => {
+  const state = stateFor();
+  state.activity[0] = {...state.activity[0], text: 'lost 1 lumber: the warehouse was full.', topic: 'work'};
+  jest.mocked(getTribesActivity).mockResolvedValue({results: [], next_before: null});
+  await render(state);
+  await load();
+  const counted = {...state.activity[0], text: 'lost 10 lumber: the warehouse was full.'};
+  await render({...state, activity: [counted, ...state.activity.slice(1)]});
+  expect(container.querySelector('article p')).toHaveTextContent(/^maya lost 10 lumber: the warehouse was full\.$/);
+  expect(container.querySelectorAll('article')).toHaveLength(200);
 });
 
 it.each(['restart boundary', 'start time'])('clears loaded history after the %s changes', async (change) => {
@@ -157,22 +171,24 @@ it.each(['account', 'tournament', 'tribe', 'restart boundary', 'start time'])(
   },
 );
 
-it('shows what each teammate is doing now and narrows the record to a teammate or a sort of entry', async () => {
-  const row = (id: number, userId: number, username: string, text: string, createdAt: string) => ({
-    created_at: createdAt,
-    id,
-    text,
-    tribe_id: 1,
-    user_id: userId,
-    username,
-  });
+it('shows what each citizen is doing now and narrows the record to a citizen or a sort of entry', async () => {
+  type Row = TribesState['activity'][number];
+  const row = (
+    id: number,
+    userId: number | null,
+    username: string,
+    text: string,
+    topic: Row['topic'],
+    createdAt: string,
+  ): Row => ({created_at: createdAt, id, text, topic, tribe_id: 1, user_id: userId, username});
   const job = {completed: 0, destination: 'tribe', plot_id: 1, quantity: 80, source: 'tribe', tribe_id: 1} as const;
   const state = {
     activity: [
-      row(5, 8, 'alex', 'Completed 2 bread.', '2026-11-27T14:00:00Z'),
-      row(4, 7, 'maya', 'Stored 12 timber from their pack in the warehouse.', '2026-11-27T13:00:00Z'),
-      row(3, 7, 'maya', 'Queued 80 timber (gather) for the warehouse.', '2026-11-27T12:30:00Z'),
-      row(2, 8, 'alex', 'Purchased land (5, 1) for 60 TNB.', '2026-11-26T14:00:00Z'),
+      row(5, 8, 'alex', 'crafted 2 bread.', 'work', '2026-11-27T14:00:00Z'),
+      row(4, 7, 'maya', 'moved 12 timber from their pack to the warehouse.', 'stores', '2026-11-27T13:00:00Z'),
+      row(3, 7, 'maya', 'queued gathering 80 timber.', 'work', '2026-11-27T12:30:00Z'),
+      row(2, 8, 'alex', 'settled Land (5, 1). It now belongs to the country.', 'land', '2026-11-26T14:00:00Z'),
+      row(1, null, 'Tribes', 'The organizer placed alex in Iron Wolves.', 'tribe', '2026-11-26T09:00:00Z'),
     ],
     jobs: [
       {...job, end_at: '2026-11-27T16:30:00Z', id: 1, item: 'timber', kind: 'gather', start_at: '2026-11-27T12:30:00Z'},
@@ -207,29 +223,31 @@ it('shows what each teammate is doing now and narrows the record to a teammate o
     'Today',
     'Yesterday',
   ]);
+  // A player's name comes once, in front of what they did. News nobody caused has no name at all.
   expect(shown()).toEqual([
-    'alex completed 2 bread.',
-    'maya stored 12 timber from their pack in the warehouse.',
-    'maya queued 80 timber (gather) for the warehouse.',
-    'alex purchased land (5, 1) for 60 TNB.',
+    'alex crafted 2 bread.',
+    'maya moved 12 timber from their pack to the warehouse.',
+    'maya queued gathering 80 timber.',
+    'alex settled Land (5, 1). It now belongs to the country.',
+    'The organizer placed alex in Iron Wolves.',
   ]);
   // Only the sorts of entry that are in the record are offered
   expect(
     Array.from(container.querySelectorAll('[aria-label="Show one sort of activity"] button')).map(
       (button) => button.textContent,
     ),
-  ).toEqual(['All', 'Work', 'Goods & TNB', 'Land & army']);
+  ).toEqual(['All', 'Work', 'Goods & TNB', 'Land & army', 'Country']);
   await press('Work');
-  expect(shown()).toEqual(['alex completed 2 bread.', 'maya queued 80 timber (gather) for the warehouse.']);
+  expect(shown()).toEqual(['alex crafted 2 bread.', 'maya queued gathering 80 timber.']);
   await pick(alex);
   expect(alex).toHaveAttribute('aria-pressed', 'true');
-  expect(shown()).toEqual(['alex completed 2 bread.']);
+  expect(shown()).toEqual(['alex crafted 2 bread.']);
   await press('Goods & TNB');
   expect(shown()).toEqual([]);
   expect(container).toHaveTextContent('Nothing like that in the entries loaded so far.');
-  // Pressing the teammate again shows everyone
+  // Pressing the citizen again shows everyone
   await pick(alex);
-  expect(shown()).toEqual(['maya stored 12 timber from their pack in the warehouse.']);
+  expect(shown()).toEqual(['maya moved 12 timber from their pack to the warehouse.']);
   await press('All');
-  expect(shown()).toHaveLength(4);
+  expect(shown()).toHaveLength(5);
 });

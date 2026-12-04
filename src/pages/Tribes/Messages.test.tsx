@@ -393,7 +393,7 @@ it('offers both tribes in a letter, the tribe written to first and each player w
     'Alma_2Iron Wolves',
     'noorIron Wolves',
   ]);
-  expect(container).toHaveTextContent('Type @ and a name to tag a member of either tribe, who is then notified.');
+  expect(container).toHaveTextContent('Type @ and a name to tag a citizen of either country, who is then notified.');
 });
 
 it('offers names while a message is reworded and keeps Escape for the list before the editor', async () => {

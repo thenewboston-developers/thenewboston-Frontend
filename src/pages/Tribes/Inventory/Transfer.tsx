@@ -111,12 +111,12 @@ const Transfer = ({
 
   const places: Record<Outside, string> = {
     abroad: country ? `${possessive(country.name)} ${storeName}` : `another country's ${storeName}`,
-    teammate: teammate ? `${possessive(teammate.username)} pack` : "a teammate's pack",
+    teammate: teammate ? `${possessive(teammate.username)} pack` : "a fellow citizen's pack",
   };
   const source = from === 'pack' ? 'your pack' : `the ${storeName}`;
   const submit: Record<Outside, string> = {
     abroad: `Send ${what} to ${country ? country.name : 'another country'}`,
-    teammate: `Give ${what} to ${teammate ? teammate.username : 'a teammate'}`,
+    teammate: `Give ${what} to ${teammate ? teammate.username : 'a fellow citizen'}`,
   };
   const outcome: Record<Outside, string> = {
     abroad: `Sent ${what} to ${country?.name}.`,
@@ -141,14 +141,14 @@ const Transfer = ({
       tone: 'warning',
     };
   else if (target === 'teammate' && !tribe)
-    status = {text: 'Join a country to give goods to its members.', tone: 'warning'};
+    status = {text: 'Join a country to give goods to its citizens.', tone: 'warning'};
   else if (target === 'teammate' && !teammates.length)
-    status = {text: `You are the only member of ${tribe?.name}. Packs go only to members.`, tone: 'warning'};
+    status = {text: `You are the only citizen of ${tribe?.name}. Packs go only to fellow citizens.`, tone: 'warning'};
   else if (target === 'abroad' && !countries.length) status = {text: 'There is no other country yet.', tone: 'warning'};
-  else if (target === 'teammate' && !teammate) status = {text: 'Choose the teammate who receives them.', tone: 'info'};
+  else if (target === 'teammate' && !teammate) status = {text: 'Choose the citizen who receives them.', tone: 'info'};
   else if (target === 'abroad' && !country) status = {text: 'Choose the country that receives them.', tone: 'info'};
   else if (room === 0)
-    status = {text: `${opening} is full. Choose another teammate or destination.`, tone: amount ? 'error' : 'warning'};
+    status = {text: `${opening} is full. Choose another citizen or destination.`, tone: amount ? 'error' : 'warning'};
   else if (amount > available)
     status = {text: `Only ${count(available)} ${goodsName(item)} ${verb(available)} free in ${source}.`, tone: 'error'};
   else if (room !== null && amount > room)
@@ -241,7 +241,7 @@ const Transfer = ({
             <Users aria-hidden color={palette.muted} size={22} />
           )}
           <span>
-            {abroad ? 'Another country' : 'A teammate'}
+            {abroad ? 'Another country' : 'A fellow citizen'}
             <small>{abroad ? `Their ${storeName}` : 'Their pack'}</small>
           </span>
         </span>
@@ -265,7 +265,7 @@ const Transfer = ({
         <Users aria-hidden size={15} />
       );
       place = 'pack';
-      text = teammate ? `${possessive(teammate.username)} pack` : "A teammate's pack";
+      text = teammate ? `${possessive(teammate.username)} pack` : "A fellow citizen's pack";
     }
     if (end === 'abroad') {
       icon = country ? (
@@ -287,7 +287,7 @@ const Transfer = ({
     if (target === 'teammate')
       return (
         <div>
-          <S.GroupLabel id={`${formId}-teammate`}>Teammate</S.GroupLabel>
+          <S.GroupLabel id={`${formId}-teammate`}>Citizen</S.GroupLabel>
           {teammates.length ? (
             <S.People $min={132} aria-labelledby={`${formId}-teammate`} role="radiogroup">
               {teammates.map((member) => (
@@ -313,7 +313,7 @@ const Transfer = ({
           ) : (
             <S.Reason>
               <Info aria-hidden size={14} />
-              {tribe ? `Nobody else is in ${tribe.name} yet.` : 'You have no teammates until you join a country.'}
+              {tribe ? `Nobody else is in ${tribe.name} yet.` : 'You have no fellow citizens until you join a country.'}
             </S.Reason>
           )}
         </div>
@@ -351,8 +351,8 @@ const Transfer = ({
       <h2 id={`${formId}-title`}>Give or send goods</h2>
       <S.Muted>
         {tribe
-          ? `From your pack or ${possessive(tribe.name)} storage to a teammate's pack, or to another country's warehouse or silo.`
-          : "From your pack to another country's warehouse or silo. Giving to a teammate takes a country of your own."}
+          ? `From your pack or ${possessive(tribe.name)} storage to a fellow citizen's pack, or to another country's warehouse or silo.`
+          : "From your pack to another country's warehouse or silo. Giving to a fellow citizen takes a country of your own."}
       </S.Muted>
       <S.Composer noValidate onSubmit={handleSubmit}>
         <S.ComposerGrid>

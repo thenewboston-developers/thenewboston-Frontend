@@ -94,7 +94,7 @@ const Messages = ({act, busy, markMessagesRead, now, state, tribe, uploadMessage
   const canMessage = !!tribe && !finished;
   const disabledMessage = finished
     ? 'This tournament has ended. Its correspondence is read-only.'
-    : 'The organizer must assign you to a tribe before you can take part in its conversation.';
+    : 'Join a country to take part in its conversation.';
   const isBetween = (message: TribesMessage, otherId: number | undefined) =>
     otherId === tribe?.id
       ? message.from_tribe_id === tribe?.id && message.to_tribe_id === tribe?.id
@@ -116,7 +116,7 @@ const Messages = ({act, busy, markMessagesRead, now, state, tribe, uploadMessage
   const others = state.tribes.filter((team) => team.id !== tribe?.id);
   const other = others.find((team) => team.id === recipientId);
   // The viewer's own conversation carries their country's name, like every conversation under Diplomacy
-  const ownName = tribe?.name ?? 'Your tribe';
+  const ownName = tribe?.name ?? 'Your country';
   const unread = new Map(state.diplomacy_unread?.map((entry) => [entry.tribe_id, entry.unread_count]));
   const incomingId = messages.reduce(
     (latestId, message) =>
@@ -136,7 +136,7 @@ const Messages = ({act, busy, markMessagesRead, now, state, tribe, uploadMessage
   ].filter((member) => member.id !== state.viewer?.id);
   const hint = canMessage
     ? `Press Enter to send, Shift and Enter for a new line. Type @ and a name to tag ${
-        recipient === 'tribe' ? 'a teammate' : 'a member of either tribe'
+        recipient === 'tribe' ? 'a fellow citizen' : 'a citizen of either country'
       }, who is then notified.${
         maxImages ? ' Pictures can also be pasted, or dropped on the conversation.' : ''
       } Point at a message or tap it to react${canPin ? ' or pin it' : ''}, or to edit or delete your own.${
@@ -512,13 +512,15 @@ const Messages = ({act, busy, markMessagesRead, now, state, tribe, uploadMessage
           <S.Eyebrow style={{marginBottom: 2}}>
             <MessagesSquare size={14} /> Messages
           </S.Eyebrow>
-          <h2>Talk with your tribe and the world</h2>
+          <h2>Talk with your country and the world</h2>
         </div>
-        <S.Hint>Tribe chat stays with your teammates. Letters are read by every member of both tribes.</S.Hint>
+        <S.Hint>
+          Your country’s chat stays with your fellow citizens. Letters are read by every citizen of both countries.
+        </S.Hint>
       </S.ChatHead>
       <S.Chat>
         <S.Conversations aria-label="Conversations">
-          <p>Your tribe</p>
+          <p>Your country</p>
           <S.Conversation $active={recipient === 'tribe'}>
             <Flag code={tribe?.country_code} name={tribe?.name} size={32} />
             <div>
@@ -529,7 +531,7 @@ const Messages = ({act, busy, markMessagesRead, now, state, tribe, uploadMessage
               >
                 <strong>{ownName}</strong>
               </S.ConversationButton>
-              <small>{renderPreview(tribe?.id, 'Private tribe chat')}</small>
+              <small>{renderPreview(tribe?.id, 'Private country chat')}</small>
             </div>
           </S.Conversation>
           {!!others.length && <p>Diplomacy</p>}
@@ -564,7 +566,7 @@ const Messages = ({act, busy, markMessagesRead, now, state, tribe, uploadMessage
           <S.ThreadHead>
             <h3>{recipient === 'tribe' ? ownName : tribeName(state, recipientId)}</h3>
             <S.Badge $tone="neutral">
-              <Lock size={11} /> {recipient === 'tribe' ? 'Only your teammates' : 'Private correspondence'}
+              <Lock size={11} /> {recipient === 'tribe' ? 'Only your fellow citizens' : 'Private correspondence'}
             </S.Badge>
           </S.ThreadHead>
           <S.ThreadFrame>
@@ -606,7 +608,7 @@ const Messages = ({act, busy, markMessagesRead, now, state, tribe, uploadMessage
                       title={
                         recipient === 'tribe'
                           ? 'The campfire is lit'
-                          : `No letters with ${other?.name ?? 'this tribe'} yet`
+                          : `No letters with ${other?.name ?? 'this country'} yet`
                       }
                     >
                       {recipient === 'tribe'
@@ -666,7 +668,7 @@ const Messages = ({act, busy, markMessagesRead, now, state, tribe, uploadMessage
             maxImages={maxImages}
             messages={state.messages}
             people={people}
-            placeholder={recipient === 'tribe' ? 'What should we work on next?' : 'Write a letter to this tribe…'}
+            placeholder={recipient === 'tribe' ? 'What should we work on next?' : 'Write a letter to this country…'}
             recipientId={recipientId}
             scope={scope}
           />

@@ -444,7 +444,7 @@ const Stores = ({
               they are and still take space.
             </>
           ) : (
-            'Your pack is yours alone. Join a country to share its warehouse, silo and treasury with its members.'
+            'Your pack is yours alone. Join a country to share its warehouse, silo and treasury with its citizens.'
           )}
         </S.Muted>
         {closed && (
@@ -468,7 +468,7 @@ const Stores = ({
               <S.Locked>
                 <Lock aria-hidden size={24} />
                 <strong id={`${id}-locked`}>Warehouse and silo</strong>
-                <span>Join a country to store materials and food with its members and draw on its treasury.</span>
+                <span>Join a country to store materials and food with its citizens and draw on its treasury.</span>
                 {onFind && (
                   <S.Button $secondary $size="small" onClick={onFind} type="button">
                     Find a country

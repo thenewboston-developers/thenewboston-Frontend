@@ -466,11 +466,11 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                   activity log says what was moved or lost. Transfers and purchases require space first.
                 </li>
                 <li>
-                  Personal trades use your pack and wallet. Country trades use shared stores and treasury. Any member
+                  Personal trades use your pack and wallet. Country trades use shared stores and treasury. Any citizen
                   can trade country goods or withdraw country goods and TNB; every action is recorded.
                 </li>
                 <li>
-                  Only you cancel your personal listings. Any member can cancel country goods listings. The leader
+                  Only you cancel your personal listings. Any citizen can cancel country goods listings. The leader
                   manages country weapon listings.
                 </li>
               </ul>
@@ -535,7 +535,7 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                   <UserRound aria-hidden key={person} size={22} />
                 ))}
               </div>
-              <p>A free bed is required when a new member is accepted. More citizens also need more meals.</p>
+              <p>A free bed is required when a new citizen is accepted. More citizens also need more meals.</p>
             </article>
             <article>
               <span className="fact-icon">
@@ -565,15 +565,15 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 three days of meals for those citizens.
               </li>
               <li>
-                Later elections follow the tournament schedule. Only current members’ votes for current members count at
-                close.
+                Later elections follow the tournament schedule. Only current citizens’ votes for current citizens count
+                at close.
               </li>
               <li>
-                Ties choose randomly among tied candidates. With no votes, a current member is selected at random.
+                Ties choose randomly among tied candidates. With no votes, a current citizen is selected at random.
               </li>
               <li>
-                Leaders invite and remove members, demolish buildings, and deploy, aim and trade weapons. No member
-                removals during voting; a leader waits for a successor before moving.
+                Leaders invite and remove citizens, demolish buildings, and deploy, aim and trade weapons. No removals
+                during voting; a leader waits for a successor before moving.
               </li>
             </ul>
           </Detail>
@@ -626,7 +626,7 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
             <div className="battle-path">
               <span>
                 <ItemIcon item="scorpion" size={38} />
-                Members craft
+                Citizens craft
               </span>
               <ArrowRight aria-hidden size={17} />
               <span>

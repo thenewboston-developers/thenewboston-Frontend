@@ -226,7 +226,7 @@ const Games: SFC = ({className}) => (
                 Gather your people. Build an economy. Choose your allies. Prepare for the final battle.
               </S.Description>
               <S.Tags>
-                <span>Teams of up to 8</span>
+                <span>Join a country</span>
                 <span>Scheduled tournaments</span>
               </S.Tags>
               <S.CardFooter>

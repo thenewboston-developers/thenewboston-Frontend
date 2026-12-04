@@ -243,7 +243,10 @@ export interface TribesState {
     user_id: number | null;
     username: string;
     avatar?: string | null;
+    // What a player did, to be shown after their name, or a whole sentence when user_id is null
     text: string;
+    // What the entry is about; 'tribe' is the country itself
+    topic?: 'land' | 'market' | 'stores' | 'tribe' | 'work';
     created_at: string;
   }[];
   battle: null | {standings: TribesStanding[]; attacks: TribesAttack[]};

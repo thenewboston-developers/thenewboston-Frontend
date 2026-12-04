@@ -10,9 +10,9 @@ const COPY: Record<string, {icons: string[]; points: string[]; text: string; tit
   inventory: {
     icons: ['pack', 'warehouse', 'treasury'],
     points: [
-      'A pack of your own, and a warehouse the whole tribe shares',
+      'A pack of your own, and a warehouse the whole country shares',
       'A treasury funded with real TNB from your wallet',
-      'Every transfer recorded for the tribe to see',
+      'Every transfer recorded for the country to see',
     ],
     text: 'Goods and the shared treasury open the moment the tournament starts. Your country starts with shelter and three days of food for its original citizens.',
     title: 'Empty shelves, for now',
@@ -22,7 +22,7 @@ const COPY: Record<string, {icons: string[]; points: string[]; text: string; tit
     points: [
       'Opening stock of raw materials, never replenished',
       'Sell orders hold goods and buy orders hold TNB until filled',
-      'Trade with any tribe, friend or rival',
+      'Trade with any country, friend or rival',
     ],
     text: 'The marketplace opens with the tournament. Prices are in real TNB, set by the players.',
     title: 'The market opens at dawn',
@@ -85,7 +85,7 @@ const Locked = ({go, now, section, state, tribe}: TribesPanelProps & {section: s
         </ul>
         <S.Actions style={{justifyContent: 'center'}}>
           <S.Button $variant="accent" onClick={() => go?.('home')}>
-            {tribe ? 'Back to your roster' : 'View tournament rosters'} <ArrowRight size={16} />
+            {tribe ? 'Back to your country' : 'View the countries'} <ArrowRight size={16} />
           </S.Button>
           <S.Hint $dark>The tournament starts {date(state.tournament.starts_at)}.</S.Hint>
         </S.Actions>

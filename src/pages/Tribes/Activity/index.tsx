@@ -5,7 +5,6 @@ import {getTribesActivity} from 'api/tribes';
 import {TribesJob, TribesPanelProps, TribesState} from 'types/tribes';
 import {isCancellationError} from 'utils/errors';
 
-import ItemIcon from '../art/ItemIcon';
 import {date, duration, label, time} from '../common';
 import EmptyState from '../components/EmptyState';
 import PlayerAvatar from '../components/PlayerAvatar';
@@ -68,7 +67,8 @@ const Activity = ({now, state}: Pick<TribesPanelProps, 'now' | 'state'>) => {
   const older = history?.scope === scope ? history : null;
   const lines = useMemo(
     () =>
-      Array.from(new Map([...state.activity, ...(older?.rows ?? [])].map((entry) => [entry.id, entry])).values())
+      // The entry for goods lost to a full store counts up, so the newest copy of an entry is the one to show
+      Array.from(new Map([...(older?.rows ?? []), ...state.activity].map((entry) => [entry.id, entry])).values())
         .filter((entry) => entry.id >= activityStartId)
         .sort((a, b) => b.id - a.id)
         .map((entry) => ({entry, line: describe(entry)})),
@@ -80,9 +80,9 @@ const Activity = ({now, state}: Pick<TribesPanelProps, 'now' | 'state'>) => {
   const members = state.tribes?.find((tribe) => tribe.id === state.viewer?.tribe_id)?.members ?? [];
   const playing = state.tournament.status === 'active';
   const shown = lines.filter(
-    ({entry, line}) => line && (!topic || line.topic === topic) && (who === null || entry.user_id === who),
+    ({entry, line}) => (!topic || line.topic === topic) && (who === null || entry.user_id === who),
   );
-  const topics = TOPICS.filter(([id]) => lines.some(({line}) => line?.topic === id));
+  const topics = TOPICS.filter(([id]) => lines.some(({line}) => line.topic === id));
 
   useEffect(() => {
     controller.current?.abort();
@@ -163,7 +163,7 @@ const Activity = ({now, state}: Pick<TribesPanelProps, 'now' | 'state'>) => {
       )}
       {!lines.length && (
         <EmptyState scene="scroll" title="Your country’s story starts here">
-          Everything your team does is written into this record.
+          Everything your country does is written into this record.
         </EmptyState>
       )}
       {topics.length > 1 && (
@@ -196,17 +196,17 @@ const Activity = ({now, state}: Pick<TribesPanelProps, 'now' | 'state'>) => {
                       ★
                     </S.Avatar>
                   )}
+                  {/* What a player did follows their name. News nobody caused is a sentence of its own. */}
                   <p>
-                    {entry.user_id ? (
-                      <S.ProfileLink to={`/profile/${entry.user_id}`}>
-                        <strong>{entry.username}</strong>
-                      </S.ProfileLink>
-                    ) : (
-                      <strong>{entry.username || 'Tournament'}</strong>
-                    )}{' '}
-                    {line!.text}
+                    {!!entry.user_id && (
+                      <>
+                        <S.ProfileLink to={`/profile/${entry.user_id}`}>
+                          <strong>{entry.username}</strong>
+                        </S.ProfileLink>{' '}
+                      </>
+                    )}
+                    {line.text}
                   </p>
-                  {line!.icon && <ItemIcon item={line!.icon} size={26} />}
                   <time dateTime={entry.created_at} title={date(entry.created_at)}>
                     {time(entry.created_at)}
                   </time>

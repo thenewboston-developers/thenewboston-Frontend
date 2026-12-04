@@ -65,7 +65,7 @@ const Coins = ({
   else if (!amount)
     status = {
       text: deposit
-        ? `Up to ${count(wallet)} TNB. Once deposited, every member can spend or withdraw it.`
+        ? `Up to ${count(wallet)} TNB. Once deposited, every citizen can spend or withdraw it.`
         : `Up to ${count(treasury)} TNB can come out to your wallet.`,
       tone: 'info',
     };
@@ -220,8 +220,8 @@ const Coins = ({
         </S.Button>
         <S.Reason>
           <Info aria-hidden size={14} />
-          Every member can spend or withdraw country funds. Whatever is left in the treasury when the tournament ends is
-          shared among its members at that time.
+          Every citizen can spend or withdraw country funds. Whatever is left in the treasury when the tournament ends
+          is shared among its citizens at that time.
         </S.Reason>
       </S.Coins>
     </S.Card>

@@ -278,7 +278,7 @@ const MovePanel = ({
         {tribe && !closed && available > 0 && (
           <S.TextButton onClick={() => onSend(stack)} type="button">
             <Send aria-hidden size={14} />
-            Give to a teammate or another country
+            Give to a fellow citizen or another country
           </S.TextButton>
         )}
         {onMarket && (

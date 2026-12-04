@@ -529,7 +529,7 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
                               state.tribes.reduce((total, team) => total + team.members.length, 0),
                               'player',
                             )
-                          : 'Rosters being prepared'}
+                          : 'Countries being prepared'}
                       </small>
                     </S.HeroStat>
                     {!!self.id && (

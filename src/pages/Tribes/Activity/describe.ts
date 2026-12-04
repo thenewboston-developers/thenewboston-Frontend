@@ -1,20 +1,13 @@
 import {TribesState} from 'types/tribes';
 
 export type Entry = TribesState['activity'][number];
-export type Topic = 'land' | 'market' | 'stores' | 'tribe' | 'work';
+export type Topic = NonNullable<Entry['topic']>;
 export interface Line {
-  icon?: string;
   text: string;
-  topic?: Topic;
+  topic: Topic;
 }
 
-// The backend writes human-readable activity. Keep amounts and loss reports intact.
-export const describe = (entry: Entry): Line => {
-  const text = entry.user_id ? entry.text.replace(/^[A-Z](?=[a-z])/, (letter) => letter.toLowerCase()) : entry.text;
-  let topic: Topic = 'tribe';
-  if (/queued|completed|cancelled.*work|gather|craft|overflow|lost|upgrad|collect/i.test(text)) topic = 'work';
-  if (/listing|order|bought|sold|trade/i.test(text)) topic = 'market';
-  if (/treasury|withdrew|deposited|stored|sent.*goods|transferred.*goods/i.test(text)) topic = 'stores';
-  if (/claim|purchased land|deploy|target|demolish/i.test(text)) topic = 'land';
-  return {text, topic};
-};
+// The server writes every entry in plain words and says what it is about. What a player did starts with a verb and is
+// shown after their name ("queued a barricade."); what nobody did is a sentence of its own ("The tournament began.").
+// An entry from before entries carried a topic counts as news of the country.
+export const describe = (entry: Entry): Line => ({text: entry.text, topic: entry.topic ?? 'tribe'});

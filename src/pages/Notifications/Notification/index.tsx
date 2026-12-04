@@ -250,11 +250,11 @@ const Notification: SFC<NotificationProps> = ({className, notification}) => {
               {renderComment({content: message_preview, tip: null}, false)}
               {renderDetails([
                 `Tribes · ${tournament_title}`,
-                isTribeChat ? `${from_tribe.name} tribe chat` : `${from_tribe.name} to ${to_tribe.name}`,
+                isTribeChat ? `${from_tribe.name} country chat` : `${from_tribe.name} to ${to_tribe.name}`,
               ])}
             </>
           ),
-          summary: isTribeChat ? 'mentioned you in your tribe’s chat' : 'mentioned you in a letter between tribes',
+          summary: isTribeChat ? 'mentioned you in your country’s chat' : 'mentioned you in a letter between countries',
         };
       }
       default:

@@ -22,7 +22,8 @@ const about = (state: TribesState, good: Good) => {
     lines.push(
       `Citizens cannot eat it raw. Make it into ${listText(facts.makes.map((entry) => pluralName(state.catalog, entry.item)))} first.`,
     );
-  if (good.kind === 'tool') lines.push('A tool in the warehouse helps no one until a member takes it into their pack.');
+  if (good.kind === 'tool')
+    lines.push('A tool in the warehouse helps no one until a citizen takes it into their pack.');
   return lines;
 };
 

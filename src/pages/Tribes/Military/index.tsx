@@ -411,7 +411,7 @@ const Military = (props: TribesPanelProps) => {
         </S.Eyebrow>
         <h2>Build together. The leader aims.</h2>
         <S.Muted>
-          Every member can make weapons. The elected leader places them, aims them and lists them for sale. A weapon
+          Every citizen can make weapons. The elected leader places them, aims them and lists them for sale. A weapon
           fights once it stands on a plot and is aimed at a country in its range, which counts whole plots across land
           and sea. Land cannot be captured.
         </S.Muted>

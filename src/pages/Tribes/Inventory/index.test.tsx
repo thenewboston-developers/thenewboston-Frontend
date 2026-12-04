@@ -309,7 +309,7 @@ describe('stacks', () => {
     expect(radio(form, 'from', 'pack').checked).toBe(true);
 
     await click(stack('country:bread')!);
-    await click(buttonWith(panel()!, 'Give to a teammate or another country'));
+    await click(buttonWith(panel()!, 'Give to a fellow citizen or another country'));
     expect(panel()).toBeNull();
     expect(form.querySelector('select')!.value).toBe('bread');
     expect(radio(form, 'from', 'country').checked).toBe(true);
@@ -434,7 +434,7 @@ describe('moving goods between the pack and the country', () => {
       'Your pack has no timber free to move. 2 are listed for sale and 5 are set aside for work.',
     );
     expect(submitButton(panelForm()).disabled).toBe(true);
-    expect(buttonWith(panel()!, 'Give to a teammate or another country')).toBeUndefined();
+    expect(buttonWith(panel()!, 'Give to a fellow citizen or another country')).toBeUndefined();
   });
 
   test('keeps the amount when the server refuses a move', async () => {
@@ -550,16 +550,16 @@ describe('carrying a stack across with the mouse', () => {
   });
 });
 
-describe('giving goods to a teammate', () => {
-  test("gives goods as far as the teammate's pack has room", async () => {
+describe('giving goods to a fellow citizen', () => {
+  test("gives goods as far as the citizen's pack has room", async () => {
     const state = testState();
     state.tribes[0].members[1].pack_room = 3;
     const props = await render({state});
     const form = sendForm();
 
     expect(radio(form, 'to', 'teammate').checked).toBe(true);
-    expect(status(form)).toBe('Choose the teammate who receives them.');
-    expect(submitButton(form).textContent).toBe('Give timber to a teammate');
+    expect(status(form)).toBe('Choose the citizen who receives them.');
+    expect(submitButton(form).textContent).toBe('Give timber to a fellow citizen');
     expect(radio(form, 'teammate', '2').parentElement!.textContent).toContain('3 free');
     await click(radio(form, 'teammate', '2'));
     expect(status(form)).toBe("Up to 3 can move. alex's pack has room for 3.");
@@ -582,7 +582,7 @@ describe('giving goods to a teammate', () => {
     expect(checkTribesTransfer).not.toHaveBeenCalled();
   });
 
-  test('still gives goods when the server does not say how much room the teammate has', async () => {
+  test('still gives goods when the server does not say how much room the citizen has', async () => {
     const props = await render();
     const form = sendForm();
 
@@ -600,14 +600,14 @@ describe('giving goods to a teammate', () => {
     });
   });
 
-  test("explains a teammate's full pack", async () => {
+  test("explains a fellow citizen's full pack", async () => {
     const state = testState();
     state.tribes[0].members[1].pack_room = 0;
     await render({state});
     const form = sendForm();
 
     await click(radio(form, 'teammate', '2'));
-    expect(status(form)).toBe("alex's pack is full. Choose another teammate or destination.");
+    expect(status(form)).toBe("alex's pack is full. Choose another citizen or destination.");
     expect(amountInput(form).getAttribute('aria-invalid')).toBe('false');
     expect(buttonWith(form, 'Max').disabled).toBe(true);
 
@@ -826,7 +826,7 @@ describe('when goods cannot move', () => {
     expect(status(panelForm())).toBe(reason);
     expect(amountInput(panelForm()).disabled).toBe(true);
     expect(submitButton(panelForm()).disabled).toBe(true);
-    expect(buttonWith(panel()!, 'Give to a teammate or another country')).toBeUndefined();
+    expect(buttonWith(panel()!, 'Give to a fellow citizen or another country')).toBeUndefined();
     expect(props.act).not.toHaveBeenCalled();
   });
 

@@ -227,15 +227,15 @@ describe('tagged in a Tribes conversation', () => {
     tournament_title: 'Midnight Skirmish',
   };
 
-  it('quotes the message, names the tournament and opens the message in the tribe chat', async () => {
+  it('quotes the message, names the tournament and opens the message in the country chat', async () => {
     await render(buildNotification(payload));
 
-    expect(container).toHaveTextContent('demo_maya mentioned you in your tribe’s chat');
+    expect(container).toHaveTextContent('demo_maya mentioned you in your country’s chat');
     expect(container).toHaveTextContent('Can you build the furnace, @bucky?');
     expect(findByText('@bucky').tagName).toBe('SPAN');
     expect(Array.from(container.querySelectorAll('li')).map((item) => item.textContent)).toEqual([
       'Tribes · Midnight Skirmish',
-      'Night Owls tribe chat',
+      'Night Owls country chat',
     ]);
     expect(query('a[aria-labelledby]')).toHaveAttribute('href', '/tribes/tournaments/2/home?message=110');
   });
@@ -243,7 +243,7 @@ describe('tagged in a Tribes conversation', () => {
   it('says which tribes a letter is between', async () => {
     await render(buildNotification({...payload, to_tribe: {id: 2, name: 'Frost Foxes'}}));
 
-    expect(container).toHaveTextContent('demo_maya mentioned you in a letter between tribes');
+    expect(container).toHaveTextContent('demo_maya mentioned you in a letter between countries');
     expect(Array.from(container.querySelectorAll('li')).map((item) => item.textContent)).toEqual([
       'Tribes · Midnight Skirmish',
       'Night Owls to Frost Foxes',
