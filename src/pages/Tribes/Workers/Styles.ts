@@ -29,6 +29,9 @@ const NOTE_COLORS: Record<NoteTone, string> = {
 
 const SELECTED = {line: palette.moss, wash: '#eef6ee'};
 
+// A likely loss of goods: amber, darker than a passing warning so it holds 4.5:1 on its own wash
+const LOSS = {line: '#efdcae', text: '#7a5210'};
+
 const still = css`
   @media (prefers-reduced-motion: reduce) {
     animation: none;
@@ -326,6 +329,54 @@ export const KindTag = styled.span<{$kind: Kind}>`
   white-space: nowrap;
 `;
 
+export const Ledger = styled.dl`
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid ${LOSS.line};
+  border-radius: 10px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+
+  > div {
+    min-width: 0;
+    padding: 7px 9px 8px;
+  }
+
+  > div + div {
+    border-left: 1px solid ${LOSS.line};
+  }
+
+  dt {
+    color: ${palette.muted};
+    font-size: 11px;
+    font-weight: 650;
+    line-height: 1.35;
+    white-space: nowrap;
+  }
+
+  dd {
+    color: ${palette.text};
+    font-feature-settings: 'tnum';
+    font-size: 15px;
+    font-weight: 750;
+    letter-spacing: -0.02em;
+    line-height: 1.3;
+    margin: 2px 0 0;
+  }
+
+  dd small {
+    color: ${palette.muted};
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+`;
+export const LedgerLoss = styled.div`
+  dd {
+    color: ${palette.emberDeep};
+  }
+`;
 export const Legend = styled.p`
   align-items: center;
   color: ${palette.muted};
@@ -347,6 +398,55 @@ export const Legend = styled.p`
     display: inline-block;
     height: 10px;
     width: 10px;
+  }
+`;
+// A delivery that will not all fit: what would be lost and the ways to avoid it
+export const Loss = styled.div`
+  background: ${palette.goldWash};
+  border: 1px solid ${LOSS.line};
+  border-radius: 12px;
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+`;
+export const LossFoot = styled.p`
+  color: ${palette.muted};
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.45;
+  margin: 0;
+`;
+export const LossHead = styled.div`
+  align-items: flex-start;
+  display: flex;
+  gap: 8px;
+
+  svg {
+    color: ${LOSS.text};
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  div {
+    min-width: 0;
+  }
+
+  strong {
+    color: ${LOSS.text};
+    display: block;
+    font-size: 14px;
+    font-weight: 750;
+    letter-spacing: -0.01em;
+    line-height: 1.35;
+  }
+
+  span {
+    color: ${palette.text};
+    display: block;
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1.45;
+    margin-top: 1px;
   }
 `;
 
@@ -920,6 +1020,71 @@ export const QuickButton = styled.button<{$on: boolean}>`
 
   ${still};
 `;
+export const Remedies = styled.div`
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+`;
+// One way out of a loss. Choosing it changes the form, so the player sees what will be queued before queueing it.
+export const Remedy = styled.button`
+  align-items: center;
+  background: ${palette.white};
+  border: 1px solid ${LOSS.line};
+  border-radius: 10px;
+  color: ${palette.text};
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  gap: 9px;
+  min-width: 0;
+  padding: 8px 8px 8px 10px;
+  text-align: left;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+
+  > svg {
+    color: ${palette.moss};
+    flex-shrink: 0;
+  }
+
+  > svg:last-child {
+    color: ${palette.faint};
+  }
+
+  > span {
+    flex: 1;
+    min-width: 0;
+  }
+
+  b {
+    display: block;
+    font-size: 13px;
+    font-weight: 650;
+    line-height: 1.3;
+  }
+
+  small {
+    color: #2a6248;
+    display: block;
+    font-feature-settings: 'tnum';
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  &:hover {
+    border-color: ${palette.moss};
+    box-shadow: 0 1px 2px rgba(28, 43, 37, 0.08);
+  }
+
+  &:focus-visible {
+    box-shadow: ${shadows.focus};
+    outline: none;
+  }
+
+  ${still};
+`;
 
 export const SpeedUp = styled.div`
   align-items: center;
@@ -1003,6 +1168,24 @@ export const SummaryMain = styled.div`
   }
 `;
 
+// A link inside a sentence that acts on the page instead of leaving it
+export const TextButton = styled.button`
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  color: ${palette.moss};
+  cursor: pointer;
+  font: inherit;
+  font-weight: 650;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+
+  &:focus-visible {
+    box-shadow: ${shadows.focus};
+    outline: none;
+  }
+`;
 export const Timeline = styled.div`
   margin: 16px 0 18px;
 `;

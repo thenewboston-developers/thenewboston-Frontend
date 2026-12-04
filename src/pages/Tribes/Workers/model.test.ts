@@ -6,7 +6,7 @@ import {
   canSpeedUp,
   craftItems,
   craftLimit,
-  craftOverflows,
+  delivery,
   facilityReady,
   gatherRate,
   jobFacts,
@@ -23,6 +23,8 @@ import {
 
 // The test tournament's server time. Its work queue is 24 hours long.
 const NOW = Date.parse('2026-12-10T12:00:00Z');
+// When a job queued for the next two hours would end
+const LATER = Date.parse('2026-12-10T14:00:00Z');
 
 const job = (values: Partial<TribesJob> = {}): TribesJob => ({
   completed: 0,
@@ -159,6 +161,81 @@ describe('plotsFor', () => {
   });
 });
 
+describe('what a delivery would find', () => {
+  const timber = {amount: 20, destination: 'tribe' as const, endsAt: LATER, item: 'timber'};
+
+  it('counts what would be lost against the room where the goods are sent', () => {
+    const state = testState();
+    const country = state.tribes[0];
+    country.storage!.materials = {capacity: 100, used: 95};
+    expect(delivery(state, country, timber)).toEqual({
+      amount: 20,
+      capacity: 100,
+      lost: 15,
+      queued: 0,
+      room: 5,
+      store: 'warehouse',
+      used: 95,
+    });
+    // The player's own pack has room for all of it
+    expect(delivery(state, country, {...timber, destination: 'personal'})).toMatchObject({
+      lost: 0,
+      room: 95,
+      store: 'pack',
+    });
+    // Food goes to the silo, which is counted apart from the warehouse
+    expect(delivery(state, country, {...timber, item: 'wheat'})).toMatchObject({lost: 0, room: 92, store: 'silo'});
+    // A store filled past its capacity has no room, not less than none
+    country.storage!.materials = {capacity: 100, used: 140};
+    expect(delivery(state, country, timber)).toMatchObject({lost: 20, room: 0});
+  });
+
+  it('leaves room for what the work already queued will bring to the same store', () => {
+    const state = testState();
+    const country = state.tribes[0];
+    const gathering = {expected_amount: 30, item: 'timber', kind: 'gather' as const, quantity: 30};
+    country.storage!.materials = {capacity: 100, used: 60};
+    // The viewer's own gathering has brought in 10 of its 30 and ends before the new job does
+    state.jobs = [job({...gathering, completed: 10, start_at: '2026-12-10T10:00:00Z'})];
+    expect(delivery(state, country, {...timber, amount: 30})).toMatchObject({lost: 10, queued: 20, room: 20});
+    // Another citizen's gathering for the country counts for the part of it done by then: half of 40
+    state.jobs.push(
+      job({
+        ...gathering,
+        end_at: '2026-12-10T16:00:00Z',
+        expected_amount: 40,
+        id: 2,
+        start_at: '2026-12-10T12:00:00Z',
+        user_id: 2,
+      }),
+    );
+    expect(delivery(state, country, {...timber, amount: 30})).toMatchObject({lost: 30, queued: 40, room: 0});
+    // None of it is headed for the viewer's pack
+    expect(delivery(state, country, {...timber, destination: 'personal'})).toMatchObject({queued: 0, room: 95});
+    // Work that is over, starts after the new job ends or goes to the silo takes no room in the warehouse
+    state.jobs = [
+      job({...gathering, status: 'completed'}),
+      job({...gathering, end_at: '2026-12-10T16:00:00Z', id: 2, start_at: '2026-12-10T14:00:00Z', status: 'queued'}),
+      job({...gathering, id: 3, item: 'wheat'}),
+    ];
+    expect(delivery(state, country, timber)).toMatchObject({queued: 0, room: 40});
+  });
+
+  it('counts the materials queued work uses up as space that opens', () => {
+    const state = testState();
+    const country = state.tribes[0];
+    country.storage!.food = {capacity: 100, used: 100};
+    // Four loaves made from the silo's wheat and sent back to it: each takes one space and frees four
+    state.jobs = [job({end_at: '2026-12-10T12:12:00Z', quantity: 4, start_at: '2026-12-10T12:00:00Z'})];
+    expect(delivery(state, country, {...timber, item: 'wheat'})).toMatchObject({lost: 8, queued: -12, room: 12});
+    // A house uses up its 20 timber and 20 stone when it is finished, not while it is being built
+    country.storage!.materials = {capacity: 100, used: 100};
+    state.jobs = [job({destination: null, item: 'house', kind: 'build'})];
+    expect(delivery(state, country, timber)).toMatchObject({lost: 0, queued: -40, room: 40});
+    expect(delivery(state, country, {...timber, endsAt: NOW + 1800000})).toMatchObject({lost: 20, queued: 0, room: 0});
+  });
+});
+
 describe('crafting', () => {
   it('offers goods and food, and leaves buildings and weapons to the map', () => {
     expect(craftItems(testState().catalog)).toEqual(['bread']);
@@ -180,21 +257,26 @@ describe('crafting', () => {
     });
   });
 
-  it('warns only when finished goods would find no room', () => {
+  it('loses only the finished goods that would find no room', () => {
     const state = testState();
     const country = state.tribes[0];
+    const lost = (amount: number, source: 'personal' | 'tribe') =>
+      delivery(state, country, {amount, destination: 'tribe', endsAt: LATER, item: 'bread', source}).lost;
     country.storage!.food = {capacity: 100, used: 100};
     // Wheat and bread share the silo: each loaf takes the place of the wheat it was made from
-    expect(craftOverflows(state, country, 'bread', 10, 'tribe', 'tribe')).toBe(false);
+    expect(lost(10, 'tribe')).toBe(0);
     // Bread made from a pack's wheat needs a free space in the silo for every loaf
-    expect(craftOverflows(state, country, 'bread', 10, 'personal', 'tribe')).toBe(true);
+    expect(lost(10, 'personal')).toBe(10);
     country.storage!.food = {capacity: 100, used: 95};
-    expect(craftOverflows(state, country, 'bread', 5, 'personal', 'tribe')).toBe(false);
-    expect(craftOverflows(state, country, 'bread', 6, 'personal', 'tribe')).toBe(true);
+    expect(lost(5, 'personal')).toBe(0);
+    expect(lost(6, 'personal')).toBe(1);
+    // A silo filled past its capacity loses loaves until the wheat they use has made room
+    country.storage!.food = {capacity: 100, used: 106};
+    expect(lost(10, 'tribe')).toBe(1);
     // Materials from the warehouse free nothing in the silo
     state.catalog.recipes.bread = {facility: null, inputs: {timber: 1}, seconds: 180};
     country.storage!.food = {capacity: 100, used: 100};
-    expect(craftOverflows(state, country, 'bread', 1, 'tribe', 'tribe')).toBe(true);
+    expect(lost(1, 'tribe')).toBe(1);
   });
 
   it('needs a facility that is finished, not one still being built', () => {

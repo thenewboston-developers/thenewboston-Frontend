@@ -71,6 +71,25 @@ export interface Ingredient {
   short: boolean;
 }
 
+export type Store = 'pack' | 'silo' | 'warehouse';
+
+// What a job's output is likely to find in the store it is sent to
+export interface Delivery {
+  // What the job is expected to bring in
+  amount: number;
+  capacity: number;
+  // How much of the amount is likely to find no room
+  lost: number;
+  // Space that work already queued is due to take in the store before this job ends. Negative when that work uses
+  // up more of what the store holds than it brings in.
+  queued: number;
+  // The free spaces this job can count on
+  room: number;
+  store: Store;
+  // What the store holds now, goods set aside for queued work included
+  used: number;
+}
+
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
 
 const isFood = (catalog: Catalog, item: string) => catalog.food_items.includes(item);
@@ -166,28 +185,78 @@ export const craftLimit = (
   return {materials, most: Math.max(0, Math.min(materials, time)), time};
 };
 
-// Whether some of a crafting job's output would find no room where it is delivered. Materials set aside for a job
-// keep their space until they are used, so goods made from the store they return to take the place of what they were
-// made from. Goods sent to another store need a free space each.
-export const craftOverflows = (
+// Whether two goods share a store there. A pack holds everything; a country keeps food in its silo and the rest in
+// its warehouse.
+const sharesStore = (catalog: Catalog, account: TribesAccount, a: string, b: string) =>
+  account === 'personal' || isFood(catalog, a) === isFood(catalog, b);
+
+// The space each one of a recipe's inputs frees in a store shared with another good
+const spaceFreed = (catalog: Catalog, account: TribesAccount, recipe: string, beside: string) =>
+  Object.entries(catalog.recipes[recipe]?.inputs ?? {})
+    .filter(([good]) => sharesStore(catalog, account, good, beside))
+    .reduce((total, [, each]) => total + each, 0);
+
+// The space that work already queued is due to take in a store by a moment: what it brings there by then, less the
+// materials set aside in that store that it uses up by then. This follows the estimate the server makes when a job is
+// queued. The materials of upgrades and land claims are not known here, so their space counts as taken.
+const queuedSpace = (state: TribesState, tribe: Tribe | undefined, account: TribesAccount, item: string, at: number) =>
+  state.jobs.reduce((total, job) => {
+    const begins = Date.parse(job.start_at);
+    const finishes = Date.parse(job.end_at);
+    const owns = account === 'personal' ? job.user_id === state.viewer?.id : job.tribe_id === tribe?.id;
+    if (!owns || !OPEN.includes(job.status) || begins >= at || finishes <= begins) return total;
+    const recipe = state.catalog.recipes[job.item];
+    let made = 0;
+    let used = 0;
+    if (job.kind === 'gather') {
+      made = Math.max(
+        0,
+        (job.expected_amount ?? job.quantity) * clamp((at - begins) / (finishes - begins)) - job.completed,
+      );
+    } else if (job.kind === 'craft' && recipe && state.catalog.trade_items.includes(job.item)) {
+      const done = Math.min(job.quantity, Math.floor((Math.min(at, finishes) - begins) / 1000 / recipe.seconds));
+      made = Math.max(0, done - job.completed);
+      used = made;
+    } else if (['build', 'craft'].includes(job.kind) && finishes <= at) {
+      // A building, weapon or defense uses its materials up when it is finished
+      used = job.quantity;
+    }
+    const brings = job.destination === account && sharesStore(state.catalog, account, job.item, item) ? made : 0;
+    const frees = job.source === account ? used * spaceFreed(state.catalog, account, job.item, item) : 0;
+    return total + brings - frees;
+  }, 0);
+
+// What a job's output is likely to find where it is delivered, by the time the job ends. Goods that find no room when
+// they arrive are lost, so the room is counted after the work already queued. Materials set aside for a job keep their
+// space until they are used: goods crafted from the store they return to take the place of what they were made from,
+// while goods sent to another store need a free space each.
+export const delivery = (
   state: TribesState,
   tribe: Tribe | undefined,
-  item: string,
-  quantity: number,
-  source: TribesAccount,
-  destination: TribesAccount,
-) => {
+  job: {amount: number; destination: TribesAccount; endsAt: number; item: string; source?: TribesAccount},
+): Delivery => {
   const {catalog} = state;
-  const store =
+  const {amount, destination, endsAt, item, source} = job;
+  const store = storeFor(catalog, destination, item);
+  const held =
     destination === 'personal' ? state.viewer?.storage : tribe?.storage?.[isFood(catalog, item) ? 'food' : 'materials'];
-  if (!store || quantity < 1) return false;
-  const room = store.capacity - store.used;
-  if (source !== destination) return quantity > room;
-  const freed = Object.entries(catalog.recipes[item]?.inputs ?? {})
-    .filter(([good]) => destination === 'personal' || isFood(catalog, good) === isFood(catalog, item))
-    .reduce((total, [, each]) => total + each, 0);
-  // The tightest moment is the first one made when each frees its own space, and the last one when none does
-  return room + (freed - 1) * (freed >= 1 ? 1 : quantity) < 0;
+  if (!held) return {amount, capacity: 0, lost: 0, queued: 0, room: 0, store, used: 0};
+  // Whole spaces, rounded up. Rounding first keeps a fraction left over by the arithmetic from costing a space.
+  const queued = Math.ceil(Math.round(queuedSpace(state, tribe, destination, item, endsAt) * 1e6) / 1e6);
+  const space = held.capacity - held.used - queued;
+  const freed = source === destination ? spaceFreed(catalog, destination, item, item) : 0;
+  let lost = Math.max(0, amount - Math.max(0, space));
+  if (freed) {
+    // Each one made frees the space of its own materials first, then takes one space if there is one
+    let free = space;
+    lost = 0;
+    for (let made = 0; made < amount; made += 1) {
+      free += freed;
+      if (free >= 1) free -= 1;
+      else lost += 1;
+    }
+  }
+  return {amount, capacity: held.capacity, lost, queued, room: Math.max(0, space), store, used: held.used};
 };
 
 // A recipe's facility counts once one has been finished: a furnace or workshop still being built does not
@@ -292,7 +361,7 @@ export const speedUpPrice = (job: TribesJob, now: number) =>
   Math.max(1, Math.ceil((Date.parse(job.end_at) - now) / 60000));
 
 // The store a delivery to an account ends up in: the pack, or the country's silo or warehouse
-export const storeFor = (catalog: Catalog, account: TribesAccount, item: string) => {
+export const storeFor = (catalog: Catalog, account: TribesAccount, item: string): Store => {
   if (account === 'personal') return 'pack';
   return isFood(catalog, item) ? 'silo' : 'warehouse';
 };

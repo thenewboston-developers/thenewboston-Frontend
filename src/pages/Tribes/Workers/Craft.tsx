@@ -1,26 +1,15 @@
 import {useState} from 'react';
-import {Info, Lock, TriangleAlert} from 'lucide-react';
+import {Hash, Info, Lock, TriangleAlert} from 'lucide-react';
 
 import {TribesAccount, TribesPanelProps} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
-import {ACCOUNTS, ActionForm, count, label, ownedPlots, plural} from '../common';
-import {availableRoom} from '../economy';
+import {ACCOUNTS, ActionForm, count, label, ownedPlots} from '../common';
 import {palette} from '../theme';
 
 import Amount from './Amount';
-import {
-  clock,
-  craftItems,
-  craftLimit,
-  craftOverflows,
-  facilityReady,
-  ingredients,
-  MAX_CRAFT,
-  span,
-  storeFor,
-  workQueue,
-} from './model';
+import {clock, craftItems, craftLimit, delivery, facilityReady, ingredients, MAX_CRAFT, span, workQueue} from './model';
+import Overflow, {fits, reason, Remedy} from './Overflow';
 import PlaceField, {roomNotes} from './PlaceField';
 import * as S from './Styles';
 
@@ -28,7 +17,7 @@ const PICKS = [1, 5, 10, 25];
 
 // Crafting goods and food from materials. Each recipe shows what it uses against what the chosen store holds, so a
 // player sees what can be made before trying it.
-const Craft = ({act, busy, canPlay, now, state, tribe}: TribesPanelProps) => {
+const Craft = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) => {
   const [destination, setDestination] = useState<TribesAccount>('tribe');
   const [item, setItem] = useState<string | null>(null);
   const [quantity, setQuantity] = useState('');
@@ -46,12 +35,48 @@ const Craft = ({act, busy, canPlay, now, state, tribe}: TribesPanelProps) => {
   // Goods are made at a plot of the country, though which one makes no difference to them
   const plot = ownedPlots(state, tribe)[0];
   const ready = facilityReady(state, tribe, recipe?.facility ?? null);
-  const room = availableRoom(state, tribe, destination, chosen);
   const short = parts.filter((entry) => entry.short);
   const sourceName = ACCOUNTS.goods[source].text.toLowerCase();
-  const store = storeFor(state.catalog, destination, chosen);
 
   if (!recipe) return null;
+
+  const other: TribesAccount = destination === 'personal' ? 'tribe' : 'personal';
+  // With no amount chosen yet, a single one shows whether the place it is sent to has any room at all
+  const batch = {
+    amount: amount || 1,
+    endsAt: queue.endsAt + recipe.seconds * (amount || 1) * 1000,
+    item: chosen,
+    source,
+  };
+  const forecast = delivery(state, tribe, {...batch, destination});
+  const elsewhere = delivery(state, tribe, {...batch, destination: other});
+  const blocked = !plot || !ready || (amount > 0 && (short.length > 0 || amount > limit.time));
+  const losing = !blocked && amount > 0 && forecast.lost > 0;
+
+  // The ways to lose less: send the goods to the other place, or make only as many as there is room for
+  const remedies = () => {
+    const found: Remedy[] = [];
+    const fewer = amount - forecast.lost;
+    if (elsewhere.lost < forecast.lost)
+      found.push({
+        icon: <ItemIcon item={ACCOUNTS.goods[other].icon} size={24} />,
+        key: 'place',
+        onChoose: () => setDestination(other),
+        // A store shown as full still takes goods made from what it holds, which is worth saying
+        result: !elsewhere.lost && elsewhere.room < amount ? 'Fits where its materials were' : fits(elsewhere),
+        text: `Deliver to ${ACCOUNTS.goods[other].text.toLowerCase()}`,
+      });
+    // Making fewer only helps when each one needs a free space of its own, which the store then runs out of
+    if (fewer >= 1 && fewer <= forecast.room)
+      found.push({
+        icon: <Hash size={18} />,
+        key: 'amount',
+        onChoose: () => setQuantity(String(fewer)),
+        result: fewer === 1 ? 'It fits' : 'All of them fit',
+        text: `Craft ${count(fewer)}`,
+      });
+    return found;
+  };
 
   const renderNote = () => {
     if (!plot)
@@ -84,12 +109,11 @@ const Craft = ({act, busy, canPlay, now, state, tribe}: TribesPanelProps) => {
           {limit.time ? `Only ${count(limit.time)} still fit in your queue.` : 'Your queue has no room for this.'}
         </S.Note>
       );
-    if (craftOverflows(state, tribe, chosen, amount, source, destination))
+    if (!amount && forecast.lost > 0)
       return (
         <S.Note $tone="warn" role="status">
           <TriangleAlert size={14} />
-          {room ? `Only ${plural(room, 'space')} free` : 'No space left'} in {store === 'pack' ? 'your' : 'the'} {store}
-          . What does not fit is lost.
+          {reason(forecast)} What you craft is lost unless space opens up before it arrives.
         </S.Note>
       );
     return (
@@ -141,8 +165,9 @@ const Craft = ({act, busy, canPlay, now, state, tribe}: TribesPanelProps) => {
         fixed={{kind: 'craft'}}
         onSuccess={() => setQuantity('')}
         resetOnSuccess={false}
-        submit="Queue crafting"
-        submitDisabled={!plot || !ready || (amount > 0 && (short.length > 0 || amount > limit.time))}
+        submit={losing ? 'Queue anyway' : 'Queue crafting'}
+        submitDisabled={blocked}
+        variant={losing ? 'danger' : undefined}
       >
         <S.Step aria-label="Recipe to craft" role="radiogroup">
           <S.StepLabel>What to craft</S.StepLabel>
@@ -222,7 +247,16 @@ const Craft = ({act, busy, canPlay, now, state, tribe}: TribesPanelProps) => {
               </small>
             </div>
           </S.SummaryMain>
-          {renderNote()}
+          {losing ? (
+            <Overflow
+              forecast={forecast}
+              name={name}
+              onMakeRoom={go && (() => go('inventory'))}
+              remedies={remedies()}
+            />
+          ) : (
+            renderNote()
+          )}
         </S.Summary>
       </ActionForm>
     </S.Card>

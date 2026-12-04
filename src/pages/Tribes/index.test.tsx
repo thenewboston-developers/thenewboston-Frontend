@@ -1530,8 +1530,9 @@ test('warns before crafting more food than the silo can hold', async () => {
   expect(field('quantity').value).toBe('');
   await act(async () => (container.querySelector('[name="source"][value="personal"]') as HTMLInputElement).click());
   await change(field('quantity'), '2');
-  expect(container).toHaveTextContent('No space left in the silo. What does not fit is lost.');
-  await submit('Queue crafting');
+  expect(container).toHaveTextContent('2 bread would be lostThe silo is full.');
+  // Queueing stays possible, under a button that says what it is
+  await submit('Queue anyway');
   expect(action).toHaveBeenCalledWith('queue_job', {
     kind: 'craft',
     plot_id: 1,

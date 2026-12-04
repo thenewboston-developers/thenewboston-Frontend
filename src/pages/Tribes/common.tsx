@@ -119,6 +119,7 @@ export const ActionForm = ({
   submit,
   submitDisabled,
   transform,
+  variant,
 }: {
   action: string;
   act: TribesAction;
@@ -135,6 +136,8 @@ export const ActionForm = ({
   // Keep form controls usable when a choice can resolve the blocker, such as choosing another materials source.
   submitDisabled?: boolean;
   transform?: (data: TribesActionData) => TribesActionData;
+  // Marks a submit that goes ahead against a warning the form has just given
+  variant?: 'danger';
 }) => {
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -166,7 +169,13 @@ export const ActionForm = ({
     <S.Form onSubmit={handleSubmit}>
       <S.Fieldset $inline={inline} disabled={disabled}>
         {children}
-        <S.Button $block={!inline} $secondary={secondary} disabled={disabled || submitDisabled} type="submit">
+        <S.Button
+          $block={!inline}
+          $secondary={secondary}
+          $variant={variant}
+          disabled={disabled || submitDisabled}
+          type="submit"
+        >
           {icon}
           {submit}
         </S.Button>

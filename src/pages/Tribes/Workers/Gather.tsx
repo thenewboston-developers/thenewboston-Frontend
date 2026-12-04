@@ -1,25 +1,25 @@
 import {useState} from 'react';
-import {CircleCheck, Info, MapPin, TriangleAlert} from 'lucide-react';
+import {CircleCheck, Clock, Info, MapPin, TriangleAlert} from 'lucide-react';
 
 import {TribesAccount, TribesPanelProps} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
-import {ActionForm, count, label, ownedPlots, plotName, plural} from '../common';
-import {availableRoom} from '../economy';
+import {ACCOUNTS, ActionForm, count, label, ownedPlots, plotName, plural} from '../common';
 import {palette} from '../theme';
 
 import Amount from './Amount';
 import {
   clock,
+  delivery,
   gatherItems,
   gatherRate,
   knowsResources,
   MAX_HOURS,
   maxHours,
   plotsFor,
-  storeFor,
   workQueue,
 } from './model';
+import Overflow, {fits, reason, Remedy} from './Overflow';
 import PlaceField, {roomNotes} from './PlaceField';
 import PlotPicker from './PlotPicker';
 import * as S from './Styles';
@@ -30,7 +30,7 @@ const PICKS = [1, 2, 4, 8];
 const hoursUnit = (amount: number) => (amount === 1 ? 'hour' : 'hours');
 
 // Gathering by hand, chosen the way a player thinks of it: what is needed, where the country has it, and for how long
-const Gather = ({act, busy, canPlay, now, state, tribe}: TribesPanelProps) => {
+const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) => {
   const [destination, setDestination] = useState<TribesAccount>('tribe');
   const [hours, setHours] = useState('');
   const [item, setItem] = useState<string | null>(null);
@@ -47,8 +47,36 @@ const Gather = ({act, busy, canPlay, now, state, tribe}: TribesPanelProps) => {
   const rate = gatherRate(state, tribe, chosen);
   const amount = Number(hours) || 0;
   const expected = amount * rate.perHour;
-  const room = availableRoom(state, tribe, destination, chosen);
-  const store = storeFor(state.catalog, destination, chosen);
+  const other: TribesAccount = destination === 'personal' ? 'tribe' : 'personal';
+  // With no hours chosen yet, an hour's haul shows whether the place it is sent to has any room at all
+  const haul = {amount: expected || rate.perHour, endsAt: queue.endsAt + (amount || 1) * HOUR, item: chosen};
+  const forecast = delivery(state, tribe, {...haul, destination});
+  const elsewhere = delivery(state, tribe, {...haul, destination: other});
+  const blocked = !plot || most < 1 || amount > most;
+  const losing = !blocked && amount > 0 && forecast.lost > 0;
+
+  // The ways to lose less: send the haul to the other place, or gather only for as long as there is room
+  const remedies = () => {
+    const found: Remedy[] = [];
+    const fitting = Math.floor(forecast.room / rate.perHour);
+    if (elsewhere.lost < forecast.lost)
+      found.push({
+        icon: <ItemIcon item={ACCOUNTS.goods[other].icon} size={24} />,
+        key: 'place',
+        onChoose: () => setDestination(other),
+        result: fits(elsewhere, true),
+        text: `Deliver to ${ACCOUNTS.goods[other].text.toLowerCase()}`,
+      });
+    if (fitting >= 1)
+      found.push({
+        icon: <Clock size={18} />,
+        key: 'amount',
+        onChoose: () => setHours(String(fitting)),
+        result: `About ${count(fitting * rate.perHour)} ${name}, all of it fits`,
+        text: `Gather ${plural(fitting, 'hour')}`,
+      });
+    return found;
+  };
 
   const renderNote = () => {
     if (!plot)
@@ -72,12 +100,11 @@ const Gather = ({act, busy, canPlay, now, state, tribe}: TribesPanelProps) => {
           Only {plural(most, 'hour')} still {most === 1 ? 'fits' : 'fit'} in your queue.
         </S.Note>
       );
-    if (expected > room)
+    if (!amount && forecast.room < 1)
       return (
         <S.Note $tone="warn" role="status">
           <TriangleAlert size={14} />
-          {room ? `Only ${plural(room, 'space')} free` : 'No space left'} in {store === 'pack' ? 'your' : 'the'} {store}
-          . What does not fit is lost.
+          {reason(forecast)} What you gather is lost unless space opens up before it arrives.
         </S.Note>
       );
     if (rate.halved)
@@ -205,8 +232,9 @@ const Gather = ({act, busy, canPlay, now, state, tribe}: TribesPanelProps) => {
         fixed={{kind: 'gather'}}
         onSuccess={() => setHours('')}
         resetOnSuccess={false}
-        submit="Queue gathering"
-        submitDisabled={!plot || most < 1 || amount > most}
+        submit={losing ? 'Queue anyway' : 'Queue gathering'}
+        submitDisabled={blocked}
+        variant={losing ? 'danger' : undefined}
       >
         <S.Step aria-label="Resource to gather" role="radiogroup">
           <S.StepLabel>What to gather</S.StepLabel>
@@ -251,7 +279,17 @@ const Gather = ({act, busy, canPlay, now, state, tribe}: TribesPanelProps) => {
               </small>
             </div>
           </S.SummaryMain>
-          {renderNote()}
+          {losing ? (
+            <Overflow
+              about
+              forecast={forecast}
+              name={name}
+              onMakeRoom={go && (() => go('inventory'))}
+              remedies={remedies()}
+            />
+          ) : (
+            renderNote()
+          )}
         </S.Summary>
       </ActionForm>
     </S.Card>
