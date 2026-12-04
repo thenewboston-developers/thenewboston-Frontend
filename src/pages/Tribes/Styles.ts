@@ -1008,17 +1008,24 @@ export const HeroStats = styled.div`
   }
 `;
 
+// Set as running text, so a long tournament name wraps like a sentence instead of taking a line to itself
 export const HeroStatus = styled.p`
-  align-items: center;
   color: ${palette.goldBright};
-  display: flex;
-  flex-wrap: wrap;
   font-size: 12px;
   font-weight: 700;
-  gap: 8px;
   letter-spacing: 0.14em;
+  line-height: 1.6;
   margin: 0 0 10px;
   text-transform: uppercase;
+
+  > span[aria-hidden] {
+    margin: 0 8px;
+  }
+
+  > span:not([aria-hidden]) {
+    margin-right: 9px;
+    vertical-align: 0.12em;
+  }
 `;
 
 export const HeroTagline = styled.p`
@@ -1048,15 +1055,32 @@ export const HeroTimer = styled.div`
   }
 `;
 
-export const HeroTitle = styled.h1`
+// The name of the player's country, or of the tournament for someone without one. Names differ a lot in length, so
+// the longer ones are set smaller. The flag is sized by the text beside it.
+export const HeroTitle = styled.h1<{$size?: 'large' | 'medium' | 'small'}>`
+  align-items: center;
   color: ${palette.white};
+  display: flex;
   font-family: ${fonts.display};
-  font-size: clamp(52px, 6.4vw, 84px);
+  font-size: ${({$size = 'large'}) => {
+    if ($size === 'small') return 'clamp(24px, 2.8vw, 34px)';
+    return $size === 'medium' ? 'clamp(30px, 3.6vw, 46px)' : 'clamp(40px, 5vw, 64px)';
+  }};
   font-weight: 600;
-  letter-spacing: -0.035em;
-  line-height: 0.95;
+  gap: 0.28em;
+  letter-spacing: -0.03em;
+  line-height: 1.04;
   margin: 0;
+  min-height: 1.04em;
+  overflow-wrap: anywhere;
   text-shadow: 0 2px 30px rgba(13, 31, 26, 0.55);
+  text-wrap: balance;
+
+  ${Flag} {
+    border-radius: 0.07em;
+    height: 0.64em;
+    width: 0.96em;
+  }
 `;
 
 export const HeroTop = styled.div`
@@ -1065,30 +1089,6 @@ export const HeroTop = styled.div`
   flex-wrap: wrap;
   gap: 10px;
   justify-content: space-between;
-`;
-
-export const HeroTribe = styled.span`
-  align-items: center;
-  backdrop-filter: blur(8px);
-  background: rgba(13, 31, 26, 0.55);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 12px;
-  color: ${palette.white};
-  display: inline-flex;
-  font-size: 15px;
-  font-weight: 700;
-  gap: 10px;
-  min-height: 48px;
-  padding: 5px 16px 5px 10px;
-
-  small {
-    color: rgba(255, 255, 255, 0.62);
-    display: block;
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-  }
 `;
 
 export const Hint = styled.p<{$dark?: boolean}>`
@@ -1168,6 +1168,161 @@ export const Loading = styled.div`
   font-weight: 600;
   gap: 12px;
   padding: 56px 20px;
+`;
+
+// Every section but the overview opens with this one line instead of the tall landscape, so the section's own work
+// starts near the top of the screen
+export const Masthead = styled.header`
+  align-items: center;
+  animation: ${fadeIn} 0.3s ease both;
+  background: linear-gradient(100deg, ${palette.forest} 0%, ${palette.pine} 46%, ${palette.ink} 100%);
+  border-radius: 16px;
+  box-shadow: 0 14px 30px -18px rgba(13, 31, 26, 0.7);
+  color: ${palette.white};
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 28px;
+  justify-content: space-between;
+  min-height: 64px;
+  padding: 10px 22px 10px 10px;
+
+  @media (max-width: 900px) {
+    gap: 10px;
+    /* Tall enough for both rows from the start, so the numbers arriving do not push the page down */
+    min-height: 120px;
+    padding: 10px 14px 12px 8px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+`;
+
+export const MastheadBack = styled(Link)`
+  align-items: center;
+  border-radius: 10px;
+  color: rgba(255, 255, 255, 0.72);
+  display: inline-flex;
+  flex-shrink: 0;
+  height: 40px;
+  justify-content: center;
+  margin-right: -4px;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+  width: 36px;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: ${palette.white};
+  }
+
+  &:focus-visible {
+    box-shadow: ${shadows.focus};
+    outline: none;
+  }
+`;
+
+export const MastheadIdentity = styled.div`
+  align-items: center;
+  display: flex;
+  flex: 1 1 0;
+  gap: 12px;
+  min-width: 190px;
+
+  > div {
+    min-width: 0;
+  }
+
+  @media (max-width: 900px) {
+    flex-basis: 100%;
+  }
+`;
+
+export const MastheadNote = styled.p`
+  color: rgba(255, 255, 255, 0.68);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  margin: 2px 0 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+`;
+
+export const MastheadStat = styled.div`
+  min-width: 0;
+  text-align: right;
+
+  span {
+    color: rgba(255, 255, 255, 0.6);
+    display: block;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  strong {
+    color: ${palette.white};
+    display: block;
+    font-feature-settings: 'tnum';
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.35;
+    white-space: nowrap;
+  }
+
+  small {
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0;
+  }
+
+  @media (max-width: 900px) {
+    text-align: left;
+
+    strong {
+      font-size: 15px;
+    }
+  }
+`;
+
+export const MastheadStats = styled.div`
+  align-items: center;
+  display: flex;
+  gap: 8px 28px;
+  margin-left: auto;
+
+  @media (max-width: 900px) {
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    display: grid;
+    flex: 1 1 100%;
+    gap: 10px;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    margin-left: 0;
+    padding: 10px 0 0 6px;
+  }
+`;
+
+export const MastheadTitle = styled.h1`
+  color: ${palette.white};
+  font-family: ${fonts.display};
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+  margin: 0;
+  min-height: 1.2em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 `;
 
 export const Meta = styled.div`
@@ -1404,11 +1559,17 @@ export const Panel = styled.div`
   flex-direction: column;
   gap: 18px;
   min-width: 0;
-  scroll-margin-top: 78px;
 
   @media (prefers-reduced-motion: reduce) {
     animation: none;
   }
+`;
+
+// Holds the section still while the section itself slides in, so a section opened with the navigation pinned lines up
+// right below it: the navigation's offset, its height and the gap between the two
+export const PanelFrame = styled.div`
+  min-width: 0;
+  scroll-margin-top: 76px;
 `;
 
 export const PanelTitle = styled.div`

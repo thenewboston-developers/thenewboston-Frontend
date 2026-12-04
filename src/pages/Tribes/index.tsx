@@ -35,6 +35,7 @@ import ItemIcon from './art/ItemIcon';
 import AnimatedNumber from './components/AnimatedNumber';
 import Countdown from './components/Countdown';
 import Flag from './components/Flag';
+import Masthead from './components/Masthead';
 import {UnreadBadge} from './Messages/Styles';
 import Activity from './Activity';
 import {date, day, plural} from './common';
@@ -112,8 +113,11 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
   const self = useSelector(getSelf);
   const game = useTribes(self.id, tournamentId);
   const alertTimers = useRef<number[]>([]);
+  const container = useRef<HTMLDivElement>(null);
   const navigation = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  // Whether the navigation was pinned to the top of the screen when the player asked for another section
+  const pinned = useRef<boolean | null>(null);
   const sequence = useRef(0);
   const {
     act,
@@ -155,6 +159,10 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
   let current = tab;
   if (status === 'upcoming' && tab === 'rosters') current = 'home';
   const sections = SECTIONS.filter((entry) => !(status === 'upcoming' && entry.id === 'rosters'));
+  // The overview opens with the tall landscape. Every other section opens with one line, so its work starts near the
+  // top of the screen.
+  const slim = current !== 'home';
+  const shown = useRef({slim, tab});
 
   let phase: HeroPhase = 'upcoming';
   if (status === 'active') phase = endsAt - now < DAY ? 'final' : 'active';
@@ -181,6 +189,13 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
     headline = 'Build your world together. Plan your strategy, then face one decisive battle.';
     statusLine = 'Multiplayer strategy tournaments';
   }
+  // A player's country names the page, and the tournament does for someone without one. "Tribes" is the game they
+  // are both part of, so it is the small line above. While nothing is known yet the line is kept empty instead of
+  // showing a name that is about to change.
+  let heading = tribe?.name ?? state?.tournament.title ?? 'Tribes';
+  if (!state && loading) heading = '';
+  let headingSize: 'large' | 'medium' | 'small' = 'large';
+  if (heading.length > 18) headingSize = heading.length > 40 ? 'small' : 'medium';
 
   // A short-lived message about something that went wrong, raised from anywhere in the game
   const handleAlert = useCallback((text: string) => {
@@ -220,7 +235,16 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
   }, []);
 
   const handleGo = useCallback(
-    (next: string) => navigate(`/tribes/tournaments/${tournamentId}/${next}`),
+    (next: string) => {
+      // The navigation is pinned once it has left its place under the header
+      const bar = navigation.current?.parentElement;
+      const header = bar?.previousElementSibling;
+      if (bar?.parentElement && header && next.split('?')[0] !== shown.current.tab) {
+        const gap = parseFloat(window.getComputedStyle(bar.parentElement).rowGap) || 0;
+        pinned.current = bar.getBoundingClientRect().top - header.getBoundingClientRect().bottom > gap + 1;
+      }
+      navigate(`/tribes/tournaments/${tournamentId}/${next}`);
+    },
     [navigate, tournamentId],
   );
 
@@ -301,11 +325,21 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
     return () => window.removeEventListener('resize', handleMeasure);
   }, [handleMeasure]);
 
-  // A section opened from further down the page starts at its top, just below the pinned navigation
-  useEffect(() => {
+  // Changing section keeps the player's place on the screen. With the navigation pinned to the top, the new section
+  // starts right below it and the navigation stays under the pointer. With the header in view, the page stays at its
+  // top when the header changes height between the overview and the other sections.
+  useLayoutEffect(() => {
+    const bar = navigation.current?.parentElement;
     const element = panel.current;
-    if (element && element.getBoundingClientRect().top < 0) element.scrollIntoView?.({block: 'start'});
-  }, [tab]);
+    const resized = shown.current.slim !== slim;
+    const wasPinned = pinned.current;
+    pinned.current = null;
+    shown.current = {slim, tab};
+    if (!bar || !element) return;
+    if (wasPinned === false && resized) container.current?.scrollIntoView?.({block: 'start'});
+    else if (wasPinned || element.getBoundingClientRect().top < bar.getBoundingClientRect().bottom)
+      element.scrollIntoView?.({block: 'start'});
+  }, [slim, tab]);
 
   // The conversations used to be a section of their own. An address from then opens the overview at the messages.
   useEffect(() => {
@@ -381,108 +415,121 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
   };
 
   return (
-    <S.Container {...analyticsArea('tribes')}>
+    <S.Container {...analyticsArea('tribes')} ref={container}>
       <S.Content>
-        <S.Hero>
-          <Scene phase={phase} />
-          <S.HeroScrim />
-          <S.HeroBody>
-            <S.HeroTop>
-              <S.HeroLink to="/tribes">
-                <ArrowLeft size={16} /> All tournaments
-              </S.HeroLink>
-              <S.Actions>
-                <S.HeroBadge>Multiplayer strategy tournaments</S.HeroBadge>
-                <S.HeroLink to="/wallets/home">
-                  <ItemIcon item="tnb" size={18} /> TNB economy
+        {slim ? (
+          <Masthead
+            now={now}
+            signInPath={self.id ? undefined : getAuthenticationPath(PATH_AUTHENTICATION.SIGN_IN, location.pathname)}
+            state={state}
+            statusLine={statusLine}
+            title={heading}
+            tribe={tribe}
+          />
+        ) : (
+          <S.Hero>
+            <Scene phase={phase} />
+            <S.HeroScrim />
+            <S.HeroBody>
+              <S.HeroTop>
+                <S.HeroLink to="/tribes">
+                  <ArrowLeft size={16} /> All tournaments
                 </S.HeroLink>
-              </S.Actions>
-            </S.HeroTop>
-            <S.HeroCopy>
-              <S.HeroStatus>
-                {state && status !== 'finished' && <S.Live />}
-                {state ? state.tournament.title : 'Tribes tournament'}
-                <span aria-hidden>·</span>
-                {statusLine}
-              </S.HeroStatus>
-              <S.HeroTitle>Tribes</S.HeroTitle>
-              <S.HeroTagline>{headline}</S.HeroTagline>
-              <S.Actions style={{marginTop: 20}}>
-                {!self.id && (
-                  <S.Button
-                    $size="large"
-                    $variant="accent"
-                    as={Link}
-                    to={getAuthenticationPath(PATH_AUTHENTICATION.SIGN_IN, location.pathname)}
-                  >
-                    <LogIn size={18} /> Sign in to play
-                  </S.Button>
-                )}
-                {tribe && (
-                  <S.HeroTribe>
-                    <Flag code={tribe.country_code} name={tribe.name} size={40} />
-                    <span>
-                      <small>Your country</small>
-                      {tribe.name}
-                    </span>
-                  </S.HeroTribe>
-                )}
-                {tab !== 'guide' && (
+                <S.Actions>
+                  <S.HeroBadge>Multiplayer strategy tournaments</S.HeroBadge>
+                  <S.HeroLink to="/wallets/home">
+                    <ItemIcon item="tnb" size={18} /> TNB economy
+                  </S.HeroLink>
+                </S.Actions>
+              </S.HeroTop>
+              <S.HeroCopy>
+                <S.HeroStatus>
+                  {state && status !== 'finished' && <S.Live />}
+                  {state && (
+                    <>
+                      Tribes
+                      <span aria-hidden>·</span>
+                    </>
+                  )}
+                  {state && tribe && (
+                    <>
+                      {state.tournament.title}
+                      <span aria-hidden>·</span>
+                    </>
+                  )}
+                  {statusLine}
+                </S.HeroStatus>
+                <S.HeroTitle $size={headingSize}>
+                  {tribe && <Flag code={tribe.country_code} decorative name={tribe.name} />}
+                  {heading || <span className="sr-only">Tribes</span>}
+                </S.HeroTitle>
+                <S.HeroTagline>{headline}</S.HeroTagline>
+                <S.Actions style={{marginTop: 20}}>
+                  {!self.id && (
+                    <S.Button
+                      $size="large"
+                      $variant="accent"
+                      as={Link}
+                      to={getAuthenticationPath(PATH_AUTHENTICATION.SIGN_IN, location.pathname)}
+                    >
+                      <LogIn size={18} /> Sign in to play
+                    </S.Button>
+                  )}
                   <S.HeroGhost onClick={() => handleGo('guide')} type="button">
                     How it works <ArrowRight size={15} />
                   </S.HeroGhost>
-                )}
-              </S.Actions>
-            </S.HeroCopy>
-            {state && (
-              <S.HeroFooter>
-                <S.HeroTimer>
-                  <span>{status === 'finished' ? 'Final battle fought' : timerLabel}</span>
-                  {status === 'finished' ? (
-                    <S.HeroDate>{date(state.tournament.ends_at)}</S.HeroDate>
-                  ) : (
-                    <Countdown now={now} target={status === 'upcoming' ? startsAt : endsAt} />
-                  )}
-                </S.HeroTimer>
-                <S.HeroStats>
-                  <S.HeroStat>
-                    <span>Countries</span>
-                    <strong>
-                      <AnimatedNumber value={state.tribes.length} />
-                    </strong>
-                    <small>
-                      {state.tribes.length
-                        ? plural(
-                            state.tribes.reduce((total, team) => total + team.members.length, 0),
-                            'player',
-                          )
-                        : 'Rosters being prepared'}
-                    </small>
-                  </S.HeroStat>
-                  {!!self.id && (
+                </S.Actions>
+              </S.HeroCopy>
+              {state && (
+                <S.HeroFooter>
+                  <S.HeroTimer>
+                    <span>{status === 'finished' ? 'Final battle fought' : timerLabel}</span>
+                    {status === 'finished' ? (
+                      <S.HeroDate>{date(state.tournament.ends_at)}</S.HeroDate>
+                    ) : (
+                      <Countdown now={now} target={status === 'upcoming' ? startsAt : endsAt} />
+                    )}
+                  </S.HeroTimer>
+                  <S.HeroStats>
                     <S.HeroStat>
-                      <span>Wallet</span>
+                      <span>Countries</span>
                       <strong>
-                        <AnimatedNumber value={state.viewer?.wallet_balance ?? 0} />
+                        <AnimatedNumber value={state.tribes.length} />
                       </strong>
-                      <small>TNB</small>
+                      <small>
+                        {state.tribes.length
+                          ? plural(
+                              state.tribes.reduce((total, team) => total + team.members.length, 0),
+                              'player',
+                            )
+                          : 'Rosters being prepared'}
+                      </small>
                     </S.HeroStat>
-                  )}
-                  {tribe && (
-                    <S.HeroStat>
-                      <span>Treasury</span>
-                      <strong>
-                        <AnimatedNumber value={tribe.treasury ?? 0} />
-                      </strong>
-                      <small>TNB</small>
-                    </S.HeroStat>
-                  )}
-                </S.HeroStats>
-              </S.HeroFooter>
-            )}
-          </S.HeroBody>
-        </S.Hero>
-        {state && (
+                    {!!self.id && (
+                      <S.HeroStat>
+                        <span>Wallet</span>
+                        <strong>
+                          <AnimatedNumber value={state.viewer?.wallet_balance ?? 0} />
+                        </strong>
+                        <small>TNB</small>
+                      </S.HeroStat>
+                    )}
+                    {tribe && (
+                      <S.HeroStat>
+                        <span>Treasury</span>
+                        <strong>
+                          <AnimatedNumber value={tribe.treasury ?? 0} />
+                        </strong>
+                        <small>TNB</small>
+                      </S.HeroStat>
+                    )}
+                  </S.HeroStats>
+                </S.HeroFooter>
+              )}
+            </S.HeroBody>
+          </S.Hero>
+        )}
+        {state && !slim && (
           <S.TournamentBar>
             <S.Phases aria-label="Tournament timeline">
               {[
@@ -575,9 +622,9 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
           </S.Loading>
         )}
         <NoticeContext.Provider value={handleAlert}>
-          <S.Panel key={`${self.id}:${selected}:${state?.tournament.id ?? 0}`} ref={panel}>
-            {renderPanel()}
-          </S.Panel>
+          <S.PanelFrame ref={panel}>
+            <S.Panel key={`${self.id}:${selected}:${state?.tournament.id ?? 0}`}>{renderPanel()}</S.Panel>
+          </S.PanelFrame>
         </NoticeContext.Provider>
         {state && (
           <S.Meta>

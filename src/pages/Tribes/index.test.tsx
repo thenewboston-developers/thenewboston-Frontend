@@ -304,6 +304,127 @@ test('links the work queue on the overview to Production, where work is queued',
   expect(button('Queue work')).toBeUndefined();
 });
 
+test('titles the overview with the country over the landscape, and opens every other section with one line', async () => {
+  await render();
+  // The country names the page. The game and the tournament are the small line above it.
+  expect(container.querySelectorAll('h1')).toHaveLength(1);
+  expect(container.querySelector('h1')).toHaveTextContent(/^United States$/);
+  expect(container.querySelector('header')).toHaveTextContent('Tribes·Country Cup·Day 1 of 7United States');
+  expect(container.querySelector('[aria-label="Tournament timeline"]')).not.toBeNull();
+  expect(container.querySelector('[role="timer"]')).toHaveAccessibleName(/^6 days, 12 hours/);
+  await act(async () => root.unmount());
+  root = createRoot(container);
+  await render('production');
+  expect(container.querySelectorAll('h1')).toHaveLength(1);
+  expect(container.querySelector('h1')).toHaveTextContent(/^United States$/);
+  expect(container.querySelector('header')).toHaveTextContent(
+    'United StatesCountry Cup · Day 1 of 7Final battle in6d 12h 00mWallet1,000 TNBTreasury200 TNB',
+  );
+  expect(container.querySelector('header a[aria-label="All tournaments"]')).toHaveAttribute('href', '/tribes');
+  expect(container.querySelector('[aria-label="Tournament timeline"]')).toBeNull();
+  expect(button('How it works')).toBeUndefined();
+});
+
+test('titles the page with the tournament for a player without a country', async () => {
+  state.viewer!.tribe_id = null;
+  await render();
+  expect(container.querySelector('h1')).toHaveTextContent(/^Country Cup$/);
+  expect(container.querySelector('header')).toHaveTextContent('Tribes·Day 1 of 7Country Cup');
+  await act(async () => root.unmount());
+  root = createRoot(container);
+  await render('market');
+  expect(container.querySelector('header')).toHaveTextContent(
+    'Country CupTribes · Day 1 of 7Final battle in6d 12h 00mCountries2Wallet1,000 TNB',
+  );
+  expect(container.querySelector('header')).not.toHaveTextContent('Treasury');
+});
+
+test('keeps the lobby and the battle report under the landscape, and says when the battle was fought', async () => {
+  state.tournament.status = 'upcoming';
+  state.server_time = '2026-12-09T22:30:00Z';
+  await render('rosters');
+  expect(container.querySelector('[aria-label="Tournament timeline"]')).not.toBeNull();
+  await act(async () => root.unmount());
+  root = createRoot(container);
+  await render('inventory');
+  expect(container.querySelector('header')).toHaveTextContent('Country Cup · Upcoming tournamentStarts in1h 30m 00s');
+  await act(async () => root.unmount());
+  root = createRoot(container);
+  state.tournament.status = 'finished';
+  state.server_time = '2026-12-17T00:00:01Z';
+  await render();
+  expect(container.querySelector('[aria-label="Tournament timeline"]')).not.toBeNull();
+  await act(async () => root.unmount());
+  root = createRoot(container);
+  await render('market');
+  expect(container.querySelector('header')).toHaveTextContent('Country Cup · Tournament completeFinal battle fought');
+  expect(container.querySelector('header')).not.toHaveTextContent('Final battle in');
+});
+
+test('keeps the page header quiet until the tournament is known, without a name that is about to change', async () => {
+  const game = jest.mocked(useTribes).getMockImplementation()!;
+  jest.mocked(useTribes).mockImplementation((...args) => ({...game(...args), loading: true, state: null}));
+  await render();
+  expect(container.querySelector('h1')).toHaveTextContent(/^Tribes$/);
+  expect(container.querySelector('h1 .sr-only')).not.toBeNull();
+  await act(async () => root.unmount());
+  root = createRoot(container);
+  await render('production');
+  expect(container.querySelector('h1 .sr-only')).not.toBeNull();
+  expect(container.querySelector('[role="timer"]')).toBeNull();
+  await act(async () => root.unmount());
+  root = createRoot(container);
+  // A tournament that could not be read still gets a title
+  jest.mocked(useTribes).mockImplementation((...args) => ({...game(...args), loading: false, state: null}));
+  await render('production');
+  expect(container.querySelector('h1')).toHaveTextContent(/^Tribes$/);
+  expect(container.querySelector('h1 .sr-only')).toBeNull();
+  expect(container.querySelector('header')).toHaveTextContent('TribesMultiplayer strategy tournaments');
+});
+
+test('holds the pinned navigation still when the section changes, and starts at the top when the header changes height', async () => {
+  const scrolled: Element[] = [];
+  const {scrollIntoView} = HTMLElement.prototype;
+  HTMLElement.prototype.scrollIntoView = function scroll(this: HTMLElement) {
+    scrolled.push(this);
+  };
+  // Where the navigation sits against the header above it: 0 is its place in the page, more is pinned to the top
+  let lift = 0;
+  const rectangle = jest.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function measure(
+    this: Element,
+  ) {
+    const top = this.tagName === 'NAV' ? lift : 0;
+    return {bottom: top, height: 0, left: 0, right: 0, toJSON: () => ({}), top, width: 0, x: 0, y: top};
+  });
+  try {
+    await render('production');
+    const page = container.firstElementChild!;
+    const section = () => container.querySelector('nav')!.parentElement!.lastElementChild!.previousElementSibling!;
+    expect(scrolled).toEqual([]);
+
+    // With the header in view and the same kind of header on both sections, nothing moves
+    await act(async () => button('Inventory').click());
+    expect(scrolled).toEqual([]);
+
+    // Pinned: the next section starts right below the navigation, on the overview too
+    lift = 300;
+    await act(async () => button('Marketplace').click());
+    expect(scrolled).toEqual([section()]);
+    await act(async () => button('Overview').click());
+    expect(scrolled).toEqual([section(), section()]);
+
+    // In view, from the tall header to the short one and back: the page starts at its top
+    lift = 0;
+    await act(async () => button('Production').click());
+    expect(scrolled.slice(2)).toEqual([page]);
+    await act(async () => button('Overview').click());
+    expect(scrolled.slice(2)).toEqual([page, page]);
+  } finally {
+    rectangle.mockRestore();
+    HTMLElement.prototype.scrollIntoView = scrollIntoView;
+  }
+});
+
 test('allows voting before kickoff, keeps ballots secret and blocks removals while voting is open', async () => {
   state.tournament.status = 'upcoming';
   state.tournament.starts_at = '2026-12-11T00:00:00Z';
