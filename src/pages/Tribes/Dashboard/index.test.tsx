@@ -446,7 +446,7 @@ test('leads a player without a country to the invitation or application that is 
   await render(state, {canPlay: false, tribe: undefined});
   expect(container.textContent).toContain('United States invited you');
   expect(container.textContent).toContain(
-    'Invited by maya · Fee now 40 TNB, paid from United States’ treasury. Accept or decline it on the Countries page.',
+    'Invited by maya · Free for you: the 40 TNB fee is paid from United States’ treasury. Accept or decline it on the Countries page.',
   );
   expect(container.textContent).not.toContain('Join a country');
   await act(async () => buttonWith('Answer the invitation').click());

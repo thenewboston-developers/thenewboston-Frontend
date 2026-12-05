@@ -623,8 +623,8 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 </span>
               </div>
               <p>
-                A country of 5 costs <strong>{5 * immigration} TNB</strong> to join. Choose the joining player,
-                consenting inviter or treasury to pay.
+                A country of 5 costs <strong>{5 * immigration} TNB</strong> to join. An applicant pays it or asks the
+                treasury to. An invited player never pays: the treasury or the inviting leader does.
               </p>
             </article>
           </div>

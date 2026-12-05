@@ -327,13 +327,10 @@ describe('news from a country tournament', () => {
     it('says who pays the fee of an invitation that waits for an answer', async () => {
       await show(invitation);
       expect(linkName()).toBe('demo_maya invited you to join United States | Answer');
-      expect(container).toHaveTextContent('demo_maya pays the joining fee.');
+      expect(container).toHaveTextContent('Free for you: demo_maya pays the joining fee.');
 
       await show({...invitation, payer: 'tribe'});
-      expect(container).toHaveTextContent('United States pays the joining fee from its treasury.');
-
-      await show({...invitation, payer: 'personal'});
-      expect(container).toHaveTextContent('You pay the joining fee from your wallet.');
+      expect(container).toHaveTextContent('Free for you: United States pays the joining fee from its treasury.');
 
       await show({...invitation, status: 'declined'});
       expect(linkName()).toBe('demo_maya invited you to join United States | Declined');
