@@ -149,16 +149,16 @@ afterEach(async () => {
   container.remove();
 });
 
-test('opens on the attack that counts, the country’s one defense number and the thing still to do', async () => {
+test('opens on the attack that counts, the defense, what could come in and the thing still to do', async () => {
   await render();
   const ready = labelled('Battle readiness')!;
   // Only the catapult aimed at India counts: the others have no target, reach no one or are for sale
   expect(ready).toHaveTextContent('Attack80damage');
   expect(ready).toHaveTextContent('80 aimed at India · 80 with no target · 8 out of range · 8 for sale');
   expect(ready).toHaveTextContent('Defense200blocked');
-  expect(ready).toHaveTextContent(
-    'One number for the whole country. It blocks that much incoming damage in the final battle and counts the same wherever a defense stands.',
-  );
+  expect(ready).toHaveTextContent('2 defenses. One number for the whole country, the same wherever they stand.');
+  // India's catapult could reach the capital, and the two walls would block all it deals
+  expect(ready).toHaveTextContent('Could reach you80damageFrom India. Your defenses would block all of it.');
   expect(ready).toHaveTextContent(
     'The catapult has no target. It does not fight until it is aimed, so its 80 damage does not count.',
   );
@@ -169,15 +169,17 @@ test('opens on the attack that counts, the country’s one defense number and th
 test('lists the weapons that do not fight first, each with the countries it can reach', async () => {
   await render();
   expect(rowIds()).toEqual([2, 3, 4, 1]);
-  expect(row(2)).toHaveTextContent('CatapultSouth land · tile 6, 6 · can reach IndiaNo target');
-  expect(row(3)).toHaveTextContent('reaches no country, so it must be moved closerOut of range');
-  expect(row(4)).toHaveTextContent('South land · tile 11, 3 · does not fight while it is for saleFor sale');
-  expect(row(1)).toHaveTextContent('CatapultCapital · tile 3, 3 · aimed at India');
+  expect(row(2)).toHaveTextContent('CatapultSouth land · can reach IndiaNo target');
+  expect(row(3)).toHaveTextContent('Battering ramSouth land 2 · reaches no countryOut of range');
+  expect(row(4)).toHaveTextContent('Battering ramSouth landFor sale');
+  expect(row(1)).toHaveTextContent('CatapultCapitalaimed at India');
   expect(container).toHaveTextContent('Not fighting96 damage does not count');
   expect(container).toHaveTextContent('Fighting80 damage counts');
+  expect(container).toHaveTextContent('1 of 4 weapons fights. Open one to see its range and its target on the map.');
   // The first of them is open, on the plot it stands on, and says that it does not fight
   expect(row(2)).toHaveAttribute('aria-pressed', 'true');
   expect(getTribesPlot).toHaveBeenCalledWith(1, 4, expect.any(AbortSignal));
+  expect(card(2)).toHaveTextContent('South land · tile 6, 6');
   expect(card(2)).toHaveTextContent('No target. It does not fight until it is aimed.');
   expect(card(2)).toHaveTextContent('From here it can reach India.');
   // One that reaches a single country is aimed there from its row
@@ -311,6 +313,9 @@ test('shows every other citizen the same page without the orders, and names the 
   expect(labelled('Target of the catapult')).toBeNull();
   expect(button('Move')).toBeUndefined();
   expect(button('Sell on the market')).toBeUndefined();
+  // With no button to say it, each row says in sight what keeps its weapon from fighting
+  expect(row(2)).toHaveTextContent('No target');
+  expect(row(2).querySelector('.sr-only')).toBeNull();
   expect(container).toHaveTextContent('Only the leader, maya, can demolish a defense.');
   // A weapon can still be opened, to see where it stands and what it reaches
   await click(row(1));
@@ -410,7 +415,8 @@ test('sends citizens to the build menu for a weapon, and lists what is being bui
   expect(container).toHaveTextContent(
     'Weapons and defenses are built where they stand, by any citizen, and belong to the country.',
   );
-  expect(container).toHaveTextContent('No weapon or defense is being built right now.');
+  expect(container.querySelector('[data-site]')).toBeNull();
+  expect(container).not.toHaveTextContent('Being built');
   await click(button('Build a weapon'));
   expect(go).toHaveBeenCalledWith('world?build=weapons');
   state = {
@@ -425,9 +431,73 @@ test('sends citizens to the build menu for a weapon, and lists what is being bui
   await render();
   const sites = Array.from(container.querySelectorAll('[data-site]'));
   expect(sites).toHaveLength(2);
+  // The catapult closes the list of weapons, where it cannot be opened yet, and the wall is among the defenses
+  expect(container).toHaveTextContent('Being builtcounts once it is finished and aimed');
   expect(sites[0]).toHaveTextContent('CatapultYou · Capital');
   expect(sites[0]).toHaveTextContent('Done');
+  expect(sites[0].querySelector('button')).toBeNull();
+  expect(rowIds()).toEqual([2, 3, 4, 1]);
+  expect(container.textContent!.match(/Being built/g)).toHaveLength(2);
   expect(sites[1]).toHaveTextContent('Stone wallalex · South land · waits its turn');
+});
+
+test('says what could get through when the defenses block less than could come in', async () => {
+  // One wall, and a second catapult in India
+  state.units = [
+    ...state.units.filter((entry) => entry.item !== 'stone_wall' || entry.id === 7),
+    unit(21, 'catapult', {plot_id: 3, tribe_id: 2}),
+  ];
+  await render();
+  expect(labelled('Battle readiness')).toHaveTextContent(
+    'Could reach you160damageFrom India. Your defenses would block 100, so 60 could get through.',
+  );
+  state = {...state, units: state.units.filter((entry) => entry.item !== 'stone_wall')};
+  await render();
+  const ready = labelled('Battle readiness')!;
+  expect(ready).toHaveTextContent('Defense0blockedNo defenses yet. Nothing that comes in would be blocked.');
+  expect(ready).toHaveTextContent('Could reach you160damageFrom India. You have no defenses to block it.');
+  state = {...state, units: state.units.filter((entry) => entry.tribe_id === 1)};
+  await render();
+  expect(labelled('Battle readiness')).toHaveTextContent(
+    'Could reach you0damageNo other country has a finished weapon in range of your land.',
+  );
+});
+
+test('compares what can be built, with the countries each weapon could reach from the country’s land', async () => {
+  await render();
+  const catapult = container.querySelector('[data-catalog="catapult"]')!;
+  expect(catapult).toHaveTextContent('CatapultNeeds a workshop802 plots India20 Lumber2h 0m');
+  // India lies two plots from the capital, out of a ram's reach
+  expect(container.querySelector('[data-catalog="battering_ram"]')).toHaveTextContent(
+    'Battering ram81 plotNo country yet',
+  );
+  expect(container.querySelector('[data-catalog="stone_wall"]')).toHaveTextContent('Stone wall100');
+  // Nothing is said of a workshop the page knows nothing about
+  expect(container).not.toHaveTextContent('Your country has no workshop yet');
+  const builds = Array.from(container.querySelectorAll('button')).filter(
+    (entry) => entry.textContent?.trim() === 'Build a weapon',
+  );
+  expect(builds).toHaveLength(2);
+  await click(builds[1]);
+  expect(go).toHaveBeenLastCalledWith('world?build=weapons');
+  // A country known to have no workshop is told what that rules out
+  state.tribes[0] = {
+    ...state.tribes[0],
+    sites: {food_store: null, furnace: null, treasury: null, warehouse: null, workshop: null},
+  };
+  await render();
+  expect(container).toHaveTextContent('Your country has no workshop yet, so only what needs none can be built.');
+});
+
+test('shows someone without a country the world and what can be built, and nothing to command', async () => {
+  await render({canPlay: false, tribe: undefined});
+  expect(labelled('Battle readiness')).toBeNull();
+  expect(rowIds()).toEqual([]);
+  expect(map('World map')).not.toBeNull();
+  expect(container.querySelector('[data-catalog="catapult"]')).toHaveTextContent('Catapult');
+  expect(container).not.toHaveTextContent('Could reach from your land');
+  expect(button('Build a weapon')).toBeUndefined();
+  expect(getTribesPlot).not.toHaveBeenCalled();
 });
 
 test('shows a country without weapons what it has, and no plot to command', async () => {
@@ -435,6 +505,13 @@ test('shows a country without weapons what it has, and no plot to command', asyn
   await render();
   expect(labelled('Battle readiness')).toHaveTextContent('No weapons yet. 2 defenses block 200 damage.');
   expect(rowIds()).toEqual([]);
+  expect(container).toHaveTextContent(
+    "No weapons yetAny citizen can build one on the country's land. It counts once the leader aims it at a country in its range.",
+  );
+  // With nothing to open, the leader is not told to open a weapon
+  expect(container).not.toHaveTextContent('Open a weapon to aim it');
+  await click(button('Build a weapon'));
+  expect(go).toHaveBeenCalledWith('world?build=weapons');
   expect(container.querySelector('[role="application"][aria-label^="Plot map"]')).toBeNull();
   expect(getTribesPlot).not.toHaveBeenCalled();
 });

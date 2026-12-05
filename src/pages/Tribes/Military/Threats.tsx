@@ -27,7 +27,7 @@ const Threats = ({state, tribe}: {state: TribesState; tribe: Tribe}) => {
       <h2>Who could reach you</h2>
       <S.Muted>
         Countries with finished weapons in range of your land. Their targets stay hidden until the final battle, so this
-        is what could come, not what will.
+        is what could come, not what will. Land cannot be captured: what gets through counts against your score.
       </S.Muted>
       {found.length ? (
         <>

@@ -1,15 +1,16 @@
-// The country's defenses, kind by kind, and what they add up to. A defense stays where it was built and counts the
-// same wherever that is, so the card names no plot's share. The plots are listed only as the way to the plot map in
-// World, where the leader can demolish a defense.
+// The country's defenses, kind by kind, what they add up to, and the ones still being built. A defense stays where it
+// was built and counts the same wherever that is, so the card names no plot's share. The plots are listed only as the
+// way to the plot map in World, where the leader can demolish a defense.
 
 import {Hammer} from 'lucide-react';
 
-import {Tribe, TribesPanelProps, TribesState} from 'types/tribes';
+import {Tribe, TribesJob, TribesPanelProps, TribesState} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
 import {count, label, memberName} from '../common';
 import {placeName} from '../places';
 import * as S from '../Styles';
+import {clock} from '../Workers/model';
 
 import {defenseGroups} from './model';
 import * as M from './Styles';
@@ -17,9 +18,13 @@ import * as M from './Styles';
 const Defenses = ({
   canPlay,
   go,
+  now,
+  sites,
   state,
   tribe,
-}: Pick<TribesPanelProps, 'canPlay' | 'go'> & {
+}: Pick<TribesPanelProps, 'canPlay' | 'go' | 'now'> & {
+  // The defenses still being built, the first to be finished first
+  sites: TribesJob[];
   state: TribesState;
   tribe: Tribe;
 }) => {
@@ -60,6 +65,27 @@ const Defenses = ({
     );
   };
 
+  // A defense someone is building: who builds it, where it will stand and when it is done
+  const renderSite = (job: TribesJob) => {
+    const plot = state.plots.find((entry) => entry.id === job.plot_id);
+    return (
+      <S.Row data-site={job.id} key={job.id}>
+        <S.RowMain>
+          <ItemIcon item={job.item} size={26} />
+          <div>
+            <strong>{label(job.item)}</strong>
+            <small>
+              {job.user_id === state.viewer?.id ? 'You' : memberName(state, job.user_id)} ·{' '}
+              {plot ? placeName(state, plot) : 'One of your plots'}
+              {job.status === 'queued' && ' · waits its turn'}
+            </small>
+          </div>
+        </S.RowMain>
+        <S.Badge $tone="neutral">Done {clock(Date.parse(job.end_at), now)}</S.Badge>
+      </S.Row>
+    );
+  };
+
   return (
     <S.Card>
       <S.PanelTitle>
@@ -96,6 +122,15 @@ const Defenses = ({
         </>
       ) : (
         <S.Hint>No defenses yet. Any citizen can build one on the country&apos;s land.</S.Hint>
+      )}
+      {sites.length > 0 && (
+        <>
+          <M.ForcesLabel $spaced>
+            Being built
+            <span>counts once it is finished</span>
+          </M.ForcesLabel>
+          {sites.map(renderSite)}
+        </>
       )}
     </S.Card>
   );

@@ -1,11 +1,12 @@
 // What the Military page works out from the snapshot before anything is sent. For the whole country: the attack that
-// counts in the final battle, what its defenses block, and the one thing most worth doing. For each weapon: whether it
-// fights, and what keeps it from fighting. For the map: where the country's weapons stand, and which other countries
-// have weapons that could reach it. For a weapon the leader moves: which ground it can stand on, which countries it
-// would reach from a plot, and what a plot looks like with the weapon picked up from it or just put down on it. The
-// server stays the authority on all of it.
+// counts in the final battle, what its defenses block, what could come in, and the one thing most worth doing. For
+// each weapon: whether it fights, and what keeps it from fighting. For the map: where the country's weapons stand, and
+// which other countries have weapons that could reach it. For a weapon the leader moves: which ground it can stand on,
+// which countries it would reach from a plot, and what a plot looks like with the weapon picked up from it or just put
+// down on it. For a weapon yet to be built: which countries it could reach from the country's own ground. The server
+// stays the authority on all of it.
 
-import {Tribe, TribesJob, TribesPlotDetail, TribesState, TribesUnit} from 'types/tribes';
+import {Tribe, TribesJob, TribesPlot, TribesPlotDetail, TribesState, TribesUnit} from 'types/tribes';
 
 import {count, distance, label, plural} from '../common';
 import {SEA_ITEMS} from '../IsoMap/placement';
@@ -27,6 +28,19 @@ export interface DefenseGroup {
   // The plots they stand on, where the leader can demolish one
   plotIds: number[];
   total: number;
+}
+
+// What could come in, set against what the country's defenses block. Other countries' targets stay hidden until the
+// battle, so this is the most that could come, not what will.
+export interface Exposure {
+  // What the defenses would block of it
+  blocked: number;
+  // The countries with weapons in range, the most damage first
+  countries: Tribe[];
+  damage: number;
+  // What would be left to count against the country if all of it came
+  through: number;
+  weapons: number;
 }
 
 // What the country brings to the final battle, the way the server will count it
@@ -102,6 +116,50 @@ export const defenseGroups = (state: TribesState, tribe?: Tribe): DefenseGroup[]
     const plotIds = Array.from(new Set(alike.map((unit) => unit.plot_id))).sort((a, b) => a - b);
     return [{count: pieces, each, item, plotIds, total: each * pieces}];
   });
+
+// What other countries' weapons could deal to the country at most, and how much of that its defenses would block
+export const exposure = (state: TribesState, tribe: Tribe): Exposure => {
+  const found = threats(state, tribe);
+  const damage = found.reduce((total, threat) => total + threat.damage, 0);
+  const defense = defenseGroups(state, tribe).reduce((total, group) => total + group.total, 0);
+  const blocked = Math.min(damage, defense);
+  return {
+    blocked,
+    countries: found.map((threat) => threat.country),
+    damage,
+    through: damage - blocked,
+    weapons: found.reduce((total, threat) => total + threat.weapons, 0),
+  };
+};
+
+// The countries each kind of weapon could be aimed at from the country's own ground, kind by kind: from its land for
+// every weapon but the war galley, which stands on its sea. It answers what is worth building before anything is
+// built. A kind the country has no ground for is left out.
+export const homeReach = (state: TribesState, tribe: Tribe): Record<string, Tribe[]> => {
+  const own = state.plots.filter((plot) => plot.tribe_id === tribe.id);
+  // How many plots lie between each other country and the nearest of these plots
+  const gaps = (ground: TribesPlot[]) => {
+    const found = new Map<number, number>();
+    state.plots.forEach((plot) => {
+      if (plot.tribe_id === null || plot.tribe_id === tribe.id) return;
+      const gap = ground.reduce((least, entry) => Math.min(least, distance(entry, plot)), Infinity);
+      if (gap < (found.get(plot.tribe_id) ?? Infinity)) found.set(plot.tribe_id, gap);
+    });
+    return found;
+  };
+  const land = own.filter((plot) => plot.terrain !== 'sea');
+  const sea = own.filter((plot) => plot.terrain === 'sea');
+  const fromLand = gaps(land);
+  const fromSea = gaps(sea);
+  return Object.fromEntries(
+    Object.entries(state.catalog.units).flatMap(([item, weapon]) => {
+      const afloat = SEA_ITEMS.includes(item);
+      if (!(afloat ? sea : land).length) return [];
+      const near = afloat ? fromSea : fromLand;
+      return [[item, state.tribes.filter((country) => (near.get(country.id) ?? Infinity) <= weapon.range)]];
+    }),
+  );
+};
 
 // How ready the country is for the final battle. The server adds up every defense, and only the weapons aimed at a
 // country in their range.

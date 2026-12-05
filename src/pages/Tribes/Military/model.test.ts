@@ -6,6 +6,8 @@ import {
   aimed,
   countriesInRange,
   defenseGroups,
+  exposure,
+  homeReach,
   readiness,
   readinessNote,
   sitesUnderWay,
@@ -250,6 +252,50 @@ describe('threats', () => {
       ['Brazil', 160, 2, [7]],
       ['India', 88, 2, [3, 8]],
     ]);
+  });
+});
+
+describe('exposure', () => {
+  it('sets what other countries could send against what the defenses block', () => {
+    const state = atArms();
+    // India's catapult, against three walls and a barricade
+    expect(exposure(state, state.tribes[0])).toEqual({
+      blocked: 80,
+      countries: [state.tribes[1]],
+      damage: 80,
+      through: 0,
+      weapons: 1,
+    });
+    // Without the walls, the barricade blocks 30 of it
+    state.units = state.units.filter((entry) => entry.item !== 'stone_wall');
+    expect(exposure(state, state.tribes[0])).toMatchObject({blocked: 30, damage: 80, through: 50});
+  });
+
+  it('is nothing while no other country has a weapon in range', () => {
+    const state = atArms();
+    state.units = state.units.filter((entry) => entry.tribe_id === 1);
+    expect(exposure(state, state.tribes[0])).toEqual({blocked: 0, countries: [], damage: 0, through: 0, weapons: 0});
+  });
+});
+
+describe('homeReach', () => {
+  const names = (found: Record<string, Tribe[]>) =>
+    Object.fromEntries(Object.entries(found).map(([item, countries]) => [item, countries.map((entry) => entry.name)]));
+
+  it('names the countries each kind of weapon could be aimed at from the country’s own ground', () => {
+    const state = atArms();
+    // India lies two plots from the capital and from the bay: in range of a catapult and a galley, not of a ram
+    expect(names(homeReach(state, state.tribes[0]))).toEqual({
+      battering_ram: [],
+      catapult: ['India'],
+      war_galley: ['India'],
+    });
+  });
+
+  it('leaves out a kind the country has no ground for', () => {
+    const state = atArms();
+    state.plots = state.plots.filter((entry) => entry.id !== 6);
+    expect(names(homeReach(state, state.tribes[0]))).toEqual({battering_ram: [], catapult: ['India']});
   });
 });
 

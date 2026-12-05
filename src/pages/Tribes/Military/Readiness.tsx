@@ -1,19 +1,20 @@
 // Whether the country is ready for the final battle, at the top of the Military page: the attack that counts and what
-// it is aimed at, what the defenses block, and the one thing still to do with the button that does it.
+// it is aimed at, what the defenses block, what other countries could send, and the one thing still to do with the
+// button that does it.
 
-import {CircleCheck, Info, Shield, Swords, TriangleAlert} from 'lucide-react';
+import {CircleCheck, Crosshair, Info, Shield, Swords, TriangleAlert} from 'lucide-react';
 
 import {Tribe, TribesState, TribesUnit} from 'types/tribes';
 
-import {count, memberName} from '../common';
+import {count, memberName, plural} from '../common';
 import Flag from '../components/Flag';
 import {usePickInput} from '../PlotMap/usePickInput';
 import * as S from '../Styles';
 
-import {readiness, readinessNote} from './model';
+import {exposure, readiness, readinessNote} from './model';
 import * as M from './Styles';
 
-// How many countries the attack is spelled out for before the rest is summed up
+// How many countries a sum is spelled out for before the rest is summed up
 const NAMED = 2;
 
 const Readiness = ({
@@ -37,6 +38,8 @@ const Readiness = ({
   state: TribesState;
   tribe: Tribe;
 }) => {
+  // What could come in from other countries, and what the defenses would block of it
+  const incoming = exposure(state, tribe);
   // Someone who cannot act is told who can
   const leader = tribe.leader_id === null ? null : memberName(state, tribe.leader_id);
   const pickInput = usePickInput();
@@ -45,6 +48,8 @@ const Readiness = ({
   // A weapon that reaches one country only can be aimed there with one press
   const reach = note.aim && ready.idle.length === 1 ? note.aim.valid_target_ids : [];
   const only = reach.length === 1 ? state.tribes.find((entry) => entry.id === reach[0]) : undefined;
+  // Everything the country's weapons could deal, whether it counts or not
+  const built = ready.attack + ready.idleDamage + ready.strandedDamage + ready.listedDamage;
 
   const renderAttack = () => {
     if (!ready.weapons) return 'No weapons yet';
@@ -103,10 +108,62 @@ const Readiness = ({
     return null;
   };
 
+  const renderDefense = () => {
+    if (!ready.defenses) return 'No defenses yet. Nothing that comes in would be blocked.';
+    return `${plural(ready.defenses, 'defense')}. One number for the whole country, the same wherever ${
+      ready.defenses === 1 ? 'it stands' : 'they stand'
+    }.`;
+  };
+
   const renderIcon = () => {
     if (note.tone === 'alert') return <TriangleAlert size={16} />;
     return note.tone === 'good' ? <CircleCheck size={16} /> : <Info size={16} />;
   };
+
+  // Who could send it, and what the defenses would make of it. Other countries' targets stay hidden, so nothing here
+  // says that any of it will come.
+  const renderIncoming = () => {
+    if (!incoming.damage) return 'No other country has a finished weapon in range of your land.';
+    const [first, ...others] = incoming.countries;
+    let blocked = 'You have no defenses to block it.';
+    if (incoming.blocked && !incoming.through) blocked = 'Your defenses would block all of it.';
+    else if (incoming.blocked) {
+      blocked = `Your defenses would block ${count(incoming.blocked)}, so ${count(incoming.through)} could get through.`;
+    }
+    return (
+      <>
+        <span>
+          From <Flag code={first.country_code} decorative name={first.name} size={14} /> {first.name}
+        </span>
+        {others.length > 0 && ` and ${count(others.length)} other ${others.length === 1 ? 'country' : 'countries'}`}.{' '}
+        {blocked}
+      </>
+    );
+  };
+
+  // How the country's weapons divide: what counts, and what waits for a target, a move or a buyer
+  const renderSplit = () => (
+    <M.Split aria-hidden>
+      {built > 0 &&
+        (
+          [
+            ['counts', ready.attack, 'Aimed at a country in range'],
+            ['idle', ready.idleDamage, 'No target'],
+            ['stranded', ready.strandedDamage, 'Out of range'],
+            ['listed', ready.listedDamage, 'For sale'],
+          ] as const
+        )
+          .filter(([, damage]) => damage > 0)
+          .map(([part, damage, text]) => (
+            <M.SplitPart
+              $part={part}
+              key={part}
+              style={{flexGrow: damage}}
+              title={`${text}: ${count(damage)} damage`}
+            />
+          ))}
+    </M.Split>
+  );
 
   return (
     <M.Ready aria-label="Battle readiness" role="group">
@@ -119,6 +176,7 @@ const Readiness = ({
             {count(ready.attack)}
             <span>damage</span>
           </M.TotalValue>
+          {renderSplit()}
           <M.TotalNote>{renderAttack()}</M.TotalNote>
         </M.Total>
         <M.Total>
@@ -129,10 +187,17 @@ const Readiness = ({
             {count(ready.defense)}
             <span>blocked</span>
           </M.TotalValue>
-          <M.TotalNote>
-            One number for the whole country. It blocks that much incoming damage in the final battle and counts the
-            same wherever a defense stands.
-          </M.TotalNote>
+          <M.TotalNote>{renderDefense()}</M.TotalNote>
+        </M.Total>
+        <M.Total>
+          <M.TotalLabel>
+            <Crosshair size={13} /> Could reach you
+          </M.TotalLabel>
+          <M.TotalValue $alert={incoming.through > 0}>
+            {count(incoming.damage)}
+            <span>damage</span>
+          </M.TotalValue>
+          <M.TotalNote>{renderIncoming()}</M.TotalNote>
         </M.Total>
       </M.Totals>
       <M.ReadyNote $tone={note.tone} onPointerDownCapture={pickInput.onPointerDownCapture}>

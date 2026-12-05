@@ -1,7 +1,8 @@
-// The country's weapons and defenses, and what they mean for the final battle. The page opens on the two sums that
-// count, attack and defense, and the one thing still to do. The world map marks every plot one of the country's
-// weapons stands on and every plot from which another country's weapon could reach the country. Under it the plot of
-// the selected weapon is open, with the list of weapons beside the selected one's card. Every citizen sees all of
+// The country's weapons and defenses, and what they mean for the final battle. The page opens on the three sums that
+// count: the attack, the defense and what other countries could send, with the one thing still to do. Under them the
+// world map stands beside the list of the country's weapons. It marks every plot one of them stands on and every plot
+// from which another country's weapon could reach the country, and shows the range and the target of the weapon that
+// is open, whose orders are under the map. Below that the open weapon's plot is on show. Every citizen sees all of
 // this. Only the elected leader gives the orders: a weapon is aimed with one press, and moved by picking it up and
 // putting it down on a tile of any of the country's plots, the way buildings are placed on the World page. Weapons
 // and defenses are built on the World page, on the tile they will stand on.
@@ -12,7 +13,8 @@ import {Hammer, RefreshCw, Swords} from 'lucide-react';
 
 import {Tribe, TribesPanelProps, TribesUnit} from 'types/tribes';
 
-import {label, memberName} from '../common';
+import {count, label, memberName, plural} from '../common';
+import EmptyState from '../components/EmptyState';
 import {SEA_ITEMS} from '../IsoMap/placement';
 import {prefersReducedMotion} from '../IsoMap/support';
 import {Cell} from '../mapGeometry';
@@ -25,15 +27,17 @@ import * as S from '../Styles';
 import PlotStage, {revealStage} from '../World/PlotStage';
 import WorldMap, {MapRange, MapWeapon} from '../WorldMap';
 
-import Building from './Building';
+import Catalog from './Catalog';
 import Defenses from './Defenses';
 import {Carrying, moveOutlook, WeaponCard, Weapons} from './Details';
-import {aimed, suits, weaponMarks, weaponsOf, withoutUnit, withUnit} from './model';
+import {aimed, sitesUnderWay, suits, weaponMarks, weaponsOf, withoutUnit, withUnit} from './model';
 import Readiness from './Readiness';
 import * as M from './Styles';
 import Threats from './Threats';
 
 const NONE: never[] = [];
+// The height the section bar takes at the top of the screen, which nothing brought into view may slip under
+const BAR = 88;
 
 const Military = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) => {
   // A weapon opened from a link, such as from its card on the World page. Without one, the first in the list is open.
@@ -58,14 +62,22 @@ const Military = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps)
   const leader = !!tribe && tribe.leader_id === state.viewer?.id;
   // Only the elected leader of a country in play moves and aims its weapons
   const commanding = leader && canPlay;
+  // The world map with the open weapon's orders under it
+  const deck = useRef<HTMLDivElement>(null);
   const mapStage = useRef<HTMLDivElement>(null);
   const marks: MapWeapon[] = useMemo(() => (tribe ? weaponMarks(state, tribe) : NONE), [state, tribe]);
+  // The open weapon's orders, under the world map
+  const orders = useRef<HTMLDivElement>(null);
   // A finger picked the weapon in hand, so it is pinned to a spot, and the pin outlasts an order the server refuses
   const pinned = useRef(false);
   const plotCard = useRef<HTMLDivElement>(null);
   const plots = useMemo(() => state.plots.filter((entry) => entry.tribe_id === tribe?.id), [state.plots, tribe?.id]);
   // The leader opened another plot on the world map, so its card should come into view
   const reveal = useRef(false);
+  // What is still being built, the weapons apart from the defenses
+  const sites = useMemo(() => sitesUnderWay(state, tribe), [state, tribe]);
+  const defenseSites = useMemo(() => sites.filter((job) => !catalog.units[job.item]), [catalog.units, sites]);
+  const weaponSites = useMemo(() => sites.filter((job) => !!catalog.units[job.item]), [catalog.units, sites]);
   const weapons = useMemo(() => weaponsOf(state, tribe), [state, tribe]);
   // One weapon is always open while the country has any, so its plot and its card never come and go
   const chosen = weapons.find((unit) => unit.id === selected) ?? weapons[0];
@@ -198,11 +210,25 @@ const Military = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps)
     setPlotId(null);
   };
 
+  // Brings a weapon's orders into view and hands them back. Orders already on the screen stay where they are. The
+  // world map comes with them where both fit on the screen, as it shows the range the orders are about.
+  const revealOrders = (id: number) => {
+    const card = orders.current?.querySelector<HTMLElement>(`[data-unit-card="${id}"]`);
+    if (!card) return null;
+    const behavior = prefersReducedMotion() ? 'auto' : 'smooth';
+    const {bottom, top} = card.getBoundingClientRect();
+    const start = deck.current?.getBoundingClientRect().top ?? top;
+    if (top >= BAR && bottom <= window.innerHeight) return card;
+    if (deck.current && bottom - start <= window.innerHeight - BAR) {
+      deck.current.scrollIntoView?.({behavior, block: 'start'});
+    } else card.scrollIntoView?.({behavior, block: 'center'});
+    return card;
+  };
+
   // After Choose target: the weapon's card is in view, and the first country it can be aimed at has the focus
   useEffect(() => {
     if (!aiming) return;
-    const card = plotCard.current?.querySelector<HTMLElement>(`[data-unit-card="${aiming.id}"]`);
-    card?.scrollIntoView?.({behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center'});
+    const card = revealOrders(aiming.id);
     card?.querySelector<HTMLElement>('[role="group"] button[aria-pressed="false"]')?.focus({preventScroll: true});
   }, [aiming]);
 
@@ -244,33 +270,139 @@ const Military = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps)
     }
   }, [plot?.id]);
 
-  // A link names a weapon: it is opened, and its card comes into view, as it sits below both maps
+  // A link names a weapon: it is opened, and its orders come into view, as they sit below the world map
   useEffect(() => {
     if (!linked) return undefined;
     setInHand(null);
     setPlotId(null);
     setSelected(linked);
     // After the page has put its own top in view, which it does when a section opens
-    const frame = window.requestAnimationFrame(() =>
-      plotCard.current
-        ?.querySelector<HTMLElement>(`[data-unit-card="${linked}"]`)
-        ?.scrollIntoView?.({behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center'}),
-    );
+    const frame = window.requestAnimationFrame(() => revealOrders(linked));
     return () => window.cancelAnimationFrame(frame);
   }, [linked]);
 
-  // The open plot, with the list of the country's weapons beside the card of the one that is open
-  const renderCommand = () => {
-    if (!tribe || !chosen || !plot) return null;
+  // The world map beside the list of the country's weapons, with the orders of the open weapon under the map. A
+  // country without weapons sees the map and what to do about it. Someone without a country sees the map alone.
+  const renderDeck = () => {
+    const worldMap = (
+      <WorldMap
+        countries={false}
+        // The map opens on the open weapon's plot and follows it, as everything a weapon reaches lies within a few
+        // plots of it. A country without weapons sees its capital and what lies around it.
+        focusId={plot?.id ?? tribe?.capital_id}
+        onSelect={handleSelectPlot}
+        ranges={ranges}
+        selectedId={plot?.id}
+        state={state}
+        targets={targets}
+        tribe={tribe}
+        weapons={marks}
+      />
+    );
+    if (!tribe) return <S.Card>{worldMap}</S.Card>;
+    const building = canPlay && !!go;
+    const fighting = weapons.filter(aimed).length;
     return (
-      <S.Card ref={plotCard} style={{scrollMarginTop: 88}}>
+      <S.Card>
+        <M.Deck ref={deck}>
+          <M.DeckMap>{worldMap}</M.DeckMap>
+          <M.DeckList>
+            <M.DeckHead>
+              <h2>Weapons</h2>
+              {building && weapons.length + weaponSites.length > 0 && (
+                <S.Button $secondary $size="small" onClick={() => go('world?build=weapons')} type="button">
+                  <Hammer size={14} /> Build a weapon
+                </S.Button>
+              )}
+            </M.DeckHead>
+            {(weapons.length > 0 || !commanding) && <S.Hint>{renderOrders(tribe)}</S.Hint>}
+            {weapons.length + weaponSites.length > 0 ? (
+              <Weapons
+                busy={busy}
+                now={now}
+                onAim={commanding ? handleAim : undefined}
+                onChoose={commanding ? handleChoose : undefined}
+                onMove={commanding ? handlePickUp : undefined}
+                onSelect={handleSelectUnit}
+                selectedId={(held ?? chosen)?.id ?? null}
+                sites={weaponSites}
+                state={state}
+                weapons={weapons}
+              />
+            ) : (
+              <>
+                <EmptyState scene="range" title="No weapons yet">
+                  Any citizen can build one on the country&apos;s land. It counts once the leader aims it at a country
+                  in its range.
+                </EmptyState>
+                {building && (
+                  <S.Button $block onClick={() => go('world?build=weapons')} type="button">
+                    <Hammer size={16} /> Build a weapon
+                  </S.Button>
+                )}
+              </>
+            )}
+            {weapons.length > 0 && (
+              <M.DeckSum>
+                {fighting === weapons.length
+                  ? `All ${count(weapons.length)} fight.`
+                  : `${count(fighting)} of ${plural(weapons.length, 'weapon')} ${fighting === 1 ? 'fights' : 'fight'}.`}{' '}
+                Open one to see its range and its target on the map.
+              </M.DeckSum>
+            )}
+          </M.DeckList>
+          {chosen && plot && (
+            <M.DeckOrders ref={orders}>
+              {held ? (
+                <Carrying onCancel={handleStopPlacing} plot={plot} state={state} unit={held} />
+              ) : (
+                <WeaponCard
+                  busy={busy}
+                  key={chosen.id}
+                  onAim={commanding ? handleAim : undefined}
+                  onMove={commanding ? handlePickUp : undefined}
+                  onSell={commanding && go ? () => go('market') : undefined}
+                  state={state}
+                  unit={chosen}
+                />
+              )}
+            </M.DeckOrders>
+          )}
+        </M.Deck>
+      </S.Card>
+    );
+  };
+
+  // What the plot map says about the open plot while the weapon in hand is carried over it
+  const renderMoveNote = (unit: TribesUnit) => {
+    if (!plot) return undefined;
+    const {aim, reach} = moveOutlook(state, plot, unit);
+    return aim ? `${reach} ${aim}` : reach;
+  };
+
+  // Who gives the orders, for the leader and for everyone else
+  const renderOrders = (country: Tribe) => {
+    if (commanding) return 'Open a weapon to aim it, move it or sell it.';
+    if (leader) return 'Weapons are moved and aimed only while the tournament runs.';
+    if (country.leader_id === null) {
+      return 'Only the leader moves, aims and sells weapons, and your country has no leader yet.';
+    }
+    return `Only the leader, ${memberName(state, country.leader_id)}, moves, aims and sells weapons.`;
+  };
+
+  // The plot of the open weapon, or the one the leader opened for the weapon in hand
+  const renderPlot = () => {
+    if (!tribe || !chosen || !plot) return null;
+    const name = label((held ?? chosen).item).toLowerCase();
+    return (
+      <S.Card ref={plotCard} style={{scrollMarginTop: BAR}}>
         <S.PanelTitle>
           <div>
             <S.Eyebrow>Plot {plotSpot(plot)}</S.Eyebrow>
             <h2>{placeName(state, plot)}</h2>
           </div>
         </S.PanelTitle>
-        <S.Hint>{renderOrders(tribe)}</S.Hint>
+        <S.Hint>{renderPlotNote(name)}</S.Hint>
         {loading && !detail && <S.Hint role="status">Opening plot…</S.Hint>}
         {error && !detail && (
           <S.Error role="alert">
@@ -305,78 +437,32 @@ const Military = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps)
             />
           </PlotStage>
         )}
-        <M.Command>
-          <div>
-            <h3>Weapons</h3>
-            <Weapons
-              busy={busy}
-              onAim={commanding ? handleAim : undefined}
-              onChoose={commanding ? handleChoose : undefined}
-              onMove={commanding ? handlePickUp : undefined}
-              onSelect={handleSelectUnit}
-              selectedId={(held ?? chosen).id}
-              state={state}
-              weapons={weapons}
-            />
-          </div>
-          {held ? (
-            <Carrying onCancel={handleStopPlacing} plot={plot} state={state} unit={held} />
-          ) : (
-            <WeaponCard
-              busy={busy}
-              key={chosen.id}
-              onAim={commanding ? handleAim : undefined}
-              onMove={commanding ? handlePickUp : undefined}
-              onSell={commanding && go ? () => go('market') : undefined}
-              state={state}
-              unit={chosen}
-            />
-          )}
-        </M.Command>
       </S.Card>
     );
   };
 
-  // What the plot map says about the open plot while the weapon in hand is carried over it
-  const renderMoveNote = (unit: TribesUnit) => {
-    if (!plot) return undefined;
-    const {aim, reach} = moveOutlook(state, plot, unit);
-    return aim ? `${reach} ${aim}` : reach;
-  };
-
-  // Who gives the orders, for the leader and for everyone else
-  const renderOrders = (country: Tribe) => {
+  // What the plot map is for, for the leader with or without a weapon in hand and for everyone else
+  const renderPlotNote = (name: string) => {
+    if (held) {
+      return `Choose a tile for the ${name}, or open another of your plots on the world map and put it down there.`;
+    }
     if (commanding) {
-      return 'Open a weapon to aim it, move it or sell it. A weapon you pick up can be put down on any of your plots.';
+      return `Where the ${name} stands. Move picks it up, to be put down on another tile here or on any of your plots.`;
     }
-    if (leader) return 'Weapons are moved and aimed only while the tournament runs.';
-    if (country.leader_id === null) {
-      return 'Only the leader moves, aims and sells weapons, and your country has no leader yet.';
-    }
-    return `Only the leader, ${memberName(state, country.leader_id)}, moves, aims and sells weapons.`;
+    return `Where the ${name} stands.`;
   };
 
   return (
     <S.Stack>
       <S.Card>
-        <S.PanelTitle>
-          <div>
-            <S.Eyebrow>
-              <Swords size={14} /> Country arsenal
-            </S.Eyebrow>
-            <h2>Build together. The leader aims.</h2>
-          </div>
-          {tribe && canPlay && go && (
-            <S.Button onClick={() => go('world?build=weapons')} type="button">
-              <Hammer size={16} /> Build a weapon
-            </S.Button>
-          )}
-        </S.PanelTitle>
-        <S.Muted>
-          Weapons and defenses are built where they stand, by any citizen, and belong to the country. The leader moves,
-          aims and sells the weapons. A weapon fights only while it is aimed at a country in its range, which counts
-          whole plots across land and sea. Land cannot be captured.
-        </S.Muted>
+        <S.Eyebrow>
+          <Swords size={14} /> Country arsenal
+        </S.Eyebrow>
+        <h2>Build together. The leader aims.</h2>
+        <M.Lead>
+          Weapons and defenses are built where they stand, by any citizen, and belong to the country. A weapon fights
+          only while the leader has it aimed at a country in its range.
+        </M.Lead>
         {tribe && (
           <Readiness
             busy={busy}
@@ -389,60 +475,15 @@ const Military = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps)
           />
         )}
       </S.Card>
-      <S.Card>
-        <M.MapNote>
-          The map marks your weapons and the weapons that could reach you. The open weapon shows its range and its
-          target.
-        </M.MapNote>
-        <WorldMap
-          onSelect={handleSelectPlot}
-          ranges={ranges}
-          selectedId={plot?.id}
-          state={state}
-          targets={targets}
-          tribe={tribe}
-          weapons={marks}
-        />
-      </S.Card>
-      {renderCommand()}
+      {renderDeck()}
+      {renderPlot()}
       {tribe && (
-        <>
-          <S.Grid $even>
-            <Threats state={state} tribe={tribe} />
-            <Defenses canPlay={canPlay} go={go} state={state} tribe={tribe} />
-          </S.Grid>
-          <Building now={now} state={state} tribe={tribe} />
-        </>
+        <S.Grid $even>
+          <Threats state={state} tribe={tribe} />
+          <Defenses canPlay={canPlay} go={go} now={now} sites={defenseSites} state={state} tribe={tribe} />
+        </S.Grid>
       )}
-      <S.Card>
-        <h2>Weapon catalog</h2>
-        <S.TableScroll>
-          <S.Table>
-            <thead>
-              <tr>
-                <th>Weapon</th>
-                <th>Damage</th>
-                <th>Range in plots</th>
-                <th>Build cost</th>
-              </tr>
-            </thead>
-            <tbody>
-              {Object.entries(catalog.units).map(([item, stats]) => (
-                <tr key={item}>
-                  <td>{label(item)}</td>
-                  <td>{stats.damage}</td>
-                  <td>{stats.range}</td>
-                  <td>
-                    {Object.entries(catalog.recipes[item]?.inputs ?? {})
-                      .map(([good, amount]) => `${amount} ${label(good)}`)
-                      .join(', ')}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </S.Table>
-        </S.TableScroll>
-      </S.Card>
+      <Catalog canPlay={canPlay} go={go} state={state} tribe={tribe} />
     </S.Stack>
   );
 };
