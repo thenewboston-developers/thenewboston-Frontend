@@ -98,6 +98,7 @@ const CONFIRMATIONS: Record<string, string> = {
   transfer_items: 'Goods moved.',
   treasury_deposit: 'Deposited into the treasury.',
   treasury_withdraw: 'Withdrawn to your wallet.',
+  upgrade_pack: 'Your pack is bigger.',
 };
 
 const ALERT_TIME = 8000;

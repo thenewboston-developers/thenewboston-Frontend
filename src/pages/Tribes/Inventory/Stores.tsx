@@ -28,6 +28,7 @@ import {
   moveAmount,
   otherSide,
   ownMove,
+  packLevel,
   packMeals,
   Place,
   PLACE_NAMES,
@@ -39,6 +40,7 @@ import {
   transferData,
 } from './model';
 import MovePanel, {Anchor} from './MovePanel';
+import PackUpgrade from './PackUpgrade';
 import Spot from './Spot';
 import {Collect, PlaceFoot, PlaceHead, PlaceLevel} from './Storage';
 import * as S from './Styles';
@@ -156,9 +158,13 @@ const Stores = ({
   const ghost = useRef<HTMLSpanElement>(null);
   const id = useId();
   const meals = packMeals(goods);
+  const pack = useMemo(() => packLevel(state), [state]);
   const packed = goods.filter((good) => holds(good, 'pack'));
   const panel = useRef<HTMLDivElement>(null);
   const pickedGood = picked ? byItem.get(picked.item) : undefined;
+  const pockets = pocketCount(packed.length, pack?.level);
+  // The pockets the pack was drawn with before it last grew. The ones an upgrade adds past them pop in.
+  const pocketsBefore = useRef(pockets);
   // The outline the shingles are cut to. A page can show more than one roof, so each names its own.
   const roofId = `${id.replace(/[^\w-]/g, '')}-roof`;
   const sequence = useRef(0);
@@ -352,6 +358,14 @@ const Stores = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [picked, !!anchor]);
 
+  // Once the pockets an upgrade added have arrived they are pockets like any other
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      pocketsBefore.current = pockets;
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [pockets]);
+
   useEffect(
     () => () => {
       timers.current.forEach((timer) => window.clearTimeout(timer));
@@ -423,7 +437,9 @@ const Stores = ({
   const renderPack = () => {
     const store = stores.pack;
     if (!store) return null;
-    const spare = pocketCount(packed.length) - packed.length;
+    // Where the pack is three pockets wide, the last pockets of a count that does not fill its rows are left out
+    const loose = pockets % 3;
+    const spare = pockets - packed.length;
     return (
       <S.PlaceFrame
         $over={targetPlace('pack') && drag.over === 'pack'}
@@ -437,11 +453,21 @@ const Stores = ({
           {renderDropHint('pack')}
           <S.Spots $place="pack">
             {packed.map((good) => renderSpot(good, 'pack'))}
-            {Array.from({length: spare}, (_, index) => (
-              <S.Spot aria-hidden data-pocket key={`spare-${index}`}>
-                <S.TileBox $empty $place="pack" />
-              </S.Spot>
-            ))}
+            {Array.from({length: spare}, (_, index) => {
+              const position = packed.length + index;
+              return (
+                <S.Spot
+                  $fresh={position >= pocketsBefore.current}
+                  $loose={index >= spare - loose}
+                  aria-hidden
+                  data-pocket
+                  key={`spare-${position}`}
+                  style={{animationDelay: `${Math.max(0, position - pocketsBefore.current) * 70}ms`}}
+                >
+                  <S.TileBox $empty $place="pack" />
+                </S.Spot>
+              );
+            })}
           </S.Spots>
           {!packed.length && (
             <S.EmptyNote $place="pack">
@@ -450,7 +476,9 @@ const Stores = ({
             </S.EmptyNote>
           )}
         </S.PlaceInside>
-        <PlaceFoot days={null} meals={meals} store={store} tribe={tribe} />
+        <PlaceFoot days={null} meals={meals} store={store} tribe={tribe}>
+          {pack && <PackUpgrade act={act} busy={busy} closed={closed} pack={pack} state={state} tribe={tribe} />}
+        </PlaceFoot>
       </S.PlaceFrame>
     );
   };

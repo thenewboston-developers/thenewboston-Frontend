@@ -1405,7 +1405,9 @@ export const ShelfTitle = styled.h4<{$place: Place}>`
   }
 `;
 
-export const Spot = styled.li`
+// One pocket of the pack, or one place on a shelf. A pocket that an upgrade just added pops in. Where the pack is
+// three pockets wide, the pockets that would start a row of their own are left out.
+export const Spot = styled.li<{$fresh?: boolean; $loose?: boolean}>`
   min-width: 0;
   position: relative;
 
@@ -1413,6 +1415,22 @@ export const Spot = styled.li`
     opacity: 1;
     scale: 1;
   }
+
+  ${({$fresh}) =>
+    $fresh &&
+    css`
+      animation: ${pop} 0.5s ${easing.spring} both;
+
+      ${still};
+    `}
+
+  ${({$loose}) =>
+    $loose &&
+    css`
+      @container (max-width: 300px) {
+        display: none;
+      }
+    `}
 `;
 
 // The pack is a grid of pockets. The warehouse and the food store are shelves: every row of crates or sacks stands on a

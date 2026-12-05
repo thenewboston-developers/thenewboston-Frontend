@@ -128,10 +128,17 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
   const levels = catalog?.max_building_level ?? 5;
   const mealRecipe = catalog?.recipes.bread ?? {inputs: {wheat: 4}, seconds: 180, facility: null};
   const meals = citizens * dailyFood;
+  const packLevelRoom = catalog?.pack_level_room ?? 50;
+  // A game whose rules have no pack levels says nothing about them
+  const packLevels = catalog ? (catalog.max_pack_level ?? 1) : 5;
+  const packPrice = Object.entries(catalog?.pack_upgrade ?? {leather: 10})
+    .map(([item, amount]) => `${count(amount)} ${label(item).toLowerCase()}`)
+    .join(' and ');
+  const packRoom = catalog?.pack_capacity ?? 100;
   const recipes = catalog ? Object.entries(catalog.recipes).filter(([item]) => !isTown(catalog, item)) : [];
   const recipeSeconds = mealRecipe.seconds;
   const warehouseRoom = catalog?.store_room?.warehouse ?? 1000;
-  const storageCapacity = storage === 'personal' ? 100 : warehouseRoom;
+  const storageCapacity = storage === 'personal' ? packRoom : warehouseRoom;
   const wheat = mealRecipe.inputs.wheat ?? 4;
 
   return (
@@ -511,9 +518,18 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
             <Detail title="Capacity, ownership and shared trust">
               <ul>
                 <li>
-                  Your pack holds 100 items and is yours. The warehouse and the food store are the country’s. Goods move
-                  between a pack and a store only when a citizen moves them, and every move is recorded.
+                  Your pack holds {count(packRoom)} items{packLevels > 1 && ' at level 1'} and is yours. The warehouse
+                  and the food store are the country’s. Goods move between a pack and a store only when a citizen moves
+                  them, and every move is recorded.
                 </li>
+                {packLevels > 1 && (
+                  <li>
+                    You can make your pack bigger, up to level {packLevels}. Each level adds {count(packLevelRoom)}{' '}
+                    items and is paid for at once, from your pack or from the warehouse: {packPrice} for each level the
+                    pack already has. Upgrade it on the pack itself, on the Inventory page or wherever the warehouse or
+                    the food store is open on the map. A bigger pack stays yours if you change countries.
+                  </li>
+                )}
                 <li>
                   A country has one warehouse, one food store and one treasury. None can be built again or demolished.
                   The warehouse and the food store grow by upgrading, up to level {levels}, and keep working while they

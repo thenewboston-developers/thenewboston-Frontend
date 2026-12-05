@@ -6,6 +6,8 @@ import {
   buyOrderEscrow,
   closedReason,
   collectOffer,
+  costStore,
+  costText,
   daysText,
   firstSelection,
   goods,
@@ -17,7 +19,10 @@ import {
   moveAmount,
   otherSide,
   ownMove,
+  packLevel,
+  packLevelText,
   packMeals,
+  packOffer,
   pocketCount,
   purpose,
   stackCounts,
@@ -255,6 +260,101 @@ describe('stacks', () => {
     expect(pocketCount(7)).toBe(12);
     expect(pocketCount(12)).toBe(12);
     expect(pocketCount(13)).toBe(24);
+  });
+
+  test('draws a row of pockets more for each level of the pack', () => {
+    expect(pocketCount(0, 1)).toBe(12);
+    expect(pocketCount(0, 2)).toBe(16);
+    expect(pocketCount(3, 5)).toBe(28);
+    // A pack with more kinds of goods than its level draws still shows them all
+    expect(pocketCount(17, 2)).toBe(24);
+    expect(pocketCount(0, 0)).toBe(12);
+  });
+});
+
+describe('pack levels', () => {
+  // A server that lets packs grow: 50 spaces a level, up to level 5, for 10 leather for each level the pack has
+  const levelled = (level?: number): TribesState => {
+    const state = town();
+    state.catalog.max_pack_level = 5;
+    state.catalog.pack_level_room = 50;
+    state.catalog.pack_upgrade = {leather: 10};
+    if (level) state.viewer!.pack_level = level;
+    return state;
+  };
+
+  it('reads the level of the pack and what the next one costs', () => {
+    expect(packLevel(levelled())).toEqual({cost: [['leather', 10]], each: 50, level: 1, max: 5});
+    expect(packLevel(levelled(3))).toEqual({cost: [['leather', 30]], each: 50, level: 3, max: 5});
+    // Nothing is left to buy at the highest level
+    expect(packLevel(levelled(5))).toEqual({cost: [], each: 50, level: 5, max: 5});
+  });
+
+  it('knows no level for a spectator or on a server without pack levels', () => {
+    const spectator = levelled();
+    spectator.viewer = null;
+
+    expect(packLevel(spectator)).toBeNull();
+    expect(packLevel(town())).toBeNull();
+  });
+
+  it('says the level and what each level adds', () => {
+    expect(packLevelText(packLevel(levelled(2))!)).toBe('Level 2 of 5. Each level adds 50 spaces.');
+    expect(packLevelText(packLevel(levelled(5))!)).toBe('Level 5 of 5. Your pack is as big as a pack gets.');
+  });
+
+  it('names a price and the store that keeps its goods', () => {
+    const {catalog} = levelled();
+
+    expect(costText([['leather', 10]])).toBe('10 leather');
+    expect(
+      costText([
+        ['leather', 10],
+        ['axe', 1],
+      ]),
+    ).toBe('10 leather and 1 axe');
+    expect(costStore(catalog, [['leather', 10]])).toBe('warehouse');
+    expect(costStore(catalog, [['bread', 2]])).toBe('food store');
+    expect(
+      costStore(catalog, [
+        ['leather', 10],
+        ['bread', 2],
+      ]),
+    ).toBe('warehouse and food store');
+  });
+
+  it('pays from the pack when it holds the whole price, and otherwise from the country', () => {
+    const state = levelled();
+    const pack = packLevel(state)!;
+    state.viewer!.inventory = {leather: 10};
+    state.tribes[0].inventory = {leather: 40};
+
+    expect(packOffer(state, state.tribes[0], pack)).toEqual({blocked: null, source: 'personal'});
+
+    state.viewer!.inventory = {leather: 9};
+
+    expect(packOffer(state, state.tribes[0], pack)).toEqual({blocked: null, source: 'tribe'});
+  });
+
+  it('never adds the pack and the country together, and says what each has', () => {
+    const state = levelled(2);
+    const pack = packLevel(state)!;
+    state.viewer!.inventory = {leather: 12};
+    state.tribes[0].inventory = {leather: 15, timber: 300};
+
+    expect(packOffer(state, state.tribes[0], pack)).toEqual({
+      blocked: 'Your pack has 12 leather and the warehouse has 15 leather.',
+      source: null,
+    });
+
+    state.viewer!.inventory = {};
+    state.tribes[0].inventory = {};
+
+    expect(packOffer(state, state.tribes[0], pack).blocked).toBe(
+      'Your pack has 0 leather and the warehouse has 0 leather.',
+    );
+    // A player without a country has only their pack to pay from
+    expect(packOffer(state, undefined, pack)).toEqual({blocked: 'Your pack has 0 leather.', source: null});
   });
 });
 

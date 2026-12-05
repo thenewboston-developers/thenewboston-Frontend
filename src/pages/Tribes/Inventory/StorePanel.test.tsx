@@ -233,3 +233,101 @@ describe('when goods cannot move', () => {
     expect(container.textContent).toBe('');
   });
 });
+
+describe('upgrading the pack', () => {
+  // A server that lets packs grow: 50 spaces a level, up to level 5, for 10 leather for each level the pack has
+  const levelled = (pack: number, warehouse: number, level?: number): TribesState => {
+    const state = townState();
+    state.catalog.max_pack_level = 5;
+    state.catalog.pack_level_room = 50;
+    state.catalog.pack_upgrade = {leather: 10};
+    state.tribes[0].inventory = {...state.tribes[0].inventory, leather: warehouse};
+    state.viewer!.inventory = {...state.viewer!.inventory, leather: pack};
+    if (level) {
+      state.viewer!.pack_level = level;
+      state.viewer!.storage.capacity = 100 + 50 * (level - 1);
+    }
+    return state;
+  };
+  const upgrade = () => buttonWith(container, 'Upgrade to level');
+  // The line that says what the upgrade brings and costs, which the button is described by
+  const terms = () => document.getElementById(upgrade().getAttribute('aria-describedby')!)!.textContent;
+  // Every pocket the pack is drawn with, holding a stack or not
+  const pockets = () => container.querySelectorAll('[data-side="pack"] :is([data-pocket], [data-slot])').length;
+
+  test('says the level of the pack and pays for the next from the pack', async () => {
+    const props = await render('warehouse', {state: levelled(12, 40)});
+
+    expect(container.querySelector('[data-side="pack"]')!.textContent).toContain(
+      'Level 1 of 5. Each level adds 50 spaces.',
+    );
+    expect(upgrade().textContent).toBe('Upgrade to level 2');
+    expect(upgrade().disabled).toBe(false);
+    expect(terms()).toBe('Holds 150 after. Costs 10 leather from your pack.');
+    await click(upgrade());
+    expect(props.act).toHaveBeenCalledTimes(1);
+    expect(props.act).toHaveBeenCalledWith('upgrade_pack', {level: 2, source: 'personal'});
+  });
+
+  test('pays from the warehouse when the pack does not hold the price', async () => {
+    const props = await render('food_store', {state: levelled(4, 35)});
+
+    expect(terms()).toBe('Holds 150 after. Costs 10 leather from the warehouse.');
+    await click(upgrade());
+    expect(props.act).toHaveBeenCalledWith('upgrade_pack', {level: 2, source: 'tribe'});
+  });
+
+  test('asks more for each level and draws a bigger pack', async () => {
+    await render('warehouse', {state: levelled(0, 0)});
+    expect(pockets()).toBe(12);
+
+    const props = await render('warehouse', {state: levelled(30, 0, 3)});
+
+    expect(container.textContent).toContain('Level 3 of 5. Each level adds 50 spaces.');
+    expect(upgrade().textContent).toBe('Upgrade to level 4');
+    expect(terms()).toBe('Holds 250 after. Costs 30 leather from your pack.');
+    // Two levels, four pockets each
+    expect(pockets()).toBe(20);
+    await click(upgrade());
+    expect(props.act).toHaveBeenCalledWith('upgrade_pack', {level: 4, source: 'personal'});
+  });
+
+  test('says what the player has when neither place holds the price', async () => {
+    const props = await render('warehouse', {state: levelled(4, 9)});
+
+    expect(upgrade().disabled).toBe(true);
+    expect(terms()).toBe('Holds 150 after. Costs 10 leather. Your pack has 4 leather and the warehouse has 9 leather.');
+    await click(upgrade());
+    expect(props.act).not.toHaveBeenCalled();
+  });
+
+  test('waits while another action is on its way', async () => {
+    await render('warehouse', {busy: true, state: levelled(12, 40)});
+
+    expect(upgrade().disabled).toBe(true);
+  });
+
+  test('offers nothing more at the highest level', async () => {
+    await render('warehouse', {state: levelled(500, 500, 5)});
+
+    expect(container.textContent).toContain('Level 5 of 5. Your pack is as big as a pack gets.');
+    expect(upgrade()).toBeUndefined();
+  });
+
+  test('shows the level without the button once the tournament is over', async () => {
+    const state = levelled(12, 40, 2);
+    state.tournament.status = 'finished';
+    await render('warehouse', {canPlay: false, state});
+
+    expect(container.textContent).toContain('Level 2 of 5. Each level adds 50 spaces.');
+    expect(upgrade()).toBeUndefined();
+  });
+
+  test('leaves the pack as it was on a server without pack levels', async () => {
+    await render('warehouse');
+
+    expect(container.querySelector('[data-side="pack"]')!.textContent).not.toContain('Level');
+    expect(upgrade()).toBeUndefined();
+    expect(pockets()).toBe(12);
+  });
+});

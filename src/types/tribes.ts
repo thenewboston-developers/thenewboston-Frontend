@@ -257,6 +257,12 @@ export interface TribesState {
     queue_seconds: number;
     tile_size: number;
     max_building_level: number;
+    // What a pack holds at level one and what each further level adds, the highest level a pack reaches, and what an
+    // upgrade costs for each level the pack already has. A server that leaves these out has packs that do not grow.
+    pack_capacity?: number;
+    pack_level_room?: number;
+    max_pack_level?: number;
+    pack_upgrade?: TribesInventory;
     food_items: string[];
     immigration_per_member: number;
     food_per_member_day: number;
@@ -278,6 +284,8 @@ export interface TribesState {
     wallet_balance: number;
     inventory: TribesInventory;
     production: TribesInventory;
+    // The level of the viewer's own pack. It goes with them from country to country.
+    pack_level?: number;
     // Goods set aside for the viewer's own queued or running work, by item
     reserved?: TribesInventory;
     storage: TribesCapacity;

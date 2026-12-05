@@ -1,4 +1,4 @@
-import {Tribe, TribesActionData, TribesCapacity, TribesState, TribesStore} from 'types/tribes';
+import {Tribe, TribesAccount, TribesActionData, TribesCapacity, TribesState, TribesStore} from 'types/tribes';
 
 import {count, itemKind, label, plural, storeOf} from '../common';
 import {availableRoom} from '../economy';
@@ -42,6 +42,23 @@ export interface StoreLevel {
   // The plot the store stands on
   plotId: number;
   upgrading: boolean;
+}
+
+// How a pack grows. Its owner makes it bigger with goods, one level at a time, and it is bigger at once.
+export interface PackLevel {
+  // What the next level costs. Empty at the highest level.
+  cost: [string, number][];
+  // What each level after the first adds
+  each: number;
+  level: number;
+  max: number;
+}
+
+export interface PackOffer {
+  // What the player has toward the price when it cannot be paid, or null when it can
+  blocked: string | null;
+  // Where the whole price comes from: the pack when it holds enough, otherwise the country's storage
+  source: TribesAccount | null;
 }
 
 // What waits to be collected in the production buildings that feed a store
@@ -111,6 +128,8 @@ export const PLACE_NAMES: Record<Place, string> = {pack: 'My pack', food_store: 
 export const KIND_ORDER: GoodKind[] = ['resource', 'material', 'tool', 'food', 'meal'];
 // A pack is drawn with at least this many pockets, and grows by as many when it holds more kinds of goods
 export const POCKETS = 12;
+// Each level of a pack adds a row of pockets to its drawing
+export const POCKETS_PER_LEVEL = 4;
 // Goods counted one by one read naturally in the plural ("3 axes"). The rest are bulk goods ("20 timber").
 const PLURALS: Record<string, string> = {
   animal_hide: 'animal hides',
@@ -440,8 +459,57 @@ export const ownMove = (state: TribesState, tribe: Tribe | undefined, good: Good
   return {available, limit: Math.min(available, room), room};
 };
 
-// How many pockets a pack shows for the goods it holds: always full rows, with spare pockets left over
-export const pocketCount = (stacks: number) => Math.max(POCKETS, Math.ceil(stacks / POCKETS) * POCKETS);
+// The level of the player's pack and what the next one costs: the catalog's price once for each level the pack
+// already has. Null for a spectator, and when the server has no pack levels.
+export const packLevel = (state: TribesState): PackLevel | null => {
+  const {max_pack_level: max, pack_level_room: each, pack_upgrade: price} = state.catalog;
+  if (!state.viewer || !max || !each || !price) return null;
+  const level = state.viewer.pack_level ?? 1;
+  const cost = Object.entries(price).map(([item, amount]): [string, number] => [item, amount * level]);
+  return {cost: level < max ? cost : [], each, level, max};
+};
+
+// "Level 2 of 5. Each level adds 50 spaces."
+export const packLevelText = ({each, level, max}: PackLevel) =>
+  level < max
+    ? `Level ${count(level)} of ${count(max)}. Each level adds ${count(each)} spaces.`
+    : `Level ${count(level)} of ${count(max)}. Your pack is as big as a pack gets.`;
+
+// "10 leather", "10 leather and 5 lumber"
+export const costText = (cost: [string, number][]) => listText(cost.map(([item, amount]) => goodsName(item, amount)));
+
+// The country store, or stores, that keep the goods a price is paid in
+export const costStore = (catalog: TribesState['catalog'], cost: [string, number][]) => {
+  const food = cost.map(([item]) => isFood(catalog, item));
+  if (food.every(Boolean)) return 'food store';
+  return food.some(Boolean) ? 'warehouse and food store' : 'warehouse';
+};
+
+// Whether the next level of the pack can be paid for now, and from where. The whole price comes from one place, as
+// the materials of all work do: the player's own pack when it holds enough, otherwise their country's storage. When
+// neither holds enough, the offer says what each has toward the price.
+export const packOffer = (state: TribesState, tribe: Tribe | undefined, pack: PackLevel): PackOffer => {
+  const held = (inventory?: Record<string, number> | null) =>
+    !!inventory && pack.cost.every(([item, amount]) => (inventory[item] ?? 0) >= amount);
+  if (held(state.viewer?.inventory)) return {blocked: null, source: 'personal'};
+  if (held(tribe?.inventory)) return {blocked: null, source: 'tribe'};
+  const have = (inventory?: Record<string, number> | null) =>
+    listText(pack.cost.map(([item]) => goodsName(item, Math.max(0, inventory?.[item] ?? 0))));
+  const pocket = `Your pack has ${have(state.viewer?.inventory)}`;
+  return {
+    blocked: tribe?.inventory
+      ? `${pocket} and the ${costStore(state.catalog, pack.cost)} has ${have(tribe.inventory)}.`
+      : `${pocket}.`,
+    source: null,
+  };
+};
+
+// How many pockets a pack shows for the goods it holds: always full rows, with spare pockets left over. A pack that
+// was upgraded shows a row more for each level, so a bigger pack looks bigger.
+export const pocketCount = (stacks: number, level = 1) => {
+  const pockets = POCKETS + POCKETS_PER_LEVEL * (Math.max(1, level) - 1);
+  return Math.max(pockets, Math.ceil(stacks / POCKETS) * POCKETS);
+};
 
 export const stackKey = (stack: Stack) => `${stack.side}:${stack.item}`;
 
