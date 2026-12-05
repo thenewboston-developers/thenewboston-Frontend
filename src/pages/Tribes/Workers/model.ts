@@ -144,10 +144,10 @@ const clamp = (value: number) => Math.min(1, Math.max(0, value));
 
 const unique = <T>(values: T[]) => values.filter((value, index) => values.indexOf(value) === index);
 
-// The viewer's own unfinished work, in the order it runs
-export const activeJobs = (state: TribesState) =>
+// A citizen's unfinished work, in the order it runs: the viewer's own unless another citizen is named
+export const activeJobs = (state: TribesState, userId = state.viewer?.id) =>
   state.jobs
-    .filter((job) => job.user_id === state.viewer?.id && OPEN.includes(job.status))
+    .filter((job) => job.user_id === userId && OPEN.includes(job.status))
     .sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at) || a.id - b.id);
 
 // Production buildings, facilities, storage and houses standing on the country's plots, in the catalog's order
@@ -158,10 +158,8 @@ export const buildingCounts = (state: TribesState, tribe?: Tribe) => {
     .filter((entry) => entry.count > 0);
 };
 
-// A weapon or a defense under construction. TNB finishes only the construction and upgrades of buildings early.
-export const cannotSpeedUp = (catalog: Catalog, job: TribesJob) => job.kind === 'build' && !catalog.buildings[job.item];
-
-// Whether a job can be finished at once for TNB. The server prices each job that can.
+// Whether a job can be finished at once for TNB. The server prices each job that can: whatever is built on a tile of
+// the map, which is a building or its upgrade, a defense or a weapon.
 export const canSpeedUp = (job: TribesJob) => job.speed_up_price !== undefined;
 
 // A clock time, with the weekday once it falls on another day
@@ -208,9 +206,10 @@ export const ingredients = (
 };
 
 // The viewer's queue: what runs now, what waits, and how much more fits. Work runs one job after another, and all of
-// it has to end within the queue's length and before the tournament does.
-export const workQueue = (state: TribesState, now: number): WorkQueue => {
-  const jobs = activeJobs(state);
+// it has to end within the queue's length and before the tournament does. Naming another citizen gives their queue,
+// which is what the price of finishing their construction depends on.
+export const workQueue = (state: TribesState, now: number, userId = state.viewer?.id): WorkQueue => {
+  const jobs = activeJobs(state, userId);
   const endsAt = Math.max(now, ...jobs.map((job) => Date.parse(job.end_at)));
   const untilEnd = Math.max(0, (Date.parse(state.tournament.ends_at) - now) / 1000);
   const windowSeconds = Math.min(state.catalog.queue_seconds, untilEnd);
@@ -480,8 +479,8 @@ export const timelineAt = (queue: WorkQueue, at: number, now: number): TimelineS
   return {from: Math.max(now, ...ends), job, until: starts.length ? Math.min(...starts) : undefined};
 };
 
-// The live price of finishing a building at once, as the server charges it: one TNB for each minute until the work
-// is due to end. A building that still waits in the queue therefore pays for its wait as well. A started minute
+// The live price of finishing construction at once, as the server charges it: one TNB for each minute until the work
+// is due to end. Construction that still waits in the queue therefore pays for its wait as well. A started minute
 // counts as a whole one and the least is 1 TNB.
 export const speedUpPrice = (job: TribesJob, now: number) =>
   Math.max(1, Math.ceil((Date.parse(job.end_at) - now) / 60000));

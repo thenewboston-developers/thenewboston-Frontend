@@ -375,13 +375,13 @@ describe('the work queue', () => {
     await render(state);
     expect(container).toHaveTextContent('Building now');
     expect(container).toHaveTextContent(
-      'Finish shows what the price covers, and nothing is paid until you confirm it.',
+      'Finish now shows what the price covers, and nothing is paid until you confirm it.',
     );
     expect(finish()).toBeNull();
 
-    await click(button('Finish · 90 TNB'));
+    await click(button('Finish now · 90 TNB'));
     expect(action).not.toHaveBeenCalled();
-    expect(button('Finish · 90 TNB')).toHaveAttribute('aria-expanded', 'true');
+    expect(button('Finish now · 90 TNB')).toHaveAttribute('aria-expanded', 'true');
     expect(finish()).toHaveAttribute('aria-label', 'Finish the farm now');
     expect(document.activeElement).toBe(finish());
     expect(finish()).toHaveTextContent('You pay 1 TNB for each minute until it would be done on its own, at');
@@ -394,13 +394,13 @@ describe('the work queue', () => {
     expect(action).toHaveBeenCalledWith('speed_up', {account: 'personal', job_id: 1, max_price: 90});
     expect(finish()).toBeNull();
 
-    await click(button('Finish · 90 TNB'));
+    await click(button('Finish now · 90 TNB'));
     await click(field(container, 'input[name="finish-1"][value="tribe"]'));
     expect(finish()).toHaveTextContent('The treasury holds 200 TNB.');
     await click(button('Pay 90 TNB'));
     expect(action).toHaveBeenLastCalledWith('speed_up', {account: 'tribe', job_id: 1, max_price: 90});
 
-    await click(button('Finish · 90 TNB'));
+    await click(button('Finish now · 90 TNB'));
     await click(button('Not now'));
     expect(finish()).toBeNull();
     expect(action).toHaveBeenCalledTimes(2);
@@ -421,7 +421,7 @@ describe('the work queue', () => {
       }),
     ];
     await render(state);
-    await click(button('Finish · 180 TNB'));
+    await click(button('Finish now · 180 TNB'));
     expect(finish()).toHaveTextContent('It has not started yet, so that includes its wait in your queue.');
     expect(lines()).toEqual([
       'Waiting in your queue behind timber and bread|2h|120 TNB',
@@ -458,7 +458,7 @@ describe('the work queue', () => {
     state.viewer!.wallet_balance = 40;
     state.jobs = [farm()];
     await render(state);
-    await click(button('Finish · 90 TNB'));
+    await click(button('Finish now · 90 TNB'));
     expect(finish()).toHaveTextContent('Your wallet holds 40 TNB, 50 TNB short of the price.');
     expect(button('Pay 90 TNB')).toBeDisabled();
     await click(field(container, 'input[name="finish-1"][value="tribe"]'));
@@ -471,7 +471,7 @@ describe('the work queue', () => {
     const later = farm({end_at: '2026-12-10T14:30:00Z', id: 2, speed_up_price: 150, ...waiting});
     state.jobs = [gathering(), later];
     await render(state);
-    await click(button('Finish · 150 TNB'));
+    await click(button('Finish now · 150 TNB'));
     // The server refuses: on another screen the farm was moved behind the bread after this price was shown
     action.mockResolvedValue(false);
     await click(button('Pay 150 TNB'));
@@ -503,7 +503,7 @@ describe('the work queue', () => {
     const state = testState();
     state.jobs = [farm()];
     await render(state);
-    await click(button('Finish · 90 TNB'));
+    await click(button('Finish now · 90 TNB'));
     await click(button('Cancel'));
     expect(finish()).toBeNull();
     expect(container).toHaveTextContent('Cancel this work?');
@@ -517,23 +517,28 @@ describe('the work queue', () => {
     expect(container.querySelector('input[name^="finish-"]')).toBeNull();
   });
 
-  it('says where the finish would be that a weapon cannot be finished early', async () => {
+  it('finishes a weapon at once like a building, and says nothing where the server set no price', async () => {
     const state = testState();
-    state.jobs = [
-      job({building_id: 9, destination: null, item: 'catapult', kind: 'build', plot_id: 1}),
-      farm({...waiting, end_at: '2026-12-10T14:00:00Z', id: 2, speed_up_price: 120}),
-    ];
+    const catapult = job({building_id: 9, destination: null, item: 'catapult', kind: 'build', plot_id: 1});
+    state.jobs = [{...catapult, speed_up_price: 60}, gathering({...waiting, end_at: '2026-12-10T15:00:00Z', id: 2})];
     await render(state);
     const queue = card('Work queue');
-    const next = queue.querySelector('[aria-label="Up next"]')!;
     expect(queue).toHaveTextContent('Building nowCatapultOn Capital');
-    expect(queue).toHaveTextContent('Cannot be finished early with TNB');
-    // The farm behind it is a building, which the server has priced
-    expect(next).not.toHaveTextContent('Cannot be finished early');
-    expect(button('Finish · 120 TNB')).toBeDefined();
+    expect(queue).not.toHaveTextContent('Cannot be finished early');
+    // Only the catapult is built on the map: the gathering behind it runs its time
     expect(
-      Array.from(queue.querySelectorAll('button')).filter((entry) => entry.textContent?.includes('Finish')),
+      Array.from(queue.querySelectorAll('button')).filter((entry) => entry.textContent?.includes('Finish now')),
     ).toHaveLength(1);
+    await click(button('Finish now · 60 TNB'));
+    expect(finish()).toHaveAttribute('aria-label', 'Finish the catapult now');
+    await click(button('Pay 60 TNB'));
+    expect(action).toHaveBeenCalledWith('speed_up', {account: 'personal', job_id: 1, max_price: 60});
+
+    // A server that has not priced the weapon offers nothing, and the queue does not explain a rule that is gone
+    state.jobs = [catapult];
+    await render(state);
+    expect(card('Work queue')).not.toHaveTextContent('Finish now ·');
+    expect(card('Work queue')).not.toHaveTextContent('Cannot be finished early');
   });
 
   it('links to Production from the overview, where the forms are not beside it', async () => {
