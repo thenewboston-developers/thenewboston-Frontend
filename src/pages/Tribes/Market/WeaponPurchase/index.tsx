@@ -504,6 +504,7 @@ const WeaponPurchase = ({act, busy, go, input, listing, now, onClose, returnTo, 
               <PlotMap
                 anchor={stale ? null : anchor}
                 detail={scene ?? detail}
+                ground={false}
                 height={MAP_HEIGHT}
                 now={now}
                 onAnchor={stale ? undefined : handleAnchor}
