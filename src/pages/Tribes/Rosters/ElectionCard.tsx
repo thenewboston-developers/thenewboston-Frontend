@@ -16,7 +16,7 @@ import {
 
 import {Tribe, TribesAction, TribesClosedElection, TribesElection, TribesState} from 'types/tribes';
 
-import {date, day, duration, memberAvatar, memberName, plural, time} from '../common';
+import {date, day, duration, hallLink, memberAvatar, memberName, plural, time} from '../common';
 import PlayerAvatar from '../components/PlayerAvatar';
 import {palette} from '../theme';
 
@@ -724,8 +724,8 @@ const Election = ({
   );
 };
 
-// A reminder on the overview while the viewer's country is voting. It never names the viewer's choice, since the
-// overview is the page most often on a shared screen.
+// A reminder on the overview while the viewer's country is voting, with the way to the ballot at the town hall. It
+// never names the viewer's choice, since the overview is the page most often on a shared screen.
 export const ElectionCallout = ({
   country,
   go,
@@ -750,7 +750,7 @@ export const ElectionCallout = ({
           : `Voting closes ${closing(current, state)}. Your ballot stays secret until then.`}
       </div>
       {!voted && <S.CalloutTime>{until(current.closes_at, now)} left</S.CalloutTime>}
-      <S.Button $size={voted ? 'small' : undefined} onClick={() => go?.('rosters')}>
+      <S.Button $size={voted ? 'small' : undefined} onClick={() => go?.(hallLink(country))}>
         {voted ? 'Review ballot' : 'Vote now'} <ArrowRight size={voted ? 14 : 16} />
       </S.Button>
     </S.Callout>

@@ -62,14 +62,14 @@ describe('getNotificationPath', () => {
     const soon = new Date(Date.now() + 3600000).toISOString();
     const past = new Date(Date.now() - 3600000).toISOString();
 
-    expect(tribes(NotificationType.TRIBES_APPLICATION_RECEIVED)).toBe('rosters');
+    expect(tribes(NotificationType.TRIBES_APPLICATION_RECEIVED)).toBe('town-hall');
     expect(tribes(NotificationType.TRIBES_APPLICATION_ANSWERED, {status: 'accepted'})).toBe('home');
     expect(tribes(NotificationType.TRIBES_APPLICATION_ANSWERED, {status: 'rejected'})).toBe('rosters');
     expect(tribes(NotificationType.TRIBES_INVITATION_RECEIVED)).toBe('rosters');
-    expect(tribes(NotificationType.TRIBES_INVITATION_ANSWERED)).toBe('rosters');
+    expect(tribes(NotificationType.TRIBES_INVITATION_ANSWERED)).toBe('town-hall');
     expect(tribes(NotificationType.TRIBES_MEMBER_REMOVED)).toBe('rosters');
-    expect(tribes(NotificationType.TRIBES_ELECTION_OPENED)).toBe('rosters');
-    expect(tribes(NotificationType.TRIBES_ELECTION_CLOSED)).toBe('rosters');
+    expect(tribes(NotificationType.TRIBES_ELECTION_OPENED)).toBe('town-hall');
+    expect(tribes(NotificationType.TRIBES_ELECTION_CLOSED)).toBe('town-hall');
     expect(tribes(NotificationType.TRIBES_QUEUE_EMPTY)).toBe('production');
     expect(tribes(NotificationType.TRIBES_FOOD_LOW)).toBe('production');
     expect(tribes(NotificationType.TRIBES_COUNTRY_HUNGRY)).toBe('production');

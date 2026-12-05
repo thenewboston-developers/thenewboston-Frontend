@@ -13,7 +13,7 @@ import {Hammer, RefreshCw, Swords} from 'lucide-react';
 
 import {Tribe, TribesPanelProps, TribesUnit} from 'types/tribes';
 
-import {count, label, memberName, plural} from '../common';
+import {count, label, marketLink, memberName, plural} from '../common';
 import EmptyState from '../components/EmptyState';
 import {SEA_ITEMS} from '../IsoMap/placement';
 import {prefersReducedMotion} from '../IsoMap/support';
@@ -361,7 +361,7 @@ const Military = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps)
                   key={chosen.id}
                   onAim={commanding ? handleAim : undefined}
                   onMove={commanding ? handlePickUp : undefined}
-                  onSell={commanding && go ? () => go('market') : undefined}
+                  onSell={commanding && go ? () => go(marketLink(state, tribe)) : undefined}
                   state={state}
                   unit={chosen}
                 />

@@ -421,9 +421,10 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
               <ItemIcon item="treasury" size={40} />
               <p>
                 <strong>Your town stands on the capital.</strong> A house for each starting citizen, the warehouse, the
-                food store, the treasury and the shipping depot are there from kickoff. Click any of the four on the map
-                to open it. Goods are stored at the warehouse and the food store, TNB is kept at the treasury, and goods
-                leave for another country from the shipping depot.
+                food store, the treasury, the shipping depot, the marketplace and the town hall are there from kickoff.
+                Click any of the six on the map to open it. Goods are stored at the warehouse and the food store, TNB is
+                kept at the treasury, and goods leave for another country from the shipping depot. Everyone trades at
+                the marketplace, and the country votes and decides who joins at the town hall.
               </p>
             </div>
             <Detail title="Placement, deposits and expansion">

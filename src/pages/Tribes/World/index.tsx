@@ -5,6 +5,7 @@ import {Hourglass, MapPin, RefreshCw} from 'lucide-react';
 import {
   Tribe,
   TribesAccount,
+  TribesBuilding,
   TribesPanelProps,
   TribesPlot,
   TribesPlotDetail,
@@ -28,7 +29,7 @@ import {capitalOf} from '../WorldMap/terrain';
 
 import Build, {buildBlocker, buildChoices, BuildGroup, listWords, schedule, workBlocker} from './Build';
 import {EntityCard, EntityList, TileCard} from './Details';
-import Place, {opensPlace} from './Place';
+import Place, {isPage, opensPlace} from './Place';
 import PlotStage, {revealStage} from './PlotStage';
 import * as W from './Styles';
 
@@ -71,7 +72,7 @@ const withSite = (detail: TribesPlotDetail, site: Cell & {item: string; size: nu
   ],
 });
 
-const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) => {
+const World = ({act, busy, canPlay, go, now, state, tribe, uploadEmblem}: TribesPanelProps) => {
   // A plot opened from a link, such as from the overview's map. Without one, a player starts on their capital.
   const location = useLocation();
   const params = useMemo(() => new URLSearchParams(location.search), [location.search]);
@@ -79,8 +80,8 @@ const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
   // A group of the build menu a link asked for, as the Military page asks for the weapons, or 'any' for the menu
   // itself, as the overview asks
   const asked = params.get('build') as BuildGroup | 'any' | null;
-  // One of the country's own buildings a link asked to open under the plot map, as the Inventory page asks for the
-  // warehouse
+  // A building a link asked to open under the plot map: one of the country's own, as the Inventory page asks for the
+  // warehouse, or the marketplace or town hall of the plot the link names
   const askedPlace = params.get('place') as TribesSiteName | null;
   // The goods a link hands to the shipping depot to start with, and where they are taken from
   const askedGoods = useMemo<Selection | undefined>(() => {
@@ -153,8 +154,11 @@ const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
   // A building, defense or weapon the player picked is open under the map. The player is in it then, so the build
   // menu and the list of what stands on the plot make way until it is closed.
   const inside = !item && selected ? selected : null;
-  // One of the country's own places is open: its shelves, its form or what is made there
-  const opened = own && inside && opensPlace(catalog, inside) ? inside : null;
+  // A place is open: one of the country's own, with its shelves, its form or what is made there, or any country's
+  // marketplace or town hall
+  const opened = inside && opensPlace(catalog, inside, own) ? inside : null;
+  // The marketplace and the town hall are whole pages, which open below the plot's card instead of inside it
+  const page = !!opened && isPage(opened.item);
   // A weapon in hand shows on the world map how far it would reach from this plot and which countries lie within
   // that. A selected weapon shows its reach and its target.
   const held = item ? catalog.units[item] : undefined;
@@ -308,11 +312,16 @@ const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
     openedBox.current?.scrollIntoView?.({behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'nearest'});
   }, [inside]);
 
-  // A link that names one of the country's own buildings opens it once its plot is shown
+  // A link that names one of the country's own buildings opens it once its plot is shown. A marketplace or a town
+  // hall is opened on whichever plot the link names, since those open in any country.
   useEffect(() => {
     if (!askedPlace || !shown || answered.current === location.key) return;
-    const place = tribe?.sites?.[askedPlace];
-    if (!place || place.plot_id !== shown.plot.id) return;
+    const site = tribe?.sites?.[askedPlace];
+    const place =
+      site?.plot_id === shown.plot.id
+        ? site
+        : isPage(askedPlace) && shown.buildings.find((entry) => entry.item === askedPlace);
+    if (!place) return;
     answered.current = location.key;
     handleStopPlacing();
     setSelection({id: place.id, kind: 'entity'});
@@ -425,6 +434,28 @@ const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
     return <S.Badge>Unclaimed</S.Badge>;
   };
 
+  // The open place, in the plot's card or, for a marketplace or a town hall, below it
+  const renderPlace = (place: TribesBuilding) => (
+    <Place
+      act={act}
+      building={place}
+      busy={busy}
+      canPlay={canPlay}
+      choices={choices}
+      go={go}
+      goods={askedGoods}
+      key={place.id}
+      now={now}
+      onClose={handleLeave}
+      onHold={handlePickItem}
+      owner={owner}
+      source={source}
+      state={state}
+      tribe={tribe}
+      uploadEmblem={uploadEmblem}
+    />
+  );
+
   return (
     <S.Stack>
       <S.Card>
@@ -434,8 +465,9 @@ const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
         <h2>Countries, coastlines and open water</h2>
         <S.Muted>
           Claim a neighboring plot to grow. Land is never captured. Sea supports fishing and war galleys; houses need
-          land. A star marks your country&apos;s capital, where its warehouse, food store, treasury and shipping depot
-          stand: click one to open it.
+          land. A star marks each country&apos;s capital, where its town was founded. Click your warehouse, food store,
+          treasury, shipping depot, marketplace or town hall on the map to open it. Another country&apos;s marketplace
+          and town hall open for a visitor too.
         </S.Muted>
         <WorldMap
           available
@@ -500,26 +532,9 @@ const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
                   state={state}
                 />
               </PlotStage>
-              {shown && inside && (
+              {shown && inside && !page && (
                 <W.Opened aria-label={label(inside.item)} ref={openedBox} role="group" tabIndex={-1}>
-                  {opened && (
-                    <Place
-                      act={act}
-                      building={opened}
-                      busy={busy}
-                      canPlay={canPlay}
-                      choices={choices}
-                      go={go}
-                      goods={askedGoods}
-                      key={opened.id}
-                      now={now}
-                      onClose={handleLeave}
-                      onHold={handlePickItem}
-                      source={source}
-                      state={state}
-                      tribe={tribe}
-                    />
-                  )}
+                  {opened && renderPlace(opened)}
                   <W.Inside $alone={!opened}>
                     <EntityCard
                       act={act}
@@ -580,6 +595,11 @@ const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
           )}
           {renderClaim()}
         </S.Card>
+      )}
+      {shown && opened && page && (
+        <W.Opened aria-label={label(opened.item)} ref={openedBox} role="group" tabIndex={-1}>
+          {renderPlace(opened)}
+        </W.Opened>
       )}
     </S.Stack>
   );

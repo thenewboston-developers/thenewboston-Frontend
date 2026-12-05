@@ -7,7 +7,7 @@ import {useMemo} from 'react';
 
 import {TribesPanelProps, TribesStore} from 'types/tribes';
 
-import {siteLink} from '../common';
+import {marketLink, siteLink} from '../common';
 
 import {closedReason, goods, mealDays, storeSummaries} from './model';
 import Stores from './Stores';
@@ -28,7 +28,7 @@ const StorePanel = ({act, busy, canPlay, go, now, state, store, tribe}: TribesPa
         closed={closedReason(state, tribe, canPlay, now)}
         days={mealDays(state, tribe)}
         goods={list}
-        onMarket={go ? () => go('market') : undefined}
+        onMarket={go ? () => go(marketLink(state, tribe)) : undefined}
         onOpen={go ? (name, query) => go(siteLink(tribe, name, query)) : undefined}
         only={store}
         state={state}

@@ -189,7 +189,8 @@ test('opens the move panel of a stack, which leads to the marketplace and to the
   await click(stack('pack:timber')!);
   expect(panel()!.textContent).toContain('5 free in your pack');
   expect(buttonWith(panel()!, 'Store all 5 timber in the warehouse')).toBeDefined();
-  await click(buttonWith(panel()!, 'Buy or sell in the Marketplace'));
+  // A game without a marketplace keeps the market on a page of its own
+  await click(buttonWith(panel()!, 'Buy or sell at the marketplace'));
   expect(props.go).toHaveBeenLastCalledWith('market');
 
   // Goods leave for another country from the shipping depot, which opens on the stack that asked
@@ -667,11 +668,11 @@ describe('stacks', () => {
       "Also 2 in your sell listings, 3 in United States' sell listings, 5 set aside for your work and 7 set aside for United States' work.",
     );
     expect(details.textContent).toContain(
-      'cannot move until they sell or the listing is cancelled in the Marketplace.',
+      'cannot move until they sell or the listing is cancelled at the marketplace.',
     );
     expect(details.textContent).toContain('The work uses them up as it runs, and cancelling it returns what is left.');
 
-    await click(buttonWith(panel()!, 'Buy or sell in the Marketplace'));
+    await click(buttonWith(panel()!, 'Buy or sell at the marketplace'));
     expect(props.go).toHaveBeenCalledWith('market');
   });
 
@@ -681,7 +682,7 @@ describe('stacks', () => {
     expect(quick('country:wheat')).toBeNull();
     await click(stack('country:wheat')!);
     expect(panel()!.textContent).toContain('None in the food store');
-    expect(panel()!.textContent).toContain('Gather or craft wheat from Production, or buy it in the Marketplace.');
+    expect(panel()!.textContent).toContain('Gather or craft wheat from Production, or buy it at the marketplace.');
     expect(panel()!.querySelector('form')).toBeNull();
   });
 });

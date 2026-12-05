@@ -339,7 +339,7 @@ export const purpose = (catalog: TribesState['catalog'], item: string) => {
     if (facts.arms.some((name) => catalog.units[name])) uses.push('weapons');
     if (facts.arms.some((name) => catalog.defenses[name])) uses.push('defenses');
   } else uses.push(...facts.arms.map((name) => pluralName(catalog, name)));
-  return uses.length ? `Used for ${listText(uses)}` : 'Traded in the Marketplace';
+  return uses.length ? `Used for ${listText(uses)}` : 'Traded at the marketplace';
 };
 
 // How long the meals in the food store feed every citizen, in days

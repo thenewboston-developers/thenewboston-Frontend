@@ -42,7 +42,7 @@ const About = ({good, state, tribe}: {good: Good; state: TribesState; tribe?: Tr
   const outside = [
     held.length > 0 && `Also ${listText(held)}.`,
     good.packListed + good.countryListed > 0 &&
-      'Listed goods still take space and cannot move until they sell or the listing is cancelled in the Marketplace.',
+      'Listed goods still take space and cannot move until they sell or the listing is cancelled at the marketplace.',
     good.packReserved + good.countryReserved > 0 &&
       'Goods set aside for work still take space. The work uses them up as it runs, and cancelling it returns what ' +
         'is left.',

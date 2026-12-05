@@ -46,17 +46,25 @@ export interface Tribe {
   inventory: TribesInventory | null;
   // Goods set aside for the country's queued or running work, by item. Null for other countries.
   reserved?: TribesInventory | null;
-  // The plot the country's town stands on: its warehouse, food store, treasury and shipping depot. Chosen at kickoff,
-  // and it never changes.
+  // The plot the country's town stands on: its warehouse, food store, treasury, shipping depot, marketplace and town
+  // hall. Chosen at kickoff, and it never changes.
   capital_id?: number | null;
-  // Where the country's one warehouse, food store, treasury, shipping depot, furnace and workshop stand. A furnace or
-  // workshop it has not built is null, and so is a shipping depot in a game whose server has none. Sent only for the
-  // viewer's own country.
-  sites?: Record<TribesSiteName, TribesSite | null> | null;
+  // Where the country's one warehouse, food store, treasury, shipping depot, marketplace, town hall, furnace and
+  // workshop stand. A furnace or workshop it has not built is null. A town building the game's server does not know
+  // is null or left out. Sent only for the viewer's own country.
+  sites?: Partial<Record<TribesSiteName, TribesSite | null>> | null;
   // What waits inside the country's production buildings to be collected. Sent only for the viewer's own country.
   output?: TribesOutput[] | null;
 }
-export type TribesSiteName = 'food_store' | 'furnace' | 'shipping_depot' | 'treasury' | 'warehouse' | 'workshop';
+export type TribesSiteName =
+  | 'food_store'
+  | 'furnace'
+  | 'marketplace'
+  | 'shipping_depot'
+  | 'town_hall'
+  | 'treasury'
+  | 'warehouse'
+  | 'workshop';
 // The country stores goods are collected into: food goes to the food store and everything else to the warehouse
 export type TribesStore = 'food_store' | 'warehouse';
 export interface TribesSite {

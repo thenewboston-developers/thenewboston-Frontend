@@ -406,6 +406,31 @@ describe('briefing', () => {
     expect(keys(state, NOW, false)).toEqual(['buildings', 'country', 'market']);
   });
 
+  test('sends its next moves to the town hall and the marketplace once they stand', () => {
+    const state = withTown(settled());
+    const site = {level: 1, plot_id: 1, status: 'ready', x: 0, y: 0};
+    // A game without them keeps the Countries page and the market's own page
+    expect(brief(state, NOW, false).items.map((item) => item.action)).toEqual([
+      {section: 'world', text: 'Open the map'},
+      {section: 'rosters', text: 'Country and elections'},
+      {section: 'market', text: 'Open the marketplace'},
+    ]);
+
+    state.plots[0].buildings = ['marketplace', 'town_hall'];
+    state.tribes[0].sites = {...state.tribes[0].sites, marketplace: {...site, id: 15}, town_hall: {...site, id: 16}};
+    expect(brief(state, NOW, false).items.map((item) => item.action)).toEqual([
+      {section: 'world', text: 'Open the map'},
+      {section: 'world?plot=1&place=town_hall', text: 'Open the town hall'},
+      {section: 'world?plot=1&place=marketplace', text: 'Open the marketplace'},
+    ]);
+    // The leader invites a player at the town hall, which opens on the card for it
+    expect(housesVital(state, state.tribes[0], true).action).toEqual({
+      primary: false,
+      section: 'world?plot=1&place=town_hall&invite=1',
+      text: 'Invite a player',
+    });
+  });
+
   test('puts what costs the country now ahead of what can wait', () => {
     const state = withTown(settled());
     state.tribes[0].hungry = true;

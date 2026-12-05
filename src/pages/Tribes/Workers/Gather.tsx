@@ -89,7 +89,7 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
       return (
         <S.Note $tone="alert" role="status">
           <TriangleAlert size={14} />
-          None of your country’s plots holds {name}. Claim land that does, or buy it on the marketplace.
+          None of your country’s plots holds {name}. Claim land that does, or buy it at the marketplace.
         </S.Note>
       );
     if (most < 1)

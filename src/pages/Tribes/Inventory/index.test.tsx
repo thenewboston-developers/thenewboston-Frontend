@@ -335,7 +335,7 @@ describe('stacks', () => {
       "Also 2 in your sell listings, 3 in United States' sell listings, 5 set aside for your work and 7 set aside for United States' work.",
     );
 
-    await click(buttonWith(panel()!, 'Buy or sell in the Marketplace'));
+    await click(buttonWith(panel()!, 'Buy or sell at the marketplace'));
     expect(props.go).toHaveBeenCalledWith('market');
   });
 });

@@ -3,6 +3,7 @@ import {ArrowRight} from 'lucide-react';
 import {TribesPanelProps} from 'types/tribes';
 
 import Activity from '../Activity';
+import {marketLink} from '../common';
 import EmptyState from '../components/EmptyState';
 import Messages from '../Messages';
 import {ElectionCallout} from '../Rosters/ElectionCard';
@@ -46,6 +47,10 @@ const Dashboard = (props: TribesPanelProps) => {
             </S.Button>
             <S.Button $secondary onClick={() => go?.('world')}>
               Explore the world map
+            </S.Button>
+            {/* Every marketplace opens the same market, and nobody needs a country to walk into one */}
+            <S.Button $secondary onClick={() => go?.(marketLink(state, tribe))}>
+              Visit a marketplace
             </S.Button>
           </S.Actions>
         </S.Card>

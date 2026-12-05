@@ -1,6 +1,6 @@
 import {Tribe, TribesState, TribesStore, TribesUnit} from 'types/tribes';
 
-import {count, label, ownedPlots, plural, siteLink} from '../common';
+import {count, hallLink, label, marketLink, ownedPlots, plural, siteLink} from '../common';
 import {
   daysText,
   fullness,
@@ -108,11 +108,12 @@ export const housesVital = (state: TribesState, tribe: Tribe, canPlay: boolean) 
         text: free === 1 ? '1 house free for a new citizen.' : `${count(free)} houses free for new citizens.`,
       }
     : {signal: 'warn', text: 'Every house is taken. Build another to welcome a new citizen.'};
-  // Any citizen can build a house, and the build menu opens on it. Only the leader invites a player to a free one.
-  let action: VitalAction = {primary: false, section: 'rosters', text: 'See citizens'};
+  // Any citizen can build a house, and the build menu opens on it. Only the leader invites a player to a free one,
+  // at the town hall, where the citizens are listed too.
+  let action: VitalAction = {primary: false, section: hallLink(tribe), text: 'See citizens'};
   if (canPlay && !free) action = {primary: true, section: 'world?build=housing', text: 'Build a house'};
   else if (canPlay && leads(state, tribe))
-    action = {primary: false, section: 'rosters?invite=1', text: 'Invite a player'};
+    action = {primary: false, section: hallLink(tribe, '&invite=1'), text: 'Invite a player'};
   return {action, citizens, free, houses, note};
 };
 
@@ -391,7 +392,7 @@ const applicantsNeed = (state: TribesState, tribe: Tribe): BriefingItem | null =
   let detail = 'Every house is taken. Build another first.';
   if (house) detail = names.length === 1 ? '1 request waiting.' : `${listed(names)}.`;
   return {
-    action: {section: 'rosters', text: 'Review'},
+    action: {section: hallLink(tribe), text: 'Review'},
     detail,
     headline: names.length === 1 ? `${names[0]} wants to join.` : `${plural(names.length, 'player')} want to join.`,
     key: 'applicants',
@@ -513,14 +514,15 @@ const nextMoves = (state: TribesState, tribe: Tribe, now: number, canPlay: boole
   moves.push(
     buildingsMove(tribe),
     {
-      action: {section: 'rosters', text: 'Country and elections'},
+      // Without a town hall, as before kickoff, the Countries page holds what it would
+      action: {section: hallLink(tribe), text: tribe.sites?.town_hall ? 'Open the town hall' : 'Country and elections'},
       detail: 'See its citizens, its leader and how the votes stand.',
       headline: 'Know your country.',
       key: 'country',
       signal: 'plain',
     },
     {
-      action: {section: 'market', text: 'Open marketplace'},
+      action: {section: marketLink(state, tribe), text: 'Open the marketplace'},
       detail: `Sell goods for ${state.catalog.currency}, or buy what the country lacks.`,
       headline: 'Trade what you can spare.',
       key: 'market',

@@ -83,13 +83,13 @@ export const itemKind = (catalog: TribesState['catalog'], item: string): ItemKin
 export const isFacility = (catalog: TribesState['catalog'], item: string) =>
   (catalog.facilities ?? ['furnace', 'workshop']).includes(item) && !!catalog.buildings[item];
 
-// The warehouse, the food store, the treasury and the shipping depot: every country has one of each on its capital
-// from kickoff. They cannot be built or demolished.
+// The warehouse, the food store, the treasury, the shipping depot, the marketplace and the town hall: every country
+// has one of each on its capital from kickoff. They cannot be built or demolished.
 export const isTown = (catalog: TribesState['catalog'], item: string) =>
   (catalog.town ?? ['warehouse', 'food_store', 'treasury']).includes(item);
 
-// Whether a building has levels to show and to upgrade through. The treasury and the shipping depot stay as they were
-// founded.
+// Whether a building has levels to show and to upgrade through. The treasury, the shipping depot, the marketplace and
+// the town hall stay as they were founded.
 export const hasLevels = (catalog: TribesState['catalog'], item: string) =>
   !!catalog.buildings[item] && !(catalog.unlevelled ?? ['treasury']).includes(item);
 
@@ -101,6 +101,22 @@ export const isStore = (item: string): item is TribesStore => item === 'food_sto
 export const siteLink = (tribe: Tribe | undefined, name: TribesSiteName, query = '') => {
   const site = tribe?.sites?.[name];
   return site ? `world?plot=${site.plot_id}&place=${name}${query}` : 'world';
+};
+
+// The way to the town hall, where a country votes, keeps its citizens and decides who joins. `query` adds what it
+// should open with. A country without one, as before kickoff, has all of that on the Countries page.
+export const hallLink = (tribe: Tribe | undefined, query = '') => {
+  if (tribe?.sites?.town_hall) return siteLink(tribe, 'town_hall', query);
+  return query ? `rosters?${query.slice(1)}` : 'rosters';
+};
+
+// The way to the market: the marketplace of the player's own country, or of any country for someone without one,
+// since every marketplace opens the same market. A game with no marketplace standing, as one that ended before they
+// were founded, keeps the market on a page of its own.
+export const marketLink = (state: TribesState, tribe: Tribe | undefined) => {
+  if (tribe?.sites?.marketplace) return siteLink(tribe, 'marketplace');
+  const plot = state.plots.find((entry) => entry.buildings.includes('marketplace'));
+  return plot ? `world?plot=${plot.id}&place=marketplace` : 'market';
 };
 
 // Whether something is built on a tile, as buildings, defenses and weapons are, rather than crafted into a pack or

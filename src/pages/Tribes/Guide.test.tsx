@@ -152,8 +152,11 @@ test('the guide explains who owns what and that nothing is lost for lack of room
   );
   expect(space).toHaveTextContent('Your town stands on the capital');
   expect(space).toHaveTextContent(
-    'the warehouse, the food store, the treasury and the shipping depot are there from kickoff. Click any of the four ' +
-      'on the map to open it.',
+    'the warehouse, the food store, the treasury, the shipping depot, the marketplace and the town hall are there ' +
+      'from kickoff. Click any of the six on the map to open it.',
+  );
+  expect(space).toHaveTextContent(
+    'Everyone trades at the marketplace, and the country votes and decides who joins at the town hall.',
   );
   expect(space).toHaveTextContent('goods leave for another country from the shipping depot');
   expect(space).toHaveTextContent('Goods move between a pack and a store only when a citizen moves them');

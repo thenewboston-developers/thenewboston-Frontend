@@ -1,6 +1,7 @@
 // The way from the Inventory page to the country's own buildings. Goods and TNB move at the building that keeps them:
-// the warehouse, the food store, the treasury and the shipping depot all stand on the map, and each opens there. This
-// card says what each one is for and how it stands, and its buttons open them.
+// the warehouse, the food store, the treasury and the shipping depot all stand on the map, and each opens there. So
+// does the marketplace, where goods are bought and sold. This card says what each one is for and how it stands, and
+// its buttons open them.
 
 import {useId} from 'react';
 import {ArrowRight, Lock, MapPin} from 'lucide-react';
@@ -15,12 +16,13 @@ import * as S from './Styles';
 
 const NOTES: Record<string, string> = {
   food_store: 'Wheat, fish and meals',
+  marketplace: 'Buys and sells goods for TNB',
   shipping_depot: 'Sends goods to another country',
   treasury: 'The TNB every citizen shares',
   warehouse: 'Materials and tools',
 };
 
-const ORDER: TribesSiteName[] = ['warehouse', 'food_store', 'treasury', 'shipping_depot'];
+const ORDER: TribesSiteName[] = ['warehouse', 'food_store', 'treasury', 'shipping_depot', 'marketplace'];
 
 const Town = ({
   days,

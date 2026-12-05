@@ -2,7 +2,7 @@ import {useMemo} from 'react';
 
 import {TribesPanelProps} from 'types/tribes';
 
-import {siteLink} from '../common';
+import {marketLink, siteLink} from '../common';
 import EmptyState from '../components/EmptyState';
 
 import {closedReason, goods, mealDays, storeSummaries} from './model';
@@ -37,7 +37,7 @@ const Inventory = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps
         days={days}
         goods={list}
         onFind={go ? () => go('rosters') : undefined}
-        onMarket={go ? () => go('market') : undefined}
+        onMarket={go ? () => go(marketLink(state, tribe)) : undefined}
         onOpen={go ? (name, query) => go(siteLink(tribe, name, query)) : undefined}
         only="pack"
         state={state}

@@ -17,16 +17,6 @@ const COPY: Record<string, {icons: string[]; points: string[]; text: string; tit
     text: 'Goods and the shared treasury open the moment the tournament starts. Your country starts with a house and three days of food for each of its original citizens.',
     title: 'Empty shelves, for now',
   },
-  market: {
-    icons: ['lumber', 'tnb', 'iron_ingot'],
-    points: [
-      'Opening stock of raw materials, never replenished',
-      'Sell orders hold goods and buy orders hold TNB until filled',
-      'Trade with any country, friend or rival',
-    ],
-    text: 'The marketplace opens with the tournament. Prices are in real TNB, set by the players.',
-    title: 'The market opens at dawn',
-  },
   military: {
     icons: ['catapult', 'trebuchet', 'stone_wall'],
     points: [

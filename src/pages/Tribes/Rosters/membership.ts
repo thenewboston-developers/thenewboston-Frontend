@@ -39,6 +39,29 @@ export const feeSum = (state: TribesState, country: Tribe) =>
 // One house holds one citizen
 export const freeHouses = (country: Tribe) => Math.max(0, country.shelter - country.members.length);
 
+// The viewer's own open request: an application they sent, or an invitation they have not answered. A player has one
+// at a time.
+export const openRequest = (state: TribesState) =>
+  (state.applications ?? []).find((entry) => entry.status === 'pending' && entry.user_id === state.viewer?.id);
+
+// Whether the viewer may apply to a country at all. A leader, or a player with an open request, cannot apply
+// anywhere, and nobody applies once the tournament is over.
+export const mayApply = (state: TribesState, tribe?: Tribe) =>
+  !!state.viewer &&
+  state.tournament.status !== 'finished' &&
+  tribe?.leader_id !== state.viewer.id &&
+  !openRequest(state);
+
+// Why the viewer cannot apply anywhere right now, said once instead of on every country
+export const applyNotice = (state: TribesState) => {
+  const request = openRequest(state);
+  if (!request || state.tournament.status === 'finished') return '';
+  const receiving = state.tribes.find((country) => country.id === request.tribe_id)?.name ?? 'another country';
+  return request.kind === 'invitation'
+    ? `${receiving} has invited you. Accept or decline the invitation before applying somewhere else.`
+    : `You have an open application to ${receiving}. Cancel it to apply somewhere else.`;
+};
+
 // The player who answers for the account that pays the fee. Only they can agree to a price.
 export const feePayerId = (application: TribesApplication, country?: Tribe) => {
   if (application.payer === 'inviter') return application.inviter_id ?? null;

@@ -42,7 +42,7 @@ import SoundToggle from './components/SoundToggle';
 import {UnreadBadge} from './Messages/Styles';
 import {electionPhase, electionSchedule} from './Rosters/elections';
 import Activity from './Activity';
-import {date, day, plural} from './common';
+import {date, day, hallLink, marketLink, plural} from './common';
 import Dashboard from './Dashboard';
 import Guide from './Guide';
 import History from './History';
@@ -64,7 +64,8 @@ import World from './World';
 
 // The sections a player works in come first. The rosters are looked at now and then, so they follow those. The
 // battle report has no section of its own: it is the overview once the battle is fought, and before that there is
-// nothing in it to do.
+// nothing in it to do. The market is entered at a marketplace on the map, so it has a section of its own only in a
+// game where no marketplace stands.
 const SECTIONS: {icon: LucideIcon; id: string; text: string}[] = [
   {icon: LayoutDashboard, id: 'home', text: 'Overview'},
   {icon: MapIcon, id: 'world', text: 'World'},
@@ -108,6 +109,9 @@ const ALERT_TIME = 8000;
 const DAY = 86400000;
 // Sections that were folded into another one. An address from then opens the section that took them in.
 const MOVED: Record<string, string> = {history: 'home', tribe: 'rosters'};
+// The address a notification about a country's government opens. It leads to the town hall, or to the Countries page
+// where none stands.
+const TOWN_HALL = 'town-hall';
 // A move that takes longer than this to be answered says so, so a slow connection never looks like a dead button
 const SLOW = 900;
 // News the game brings by itself is heard a moment after the sound of the action that brought it
@@ -163,9 +167,14 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
   const working = busy && !unconfirmed;
 
   const moved = section ? MOVED[section] : undefined;
-  const requested = moved ?? section;
+  // Until the game is read, an address for the town hall shows the Countries tab, which is where it leads without one
+  const requested = section === TOWN_HALL ? 'rosters' : (moved ?? section);
   const tab = SECTIONS.some((entry) => entry.id === requested) ? requested! : 'home';
   const tribe = state?.tribes.find((entry) => entry.id === state.viewer?.tribe_id);
+  // Where an address for the town hall leads
+  const hallPath = state ? hallLink(tribe) : null;
+  // Where the market is entered: a marketplace on the map, or the market's own section in a game without one
+  const marketPath = state ? marketLink(state, tribe) : null;
   const unreadLetters = state?.diplomacy_unread?.reduce((total, entry) => total + entry.unread_count, 0) ?? 0;
   const status = state?.tournament.status;
   const startsAt = state ? new Date(state.tournament.starts_at).getTime() : 0;
@@ -177,8 +186,13 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
   if (tab === 'home' && status === 'finished') selected = 'history';
   let current = tab;
   if (status === 'upcoming' && tab === 'rosters') current = 'home';
-  const sections = SECTIONS.filter((entry) => !(status === 'upcoming' && entry.id === 'rosters'));
-  // Requests to join are answered on the Countries tab, which is the overview while countries form
+  // The market has a tab only where it is a section: once the game runs and no marketplace stands in it
+  const marketTab = marketPath === 'market' && status !== 'upcoming';
+  const sections = SECTIONS.filter(
+    (entry) => !(status === 'upcoming' && entry.id === 'rosters') && (entry.id !== 'market' || marketTab),
+  );
+  // Requests to join are counted on the Countries tab, which is the overview while countries form. A leader answers
+  // them at the town hall, which that page opens.
   const requests = state ? requestsWaiting(state) : 0;
   const requestsTab = status === 'upcoming' ? 'home' : 'rosters';
   // The viewer's country is voting and the viewer has no vote in it that counts
@@ -297,9 +311,11 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
     [uploadEmblem],
   );
 
-  // The ballot is on the Countries page, which is the overview while countries form
+  // The ballot is at the town hall. Before kickoff none stands, and the ballot is on the Countries page, which is the
+  // overview while countries form.
   const handleVote = () => {
-    if (selected === 'rosters')
+    if (status !== 'upcoming' && tribe?.sites?.town_hall) handleGo(hallLink(tribe));
+    else if (selected === 'rosters')
       document.getElementById('election')?.scrollIntoView?.({behavior: 'smooth', block: 'start'});
     else handleGo('rosters');
   };
@@ -405,11 +421,24 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
     if (moved) navigate(`/tribes/tournaments/${tournamentId}/${moved}`, {replace: true});
   }, [moved, navigate, tournamentId]);
 
+  // The market moved into the marketplace on each capital. An address from then opens that building, or the overview
+  // before kickoff, when nothing is built.
+  useEffect(() => {
+    if (section !== 'market' || !marketPath || marketTab) return;
+    navigate(`/tribes/tournaments/${tournamentId}/${status === 'upcoming' ? 'home' : marketPath}`, {replace: true});
+  }, [marketPath, marketTab, navigate, section, status, tournamentId]);
+
+  // A notification about a country's government opens its town hall
+  useEffect(() => {
+    if (section !== TOWN_HALL || !hallPath) return;
+    navigate(`/tribes/tournaments/${tournamentId}/${hallPath}`, {replace: true});
+  }, [hallPath, navigate, section, tournamentId]);
+
   // What waits for the player in a section, counted on its tab
   const renderCount = (id: string) => {
     const letters = id === 'home' ? unreadLetters : 0;
     const waiting = id === requestsTab ? requests : 0;
-    // The ballot is on the same page as the requests
+    // The ballot is counted with the requests: both are at the town hall
     const ballot = id === requestsTab && voteNeeded ? 1 : 0;
     if (!letters && !waiting && !ballot) return null;
     const label = [
@@ -462,7 +491,8 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
       case 'inventory':
         return waiting ? <Locked {...props} section="inventory" /> : <Inventory {...props} />;
       case 'market':
-        return waiting ? <Locked {...props} section="market" /> : <Market {...props} />;
+        // An address from when the market was a section is on its way to a marketplace
+        return marketTab ? <Market {...props} /> : null;
       case 'military':
         return waiting ? <Locked {...props} section="military" /> : <Military {...props} />;
       case 'history':

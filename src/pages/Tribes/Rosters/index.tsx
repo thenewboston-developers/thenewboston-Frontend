@@ -1,220 +1,61 @@
+// The Countries page: every country in the tournament, and how a player gets into one. A citizen's own country is
+// governed at its town hall: this page says what waits there and opens it. Before kickoff no town hall stands, so the
+// country's election, citizens and requests are here instead.
+
 import {useId, useState} from 'react';
-import {useLocation} from 'react-router-dom';
-import {ChevronDown, Crown, Home, Info, LoaderCircle, Users, Vote} from 'lucide-react';
+import {ArrowRight, Inbox, Info, Users, Vote} from 'lucide-react';
 
 import {Tribe, TribesPanelProps} from 'types/tribes';
 
-import {count, date, memberAvatar, memberName, Player, plural} from '../common';
-import EmblemPicker, {PickedEmblem} from '../components/EmblemPicker';
+import ItemIcon from '../art/ItemIcon';
+import {count, date, hallLink, plural} from '../common';
 import Flag from '../components/Flag';
-import PlayerAvatar from '../components/PlayerAvatar';
 
-import Apply from './Apply';
-import Election, {ElectionStatus, ElectionWhen, Results} from './ElectionCard';
+import CountryCard, {LeaderName} from './CountryCard';
+import {ElectionStatus, ElectionWhen} from './ElectionCard';
 import {electionPhase, electionSchedule, sharedSchedule} from './elections';
-import Invite from './Invite';
-import {joinFee} from './membership';
-import RemovalDialog from './RemovalDialog';
+import Government from './Government';
+import {applyNotice, joinFee, mayApply} from './membership';
 import Requests from './Requests';
 import * as S from './Styles';
-import {useRemoval} from './useRemoval';
 
-// The leader first, then everyone else by name
-const roster = (country: Tribe) =>
-  [...country.members].sort(
-    (a, b) =>
-      Number(b.id === country.leader_id) - Number(a.id === country.leader_id) ||
-      a.username.localeCompare(b.username, undefined, {sensitivity: 'base'}),
-  );
-
-const Rosters = ({act, busy, now, state, tribe, uploadEmblem}: TribesPanelProps) => {
+const Rosters = (props: TribesPanelProps) => {
+  const {act, busy, go, now, state, tribe} = props;
   const [applying, setApplying] = useState<number | null>(null);
   const active = state.tournament.status !== 'finished';
-  const applications = (state.applications ?? []).filter((entry) => entry.status === 'pending');
+  const canApply = mayApply(state, tribe);
   const countriesHeading = useId();
-  // A link from the overview can ask for the card a leader invites a player with
-  const inviting = new URLSearchParams(useLocation().search).has('invite');
-  const leader = !!tribe && tribe.leader_id === state.viewer?.id;
-  // A player has one open request at a time: their own application, or an invitation they have not answered
-  const openRequest = applications.find((entry) => entry.user_id === state.viewer?.id);
-  // A leader, or a player with an open request, cannot apply anywhere. The page says why once, not on every card.
-  const canApply = !!state.viewer && active && !leader && !openRequest;
+  // The town hall holds the country's own election, citizens and requests to join once it stands. Before kickoff
+  // nothing is built and the map is closed, so they are on this page.
+  const hall = !!tribe?.sites?.town_hall && state.tournament.status !== 'upcoming';
   const others = state.tribes.filter((country) => country.id !== tribe?.id);
-  const ownElection = tribe ? electionSchedule(tribe.elections).current : undefined;
-  const removing = useRemoval(state, tribe);
-  const ownPhase = ownElection ? electionPhase(ownElection, now) : null;
-  // Voting is open, or its ballots are being counted
-  const electing = ownPhase === 'open' || ownPhase === 'counting';
-  const voting = ownPhase === 'open';
-
-  const fee = (country: Tribe) => joinFee(state, country);
-
-  const handlePick = ({file, preview}: PickedEmblem) => {
-    URL.revokeObjectURL(preview);
-    uploadEmblem?.(file);
-  };
-
-  // Whether it goes through or not, the question closes: a refusal is said by the page, like any other failed action
-  const handleRemovalConfirm = async () => {
-    if (!removing.removal) return;
-    await act('remove_member', {user_id: removing.removal.member.id});
-    removing.close();
-  };
+  const pending = (state.applications ?? []).filter((entry) => entry.status === 'pending');
+  // What the viewer asked for or was offered themselves. It is about another country, so it is answered here, beside
+  // the countries.
+  const personal = pending.filter((entry) => entry.user_id === state.viewer?.id);
 
   // One button per country. The fee choice opens for the country picked, one country at a time.
-  const renderApply = (country: Tribe) => (
-    <Apply
+  const renderCountry = (country: Tribe) => (
+    <CountryCard
       act={act}
+      applying={applying === country.id}
       busy={busy}
+      canApply={canApply}
       country={country}
-      expanded={applying === country.id}
       from={tribe}
+      key={country.id}
       onSent={() => setApplying(null)}
       onToggle={() => setApplying(applying === country.id ? null : country.id)}
       state={state}
     />
   );
 
-  const renderCitizens = (country: Tribe) => (
-    <S.Card>
-      <S.PanelTitle>
-        <div>
-          <S.Eyebrow>
-            <Users aria-hidden size={14} /> Citizens
-          </S.Eyebrow>
-          <h2>{plural(country.members.length, 'citizen')}</h2>
-        </div>
-        <S.Badge>
-          <Home aria-hidden size={14} />
-          {country.members.length} / {plural(country.shelter, 'house')}
-        </S.Badge>
-      </S.PanelTitle>
-      {leader && active && voting && (
-        <S.Hint>
-          <Info aria-hidden size={12} style={{verticalAlign: '-2px'}} /> Removals are paused while voting is open.
-        </S.Hint>
-      )}
-      {roster(country).map((member) => (
-        <S.Row key={member.id}>
-          <Player
-            avatar={member.avatar}
-            id={member.id}
-            name={member.username}
-            note={member.id === state.viewer?.id ? 'You' : undefined}
-          />
-          <S.Actions>
-            {member.id === country.leader_id && (
-              <S.Badge $tone="gold">
-                <Crown aria-hidden size={12} />
-                Leader
-              </S.Badge>
-            )}
-            {leader && member.id !== country.leader_id && active && (
-              <S.Button
-                $size="small"
-                $variant="danger"
-                aria-busy={removing.checking === member.id}
-                aria-haspopup="dialog"
-                aria-label={`Remove ${member.username}`}
-                disabled={busy || voting || removing.checking !== null}
-                onClick={() => removing.begin(member)}
-              >
-                <S.RemovalLabel $busy={removing.checking === member.id}>Remove</S.RemovalLabel>
-                {removing.checking === member.id && (
-                  <S.RemovalWaiting aria-hidden>
-                    <LoaderCircle size={14} />
-                  </S.RemovalWaiting>
-                )}
-              </S.Button>
-            )}
-          </S.Actions>
-        </S.Row>
-      ))}
-    </S.Card>
-  );
-
-  const renderLeader = (country: Tribe) =>
-    country.leader_id ? (
-      <S.LeaderName>
-        <PlayerAvatar
-          avatar={memberAvatar(state, country.leader_id)}
-          name={memberName(state, country.leader_id)}
-          size={22}
-        />
-        <span>{memberName(state, country.leader_id)}</span>
-      </S.LeaderName>
-    ) : (
-      <span>Not elected yet</span>
-    );
-
-  // The schedule is the same in every country, so a card shows only what differs between countries
-  const renderCountry = (country: Tribe) => {
-    const {latest, ordered} = electionSchedule(country.elections);
-    const free = Math.max(0, country.shelter - country.members.length);
-    return (
-      <S.Card $accent={country.color} key={country.id}>
-        <S.CountryTitle>
-          <Flag code={country.country_code} name={country.name} size={48} />
-          <div>
-            <h2>{country.name}</h2>
-            <small>{country.country_code}</small>
-          </div>
-        </S.CountryTitle>
-        <S.Summary>
-          {!!country.leader_id && (
-            <>
-              <dt>Leader</dt>
-              <dd>{renderLeader(country)}</dd>
-            </>
-          )}
-          <dt>Houses</dt>
-          <dd>
-            {country.members.length} of {count(country.shelter)} taken · {free} free
-          </dd>
-          <dt>Fee to join</dt>
-          <dd>{count(fee(country))} TNB</dd>
-        </S.Summary>
-        {!!country.members.length && (
-          <S.MemberChips aria-label={`Citizens of ${country.name}`}>
-            {roster(country).map((member) => (
-              <S.MemberChip key={member.id}>
-                <PlayerAvatar avatar={member.avatar} name={member.username} size={22} />
-                {member.id === country.leader_id && <Crown aria-hidden size={12} />}
-                <span>
-                  {member.username}
-                  {member.id === country.leader_id && <span className="sr-only"> (leader)</span>}
-                </span>
-              </S.MemberChip>
-            ))}
-          </S.MemberChips>
-        )}
-        {latest && (
-          <S.Disclosure>
-            <summary>
-              Election {ordered.indexOf(latest) + 1} results <ChevronDown aria-hidden size={15} />
-            </summary>
-            <div style={{marginTop: 12}}>
-              <Results election={latest} state={state} />
-            </div>
-          </S.Disclosure>
-        )}
-        {canApply && !!country.leader_id && renderApply(country)}
-      </S.Card>
-    );
-  };
-
   // A reason that applies to every card below, so it is said once instead of on each card
   const renderNotice = () => {
-    let notice = '';
-    if (state.tournament.status === 'upcoming')
-      notice = `Applications open at kickoff, ${date(state.tournament.starts_at)}, once each country has elected its leader. Until then, the organizer places players.`;
-    else if (active && openRequest) {
-      const receiving = state.tribes.find((country) => country.id === openRequest.tribe_id)?.name ?? 'another country';
-      notice =
-        openRequest.kind === 'invitation'
-          ? `${receiving} has invited you. Accept or decline the invitation before applying somewhere else.`
-          : `You have an open application to ${receiving}. Cancel it to apply somewhere else.`;
-    }
+    const notice =
+      state.tournament.status === 'upcoming'
+        ? `Applications open at kickoff, ${date(state.tournament.starts_at)}, once each country has elected its leader. Until then, the organizer places players.`
+        : applyNotice(state);
     if (!notice) return null;
     return (
       <S.GroupNote>
@@ -224,75 +65,70 @@ const Rosters = ({act, busy, now, state, tribe, uploadEmblem}: TribesPanelProps)
     );
   };
 
-  // While the country votes, the ballot is the one thing to do here, so it opens the page. The country's own card
-  // and its citizens follow. Once the result is in, the country leads again and the result sits beside its citizens.
+  // A citizen's own country, in short: who leads it, how full it is, and what waits for this player at its town hall
   const renderOwnCountry = (country: Tribe) => {
-    const election = <Election act={act} busy={busy} country={country} now={now} state={state} />;
-    const profile = (
+    const election = electionSchedule(country.elections).current;
+    const leader = country.leader_id === state.viewer?.id;
+    const voting = !!election && electionPhase(election, now) === 'open';
+    const voted = voting && country.members.some((member) => member.id === election.my_vote);
+    // Players who applied to join wait for the leader's answer
+    const waiting = leader
+      ? pending.filter((entry) => entry.kind === 'application' && entry.tribe_id === country.id).length
+      : 0;
+    return (
       <S.Card $accent={country.color}>
         <S.CountryHead>
-          <Flag code={country.country_code} name={country.name} size={84} />
+          <Flag code={country.country_code} name={country.name} size={64} />
           <S.CountryName>
             <S.Eyebrow>Your country</S.Eyebrow>
             <h2>{country.name}</h2>
-            <S.Hint>Citizens elect a leader, build houses and decide who can join.</S.Hint>
+            <S.Hint>Its election, its citizens and who joins it are decided at its town hall.</S.Hint>
           </S.CountryName>
-          {country.emblem_image && (
-            <S.EmblemImage $color={country.color} $size={48} title="Country emblem">
-              <img alt="Country emblem" draggable={false} src={country.emblem_image} />
-            </S.EmblemImage>
+          {go && (
+            <S.Button onClick={() => go(hallLink(country))} type="button">
+              <ItemIcon item="town_hall" size={22} /> Open the town hall <ArrowRight aria-hidden size={16} />
+            </S.Button>
           )}
         </S.CountryHead>
+        {(voting || waiting > 0) && (
+          <S.Actions style={{marginTop: 14}}>
+            {voting && (
+              <S.Badge $tone={voted ? 'green' : 'gold'}>
+                <Vote aria-hidden size={12} />
+                {voted ? 'Voting is open: your vote is in' : 'Voting is open: your vote is needed'}
+              </S.Badge>
+            )}
+            {waiting > 0 && (
+              <S.Badge $tone="gold">
+                <Inbox aria-hidden size={12} />
+                {plural(waiting, 'request')} to join {waiting === 1 ? 'waits' : 'wait'} for your answer
+              </S.Badge>
+            )}
+          </S.Actions>
+        )}
         <S.Facts>
           <S.Fact>
             <span>Leader</span>
-            <strong>{renderLeader(country)}</strong>
+            <strong>
+              <LeaderName country={country} state={state} />
+            </strong>
           </S.Fact>
           <S.Fact>
-            <span>Houses</span>
+            <span>Citizens</span>
             <strong>
-              {country.members.length} of {count(country.shelter)} taken
+              {count(country.members.length)} in {plural(country.shelter, 'house')}
             </strong>
           </S.Fact>
           <S.Fact>
             <span>Fee to join</span>
-            <strong>{count(fee(country))} TNB</strong>
+            <strong>{count(joinFee(state, country))} TNB</strong>
           </S.Fact>
         </S.Facts>
-        {leader && (
-          <S.Hint style={{marginTop: 14}}>
-            You lead {country.name}. You cannot leave or move to another country until another citizen is elected.
-          </S.Hint>
-        )}
-        {leader && uploadEmblem && active && (
-          <div style={{marginTop: 14}}>
-            <EmblemPicker disabled={busy} onPick={handlePick} text="Change country emblem" />
-          </div>
-        )}
       </S.Card>
-    );
-    return electing ? (
-      <>
-        {election}
-        <S.Split>
-          {profile}
-          {renderCitizens(country)}
-        </S.Split>
-      </>
-    ) : (
-      <>
-        {profile}
-        <S.Split>
-          {election}
-          {renderCitizens(country)}
-        </S.Split>
-      </>
     );
   };
 
-  const renderRequests = () => (
-    <Requests act={act} active={active} applications={applications} busy={busy} state={state} />
-  );
+  const renderRequests = () => <Requests act={act} active={active} applications={personal} busy={busy} state={state} />;
 
   // Citizens follow the schedule on their own election card. Everyone else sees it here, once for every country.
   const renderSchedule = () => {
@@ -384,21 +220,9 @@ const Rosters = ({act, busy, now, state, tribe, uploadEmblem}: TribesPanelProps)
     <S.Stack>
       {/* Someone without a country came to answer their invitation or follow their application, so it leads */}
       {!tribe && renderRequests()}
-      {tribe ? renderOwnCountry(tribe) : renderWithoutCountry()}
-      {tribe && leader && active && (
-        <S.Grid $even>
-          <Invite act={act} busy={busy} country={tribe} reveal={inviting} state={state} />
-          <Requests
-            act={act}
-            active={active}
-            applications={applications}
-            busy={busy}
-            empty={`Nothing is waiting. Invitations you send and players who apply to join ${tribe.name} show up here.`}
-            state={state}
-          />
-        </S.Grid>
-      )}
-      {tribe && !(leader && active) && renderRequests()}
+      {!tribe && renderWithoutCountry()}
+      {tribe && (hall ? renderOwnCountry(tribe) : <Government {...props} tribe={tribe} />)}
+      {tribe && renderRequests()}
       {!!others.length && (
         <section aria-labelledby={countriesHeading}>
           <S.GroupTitle>
@@ -411,17 +235,6 @@ const Rosters = ({act, busy, now, state, tribe, uploadEmblem}: TribesPanelProps)
           </S.GroupTitle>
           <S.Cards $min={300}>{others.map(renderCountry)}</S.Cards>
         </section>
-      )}
-      {tribe && removing.removal && (
-        <RemovalDialog
-          busy={busy}
-          check={removing.removal.check}
-          country={tribe}
-          member={removing.removal.member}
-          onClose={removing.close}
-          onConfirm={handleRemovalConfirm}
-          state={state}
-        />
       )}
     </S.Stack>
   );

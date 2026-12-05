@@ -1812,6 +1812,14 @@ export const TallyBar = styled.div<{$value: number; $winner?: boolean}>`
   }
 `;
 
+// Another country's card in its town hall, kept to the width it has among the other countries
+export const Visit = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 560px;
+`;
+
 // One of the three things a vote takes, with where the viewer is among them
 export const VoteStep = styled.li<{$state: 'done' | 'next' | 'now'}>`
   align-items: flex-start;

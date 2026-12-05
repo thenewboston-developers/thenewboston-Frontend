@@ -42,14 +42,16 @@ const OPEN = ['queued', 'working'];
 const TOWN_NOTES: Record<string, string> = {
   food_store:
     'Every country has one food store, on its capital since kickoff. It cannot be demolished, and it grows only by upgrading.',
+  marketplace: 'Every country has one marketplace, on its capital since kickoff. It cannot be upgraded or demolished.',
   shipping_depot:
     'Every country has one shipping depot, on its capital since kickoff. It cannot be upgraded or demolished.',
+  town_hall: 'Every country has one town hall, on its capital since kickoff. It cannot be upgraded or demolished.',
   treasury: 'Every country has one treasury, on its capital since kickoff. It cannot be upgraded or demolished.',
   warehouse:
     'Every country has one warehouse, on its capital since kickoff. It cannot be demolished, and it grows only by upgrading.',
 };
 
-// Only buildings have levels, and the treasury and the shipping depot have just the one
+// Only buildings have levels, and the treasury, the shipping depot, the marketplace and the town hall have just the one
 const statusText = (catalog: Catalog, building: TribesBuilding) => {
   if (building.status === 'constructing') return 'Under construction';
   if (building.status === 'upgrading') return `Upgrading to level ${building.level + 1}`;

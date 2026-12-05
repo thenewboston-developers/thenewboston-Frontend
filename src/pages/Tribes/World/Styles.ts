@@ -355,14 +355,16 @@ export const Outlook = styled.p`
 `;
 
 // One of the country's own places, opened under the plot map: its shelves, its form or what is made there
-export const Place = styled.section`
+// A place that is a whole page stands below the plot's card, on the page itself, so its own cards keep their width
+export const Place = styled.section<{$page?: boolean}>`
   animation: ${fadeIn} 0.2s ${easing.out} both;
-  border-top: 1px solid ${palette.line};
+  border-top: ${({$page}) => ($page ? 'none' : `1px solid ${palette.line}`)};
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  margin-top: 20px;
-  padding-top: 18px;
+  gap: ${({$page}) => ($page ? '18px' : '16px')};
+  margin-top: ${({$page}) => ($page ? '0' : '20px')};
+  padding-top: ${({$page}) => ($page ? '0' : '18px')};
+  scroll-margin-top: 88px;
 
   h4 {
     color: ${palette.text};
@@ -371,10 +373,21 @@ export const Place = styled.section`
   }
 `;
 
-export const PlaceHead = styled.div`
+// The bar a page opens with is a card of its own, since no card holds it
+export const PlaceHead = styled.div<{$bar?: boolean}>`
   align-items: center;
   display: flex;
   gap: 12px;
+
+  ${({$bar}) =>
+    $bar &&
+    css`
+      background: ${palette.white};
+      border: 1px solid ${palette.line};
+      border-radius: 16px;
+      box-shadow: ${shadows.card};
+      padding: 14px 18px;
+    `}
 
   > div {
     flex: 1;

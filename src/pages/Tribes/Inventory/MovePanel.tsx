@@ -274,7 +274,7 @@ const MovePanel = ({
       {empty && (
         <S.Reason>
           <Info aria-hidden size={14} />
-          {closed ?? `Gather or craft ${goodsName(item)} from Production, or buy it in the Marketplace.`}
+          {closed ?? `Gather or craft ${goodsName(item)} from Production, or buy it at the marketplace.`}
         </S.Reason>
       )}
       {!empty && !onOpen && renderForm()}
@@ -303,7 +303,7 @@ const MovePanel = ({
         {onMarket && (
           <S.TextButton onClick={onMarket} type="button">
             <Store aria-hidden size={14} />
-            Buy or sell in the Marketplace
+            Buy or sell at the marketplace
           </S.TextButton>
         )}
         <S.TextButton aria-controls={`${id}-about`} aria-expanded={aboutOpen} onClick={onAbout} type="button">
