@@ -84,8 +84,9 @@ test('a leader answers applications first and can withdraw an invitation', async
   expect(button('Withdraw')).toHaveAccessibleName('Withdraw: kai is invited to United States');
 });
 
-test('the payer agrees to a fee that rose before anything is charged', async () => {
-  state.applications = [invitation({max_fee: 20})];
+test('an applicant who pays agrees to a fee that rose before anything is charged', async () => {
+  state.viewer = {...state.viewer!, id: 99, is_participant: false, tribe_id: null, username: 'kai'};
+  state.applications = [invitation({inviter_id: null, kind: 'application', max_fee: 20, payer: 'personal'})];
   await render();
   expect(container).toHaveTextContent(
     'The fee rose to 40 TNB. You agreed to 20 TNB, so nothing is charged until you agree to the new fee.',
@@ -94,7 +95,7 @@ test('the payer agrees to a fee that rose before anything is charged', async () 
   expect(action).toHaveBeenCalledWith('confirm_fee', {application_id: 5, max_fee: 40});
 });
 
-test('an invited player sees the country and cannot accept above the agreed fee', async () => {
+test('an invited player sees the country and can still accept after the fee rose', async () => {
   state.viewer = {...state.viewer!, id: 99, is_participant: false, tribe_id: null, username: 'kai'};
   state.applications = [invitation()];
   await render();
@@ -106,13 +107,13 @@ test('an invited player sees the country and cannot accept above the agreed fee'
   expect(action).toHaveBeenLastCalledWith('accept_invite', {application_id: 5, max_fee: 40});
   await act(async () => button('Decline').click());
   expect(action).toHaveBeenLastCalledWith('decline_invite', {application_id: 5});
+  // Sent at 20 TNB before the country grew: the invitation keeps that fee and nobody has to agree again
   state.applications = [invitation({max_fee: 20})];
   await render();
-  expect(button('Accept')).toBeDisabled();
-  expect(container).toHaveTextContent(
-    'The fee rose to 40 TNB. maya agreed to 20 TNB and has to agree to the new fee first.',
-  );
-  expect(button('Decline')).not.toBeDisabled();
+  expect(container).toHaveTextContent('Free for you: the 20 TNB fee is paid from United States’ treasury');
+  expect(container).not.toHaveTextContent('The fee rose');
+  await act(async () => button('Accept').click());
+  expect(action).toHaveBeenLastCalledWith('accept_invite', {application_id: 5, max_fee: 20});
 });
 
 test('nothing can be answered once the tournament is over', async () => {

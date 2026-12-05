@@ -21,6 +21,7 @@ export interface RequestView {
   // The viewer pays, the fee rose above what they agreed to, and somebody else is waiting on them
   confirm: boolean;
   detail: string;
+  // What would be charged now: the country's fee, or the lower one an invitation was sent at
   fee: number;
   kind: string;
   notes: RequestNote[];
@@ -99,10 +100,14 @@ export const requestView = (state: TribesState, application: TribesApplication):
   const {viewer} = state;
   const country = state.tribes.find((entry) => entry.id === application.tribe_id);
   const place = country?.name ?? 'this country';
-  const fee = country ? joinFee(state, country) : 0;
-  const agreed = application.max_fee ?? null;
-  const risen = agreed !== null && fee > agreed;
   const invitation = application.kind === 'invitation';
+  const current = country ? joinFee(state, country) : 0;
+  const agreed = application.max_fee ?? null;
+  // An invitation keeps the fee it was sent at, so a country that grew since never holds the invited player up
+  const kept = invitation && agreed !== null && agreed < current;
+  const fee = kept ? agreed : current;
+  // Only an application waits for whoever pays to agree to a fee that rose
+  const risen = !invitation && agreed !== null && current > agreed;
   const mine = application.user_id === viewer?.id;
   const leading = !!country && country.leader_id === viewer?.id;
   const inviting = application.inviter_id === viewer?.id;
@@ -202,6 +207,7 @@ export const requestView = (state: TribesState, application: TribesApplication):
 
   // An invited player is never charged, so their own invitation says so before it says who pays
   let cost = `Fee now ${count(fee)} TNB, paid from ${payerName}`;
+  if (kept) cost = `Fee ${count(fee)} TNB, kept from when it was sent, paid from ${payerName}`;
   if (invitation && mine) cost = `Free for you: the ${count(fee)} TNB fee is paid from ${payerName}`;
 
   const ago = sentAgo(state, application);
