@@ -1,4 +1,4 @@
-import {TribesJob, TribesSite} from 'types/tribes';
+import {TribesGathering, TribesJob, TribesSite} from 'types/tribes';
 
 import {testState} from '../testState';
 
@@ -205,6 +205,28 @@ describe('plotsFor', () => {
     const plots = [plot(1, 'land'), plot(2, 'sea')];
     expect(plotsFor(plots, 'timber').map((entry) => entry.id)).toEqual([1]);
     expect(plotsFor(plots, 'fish').map((entry) => entry.id)).toEqual([2]);
+  });
+
+  it('ranks known estimates by yield, supply and competition with a stable final tie', () => {
+    const surveyed = (id: number, detail: Partial<TribesGathering> = {}) => ({
+      ...plot(id, 'land', {timber: 32}),
+      gathering: {
+        timber: {buildings: 0, estimated_hour_yield: 10, remaining: 100, renewable: true, workers: 0, ...detail},
+      },
+    });
+    const plots = [
+      surveyed(5, {estimated_hour_yield: 2, remaining: 10000}),
+      surveyed(4, {remaining: 50}),
+      surveyed(3, {workers: 1}),
+      surveyed(7, {buildings: 2}),
+      surveyed(2),
+      surveyed(1),
+      surveyed(6, {estimated_hour_yield: 0, remaining: 0}),
+      // Missing data must not be presented as an empty deposit with an estimate of zero.
+      plot(8, 'land', {timber: 256}),
+    ];
+    expect(plotsFor(plots, 'timber').map((entry) => entry.id)).toEqual([1, 2, 3, 7, 4, 5, 6, 8]);
+    expect(plots.map((entry) => entry.id)).toEqual([5, 4, 3, 7, 2, 1, 6, 8]);
   });
 });
 

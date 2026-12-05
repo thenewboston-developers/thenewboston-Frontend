@@ -4,7 +4,7 @@
 
 import {Tribe, TribesAccount, TribesJob, TribesPlot, TribesSiteName, TribesState, TribesStore} from 'types/tribes';
 
-import {count, isPlaced, label, ownedPlots, storeOf} from '../common';
+import {count, isPlaced, label, ownedPlots, plural, storeOf} from '../common';
 import {placeName} from '../places';
 
 type Catalog = TribesState['catalog'];
@@ -420,14 +420,33 @@ export const packRoom = (state: TribesState, tribe: Tribe | undefined, now: numb
   return {ahead: Math.max(0, Math.floor(Math.round(ahead * 1e6) / 1e6)), now: Math.max(0, free)};
 };
 
-// The plots a resource can be gathered on, the ones with the most of it first. Without the server's word on what a
-// plot holds, only the plain rule is applied: fish come from the sea and everything else from land.
+// Compare the gather the player could start now, then remaining supply and competition. An estimate of zero is
+// known, not missing. Older responses keep their terrain-based ordering.
 export const plotsFor = (plots: TribesPlot[], item: string) =>
   plots
     .filter((plot) =>
       plot.resources ? (plot.resources[item] ?? 0) > 0 : (plot.terrain === 'sea') === (item === 'fish'),
     )
-    .sort((a, b) => (b.resources?.[item] ?? 0) - (a.resources?.[item] ?? 0) || a.id - b.id);
+    .sort((a, b) => {
+      const first = a.gathering?.[item];
+      const second = b.gathering?.[item];
+      if (first && second)
+        return (
+          second.estimated_hour_yield - first.estimated_hour_yield ||
+          second.remaining - first.remaining ||
+          first.workers + first.buildings - second.workers - second.buildings ||
+          a.id - b.id
+        );
+      if (first || second) return first ? -1 : 1;
+      return (b.resources?.[item] ?? 0) - (a.resources?.[item] ?? 0) || a.id - b.id;
+    });
+
+// The same concise comparison in the native picker and the map's hover labels.
+export const gatheringDescription = (plot: TribesPlot, item: string) => {
+  const detail = plot.gathering?.[item];
+  if (!detail) return 'Supply and yield unavailable';
+  return `${count(detail.remaining)} left · ${plural(detail.workers, 'other worker')} · ${plural(detail.buildings, 'building')} · ~${count(detail.estimated_hour_yield)} next hour`;
+};
 
 // The viewer's own gathers that ended early because their pack was full, the latest first. A gather that has stopped
 // has left the queue, so the last few are kept in view for as long as a queue is.

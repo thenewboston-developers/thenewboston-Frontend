@@ -77,6 +77,16 @@ export interface TribesOutput {
   stored: number;
   capacity: number;
 }
+// The deposit used when gathering this resource on a plot. Private to citizens of its country.
+export interface TribesGathering {
+  remaining: number;
+  renewable: boolean;
+  // Other citizens and production buildings currently drawing from this same deposit.
+  workers: number;
+  buildings: number;
+  // A one-hour gather starting now, using the viewer's current tools and pack space. Not a forecast for queued work.
+  estimated_hour_yield: number;
+}
 export interface TribesPlot {
   id: number;
   x: number;
@@ -88,6 +98,7 @@ export interface TribesPlot {
   buildings: string[];
   // How many of the plot's tiles hold each resource. Sent only for the viewer's own country's plots.
   resources?: TribesInventory;
+  gathering?: Record<string, TribesGathering>;
   claim_costs?: TribesInventory;
   settlement_seconds?: number;
   claim?: null | {id: number; tribe_id: number; user_id: number; start_at: string; end_at: string};

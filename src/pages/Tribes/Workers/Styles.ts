@@ -595,6 +595,59 @@ export const PlotCell = styled.rect<{$chosen: boolean; $open: boolean; $sea: boo
   ${still};
 `;
 
+export const PlotDetails = styled.dl`
+  background: ${palette.paper};
+  border: 1px solid ${palette.lineSoft};
+  border-radius: 12px;
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  margin: 0;
+  padding: 12px 14px;
+
+  dt {
+    color: ${palette.muted};
+    font-size: 11px;
+    font-weight: 600;
+    margin-bottom: 5px;
+  }
+
+  dd {
+    color: ${palette.text};
+    font-feature-settings: 'tnum';
+    font-size: 15px;
+    font-weight: 700;
+    margin: 0;
+  }
+
+  small {
+    color: ${palette.muted};
+    display: block;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.4;
+    margin-top: 3px;
+  }
+`;
+
+export const PlotEstimateNote = styled.p`
+  color: ${palette.muted};
+  font-size: 11.5px;
+  line-height: 1.5;
+  margin: 0;
+`;
+
+export const PlotRecommendation = styled.div`
+  align-items: baseline;
+  color: ${palette.moss};
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 12px;
+  font-weight: 650;
+  gap: 4px 12px;
+  justify-content: space-between;
+`;
+
 export const Next = styled.li`
   align-items: center;
   border-top: 1px solid ${palette.lineSoft};

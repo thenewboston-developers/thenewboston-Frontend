@@ -12,12 +12,15 @@ const HEIGHT = 168;
 // shortcut for a pointer: the list above it offers the same plots to everyone.
 const PlotPicker = ({
   chosen,
+  descriptions = {},
   names = {},
   onChoose,
   open,
   plots,
 }: {
   chosen?: number;
+  // The same supply, competition and yield comparison shown by the native picker.
+  descriptions?: Record<number, string>;
   // What the country's plots are called, by plot id
   names?: Record<number, string>;
   onChoose: (plotId: number) => void;
@@ -49,7 +52,7 @@ const PlotPicker = ({
               x={plot.x - left + 0.06}
               y={plot.y - top + 0.06}
             >
-              <title>{names[plot.id] ?? plotName(plot)}</title>
+              <title>{descriptions[plot.id] ?? names[plot.id] ?? plotName(plot)}</title>
             </S.PlotCell>
           );
         })}

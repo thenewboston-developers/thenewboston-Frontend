@@ -138,6 +138,17 @@ const settled = () => {
   return state;
 };
 
+const surveyed = () => {
+  const state = settled();
+  state.plots[0].gathering = {
+    timber: {buildings: 1, estimated_hour_yield: 8, remaining: 500, renewable: true, workers: 2},
+  };
+  state.plots[1].gathering = {
+    timber: {buildings: 0, estimated_hour_yield: 10, remaining: 1200, renewable: true, workers: 0},
+  };
+  return state;
+};
+
 // A catalog with goods made by hand, at the furnace and at the workshop, next to the building, the weapon and the
 // defense it also has recipes for. The country holds wheat for twelve loaves and timber for ten lumber, and the
 // player's pack wheat for two loaves.
@@ -550,6 +561,91 @@ describe('the work queue', () => {
 });
 
 describe('gathering', () => {
+  it('compares supply, competing workers and buildings, and next-hour yield in the picker and map', async () => {
+    await render(surveyed());
+    const gather = card('Gather resources');
+    const where = field<HTMLSelectElement>(gather, 'select[name="plot_id"]');
+    expect(where.value).toBe('3');
+    expect(Array.from(where.options).map((entry) => entry.textContent)).toEqual([
+      'Southeast forest · Best estimate · 1,200 left · 0 other workers · 0 buildings · ~10 next hour',
+      'Capital · 500 left · 2 other workers · 1 building · ~8 next hour',
+    ]);
+    expect(gather).toHaveTextContent('Best estimate selected');
+    const detail = field(gather, '[aria-label="Selected gathering deposit"]');
+    expect(detail).toHaveTextContent('Remaining supply1,200 timberRegrows over time');
+    expect(detail).toHaveTextContent('Competing workers0 other workers0 buildings drawing here');
+    expect(detail).toHaveTextContent('Expected next hour~10 timberIf you started now');
+    await click(mapPlot('Capital · 500 left · 2 other workers · 1 building · ~8 next hour'));
+    expect(where.value).toBe('1');
+    expect(detail).toHaveTextContent('Remaining supply500 timber');
+    expect(detail).toHaveTextContent('Competing workers2 other workers1 building drawing here');
+    expect(detail).toHaveTextContent('Expected next hour~8 timber');
+    await click(button('Choose best plot'));
+    expect(where.value).toBe('3');
+  });
+
+  it('preserves an explicit dropdown choice when fresh estimates change the recommendation', async () => {
+    const state = surveyed();
+    await render(state);
+    const gather = card('Gather resources');
+    const where = field<HTMLSelectElement>(gather, 'select[name="plot_id"]');
+    await act(async () => {
+      where.value = '1';
+      where.dispatchEvent(new Event('change', {bubbles: true}));
+    });
+    expect(where.value).toBe('1');
+    state.plots[1].gathering!.timber.estimated_hour_yield = 20;
+    await render(state);
+    expect(where.value).toBe('1');
+    await click(button('1h'));
+    await submit(gather);
+    expect(action).toHaveBeenCalledWith('queue_job', {hours: 1, item: 'timber', kind: 'gather', plot_id: 1});
+  });
+
+  it('distinguishes exhausted finite supply from missing data and avoids promising normal yields', async () => {
+    const state = surveyed();
+    state.plots[0].gathering!.timber = {
+      buildings: 1,
+      estimated_hour_yield: 0,
+      remaining: 0,
+      renewable: false,
+      workers: 2,
+    };
+    state.plots[1].gathering = undefined;
+    await render(state);
+    const gather = card('Gather resources');
+    const where = field<HTMLSelectElement>(gather, 'select[name="plot_id"]');
+    expect(where.value).toBe('1');
+    expect(gather).toHaveTextContent('Remaining supply0 timberFinite supply');
+    expect(gather).toHaveTextContent('Expected next hour~0 timber');
+    expect(gather).toHaveTextContent('Southeast forest · Supply and yield unavailable');
+    await click(button('4h'));
+    expect(gather).toHaveTextContent('Up to 0 timber4 hours of work');
+    expect(gather).not.toHaveTextContent('About 40 timber');
+    await click(mapPlot('Southeast forest · Supply and yield unavailable'));
+    expect(gather.querySelector('[aria-label="Selected gathering deposit"]')).toBeNull();
+    expect(gather).toHaveTextContent('Supply and yield are unavailable for this plot.');
+  });
+
+  it('does not extrapolate a next-hour estimate into a longer queued gather or promise a fill time', async () => {
+    const state = surveyed();
+    state.jobs = [gathering({end_at: '2026-12-10T14:00:00Z', start_at: '2026-12-10T12:00:00Z'})];
+    state.viewer!.storage = {capacity: 100, used: 65};
+    state.plots[0].gathering!.timber.estimated_hour_yield = 2;
+    state.plots[1].gathering!.timber.estimated_hour_yield = 3;
+    await render(state);
+    const gather = card('Gather resources');
+    await click(button('4h'));
+    expect(gather).toHaveTextContent('Expected next hour~3 timberIf you started now');
+    expect(gather).toHaveTextContent('Queued work, food and other activity can change the result.');
+    expect(gather).toHaveTextContent('Up to 40 timber4 hours of work');
+    expect(gather).toHaveTextContent('Estimated room after queued work: 15 more timber, at the usual gathering rate.');
+    expect(gather).toHaveTextContent('Gathering stops when your pack fills. Limited supply can make it take longer.');
+    expect(gather).not.toHaveTextContent('About 12 timber');
+    expect(gather).not.toHaveTextContent('Stops after about');
+    expect(button('Queue gathering')).toBeEnabled();
+  });
+
   it('offers only what the country’s land holds, and only the plots that hold it', async () => {
     await render(settled());
     const gather = card('Gather resources');

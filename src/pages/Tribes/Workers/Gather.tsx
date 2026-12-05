@@ -11,6 +11,7 @@ import {palette} from '../theme';
 import Amount from './Amount';
 import {
   clock,
+  gatheringDescription,
   gatherItems,
   gatherRate,
   haul,
@@ -47,6 +48,8 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
   const name = label(chosen).toLowerCase();
   const places = plotsFor(plots, chosen);
   const plot = places.find((entry) => entry.id === plotId) ?? places[0];
+  const gathering = plot?.gathering?.[chosen];
+  const recommended = places[0]?.gathering?.[chosen] ? places[0] : undefined;
   const queue = workQueue(state, now);
   const most = maxHours(queue);
   const rate = gatherRate(state, tribe, chosen);
@@ -59,6 +62,16 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
   const blocked = !plot || most < 1 || amount > most || full;
   // The hours chosen are counted only while the pack is due to have room for any of the haul
   const planned = amount > 0 && room.ahead >= 1;
+  // Work ahead may gather less than its usual rate, or make space before this job starts. The current snapshot
+  // cannot promise how much space will remain, so only the pack's full capacity bounds that later gather.
+  const potential = Math.min(
+    rate.perHour * amount,
+    queue.jobs.length ? (state.viewer?.storage.capacity ?? room.ahead) : room.now,
+  );
+  const upperBound = gathering && !gathering.renewable ? Math.min(potential, gathering.remaining) : potential;
+
+  const describePlot = (entry: (typeof places)[number]) =>
+    `${placeName(state, entry)}${entry.id === recommended?.id ? ' · Best estimate' : ''} · ${gatheringDescription(entry, chosen)}`;
 
   const renderInventoryLink = (text: string) =>
     go ? (
@@ -131,7 +144,9 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
 
   const renderOption = (entry: string) => {
     const entryRate = gatherRate(state, tribe, entry);
-    const found = plotsFor(plots, entry).length > 0;
+    const entryPlots = plotsFor(plots, entry);
+    const found = entryPlots.length > 0;
+    const estimated = entryPlots.some((entryPlot) => entryPlot.gathering?.[entry]);
     return (
       <S.Option $off={!found} key={entry}>
         <input
@@ -145,7 +160,9 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
         <span>
           <ItemIcon item={entry} size={34} />
           <strong>{label(entry)}</strong>
-          <small>{found ? `${count(entryRate.perHour)} an hour` : 'Not on your land'}</small>
+          <small>
+            {found ? `${estimated ? 'Up to ' : ''}${count(entryRate.perHour)} an hour` : 'Not on your land'}
+          </small>
           {found && entryRate.halved && (
             <S.OptionMark $tone="slow" title="Half speed while your country is hungry">
               ½
@@ -180,8 +197,22 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
         <S.PackRoom $tone="warn" role="status">
           <TriangleAlert size={14} />
           <span>
-            The work already queued will fill your pack, so this gather would end as it starts.{' '}
+            {gathering
+              ? 'At the usual rate, the work already queued would fill your pack. This gather could end as it starts.'
+              : 'The work already queued will fill your pack, so this gather would end as it starts.'}{' '}
             {renderInventoryLink('Make room in Inventory')} before then.
+          </span>
+        </S.PackRoom>
+      );
+    if (gathering)
+      return (
+        <S.PackRoom $tone={plan.stops ? 'warn' : undefined}>
+          <Info color={palette.faint} size={14} />
+          <span>
+            {room.ahead === room.now
+              ? `Your pack has room for ${count(room.ahead)} more ${name}.`
+              : `Estimated room after queued work: ${count(room.ahead)} more ${name}, at the usual gathering rate.`}{' '}
+            Gathering stops when your pack fills. Limited supply can make it take longer.
           </span>
         </S.PackRoom>
       );
@@ -205,7 +236,9 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
 
   const renderWhen = () => {
     if (!amount) return 'Choose how long to gather';
-    if (!planned) return 'Ends at once in a full pack';
+    if (!planned) return gathering ? 'May stop at once if your pack is full' : 'Ends at once in a full pack';
+    if (gathering)
+      return `${plural(amount, 'hour')} of work · ends by ${clock(queue.endsAt + amount * 3600 * 1000, now)}`;
     const ready = clock(queue.endsAt + plan.seconds * 1000, now);
     return plan.stops
       ? `Stops after about ${span(plan.seconds)} · around ${ready}`
@@ -231,16 +264,65 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
             <select name="plot_id" onChange={(event) => setPlotId(Number(event.target.value))} required value={plot.id}>
               {places.map((entry) => (
                 <option key={entry.id} value={entry.id}>
-                  {placeName(state, entry)}
+                  {recommended ? describePlot(entry) : placeName(state, entry)}
                 </option>
               ))}
             </select>
           </S.IconControl>
         </S.Field>
+        {recommended && (
+          <S.PlotRecommendation>
+            <span>
+              {plot.id === recommended.id
+                ? 'Best estimate selected'
+                : `Best estimate: ${placeName(state, recommended)}`}
+            </span>
+            {plot.id !== recommended.id && (
+              <S.TextButton onClick={() => setPlotId(recommended.id)} type="button">
+                Choose best plot
+              </S.TextButton>
+            )}
+          </S.PlotRecommendation>
+        )}
+        {gathering && (
+          <S.PlotDetails aria-label="Selected gathering deposit">
+            <div>
+              <dt>Remaining supply</dt>
+              <dd>
+                {count(gathering.remaining)} {name}
+                <small>{gathering.renewable ? 'Regrows over time' : 'Finite supply'}</small>
+              </dd>
+            </div>
+            <div>
+              <dt>Competing workers</dt>
+              <dd>
+                {plural(gathering.workers, 'other worker')}
+                <small>{plural(gathering.buildings, 'building')} drawing here</small>
+              </dd>
+            </div>
+            <div>
+              <dt>Expected next hour</dt>
+              <dd>
+                ~{count(gathering.estimated_hour_yield)} {name}
+                <small>If you started now</small>
+              </dd>
+            </div>
+          </S.PlotDetails>
+        )}
+        {!gathering && recommended && <S.Note>Supply and yield are unavailable for this plot.</S.Note>}
+        {recommended && (
+          <S.PlotEstimateNote>
+            Supply and competition refer to the deposit you would gather from. Estimates use your current tools and pack
+            space. Queued work, food and other activity can change the result.
+          </S.PlotEstimateNote>
+        )}
         {plots.length > 1 && (
           <>
             <PlotPicker
               chosen={plot.id}
+              descriptions={
+                recommended ? Object.fromEntries(places.map((entry) => [entry.id, describePlot(entry)])) : undefined
+              }
               names={placeNames(state)}
               onChoose={setPlotId}
               open={places.map((entry) => entry.id)}
@@ -270,6 +352,14 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
         )}
       </S.Step>
     );
+  };
+
+  const renderYield = () => {
+    if (gathering)
+      return planned
+        ? `Up to ${count(upperBound)} ${name}`
+        : `About ${count(gathering.estimated_hour_yield)} ${name} in the next hour`;
+    return planned ? `About ${count(plan.amount)} ${name}` : `${count(rate.perHour)} ${name} an hour`;
   };
 
   return (
@@ -321,12 +411,13 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
           <S.SummaryMain>
             <ItemIcon item={chosen} size={34} />
             <div>
-              <strong>
-                {planned ? `About ${count(plan.amount)} ${name}` : `${count(rate.perHour)} ${name} an hour`}
-              </strong>
+              <strong>{renderYield()}</strong>
               <small>{renderWhen()}</small>
             </div>
           </S.SummaryMain>
+          {gathering && planned && (
+            <S.Note>Maximum with enough supply and pack space; actual yield may be lower.</S.Note>
+          )}
           {renderNote()}
         </S.Summary>
       </ActionForm>
