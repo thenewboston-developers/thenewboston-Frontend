@@ -1,89 +1,174 @@
-import styled from 'styled-components';
+import styled, {css} from 'styled-components';
 
-import {easing, palette, shadows} from '../theme';
+import UModal from 'components/Modal';
+import {breakpoints} from 'styles';
+
+import {Banner as UBanner, Button as UButton, Card as UCard, Spinner as USpinner} from '../Styles';
+import {easing, fadeUp, fonts, palette, pop, pulse, shadows} from '../theme';
 
 export * from '../Styles';
 
-export const Member = styled.li`
-  align-items: center;
-  border-bottom: 1px solid ${palette.lineSoft};
-  display: flex;
-  font-size: 13.5px;
+export type StatusTone = 'counting' | 'open' | 'quiet' | 'upcoming';
+
+const STATUS: Record<StatusTone, {background: string; border: string; color: string}> = {
+  counting: {background: palette.goldWash, border: '#efdcae', color: palette.goldDeep},
+  open: {background: '#e8f2e6', border: '#cfe2cb', color: '#2a6248'},
+  quiet: {background: '#f1ede2', border: palette.line, color: palette.muted},
+  upcoming: {background: palette.skyWash, border: '#c7e0ee', color: '#24678c'},
+};
+
+export type ReceiptTone = 'done' | 'error' | 'quiet' | 'warning';
+
+const RECEIPT: Record<ReceiptTone, {color: string; icon: string}> = {
+  done: {color: '#2a6248', icon: palette.leaf},
+  error: {color: palette.emberDeep, icon: palette.ember},
+  quiet: {color: palette.muted, icon: palette.faint},
+  warning: {color: palette.goldDeep, icon: palette.gold},
+};
+
+// A country card's apply button and the fee choice it opens
+export const Apply = styled.div`
+  display: grid;
   gap: 8px;
-  padding: 8px 0;
+  margin-top: 16px;
 
-  &:last-child {
-    border-bottom: 0;
+  > button svg {
+    transition: transform 0.2s ${easing.out};
   }
 
-  > div:first-child {
-    flex: 1;
-    min-width: 0;
+  > button[aria-expanded='true'] svg {
+    transform: rotate(180deg);
   }
 
-  strong {
-    overflow-wrap: anywhere;
+  @media (prefers-reduced-motion: reduce) {
+    > button svg {
+      transition: none;
+    }
   }
 `;
 
-export const Members = styled.ul`
-  border-top: 1px solid ${palette.lineSoft};
-  list-style: none;
+export const ApplyForm = styled.div`
+  background: ${palette.paper};
+  border: 1px solid ${palette.lineSoft};
+  border-radius: 12px;
+  padding: 0 14px 14px;
+
+  > form {
+    margin-top: 14px;
+  }
+`;
+
+// Every note the payer choice can show, stacked in one cell: the slot is as tall as the longest at any width
+export const ApplyHints = styled.div`
+  display: grid;
+
+  > * {
+    grid-area: 1 / 1;
+  }
+`;
+
+// What applying leads to, said inside the form the player is about to send
+export const ApplyNote = styled.p`
+  align-items: flex-start;
+  color: ${palette.muted};
+  display: flex;
+  font-size: 12.5px;
+  gap: 7px;
+  line-height: 1.5;
   margin: 0;
+
+  > svg {
+    color: ${palette.faint};
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+`;
+
+export const Ballot = styled.fieldset`
+  border: 0;
+  margin: 0;
+  min-width: 0;
   padding: 0;
 `;
 
-export const TribeCard = styled.article<{$color: string; $own?: boolean}>`
-  background: ${palette.white};
-  border: 1px solid ${({$own}) => ($own ? palette.gold : palette.line)};
-  border-radius: 16px;
-  box-shadow: ${({$own}) => ($own ? shadows.glow : shadows.card)};
+export const BallotActions = styled.div`
   display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-  overflow: hidden;
-  padding: 18px;
-  position: relative;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+
+  @media (max-width: ${breakpoints.mini}) {
+    flex-direction: column-reverse;
+
+    > button {
+      width: 100%;
+    }
+  }
+`;
+
+// Everything under the ballot's dark heading
+export const BallotBody = styled.div`
+  padding: 22px 24px 20px;
+
+  @media (max-width: ${breakpoints.mini}) {
+    padding: 18px 16px 16px;
+  }
+`;
+
+export const BallotEyebrow = styled.p<{$voted?: boolean}>`
+  align-items: center;
+  color: ${({$voted}) => ($voted ? palette.mint : palette.goldBright)};
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 11px;
+  font-weight: 750;
+  gap: 8px 12px;
+  letter-spacing: 0.12em;
+  margin: 0 0 12px;
+  text-transform: uppercase;
+
+  > span:first-child {
+    align-items: center;
+    display: inline-flex;
+    gap: 6px;
+  }
+`;
+
+// The bar the vote is cast from. It takes the color of what the ballot needs next: gold while a choice waits to be
+// cast, green once the vote is recorded.
+export const BallotFooter = styled.div<{$tone?: 'done' | 'ready'}>`
+  align-items: center;
+  background: ${palette.paper};
+  border: 1px solid ${palette.line};
+  border-radius: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  justify-content: space-between;
+  margin-top: 16px;
+  min-height: 78px;
+  padding: 14px 16px;
   transition:
-    box-shadow 0.2s ease,
-    transform 0.2s ${easing.out};
+    background 0.2s ease,
+    border-color 0.2s ease;
 
-  &::before {
-    background: linear-gradient(90deg, ${({$color}) => $color}, ${({$color}) => $color}88);
-    content: '';
-    height: 5px;
-    inset: 0 0 auto;
-    position: absolute;
-  }
+  ${({$tone}) =>
+    $tone === 'ready' &&
+    css`
+      background: ${palette.goldWash};
+      border-color: #e9cd8b;
+    `}
 
-  &:hover {
-    box-shadow: ${({$own}) => ($own ? shadows.glow : shadows.lifted)};
-    transform: translateY(-2px);
-  }
+  ${({$tone}) =>
+    $tone === 'done' &&
+    css`
+      background: #f2f8ef;
+      border-color: #cfe2cb;
+    `}
 
-  h3 {
-    font-size: 16px;
-    font-weight: 700;
-    letter-spacing: -0.015em;
-    margin: 0;
-    overflow-wrap: anywhere;
-  }
-
-  p {
-    color: ${palette.muted};
-    font-size: 13px;
-    line-height: 1.55;
-    margin: 0;
-    overflow-wrap: anywhere;
-  }
-
-  em {
-    color: ${palette.goldDeep};
-    display: block;
-    font-size: 12.5px;
-    margin-top: 2px;
-    overflow-wrap: anywhere;
+  @media (max-width: ${breakpoints.mini}) {
+    align-items: stretch;
+    flex-direction: column;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -91,55 +176,1839 @@ export const TribeCard = styled.article<{$color: string; $own?: boolean}>`
   }
 `;
 
-export const TribeFooter = styled.div`
+// The dark heading of a ballot: the question, and how long is left to answer it. It is the one dark panel on the
+// page while a vote is open, so it is what the eye lands on.
+export const BallotHero = styled.div<{$voted?: boolean}>`
   align-items: center;
-  color: ${palette.faint};
-  display: flex;
-  flex-wrap: wrap;
-  font-size: 12px;
-  font-weight: 600;
-  gap: 10px;
-  justify-content: space-between;
-  margin-top: auto;
-  min-height: 34px;
+  background:
+    radial-gradient(
+      ellipse at 100% 0%,
+      ${({$voted}) => ($voted ? 'rgba(167, 214, 180, 0.2)' : 'rgba(246, 200, 101, 0.26)')},
+      transparent 58%
+    ),
+    linear-gradient(150deg, ${palette.forest} 0%, ${palette.ink} 100%);
+  box-shadow: inset 0 3px 0 ${({$voted}) => ($voted ? palette.leaf : palette.gold)};
+  color: #d7e6dc;
+  display: grid;
+  gap: 18px 28px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 26px 26px 24px;
+
+  h2 {
+    color: ${palette.white};
+    font-family: ${fonts.display};
+    font-size: clamp(24px, 2.6vw, 32px);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  p:not(:first-child) {
+    color: rgba(255, 255, 255, 0.78);
+    font-size: 14.5px;
+    line-height: 1.6;
+    margin: 10px 0 0;
+    max-width: 60ch;
+  }
+
+  p strong {
+    color: ${palette.white};
+    font-weight: 650;
+  }
+
+  @media (max-width: 760px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  @media (max-width: ${breakpoints.mini}) {
+    padding: 22px 16px 20px;
+  }
 `;
 
-export const TribeHead = styled.div`
+export const BallotLine = styled.li`
   align-items: center;
+  border-bottom: 1px solid ${palette.lineSoft};
+  display: flex;
+  font-size: 13px;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 0;
+
+  > svg {
+    color: ${palette.faint};
+    flex-shrink: 0;
+  }
+
+  span {
+    align-items: center;
+    display: inline-flex;
+    gap: 7px;
+    min-width: 0;
+  }
+
+  strong {
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+`;
+
+export const BallotState = styled.span<{$voted?: boolean}>`
+  align-items: center;
+  background: ${({$voted}) => ($voted ? 'rgba(167, 214, 180, 0.14)' : 'rgba(246, 200, 101, 0.16)')};
+  border: 1px solid ${({$voted}) => ($voted ? 'rgba(167, 214, 180, 0.45)' : 'rgba(246, 200, 101, 0.5)')};
+  border-radius: 999px;
+  color: ${({$voted}) => ($voted ? palette.mint : palette.goldBright)};
+  display: inline-flex;
+  font-size: 10.5px;
+  gap: 6px;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  padding: 5px 10px;
+  white-space: nowrap;
+`;
+
+export const Ballots = styled.ul`
+  column-gap: 24px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  list-style: none;
+  margin: 0;
+  padding: 0;
+`;
+
+// The reminder on the overview while the viewer's country votes. Until the viewer has voted it is solid gold, the one
+// bright band on a page of white and dark green cards.
+export const Callout = styled(UBanner)<{$urgent?: boolean}>`
+  align-items: center;
+
+  ${({$urgent}) =>
+    $urgent &&
+    css`
+      background: linear-gradient(120deg, #fbe7b1 0%, ${palette.goldBright} 52%, ${palette.gold} 100%);
+      border-color: #c98f25;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.55),
+        0 10px 28px -14px rgba(230, 170, 60, 0.9);
+      color: #4a3608;
+      gap: 14px;
+      padding: 16px 20px;
+
+      > svg {
+        color: #2b1e05;
+        margin-top: 0;
+      }
+
+      strong {
+        color: #2b1e05;
+        display: block;
+        font-family: ${fonts.display};
+        font-size: 19px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        line-height: 1.25;
+        margin-bottom: 2px;
+      }
+    `}
+
+  @media (max-width: ${breakpoints.mini}) {
+    flex-wrap: wrap;
+
+    > div {
+      flex-basis: calc(100% - 38px);
+    }
+
+    > button {
+      margin-left: 38px;
+    }
+  }
+`;
+
+// The time left to vote, beside the reminder's button
+export const CalloutTime = styled.span`
+  align-items: center;
+  color: #2b1e05;
+  display: inline-flex;
+  flex-shrink: 0;
+  font-feature-settings: 'tnum';
+  font-size: 13px;
+  font-weight: 700;
+  gap: 7px;
+  white-space: nowrap;
+
+  &::before {
+    animation: ${pulse} 1.6s ease-in-out infinite;
+    background: ${palette.emberDeep};
+    border-radius: 50%;
+    box-shadow: 0 0 0 3px rgba(165, 58, 36, 0.2);
+    content: '';
+    height: 7px;
+    width: 7px;
+  }
+
+  @media (max-width: ${breakpoints.mini}) {
+    margin-left: 38px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &::before {
+      animation: none;
+    }
+  }
+`;
+
+// A choice that has not been cast yet is gold, like the button that casts it. The recorded vote is green.
+export const Candidate = styled.label<{$draft?: boolean}>`
+  cursor: pointer;
+  display: block;
+  min-width: 0;
+  position: relative;
+
+  input {
+    cursor: pointer;
+    height: 100%;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    position: absolute;
+    width: 100%;
+    z-index: 1;
+  }
+
+  input:disabled {
+    cursor: not-allowed;
+  }
+
+  input:checked + span {
+    background: ${({$draft}) => ($draft ? palette.goldWash : '#f2f8ef')};
+    border-color: ${({$draft}) => ($draft ? palette.gold : palette.moss)};
+    box-shadow: 0 0 0 1px ${({$draft}) => ($draft ? palette.gold : palette.moss)};
+  }
+
+  input:checked + span [data-mark] {
+    background: ${({$draft}) => ($draft ? palette.gold : palette.moss)};
+    border-color: ${({$draft}) => ($draft ? palette.gold : palette.moss)};
+    color: ${({$draft}) => ($draft ? '#2b1e05' : palette.white)};
+  }
+
+  input:checked + span [data-mark] svg {
+    animation: ${pop} 0.28s ${easing.spring} both;
+    opacity: 1;
+  }
+
+  input:focus-visible + span {
+    border-color: ${palette.gold};
+    box-shadow: ${shadows.focus};
+  }
+
+  input:disabled + span {
+    opacity: 0.55;
+  }
+
+  &:hover input:enabled:not(:checked) + span {
+    border-color: #cfc6ae;
+    box-shadow: ${shadows.card};
+    transform: translateY(-1px);
+  }
+
+  &:hover input:enabled:not(:checked) + span [data-mark] {
+    border-color: ${palette.gold};
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    input:checked + span [data-mark] svg {
+      animation: none;
+    }
+
+    &:hover input:enabled:not(:checked) + span {
+      transform: none;
+    }
+  }
+`;
+
+export const CandidateBody = styled.span`
+  align-items: center;
+  background: ${palette.white};
+  border: 1px solid ${palette.line};
+  border-radius: 14px;
   display: flex;
   gap: 12px;
-  margin-top: 4px;
+  height: 100%;
+  min-height: 70px;
+  padding: 12px 14px;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.15s ease;
+
+  > span:nth-child(2) {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  strong {
+    color: ${palette.text};
+    font-size: 14.5px;
+    font-weight: 650;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+`;
+
+export const Candidates = styled.div`
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr));
+`;
+
+// The player picked for an invitation. It takes the search field's place and its height, so nothing below moves.
+export const Chosen = styled.div<{$blocked?: boolean}>`
+  align-items: center;
+  background: ${({$blocked}) => ($blocked ? palette.goldWash : '#f3f8f1')};
+  border: 1px solid ${({$blocked}) => ($blocked ? '#efdcae' : '#cfe2cb')};
+  border-radius: 12px;
+  display: flex;
+  gap: 11px;
+  min-height: 56px;
+  padding: 7px 8px 7px 10px;
 
   > div {
     flex: 1;
     min-width: 0;
   }
-`;
 
-// Tribes share the width evenly, however many there are
-export const Tribes = styled.div`
-  display: grid;
-  gap: 16px;
-  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
-`;
+  a {
+    color: ${palette.text};
+    display: block;
+    font-size: 14px;
+    font-weight: 700;
+    overflow: hidden;
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 
-export const TribeStats = styled.div`
-  color: ${palette.muted};
-  display: flex;
-  flex-wrap: wrap;
-  font-size: 12px;
-  font-weight: 600;
-  gap: 6px 12px;
+  a:hover {
+    text-decoration: underline;
+  }
 
-  span {
+  a:focus-visible {
+    border-radius: 4px;
+    box-shadow: ${shadows.focus};
+    outline: none;
+  }
+
+  small {
     align-items: center;
-    display: inline-flex;
+    color: ${({$blocked}) => ($blocked ? palette.goldDeep : '#2a6248')};
+    display: flex;
+    font-size: 12px;
+    font-weight: 600;
     gap: 5px;
+    line-height: 1.35;
+    margin-top: 1px;
+  }
+
+  small svg {
+    flex-shrink: 0;
   }
 `;
 
-export const Vacant = styled.li`
-  color: ${palette.faint};
+export const CountryHead = styled.div`
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 20px;
+
+  h2 {
+    font-size: 24px !important;
+    margin: 0 !important;
+  }
+
+  @media (max-width: ${breakpoints.mini}) {
+    h2 {
+      font-size: 20px !important;
+    }
+  }
+`;
+
+export const CountryName = styled.div`
+  flex: 1 1 220px;
+  min-width: 0;
+`;
+
+export const CountryTitle = styled.div`
+  align-items: center;
+  display: flex;
+  gap: 12px;
+  min-width: 0;
+
+  h2 {
+    font-size: 17px !important;
+    margin: 0 !important;
+  }
+
+  small {
+    color: ${palette.faint};
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+  }
+`;
+
+// How long is left to vote, on the ballot's dark heading
+export const Deadline = styled.div<{$urgent?: boolean}>`
+  backdrop-filter: blur(6px);
+  background: rgba(13, 31, 26, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  display: grid;
+  gap: 5px;
+  min-width: 190px;
+  padding: 12px 16px 13px;
+
+  > span {
+    color: rgba(255, 255, 255, 0.62);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  strong {
+    align-items: center;
+    color: ${({$urgent}) => ($urgent ? palette.goldBright : palette.white)};
+    display: flex;
+    font-feature-settings: 'tnum';
+    font-size: 26px;
+    font-weight: 700;
+    gap: 8px;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+
+  small {
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  @media (max-width: 760px) {
+    justify-self: start;
+  }
+
+  @media (max-width: ${breakpoints.mini}) {
+    justify-self: stretch;
+
+    strong {
+      font-size: 24px;
+    }
+  }
+`;
+
+export const Disclosure = styled.details`
+  border-top: 1px solid ${palette.lineSoft};
+  margin-top: 16px;
+  padding-top: 12px;
+
+  > summary {
+    align-items: center;
+    border-radius: 8px;
+    color: ${palette.moss};
+    cursor: pointer;
+    display: flex;
+    font-size: 13px;
+    font-weight: 650;
+    gap: 6px;
+    list-style: none;
+    padding: 4px 0;
+    width: fit-content;
+  }
+
+  > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  > summary svg {
+    transition: transform 0.2s ${easing.out};
+  }
+
+  > summary:focus-visible {
+    box-shadow: ${shadows.focus};
+    outline: none;
+  }
+
+  &[open] > summary svg {
+    transform: rotate(180deg);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    > summary svg {
+      transition: none;
+    }
+  }
+`;
+
+export const ElectionHead = styled.div`
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  justify-content: space-between;
+
+  h2 {
+    font-size: 21px !important;
+    margin: 0 0 6px !important;
+  }
+`;
+
+// A country's election card. While the country votes it stands out from the cards around it, and a link to the
+// ballot lands with its heading clear of the pinned navigation.
+export const ElectionPanel = styled(UCard)<{$live?: boolean}>`
+  scroll-margin-top: 84px;
+
+  ${({$live}) =>
+    $live &&
+    css`
+      border-color: rgba(23, 68, 58, 0.3);
+      box-shadow: ${shadows.lifted};
+    `}
+`;
+
+export const Fact = styled.div`
+  background: ${palette.paper};
+  border: 1px solid ${palette.lineSoft};
+  border-radius: 12px;
+  min-width: 0;
+  padding: 10px 14px;
+
+  > span {
+    color: ${palette.faint};
+    display: block;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    margin-bottom: 4px;
+    text-transform: uppercase;
+  }
+
+  > strong {
+    align-items: center;
+    color: ${palette.text};
+    display: flex;
+    font-size: 14px;
+    font-weight: 650;
+    gap: 8px;
+    min-width: 0;
+  }
+`;
+
+export const Facts = styled.div`
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  margin-top: 18px;
+`;
+
+// A rule that holds for every country card below, said once under the section title
+export const GroupNote = styled.p`
+  align-items: flex-start;
+  color: ${palette.muted};
+  display: flex;
+  flex-basis: 100%;
   font-size: 13px;
-  padding: 10px 0 2px;
+  gap: 8px;
+  line-height: 1.55;
+  margin: 0;
+
+  > svg {
+    color: ${palette.faint};
+    flex-shrink: 0;
+    margin-top: 3px;
+  }
+`;
+
+export const GroupTitle = styled.div`
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  justify-content: space-between;
+  margin: 6px 2px 12px;
+
+  h2 {
+    color: ${palette.text};
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    margin: 0;
+  }
+`;
+
+export const Invite = styled.form`
+  display: grid;
+  gap: 16px;
+  margin-top: 4px;
+
+  fieldset {
+    border: 0;
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    min-width: 0;
+    padding: 0;
+  }
+`;
+
+// What the invitation will say. Every row is always there, so picking a player or a payer never changes its size.
+export const InviteSummary = styled.dl`
+  background: ${palette.paper};
+  border: 1px solid ${palette.lineSoft};
+  border-radius: 12px;
+  display: grid;
+  font-size: 13px;
+  gap: 9px 14px;
+  grid-template-columns: max-content minmax(0, 1fr);
+  margin: 0;
+  padding: 13px 14px;
+
+  dt {
+    color: ${palette.muted};
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    padding-top: 2px;
+    text-transform: uppercase;
+  }
+
+  dd {
+    color: ${palette.text};
+    font-weight: 650;
+    margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  dd small {
+    color: ${palette.muted};
+    display: block;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.45;
+  }
+
+  dd[data-tone='warn'],
+  dd[data-tone='warn'] small {
+    color: ${palette.goldDeep};
+  }
+`;
+
+export const LeaderName = styled.span`
+  align-items: center;
+  display: inline-flex;
+  gap: 8px;
+  min-width: 0;
+
+  > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+`;
+
+export const Mark = styled.span`
+  align-items: center;
+  border: 2px solid ${palette.line};
+  border-radius: 50%;
+  display: inline-flex;
+  flex-shrink: 0;
+  height: 24px;
+  justify-content: center;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+  width: 24px;
+
+  svg {
+    opacity: 0;
+  }
+`;
+
+export const MemberChip = styled.li`
+  align-items: center;
+  background: ${palette.paper};
+  border: 1px solid ${palette.lineSoft};
+  border-radius: 999px;
+  display: inline-flex;
+  font-size: 12.5px;
+  font-weight: 600;
+  gap: 6px;
+  max-width: 100%;
+  padding: 3px 10px 3px 3px;
+
+  > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  svg {
+    color: ${palette.goldDeep};
+    flex-shrink: 0;
+  }
+`;
+
+export const MemberChips = styled.ul`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+`;
+
+// A line under a control that is always there, so a warning swaps its words instead of pushing the form down
+export const Note = styled.p<{$tone?: 'plain' | 'warn'}>`
+  align-items: flex-start;
+  color: ${({$tone}) => ($tone === 'warn' ? palette.goldDeep : palette.muted)};
+  display: flex;
+  font-size: 12px;
+  font-weight: ${({$tone}) => ($tone === 'warn' ? 600 : 500)};
+  gap: 6px;
+  line-height: 1.5;
+  margin: 0;
+  min-height: 36px;
+
+  > svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+`;
+
+export const Option = styled.li<{$active?: boolean}>`
+  align-items: center;
+  background: ${({$active}) => ($active ? palette.sand : 'transparent')};
+  border-radius: 9px;
+  cursor: pointer;
+  display: flex;
+  gap: 10px;
+  padding: 7px 9px;
+
+  > div {
+    flex: 1;
+    min-width: 0;
+  }
+
+  strong {
+    color: ${palette.text};
+    display: block;
+    font-size: 13.5px;
+    font-weight: 650;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  small {
+    color: #2a6248;
+    display: block;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+
+  &[aria-disabled='true'] {
+    cursor: not-allowed;
+  }
+
+  &[aria-disabled='true'] strong,
+  &[aria-disabled='true'] small {
+    color: ${palette.muted};
+  }
+
+  &[aria-disabled='true'] > span:first-child {
+    filter: grayscale(1);
+    opacity: 0.6;
+  }
+`;
+
+// Floats over the form, so results arriving never move the page
+export const Options = styled.div`
+  background: ${palette.white};
+  border: 1px solid ${palette.line};
+  border-radius: 12px;
+  box-shadow: ${shadows.lifted};
+  left: 0;
+  max-height: 296px;
+  overflow-y: auto;
+  padding: 5px;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 30;
+
+  ul {
+    display: grid;
+    gap: 1px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  p {
+    color: ${palette.muted};
+    font-size: 13px;
+    line-height: 1.5;
+    margin: 0;
+    padding: 9px 10px;
+  }
+`;
+
+export const Receipt = styled.p<{$tone: ReceiptTone}>`
+  align-items: flex-start;
+  color: ${({$tone}) => RECEIPT[$tone].color};
+  display: flex;
+  font-size: 13.5px;
+  font-weight: 550;
+  gap: 9px;
+  line-height: 1.5;
+  margin: 0;
+  min-width: 0;
+
+  > svg {
+    color: ${({$tone}) => RECEIPT[$tone].icon};
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  small {
+    color: ${palette.muted};
+    display: block;
+    font-size: 12.5px;
+    font-weight: 450;
+    margin-top: 2px;
+  }
+`;
+
+// Announces each change to the viewer's ballot status without moving focus
+export const ReceiptRegion = styled.div`
+  flex: 1 1 260px;
+  min-width: 0;
+
+  @media (max-width: ${breakpoints.mini}) {
+    flex: none;
+  }
+`;
+
+// The scrolling part of the removal question. Its buttons stay in view below it.
+export const RemovalBody = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 18px 20px 20px;
+
+  section {
+    min-width: 0;
+  }
+
+  @media (max-width: ${breakpoints.mini}) {
+    padding: 16px;
+  }
+`;
+
+// The one button of the game that takes something away for good, so it is the only solid red one
+export const RemovalConfirm = styled(UButton)`
+  background: linear-gradient(180deg, ${palette.ember} 0%, ${palette.emberDeep} 100%);
+  border-color: ${palette.emberDeep};
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 1px 2px rgba(13, 31, 26, 0.25);
+  color: ${palette.white};
+`;
+
+export const RemovalEffects = styled.dl`
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+
+  > div {
+    background: ${palette.white};
+    border: 1px solid ${palette.lineSoft};
+    border-radius: 10px;
+    padding: 9px 11px 10px;
+  }
+
+  // The last fact has the longest name, so it takes the room the grid has left
+  > div:last-child {
+    grid-column: span 2;
+  }
+
+  dt {
+    color: ${palette.muted};
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 1.35;
+  }
+
+  dd {
+    align-items: center;
+    color: ${palette.faint};
+    display: flex;
+    flex-wrap: wrap;
+    font-size: 13.5px;
+    font-variant-numeric: tabular-nums;
+    gap: 2px 6px;
+    margin: 3px 0 0;
+  }
+
+  dd strong {
+    color: ${palette.text};
+    font-weight: 700;
+  }
+
+  @media (max-width: ${breakpoints.mini}) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+`;
+
+export const RemovalEmpty = styled.p`
+  background: ${palette.white};
+  border: 1px dashed ${palette.line};
+  border-radius: 12px;
+  color: ${palette.muted};
+  font-size: 13px;
+  line-height: 1.55;
+  margin: 0;
+  padding: 12px 14px;
+`;
+
+export const RemovalFate = styled.span<{$tone: 'ember' | 'green'}>`
+  background: ${({$tone}) => ($tone === 'ember' ? palette.emberWash : '#e8f2e6')};
+  border-radius: 999px;
+  color: ${({$tone}) => ($tone === 'ember' ? palette.emberDeep : '#2a6248')};
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 5px 9px;
+  white-space: nowrap;
+`;
+
+export const RemovalFooter = styled.div`
+  background: ${palette.white};
+  border-radius: 0 0 20px 20px;
+  border-top: 1px solid ${palette.line};
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
+  padding: 14px 20px;
+
+  @media (max-width: ${breakpoints.mini}) {
+    padding: 12px 16px;
+
+    > button {
+      flex: 1 1 140px;
+    }
+  }
+`;
+
+export const RemovalGoods = styled.ul`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li {
+    align-items: center;
+    background: ${palette.white};
+    border: 1px solid rgba(28, 43, 37, 0.08);
+    border-radius: 999px;
+    color: ${palette.text};
+    display: inline-flex;
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
+    gap: 5px;
+    padding: 4px 11px 4px 5px;
+  }
+
+  strong {
+    font-weight: 750;
+  }
+`;
+
+export const RemovalHeading = styled.h3<{$tone?: 'ember' | 'green'}>`
+  align-items: center;
+  color: ${({$tone}) => ({ember: palette.emberDeep, green: '#2a6248', none: palette.goldDeep})[$tone ?? 'none']};
+  display: flex;
+  font-size: 11px;
+  font-weight: 750;
+  gap: 6px;
+  letter-spacing: 0.1em;
+  line-height: 1.3;
+  margin: 0 0 9px;
+  text-transform: uppercase;
+`;
+
+export const RemovalJob = styled.li`
+  align-items: center;
+  display: flex;
+  gap: 11px;
+  padding: 10px 12px;
+
+  & + & {
+    border-top: 1px solid ${palette.lineSoft};
+  }
+
+  > div {
+    flex: 1;
+    min-width: 0;
+  }
+
+  strong {
+    align-items: center;
+    color: ${palette.text};
+    display: flex;
+    flex-wrap: wrap;
+    font-size: 13.5px;
+    font-weight: 650;
+    gap: 4px 8px;
+  }
+
+  small {
+    color: ${palette.muted};
+    display: block;
+    font-size: 12.5px;
+    line-height: 1.5;
+    margin-top: 2px;
+  }
+
+  // On a phone the sentence takes the row's full width and what happens to the materials sits under it
+  @media (max-width: ${breakpoints.mini}) {
+    flex-wrap: wrap;
+    gap: 6px 11px;
+
+    > div {
+      flex-basis: calc(100% - 41px);
+    }
+
+    > span {
+      margin-left: 41px;
+    }
+  }
+`;
+
+export const RemovalKind = styled.span`
+  background: #f1ede2;
+  border-radius: 999px;
+  color: ${palette.muted};
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  padding: 4px 7px;
+  text-transform: uppercase;
+`;
+
+// The row's Remove button keeps its size while the server is asked: the word makes way for the spinner in place
+export const RemovalLabel = styled.span<{$busy: boolean}>`
+  visibility: ${({$busy}) => ($busy ? 'hidden' : 'visible')};
+`;
+
+export const RemovalLead = styled.div`
+  align-items: center;
+  display: flex;
+  gap: 12px;
+
+  p {
+    color: ${palette.muted};
+    font-size: 13.5px;
+    line-height: 1.55;
+    margin: 0;
+  }
+
+  p strong {
+    color: ${palette.text};
+  }
+`;
+
+export const RemovalLedger = styled.section<{$tone: 'ember' | 'green'}>`
+  background: ${({$tone}) => ($tone === 'ember' ? palette.emberWash : '#eef5ec')};
+  border: 1px solid ${({$tone}) => ($tone === 'ember' ? '#f3cdc2' : '#cfe2cb')};
+  border-radius: 12px;
+  padding: 12px 14px 13px;
+
+  p {
+    color: ${palette.muted};
+    font-size: 12.5px;
+    line-height: 1.5;
+    margin: 0;
+  }
+
+  ul + p {
+    margin-top: 9px;
+  }
+`;
+
+export const RemovalLedgers = styled.div`
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  @media (max-width: ${breakpoints.mini}) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+`;
+
+// The shared modal, dressed for the game. Its last child holds everything under the title bar: it becomes a column so
+// the body can scroll while the buttons stay put.
+export const RemovalModal = styled(UModal)`
+  background: ${palette.paper};
+  color: ${palette.text};
+  font-family: ${fonts.ui};
+  max-height: calc(100dvh - 24px);
+  width: 580px;
+
+  > div:last-child {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+`;
+
+export const RemovalNote = styled.p`
+  color: ${palette.faint};
+  font-size: 12px;
+  line-height: 1.55;
+  margin: 0;
+`;
+
+export const RemovalRules = styled(UBanner)`
+  animation: none;
+  font-size: 13px;
+`;
+
+export const RemovalSpinner = styled(USpinner)`
+  color: inherit;
+`;
+
+export const RemovalWaiting = styled(USpinner)`
+  color: inherit;
+  left: calc(50% - 7px);
+  position: absolute;
+  top: calc(50% - 7px);
+`;
+
+export const RemovalWork = styled.ul`
+  background: ${palette.white};
+  border: 1px solid ${palette.lineSoft};
+  border-radius: 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+`;
+
+export const Request = styled.li`
+  border-bottom: 1px solid ${palette.lineSoft};
+  display: grid;
+  gap: 10px;
+  padding: 14px 0;
+
+  &:first-child {
+    padding-top: 4px;
+  }
+
+  &:last-child {
+    border-bottom: 0;
+    padding-bottom: 2px;
+  }
+`;
+
+export const RequestHead = styled.div`
+  align-items: center;
+  display: flex;
+  gap: 11px;
+  min-width: 0;
+
+  > div {
+    flex: 1;
+    min-width: 0;
+  }
+
+  strong {
+    color: ${palette.text};
+    display: block;
+    font-size: 14px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  small {
+    color: ${palette.muted};
+    display: block;
+    font-size: 12.5px;
+    line-height: 1.5;
+    margin-top: 1px;
+  }
+`;
+
+export const RequestNote = styled.p`
+  align-items: flex-start;
+  background: ${palette.goldWash};
+  border-radius: 10px;
+  color: ${palette.goldDeep};
+  display: flex;
+  font-size: 12.5px;
+  font-weight: 600;
+  gap: 7px;
+  line-height: 1.5;
+  margin: 0;
+  padding: 8px 10px;
+
+  > svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+`;
+
+export const Requests = styled.ul`
+  list-style: none;
+  margin: 0;
+  padding: 0;
+`;
+
+export const Rules = styled.ul`
+  color: ${palette.muted};
+  display: grid;
+  font-size: 13px;
+  gap: 6px;
+  line-height: 1.55;
+  margin: 10px 0 0;
+  padding-left: 18px;
+`;
+
+export const Schedule = styled.ol`
+  display: grid;
+  gap: 2px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+`;
+
+export const ScheduleItem = styled.li<{$current?: boolean}>`
+  align-items: center;
+  background: ${({$current}) => ($current ? palette.paper : 'transparent')};
+  border: 1px solid ${({$current}) => ($current ? palette.line : 'transparent')};
+  border-radius: 12px;
+  display: grid;
+  font-size: 13px;
+  gap: 4px 12px;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  padding: 8px 10px;
+
+  > span:first-child {
+    align-items: center;
+    background: ${palette.white};
+    border: 1px solid ${palette.line};
+    border-radius: 50%;
+    color: ${palette.muted};
+    display: inline-flex;
+    font-size: 12px;
+    font-weight: 700;
+    height: 28px;
+    justify-content: center;
+    width: 28px;
+  }
+
+  small {
+    color: ${palette.faint};
+    display: block;
+    font-size: 12px;
+  }
+
+  @media (max-width: ${breakpoints.mini}) {
+    grid-template-columns: 28px minmax(0, 1fr);
+
+    > :last-child {
+      grid-column: 2;
+      justify-self: start;
+    }
+  }
+`;
+
+// The username field of an invitation. Its results float under it.
+export const Search = styled.div`
+  position: relative;
+
+  > svg {
+    color: ${palette.faint};
+    left: 14px;
+    pointer-events: none;
+    position: absolute;
+    top: 50%;
+    translate: 0 -50%;
+  }
+
+  input {
+    background: ${palette.white};
+    border: 1px solid ${palette.line};
+    border-radius: 12px;
+    color: ${palette.text};
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    min-height: 56px;
+    outline: none;
+    padding: 9px 40px 9px 42px;
+    transition:
+      border-color 0.15s ease,
+      box-shadow 0.15s ease;
+    width: 100%;
+  }
+
+  input::placeholder {
+    color: ${palette.faint};
+    font-weight: 400;
+  }
+
+  input:hover:enabled {
+    border-color: #cfc6ae;
+  }
+
+  input:focus-visible {
+    border-color: ${palette.gold};
+    box-shadow: ${shadows.focus};
+  }
+
+  input:disabled {
+    background: ${palette.sand};
+    cursor: not-allowed;
+  }
+
+  > span {
+    position: absolute;
+    right: 14px;
+    top: 50%;
+    translate: 0 -50%;
+  }
+`;
+
+export const Secret = styled.div`
+  align-items: flex-start;
+  background: ${palette.skyWash};
+  border: 1px solid #c7e0ee;
+  border-radius: 12px;
+  color: #24678c;
+  display: flex;
+  font-size: 13px;
+  gap: 10px;
+  line-height: 1.55;
+  margin: 16px 0 18px;
+  padding: 11px 14px;
+
+  > svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  strong {
+    font-weight: 700;
+  }
+`;
+
+// The promise that a ballot is secret, said quietly under the ballot itself
+export const SecretNote = styled.p`
+  align-items: flex-start;
+  color: ${palette.muted};
+  display: flex;
+  font-size: 12.5px;
+  gap: 8px;
+  line-height: 1.55;
+  margin: 14px 2px 0;
+
+  > svg {
+    color: ${palette.faint};
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  strong {
+    color: ${palette.text};
+    font-weight: 650;
+  }
+`;
+
+export const Section = styled.h3`
+  align-items: center;
+  color: ${palette.muted} !important;
+  display: flex;
+  font-size: 11px !important;
+  font-weight: 750 !important;
+  gap: 8px;
+  justify-content: space-between;
+  letter-spacing: 0.1em !important;
+  margin: 22px 0 10px !important;
+  text-transform: uppercase;
+
+  small {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: none;
+  }
+`;
+
+// The one election schedule every country shares, shown once for players without a country
+export const SharedElection = styled.div`
+  background: ${palette.paper};
+  border: 1px solid ${palette.lineSoft};
+  border-radius: 14px;
+  display: grid;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 14px 16px;
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+
+  > div:first-child {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    justify-content: space-between;
+
+    > p {
+      margin: 0;
+    }
+  }
+`;
+
+// The viewer's election beside the citizen list on wide screens, above it on narrow ones
+export const Split = styled.div`
+  align-items: start;
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+
+  @media (max-width: 1100px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+`;
+
+// How a player gets into a tournament, one stage per row
+export const Stage = styled.li<{$now?: boolean}>`
+  align-items: flex-start;
+  display: flex;
+  gap: 12px;
+
+  > span:first-child {
+    align-items: center;
+    background: ${({$now}) => ($now ? palette.moss : palette.sand)};
+    border: 1px solid ${({$now}) => ($now ? palette.moss : palette.line)};
+    border-radius: 50%;
+    color: ${({$now}) => ($now ? palette.white : palette.muted)};
+    display: inline-flex;
+    flex-shrink: 0;
+    font-size: 12px;
+    font-weight: 700;
+    height: 26px;
+    justify-content: center;
+    width: 26px;
+  }
+
+  strong {
+    color: ${palette.text};
+    display: block;
+    font-size: 13.5px;
+    line-height: 1.4;
+  }
+
+  small {
+    color: ${palette.muted};
+    display: block;
+    font-size: 12.5px;
+    line-height: 1.55;
+    margin-top: 1px;
+  }
+`;
+
+export const Stages = styled.ol`
+  display: grid;
+  gap: 12px;
+  list-style: none;
+  margin: 16px 0;
+  padding: 0;
+`;
+
+export const Status = styled.span<{$tone: StatusTone}>`
+  align-items: center;
+  background: ${({$tone}) => STATUS[$tone].background};
+  border: 1px solid ${({$tone}) => STATUS[$tone].border};
+  border-radius: 999px;
+  color: ${({$tone}) => STATUS[$tone].color};
+  display: inline-flex;
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 700;
+  gap: 7px;
+  line-height: 1;
+  padding: 7px 12px;
+  white-space: nowrap;
+`;
+
+export const Summary = styled.dl`
+  align-items: center;
+  display: grid;
+  font-size: 13px;
+  gap: 9px 14px;
+  grid-template-columns: max-content minmax(0, 1fr);
+  margin: 16px 0 0;
+
+  dt {
+    color: ${palette.faint};
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  dd {
+    align-items: center;
+    color: ${palette.text};
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 8px;
+    margin: 0;
+    min-width: 0;
+  }
+`;
+
+export const Tag = styled.span<{$tone?: 'gold' | 'green' | 'neutral'}>`
+  align-items: center;
+  border-radius: 999px;
+  display: inline-flex;
+  font-size: 10.5px;
+  font-weight: 700;
+  gap: 4px;
+  letter-spacing: 0.03em;
+  line-height: 1;
+  padding: 4px 7px;
+  white-space: nowrap;
+
+  ${({$tone = 'neutral'}) =>
+    ({
+      gold: css`
+        background: ${palette.goldWash};
+        color: ${palette.goldDeep};
+      `,
+      green: css`
+        background: #e8f2e6;
+        color: #2a6248;
+      `,
+      neutral: css`
+        background: #f1ede2;
+        color: ${palette.muted};
+      `,
+    })[$tone]}
+`;
+
+export const Tags = styled.span`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+`;
+
+export const Tally = styled.ol`
+  container-type: inline-size;
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+`;
+
+export const TallyRow = styled.li<{$winner?: boolean}>`
+  align-items: center;
+  display: grid;
+  font-size: 13px;
+  gap: 12px;
+  grid-template-columns: minmax(0, 180px) minmax(0, 1fr) auto;
+
+  > span:first-child {
+    align-items: center;
+    display: inline-flex;
+    font-weight: ${({$winner}) => ($winner ? 700 : 550)};
+    gap: 8px;
+    min-width: 0;
+  }
+
+  > span:first-child > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  > strong {
+    font-feature-settings: 'tnum';
+    font-weight: 700;
+    min-width: 54px;
+    text-align: right;
+  }
+
+  @container (max-width: 420px) {
+    grid-template-columns: minmax(0, 1fr) auto;
+
+    > div {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+  }
+`;
+
+export const TallyBar = styled.div<{$value: number; $winner?: boolean}>`
+  background: #ece6d6;
+  border-radius: 999px;
+  height: 8px;
+  overflow: hidden;
+
+  &::after {
+    animation: ${fadeUp} 0.5s ${easing.out} both;
+    background: ${({$winner}) => ($winner ? palette.gold : palette.leaf)};
+    border-radius: inherit;
+    content: '';
+    display: block;
+    height: 100%;
+    width: ${({$value}) => Math.max(4, $value)}%;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &::after {
+      animation: none;
+    }
+  }
+`;
+
+// Another country's card in its town hall, kept to the width it has among the other countries
+export const Visit = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 560px;
+`;
+
+// One of the three things a vote takes, with where the viewer is among them
+export const VoteStep = styled.li<{$state: 'done' | 'next' | 'now'}>`
+  align-items: flex-start;
+  background: ${palette.paper};
+  border: 1px solid ${palette.lineSoft};
+  border-radius: 12px;
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 12px;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease;
+
+  ${({$state}) =>
+    $state === 'now' &&
+    css`
+      background: ${palette.goldWash};
+      border-color: #e9cd8b;
+    `}
+
+  ${({$state}) =>
+    $state === 'done' &&
+    css`
+      background: #f2f8ef;
+      border-color: #cfe2cb;
+    `}
+
+  > span:first-child {
+    align-items: center;
+    background: ${({$state}) => {
+      if ($state === 'done') return palette.moss;
+      return $state === 'now' ? palette.gold : palette.white;
+    }};
+    border: 2px solid
+      ${({$state}) => {
+        if ($state === 'done') return palette.moss;
+        return $state === 'now' ? palette.gold : palette.line;
+      }};
+    border-radius: 50%;
+    color: ${({$state}) => {
+      if ($state === 'done') return palette.white;
+      return $state === 'now' ? '#2b1e05' : palette.faint;
+    }};
+    display: inline-flex;
+    flex-shrink: 0;
+    font-size: 12px;
+    font-weight: 750;
+    height: 24px;
+    justify-content: center;
+    margin-top: 1px;
+    width: 24px;
+  }
+
+  strong {
+    color: ${({$state}) => ($state === 'next' ? palette.muted : palette.text)};
+    display: block;
+    font-size: 13.5px;
+    font-weight: 650;
+    line-height: 1.35;
+  }
+
+  small {
+    color: ${palette.muted};
+    display: block;
+    font-size: 12px;
+    line-height: 1.4;
+    margin-top: 1px;
+  }
+
+  /* On a phone the three steps stay side by side as a short strip, so the candidates start near the top */
+  @media (max-width: ${breakpoints.mini}) {
+    align-items: center;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 6px;
+    text-align: center;
+
+    > span:first-child {
+      margin-top: 0;
+    }
+
+    strong {
+      font-size: 12px;
+      line-height: 1.3;
+    }
+
+    small {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+`;
+
+export const VoteSteps = styled.ol`
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  list-style: none;
+  margin: 0 0 20px;
+  padding: 0;
+
+  @media (max-width: ${breakpoints.mini}) {
+    gap: 6px;
+    margin-bottom: 18px;
+  }
+`;
+
+// The icon sits inside the text, so it stays with its words when a narrow screen wraps them
+export const When = styled.p`
+  align-items: center;
+  color: ${palette.muted};
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 13.5px;
+  gap: 6px 10px;
+  margin: 0;
+
+  svg {
+    color: ${palette.faint};
+    margin-right: 8px;
+    vertical-align: -3px;
+  }
+
+  strong {
+    color: ${palette.text};
+    font-weight: 650;
+  }
+`;
+
+export const Winner = styled.div`
+  align-items: center;
+  background: linear-gradient(135deg, ${palette.goldWash} 0%, #fffaf0 100%);
+  border: 1px solid #efdcae;
+  border-radius: 16px;
+  display: flex;
+  gap: 14px;
+  padding: 16px 18px;
+
+  /* Right under the card's heading there is no section title to set the result apart */
+  ${ElectionHead} + & {
+    margin-top: 16px;
+  }
+
+  > span:first-child {
+    flex-shrink: 0;
+    position: relative;
+  }
+
+  > span:first-child > svg {
+    background: ${palette.gold};
+    border: 2px solid ${palette.white};
+    border-radius: 50%;
+    bottom: -6px;
+    color: #2b1e05;
+    padding: 4px;
+    position: absolute;
+    right: -8px;
+  }
+
+  div {
+    min-width: 0;
+  }
+
+  small {
+    color: ${palette.goldDeep};
+    display: block;
+    font-size: 10.5px;
+    font-weight: 750;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  strong {
+    color: ${palette.text};
+    display: block;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+  }
+
+  p {
+    color: ${palette.muted};
+    font-size: 13px;
+    line-height: 1.5;
+    margin: 4px 0 0;
+  }
 `;

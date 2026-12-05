@@ -1,11 +1,20 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import axios from 'axios';
 
-import {getTribesState, markTribesMessagesRead, performTribesAction, uploadTribeEmblem} from 'api/tribes';
-import {TribesActionData, TribesMessage, TribesState} from 'types/tribes';
+import {
+  getTribesState,
+  markTribesMessagesRead,
+  performTribesAction,
+  uploadTribeEmblem,
+  uploadTribesMessageImage,
+} from 'api/tribes';
+import {TribesActionData, TribesMessage, TribesMessageImage, TribesState} from 'types/tribes';
 import {isCancellationError} from 'utils/errors';
 import {extractErrorMessage} from 'utils/forms';
 import {captureGameplayEvent, createGameplayStateTracker, getGameplayFailureReason} from 'utils/gameplayAnalytics';
+
+// How often the game state is read while a tournament is open
+const POLL = 15000;
 
 // A new namespace deliberately excludes receipts saved by the retired game model.
 const pendingKey = (userId: number, tournamentId: number) => `tribes:tournaments:pending:${userId}:${tournamentId}`;
@@ -19,6 +28,9 @@ const isOrder = (field: unknown) =>
       !Array.isArray(line) &&
       Object.values(line).every((value) => Number.isSafeInteger(value)),
   );
+// A message lists the pictures uploaded for it by their ids
+const isImageList = (field: unknown) =>
+  Array.isArray(field) && field.length > 0 && field.every((id) => Number.isSafeInteger(id) && id > 0);
 
 const readPending = (userId: number | null, tournamentId: number): TribesActionData | null => {
   if (!userId) return null;
@@ -39,7 +51,8 @@ const readPending = (userId: number | null, tournamentId: number): TribesActionD
           field === null ||
           typeof field === 'string' ||
           typeof field === 'number' ||
-          (key === 'orders' && isOrder(field)),
+          (key === 'orders' && isOrder(field)) ||
+          (key === 'image_ids' && isImageList(field)),
       )
     )
       return value;
@@ -98,10 +111,13 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
   const accountMatches = account.current === scope;
   const generation = useRef(0);
   const inflight = useRef<{generation: number; requestId: string} | null>(null);
+  const notice = useRef<string | null>(null);
   const offset = useRef(0);
   const optimistic = useRef<{key: string; message: TribesMessage} | null>(null);
   const readSequence = useRef(0);
   const telemetry = useRef(createGameplayStateTracker('tribes'));
+  // The pictures uploaded on this visit, by id: a message on its way is drawn with them before its receipt arrives
+  const uploads = useRef(new Map<number, TribesMessageImage>());
   const messageScope = `${scope}:${state?.viewer?.tribe_id}:${state?.tournament.starts_at}`;
   const activeMessageScope = useRef(messageScope);
   activeMessageScope.current = messageScope;
@@ -241,6 +257,7 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
         setUnconfirmed(false);
         if (retry) telemetry.current('game_recovery_state_changed', {recovery_state: 'recovered'});
         if (snapshot.tournament.id === tournamentId) setState(snapshot);
+        notice.current = snapshot.notice ?? null;
         return true;
       } catch (failure) {
         // Authentication, throttling, and network/server failures cannot prove that
@@ -274,6 +291,13 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
     },
     [refresh, scope, tournamentId, userId],
   );
+
+  // What the server said the last action did, handed over once to whoever confirms the action to the player
+  const takeNotice = useCallback(() => {
+    const text = notice.current;
+    notice.current = null;
+    return text;
+  }, []);
 
   const act = useCallback(
     async (action: string, data: TribesActionData = {}): Promise<boolean> => {
@@ -332,9 +356,27 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
     [refresh, scope, tournamentId, state, userId],
   );
 
+  // A picture is a file, so it travels on its own request before the message that lists it. Nothing in the game
+  // changes until that message is sent, which is why an upload neither waits for nor blocks an action.
+  const uploadMessageImage = useCallback(
+    async (image: File, signal?: AbortSignal): Promise<TribesMessageImage> => {
+      try {
+        const uploaded = await uploadTribesMessageImage(tournamentId, image, signal);
+        uploads.current.set(uploaded.id, uploaded);
+        return uploaded;
+      } catch (failure) {
+        // A cancelled upload stays one. Any other failure is handed on in words the player can be shown.
+        if (isCancellationError(failure)) throw failure;
+        throw new Error(errorMessage(failure));
+      }
+    },
+    [tournamentId],
+  );
+
   useEffect(() => {
     account.current = scope;
     telemetry.current = createGameplayStateTracker('tribes');
+    uploads.current = new Map();
     generation.current += 1;
     const controller = new AbortController();
     setState(null);
@@ -347,7 +389,7 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
     refresh(controller.signal);
     const timer = window.setInterval(() => {
       refresh(controller.signal);
-    }, 15000);
+    }, POLL);
     return () => {
       generation.current += 1;
       controller.abort();
@@ -398,6 +440,23 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
     return () => window.clearInterval(timer);
   }, []);
 
+  // The server counts an election on its first read after voting closes. Reading a second after the close, rather
+  // than at the next regular read, shows the result and the new leader straight away.
+  useEffect(() => {
+    if (!state) return undefined;
+    const current = Date.now() + offset.current;
+    const next = Math.min(
+      ...(state.tribes ?? [])
+        .flatMap((tribe) => tribe.elections ?? [])
+        .filter((election) => !election.closed)
+        .map((election) => Date.parse(election.closes_at))
+        .filter((closes) => closes > current),
+    );
+    if (!(next - current < POLL)) return undefined;
+    const timer = window.setTimeout(() => refresh(), next - current + 1000);
+    return () => window.clearTimeout(timer);
+  }, [refresh, state]);
+
   // The server state stays authoritative. One local bubble is layered over it until its receipt is settled.
   const visibleState = useMemo<TribesState | null>(() => {
     if (!accountMatches || !state) return null;
@@ -418,6 +477,10 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
             avatar: viewer.avatar,
             text: pending.text.trim(),
             created_at: state.server_time,
+            // A picture uploaded on an earlier visit has no address here; its place is kept until the receipt
+            images: (Array.isArray(pending.image_ids) ? pending.image_ids : []).map(
+              (id) => uploads.current.get(Number(id)) ?? {height: 0, id: Number(id), image: '', width: 0},
+            ),
           },
         };
       }
@@ -447,11 +510,15 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
     markMessagesRead,
     now,
     pending: accountMatches ? pending : null,
+    // The error comes from reading the game, so reading it again may clear it. A refused action stays refused.
+    readFailed: accountMatches && !error && !!readError,
     refresh,
     retry: () => (accountMatches && pending ? send(pending, true) : Promise.resolve(false)),
     retrying: accountMatches && busy,
     state: visibleState,
+    takeNotice,
     unconfirmed: accountMatches && unconfirmed && !!pending,
     uploadEmblem,
+    uploadMessageImage,
   };
 };

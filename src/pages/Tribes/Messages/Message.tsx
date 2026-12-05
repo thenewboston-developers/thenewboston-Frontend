@@ -1,13 +1,14 @@
 import {FormEvent, KeyboardEvent, memo, MouseEvent, useEffect, useLayoutEffect, useRef, useState} from 'react';
-import {Pencil, SmilePlus, Trash2} from 'lucide-react';
+import {Pencil, Pin, PinOff, SmilePlus, Trash2} from 'lucide-react';
 
-import {TribesActionData, TribesMessage} from 'types/tribes';
+import {TribesActionData, TribesMessage, TribesMessageImage} from 'types/tribes';
 import {splitMentions} from 'utils/strings';
 
 import {date} from '../common';
 import PlayerAvatar from '../components/PlayerAvatar';
 
 import MentionField, {Taggable} from './MentionField';
+import Pictures from './Pictures';
 import * as S from './Styles';
 
 // What a message has open on top of it: its row of buttons (kept open after a tap), the emoji to choose from, or
@@ -18,6 +19,8 @@ export interface MessageProps {
   busy: boolean;
   // False once the tournament has ended: the conversation is then a record that can only be read
   canChange: boolean;
+  // False where the server keeps no pins
+  canPin: boolean;
   change: (action: string, data: TribesActionData) => Promise<boolean>;
   editing: boolean;
   emoji: string[];
@@ -28,6 +31,8 @@ export interface MessageProps {
   names: Map<number, string>;
   onEdit: (id: number | null) => void;
   onMenu: (id: number, menu: MessageMenu | null) => void;
+  // Opens the pictures of a message at full size
+  onView: (images: TribesMessageImage[], index: number) => void;
   // Who can be tagged while this message is reworded
   taggable: Taggable[];
   // The sender's tribe, named on letters between tribes
@@ -40,12 +45,15 @@ const listed = (names: string[]) =>
 
 const Editor = ({
   busy,
+  canBeEmpty,
   onCancel,
   onSave,
   people,
   text,
 }: {
   busy: boolean;
+  // True for a message with pictures, which can do without words
+  canBeEmpty: boolean;
   onCancel: () => void;
   onSave: (text: string) => void;
   people: Taggable[];
@@ -53,6 +61,7 @@ const Editor = ({
 }) => {
   const [draft, setDraft] = useState(text);
   const field = useRef<HTMLTextAreaElement>(null);
+  const form = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
     const element = field.current;
@@ -82,11 +91,11 @@ const Editor = ({
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!busy && draft.trim()) onSave(draft.trim());
+    if (!busy && (canBeEmpty || draft.trim())) onSave(draft.trim());
   };
 
   return (
-    <S.Editor onSubmit={handleSubmit}>
+    <S.Editor onSubmit={handleSubmit} ref={form}>
       <S.Field>
         <span className="sr-only">Edit your message</span>
         <MentionField
@@ -97,17 +106,26 @@ const Editor = ({
           onInsert={setDraft}
           onKeyDown={handleKeyDown}
           people={people}
-          required
+          required={!canBeEmpty}
           rows={1}
           value={draft}
         />
       </S.Field>
       <S.EditorActions>
+        <S.EmojiPicker
+          $dark
+          anchorRef={form}
+          displayMode="toolbar"
+          field="text"
+          inputRef={field}
+          setFieldValue={(_, value) => setDraft(value)}
+          value={draft}
+        />
         <span>Enter to save, Esc to cancel</span>
         <S.Button $secondary $size="small" onClick={onCancel} type="button">
           Cancel
         </S.Button>
-        <S.Button $size="small" $variant="accent" disabled={busy || !draft.trim()} type="submit">
+        <S.Button $size="small" $variant="accent" disabled={busy || (!canBeEmpty && !draft.trim())} type="submit">
           Save
         </S.Button>
       </S.EditorActions>
@@ -118,6 +136,7 @@ const Editor = ({
 const Message = ({
   busy,
   canChange,
+  canPin,
   change,
   editing,
   emoji,
@@ -127,6 +146,7 @@ const Message = ({
   names,
   onEdit,
   onMenu,
+  onView,
   taggable,
   tribe,
   viewerId,
@@ -134,14 +154,18 @@ const Message = ({
   const body = useRef<HTMLDivElement>(null);
   const previousMenu = useRef(menu);
   const deleted = !!message.deleted_at;
+  const images = deleted ? [] : (message.images ?? []);
   const own = message.user_id === viewerId;
+  const pinned = !deleted && !!message.pinned;
   const reactions = message.reactions ?? [];
   const tagged = message.mentions ?? [];
   // Whether the message tags the viewer
   const forViewer = !deleted && viewerId !== undefined && tagged.some((mention) => mention.id === viewerId);
   const canEdit = canChange && own && !deleted && !message.delivery_status;
   const canReact = canChange && !deleted && !message.delivery_status && emoji.length > 0;
-  const hasActions = (canEdit || canReact) && !editing;
+  // Anyone in the conversation can pin a message and take a pin off again
+  const canTogglePin = canChange && canPin && !deleted && !message.delivery_status;
+  const hasActions = (canEdit || canReact || canTogglePin) && !editing;
 
   // A picker or question that opens takes the keyboard focus, and hands it back to the buttons when it is dismissed.
   // The question about deleting starts on the answer that keeps the message, so a stray Enter deletes nothing.
@@ -171,6 +195,10 @@ const Message = ({
 
   const handleDelete = async () => {
     if (await change('delete_message', {message_id: message.id})) onMenu(message.id, null);
+  };
+
+  const handlePin = async () => {
+    if (await change(pinned ? 'unpin_message' : 'pin_message', {message_id: message.id})) onMenu(message.id, null);
   };
 
   const handleReact = async (symbol: string) => {
@@ -230,7 +258,7 @@ const Message = ({
       );
     return (
       <S.Toolbar
-        $pinned={menu === 'actions'}
+        $kept={menu === 'actions'}
         aria-label="Message actions"
         onKeyDown={handleToolbarKeyDown}
         role="toolbar"
@@ -246,6 +274,18 @@ const Message = ({
             <SmilePlus size={15} />
           </S.ToolButton>
         )}
+        {canTogglePin && (
+          <S.ToolButton
+            aria-label={pinned ? 'Unpin message' : 'Pin message'}
+            disabled={busy}
+            onClick={handlePin}
+            tabIndex={canReact ? -1 : 0}
+            title={pinned ? 'Unpin' : 'Pin to the top of the conversation'}
+            type="button"
+          >
+            {pinned ? <PinOff size={14} /> : <Pin size={14} />}
+          </S.ToolButton>
+        )}
         {canEdit && (
           <S.ToolButton
             aria-label="Edit message"
@@ -254,7 +294,7 @@ const Message = ({
               onMenu(message.id, null);
               onEdit(message.id);
             }}
-            tabIndex={canReact ? -1 : 0}
+            tabIndex={canReact || canTogglePin ? -1 : 0}
             title="Edit"
             type="button"
           >
@@ -282,9 +322,17 @@ const Message = ({
     if (deleted) return <p>{own ? 'You deleted this message.' : 'This message was deleted.'}</p>;
     if (editing)
       return (
-        <Editor busy={busy} onCancel={() => onEdit(null)} onSave={handleSave} people={taggable} text={message.text} />
+        <Editor
+          busy={busy}
+          canBeEmpty={!!images.length}
+          onCancel={() => onEdit(null)}
+          onSave={handleSave}
+          people={taggable}
+          text={message.text}
+        />
       );
-    return <p>{renderWords()}</p>;
+    // A message of pictures alone has no line of words to leave room for
+    return message.text ? <p>{renderWords()}</p> : null;
   };
 
   // The names the server recorded as tagged stand out and lead to that player; any other @ is plain text
@@ -334,8 +382,14 @@ const Message = ({
               {tribe}
             </S.Badge>
           )}
+          {pinned && (
+            <S.PinMark $own={own} title={`Pinned by ${message.pinned?.username}`}>
+              <Pin size={10} /> Pinned
+            </S.PinMark>
+          )}
         </header>
         {renderText()}
+        {!!images.length && <Pictures images={images} onView={onView} username={message.username} />}
         <small>
           {message.delivery_status ? (
             <span role="status">

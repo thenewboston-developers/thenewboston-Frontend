@@ -1,6 +1,16 @@
 import axios from 'axios';
 
-import {TribesActionData, TribesDiplomacyUnread, TribesState, TribesTournament} from 'types/tribes';
+import {
+  TribesActionData,
+  TribesDiplomacyUnread,
+  TribesInviteCandidate,
+  TribesMessageImage,
+  TribesPlotDetail,
+  TribesRemovalCheck,
+  TribesState,
+  TribesTournament,
+  TribesTransferCheck,
+} from 'types/tribes';
 import {authorizationHeaders} from 'utils/authentication';
 
 const BASE_URL = `${process.env.REACT_APP_API_URL}/api/tribes`;
@@ -33,12 +43,62 @@ export const performTribesAction = async (payload: TribesActionData): Promise<Tr
   return response.data;
 };
 
-// The picture becomes the emblem of the tribe the signed-in player captains in that tournament
+// Asks whether a transfer_items action would go through now. Nothing moves.
+export const checkTribesTransfer = async (
+  payload: TribesActionData,
+  signal?: AbortSignal,
+): Promise<TribesTransferCheck> => {
+  const response = await axios.post(`${BASE_URL}/transfers/check`, payload, {...authorizationHeaders(), signal});
+  return response.data;
+};
+
+// Asks what a remove_member action would stop, give back and destroy now. Nothing changes.
+export const checkTribesRemoval = async (
+  tournamentId: number,
+  userId: number,
+  signal?: AbortSignal,
+): Promise<TribesRemovalCheck> => {
+  const response = await axios.post(
+    `${BASE_URL}/removals/check`,
+    {tournament_id: tournamentId, user_id: userId},
+    {...authorizationHeaders(), signal},
+  );
+  return response.data;
+};
+
+// Players whose username matches what a leader typed, each marked with whether they can be invited now
+export const getTribesInviteCandidates = async (
+  tournamentId: number,
+  query: string,
+  signal?: AbortSignal,
+): Promise<TribesInviteCandidate[]> => {
+  const response = await axios.get(`${BASE_URL}/invite-candidates`, {
+    ...authorizationHeaders(),
+    params: {q: query, tournament_id: tournamentId},
+    signal,
+  });
+  return response.data;
+};
+
+// The picture becomes the emblem of the tribe the signed-in player leads in that tournament
 export const uploadTribeEmblem = async (tournamentId: number, image: File): Promise<TribesState> => {
   const data = new FormData();
   data.append('tournament_id', String(tournamentId));
   data.append('image', image);
   const response = await axios.post(`${BASE_URL}/emblem`, data, authorizationHeaders());
+  return response.data;
+};
+
+// A picture travels on its own request before the message that shows it. The message then lists the answered id.
+export const uploadTribesMessageImage = async (
+  tournamentId: number,
+  image: File,
+  signal?: AbortSignal,
+): Promise<TribesMessageImage> => {
+  const data = new FormData();
+  data.append('tournament_id', String(tournamentId));
+  data.append('image', image);
+  const response = await axios.post(`${BASE_URL}/message-images`, data, {...authorizationHeaders(), signal});
   return response.data;
 };
 
@@ -79,5 +139,18 @@ export const markTribesMessagesRead = async (
     {tournament_id: tournamentId, tribe_id: tribeId, message_id: messageId},
     authorizationHeaders(),
   );
+  return response.data;
+};
+
+export const getTribesPlot = async (
+  tournamentId: number,
+  plotId: number,
+  signal?: AbortSignal,
+): Promise<TribesPlotDetail> => {
+  const response = await axios.get(`${BASE_URL}/plots/${plotId}`, {
+    ...authorizationHeaders(),
+    params: {tournament_id: tournamentId},
+    signal,
+  });
   return response.data;
 };

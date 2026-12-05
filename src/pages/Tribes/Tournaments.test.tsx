@@ -31,19 +31,20 @@ const listing = (id: number, status: TribesTournament['status'] = 'upcoming'): T
   is_participant: false,
 });
 const catalog: TribesState['catalog'] = {
-  building_capacity: 3,
   buildings: {},
   currency: 'TNB',
+  tile_size: 16,
+  max_building_level: 5,
+  food_items: ['wheat', 'fish', 'bread', 'smoked_fish'],
+  immigration_per_member: 20,
+  food_per_member_day: 3,
   defenses: {},
-  gather_capacity: 5,
   gather_rate: 10,
   items: ['timber', 'lumber'],
   land: {forest: {price: 40, resource: 'timber'}},
-  max_members: 8,
   queue_seconds: 86400,
   recipes: {lumber: {inputs: {timber: 2}, seconds: 120, facility: null}},
   trade_items: ['timber', 'lumber'],
-  unit_capacity: 100,
   units: {},
 };
 const deferred = <T,>() => {
@@ -111,9 +112,59 @@ test('the public landing page lists scheduled, active and finished tournaments w
   expect(container).toHaveTextContent('Starts');
   expect(container).toHaveTextContent('Ends');
   expect(container.querySelectorAll('a[href="/tribes/tournaments/3/home"]')[1]).toHaveTextContent('View results');
+  // A player who is in a tournament is sent into it. Everyone else is invited to look.
+  expect(container.querySelectorAll('a[href="/tribes/tournaments/1/home"]')[1]).toHaveTextContent('Enter tournament');
+  expect(container.querySelectorAll('a[href="/tribes/tournaments/4/home"]')[1]).toHaveTextContent('View tournament');
+  expect(
+    container.querySelector('section[aria-label="Upcoming tournaments"]')!.querySelectorAll('article'),
+  ).toHaveLength(2);
+  expect(container.querySelector('section[aria-label="Active tournaments"]')).toHaveTextContent('Open to new citizens');
   expect(getTribesState).not.toHaveBeenCalled();
   await act(async () => (container.querySelector('a[href="/tribes/tournaments/2/home"]') as HTMLAnchorElement).click());
   expect(getTribesState).toHaveBeenLastCalledWith(2, expect.any(AbortSignal));
+});
+
+test('each card says how long is left, lines its two dates up and keeps the time left current', async () => {
+  jest.setSystemTime(new Date('2026-11-30T09:30:00Z'));
+  jest
+    .mocked(getTribesTournaments)
+    .mockResolvedValue([
+      listing(1),
+      {...listing(2, 'active'), starts_at: '2026-11-28T12:00:00Z', ends_at: '2026-12-05T12:00:00Z'},
+      {...listing(3, 'finished'), starts_at: '2026-11-20T12:00:00Z', ends_at: '2026-11-27T12:00:00Z'},
+    ]);
+  await render();
+  const cards = container.querySelectorAll('article');
+  expect(cards[0]).toHaveTextContent('Starts in 1d 2h');
+  expect(cards[1]).toHaveTextContent('Final battle in 5d 2h');
+  expect(cards[2]).toHaveTextContent(/Ended .*27/);
+  // Both dates are read as a day above a time, with the length of the tournament between them
+  const times = cards[0].querySelectorAll('time');
+  expect(Array.from(times, (entry) => entry.getAttribute('datetime'))).toEqual([
+    '2026-12-01T12:00:00Z',
+    '2026-12-04T12:00:00Z',
+  ]);
+  times.forEach((entry) => {
+    expect(entry.querySelector('strong')).not.toBeEmptyDOMElement();
+    expect(entry.querySelector('small')).not.toBeEmptyDOMElement();
+  });
+  expect(cards[0]).toHaveTextContent('3 days');
+  expect(cards[1]).toHaveTextContent('7 days');
+  await act(async () => jest.advanceTimersByTime(3600000));
+  expect(container.querySelectorAll('article')[0]).toHaveTextContent('Starts in 1d 1h');
+});
+
+test('the list holds its place with card outlines while tournaments load', async () => {
+  const waiting = deferred<TribesTournament[]>();
+  jest.mocked(getTribesTournaments).mockReturnValueOnce(waiting.promise);
+  await render();
+  const loading = container.querySelector('[role="status"]')!;
+  expect(loading).toHaveTextContent('Loading tournaments…');
+  expect(loading.querySelectorAll('[aria-hidden]')).toHaveLength(3);
+  expect(container).not.toHaveTextContent('No tournaments yet');
+  await act(async () => waiting.resolve([listing(1)]));
+  expect(container.querySelector('[role="status"]')).toBeNull();
+  expect(container).toHaveTextContent('Cup 1');
 });
 
 test('anonymous visitors can create an account or sign in and return to the tournament list', async () => {
@@ -136,11 +187,11 @@ test.each([
   expect(link).toHaveTextContent('How to play');
   await act(async () => link.click());
   expect(container.querySelector('h1')).toHaveTextContent('How to play');
-  expect(container).toHaveTextContent('Meet your tribe.');
-  expect(container).toHaveTextContent('One simultaneous battle.');
-  expect(container).toHaveTextContent('Land and what it yields');
-  expect(container).toHaveTextContent('Everything you can make');
-  expect(container.querySelector('table')).toHaveTextContent('Lumber');
+  expect(container.querySelector('#guide-intro')).toHaveTextContent(/Build a country\s*together\./);
+  expect(container).toHaveTextContent('One battle. Every decision counts.');
+  expect(container).toHaveTextContent('Give everything a place.');
+  expect(container).toHaveTextContent('Recipes');
+  expect(container).toHaveTextContent('Lumber');
   expect(getTribesCatalog).toHaveBeenCalledTimes(1);
   expect(getTribesState).not.toHaveBeenCalled();
   expect(container.querySelector('a[href*="sign-in"]')).toBeNull();
@@ -153,7 +204,7 @@ test('a direct public guide link renders its rules immediately and aborts catalo
   const waiting = deferred<TribesState['catalog']>();
   jest.mocked(getTribesCatalog).mockReturnValueOnce(waiting.promise);
   await render('/tribes/guide');
-  expect(container).toHaveTextContent('Meet your tribe.');
+  expect(container.querySelector('#guide-intro')).toHaveTextContent(/Build a country\s*together\./);
   expect(container).toHaveTextContent('Loading the resource and recipe catalog');
   expect(getTribesTournaments).not.toHaveBeenCalled();
   expect(getTribesState).not.toHaveBeenCalled();
@@ -165,46 +216,20 @@ test('a direct public guide link renders its rules immediately and aborts catalo
   expect(container.querySelector('table')).toBeNull();
 });
 
-test('signed-out visitors can independently expand all six rule panels even when the catalog is unavailable', async () => {
+test('signed-out visitors can read country rules even when the catalog is unavailable', async () => {
   mockUserId = null;
   jest.mocked(getTribesCatalog).mockRejectedValueOnce(new Error('offline'));
   await render('/tribes/guide');
-  const chapters = Array.from(container.querySelectorAll('article'));
-  const panels = chapters.map((chapter) => chapter.querySelector('details')!);
-  expect(panels).toHaveLength(6);
-  const importantRules = [
-    ['The organizer enrolls players and assigns tribes', 'Every member has equal economic permissions'],
-    ['queue up to 24 hours', 'Completed work is kept when you cancel a job'],
-    [
-      'TNB is the app’s virtual play currency',
-      'Every member can spend or withdraw',
-      'Market purchases share one allowance per resource across your entire tribe',
-      'Cancel an unfilled order to return its escrow',
-    ],
-    ['including diagonals', 'Weapons must be placed on owned land'],
-    ['your pack, which only you can use', 'warehouse, which every member can use', 'attack targets remain secret'],
-    ['unassigned units do not attack', 'all economic actions stop', 'attacks simultaneously', 'shared ranks for ties'],
-  ];
-  for (const [index, panel] of panels.entries()) {
-    const rules = panel.querySelector('div')!;
-    const summary = panel.querySelector('summary')!;
-    expect(panel.open).toBe(false);
-    expect(rules).not.toBeVisible();
-    expect(summary).toHaveAccessibleName(
-      new RegExp(`Read the rules\\s*:\\s*${chapters[index].querySelector('h3')!.textContent}`),
-    );
-    act(() => summary.click());
-    expect(panel.open).toBe(true);
-    expect(rules).toBeVisible();
-    importantRules[index].forEach((rule) => expect(rules).toHaveTextContent(rule));
+  for (const rule of [
+    'Nobody sees the running totals',
+    'population',
+    'never a house, the warehouse, the food store, the treasury or the shipping depot',
+    'Reserved ingredients and sell listings still occupy their original storage',
+    'unused personal reservations are lost',
+    'shared computer-game win rewards',
+  ]) {
+    expect(container).toHaveTextContent(rule);
   }
-  expect(panels.every((panel) => panel.open)).toBe(true);
-  await act(async () => panels[0].querySelector('summary')!.click());
-  expect(panels[0].open).toBe(false);
-  expect(panels.slice(1).every((panel) => panel.open)).toBe(true);
-  expect(container).toHaveTextContent('App TNB balances persist');
-  expect(container).toHaveTextContent('Unspent treasury is divided equally among the locked roster');
-  expect(container).toHaveTextContent('Spent coins are not refunded');
   expect(container.querySelector('a[href*="sign-in"]')).toBeNull();
   expect(getTribesState).not.toHaveBeenCalled();
   expect(getTribesTournaments).not.toHaveBeenCalled();
@@ -213,13 +238,13 @@ test('signed-out visitors can independently expand all six rule panels even when
 test('catalog errors keep all rules available and can be retried independently of a game', async () => {
   jest.mocked(getTribesCatalog).mockRejectedValueOnce(new Error('offline'));
   await render('/tribes/guide');
-  expect(container).toHaveTextContent('Your work carries on.');
+  expect(container).toHaveTextContent('Make things. Keep everyone fed.');
   expect(container).toHaveTextContent('The resource and recipe catalog could not be loaded');
   const retry = Array.from(container.querySelectorAll('button')).find(
     (button) => button.textContent?.trim() === 'Retry catalog',
   )!;
   await act(async () => retry.click());
-  expect(container).toHaveTextContent('Everything you can make');
+  expect(container).toHaveTextContent('Recipes');
   expect(container).not.toHaveTextContent('could not be loaded');
   expect(getTribesState).not.toHaveBeenCalled();
   expect(getTribesTournaments).not.toHaveBeenCalled();
@@ -227,7 +252,7 @@ test('catalog errors keep all rules available and can be retried independently o
 
 test('the in-game guide retains its explicit tournament scope', async () => {
   await render('/tribes/tournaments/25/guide');
-  expect(container).toHaveTextContent('Your work carries on.');
+  expect(container).toHaveTextContent('Make things. Keep everyone fed.');
   expect(getTribesState).toHaveBeenLastCalledWith(25, expect.any(AbortSignal));
   expect(getTribesCatalog).not.toHaveBeenCalled();
 });

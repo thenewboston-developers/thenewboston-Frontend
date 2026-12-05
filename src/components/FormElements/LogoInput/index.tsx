@@ -22,8 +22,9 @@ const LogoInput: SFC<LogoInputProps> = ({className, errors, label, logo, name, o
           $error={errors[name] && touched[name]}
           className={className}
           name={name}
-          onChange={onChange}
           type="number"
+          // Formik lets a prop it is given replace its own handler, so onChange is only sent when there is one
+          {...(onChange ? {onChange} : {})}
         />
         <S.CurrencyLogo logo={logo} width="28px" />
       </S.FieldWrapper>

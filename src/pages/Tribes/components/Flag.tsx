@@ -1,0 +1,283 @@
+import {ReactNode, useId} from 'react';
+
+import * as S from '../Styles';
+
+// Every flag is drawn on the same 3:2 canvas, so flags line up wherever countries are listed together. Shapes follow
+// each country's official construction, simplified only where a detail would be smaller than a pixel on screen.
+const WIDTH = 900;
+const HEIGHT = 600;
+
+const point = (x: number, y: number, radius: number, degrees: number) => {
+  const theta = (degrees * Math.PI) / 180;
+  return `${(x + radius * Math.cos(theta)).toFixed(1)} ${(y + radius * Math.sin(theta)).toFixed(1)}`;
+};
+
+// A five-pointed star centred on (x, y). `angle` is the direction of one of its points in degrees; −90 points up.
+const star = (x: number, y: number, radius: number, angle = -90) =>
+  `M${Array.from({length: 10}, (_, index) => point(x, y, index % 2 ? radius * 0.382 : radius, angle + index * 36)).join(
+    'L',
+  )}Z`;
+
+// A star with one point aimed at (toX, toY)
+const aimedStar = (x: number, y: number, radius: number, toX: number, toY: number) =>
+  star(x, y, radius, (Math.atan2(toY - y, toX - x) * 180) / Math.PI);
+
+// 50 stars in nine alternating rows of six and five, spaced as in the official canton
+const US_CANTON = {height: (HEIGHT * 7) / 13, width: WIDTH * 0.4};
+const US_STARS = Array.from({length: 9}, (_, row) =>
+  Array.from({length: row % 2 ? 5 : 6}, (__, column) =>
+    star((US_CANTON.width / 12) * (column * 2 + (row % 2) + 1), (US_CANTON.height / 10) * (row + 1), 15),
+  ).join(''),
+).join('');
+
+// The Ashoka Chakra: a navy wheel of 24 spokes, three quarters as tall as the white band
+const CHAKRA_SPOKES = Array.from({length: 24}, (_, index) => `M450 300L${point(450, 300, 64, index * 15)}`).join('');
+
+// The Philippine sun sits at the centre of the equilateral white triangle. Each of its eight rays is a long ray
+// flanked by two shorter ones.
+const SUN = {x: (HEIGHT * Math.sqrt(3)) / 6, y: HEIGHT / 2};
+const TRIANGLE_TIP = (HEIGHT * Math.sqrt(3)) / 2;
+const sunRay = (angle: number, length: number, spread: number) =>
+  `M${point(SUN.x, SUN.y, 56, angle - spread)}L${point(SUN.x, SUN.y, length, angle)}L${point(SUN.x, SUN.y, 56, angle + spread)}Z`;
+const SUN_RAYS = Array.from({length: 8}, (_, index) =>
+  [sunRay(index * 45, 122, 5), sunRay(index * 45 - 11, 98, 2.6), sunRay(index * 45 + 11, 98, 2.6)].join(''),
+).join('');
+
+// Venezuela's eight stars stand on an arc in the blue band, each pointing away from the arc's centre
+const VENEZUELA_STARS = Array.from({length: 8}, (_, index) => {
+  const angle = 200 + index * 20;
+  const theta = (angle * Math.PI) / 180;
+  return star(450 + 150 * Math.cos(theta), 405 + 150 * Math.sin(theta), 19, angle);
+}).join('');
+
+// Brazil's night sky, simplified to its brightest stars: the Southern Cross below the band and Spica above it
+const BRAZIL_STARS = [
+  [452, 362, 9],
+  [452, 430, 10],
+  [424, 394, 8],
+  [480, 388, 8],
+  [466, 408, 5],
+  [386, 334, 7],
+  [404, 372, 6],
+  [512, 344, 7],
+  [530, 382, 6],
+  [392, 418, 6],
+  [512, 424, 7],
+  [356, 382, 5],
+  [548, 410, 5],
+  [470, 226, 8],
+]
+  .map(([x, y, radius]) => star(x, y, radius))
+  .join('');
+
+// The 11-point maple leaf of Canada's flag, drawn around its own centre
+const MAPLE_LEAF =
+  'M-835-120l-94 32 434 381c33 98-11 127-39 178l471-60-12 474 98-3-21-472 472 59c-29-62-55-95-29-194l433-361-76-27c-62-48 27-231 40-270 0 0-252 84-268 39l-65-121-229 251c-25 6-36-4-42-25l106-526-168 94c-14 6-28 1-37-15l-161-325-166 336c-13 12-25 14-36 5l-161-91 97 522c-8 21-26 27-48 15l-219-249c-29 46-48 120-87 137-38 16-167-32-253-50 29 106 121 282 63 340z';
+
+const bands = (colors: string[], vertical = false) =>
+  colors.map((color, index) =>
+    vertical ? (
+      <rect
+        fill={color}
+        height={HEIGHT}
+        key={index}
+        width={WIDTH / colors.length}
+        x={(WIDTH / colors.length) * index}
+      />
+    ) : (
+      <rect
+        fill={color}
+        height={HEIGHT / colors.length}
+        key={index}
+        width={WIDTH}
+        y={(HEIGHT / colors.length) * index}
+      />
+    ),
+  );
+
+export interface FlagDrawing {
+  name: string;
+  // Draws the flag on the 900 by 600 canvas. `id` is unique to this copy of the flag, for clip paths.
+  draw: (id: string) => ReactNode;
+}
+
+// Keyed by the country_code the server sends. Adding a country to the game only needs its entry here.
+export const FLAGS: Record<string, FlagDrawing> = {
+  BR: {
+    name: 'Brazil',
+    draw: (id) => (
+      <>
+        <clipPath id={`${id}-globe`}>
+          <circle cx={450} cy={300} r={150} />
+        </clipPath>
+        <rect fill="#009c3b" height={HEIGHT} width={WIDTH} />
+        <path d="M76.5 300 450 72.9 823.5 300 450 527.1Z" fill="#ffdf00" />
+        <circle cx={450} cy={300} fill="#002776" r={150} />
+        <circle
+          clipPath={`url(#${id}-globe)`}
+          cx={364.3}
+          cy={600}
+          fill="none"
+          r={353.6}
+          stroke="#ffffff"
+          strokeWidth={21.4}
+        />
+        <path clipPath={`url(#${id}-globe)`} d={BRAZIL_STARS} fill="#ffffff" />
+      </>
+    ),
+  },
+  CA: {
+    name: 'Canada',
+    draw: () => (
+      <>
+        <rect fill="#ffffff" height={HEIGHT} width={WIDTH} />
+        <rect fill="#d52b1e" height={HEIGHT} width={150} />
+        <rect fill="#d52b1e" height={HEIGHT} width={150} x={750} />
+        <path d={MAPLE_LEAF} fill="#d52b1e" transform="translate(456 300) scale(0.25)" />
+      </>
+    ),
+  },
+  CN: {
+    name: 'China',
+    draw: () => (
+      <>
+        <rect fill="#ee1c25" height={HEIGHT} width={WIDTH} />
+        <path
+          d={[
+            star(150, 150, 90),
+            aimedStar(300, 60, 30, 150, 150),
+            aimedStar(360, 120, 30, 150, 150),
+            aimedStar(360, 210, 30, 150, 150),
+            aimedStar(300, 270, 30, 150, 150),
+          ].join('')}
+          fill="#ffff00"
+        />
+      </>
+    ),
+  },
+  DE: {name: 'Germany', draw: () => bands(['#000000', '#dd0000', '#ffce00'])},
+  GB: {
+    name: 'United Kingdom',
+    draw: (id) => (
+      <g transform="scale(15)">
+        <clipPath id={`${id}-saltire`}>
+          <path d="M30 20h30v20zv20H0zH0V0zV0h30z" />
+        </clipPath>
+        <rect fill="#012169" height={40} width={60} />
+        <path d="M0 0l60 40m0-40L0 40" stroke="#ffffff" strokeWidth={8} />
+        <path clipPath={`url(#${id}-saltire)`} d="M0 0l60 40m0-40L0 40" stroke="#c8102e" strokeWidth={5.33} />
+        <path d="M30 0v40M0 20h60" stroke="#ffffff" strokeWidth={13.33} />
+        <path d="M30 0v40M0 20h60" stroke="#c8102e" strokeWidth={8} />
+      </g>
+    ),
+  },
+  IN: {
+    name: 'India',
+    draw: () => (
+      <>
+        {bands(['#ff9933', '#ffffff', '#138808'])}
+        <circle cx={450} cy={300} fill="none" r={70} stroke="#000080" strokeWidth={10} />
+        <circle cx={450} cy={300} fill="#000080" r={13} />
+        <path d={CHAKRA_SPOKES} stroke="#000080" strokeWidth={4} />
+      </>
+    ),
+  },
+  NG: {name: 'Nigeria', draw: () => bands(['#008751', '#ffffff', '#008751'], true)},
+  PH: {
+    name: 'Philippines',
+    draw: () => (
+      <>
+        <rect fill="#0038a8" height={HEIGHT / 2} width={WIDTH} />
+        <rect fill="#ce1126" height={HEIGHT / 2} width={WIDTH} y={HEIGHT / 2} />
+        <path d={`M0 0L${TRIANGLE_TIP.toFixed(1)} 300 0 600Z`} fill="#ffffff" />
+        <circle cx={SUN.x} cy={SUN.y} fill="#fcd116" r={50} />
+        <path
+          d={[
+            SUN_RAYS,
+            aimedStar(55, 70, 30, 0, 0),
+            aimedStar(55, 530, 30, 0, 600),
+            aimedStar(446, 300, 30, TRIANGLE_TIP, 300),
+          ].join('')}
+          fill="#fcd116"
+        />
+      </>
+    ),
+  },
+  US: {
+    name: 'United States',
+    draw: () => (
+      <>
+        <rect fill="#b22234" height={HEIGHT} width={WIDTH} />
+        {Array.from({length: 6}, (_, index) => (
+          <rect fill="#ffffff" height={HEIGHT / 13} key={index} width={WIDTH} y={(HEIGHT / 13) * (index * 2 + 1)} />
+        ))}
+        <rect fill="#3c3b6e" height={US_CANTON.height} width={US_CANTON.width} />
+        <path d={US_STARS} fill="#ffffff" />
+      </>
+    ),
+  },
+  VE: {
+    name: 'Venezuela',
+    draw: () => (
+      <>
+        {bands(['#ffcc00', '#00247d', '#cf142b'])}
+        <path d={VENEZUELA_STARS} fill="#ffffff" />
+      </>
+    ),
+  },
+};
+
+export const countryName = (code: string | null | undefined) =>
+  (code && FLAGS[code.toUpperCase()]?.name) || code || 'Unknown country';
+
+// A country's flag, named for assistive technology and in a tooltip. A country without a drawing yet still gets a
+// plain flag with its code, so a newly added country never shows a broken image. `decorative` hides it from screen
+// readers where the same country is already announced, such as beside a select that names it.
+const Flag = ({
+  code,
+  decorative,
+  name,
+  size = 32,
+}: {
+  code: string | null | undefined;
+  decorative?: boolean;
+  name?: string;
+  size?: number;
+}) => {
+  const id = `flag-${useId().replace(/[^a-z\d]/gi, '')}`;
+  const drawing = code ? FLAGS[code.toUpperCase()] : undefined;
+  const label = `Flag of ${name || countryName(code)}`;
+  return (
+    <S.Flag $size={size} {...(decorative ? {'aria-hidden': true} : {'aria-label': label, role: 'img'})} title={label}>
+      <svg
+        aria-hidden
+        focusable="false"
+        height={(size * HEIGHT) / WIDTH}
+        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+        width={size}
+      >
+        {drawing ? (
+          drawing.draw(id)
+        ) : (
+          <>
+            <rect fill="#e9e1cd" height={HEIGHT} width={WIDTH} />
+            <text
+              dominantBaseline="central"
+              fill="#647069"
+              fontFamily="sans-serif"
+              fontSize={250}
+              fontWeight={800}
+              textAnchor="middle"
+              x={WIDTH / 2}
+              y={HEIGHT / 2}
+            >
+              {(code || '?').toUpperCase()}
+            </text>
+          </>
+        )}
+      </svg>
+    </S.Flag>
+  );
+};
+
+export default Flag;

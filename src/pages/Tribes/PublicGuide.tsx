@@ -1,3 +1,5 @@
+// The public handbook page: the guide with the live catalog, for anyone who has not opened a tournament
+
 import {useEffect, useState} from 'react';
 import {Link} from 'react-router-dom';
 import {ArrowLeft, RefreshCw} from 'lucide-react';
@@ -37,14 +39,13 @@ const PublicGuide = () => {
       <S.Content>
         <S.GuideHeader>
           <div>
-            <S.Eyebrow>Tribes field guide</S.Eyebrow>
+            <S.Eyebrow>Tribes / Player handbook</S.Eyebrow>
             <h1>How to play</h1>
           </div>
           <S.Button $secondary as={Link} to="/tribes">
             <ArrowLeft size={16} /> All tournaments
           </S.Button>
         </S.GuideHeader>
-        <S.Muted>Learn the rules, explore resources and recipes, and plan your first tournament.</S.Muted>
         <Guide catalog={catalog} />
         {loading && <S.Hint role="status">Loading the resource and recipe catalog…</S.Hint>}
         {failed && (

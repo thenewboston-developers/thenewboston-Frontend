@@ -1,0 +1,9 @@
+{
+  "tool": "Built-in image_gen",
+  "assets": [
+    {
+      "file": "battle-preparation-v1.webp",
+      "prompt": "Use case: stylized-concept. Asset type: wide 16:9 chapter artwork for a polished beginner's field guide to the Tribes country strategy game. A simple wooden catapult on one small green square land tile faces a separate small land tile with a short sturdy cream-stone defensive wall. One single large stone sits in the catapult sling, no action streaks or explosions. Composition communicates preparing attack and defense for one final battle, like a few elegant tabletop game pieces. Clean deep-forest/teal background with generous space; ochre wood, warm cream stone, muted green land. Minimal sculpted paper-cut / matte clay illustration, broad chunky shapes, soft lighting and shadows, very gentle texture; friendly but professional. Only two main objects on separate plinths, easy to recognize at 360px wide. No text, no numbers, no labels, no UI, no extra weapons, no humans, no shields, no ornate details or clutter. One complete image."
+    }
+  ]
+}

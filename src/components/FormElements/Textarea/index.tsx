@@ -47,8 +47,9 @@ const Textarea: SFC<TextareaProps> = ({
         component="textarea"
         maxLength={maxLength}
         name={name}
-        onChange={onChange}
         placeholder={placeholder}
+        // Formik lets a prop it is given replace its own handler, so onChange is only sent when there is one
+        {...(onChange ? {onChange} : {})}
       />
       <S.SecondaryContainer>{isError && <S.ErrorMessage>{errors[name]}</S.ErrorMessage>}</S.SecondaryContainer>
     </>

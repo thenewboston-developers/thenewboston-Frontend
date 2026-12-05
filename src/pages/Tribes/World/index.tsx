@@ -1,513 +1,607 @@
-import {useEffect, useMemo, useRef, useState} from 'react';
-import {Check, Clock, Eye, Globe, Lock, Pickaxe, Plus} from 'lucide-react';
+import {useEffect, useId, useMemo, useRef, useState} from 'react';
+import {useLocation, useNavigate} from 'react-router-dom';
+import {Hourglass, MapPin, RefreshCw} from 'lucide-react';
 
-import {TribesPanelProps} from 'types/tribes';
-import {captureGameplayEvent} from 'utils/gameplayAnalytics';
-
-import ItemIcon from '../art/ItemIcon';
 import {
-  count,
-  distance,
-  duration,
-  isFacility,
-  label,
-  memberName,
-  ownedPlots,
-  plotName,
-  plural,
-  time,
-  tribeName,
-} from '../common';
-import Emblem from '../components/Emblem';
-import EmptyState from '../components/EmptyState';
-import {clearRequestedPlot, requestedPlot, requestPlot} from '../plotRequest';
-import {queueTime} from '../Workers/Queue/Teammates';
-import {gatherRate, upgradeFor, upgradeStatus} from '../Workers/rules';
-import {a} from '../Workers/words';
-import WorldMap from '../WorldMap';
+  Tribe,
+  TribesAccount,
+  TribesBuilding,
+  TribesPanelProps,
+  TribesPlot,
+  TribesPlotDetail,
+  TribesSiteName,
+  TribesState,
+} from 'types/tribes';
 
-import PlotUpgrade from './PlotUpgrade';
-import * as S from './Styles';
+import {count, date, distance, duration, label, memberName, ownedPlots} from '../common';
+import Flag from '../components/Flag';
+import {goodsName, Selection} from '../Inventory/model';
+import {prefersReducedMotion} from '../IsoMap/support';
+import {Cell} from '../mapGeometry';
+import {countriesInRange} from '../Military/model';
+import {placeName, plotSpot} from '../places';
+import PlotMap, {PlotSelection} from '../PlotMap';
+import {footprintSize, suggestSpot, terrainAt} from '../PlotMap/model';
+import {usePlotDetail} from '../PlotMap/usePlotDetail';
+import * as S from '../Styles';
+import WorldMap, {MapRange} from '../WorldMap';
+import {capitalOf} from '../WorldMap/terrain';
 
-const World = (props: TribesPanelProps) => {
-  // Production can send the player here to upgrade a plot: the map opens on it with the order ready
-  const [selected, setSelected] = useState<number | null>(() => requestedPlot('upgrade'));
-  const {act, busy, canPlay, go, now, state, tribe} = props;
-  const lastBlocker = useRef('');
-  const upgrading = useRef(requestedPlot('upgrade'));
-  const plot =
-    state.plots.find((entry) => entry.id === selected) ??
-    state.plots.find((entry) => entry.tribe_id === tribe?.id && entry.price === 0) ??
-    state.plots.find((entry) => entry.tribe_id === tribe?.id) ??
-    state.plots[0];
-  const owner = state.tribes.find((entry) => entry.id === plot?.tribe_id);
-  const costs = plot?.claim_costs ?? {};
-  const materialsMissing = Object.entries(costs).some(([item, quantity]) => (tribe?.inventory?.[item] ?? 0) < quantity);
-  const pendingClaim = state.plots.find((entry) => entry.claim?.tribe_id === tribe?.id && entry.claim);
-  const settlementSeconds = plot?.settlement_seconds ?? state.catalog.balance?.settlement_seconds ?? 0;
-  const queueEnds = Math.max(
+import Build, {buildBlocker, buildChoices, BuildGroup, listWords, schedule, workBlocker} from './Build';
+import {EntityCard, EntityList, TileCard} from './Details';
+import Place, {isPage, opensPlace} from './Place';
+import PlotStage, {revealStage} from './PlotStage';
+import * as W from './Styles';
+
+const NONE: never[] = [];
+
+// Why the viewer cannot claim a neighbouring plot right now, checked in the server's order: the treasury, then whether
+// settling fits before the tournament ends and within the viewer's work queue, then country storage. Null when nothing
+// stands in the way.
+const claimBlocker = (state: TribesState, tribe: Tribe, plot: TribesPlot, now: number) => {
+  if ((tribe.treasury ?? 0) < plot.price)
+    return `The treasury holds ${count(tribe.treasury)} TNB, and claiming costs ${count(plot.price)} TNB.`;
+  return workBlocker({
+    needs: plot.claim_costs ?? {},
     now,
-    ...state.jobs
-      .filter((job) => job.user_id === state.viewer?.id && ['working', 'queued'].includes(job.status))
-      .map((job) => Date.parse(job.end_at)),
-  );
-  const settlementEnds = queueEnds + settlementSeconds * 1000;
-  const queueFull =
-    settlementEnds > Math.min(now + state.catalog.queue_seconds * 1000, Date.parse(state.tournament.ends_at));
-  const adjacent = !!plot && state.plots.some((entry) => entry.tribe_id === tribe?.id && distance(entry, plot) === 1);
-  const units = state.units.filter((entry) => entry.tribe_id === owner?.id);
-  const production = state.jobs.filter(
-    (entry) =>
-      entry.tribe_id === owner?.id && ['working', 'queued'].includes(entry.status) && state.catalog.units[entry.item],
-  );
-  // Weapons standing on the selected plot draw their reach on the map
-  const reach = Math.max(
-    0,
-    ...state.units
-      .filter((entry) => entry.plot_id === plot?.id)
-      .map((entry) => state.catalog.units[entry.item]?.range ?? 0),
-  );
-  const resource = plot ? state.catalog.land[plot.terrain]?.resource : undefined;
-  // A plot carries two sorts of building: the one upgrade its land can take, and any facility of the tribe
-  const upgrade = plot ? upgradeFor(state.catalog, plot.terrain) : undefined;
-  const built = !!plot && !!upgrade && plot.buildings.includes(upgrade);
-  const facilities = plot ? plot.buildings.filter((building) => isFacility(state.catalog, building)) : [];
-  // Only the viewer's own tribe is known to be building something
-  const ours = !!plot && !!owner && owner.id === tribe?.id;
-  const ownUpgrade = plot && ours ? upgradeStatus(state, tribe, plot) : null;
-  // The tribe's own land, each plot with the upgrade it has, is getting or could take
-  const land = ownedPlots(state, tribe).map((entry) => ({plot: entry, upgrade: upgradeStatus(state, tribe, entry)}));
-  const upgradable = land.filter((entry) => entry.upgrade).length;
-  const upgraded = land.filter((entry) => entry.upgrade?.state === 'built').length;
-  const plotId = plot?.id;
-  const ranges = useMemo(
-    () => (plotId !== undefined && reach ? [{plotId, radius: reach}] : undefined),
-    [plotId, reach],
-  );
-  const phase = state.tournament.status === 'active' && !canPlay && !!tribe ? 'cutoff_passed' : state.tournament.status;
-  let viewerRole = 'member';
-  if (!state.viewer) viewerRole = 'guest';
-  else if (!state.viewer.is_participant) viewerRole = 'spectator';
-  else if (!tribe) viewerRole = 'unassigned';
-  let purchaseBlocker: string | null = null;
-  if (plot && !owner) {
-    if (!state.viewer) purchaseBlocker = 'authentication_required';
-    else if (!state.viewer.is_participant) purchaseBlocker = 'spectator';
-    else if (!tribe) purchaseBlocker = 'unassigned';
-    else if (!canPlay) purchaseBlocker = phase;
-    else if (plot.claim) purchaseBlocker = 'land_reserved';
-    else if (pendingClaim) purchaseBlocker = 'settlement_in_progress';
-    else if (!adjacent) purchaseBlocker = 'non_adjacent_land';
-    else if ((tribe.treasury ?? 0) < plot.price) purchaseBlocker = 'treasury_balance';
-    else if (materialsMissing) purchaseBlocker = 'warehouse_balance';
-    else if (queueFull) purchaseBlocker = 'worker_queue_full';
-  }
+    seconds: plot.settlement_seconds ?? 0,
+    source: 'tribe',
+    state,
+    what: 'claim',
+  });
+};
 
-  useEffect(() => {
-    // Only the first card opens with the order ready; choosing the plot again later starts closed
-    upgrading.current = null;
-    if (requestedPlot('upgrade') === null) return undefined;
-    // The section first settles at its own top; on a narrow screen the plot's card is then brought into view
-    const timer = window.setTimeout(() => {
-      clearRequestedPlot();
-      document.getElementById('plot')?.scrollIntoView?.({behavior: 'smooth', block: 'nearest'});
-    }, 80);
-    return () => window.clearTimeout(timer);
-  }, []);
-
-  useEffect(() => {
-    // The selected plot and fixed reason define an exposure; fresh polling snapshots do not repeat it.
-    const key = `${plotId ?? ''}:${purchaseBlocker ?? ''}:${phase}:${viewerRole}`;
-    if (key === lastBlocker.current) return;
-    lastBlocker.current = key;
-    if (purchaseBlocker)
-      captureGameplayEvent('game_action_blocker_viewed', 'tribes', {
-        action: 'purchase_land',
-        phase,
-        viewer_role: viewerRole,
-        reason: purchaseBlocker,
-        section: 'world',
-      });
-  }, [phase, plotId, purchaseBlocker, viewerRole]);
-
-  const handleGather = (id: number) => {
-    requestPlot(id, 'gather');
-    go?.('production');
-  };
-
-  const renderBuilder = () => {
-    const job = ownUpgrade?.job;
-    if (!job) return null;
-    const mine = job.user_id === state.viewer?.id;
-    let doing = mine ? 'You have it queued' : `${memberName(state, job.user_id)} has it queued`;
-    if (job.status === 'working')
-      doing = mine ? 'You are building it' : `${memberName(state, job.user_id)} is building it`;
-    return `${doing} · ready around ${time(job.end_at)}`;
-  };
-
+// The plot a player starts on without a link: their country's capital, or else its first plot. Spectators and players
+// without a country start with none.
+const homePlot = (state: TribesState, tribe?: Tribe) => {
+  if (!tribe) return null;
   return (
-    <S.Grid $wide>
-      <S.Card $dark $flush>
-        <S.MapHead>
-          <S.PanelTitle>
-            <div>
-              <S.Eyebrow $light>
-                <Globe size={14} /> Tournament {state.tournament.id}
-              </S.Eyebrow>
-              <h2>The world</h2>
-            </div>
-            <S.Actions>
-              <S.Badge $tone="dark">{plural(state.plots.length, 'plot')}</S.Badge>
-              <S.Badge $tone="dark">{plural(state.tribes.length, 'tribe')}</S.Badge>
-            </S.Actions>
-          </S.PanelTitle>
-          <S.Muted $dark style={{margin: 0}}>
-            Select a plot to inspect its resources, owner, and military. Expansion must touch your existing land,
-            including diagonals. Reserved land becomes usable only when settlement finishes.
-          </S.Muted>
-        </S.MapHead>
-        {!state.plots.length ? (
-          <S.MapFrame style={{paddingBottom: 18}}>
-            <EmptyState dark scene="map" title="No land to show yet">
-              The world is generated when the tournament starts. Every tribe receives comparable shared plots with
-              access to essential resources.
-            </EmptyState>
-          </S.MapFrame>
-        ) : (
-          <>
-            <S.MapFrame>
-              <WorldMap
-                canExpand={canPlay}
-                onSelect={setSelected}
-                ranges={ranges}
-                selectedId={plot?.id}
-                state={state}
-                tribe={tribe}
-              />
-            </S.MapFrame>
-            {!!land.length && (
-              <S.Land>
-                <S.LandHead>
-                  <span id="world-land">Your tribe’s land</span>
-                  <small>
-                    Outlined in gold on the map
-                    {!!upgradable && ` · ${upgraded} of ${upgradable} upgraded`}
-                  </small>
-                </S.LandHead>
-                <S.LandPlots aria-labelledby="world-land" role="group">
-                  {land.map(({plot: entry, upgrade: status}) => (
-                    <S.LandPlot
-                      aria-pressed={entry.id === plot?.id}
-                      data-land={entry.id}
-                      key={entry.id}
-                      onClick={() => setSelected(entry.id)}
-                      type="button"
-                    >
-                      <ItemIcon item={entry.terrain} size={26} />
-                      <span>
-                        {plotName(entry)}
-                        <small>
-                          {status?.state === 'built' && (
-                            <>
-                              <Check size={10} strokeWidth={3.2} /> {label(status.item)}
-                            </>
-                          )}
-                          {status?.state === 'rising' && (
-                            <>
-                              <Clock size={10} strokeWidth={2.8} /> {label(status.item)} on its way
-                            </>
-                          )}
-                          {status?.state === 'none' && (
-                            <>
-                              <Plus size={10} strokeWidth={3.2} /> Can take {a(label(status.item).toLowerCase())}
-                            </>
-                          )}
-                          {!status && 'No upgrade for this land'}
-                        </small>
-                      </span>
-                    </S.LandPlot>
-                  ))}
-                </S.LandPlots>
-              </S.Land>
-            )}
-            <S.Legend>
-              {Object.entries(state.catalog.land).map(([terrain, entry]) => (
-                <S.LegendItem key={terrain}>
-                  <ItemIcon item={terrain} size={26} />
-                  <span>
-                    {label(terrain)}
-                    <small>
-                      {label(entry.resource)} · {state.catalog.balance?.land_costs.tnb ?? entry.price} TNB + materials
-                    </small>
-                  </span>
-                </S.LegendItem>
-              ))}
-            </S.Legend>
-          </>
-        )}
-      </S.Card>
-      <S.Stack>
-        {plot && (
-          <S.Card id="plot" key={plot.id}>
-            <S.PlotHead>
-              <S.PlotArt $color={owner?.color}>
-                <ItemIcon item={plot.terrain} size={52} />
-              </S.PlotArt>
-              <div>
-                <S.Eyebrow style={{marginBottom: 4}}>
-                  Plot {plot.x + 1}, {plot.y + 1}
-                </S.Eyebrow>
-                <h2>{label(plot.terrain)}</h2>
-              </div>
-              {owner && plot.price === 0 && (
-                <S.Badge $tone="gold" style={{marginLeft: 'auto'}}>
-                  Home
-                </S.Badge>
-              )}
-            </S.PlotHead>
-            <S.Row>
-              <span>Owner</span>
-              {owner ? (
-                <S.RowMain style={{flex: 'none'}}>
-                  <Emblem color={owner.color} emblem={owner.emblem} image={owner.emblem_image} size={22} />
-                  <strong>{owner.name}</strong>
-                </S.RowMain>
-              ) : (
-                <strong>{plot.claim ? 'Settlement reserved' : 'Unclaimed'}</strong>
-              )}
-            </S.Row>
-            <S.Row>
-              <span>Resource</span>
-              <S.RowMain style={{flex: 'none'}}>
-                {resource && <ItemIcon item={resource} size={22} />}
-                <strong>{label(resource ?? '')}</strong>
-              </S.RowMain>
-            </S.Row>
-            {ours && resource && (
-              <S.Row>
-                <span>You gather</span>
-                <S.RowValue>
-                  <strong>
-                    {count(gatherRate(state, tribe, plot))} {label(resource).toLowerCase()} an hour
-                  </strong>
-                  {ownUpgrade?.state === 'none' && (
-                    <small>
-                      {count(gatherRate(state, tribe, plot) + 10)} with {a(label(ownUpgrade.item).toLowerCase())}
-                    </small>
-                  )}
-                </S.RowValue>
-              </S.Row>
-            )}
-            <S.Row>
-              <span>Land upgrade</span>
-              {upgrade && built && (
-                <S.Structures>
-                  <span>
-                    <ItemIcon item={upgrade} size={20} />
-                    {label(upgrade)} · +10 an hour
-                  </span>
-                </S.Structures>
-              )}
-              {upgrade && !built && (
-                <S.RowValue>
-                  <strong>{ownUpgrade?.state === 'rising' ? `${label(upgrade)} on its way` : 'None yet'}</strong>
-                  {ownUpgrade?.state === 'rising' && <small>{renderBuilder()}</small>}
-                </S.RowValue>
-              )}
-              {!upgrade && <strong>None for this land</strong>}
-            </S.Row>
-            {!!facilities.length && (
-              <S.Row>
-                <span>Tribe facilities</span>
-                <S.Structures>
-                  {facilities.map((building) => (
-                    <span key={building}>
-                      <ItemIcon item={building} size={20} />
-                      {label(building)}
-                    </span>
-                  ))}
-                </S.Structures>
-              </S.Row>
-            )}
-            {!!reach && (
-              <S.Row>
-                <span>Weapons here reach</span>
-                <strong>{plural(reach, 'plot')}</strong>
-              </S.Row>
-            )}
-            {!owner && plot.claim && (
-              <S.Banner $tone="gold" style={{marginTop: 12}}>
-                <div>
-                  <strong>{tribeName(state, plot.claim.tribe_id)} is settling this plot.</strong>
-                  <p>
-                    Estimated finish {queueTime(plot.claim.end_at)}. This land cannot be used or extend territory until
-                    then.
-                  </p>
-                  {plot.claim.tribe_id === tribe?.id && (
-                    <S.Hint>
-                      {memberName(state, plot.claim.user_id)}’s worker is assigned. Cancellation returns the reserved
-                      TNB and materials and releases the plot.
-                    </S.Hint>
-                  )}
-                  {canPlay && plot.claim.user_id === state.viewer?.id && (
-                    <S.Button
-                      $size="small"
-                      $variant="danger"
-                      disabled={busy}
-                      onClick={() => act('cancel_job', {job_id: plot.claim!.job_id})}
-                      type="button"
-                    >
-                      Cancel settlement
-                    </S.Button>
-                  )}
-                </div>
-              </S.Banner>
-            )}
-            {!owner && !plot.claim && (
-              <>
-                <S.Row>
-                  <span>Settlement cost</span>
-                  <S.RowMain style={{flex: 'none'}}>
-                    <ItemIcon item="tnb" size={20} />
-                    <strong>{count(plot.price)} TNB</strong>
-                  </S.RowMain>
-                </S.Row>
-                {Object.entries(costs).map(([item, quantity]) => (
-                  <S.Row key={item}>
-                    <S.RowMain>
-                      <ItemIcon item={item} size={22} />
-                      <span>{label(item)}</span>
-                    </S.RowMain>
-                    <S.RowValue>
-                      <strong>{count(quantity)}</strong>
-                      <small>{count(tribe?.inventory?.[item])} in warehouse</small>
-                    </S.RowValue>
-                  </S.Row>
-                ))}
-                <S.Muted style={{marginTop: 12}}>
-                  Reserve TNB from the treasury and materials from the warehouse. Settlement takes{' '}
-                  {duration(settlementSeconds)} in your worker queue. The whole tribe can use the plot once it finishes.
-                </S.Muted>
-                {canPlay && adjacent && !pendingClaim && (
-                  <S.Hint style={{marginBottom: 10}}>
-                    Estimated finish {queueTime(new Date(settlementEnds).toISOString())}
-                  </S.Hint>
-                )}
-                <S.Button
-                  $block
-                  disabled={busy || !!purchaseBlocker}
-                  onClick={() => act('purchase_land', {plot_id: plot.id})}
-                >
-                  {adjacent ? 'Queue settlement' : 'Settle connecting plots first'}
-                </S.Button>
-                {pendingClaim && (
-                  <S.Hint style={{marginTop: 8}}>
-                    Your tribe already has a settlement underway. Finish or cancel it before claiming another plot.
-                  </S.Hint>
-                )}
-                {!adjacent && (
-                  <S.Hint style={{marginTop: 8}}>
-                    Your tribe must own a plot touching this one before you can settle it. Diagonal neighbors count.
-                    Pending claims do not count as owned land.
-                  </S.Hint>
-                )}
-                {canPlay && materialsMissing && (
-                  <S.Hint style={{marginTop: 8}}>
-                    The warehouse needs more settlement materials. Gather, craft or deposit them before claiming this
-                    plot.
-                  </S.Hint>
-                )}
-                {canPlay && queueFull && (
-                  <S.Hint style={{marginTop: 8}}>
-                    Settlement must fit within your worker queue and finish before the tournament ends. Complete or
-                    cancel some work first.
-                  </S.Hint>
-                )}
-                {canPlay && adjacent && (tribe?.treasury ?? 0) < plot.price && (
-                  <S.Hint style={{marginTop: 8}}>
-                    The treasury holds {count(tribe?.treasury)} TNB. Deposit more in Inventory to afford this plot.
-                  </S.Hint>
-                )}
-              </>
-            )}
-            {ours && resource && canPlay && (
-              <S.Button $block $secondary onClick={() => handleGather(plot.id)} style={{marginTop: 14}} type="button">
-                <Pickaxe aria-hidden size={16} /> Gather {label(resource).toLowerCase()} here
-              </S.Button>
-            )}
-            {ownUpgrade && (
-              <PlotUpgrade
-                {...props}
-                key={`${state.tournament.id}:${state.viewer?.id}:${tribe?.id}:${plot.id}`}
-                plot={plot}
-                startOpen={upgrading.current === plot.id}
-                upgrade={ownUpgrade}
-              />
-            )}
-          </S.Card>
-        )}
-        {owner && (
-          <S.Card key={`intelligence:${owner.id}`}>
-            <S.Eyebrow>
-              <Eye size={14} /> Public intelligence
-            </S.Eyebrow>
-            <S.PlotHead style={{marginBottom: 6}}>
-              <Emblem color={owner.color} emblem={owner.emblem} image={owner.emblem_image} size={36} />
-              <h2>{owner.name}</h2>
-            </S.PlotHead>
-            <S.Muted>{owner.motto || owner.description}</S.Muted>
-            {!units.length && !production.length && (
-              <EmptyState scene="watch" title="No army in sight">
-                This tribe has no military units or production to report.
-              </EmptyState>
-            )}
-            {units.map((unit) => (
-              <S.Row key={unit.id}>
-                <S.RowMain>
-                  <ItemIcon item={unit.item} size={32} />
-                  <div>
-                    <strong>
-                      {count(unit.quantity)} {label(unit.item)}
-                    </strong>
-                    <small>
-                      {state.catalog.units[unit.item]
-                        ? `${count(state.catalog.units[unit.item].damage * unit.quantity)} damage · range ${state.catalog.units[unit.item].range}`
-                        : `${count((state.catalog.defenses[unit.item] ?? 0) * unit.quantity)} defense`}
-                    </small>
-                    <small>
-                      <S.ProfileLink to={`/profile/${unit.controller_id}`}>
-                        {memberName(state, unit.controller_id)}
-                      </S.ProfileLink>{' '}
-                      · {plotName(state.plots.find((entry) => entry.id === unit.plot_id) ?? plot!)}
-                    </small>
-                  </div>
-                </S.RowMain>
-                {state.catalog.units[unit.item] &&
-                  (unit.target_id === undefined ? (
-                    <S.Badge $tone="neutral">
-                      <Lock size={11} /> Target classified
-                    </S.Badge>
-                  ) : (
-                    <S.Badge $tone="ember">{tribeName(state, unit.target_id)}</S.Badge>
-                  ))}
-              </S.Row>
-            ))}
-            {production.map((job) => (
-              <S.Row key={job.id}>
-                <S.RowMain>
-                  <ItemIcon item={job.item} size={32} />
-                  <strong>
-                    {job.quantity - job.completed} {label(job.item)}
-                  </strong>
-                </S.RowMain>
-                <S.Badge $tone="gold">In production</S.Badge>
-              </S.Row>
-            ))}
-          </S.Card>
-        )}
-      </S.Stack>
-    </S.Grid>
+    capitalOf(state.plots, tribe.id, tribe.country_code, tribe.capital_id)?.id ??
+    ownedPlots(state, tribe)[0]?.id ??
+    null
   );
 };
 
+// The plot with a construction site the server has accepted but the plot's next reading has yet to show, so the
+// building never blinks out between the two
+const withSite = (detail: TribesPlotDetail, site: Cell & {item: string; size: number}): TribesPlotDetail => ({
+  ...detail,
+  buildings: [
+    ...detail.buildings,
+    {capacity: 0, id: -1 - detail.buildings.length, level: 1, rate: 0, status: 'constructing', ...site},
+  ],
+});
+
+const World = ({act, busy, canPlay, go, now, state, tribe, uploadEmblem}: TribesPanelProps) => {
+  // A plot opened from a link, such as from the overview's map. Without one, a player starts on their capital.
+  const location = useLocation();
+  const params = useMemo(() => new URLSearchParams(location.search), [location.search]);
+  const linked = Number(params.get('plot')) || null;
+  // A group of the build menu a link asked for, as the Military page asks for the weapons, or 'any' for the menu
+  // itself, as the overview asks
+  const asked = params.get('build') as BuildGroup | 'any' | null;
+  // A building a link asked to open under the plot map: one of the country's own, as the Inventory page asks for the
+  // warehouse, or the marketplace or town hall of the plot the link names
+  const askedPlace = params.get('place') as TribesSiteName | null;
+  // The goods a link hands to the shipping depot to start with, and where they are taken from
+  const askedGoods = useMemo<Selection | undefined>(() => {
+    const good = params.get('item');
+    return good ? {from: params.get('from') === 'country' ? 'country' : 'pack', item: good} : undefined;
+  }, [params]);
+  // The link whose building has been opened. A link opens its building once, so closing it does not open it again.
+  const answered = useRef<string | null>(null);
+  // Where the building in hand is pinned on the plot: where a finger put it, or where an order on its way builds it
+  const [anchor, setAnchor] = useState<Cell | null>(null);
+  const [focusId] = useState(linked);
+  // What the player picked from the build menu and has yet to place
+  const [inHand, setInHand] = useState<string | null>(null);
+  const [plotId, setPlotId] = useState<number | null>(() => linked ?? homePlot(state, tribe));
+  const [selection, setSelection] = useState<PlotSelection | null>(null);
+  // An order to build is on its way to the server
+  const [sending, setSending] = useState(false);
+  const [source, setSource] = useState<TribesAccount>('tribe');
+  const {catalog} = state;
+  const claimReasonId = useId();
+  const leader = !!tribe && tribe.leader_id === state.viewer?.id;
+  // Where the focus goes once an open building is demolished, or closed with its entry gone from the list
+  const listHeading = useRef<HTMLHeadingElement>(null);
+  const mapStage = useRef<HTMLDivElement>(null);
+  // The building that is open under the plot map
+  const openedBox = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
+  // A finger pinned the building in hand, so the pin outlasts an order the server refuses
+  const pinned = useRef(false);
+  const plot = state.plots.find((entry) => entry.id === plotId);
+  const adjacent =
+    !!plot &&
+    !plot.tribe_id &&
+    state.plots.some((entry) => entry.tribe_id === tribe?.id && distance(entry, plot) === 1);
+  const choices = useMemo(() => buildChoices(catalog, plot?.terrain), [catalog, plot?.terrain]);
+  const own = !!plot && !!tribe && plot.tribe_id === tribe.id;
+  const building = own && canPlay;
+  const owner = state.tribes.find((entry) => entry.id === plot?.tribe_id);
+  // The open plot's error, whose Retry button goes away with it
+  const plotAlert = useRef<HTMLDivElement>(null);
+  const plotCard = useRef<HTMLDivElement>(null);
+  // Where the focus goes when Retry takes the error away
+  const plotHeading = useRef<HTMLHeadingElement>(null);
+  // The player picked a plot on the world map, so its card should come into view
+  const reveal = useRef(false);
+  // The focus is owed to the list of what stands on the plot, which comes back once no building is open: to the entry
+  // of the building that was closed, or to the list's heading
+  const toList = useRef<number | boolean>(false);
+  // The focus is owed to the building an entry in the list opened, since the entry goes away with the list
+  const toOpened = useRef(false);
+  // A link can name a plot this world does not have. It is never asked for.
+  const {detail, error, loading, reload, setDetail} = usePlotDetail({
+    // Retry goes away with the error it stands in, so the focus leaves it first
+    onStart: () => {
+      if (plotAlert.current?.contains(document.activeElement)) plotHeading.current?.focus({preventScroll: true});
+    },
+    plotId,
+    state,
+  });
+  // The selected plot's detail. Until it arrives, the plot map keeps showing the plot that was open before, faded.
+  const shown = detail && detail.plot.id === plotId ? detail : null;
+  // What is being placed on the plot map
+  const item = building && shown && inHand && choices.includes(inHand) ? inHand : null;
+  // Why the building in hand can no longer be built, as after the last of a material went into the one before it
+  const refused = item ? buildBlocker({item, now, source, state}) : null;
+  const selected =
+    selection?.kind === 'entity' ? shown?.buildings.find((entry) => entry.id === selection.id) : undefined;
+  const selectedTerrain = selection?.kind === 'tile' && shown ? terrainAt(shown, selection) : undefined;
+  const stale = !!detail && !shown;
+  // A building, defense or weapon the player picked is open under the map. The player is in it then, so the build
+  // menu and the list of what stands on the plot make way until it is closed.
+  const inside = !item && selected ? selected : null;
+  // A place is open: one of the country's own, with its shelves, its form or what is made there, or any country's
+  // marketplace or town hall
+  const opened = inside && opensPlace(catalog, inside, own) ? inside : null;
+  // The marketplace and the town hall are whole pages, which open below the plot's card instead of inside it
+  const page = !!opened && isPage(opened.item);
+  // A weapon in hand shows on the world map how far it would reach from this plot and which countries lie within
+  // that. A selected weapon shows its reach and its target.
+  const held = item ? catalog.units[item] : undefined;
+  const weapon = held ?? (selected && catalog.units[selected.item]);
+  const ranges: MapRange[] = useMemo(
+    () => (weapon && plotId !== null ? [{plotId, radius: weapon.range}] : NONE),
+    [plotId, weapon],
+  );
+  const reach = useMemo(
+    () => (held && item && plot && tribe ? countriesInRange(state, plot, item, tribe.id) : NONE),
+    [held, item, plot, state, tribe],
+  );
+  const target = !held && weapon ? state.units.find((unit) => unit.id === selected?.id)?.target_id : undefined;
+  const targets = useMemo(() => {
+    if (held) return reach.length ? reach.map((entry) => entry.id) : NONE;
+    return target ? [target] : NONE;
+  }, [held, reach, target]);
+  // What the plot map says about the spot while a weapon is in hand. A weapon aims at one country in its range, so one
+  // that reaches none would not fight.
+  let reachNote: string | undefined;
+  if (held && item)
+    reachNote = reach.length
+      ? `From this plot it reaches ${listWords(reach.map((entry) => entry.name))}.`
+      : 'From this plot it reaches no other country, so it would have no target.';
+
+  // A finger pinned the building in hand to a spot, or dragged it to another
+  const handleAnchor = (cell: Cell) => {
+    pinned.current = true;
+    setAnchor(cell);
+  };
+
+  // Sends the order to build what is in hand. It stays where it was put while the order is on its way, and the
+  // construction site takes its place the moment the server accepts it. `more` keeps the same building in hand for the
+  // next one, as holding Shift does in most building games.
+  const handleBuild = async (cell: Cell, more: boolean) => {
+    if (!item || !plot || busy || sending) return;
+    setAnchor(cell);
+    setSending(true);
+    // Buildings, defenses and weapons alike are built on the tile they are put on
+    const success = await act('queue_job', {
+      item,
+      kind: 'build',
+      plot_id: plot.id,
+      source,
+      tile_x: cell.x,
+      tile_y: cell.y,
+    });
+    setSending(false);
+    // A refused order leaves a finger's pin where it was, and hands a mouse its building back
+    if (!success && pinned.current) return;
+    setAnchor(null);
+    if (!success) return;
+    pinned.current = false;
+    setDetail((current) =>
+      current?.plot.id === plot.id ? withSite(current, {...cell, item, size: footprintSize(catalog, item)}) : current,
+    );
+    if (!more) setInHand(null);
+    reload();
+  };
+
+  const handleCancel = () => {
+    if (item) handleStopPlacing();
+    else setSelection(null);
+  };
+
+  // Picking a card puts that building in hand, and picking the card in hand puts it back. A mouse then carries it over
+  // the plot map and the keyboard moves it with the arrow keys, so the map takes the focus. A finger has no pointer to
+  // carry it with, so it is pinned to a spot that suits it, ready to be dragged and built.
+  const handlePickItem = (next: string, input: string) => {
+    if (!shown) return;
+    if (next === item) {
+      handleStopPlacing();
+      return;
+    }
+    pinned.current = input === 'touch';
+    setAnchor(
+      input === 'touch'
+        ? suggestSpot({catalog, detail: shown, item: next, near: anchor, size: footprintSize(catalog, next)})
+        : null,
+    );
+    setInHand(next);
+    setSelection(null);
+    revealStage(mapStage.current, input);
+  };
+
+  // A demolished building's card goes away, and the focus with it, so the focus moves to the list of what is left on
+  // the plot. The selection clears if it was that building, and stays on what the player opened since.
+  const handleRemoved = (id: number) => {
+    // The list is on the page already for a player who closed the building while the order was on its way
+    if (listHeading.current) listHeading.current.focus({preventScroll: true});
+    else toList.current = true;
+    setSelection((current) => (current?.kind === 'entity' && current.id === id ? null : current));
+    reload();
+  };
+
+  // Closing a building puts the player back on the plot, with its build menu and the list of what stands on it. The
+  // close button goes away with the building, so the focus moves to the building's entry in that list.
+  const handleLeave = () => {
+    toList.current = inside?.id ?? true;
+    setSelection(null);
+  };
+
+  // An entry in the list opens its building, which takes the list's place
+  const handleSelectEntity = (id: number) => {
+    handleStopPlacing();
+    toOpened.current = true;
+    setSelection({id, kind: 'entity'});
+  };
+
+  const handleSelectPlot = (id: number) => {
+    reveal.current = true;
+    setPlotId(id);
+    navigate({search: `?plot=${id}`}, {replace: true});
+  };
+
+  const handleStopPlacing = () => {
+    pinned.current = false;
+    setAnchor(null);
+    setInHand(null);
+  };
+
+  useEffect(() => {
+    if (linked) setPlotId(linked);
+  }, [linked]);
+
+  // Another plot starts with nothing selected or in hand
+  useEffect(() => {
+    pinned.current = false;
+    setAnchor(null);
+    setInHand(null);
+    setSelection(null);
+  }, [plotId]);
+
+  // The list of what stands on the plot takes the focus once the building that had it is gone
+  useEffect(() => {
+    if (inside || !toList.current) return;
+    const heading = listHeading.current;
+    const entry =
+      typeof toList.current === 'number'
+        ? heading?.parentElement?.querySelector<HTMLElement>(`[data-building-id="${toList.current}"]`)
+        : null;
+    toList.current = false;
+    (entry ?? heading)?.focus({preventScroll: true});
+  }, [inside]);
+
+  // The building an entry opened takes the focus, and comes into view when it lies off the screen
+  useEffect(() => {
+    if (!inside || !toOpened.current) return;
+    toOpened.current = false;
+    openedBox.current?.focus({preventScroll: true});
+    openedBox.current?.scrollIntoView?.({behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'nearest'});
+  }, [inside]);
+
+  // A link that names one of the country's own buildings opens it once its plot is shown. A marketplace or a town
+  // hall is opened on whichever plot the link names, since those open in any country.
+  useEffect(() => {
+    if (!askedPlace || !shown || answered.current === location.key) return;
+    const site = tribe?.sites?.[askedPlace];
+    const place =
+      site?.plot_id === shown.plot.id
+        ? site
+        : isPage(askedPlace) && shown.buildings.find((entry) => entry.item === askedPlace);
+    if (!place) return;
+    answered.current = location.key;
+    handleStopPlacing();
+    setSelection({id: place.id, kind: 'entity'});
+  }, [askedPlace, location.key, shown, tribe]);
+
+  // The building in hand is put back once it can no longer be built, and its card says why
+  useEffect(() => {
+    if (refused && !sending) handleStopPlacing();
+  }, [refused, sending]);
+
+  // Escape puts the building in hand back from anywhere on the page, as it does on the plot map
+  useEffect(() => {
+    if (!item) return undefined;
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') handleStopPlacing();
+    };
+    document.addEventListener('keydown', handleKey);
+    return () => document.removeEventListener('keydown', handleKey);
+  }, [item]);
+
+  useEffect(() => {
+    const card = plotCard.current;
+    if (!reveal.current || !card) return;
+    reveal.current = false;
+    if (card.getBoundingClientRect().top > window.innerHeight * 0.7) {
+      card.scrollIntoView?.({behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start'});
+    }
+  }, [plotId]);
+
+  // A claim under way: which country is claiming the plot, how long settling takes and when it is done. The world
+  // map's tooltip says so too, but touch screens never show it.
+  const renderClaim = () => {
+    if (!plot?.claim) return null;
+    const {claim} = plot;
+    const claimant = state.tribes.find((entry) => entry.id === claim.tribe_id);
+    const who = claim.tribe_id === tribe?.id ? 'Your country' : (claimant?.name ?? 'Another country');
+    return (
+      <S.Banner $tone="gold" style={{marginTop: 18}}>
+        <Hourglass size={18} />
+        <div>
+          <strong>{who} is claiming this plot.</strong>{' '}
+          {plot.settlement_seconds ? `Settling takes ${duration(plot.settlement_seconds)}. ` : ''}
+          {memberName(state, claim.user_id)}’s claim ends around {date(claim.end_at)},{' '}
+          {duration(Math.max(0, Date.parse(claim.end_at) - now) / 1000)} from now.
+        </div>
+      </S.Banner>
+    );
+  };
+
+  // Claiming a plot next to the country: what it costs, what the country holds, and why it cannot be claimed yet
+  const renderExpand = () => {
+    if (!plot || !tribe) return null;
+    const blocker = plot.claim ? null : claimBlocker(state, tribe, plot, now);
+    const costs = Object.entries(plot.claim_costs ?? {});
+    const seconds = plot.settlement_seconds ?? 0;
+    const {finish} = schedule(state, now, seconds);
+    return (
+      <div>
+        <h3>Expand your country</h3>
+        <S.Muted>
+          Costs {count(plot.price)} TNB from the treasury
+          {costs.length > 0 &&
+            ` plus ${listWords(costs.map(([good, quantity]) => goodsName(good, quantity)))} from country storage`}
+          , set aside until the claim completes.
+          {seconds > 0 && ` Settling takes ${duration(seconds)} of your work queue.`}
+        </S.Muted>
+        <S.Hint>
+          Treasury: {count(tribe.treasury)} TNB
+          {costs.map(
+            ([good, quantity]) => ` · ${label(good)}: ${count(tribe.inventory?.[good] ?? 0)} of ${count(quantity)}`,
+          )}
+        </S.Hint>
+        <W.Outlook>
+          <W.Problem aria-live="polite" id={claimReasonId}>
+            {blocker}
+          </W.Problem>
+          {!plot.claim &&
+            !blocker &&
+            Number.isFinite(finish) &&
+            `Settled around ${date(new Date(finish).toISOString())} if claimed now.`}
+        </W.Outlook>
+        <S.Button
+          aria-describedby={blocker ? claimReasonId : undefined}
+          disabled={busy || !!plot.claim || !!blocker}
+          onClick={() => act('purchase_land', {plot_id: plot.id})}
+        >
+          {plot.claim ? 'Claim in progress' : 'Claim this plot'}
+        </S.Button>
+      </div>
+    );
+  };
+
+  // Who holds the plot, or that a country is claiming it
+  const renderOwner = () => {
+    if (owner)
+      return (
+        <S.Badge>
+          <Flag code={owner.country_code} decorative name={owner.name} size={18} />
+          {owner.name}
+        </S.Badge>
+      );
+    const claimant = state.tribes.find((entry) => entry.id === plot?.claim?.tribe_id);
+    if (plot?.claim)
+      return (
+        <S.Badge $tone="gold">
+          {claimant && <Flag code={claimant.country_code} decorative name={claimant.name} size={18} />}
+          Being claimed
+        </S.Badge>
+      );
+    return <S.Badge>Unclaimed</S.Badge>;
+  };
+
+  // The open place, in the plot's card or, for a marketplace or a town hall, below it
+  const renderPlace = (place: TribesBuilding) => (
+    <Place
+      act={act}
+      building={place}
+      busy={busy}
+      canPlay={canPlay}
+      choices={choices}
+      go={go}
+      goods={askedGoods}
+      key={place.id}
+      now={now}
+      onClose={handleLeave}
+      onHold={handlePickItem}
+      owner={owner}
+      source={source}
+      state={state}
+      tribe={tribe}
+      uploadEmblem={uploadEmblem}
+    />
+  );
+
+  return (
+    <S.Stack>
+      <S.Card>
+        <S.Eyebrow>
+          <MapPin size={14} /> The connected world
+        </S.Eyebrow>
+        <h2>Countries, coastlines and open water</h2>
+        <S.Muted>
+          Claim a neighboring plot to grow. Land is never captured. Sea supports fishing and war galleys; houses need
+          land. A star marks each country&apos;s capital, where its town was founded. Click your warehouse, food store,
+          treasury, shipping depot, marketplace or town hall on the map to open it. Another country&apos;s marketplace
+          and town hall open for a visitor too.
+        </S.Muted>
+        <WorldMap
+          available
+          focusId={focusId}
+          onSelect={handleSelectPlot}
+          ranges={ranges}
+          selectedId={plotId}
+          state={state}
+          targets={targets}
+          tribe={tribe}
+        />
+      </S.Card>
+      {plotId !== null && !plot && (
+        <S.Banner $tone="neutral" role="status">
+          <MapPin size={18} />
+          <div>The linked plot is not on this world’s map. Choose a plot on the map.</div>
+        </S.Banner>
+      )}
+      {plot && (
+        <S.Card ref={plotCard} style={{scrollMarginTop: 88}}>
+          <S.PanelTitle>
+            <div>
+              <S.Eyebrow>Plot {plotSpot(plot)}</S.Eyebrow>
+              <h2 ref={plotHeading} tabIndex={-1}>
+                {placeName(state, plot)}
+              </h2>
+            </div>
+            {renderOwner()}
+          </S.PanelTitle>
+          {loading && !detail && <S.Hint role="status">Opening plot…</S.Hint>}
+          {error && !detail && (
+            <S.Error ref={plotAlert} role="alert">
+              {error}
+              <S.Button onClick={reload}>
+                <RefreshCw size={14} /> Retry
+              </S.Button>
+            </S.Error>
+          )}
+          {detail && (
+            <>
+              <PlotStage
+                alertRef={plotAlert}
+                error={error}
+                loading={loading}
+                name={placeName(state, plot)}
+                onRetry={reload}
+                stageRef={mapStage}
+                stale={stale}
+              >
+                <PlotMap
+                  anchor={stale ? null : anchor}
+                  busy={sending}
+                  detail={detail}
+                  now={now}
+                  onAnchor={stale ? undefined : handleAnchor}
+                  onBuild={stale ? undefined : handleBuild}
+                  onCancel={stale ? undefined : handleCancel}
+                  onSelect={stale ? undefined : setSelection}
+                  owner={stale ? state.tribes.find((entry) => entry.id === detail.plot.tribe_id) : owner}
+                  placing={!stale && item ? {item, note: reachNote} : null}
+                  selection={stale ? null : selection}
+                  state={state}
+                />
+              </PlotStage>
+              {shown && inside && !page && (
+                <W.Opened aria-label={label(inside.item)} ref={openedBox} role="group" tabIndex={-1}>
+                  {opened && renderPlace(opened)}
+                  <W.Inside $alone={!opened}>
+                    <EntityCard
+                      act={act}
+                      building={inside}
+                      busy={busy}
+                      canPlay={canPlay}
+                      go={go}
+                      key={inside.id}
+                      leader={leader}
+                      now={now}
+                      onChanged={reload}
+                      onClose={opened ? undefined : handleLeave}
+                      onRemoved={handleRemoved}
+                      onSource={setSource}
+                      own={own}
+                      plot={plot}
+                      source={source}
+                      state={state}
+                      tribe={tribe}
+                    />
+                  </W.Inside>
+                </W.Opened>
+              )}
+              {shown && !inside && (
+                <W.Below $split={building}>
+                  {building && (
+                    <Build
+                      choices={choices}
+                      go={go}
+                      item={item}
+                      now={now}
+                      onPick={handlePickItem}
+                      onSource={setSource}
+                      reveal={asked}
+                      source={source}
+                      state={state}
+                    />
+                  )}
+                  <S.Stack>
+                    {adjacent && canPlay && renderExpand()}
+                    {!item && selection?.kind === 'tile' && selectedTerrain && (
+                      <TileCard catalog={catalog} terrain={selectedTerrain} tile={selection} />
+                    )}
+                    <div>
+                      <h3 ref={listHeading} tabIndex={-1}>
+                        On this plot
+                      </h3>
+                      {shown.buildings.length ? (
+                        <EntityList buildings={shown.buildings} now={now} onSelect={handleSelectEntity} state={state} />
+                      ) : (
+                        <S.Muted>Nothing built yet.</S.Muted>
+                      )}
+                    </div>
+                  </S.Stack>
+                </W.Below>
+              )}
+            </>
+          )}
+          {renderClaim()}
+        </S.Card>
+      )}
+      {shown && opened && page && (
+        <W.Opened aria-label={label(opened.item)} ref={openedBox} role="group" tabIndex={-1}>
+          {renderPlace(opened)}
+        </W.Opened>
+      )}
+    </S.Stack>
+  );
+};
 export default World;

@@ -53,6 +53,10 @@ const notifications = createSlice({
     setTotalUnreadCount: (state, {payload}: PayloadAction<number>) => {
       state.totalUnreadCount = payload;
     },
+    // A notification that was withdrawn, because what it asked for can no longer be done
+    unsetNotification: (state: NotificationsState, {payload}: PayloadAction<number>) => {
+      delete state.notifications[payload];
+    },
   },
 });
 
@@ -64,5 +68,6 @@ export const {
   setNotifications,
   startLoading,
   setTotalUnreadCount,
+  unsetNotification,
 } = notifications.actions;
 export default notifications.reducer;

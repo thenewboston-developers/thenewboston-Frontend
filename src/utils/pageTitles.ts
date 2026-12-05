@@ -83,7 +83,7 @@ const TRIBES_TITLES = new Map([
   ['market', 'Marketplace'],
   ['military', 'Military'],
   ['production', 'Production'],
-  ['rosters', 'Rosters'],
+  ['rosters', 'Countries'],
   ['tribe', 'Tribe'],
   ['world', 'World'],
 ]);

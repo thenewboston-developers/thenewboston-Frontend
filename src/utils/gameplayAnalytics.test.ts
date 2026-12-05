@@ -24,7 +24,7 @@ it('recognizes real Tribes sections without treating arbitrary URLs as games', (
 
 it('allows only fixed properties and values, discarding financial and user-controlled data', () => {
   captureGameplayEvent('game_action_requested', 'tribes', {
-    action: 'queue',
+    action: 'queue_job',
     amount: 200,
     message: 'private message',
     request_id: 'secret receipt',
@@ -36,7 +36,7 @@ it('allows only fixed properties and values, discarding financial and user-contr
   expect(captureAnalyticsEvent).toHaveBeenCalledWith('game_action_requested', {
     game: 'tribes',
     activity_type: 'player',
-    action: 'queue',
+    action: 'queue_job',
     elapsed_ms: 13,
   });
 });

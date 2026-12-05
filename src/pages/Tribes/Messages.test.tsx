@@ -101,7 +101,7 @@ it('opens preview authors separately from switching conversations', async () => 
   expect(conversations.querySelector('button a')).toBeNull();
   await act(async () => (conversations.querySelector('a[href="/profile/8"]') as HTMLAnchorElement).click());
   expect(pathname).toBe('/profile/8');
-  expect(conversations.querySelector('button[aria-pressed="true"]')).toHaveTextContent('Around the campfire');
+  expect(conversations.querySelector('button[aria-pressed="true"]')).toHaveTextContent('Iron Wolves');
   const diplomacy = Array.from(conversations.querySelectorAll('button')).find(
     (button) => button.textContent === 'Golden Owls',
   )!;
@@ -393,7 +393,7 @@ it('offers both tribes in a letter, the tribe written to first and each player w
     'Alma_2Iron Wolves',
     'noorIron Wolves',
   ]);
-  expect(container).toHaveTextContent('Type @ and a name to tag a member of either tribe, who is then notified.');
+  expect(container).toHaveTextContent('Type @ and a name to tag a citizen of either country, who is then notified.');
 });
 
 it('offers names while a message is reworded and keeps Escape for the list before the editor', async () => {
@@ -470,18 +470,18 @@ it('opens the conversation of the message a notification names and marks that me
   expect(container.querySelector('[aria-pressed="true"]')).toHaveTextContent('Golden Owls');
   expect(marked().map((entry) => entry.getAttribute('data-message'))).toEqual(['302']);
   // The player can then go on to another conversation
-  await press(container, 'Around the campfire');
-  expect(container.querySelector('[aria-pressed="true"]')).toHaveTextContent('Around the campfire');
+  await press(container, 'Iron Wolves');
+  expect(container.querySelector('[aria-pressed="true"]')).toHaveTextContent('Iron Wolves');
   act(() => root.unmount());
   root = createRoot(container);
   await render(state, jest.fn(), '/?message=303');
-  expect(container.querySelector('[aria-pressed="true"]')).toHaveTextContent('Around the campfire');
+  expect(container.querySelector('[aria-pressed="true"]')).toHaveTextContent('Iron Wolves');
   expect(marked().map((entry) => entry.getAttribute('data-message'))).toEqual(['303']);
   // A message that is not among the ones loaded changes nothing
   act(() => root.unmount());
   root = createRoot(container);
   await render(state, jest.fn(), '/?message=999');
-  expect(container.querySelector('[aria-pressed="true"]')).toHaveTextContent('Around the campfire');
+  expect(container.querySelector('[aria-pressed="true"]')).toHaveTextContent('Iron Wolves');
   expect(marked()).toEqual([]);
 });
 

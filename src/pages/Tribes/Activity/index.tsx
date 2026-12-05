@@ -5,17 +5,15 @@ import {getTribesActivity} from 'api/tribes';
 import {TribesJob, TribesPanelProps, TribesState} from 'types/tribes';
 import {isCancellationError} from 'utils/errors';
 
-import ItemIcon from '../art/ItemIcon';
-import {date, duration, time} from '../common';
+import {date, duration, label, time} from '../common';
 import EmptyState from '../components/EmptyState';
 import PlayerAvatar from '../components/PlayerAvatar';
 import {useAlert} from '../notices';
-import {jobDoing} from '../Workers/Queue/schedule';
 
 import {describe, Topic} from './describe';
 import * as S from './Styles';
 
-export {reword} from './describe';
+const jobDoing = (job: TribesJob) => `${label(job.kind)} ${label(job.item).toLowerCase()}`;
 
 const DAY = 86400000;
 const TOPICS: [Topic, string][] = [
@@ -23,7 +21,7 @@ const TOPICS: [Topic, string][] = [
   ['stores', 'Goods & TNB'],
   ['market', 'Market'],
   ['land', 'Land & army'],
-  ['tribe', 'Tribe'],
+  ['tribe', 'Country'],
 ];
 
 const midnight = (value: number | string) => new Date(value).setHours(0, 0, 0, 0);
@@ -69,10 +67,11 @@ const Activity = ({now, state}: Pick<TribesPanelProps, 'now' | 'state'>) => {
   const older = history?.scope === scope ? history : null;
   const lines = useMemo(
     () =>
-      Array.from(new Map([...state.activity, ...(older?.rows ?? [])].map((entry) => [entry.id, entry])).values())
+      // The entry for goods lost to a full store counts up, so the newest copy of an entry is the one to show
+      Array.from(new Map([...(older?.rows ?? []), ...state.activity].map((entry) => [entry.id, entry])).values())
         .filter((entry) => entry.id >= activityStartId)
         .sort((a, b) => b.id - a.id)
-        .map((entry) => ({entry, line: describe(entry, state)})),
+        .map((entry) => ({entry, line: describe(entry)})),
     [activityStartId, older, state],
   );
   const initialBefore = lines.length >= 200 ? lines[lines.length - 1].entry.id : null;
@@ -81,9 +80,9 @@ const Activity = ({now, state}: Pick<TribesPanelProps, 'now' | 'state'>) => {
   const members = state.tribes?.find((tribe) => tribe.id === state.viewer?.tribe_id)?.members ?? [];
   const playing = state.tournament.status === 'active';
   const shown = lines.filter(
-    ({entry, line}) => line && (!topic || line.topic === topic) && (who === null || entry.user_id === who),
+    ({entry, line}) => (!topic || line.topic === topic) && (who === null || entry.user_id === who),
   );
-  const topics = TOPICS.filter(([id]) => lines.some(({line}) => line?.topic === id));
+  const topics = TOPICS.filter(([id]) => lines.some(({line}) => line.topic === id));
 
   useEffect(() => {
     controller.current?.abort();
@@ -127,15 +126,15 @@ const Activity = ({now, state}: Pick<TribesPanelProps, 'now' | 'state'>) => {
       <S.Eyebrow>
         <ScrollText size={14} /> The record
       </S.Eyebrow>
-      <h2>Tribe activity</h2>
+      <h2>Country activity</h2>
       <S.Muted>
         {playing
-          ? 'What each of you is doing now, and everything your tribe has made, moved, bought and sold.'
-          : 'Everything your tribe has made, moved, bought and sold.'}
+          ? 'What each of you is doing now, and everything your country has made, moved, bought and sold.'
+          : 'Everything your country has made, moved, bought and sold.'}
       </S.Muted>
       {members.length > 1 && (playing || !!lines.length) && (
         <>
-          <S.TeamLabel id="activity-team">{playing ? 'Right now' : 'Your tribe'}</S.TeamLabel>
+          <S.TeamLabel id="activity-team">{playing ? 'Right now' : 'Your country'}</S.TeamLabel>
           <S.Team aria-labelledby="activity-team" role="group">
             {members.map((member) => {
               const doing = playing ? occupation(state.jobs, member.id, now) : null;
@@ -163,8 +162,8 @@ const Activity = ({now, state}: Pick<TribesPanelProps, 'now' | 'state'>) => {
         </>
       )}
       {!lines.length && (
-        <EmptyState scene="scroll" title="Your tribe’s story starts here">
-          Everything your team does is written into this record.
+        <EmptyState scene="scroll" title="Your country’s story starts here">
+          Everything your country does is written into this record.
         </EmptyState>
       )}
       {topics.length > 1 && (
@@ -197,17 +196,17 @@ const Activity = ({now, state}: Pick<TribesPanelProps, 'now' | 'state'>) => {
                       ★
                     </S.Avatar>
                   )}
+                  {/* What a player did follows their name. News nobody caused is a sentence of its own. */}
                   <p>
-                    {entry.user_id ? (
-                      <S.ProfileLink to={`/profile/${entry.user_id}`}>
-                        <strong>{entry.username}</strong>
-                      </S.ProfileLink>
-                    ) : (
-                      <strong>{entry.username || 'Tournament'}</strong>
-                    )}{' '}
-                    {line!.text}
+                    {!!entry.user_id && (
+                      <>
+                        <S.ProfileLink to={`/profile/${entry.user_id}`}>
+                          <strong>{entry.username}</strong>
+                        </S.ProfileLink>{' '}
+                      </>
+                    )}
+                    {line.text}
                   </p>
-                  {line!.icon && <ItemIcon item={line!.icon} size={26} />}
                   <time dateTime={entry.created_at} title={date(entry.created_at)}>
                     {time(entry.created_at)}
                   </time>
