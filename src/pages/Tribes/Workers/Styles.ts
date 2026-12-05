@@ -214,13 +214,15 @@ export const Confirm = styled.div`
   ${still};
 `;
 
-// The price of finishing a building at once, opened under the job it belongs to. It takes the whole width of the
-// job's row in the list and of the card of the job under way.
+// The price of finishing construction at once, opened under the job it belongs to. It takes the whole width of the
+// job's row in the list and of the card of the job under way, and on the plot map the width of the site's card, which
+// is as narrow as a phone: its lines follow the room the panel has, not the window.
 export const Finish = styled.section`
   animation: ${fadeUp} 0.25s ${easing.out} both;
   background: ${palette.paper};
   border: 1px solid ${palette.line};
   border-radius: 14px;
+  container-type: inline-size;
   display: grid;
   flex: 1 1 100%;
   gap: 12px;
@@ -276,8 +278,25 @@ export const FinishHead = styled.header`
   }
 `;
 
+// A line of the price with its minutes under the name of the part, so the name keeps the width of the line
+const stackedLine = css`
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+
+  dd:not(:last-child) {
+    grid-column: 1;
+    grid-row: 2;
+    text-align: left;
+  }
+
+  dd:last-child {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+`;
+
 // What the price pays for: a line for each part with its minutes and its TNB, and the sum on the last line. On a
-// phone the minutes go under the name of the part, so the name keeps the width of the line.
+// phone, and in a panel as narrow as one, the minutes go under the name of the part.
 export const FinishLines = styled.dl`
   margin: 0;
 
@@ -290,19 +309,11 @@ export const FinishLines = styled.dl`
     padding: 8px 0;
 
     @media (max-width: 520px) {
-      align-items: center;
-      grid-template-columns: minmax(0, 1fr) auto;
+      ${stackedLine};
+    }
 
-      dd:not(:last-child) {
-        grid-column: 1;
-        grid-row: 2;
-        text-align: left;
-      }
-
-      dd:last-child {
-        grid-column: 2;
-        grid-row: 1 / span 2;
-      }
+    @container (max-width: 400px) {
+      ${stackedLine};
     }
   }
 
@@ -745,16 +756,6 @@ export const NextTitle = styled.h3`
     letter-spacing: 0;
     text-transform: none;
   }
-`;
-
-// Said where the Finish button would stand, on work that TNB cannot hurry
-export const NoFinish = styled.span`
-  color: ${palette.muted};
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.35;
-  max-width: 21ch;
-  text-align: right;
 `;
 
 export const Note = styled.p<{$tone?: NoteTone}>`

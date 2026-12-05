@@ -291,19 +291,21 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
               <ul>
                 <li>
                   Reorder work that has not started. Cancel your own work to keep what is already made and get the
-                  unused materials back where they came from. The work behind it moves up, as it does when a building is
-                  finished early for TNB.
+                  unused materials back where they came from. The work behind it moves up, as it does when construction
+                  is finished early for TNB.
                 </li>
                 <li>
-                  Finishing a building at once costs 1 TNB for each minute until it would be done on its own, so a
-                  building that still waits in your queue pays for that wait too. Moved ahead of the waiting work it
-                  costs less. The price is broken down, and you choose the wallet or treasury that pays, before anything
-                  is charged.
+                  Anything built on the map can be finished at once with TNB: a building, an upgrade, a defense or a
+                  weapon. Finish now is on its card on the plot map and on its job in the work queue, and any citizen of
+                  the country can pay.
                 </li>
                 <li>
-                  Only the construction and upgrades of buildings can be finished early with TNB. Weapons and defenses
-                  cannot.
+                  Finishing at once costs 1 TNB for each minute until the work would be done on its own, so work that
+                  still waits in its builder’s queue pays for that wait too. Moved ahead of the waiting work it costs
+                  less. The price is broken down, and you choose the wallet or treasury that pays, before anything is
+                  charged.
                 </li>
+                <li>Gathering, crafting and land claims cannot be finished early.</li>
                 <li>
                   A production building keeps what it makes, up to 100 for each of its levels, and stops when it is
                   full. Its goods stay there until a citizen collects them.
@@ -640,8 +642,8 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 </span>
               </div>
               <p>
-                A country of 5 costs <strong>{5 * immigration} TNB</strong> to join. Choose the joining player,
-                consenting inviter or treasury to pay.
+                A country of 5 costs <strong>{5 * immigration} TNB</strong> to join. An applicant pays it or asks the
+                treasury to. An invited player never pays: the treasury or the inviting leader does.
               </p>
             </article>
           </div>
@@ -787,7 +789,8 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
               </li>
               <li>
                 Any citizen can build one, with materials from their pack or the country’s stores. It belongs to the
-                country. Cancelling returns the materials. Weapons and defenses cannot be finished early with TNB.
+                country. Cancelling returns the materials. Like a building, it can be finished at once with TNB while it
+                is being built.
               </li>
               <li>
                 Battering rams and scorpions need no workshop. Advanced weapons need the country’s finished workshop but
@@ -816,6 +819,11 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
               <li>
                 Defense reduces incoming damage proportionally across attackers. Rank measures effective damage dealt
                 minus effective damage received.
+              </li>
+              <li>
+                The results also name the tournament’s top citizens across all countries: top gatherer, crafter,
+                builder, trader, settler, armorer and defender. Their figures stay private until the battle, and equal
+                figures share an award.
               </li>
               <li>
                 Remaining treasury is split among current citizens regardless of rank. Unfilled buy orders are refunded

@@ -3,7 +3,7 @@
 // it is put on. Every card says what the thing is for. What keeps most of them from being built, such as a store
 // short of timber, is said once above the cards, with the button that helps.
 
-import {MouseEvent, useEffect, useId, useRef} from 'react';
+import {MouseEvent, useEffect, useId} from 'react';
 import {CircleCheck, TriangleAlert} from 'lucide-react';
 
 import {TribesAccount, TribesInventory, TribesSiteName, TribesState} from 'types/tribes';
@@ -16,6 +16,7 @@ import {prefersReducedMotion} from '../IsoMap/support';
 import {footprintLabel, footprintSize} from '../PlotMap/model';
 import {usePickInput} from '../PlotMap/usePickInput';
 import * as S from '../Styles';
+import useBarTip, {BarPointer} from '../useBarTip';
 
 import * as W from './Styles';
 
@@ -303,8 +304,10 @@ const Build = ({
   const pickInput = usePickInput();
   // A menu with one group, as on the sea, needs no group names
   const ruled = new Set(choices.map((entry) => buildGroup(catalog, entry))).size > 1;
-  const shelf = useRef<HTMLDivElement>(null);
   const stock = stockOf(state, source);
+  // A cost on a card is a small picture and a number. Pointing at it names the material.
+  const tip = useBarTip({anchor: 'part'});
+  const shelf = tip.bar.ref;
   // Every material something here is built from, in the order the catalog lists goods
   const materials = catalog.items.filter((good) =>
     choices.some((entry) => catalog.recipes[entry]?.inputs[good] !== undefined),
@@ -317,6 +320,23 @@ const Build = ({
 
   const handlePick = (event: MouseEvent<HTMLButtonElement>, entry: string, blocked: boolean) => {
     if (!blocked) onPick(entry, pickInput.inputOf(event));
+  };
+
+  // The material a cost stands for, in full color even on a dimmed card, with what the store holds of it. A cost
+  // names itself as the card's thing and the material, such as "house timber".
+  const renderCostTip = ({part = ''}: BarPointer) => {
+    const [entry, good] = part.split(' ');
+    return (
+      <>
+        <S.TipTitle>
+          <ItemIcon item={good} size={18} />
+          {label(good)}
+        </S.TipTitle>
+        <S.TipLine>
+          Costs {count(catalog.recipes[entry]?.inputs[good] ?? 0)} · {PLACES[source]} has {count(stock?.[good] ?? 0)}
+        </S.TipLine>
+      </>
+    );
   };
 
   const renderOption = (entry: string, index: number) => {
@@ -368,7 +388,7 @@ const Build = ({
           </W.OptionNote>
           <W.Costs>
             {needs.map(([good, amount]) => (
-              <W.Cost $short={(stock?.[good] ?? 0) < amount} key={good}>
+              <W.Cost $short={(stock?.[good] ?? 0) < amount} data-part={`${entry} ${good}`} key={good}>
                 <ItemIcon item={good} size={16} />
                 {count(amount)}
               </W.Cost>
@@ -386,7 +406,7 @@ const Build = ({
     if (!card) return;
     card.scrollIntoView?.({behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center'});
     card.focus({preventScroll: true});
-  }, [reveal]);
+  }, [reveal, shelf]);
 
   if (!choices.length) {
     return (
@@ -444,13 +464,14 @@ const Build = ({
         </W.ShelfActions>
       </W.ShelfNote>
       <W.Shelf
+        {...tip.bar}
         aria-labelledby={headingId}
         onPointerDownCapture={pickInput.onPointerDownCapture}
-        ref={shelf}
         role="group"
       >
         {choices.map(renderOption)}
       </W.Shelf>
+      {tip.renderTip(renderCostTip)}
     </W.Menu>
   );
 };

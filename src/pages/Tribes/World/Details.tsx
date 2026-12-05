@@ -1,9 +1,11 @@
 // What the side of the plot map says about the selection: a building, defense or weapon with what it holds, the work
 // on it and what can be done with it, or a bare tile and what its ground is good for. Everything here is also
-// reachable without the map, through the list of what stands on the plot.
+// reachable without the map, through the list of what stands on the plot. Whatever is still being built or upgraded
+// can be finished at once for TNB by any citizen of the country: Finish now opens the price on the card, and nothing
+// is paid until it is confirmed there.
 
 import {KeyboardEvent, useEffect, useId, useRef, useState} from 'react';
-import {CircleAlert, Crosshair, Hammer, Lock, Shield, X} from 'lucide-react';
+import {CircleAlert, Crosshair, Hammer, Lock, Shield, X, Zap} from 'lucide-react';
 
 import {Tribe, TribesAccount, TribesBuilding, TribesPanelProps, TribesPlot, TribesState} from 'types/tribes';
 
@@ -26,6 +28,8 @@ import {VEIN_TERRAINS} from '../IsoMap/placement';
 import {Cell} from '../mapGeometry';
 import {entityKind, footprintLabel, jobFraction, workOn} from '../PlotMap/model';
 import * as S from '../Styles';
+import Finish from '../Workers/Finish';
+import {canSpeedUp, speedUpPrice, workQueue} from '../Workers/model';
 
 import {schedule, workBlocker} from './Build';
 import * as W from './Styles';
@@ -91,6 +95,10 @@ export const EntityCard = ({
   source: TribesAccount;
 }) => {
   const [confirming, setConfirming] = useState(false);
+  // The job whose price is open on the card: what finishing the work on this site at once costs. Held by the job, so
+  // the price of one piece of work never opens by itself on the next.
+  const [pricedJob, setPricedJob] = useState<number | null>(null);
+  const [payFrom, setPayFrom] = useState<TribesAccount>('personal');
   // Null once the card is gone, as when the player opened something else while a demolition was on its way
   const card = useRef<HTMLDivElement>(null);
   const {catalog} = state;
@@ -121,6 +129,11 @@ export const EntityCard = ({
   const room = own && town ? storeRoom(tribe, building.item) : null;
   // Work is cancelled only by the player who queued it. Everything it set aside comes back.
   const cancellable = !!job && canPlay && job.user_id === state.viewer?.id;
+  // Any citizen may pay to finish the country's construction, whoever is doing the work. The server prices what can
+  // be finished this way.
+  const finishable = !!job && own && canPlay && canSpeedUp(job);
+  const finishing = finishable && pricedJob === job?.id;
+  const finishButton = useRef<HTMLButtonElement>(null);
   const fraction = job ? jobFraction(job, now) : null;
   const keepButton = useRef<HTMLButtonElement>(null);
   const name = label(building.item).toLowerCase();
@@ -164,6 +177,12 @@ export const EntityCard = ({
     if (event.key === 'Escape') handleKeep();
   };
 
+  // The price closes without a payment, and the focus goes back to the button that opened it
+  const handleCloseFinish = () => {
+    setPricedJob(null);
+    finishButton.current?.focus();
+  };
+
   const handleDemolish = async () => {
     if (await act('demolish_building', {building_id: building.id, plot_id: plot.id})) leave();
   };
@@ -172,6 +191,12 @@ export const EntityCard = ({
   const handleKeep = () => {
     setConfirming(false);
     demolishButton.current?.focus();
+  };
+
+  // The site is a finished building now. Its card stays and takes the focus the payment's button held.
+  const handlePaid = () => {
+    card.current?.focus({preventScroll: true});
+    onChanged();
   };
 
   const handleUpgrade = async () => {
@@ -213,7 +238,7 @@ export const EntityCard = ({
   };
 
   return (
-    <S.Card ref={card}>
+    <S.Card ref={card} tabIndex={-1}>
       <S.Row>
         <S.RowMain>
           <ItemIcon item={building.item} size={30} />
@@ -254,9 +279,6 @@ export const EntityCard = ({
         </S.Hint>
       )}
       {cancellable && <S.Hint>Cancelling returns its materials to where they came from.</S.Hint>}
-      {job && kind !== 'building' && (
-        <S.Hint>A {kind} is built where it stands. Its work cannot be finished early with TNB.</S.Hint>
-      )}
       {(building.rate > 0 || (own && makes && building.status !== 'constructing')) && (
         <p>
           {own ? `${count(building.stored)} / ${count(building.capacity)} stored · ` : ''}
@@ -378,6 +400,18 @@ export const EntityCard = ({
               {leader && !listed ? 'Aim or move in Military' : 'See it in Military'}
             </S.Button>
           )}
+          {finishable && job && (
+            <S.Button
+              $secondary={finishing}
+              $variant={finishing ? undefined : 'accent'}
+              aria-expanded={finishing}
+              onClick={() => setPricedJob(finishing ? null : job.id)}
+              ref={finishButton}
+              title="See what the price covers before you pay"
+            >
+              <Zap size={16} /> Finish now · {count(speedUpPrice(job, now))} TNB
+            </S.Button>
+          )}
           {cancellable && (
             <S.Button $secondary disabled={busy} onClick={handleCancelWork}>
               <X size={16} /> {building.status === 'upgrading' ? 'Cancel upgrade' : 'Cancel construction'}
@@ -396,6 +430,23 @@ export const EntityCard = ({
             </S.Button>
           )}
         </S.Actions>
+      )}
+      {finishing && job && (
+        <W.Price>
+          <Finish
+            account={payFrom}
+            act={act}
+            busy={busy}
+            job={job}
+            now={now}
+            onAccount={setPayFrom}
+            onClose={handleCloseFinish}
+            onPaid={handlePaid}
+            queue={workQueue(state, now, job.user_id)}
+            state={state}
+            tribe={tribe}
+          />
+        </W.Price>
       )}
       {demolishable && demolishBlocker && <S.Hint id={demolishReasonId}>{demolishBlocker}</S.Hint>}
       {confirming && demolishable && !demolishBlocker && (

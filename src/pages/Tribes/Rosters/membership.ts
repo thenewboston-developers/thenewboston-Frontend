@@ -3,6 +3,8 @@ import {Tribe, TribesApplication, TribesState} from 'types/tribes';
 import {count, duration, memberName, plural} from '../common';
 
 export type Payer = TribesApplication['payer'];
+// An invited player never pays the fee: the country's treasury does, or the leader who invites them
+export type InvitePayer = Exclude<Payer, 'personal'>;
 
 export interface RequestNote {
   text: string;
@@ -19,6 +21,7 @@ export interface RequestView {
   // The viewer pays, the fee rose above what they agreed to, and somebody else is waiting on them
   confirm: boolean;
   detail: string;
+  // What would be charged now: the country's fee, or the lower one an invitation was sent at
   fee: number;
   kind: string;
   notes: RequestNote[];
@@ -46,17 +49,8 @@ export const feePayerId = (application: TribesApplication, country?: Tribe) => {
 // A newcomer takes one of the tournament's places. Someone already in it does not.
 export const tournamentFull = (state: TribesState) => state.tournament.player_count >= state.tournament.max_players;
 
-// Whether the account the leader chose can cover the fee now. The joining player's wallet is private, so it is
-// checked only when they accept.
-export const payerNote = (
-  payer: Payer,
-  fee: number,
-  state: TribesState,
-  country: Tribe,
-  username?: string,
-): RequestNote => {
-  if (payer === 'personal')
-    return {text: `${username ?? 'The invited player'} pays from their own wallet when they accept.`, tone: 'plain'};
+// Whether the account the leader chose for an invitation can cover the fee now
+export const payerNote = (payer: InvitePayer, fee: number, state: TribesState, country: Tribe): RequestNote => {
   const balance = payer === 'tribe' ? (country.treasury ?? 0) : (state.viewer?.wallet_balance ?? 0);
   const place = payer === 'tribe' ? 'The treasury' : 'Your wallet';
   return balance < fee
@@ -106,10 +100,14 @@ export const requestView = (state: TribesState, application: TribesApplication):
   const {viewer} = state;
   const country = state.tribes.find((entry) => entry.id === application.tribe_id);
   const place = country?.name ?? 'this country';
-  const fee = country ? joinFee(state, country) : 0;
-  const agreed = application.max_fee ?? null;
-  const risen = agreed !== null && fee > agreed;
   const invitation = application.kind === 'invitation';
+  const current = country ? joinFee(state, country) : 0;
+  const agreed = application.max_fee ?? null;
+  // An invitation keeps the fee it was sent at, so a country that grew since never holds the invited player up
+  const kept = invitation && agreed !== null && agreed < current;
+  const fee = kept ? agreed : current;
+  // Only an application waits for whoever pays to agree to a fee that rose
+  const risen = !invitation && agreed !== null && current > agreed;
   const mine = application.user_id === viewer?.id;
   const leading = !!country && country.leader_id === viewer?.id;
   const inviting = application.inviter_id === viewer?.id;
@@ -207,6 +205,11 @@ export const requestView = (state: TribesState, application: TribesApplication):
   else if (!invitation && mine) refuse = {action: 'cancel_application', text: 'Cancel application'};
   else if (!invitation && leading) refuse = {action: 'reject_join', text: 'Decline'};
 
+  // An invited player is never charged, so their own invitation says so before it says who pays
+  let cost = `Fee now ${count(fee)} TNB, paid from ${payerName}`;
+  if (kept) cost = `Fee ${count(fee)} TNB, kept from when it was sent, paid from ${payerName}`;
+  if (invitation && mine) cost = `Free for you: the ${count(fee)} TNB fee is paid from ${payerName}`;
+
   const ago = sentAgo(state, application);
   let sender = ago && `${invitation ? 'Sent' : 'Applied'} ${ago} · `;
   if (invitation && !inviting) sender = `Invited by ${inviter}${ago && ` ${ago}`} · `;
@@ -215,7 +218,7 @@ export const requestView = (state: TribesState, application: TribesApplication):
     answer,
     confirm: risen && paying && !answering,
     country: mine ? country : undefined,
-    detail: `${sender}Fee now ${count(fee)} TNB, paid from ${payerName}`,
+    detail: `${sender}${cost}`,
     fee,
     kind: invitation ? 'Invitation' : 'Application',
     notes,

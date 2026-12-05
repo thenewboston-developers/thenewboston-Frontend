@@ -3,7 +3,7 @@ import {ArrowUp, X, Zap} from 'lucide-react';
 
 import {Tribe, TribesAccount, TribesAction, TribesJob, TribesState} from 'types/tribes';
 
-import {AccountField, count} from '../common';
+import {AccountField, count, memberName} from '../common';
 
 import {cheaperFinish, clock, finishQuote, jobTitle, span, WorkQueue} from './model';
 import * as S from './Styles';
@@ -18,11 +18,13 @@ const aheadText = (state: TribesState, ahead: TribesJob[]) => {
   return `behind ${names.join(' and ')}`;
 };
 
-// Opens under a building in the queue before anything is paid. It says what finishing the building at once costs and
-// why: the price covers every minute until the building would be done on its own, so a building that still waits in
-// the queue pays for that wait too. When moving it to the front would make it cheaper, it offers that first. The
+// Opens before anything is paid: under a job in the queue, or on the card of a construction site on the plot map. It
+// says what finishing the construction at once costs and why: the price covers every minute until it would be done on
+// its own, so work that still waits in its builder's queue pays for that wait too. When moving it to the front would
+// make it cheaper, it offers that first, to the builder only, since nobody reorders another citizen's queue. The
 // account that pays sits next to the button that pays, and the server is told the price that was shown, so a price
-// that rose in the meantime is never charged without being shown and confirmed again.
+// that rose in the meantime is never charged without being shown and confirmed again. `queue` is the queue of the
+// citizen doing the work, who need not be the one who pays.
 const Finish = ({
   account,
   act,
@@ -31,6 +33,7 @@ const Finish = ({
   now,
   onAccount,
   onClose,
+  onPaid,
   queue,
   state,
   tribe,
@@ -42,6 +45,8 @@ const Finish = ({
   now: number;
   onAccount: (account: TribesAccount) => void;
   onClose: () => void;
+  // After the payment went through, for a place that has more to bring up to date than the queue
+  onPaid?: () => void;
   queue: WorkQueue;
   state: TribesState;
   tribe?: Tribe;
@@ -50,7 +55,9 @@ const Finish = ({
   const [refused, setRefused] = useState<number | null>(null);
   const panel = useRef<HTMLElement>(null);
   const quote = finishQuote(queue, job, now);
-  const cheaper = cheaperFinish(queue, job, now);
+  const mine = job.user_id === state.viewer?.id;
+  const cheaper = mine ? cheaperFinish(queue, job, now) : undefined;
+  const whose = mine ? 'your' : `${memberName(state, job.user_id)}’s`;
   const name = `${jobTitle(state, job).toLowerCase()}${job.kind === 'upgrade' ? ' upgrade' : ''}`;
   const balance = (account === 'personal' ? state.viewer?.wallet_balance : tribe?.treasury) ?? 0;
   const short = quote.total - balance;
@@ -71,8 +78,9 @@ const Finish = ({
 
   const handlePay = async () => {
     const agreed = quote.total;
-    if (await act('speed_up', {account, job_id: job.id, max_price: agreed})) onClose();
-    else setRefused(agreed);
+    if (!(await act('speed_up', {account, job_id: job.id, max_price: agreed}))) return setRefused(agreed);
+    onClose();
+    onPaid?.();
   };
 
   const renderNote = () => {
@@ -85,7 +93,7 @@ const Finish = ({
     if (rose)
       return (
         <S.Note $tone="warn" role="status">
-          The price rose from the {count(refused)} TNB you agreed to, because your queue changed. Nothing was paid.
+          The price rose from the {count(refused)} TNB you agreed to, because {whose} queue changed. Nothing was paid.
         </S.Note>
       );
     return (
@@ -102,7 +110,7 @@ const Finish = ({
           <h4>Finish the {name} now</h4>
           <p>
             You pay 1 TNB for each minute until it would be done on its own, at {clock(quote.doneAt, now)}
-            {waiting ? '. It has not started yet, so that includes its wait in your queue.' : '.'}
+            {waiting ? `. It has not started yet, so that includes its wait in ${whose} queue.` : '.'}
           </p>
         </div>
         <S.IconButton aria-label="Close the price" onClick={onClose} type="button">
@@ -113,7 +121,7 @@ const Finish = ({
         {waiting && (
           <div>
             <dt>
-              Waiting in your queue <small>{aheadText(state, quote.ahead)}</small>
+              Waiting in {whose} queue <small>{aheadText(state, quote.ahead)}</small>
             </dt>
             <dd>{span(quote.waitPrice * 60)}</dd>
             <dd>{count(quote.waitPrice)} TNB</dd>

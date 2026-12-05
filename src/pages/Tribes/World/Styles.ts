@@ -390,6 +390,11 @@ export const PlaceHead = styled.div`
   }
 `;
 
+// Holds the price of finishing a site at once clear of the card's buttons, which stand right above it
+export const Price = styled.div`
+  margin-top: 14px;
+`;
+
 // Why an action is not available right now, inside an Outlook line. Empty while it is.
 export const Problem = styled.span`
   color: ${palette.emberDeep};

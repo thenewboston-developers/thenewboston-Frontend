@@ -3,7 +3,6 @@ import {TribesGathering, TribesJob, TribesSite} from 'types/tribes';
 import {testState} from '../testState';
 
 import {
-  cannotSpeedUp,
   canSpeedUp,
   cheaperFinish,
   clock,
@@ -546,8 +545,7 @@ describe('jobs in words', () => {
     expect(jobFacts(state, job({destination: null, item: 'land', kind: 'settle', plot_id: 2}))).toEqual([]);
   });
 
-  it('finishes early only the work the server has priced, which is never a weapon or a defense', () => {
-    const {catalog} = testState();
+  it('finishes early only the work the server has priced', () => {
     const building = job({
       destination: null,
       end_at: '2026-12-10T13:29:30Z',
@@ -556,17 +554,29 @@ describe('jobs in words', () => {
       speed_up_price: 90,
     });
     expect(canSpeedUp(building)).toBe(true);
-    expect(cannotSpeedUp(catalog, building)).toBe(false);
     expect(speedUpPrice(building, NOW)).toBe(90);
     expect(speedUpPrice(building, Date.parse(building.end_at))).toBe(1);
     expect(canSpeedUp(job({destination: null, item: 'farm', kind: 'upgrade', speed_up_price: 30}))).toBe(true);
-    // Gathering and crafting carry no price, and are not what the rule about weapons is about
-    expect(canSpeedUp(job())).toBe(false);
-    expect(cannotSpeedUp(catalog, job())).toBe(false);
+    // A weapon or a defense is built on the map like a building, so the server prices it too
     const catapult = job({building_id: 9, destination: null, item: 'catapult', kind: 'build', plot_id: 1});
-    expect(canSpeedUp(catapult)).toBe(false);
-    expect(cannotSpeedUp(catalog, catapult)).toBe(true);
-    expect(cannotSpeedUp(catalog, {...catapult, item: 'stone_wall'})).toBe(true);
+    expect(canSpeedUp({...catapult, speed_up_price: 120})).toBe(true);
+    expect(canSpeedUp({...catapult, item: 'stone_wall', speed_up_price: 30})).toBe(true);
+    // Gathering and crafting carry no price
+    expect(canSpeedUp(job())).toBe(false);
+  });
+
+  it('reads the queue of the citizen who is named, which is the viewer unless another is', () => {
+    const state = testState();
+    const mine = job({end_at: '2026-12-10T13:00:00Z', id: 1, start_at: '2026-12-10T12:00:00Z'});
+    const theirs = job({
+      end_at: '2026-12-10T14:00:00Z',
+      id: 2,
+      start_at: '2026-12-10T12:00:00Z',
+      user_id: state.viewer!.id + 1,
+    });
+    state.jobs = [mine, theirs];
+    expect(workQueue(state, NOW).jobs).toEqual([mine]);
+    expect(workQueue(state, NOW, theirs.user_id).jobs).toEqual([theirs]);
   });
 
   it('splits the price of finishing a building into its wait in the queue and its construction', () => {

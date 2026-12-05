@@ -356,8 +356,8 @@ const Rosters = ({act, busy, now, state, tribe, uploadEmblem}: TribesPanelProps)
             </strong>
             <small>
               {state.viewer ? 'Apply' : 'Sign in to apply'} to any country below with a free house, or accept a leader’s
-              invitation. Joining costs {perCitizen} TNB for each citizen the country already has. Personal market
-              listings you already have stay yours.
+              invitation. An application costs {perCitizen} TNB for each citizen the country already has. An invitation
+              costs you nothing. Personal market listings you already have stay yours.
             </small>
           </div>
         </S.Stage>

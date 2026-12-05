@@ -44,6 +44,18 @@ const WEAPON_PAINT: Record<WeaponKind, {fill: string; stroke: string}> = {
   threat: {fill: TARGET, stroke: INK},
 };
 
+// A capital's star: the viewer's own in the gold of its border, any other in the cream of the houses
+const CAPITAL_PAINT = {
+  other: {fill: '#fbf6e8', stroke: '#4d3f27'},
+  own: {fill: palette.goldBright, stroke: INK},
+};
+
+// Whether a cell is one of the given cells
+const among = (cells: Cell[]) => {
+  const keys = new Set(cells.map(({x, y}) => `${x}:${y}`));
+  return (x: number, y: number) => keys.has(`${x}:${y}`);
+};
+
 // A darker shade of a #rrggbb colour
 export const darken = (color: string, amount: number) => {
   if (!/^#[0-9a-f]{6}$/i.test(color)) return color;
@@ -73,6 +85,23 @@ const membership = (cells: Cell[], columns: number, rows: number, edge = true) =
   const keys = new Set(cells.map(({x, y}) => y * columns + x));
   return (x: number, y: number) => (x < 0 || y < 0 || x >= columns || y >= rows ? edge : keys.has(y * columns + x));
 };
+
+// A five-pointed star that reaches `reach` plots from its middle, one point straight up. It is drawn a little low, as
+// its lower points stop short of its reach, so it looks centred on the middle it is given.
+const starPath = (x: number, y: number, reach: number) => {
+  const points = Array.from({length: 10}, (_, index) => {
+    const turn = (Math.PI / 5) * index - Math.PI / 2;
+    const length = index % 2 ? reach * 0.46 : reach;
+    const round = (value: number) => Math.round(value * 1000) / 1000;
+    return `${round(x + length * Math.cos(turn))} ${round(y + reach * 0.09 + length * Math.sin(turn))}`;
+  });
+  return `M${points.join('L')}z`;
+};
+
+// How far a capital's star reaches from the middle of its plot, in plots: most of the way to the plot's edge, and never
+// less than a few pixels on screen, so it still reads as a star with the whole world in view. The viewer's own keeps a
+// little more, to be found first.
+export const starReach = (zoom: number, own: boolean) => Math.max(0.32, (own ? 7.5 : 6.5) / zoom);
 
 // A #rrggbb colour at the given opacity, for CSS. Other colours are returned as they are.
 export const tint = (color: string, opacity: number) => {
@@ -225,20 +254,67 @@ export const Grid = memo(({columns, rows}: {columns: number; rows: number}) => {
   );
 });
 
-// A small house on every plot with something built on it
-export const Houses = memo(({plots}: {plots: TribesPlot[]}) => (
-  <path
-    d={plots
-      .filter((plot) => plot.buildings?.length)
-      .map(({x, y}) => `M${x + 0.3} ${y + 0.54}l0.2 -0.2l0.2 0.2v0.22h-0.4z`)
-      .join('')}
-    fill="#fbf6e8"
-    stroke="#4d3f27"
-    strokeLinejoin="round"
-    strokeWidth={0.9}
-    vectorEffect="non-scaling-stroke"
-  />
-));
+// A star on every country's capital: gold on the viewer's own, so it stands out from the houses on the country's
+// other plots, and the houses' cream on the rest. A capital that also holds a weapon marker wears its star as a small
+// badge in the plot's top left corner, so both can be read.
+export const Capitals = memo(
+  ({capitals, crowded, zoom}: {capitals: (Cell & {own: boolean})[]; crowded: Cell[]; zoom: number}) => {
+    const shared = among(crowded);
+    return (
+      <g strokeLinejoin="round">
+        {(['other', 'own'] as const).map((kind) => (
+          <path
+            d={capitals
+              .filter(({own}) => own === (kind === 'own'))
+              .map(({own, x, y}) => {
+                const reach = starReach(zoom, own);
+                return shared(x, y) ? starPath(x + 0.24, y + 0.26, reach * 0.62) : starPath(x + 0.5, y + 0.5, reach);
+              })
+              .join('')}
+            data-capital={kind}
+            fill={CAPITAL_PAINT[kind].fill}
+            key={kind}
+            stroke={CAPITAL_PAINT[kind].stroke}
+            strokeWidth={1.2}
+            vectorEffect="non-scaling-stroke"
+          />
+        ))}
+      </g>
+    );
+  },
+);
+
+// The map key's sample of a capital's star
+export const CapitalSample = ({own}: {own: boolean}) => (
+  <svg aria-hidden height={16} viewBox="0 0 1 1" width={16}>
+    <path
+      d={starPath(0.5, 0.5, 0.46)}
+      fill={CAPITAL_PAINT[own ? 'own' : 'other'].fill}
+      stroke={CAPITAL_PAINT[own ? 'own' : 'other'].stroke}
+      strokeLinejoin="round"
+      strokeWidth={1.2}
+      vectorEffect="non-scaling-stroke"
+    />
+  </svg>
+);
+
+// A small house on every plot with something built on it. A capital shows its star instead.
+export const Houses = memo(({capitals, plots}: {capitals: Cell[]; plots: TribesPlot[]}) => {
+  const capital = among(capitals);
+  return (
+    <path
+      d={plots
+        .filter((plot) => plot.buildings?.length && !capital(plot.x, plot.y))
+        .map(({x, y}) => `M${x + 0.3} ${y + 0.54}l0.2 -0.2l0.2 0.2v0.22h-0.4z`)
+        .join('')}
+      fill="#fbf6e8"
+      stroke="#4d3f27"
+      strokeLinejoin="round"
+      strokeWidth={0.9}
+      vectorEffect="non-scaling-stroke"
+    />
+  );
+});
 
 // What the page asks to point out: weapon ranges, their targets, claims under way and plots that can be claimed
 export const Marks = memo(

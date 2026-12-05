@@ -11,7 +11,6 @@ import {packStep} from '../Inventory/model';
 
 import Finish from './Finish';
 import {
-  cannotSpeedUp,
   canSpeedUp,
   clock,
   jobFacts,
@@ -34,9 +33,10 @@ const HOUR = 3600;
 
 // The player's own work: the job being done now with its clock, what waits behind it, and how much of the queue's
 // length is taken. A player does one job at a time, so the order is the plan. On the overview the queue stands away
-// from the forms that fill it, so it links to them. A building can be finished at once for TNB: its button opens the
-// price under the job, and nothing is paid until the price is confirmed there. A gather that a full pack ended early
-// has left the queue, so the foot of the card says what became of it. Nothing above it moves when it appears.
+// from the forms that fill it, so it links to them. Whatever is built on the map (a building, an upgrade, a defense or
+// a weapon) can be finished at once for TNB: its button opens the price under the job, and nothing is paid until the
+// price is confirmed there. A gather that a full pack ended early has left the queue, so the foot of the card says
+// what became of it. Nothing above it moves when it appears.
 const Queue = ({act, busy, canPlay, go, now, overview, state, tribe}: TribesPanelProps & {overview?: boolean}) => {
   const [confirming, setConfirming] = useState<number | null>(null);
   const [finishing, setFinishing] = useState<number | null>(null);
@@ -110,10 +110,9 @@ const Queue = ({act, busy, canPlay, go, now, overview, state, tribe}: TribesPane
             type="button"
           >
             <Zap size={14} />
-            Finish · {count(speedUpPrice(job, now))} TNB
+            Finish now · {count(speedUpPrice(job, now))} TNB
           </S.Button>
         )}
-        {cannotSpeedUp(state.catalog, job) && <S.NoFinish>Cannot be finished early with TNB</S.NoFinish>}
         <S.Button $secondary $size="small" disabled={busy} onClick={() => handleConfirm(job)} type="button">
           Cancel
         </S.Button>
@@ -271,7 +270,7 @@ const Queue = ({act, busy, canPlay, go, now, overview, state, tribe}: TribesPane
           When a job is cancelled, finished early or stopped by a full pack, the work behind it moves up. Materials set
           aside for queued work keep their space in storage until they are used.
           {paid &&
-            ' A building can be finished at once for 1 TNB for each minute until it would be done, its wait in your queue included. Finish shows what the price covers, and nothing is paid until you confirm it.'}
+            ' A building, an upgrade, a defense or a weapon can be finished at once for 1 TNB for each minute until it would be done, its wait in your queue included. Finish now shows what the price covers, and nothing is paid until you confirm it.'}
         </S.QueueHint>
       )}
       {stopped.length > 0 && renderStopped()}

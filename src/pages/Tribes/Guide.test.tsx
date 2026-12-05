@@ -168,7 +168,7 @@ test('weapons and defenses are built where they stand and nothing mentions an ar
   expect(battle).toHaveTextContent('Any citizen can build a weapon or a defense');
   expect(battle).toHaveTextContent('Weapons and defenses are built where they stand');
   expect(battle).toHaveTextContent('pick one from Weapons or Defense and place it on a tile');
-  expect(battle).toHaveTextContent('Weapons and defenses cannot be finished early with TNB');
+  expect(battle).toHaveTextContent('Like a building, it can be finished at once with TNB while it is being built');
   expect(battle).toHaveTextContent('Only the leader moves, aims or sells a weapon');
   expect(battle).toHaveTextContent('a weapon with no target does not fight');
   expect(battle).toHaveTextContent('does not fight until it is sold or the listing is cancelled');
