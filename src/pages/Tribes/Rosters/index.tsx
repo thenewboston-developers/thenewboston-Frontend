@@ -42,7 +42,10 @@ const Rosters = ({act, busy, now, state, tribe, uploadEmblem}: TribesPanelProps)
   const others = state.tribes.filter((country) => country.id !== tribe?.id);
   const ownElection = tribe ? electionSchedule(tribe.elections).current : undefined;
   const removing = useRemoval(state, tribe);
-  const voting = !!ownElection && electionPhase(ownElection, now) === 'open';
+  const ownPhase = ownElection ? electionPhase(ownElection, now) : null;
+  // Voting is open, or its ballots are being counted
+  const electing = ownPhase === 'open' || ownPhase === 'counting';
+  const voting = ownPhase === 'open';
 
   const fee = (country: Tribe) => joinFee(state, country);
 
@@ -221,8 +224,11 @@ const Rosters = ({act, busy, now, state, tribe, uploadEmblem}: TribesPanelProps)
     );
   };
 
-  const renderOwnCountry = (country: Tribe) => (
-    <>
+  // While the country votes, the ballot is the one thing to do here, so it opens the page. The country's own card
+  // and its citizens follow. Once the result is in, the country leads again and the result sits beside its citizens.
+  const renderOwnCountry = (country: Tribe) => {
+    const election = <Election act={act} busy={busy} country={country} now={now} state={state} />;
+    const profile = (
       <S.Card $accent={country.color}>
         <S.CountryHead>
           <Flag code={country.country_code} name={country.name} size={84} />
@@ -264,12 +270,25 @@ const Rosters = ({act, busy, now, state, tribe, uploadEmblem}: TribesPanelProps)
           </div>
         )}
       </S.Card>
-      <S.Split>
-        <Election act={act} busy={busy} country={country} now={now} state={state} />
-        {renderCitizens(country)}
-      </S.Split>
-    </>
-  );
+    );
+    return electing ? (
+      <>
+        {election}
+        <S.Split>
+          {profile}
+          {renderCitizens(country)}
+        </S.Split>
+      </>
+    ) : (
+      <>
+        {profile}
+        <S.Split>
+          {election}
+          {renderCitizens(country)}
+        </S.Split>
+      </>
+    );
+  };
 
   const renderRequests = () => (
     <Requests act={act} active={active} applications={applications} busy={busy} state={state} />

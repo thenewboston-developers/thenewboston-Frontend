@@ -3,8 +3,8 @@ import styled, {css} from 'styled-components';
 import UModal from 'components/Modal';
 import {breakpoints} from 'styles';
 
-import {Banner as UBanner, Button as UButton, Spinner as USpinner} from '../Styles';
-import {easing, fadeUp, fonts, palette, pop, shadows} from '../theme';
+import {Banner as UBanner, Button as UButton, Card as UCard, Spinner as USpinner} from '../Styles';
+import {easing, fadeUp, fonts, palette, pop, pulse, shadows} from '../theme';
 
 export * from '../Styles';
 
@@ -106,19 +106,124 @@ export const BallotActions = styled.div`
   }
 `;
 
-export const BallotFooter = styled.div`
+// Everything under the ballot's dark heading
+export const BallotBody = styled.div`
+  padding: 22px 24px 20px;
+
+  @media (max-width: ${breakpoints.mini}) {
+    padding: 18px 16px 16px;
+  }
+`;
+
+export const BallotEyebrow = styled.p<{$voted?: boolean}>`
   align-items: center;
-  border-top: 1px solid ${palette.lineSoft};
+  color: ${({$voted}) => ($voted ? palette.mint : palette.goldBright)};
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 11px;
+  font-weight: 750;
+  gap: 8px 12px;
+  letter-spacing: 0.12em;
+  margin: 0 0 12px;
+  text-transform: uppercase;
+
+  > span:first-child {
+    align-items: center;
+    display: inline-flex;
+    gap: 6px;
+  }
+`;
+
+// The bar the vote is cast from. It takes the color of what the ballot needs next: gold while a choice waits to be
+// cast, green once the vote is recorded.
+export const BallotFooter = styled.div<{$tone?: 'done' | 'ready'}>`
+  align-items: center;
+  background: ${palette.paper};
+  border: 1px solid ${palette.line};
+  border-radius: 14px;
   display: flex;
   flex-wrap: wrap;
   gap: 12px 16px;
   justify-content: space-between;
-  margin-top: 18px;
-  padding-top: 16px;
+  margin-top: 16px;
+  min-height: 78px;
+  padding: 14px 16px;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease;
+
+  ${({$tone}) =>
+    $tone === 'ready' &&
+    css`
+      background: ${palette.goldWash};
+      border-color: #e9cd8b;
+    `}
+
+  ${({$tone}) =>
+    $tone === 'done' &&
+    css`
+      background: #f2f8ef;
+      border-color: #cfe2cb;
+    `}
 
   @media (max-width: ${breakpoints.mini}) {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+`;
+
+// The dark heading of a ballot: the question, and how long is left to answer it. It is the one dark panel on the
+// page while a vote is open, so it is what the eye lands on.
+export const BallotHero = styled.div<{$voted?: boolean}>`
+  align-items: center;
+  background:
+    radial-gradient(
+      ellipse at 100% 0%,
+      ${({$voted}) => ($voted ? 'rgba(167, 214, 180, 0.2)' : 'rgba(246, 200, 101, 0.26)')},
+      transparent 58%
+    ),
+    linear-gradient(150deg, ${palette.forest} 0%, ${palette.ink} 100%);
+  box-shadow: inset 0 3px 0 ${({$voted}) => ($voted ? palette.leaf : palette.gold)};
+  color: #d7e6dc;
+  display: grid;
+  gap: 18px 28px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 26px 26px 24px;
+
+  h2 {
+    color: ${palette.white};
+    font-family: ${fonts.display};
+    font-size: clamp(24px, 2.6vw, 32px);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  p:not(:first-child) {
+    color: rgba(255, 255, 255, 0.78);
+    font-size: 14.5px;
+    line-height: 1.6;
+    margin: 10px 0 0;
+    max-width: 60ch;
+  }
+
+  p strong {
+    color: ${palette.white};
+    font-weight: 650;
+  }
+
+  @media (max-width: 760px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  @media (max-width: ${breakpoints.mini}) {
+    padding: 22px 16px 20px;
   }
 `;
 
@@ -151,6 +256,21 @@ export const BallotLine = styled.li`
   }
 `;
 
+export const BallotState = styled.span<{$voted?: boolean}>`
+  align-items: center;
+  background: ${({$voted}) => ($voted ? 'rgba(167, 214, 180, 0.14)' : 'rgba(246, 200, 101, 0.16)')};
+  border: 1px solid ${({$voted}) => ($voted ? 'rgba(167, 214, 180, 0.45)' : 'rgba(246, 200, 101, 0.5)')};
+  border-radius: 999px;
+  color: ${({$voted}) => ($voted ? palette.mint : palette.goldBright)};
+  display: inline-flex;
+  font-size: 10.5px;
+  gap: 6px;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  padding: 5px 10px;
+  white-space: nowrap;
+`;
+
 export const Ballots = styled.ul`
   column-gap: 24px;
   display: grid;
@@ -160,21 +280,88 @@ export const Ballots = styled.ul`
   padding: 0;
 `;
 
-export const Callout = styled(UBanner)`
+// The reminder on the overview while the viewer's country votes. Until the viewer has voted it is solid gold, the one
+// bright band on a page of white and dark green cards.
+export const Callout = styled(UBanner)<{$urgent?: boolean}>`
+  align-items: center;
+
+  ${({$urgent}) =>
+    $urgent &&
+    css`
+      background: linear-gradient(120deg, #fbe7b1 0%, ${palette.goldBright} 52%, ${palette.gold} 100%);
+      border-color: #c98f25;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.55),
+        0 10px 28px -14px rgba(230, 170, 60, 0.9);
+      color: #4a3608;
+      gap: 14px;
+      padding: 16px 20px;
+
+      > svg {
+        color: #2b1e05;
+        margin-top: 0;
+      }
+
+      strong {
+        color: #2b1e05;
+        display: block;
+        font-family: ${fonts.display};
+        font-size: 19px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        line-height: 1.25;
+        margin-bottom: 2px;
+      }
+    `}
+
   @media (max-width: ${breakpoints.mini}) {
     flex-wrap: wrap;
 
     > div {
-      flex-basis: calc(100% - 30px);
+      flex-basis: calc(100% - 38px);
     }
 
     > button {
-      margin-left: 30px;
+      margin-left: 38px;
     }
   }
 `;
 
-export const Candidate = styled.label`
+// The time left to vote, beside the reminder's button
+export const CalloutTime = styled.span`
+  align-items: center;
+  color: #2b1e05;
+  display: inline-flex;
+  flex-shrink: 0;
+  font-feature-settings: 'tnum';
+  font-size: 13px;
+  font-weight: 700;
+  gap: 7px;
+  white-space: nowrap;
+
+  &::before {
+    animation: ${pulse} 1.6s ease-in-out infinite;
+    background: ${palette.emberDeep};
+    border-radius: 50%;
+    box-shadow: 0 0 0 3px rgba(165, 58, 36, 0.2);
+    content: '';
+    height: 7px;
+    width: 7px;
+  }
+
+  @media (max-width: ${breakpoints.mini}) {
+    margin-left: 38px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &::before {
+      animation: none;
+    }
+  }
+`;
+
+// A choice that has not been cast yet is gold, like the button that casts it. The recorded vote is green.
+export const Candidate = styled.label<{$draft?: boolean}>`
   cursor: pointer;
   display: block;
   min-width: 0;
@@ -196,15 +383,15 @@ export const Candidate = styled.label`
   }
 
   input:checked + span {
-    background: #f2f8ef;
-    border-color: ${palette.moss};
-    box-shadow: 0 0 0 1px ${palette.moss};
+    background: ${({$draft}) => ($draft ? palette.goldWash : '#f2f8ef')};
+    border-color: ${({$draft}) => ($draft ? palette.gold : palette.moss)};
+    box-shadow: 0 0 0 1px ${({$draft}) => ($draft ? palette.gold : palette.moss)};
   }
 
   input:checked + span [data-mark] {
-    background: ${palette.moss};
-    border-color: ${palette.moss};
-    color: ${palette.white};
+    background: ${({$draft}) => ($draft ? palette.gold : palette.moss)};
+    border-color: ${({$draft}) => ($draft ? palette.gold : palette.moss)};
+    color: ${({$draft}) => ($draft ? '#2b1e05' : palette.white)};
   }
 
   input:checked + span [data-mark] svg {
@@ -223,7 +410,12 @@ export const Candidate = styled.label`
 
   &:hover input:enabled:not(:checked) + span {
     border-color: #cfc6ae;
+    box-shadow: ${shadows.card};
     transform: translateY(-1px);
+  }
+
+  &:hover input:enabled:not(:checked) + span [data-mark] {
+    border-color: ${palette.gold};
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -245,8 +437,8 @@ export const CandidateBody = styled.span`
   display: flex;
   gap: 12px;
   height: 100%;
-  min-height: 64px;
-  padding: 11px 14px;
+  min-height: 70px;
+  padding: 12px 14px;
   transition:
     background 0.15s ease,
     border-color 0.15s ease,
@@ -263,7 +455,7 @@ export const CandidateBody = styled.span`
 
   strong {
     color: ${palette.text};
-    font-size: 14px;
+    font-size: 14.5px;
     font-weight: 650;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -278,7 +470,7 @@ export const CandidateBody = styled.span`
 export const Candidates = styled.div`
   display: grid;
   gap: 10px;
-  grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr));
 `;
 
 // The player picked for an invitation. It takes the search field's place and its height, so nothing below moves.
@@ -377,6 +569,58 @@ export const CountryTitle = styled.div`
   }
 `;
 
+// How long is left to vote, on the ballot's dark heading
+export const Deadline = styled.div<{$urgent?: boolean}>`
+  backdrop-filter: blur(6px);
+  background: rgba(13, 31, 26, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  display: grid;
+  gap: 5px;
+  min-width: 190px;
+  padding: 12px 16px 13px;
+
+  > span {
+    color: rgba(255, 255, 255, 0.62);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  strong {
+    align-items: center;
+    color: ${({$urgent}) => ($urgent ? palette.goldBright : palette.white)};
+    display: flex;
+    font-feature-settings: 'tnum';
+    font-size: 26px;
+    font-weight: 700;
+    gap: 8px;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+
+  small {
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  @media (max-width: 760px) {
+    justify-self: start;
+  }
+
+  @media (max-width: ${breakpoints.mini}) {
+    justify-self: stretch;
+
+    strong {
+      font-size: 24px;
+    }
+  }
+`;
+
 export const Disclosure = styled.details`
   border-top: 1px solid ${palette.lineSoft};
   margin-top: 16px;
@@ -431,6 +675,19 @@ export const ElectionHead = styled.div`
     font-size: 21px !important;
     margin: 0 0 6px !important;
   }
+`;
+
+// A country's election card. While the country votes it stands out from the cards around it, and a link to the
+// ballot lands with its heading clear of the pinned navigation.
+export const ElectionPanel = styled(UCard)<{$live?: boolean}>`
+  scroll-margin-top: 84px;
+
+  ${({$live}) =>
+    $live &&
+    css`
+      border-color: rgba(23, 68, 58, 0.3);
+      box-shadow: ${shadows.lifted};
+    `}
 `;
 
 export const Fact = styled.div`
@@ -1281,6 +1538,28 @@ export const Secret = styled.div`
   }
 `;
 
+// The promise that a ballot is secret, said quietly under the ballot itself
+export const SecretNote = styled.p`
+  align-items: flex-start;
+  color: ${palette.muted};
+  display: flex;
+  font-size: 12.5px;
+  gap: 8px;
+  line-height: 1.55;
+  margin: 14px 2px 0;
+
+  > svg {
+    color: ${palette.faint};
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  strong {
+    color: ${palette.text};
+    font-weight: 650;
+  }
+`;
+
 export const Section = styled.h3`
   align-items: center;
   color: ${palette.muted} !important;
@@ -1530,6 +1809,117 @@ export const TallyBar = styled.div<{$value: number; $winner?: boolean}>`
     &::after {
       animation: none;
     }
+  }
+`;
+
+// One of the three things a vote takes, with where the viewer is among them
+export const VoteStep = styled.li<{$state: 'done' | 'next' | 'now'}>`
+  align-items: flex-start;
+  background: ${palette.paper};
+  border: 1px solid ${palette.lineSoft};
+  border-radius: 12px;
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 12px;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease;
+
+  ${({$state}) =>
+    $state === 'now' &&
+    css`
+      background: ${palette.goldWash};
+      border-color: #e9cd8b;
+    `}
+
+  ${({$state}) =>
+    $state === 'done' &&
+    css`
+      background: #f2f8ef;
+      border-color: #cfe2cb;
+    `}
+
+  > span:first-child {
+    align-items: center;
+    background: ${({$state}) => {
+      if ($state === 'done') return palette.moss;
+      return $state === 'now' ? palette.gold : palette.white;
+    }};
+    border: 2px solid
+      ${({$state}) => {
+        if ($state === 'done') return palette.moss;
+        return $state === 'now' ? palette.gold : palette.line;
+      }};
+    border-radius: 50%;
+    color: ${({$state}) => {
+      if ($state === 'done') return palette.white;
+      return $state === 'now' ? '#2b1e05' : palette.faint;
+    }};
+    display: inline-flex;
+    flex-shrink: 0;
+    font-size: 12px;
+    font-weight: 750;
+    height: 24px;
+    justify-content: center;
+    margin-top: 1px;
+    width: 24px;
+  }
+
+  strong {
+    color: ${({$state}) => ($state === 'next' ? palette.muted : palette.text)};
+    display: block;
+    font-size: 13.5px;
+    font-weight: 650;
+    line-height: 1.35;
+  }
+
+  small {
+    color: ${palette.muted};
+    display: block;
+    font-size: 12px;
+    line-height: 1.4;
+    margin-top: 1px;
+  }
+
+  /* On a phone the three steps stay side by side as a short strip, so the candidates start near the top */
+  @media (max-width: ${breakpoints.mini}) {
+    align-items: center;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 6px;
+    text-align: center;
+
+    > span:first-child {
+      margin-top: 0;
+    }
+
+    strong {
+      font-size: 12px;
+      line-height: 1.3;
+    }
+
+    small {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+`;
+
+export const VoteSteps = styled.ol`
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  list-style: none;
+  margin: 0 0 20px;
+  padding: 0;
+
+  @media (max-width: ${breakpoints.mini}) {
+    gap: 6px;
+    margin-bottom: 18px;
   }
 `;
 

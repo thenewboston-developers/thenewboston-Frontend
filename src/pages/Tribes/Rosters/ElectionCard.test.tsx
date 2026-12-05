@@ -179,3 +179,104 @@ test('keeps the server’s recorded ballot separate from a discarded draft', asy
   await submit();
   expect(action).not.toHaveBeenCalled();
 });
+
+describe('what the ballot asks of the voter', () => {
+  // The three steps, each as [what it says, whether it is the one to do now, whether it is done]
+  const steps = () =>
+    Array.from(container.querySelectorAll('ol[aria-label="How to vote"] li'), (step) => [
+      step.querySelector('strong')!.childNodes[0].textContent,
+      step.getAttribute('aria-current') === 'step',
+      step.textContent!.includes('(done)'),
+    ]);
+  const timer = () => container.querySelector('[role="timer"]')!;
+
+  it('opens with the question, the time left and the first step when no vote is recorded', async () => {
+    state.tribes[0].elections[0].my_vote = null;
+    await render();
+    const panel = container.querySelector('#election')!;
+    expect(panel.querySelector('h2')).toHaveTextContent('Who should lead United States?');
+    expect(panel).toHaveTextContent('Your vote is needed');
+    expect(panel).toHaveTextContent('Choose one citizen below, then cast your vote.');
+    expect(timer()).toHaveTextContent('6h 0m 0s');
+    expect(timer()).toHaveAttribute('aria-label', '6h 0m 0s left to vote');
+    expect(steps()).toEqual([
+      ['Choose a candidate', true, false],
+      ['Cast your vote', false, false],
+      ['The leader is announced', false, false],
+    ]);
+    expect(getButton('Cast vote')).toBeDisabled();
+  });
+
+  it('moves to the second step once a candidate is chosen, and marks both done once the vote is cast', async () => {
+    state.tribes[0].elections[0].my_vote = null;
+    action.mockImplementation(async (_name: string, data: {candidate_id: number}) => {
+      state.tribes[0].elections[0].my_vote = data.candidate_id;
+      return true;
+    });
+    await render();
+    await choose(2);
+    expect(steps().map(([, now, done]) => [now, done])).toEqual([
+      [false, true],
+      [true, false],
+      [false, false],
+    ]);
+    expect(container).toHaveTextContent('Your vote is needed');
+    await submit();
+    await render();
+    expect(steps().map(([, now, done]) => [now, done])).toEqual([
+      [false, true],
+      [false, true],
+      [false, false],
+    ]);
+    expect(container).toHaveTextContent('Your vote is in');
+    expect(container).toHaveTextContent('Nothing more is needed from you, and you can still change your vote.');
+    expect(container).not.toHaveTextContent('Your vote is needed');
+  });
+
+  it('asks again when the recorded vote is for someone who left', async () => {
+    state.tribes[0].elections[0].my_vote = 99;
+    await render();
+    expect(container).toHaveTextContent('Your vote is needed');
+    expect(steps()[0]).toEqual(['Choose a candidate', true, false]);
+  });
+
+  it('puts a changed vote back on the second step until it is confirmed', async () => {
+    await render();
+    expect(steps().map(([, , done]) => done)).toEqual([true, true, false]);
+    await choose(2);
+    expect(steps().map(([, now, done]) => [now, done])).toEqual([
+      [false, true],
+      [true, false],
+      [false, false],
+    ]);
+    // The recorded vote still stands, so the page does not say a vote is needed
+    expect(container).toHaveTextContent('Your vote is in');
+  });
+
+  it('says when the leader is announced, at kickoff for the first election', async () => {
+    await render();
+    expect(container.querySelector('ol[aria-label="How to vote"]')).toHaveTextContent('When voting closes, ');
+    state.tournament.starts_at = state.tribes[0].elections[0].closes_at;
+    await render();
+    expect(container.querySelector('ol[aria-label="How to vote"]')).toHaveTextContent('At kickoff, ');
+  });
+
+  it('shows no ballot or time left while the votes are counted', async () => {
+    state.tribes[0].elections[0].closes_at = state.server_time;
+    await render();
+    expect(container.querySelector('#election h2')).toHaveTextContent('Counting the votes');
+    expect(container).toHaveTextContent('Counting…');
+    expect(container.querySelector('[role="timer"]')).toBeNull();
+    expect(container.querySelector('ol[aria-label="How to vote"]')).toBeNull();
+    expect(container).not.toHaveTextContent('Your vote is');
+  });
+
+  it('gives someone who is not a citizen the question without a ballot or a call to vote', async () => {
+    state.viewer = {...state.viewer!, id: 99, tribe_id: null};
+    await render();
+    expect(container).toHaveTextContent('Who should lead United States?');
+    expect(container).toHaveTextContent('Only citizens of United States vote in its election.');
+    expect(container).not.toHaveTextContent('Your vote is');
+    expect(container.querySelector('form')).toBeNull();
+  });
+});

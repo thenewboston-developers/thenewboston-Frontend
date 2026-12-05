@@ -613,6 +613,121 @@ test('reminds citizens on the overview while their country votes, without naming
   expect(container).toHaveTextContent('Last result · Election 1');
 });
 
+describe('a citizen whose vote is needed', () => {
+  const open = {
+    id: 1,
+    closed: false as const,
+    opens_at: '2026-12-10T00:00:00Z',
+    closes_at: '2026-12-11T00:00:00Z',
+    my_vote: null as number | null,
+  };
+  const ballot = () => container.querySelector('#election')!;
+  // The viewer's own country card, found by the line above its name
+  const profile = () =>
+    Array.from(container.querySelectorAll('section')).find(
+      (entry) => entry.querySelector('h2')?.previousElementSibling?.textContent === 'Your country',
+    )!;
+  // The ballot and the country card, in the order the page shows them
+  const order = () =>
+    Array.from(container.querySelectorAll('section'))
+      .filter((entry) => entry === ballot() || entry === profile())
+      .map((entry) => (entry === ballot() ? 'ballot' : 'country'));
+  const tab = (text: string) =>
+    Array.from(container.querySelectorAll('nav button')).find((entry) => entry.textContent?.startsWith(text))!;
+
+  it('is asked from the masthead, the Countries tab and the overview, and is taken to the ballot', async () => {
+    state.tribes[0].elections = [open];
+    await render();
+    const count = tab('Countries').querySelector('[role="status"]')!;
+    expect(count).toHaveTextContent('1');
+    expect(count).toHaveAttribute('aria-label', 'your vote in the election is needed');
+    expect(tab('Overview').querySelector('[role="status"]')).toBeNull();
+    expect(container).toHaveTextContent('United States is electing its leader.');
+    expect(container).toHaveTextContent('12h 0m left');
+    expect(button('Vote now')).toBeEnabled();
+    expect(container.querySelector('#election')).toBeNull();
+    await act(async () => button('Vote for your leader').click());
+    expect(ballot().querySelector('h2')).toHaveTextContent('Who should lead United States?');
+    expect(ballot()).toHaveTextContent('Your vote is needed');
+  });
+
+  it('finds the ballot above the country card while voting is open, and beside the citizens once it closes', async () => {
+    state.tribes[0].elections = [open];
+    await render('rosters');
+    expect(order()).toEqual(['ballot', 'country']);
+    state.tribes[0].elections = [
+      {
+        ...open,
+        closed: true,
+        outcome: 'most_votes',
+        tied: [1],
+        usernames: {'1': 'maya', '2': 'alex'},
+        votes: {'2': 1},
+        winner_id: 1,
+      },
+    ];
+    await render('rosters');
+    expect(ballot().querySelector('h2')).toHaveTextContent('Election results');
+    expect(order()).toEqual(['country', 'ballot']);
+  });
+
+  it('is brought to the ballot on the same page while countries form', async () => {
+    const {scrollIntoView} = HTMLElement.prototype;
+    const scrolled: Element[] = [];
+    HTMLElement.prototype.scrollIntoView = function scroll(this: Element) {
+      scrolled.push(this);
+    };
+    try {
+      state.tournament.status = 'upcoming';
+      state.tournament.starts_at = '2026-12-11T00:00:00Z';
+      state.tribes[0].elections = [open];
+      await render();
+      const count = tab('Overview').querySelector('[role="status"]')!;
+      expect(count).toHaveAttribute('aria-label', 'your vote in the election is needed');
+      scrolled.length = 0;
+      await act(async () => button('Vote for your leader').click());
+      expect(scrolled).toEqual([ballot()]);
+    } finally {
+      HTMLElement.prototype.scrollIntoView = scrollIntoView;
+    }
+  });
+
+  it('is counted with the requests that wait on the same tab', async () => {
+    state.tribes[0].elections = [open];
+    state.applications = [
+      {id: 5, kind: 'application', payer: 'personal', status: 'pending', tribe_id: 1, user_id: 9, username: 'newcomer'},
+    ];
+    await render('production');
+    const count = tab('Countries').querySelector('[role="status"]')!;
+    expect(count).toHaveTextContent('2');
+    expect(count).toHaveAttribute(
+      'aria-label',
+      '1 request to join waiting for your answer, your vote in the election is needed',
+    );
+  });
+
+  it('is asked again when the citizen they voted for has left', async () => {
+    state.tribes[0].elections = [{...open, my_vote: 99}];
+    await render();
+    expect(button('Vote for your leader')).toBeEnabled();
+    expect(container).toHaveTextContent('United States is electing its leader.');
+  });
+
+  it.each([
+    ['their vote is in', {my_vote: 2}, 1],
+    ['the votes are being counted', {closes_at: '2026-12-10T12:00:00Z'}, 1],
+    ['voting has not opened', {opens_at: '2026-12-10T18:00:00Z'}, 1],
+    ['they have no country', {}, 99],
+  ])('is not asked when %s', async (_reason, election, viewer) => {
+    state.tribes[0].elections = [{...open, ...election}];
+    if (viewer !== 1) state.viewer = {...state.viewer!, id: viewer, tribe_id: null};
+    await render();
+    expect(button('Vote for your leader')).toBeUndefined();
+    expect(tab('Countries').querySelector('[role="status"]')).toBeNull();
+    expect(container).not.toHaveTextContent('is electing its leader.');
+  });
+});
+
 test('shows a citizen the Military page without the leader’s orders', async () => {
   // India holds land within a catapult's reach of the capital, and the country's catapult has no target yet
   state.viewer!.id = 2;

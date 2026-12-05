@@ -112,9 +112,59 @@ test('the public landing page lists scheduled, active and finished tournaments w
   expect(container).toHaveTextContent('Starts');
   expect(container).toHaveTextContent('Ends');
   expect(container.querySelectorAll('a[href="/tribes/tournaments/3/home"]')[1]).toHaveTextContent('View results');
+  // A player who is in a tournament is sent into it. Everyone else is invited to look.
+  expect(container.querySelectorAll('a[href="/tribes/tournaments/1/home"]')[1]).toHaveTextContent('Enter tournament');
+  expect(container.querySelectorAll('a[href="/tribes/tournaments/4/home"]')[1]).toHaveTextContent('View tournament');
+  expect(
+    container.querySelector('section[aria-label="Upcoming tournaments"]')!.querySelectorAll('article'),
+  ).toHaveLength(2);
+  expect(container.querySelector('section[aria-label="Active tournaments"]')).toHaveTextContent('Open to new citizens');
   expect(getTribesState).not.toHaveBeenCalled();
   await act(async () => (container.querySelector('a[href="/tribes/tournaments/2/home"]') as HTMLAnchorElement).click());
   expect(getTribesState).toHaveBeenLastCalledWith(2, expect.any(AbortSignal));
+});
+
+test('each card says how long is left, lines its two dates up and keeps the time left current', async () => {
+  jest.setSystemTime(new Date('2026-11-30T09:30:00Z'));
+  jest
+    .mocked(getTribesTournaments)
+    .mockResolvedValue([
+      listing(1),
+      {...listing(2, 'active'), starts_at: '2026-11-28T12:00:00Z', ends_at: '2026-12-05T12:00:00Z'},
+      {...listing(3, 'finished'), starts_at: '2026-11-20T12:00:00Z', ends_at: '2026-11-27T12:00:00Z'},
+    ]);
+  await render();
+  const cards = container.querySelectorAll('article');
+  expect(cards[0]).toHaveTextContent('Starts in 1d 2h');
+  expect(cards[1]).toHaveTextContent('Final battle in 5d 2h');
+  expect(cards[2]).toHaveTextContent(/Ended .*27/);
+  // Both dates are read as a day above a time, with the length of the tournament between them
+  const times = cards[0].querySelectorAll('time');
+  expect(Array.from(times, (entry) => entry.getAttribute('datetime'))).toEqual([
+    '2026-12-01T12:00:00Z',
+    '2026-12-04T12:00:00Z',
+  ]);
+  times.forEach((entry) => {
+    expect(entry.querySelector('strong')).not.toBeEmptyDOMElement();
+    expect(entry.querySelector('small')).not.toBeEmptyDOMElement();
+  });
+  expect(cards[0]).toHaveTextContent('3 days');
+  expect(cards[1]).toHaveTextContent('7 days');
+  await act(async () => jest.advanceTimersByTime(3600000));
+  expect(container.querySelectorAll('article')[0]).toHaveTextContent('Starts in 1d 1h');
+});
+
+test('the list holds its place with card outlines while tournaments load', async () => {
+  const waiting = deferred<TribesTournament[]>();
+  jest.mocked(getTribesTournaments).mockReturnValueOnce(waiting.promise);
+  await render();
+  const loading = container.querySelector('[role="status"]')!;
+  expect(loading).toHaveTextContent('Loading tournaments…');
+  expect(loading.querySelectorAll('[aria-hidden]')).toHaveLength(3);
+  expect(container).not.toHaveTextContent('No tournaments yet');
+  await act(async () => waiting.resolve([listing(1)]));
+  expect(container.querySelector('[role="status"]')).toBeNull();
+  expect(container).toHaveTextContent('Cup 1');
 });
 
 test('anonymous visitors can create an account or sign in and return to the tournament list', async () => {

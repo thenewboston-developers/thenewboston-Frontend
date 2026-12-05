@@ -20,6 +20,7 @@ import {
   Swords,
   TriangleAlert,
   Users,
+  Vote,
   X,
 } from 'lucide-react';
 
@@ -37,6 +38,7 @@ import Countdown from './components/Countdown';
 import Flag from './components/Flag';
 import Masthead from './components/Masthead';
 import {UnreadBadge} from './Messages/Styles';
+import {electionPhase, electionSchedule} from './Rosters/elections';
 import Activity from './Activity';
 import {date, day, plural} from './common';
 import Dashboard from './Dashboard';
@@ -170,6 +172,13 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
   // Requests to join are answered on the Countries tab, which is the overview while countries form
   const requests = state ? requestsWaiting(state) : 0;
   const requestsTab = status === 'upcoming' ? 'home' : 'rosters';
+  // The viewer's country is voting and the viewer has no vote in it that counts
+  const ownElection = tribe ? electionSchedule(tribe.elections).current : undefined;
+  const voteNeeded =
+    !!tribe &&
+    !!ownElection &&
+    electionPhase(ownElection, now) === 'open' &&
+    !tribe.members.some((member) => member.id === ownElection.my_vote);
   // The overview opens with the tall landscape. Every other section opens with one line, so its work starts near the
   // top of the screen.
   const slim = current !== 'home';
@@ -275,6 +284,13 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
     [uploadEmblem],
   );
 
+  // The ballot is on the Countries page, which is the overview while countries form
+  const handleVote = () => {
+    if (selected === 'rosters')
+      document.getElementById('election')?.scrollIntoView?.({behavior: 'smooth', block: 'start'});
+    else handleGo('rosters');
+  };
+
   useEffect(() => {
     if (lastViewedSection.current === tab) return;
     lastViewedSection.current = tab;
@@ -372,16 +388,19 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
   const renderCount = (id: string) => {
     const letters = id === 'home' ? unreadLetters : 0;
     const waiting = id === requestsTab ? requests : 0;
-    if (!letters && !waiting) return null;
+    // The ballot is on the same page as the requests
+    const ballot = id === requestsTab && voteNeeded ? 1 : 0;
+    if (!letters && !waiting && !ballot) return null;
     const label = [
       letters ? `${letters} unread diplomacy messages` : '',
       waiting ? `${plural(waiting, 'request')} to join waiting for your answer` : '',
+      ballot ? 'your vote in the election is needed' : '',
     ]
       .filter(Boolean)
       .join(', ');
     return (
       <UnreadBadge aria-label={label} role="status">
-        {letters + waiting}
+        {letters + waiting + ballot}
       </UnreadBadge>
     );
   };
@@ -497,6 +516,11 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
                 </S.HeroTitle>
                 <S.HeroTagline>{headline}</S.HeroTagline>
                 <S.Actions style={{marginTop: 20}}>
+                  {voteNeeded && (
+                    <S.Button $size="large" $variant="accent" onClick={handleVote} type="button">
+                      <Vote size={18} /> Vote for your leader
+                    </S.Button>
+                  )}
                   {!self.id && (
                     <S.Button
                       $size="large"

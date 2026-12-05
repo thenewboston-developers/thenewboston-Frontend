@@ -25,6 +25,10 @@ import * as S from './Styles';
 
 // Long ballot lists start folded, so the winner and the totals stay in view
 const BALLOTS_SHOWN = 8;
+// With less than this left to vote, the time left turns gold
+const URGENT = 3600;
+
+type StepState = 'done' | 'next' | 'now';
 
 const STATUS: Record<ElectionPhase, {text: string; tone: S.StatusTone}> = {
   closed: {text: 'Closed', tone: 'quiet'},
@@ -252,6 +256,24 @@ const BallotForm = ({
   const changed = !!chosen && chosen.id !== recorded;
   const recordedName = recorded === null ? '' : memberName(state, recorded);
   const choiceName = chosen?.username ?? '';
+  // The recorded vote stands and nothing waits to be cast
+  const cast = recorded !== null && !stale && !changed;
+  const kickoff = Date.parse(election.closes_at) === Date.parse(state.tournament.starts_at);
+  let casting: StepState = 'next';
+  if (cast) casting = 'done';
+  else if (selected !== null) casting = 'now';
+  const steps: {note: string; state: StepState; text: string}[] = [
+    {note: 'Any citizen, yourself included', state: selected === null ? 'now' : 'done', text: 'Choose a candidate'},
+    {note: 'You can change it until voting closes', state: casting, text: 'Cast your vote'},
+    {
+      note: `${kickoff ? 'At kickoff' : 'When voting closes'}, ${moment(election.closes_at)}`,
+      state: 'next',
+      text: 'The leader is announced',
+    },
+  ];
+  let tone: 'done' | 'ready' | undefined;
+  if (changed) tone = 'ready';
+  else if (cast) tone = 'done';
 
   useEffect(() => {
     // Discard the draft, so a returning citizen does not silently become selected again.
@@ -354,13 +376,27 @@ const BallotForm = ({
 
   return (
     <form onSubmit={handleSubmit}>
+      <S.VoteSteps aria-label="How to vote">
+        {steps.map((step, index) => (
+          <S.VoteStep $state={step.state} aria-current={step.state === 'now' ? 'step' : undefined} key={step.text}>
+            <span aria-hidden>{step.state === 'done' ? <Check size={13} strokeWidth={3} /> : index + 1}</span>
+            <div>
+              <strong>
+                {step.text}
+                {step.state === 'done' && <span className="sr-only"> (done)</span>}
+              </strong>
+              <small>{step.note}</small>
+            </div>
+          </S.VoteStep>
+        ))}
+      </S.VoteSteps>
       <S.Ballot aria-labelledby={heading} disabled={!open || busy || submitting}>
-        <S.Section id={heading}>
+        <S.Section id={heading} style={{marginTop: 0}}>
           Candidates <small>{plural(candidates.length, 'citizen')}</small>
         </S.Section>
         <S.Candidates>
           {candidates.map((member) => (
-            <S.Candidate key={member.id}>
+            <S.Candidate $draft={changed} key={member.id}>
               <input
                 aria-label={[
                   member.username,
@@ -377,7 +413,7 @@ const BallotForm = ({
                 value={member.id}
               />
               <S.CandidateBody>
-                <PlayerAvatar avatar={member.avatar} name={member.username} size={38} />
+                <PlayerAvatar avatar={member.avatar} name={member.username} size={42} />
                 <span>
                   <strong>{member.username}</strong>
                   {(member.id === state.viewer?.id || member.id === country.leader_id || member.id === recorded) && (
@@ -404,18 +440,19 @@ const BallotForm = ({
           ))}
         </S.Candidates>
       </S.Ballot>
-      <S.BallotFooter>
+      <S.BallotFooter $tone={tone}>
         <S.ReceiptRegion aria-live="polite" role="status">
           {renderReceipt()}
         </S.ReceiptRegion>
         {open && changed && (
           <S.BallotActions>
             {recorded !== null && !stale && (
-              <S.Button $secondary disabled={submitting} onClick={() => setChoice(null)} type="button">
+              <S.Button $secondary $size="large" disabled={submitting} onClick={() => setChoice(null)} type="button">
                 Keep {recordedName}
               </S.Button>
             )}
-            <S.Button disabled={busy || submitting} type="submit">
+            <S.Button $size="large" $variant="accent" disabled={busy || submitting} type="submit">
+              <Vote aria-hidden size={18} />
               {submitting
                 ? 'Saving…'
                 : `${recorded === null || stale ? 'Cast vote for' : 'Change vote to'} ${choiceName}`}
@@ -423,7 +460,8 @@ const BallotForm = ({
           </S.BallotActions>
         )}
         {open && !changed && recorded === null && (
-          <S.Button disabled type="submit">
+          <S.Button $size="large" disabled type="submit">
+            <Vote aria-hidden size={18} />
             Cast vote
           </S.Button>
         )}
@@ -478,50 +516,123 @@ const Election = ({
   const earlier = ordered.filter(
     (election): election is TribesClosedElection => election.closed && election !== latest,
   );
+  const eyebrow = ordered.length > 1 ? `Election ${number} of ${ordered.length}` : 'Leadership election';
   let title = 'Election results';
   if (phase === 'open') title = `Who should lead ${country.name}?`;
   if (phase === 'counting') title = 'Counting the votes';
   if (phase === 'upcoming') title = 'The next election';
 
-  return (
-    <S.Card aria-labelledby={heading}>
+  // While the country votes the card opens with the question and the time left, and the ballot follows right under it
+  const live = phase === 'open' || phase === 'counting';
+  const left = Math.max(0, (Date.parse(featured.closes_at) - now) / 1000);
+  const voted =
+    phase === 'open' &&
+    citizen &&
+    featured.my_vote != null &&
+    country.members.some((member) => member.id === featured.my_vote);
+  let leftNote = 'Only your last vote counts';
+  let timeLabel = 'Time left to vote';
+  if (voted) {
+    leftNote = 'You can still change your vote';
+    timeLabel = 'Voting closes in';
+  }
+  if (phase === 'counting') {
+    leftNote = 'The result appears here';
+    timeLabel = 'Voting closed';
+  }
+
+  const renderHead = () =>
+    live ? (
+      <S.BallotHero $voted={voted}>
+        <div>
+          <S.BallotEyebrow $voted={voted}>
+            <span>
+              <Vote aria-hidden size={14} />
+              {eyebrow}
+            </span>
+            {phase === 'open' && citizen && (
+              <S.BallotState $voted={voted}>
+                {voted ? <Check aria-hidden size={11} strokeWidth={3} /> : <S.Live />}
+                {voted ? 'Your vote is in' : 'Your vote is needed'}
+              </S.BallotState>
+            )}
+          </S.BallotEyebrow>
+          <h2 id={heading}>{title}</h2>
+          {phase === 'open' ? (
+            <p>
+              {voted
+                ? 'Nothing more is needed from you, and you can still change your vote. '
+                : 'Choose one citizen below, then cast your vote. '}
+              Voting closes{' '}
+              <strong>
+                <time dateTime={featured.closes_at}>{closing(featured, state)}</time>
+              </strong>
+              .
+            </p>
+          ) : (
+            <p>
+              Voting closed <time dateTime={featured.closes_at}>{closing(featured, state)}</time>.
+            </p>
+          )}
+        </div>
+        <S.Deadline $urgent={phase === 'open' && left < URGENT}>
+          <span>{timeLabel}</span>
+          {phase === 'open' ? (
+            <strong aria-label={`${duration(left, true)} left to vote`} role="timer">
+              {duration(left, true)}
+            </strong>
+          ) : (
+            <strong>
+              <S.Spinner aria-hidden>
+                <LoaderCircle size={20} />
+              </S.Spinner>
+              Counting…
+            </strong>
+          )}
+          <small>{leftNote}</small>
+        </S.Deadline>
+      </S.BallotHero>
+    ) : (
       <S.ElectionHead>
         <div>
           <S.Eyebrow>
             <Vote aria-hidden size={14} />
-            {ordered.length > 1 ? `Election ${number} of ${ordered.length}` : 'Leadership election'}
+            {eyebrow}
           </S.Eyebrow>
           <h2 id={heading}>{title}</h2>
           <ElectionWhen election={featured} now={now} phase={phase} state={state} />
         </div>
         <ElectionStatus phase={phase} />
       </S.ElectionHead>
+    );
+
+  const renderBody = () => (
+    <>
+      {phase === 'open' &&
+        (citizen ? (
+          <BallotForm
+            act={act}
+            busy={busy}
+            country={country}
+            election={featured}
+            key={`${state.tournament.id}:${country.id}:${featured.id}:${state.viewer?.id}`}
+            now={now}
+            state={state}
+          />
+        ) : (
+          <S.Hint>Only citizens of {country.name} vote in its election.</S.Hint>
+        ))}
       {phase === 'open' && (
-        <>
-          <S.Secret>
-            <Lock aria-hidden size={16} />
-            <div>
-              <strong>Secret until voting closes.</strong> Nobody, including the leader, can see how anyone voted, and
-              there is no running count. When voting closes, every ballot is published.
-            </div>
-          </S.Secret>
-          {citizen ? (
-            <BallotForm
-              act={act}
-              busy={busy}
-              country={country}
-              election={featured}
-              key={`${state.tournament.id}:${country.id}:${featured.id}:${state.viewer?.id}`}
-              now={now}
-              state={state}
-            />
-          ) : (
-            <S.Hint>Only citizens of {country.name} vote in its election.</S.Hint>
-          )}
-        </>
+        <S.SecretNote>
+          <Lock aria-hidden size={14} />
+          <span>
+            <strong>Secret until voting closes.</strong> Nobody, including the leader, can see how anyone voted, and
+            there is no running count. When voting closes, every ballot is published.
+          </span>
+        </S.SecretNote>
       )}
       {phase === 'counting' && (
-        <S.Secret>
+        <S.Secret style={{marginTop: 0}}>
           <Hourglass aria-hidden size={16} />
           <div>
             <strong>Voting has closed.</strong> The winner and every ballot appear here as soon as the votes are
@@ -576,7 +687,7 @@ const Election = ({
           </S.Schedule>
         </>
       )}
-      {(phase === 'open' || phase === 'counting') && latest && (
+      {live && latest && (
         <S.Disclosure>
           <summary>
             Last result · Election {ordered.indexOf(latest) + 1} <ChevronDown aria-hidden size={15} />
@@ -602,7 +713,14 @@ const Election = ({
         </S.Disclosure>
       )}
       {phase !== 'closed' && <Rules />}
-    </S.Card>
+    </>
+  );
+
+  return (
+    <S.ElectionPanel $flush={live} $live={live} aria-labelledby={heading} id="election">
+      {renderHead()}
+      {live ? <S.BallotBody>{renderBody()}</S.BallotBody> : renderBody()}
+    </S.ElectionPanel>
   );
 };
 
@@ -623,16 +741,17 @@ export const ElectionCallout = ({
   if (!current || !state.viewer || electionPhase(current, now) !== 'open') return null;
   const voted = current.my_vote != null && country.members.some((member) => member.id === current.my_vote);
   return (
-    <S.Callout $tone={voted ? 'green' : 'gold'}>
-      <Vote size={18} />
+    <S.Callout $tone={voted ? 'green' : 'gold'} $urgent={!voted}>
+      <Vote size={voted ? 18 : 24} />
       <div>
         <strong>{voted ? 'Your vote is in.' : `${country.name} is electing its leader.`}</strong>{' '}
         {voted
           ? `You can change it until voting closes ${closing(current, state)}.`
           : `Voting closes ${closing(current, state)}. Your ballot stays secret until then.`}
       </div>
-      <S.Button $size="small" onClick={() => go?.('rosters')}>
-        {voted ? 'Review ballot' : 'Vote now'} <ArrowRight size={14} />
+      {!voted && <S.CalloutTime>{until(current.closes_at, now)} left</S.CalloutTime>}
+      <S.Button $size={voted ? 'small' : undefined} onClick={() => go?.('rosters')}>
+        {voted ? 'Review ballot' : 'Vote now'} <ArrowRight size={voted ? 14 : 16} />
       </S.Button>
     </S.Callout>
   );
