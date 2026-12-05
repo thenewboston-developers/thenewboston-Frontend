@@ -6,9 +6,9 @@ import {Place} from './model';
 
 export * from '../Styles';
 
-// Each place keeps one color everywhere it appears: leather for the player's own pack, slate for the country's
-// warehouse and wheat for the country's food store. Fills keep at least 3:1 against the meter track; text colors keep
-// 4.5:1.
+// Each place keeps one color everywhere it appears: leather for the player's own pack, the blue of its shingles for
+// the country's warehouse and wheat for the country's food store. Fills keep at least 3:1 against the meter track;
+// text colors keep 4.5:1.
 export const PLACE_COLORS: Record<Place, {fill: string; light: string; line: string; text: string; wash: string}> = {
   pack: {fill: '#a4673a', light: '#e2b48a', line: '#ecd6bf', text: '#7a4a26', wash: '#f8efe4'},
   food_store: {fill: '#a8761c', light: '#e9c77a', line: '#efdcae', text: '#7d5710', wash: '#fbf3df'},
@@ -24,6 +24,8 @@ const PLACE_FRAMES: Record<Place, {deep: string; frame: string; inside: string; 
   warehouse: {deep: '#263c48', frame: '#3d5a69', inside: '#1c2a32', pale: '#dbe7ed', tint: '#a9bfcb'},
 };
 
+// How wide one board of the warehouse's walls is
+const BOARD = 38;
 const BURLAP = '#e6d2a2';
 const CANVAS = '#f6e9d3';
 const FULL = {fill: palette.ember, text: palette.emberDeep, wash: palette.emberWash};
@@ -910,8 +912,9 @@ export const PlaceFoot = styled.div<{$place: Place}>`
   padding: 0 6px 2px;
 `;
 
-// One storage place, framed in what it is made of: a leather pack with a carrying handle, a warehouse under a slate
-// roof, a food store under its thatch. While a stack is carried toward it, the place it can go lights up.
+// One storage place, framed in what it is made of: a leather pack with a carrying handle, a warehouse of blue-painted
+// boards under its blue shingles, a food store under its thatch. While a stack is carried toward it, the place it can
+// go lights up.
 export const PlaceFrame = styled.section<{$over?: boolean; $place: Place; $target?: boolean}>`
   background: linear-gradient(
     172deg,
@@ -972,6 +975,27 @@ export const PlaceFrame = styled.section<{$over?: boolean; $place: Place; $targe
           top: 104px;
         }
       }
+    `}
+
+  ${({$place}) =>
+    $place === 'warehouse' &&
+    css`
+      /* Upright boards painted blue, like the doors of the warehouse on the map: a seam between each pair, and every
+         third board a touch lighter or darker than the one beside it */
+      background:
+        repeating-linear-gradient(
+          90deg,
+          rgba(0, 0, 0, 0.2) 0 1px,
+          rgba(255, 255, 255, 0.07) 1px 2px,
+          transparent 2px ${BOARD}px
+        ),
+        repeating-linear-gradient(
+          90deg,
+          transparent 0 ${BOARD}px,
+          rgba(255, 255, 255, 0.035) ${BOARD}px ${BOARD * 2}px,
+          rgba(0, 0, 0, 0.05) ${BOARD * 2}px ${BOARD * 3}px
+        ),
+        linear-gradient(172deg, ${PLACE_FRAMES.warehouse.frame} 0%, ${PLACE_FRAMES.warehouse.deep} 100%);
     `}
 
   ${({$target}) =>
@@ -1241,8 +1265,8 @@ export const Reason = styled.p`
   }
 `;
 
-// What stands on top of the country's places: the warehouse's slate roof and the food store's thatch. Both overhang
-// their walls by the same amount, into the gap the places leave above them.
+// What stands on top of the country's places: the warehouse's blue shingles and the food store's thatch. Both
+// overhang their walls by the same amount, into the gap the places leave above them.
 export const Roof = styled.div`
   height: 46px;
   left: -10px;

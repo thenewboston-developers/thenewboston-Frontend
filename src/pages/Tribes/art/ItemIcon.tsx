@@ -15,6 +15,8 @@ const COAL_MID = '#5a626a';
 const COAL_SHADE = '#363b40';
 const CRUST = '#b47a30';
 const CRUST_DARK = '#93601f';
+const DOOR = '#3d8fb1';
+const DOOR_DARK = '#2b6c89';
 const FIRE = '#f39a35';
 const FIRE_BRIGHT = '#ffd66e';
 const FISH = '#5b9dbd';
@@ -31,8 +33,10 @@ const PLASTER_SHADE = '#c9b388';
 const ROCK = '#5f6c74';
 const ROCK_DARK = '#48545c';
 const ROCK_LIGHT = '#7d8b92';
-const ROOF = '#55707f';
-const ROOF_DARK = '#3f5766';
+// The warehouse's blue shingles, in the tones they have on the map
+const SHINGLE = '#587d95';
+const SHINGLE_DARK = '#3d5c73';
+const SHINGLE_LIGHT = '#7399ae';
 const SKIN = '#e6b98f';
 const SMOKED = '#c98a45';
 const SMOKED_BELLY = '#ecc98c';
@@ -687,18 +691,32 @@ const ART: Record<string, ReactNode> = {
   warehouse: (
     <>
       {ground(21)}
-      <rect fill={art.woodLight} height="19.5" rx="1" width="35" x="6.5" y="21.5" />
-      <path d="M12 21.5v19.5M36 21.5v19.5" opacity="0.6" stroke={art.wood} strokeWidth="1.1" />
-      <rect fill={HOLLOW} height="15" rx="1" width="18" x="15" y="26" />
-      <path d="M15 26L9.5 28.2V41H15Z" fill={art.wood} />
-      <path d="M33 26L38.5 28.2V41H33Z" fill={art.woodDark} />
-      {crate(16.8, 32.8, 8.2)}
-      {crate(25.4, 34.2, 6.8)}
-      <rect fill={art.woodDark} height="2.2" rx="1" width="21" x="13.5" y="24.5" />
-      <path d="M2.5 23.5L24 6L45.5 23.5Z" fill={ROOF} />
-      <path d="M24 6L45.5 23.5H34.5Z" fill={ROOF_DARK} />
-      <circle cx="24" cy="16.8" fill={art.cloth} r="3.3" />
-      <path d="M24 13.5v6.6M20.7 16.8h6.6" stroke={ROOF_DARK} strokeWidth="1" />
+      <rect fill={art.woodLight} height="19.5" width="34" x="7" y="21.5" />
+      <path d="M12 23v18M36 23v18" opacity="0.6" stroke={art.wood} strokeWidth="1.1" />
+      <path d="M7.9 22V41M40.1 22V41" stroke={art.woodDark} strokeWidth="1.8" />
+      <rect fill={HOLLOW} height="14.5" width="18" x="15" y="26.5" />
+      {crate(25, 33.8, 7.2)}
+      <rect fill={DOOR} height="14.5" width="9" x="15" y="26.5" />
+      <path d="M18 26.5V41M21 26.5V41" opacity="0.7" stroke={DOOR_DARK} strokeWidth="0.8" />
+      <path d="M15 29.8h7.2M15 37.6h7.2" stroke={ROCK_DARK} strokeWidth="1.1" />
+      <path d="M33 26.5L38.4 28.7V41H33Z" fill={DOOR_DARK} />
+      <rect fill={art.woodDark} height="2.2" rx="1" width="21" x="13.5" y="24.6" />
+      <path d="M2.5 23.5L24 6L45.5 23.5Z" fill={SHINGLE} />
+      <path d="M12 17.6h6v5.9h-6ZM21 11.8h6v5.8h-6ZM30 17.6h6v5.9h-6Z" fill={SHINGLE_LIGHT} opacity="0.6" />
+      <path d="M15 13.3L16.9 11.8H21V17.6H15ZM18 17.6h6v5.9h-6Z" fill={SHINGLE_DARK} opacity="0.35" />
+      <path d="M24 6L45.5 23.5H34.5Z" fill={SHINGLE_DARK} opacity="0.55" />
+      <path
+        d={
+          'M16.9 11.8H31.1M9.8 17.6H38.2M24 7.4V11.8M15 13.4V17.6M21 11.8V17.6M27 11.8V17.6M33 13.4V17.6' +
+          'M6 20.7V23.5M12 17.6V23.5M18 17.6V23.5M24 17.6V23.5M30 17.6V23.5M36 17.6V23.5M42 20.7V23.5'
+        }
+        opacity="0.8"
+        stroke={SHINGLE_DARK}
+        strokeWidth="0.8"
+      />
+      <path d="M3.2 23L24 6.1" stroke={SHINGLE_LIGHT} strokeLinecap="round" strokeWidth="1.1" />
+      <rect fill={art.woodDark} height="1.9" rx="0.9" width="41" x="3.5" y="22.7" />
+      {crate(8.6, 34.8, 6.2)}
     </>
   ),
   wheat: (
@@ -762,8 +780,8 @@ const ART: Record<string, ReactNode> = {
       <path d="M7 28.5H41M7 34.5H41" opacity="0.7" stroke={art.wood} strokeWidth="1.1" />
       <rect fill={HOLLOW} height="13.5" rx="1" width="20" x="14" y="27" />
       <path d="M17 31.5h14.5v2.3L27.5 35v2l2.8 3.5H18l2.8-3.5v-2L15 33z" fill={art.ironLight} />
-      <path d="M3 25.5L24 8L45 25.5Z" fill={ROOF} />
-      <path d="M24 8L45 25.5H35Z" fill={ROOF_DARK} />
+      <path d="M3 25.5L24 8L45 25.5Z" fill={TILE} />
+      <path d="M24 8L45 25.5H35Z" fill={TILE_DARK} />
       <circle cx="24" cy="18" fill={art.cloth} r="4.6" />
       <path d="M22.2 20.5L25 16.5" stroke={art.woodDark} strokeLinecap="round" strokeWidth="1.5" />
       <path d="M23.2 14.8L27.2 16.8L26.2 18.8L22.2 16.8Z" fill={art.ironDark} />
