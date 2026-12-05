@@ -801,6 +801,11 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 minus effective damage received.
               </li>
               <li>
+                The results also name the tournament’s top citizens across all countries: top gatherer, crafter,
+                builder, trader, settler, armorer and defender. Their figures stay private until the battle, and equal
+                figures share an award.
+              </li>
+              <li>
                 Remaining treasury is split among current citizens regardless of rank. Unfilled buy orders are refunded
                 to their source before that split.
               </li>

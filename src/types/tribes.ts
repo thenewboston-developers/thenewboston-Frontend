@@ -225,6 +225,25 @@ export interface TribesStanding {
   rank: number;
   attacks: TribesAttack[];
 }
+// One citizen's place in an award
+export interface TribesAwardRow {
+  rank: number;
+  tribe_id: number;
+  user_id: number;
+  value: number;
+}
+// One of a finished tournament's awards for its citizens, as the reader sees it
+export interface TribesAward {
+  key: string;
+  // The first three places, ten citizens at most. Equal figures share a place.
+  leaders: TribesAwardRow[];
+  // How many citizens share first place
+  winners: number;
+  // How many citizens have a figure above zero
+  contenders: number;
+  // The reader's own figure and place. Null for a reader who is a citizen of no country.
+  you: {rank: number | null; value: number} | null;
+}
 export interface TribesDiplomacyUnread {
   tribe_id: number;
   unread_count: number;
@@ -305,6 +324,8 @@ export interface TribesState {
     created_at: string;
   }[];
   battle: null | {standings: TribesStanding[]; attacks: TribesAttack[]};
+  // The awards for citizens. Empty until the tournament is finished, and a server that leaves them out gives none.
+  awards?: TribesAward[];
   // Sent only in the answer to an action, where the snapshot alone would not say what it did: after a collection, what
   // moved into the store, what stayed in the buildings and why
   notice?: string;

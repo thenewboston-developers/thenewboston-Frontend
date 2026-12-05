@@ -559,6 +559,18 @@ describe('news from a country tournament', () => {
       expect(link()).toHaveAttribute('href', '/tribes/tournaments/2/home');
     });
 
+    it('names the awards a citizen won with the result', async () => {
+      await show({...finished, awards: ['gatherer']});
+      expect(container).toHaveTextContent('You won Top gatherer.');
+
+      // An award a newer server gives is left out until this page has a name for it
+      await show({...finished, awards: ['gatherer', 'trader', 'diplomat', 'defender']});
+      expect(container).toHaveTextContent('You won Top gatherer, Top trader and Top defender.');
+
+      await show(finished);
+      expect(container).not.toHaveTextContent('You won');
+    });
+
     it('tells a win from a shared place', async () => {
       await show({...finished, rank: 1});
       expect(linkName()).toBe('United States won the Great War | See the report');

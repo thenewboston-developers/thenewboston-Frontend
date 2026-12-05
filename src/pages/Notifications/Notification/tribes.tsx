@@ -17,6 +17,7 @@ import {
 
 import {NotificationType} from 'enums';
 import Flag from 'pages/Tribes/components/Flag';
+import {awardTitle} from 'pages/Tribes/History/awardKinds';
 import {
   TribesGatherStoppedPayload,
   TribesNotificationPayload,
@@ -70,6 +71,10 @@ const getGatheredText = (gathers: TribesGatherStoppedPayload['gathers']) => {
   });
   return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : (parts[0] ?? '');
 };
+
+// "Top gatherer", "Top gatherer and Top trader", "Top gatherer, Top trader and Top settler"
+const getList = (parts: string[]) =>
+  parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : (parts[0] ?? '');
 
 const getOrdinal = (value: number) => `${value.toLocaleString()}${ORDINAL_SUFFIXES[ORDINAL_RULES.select(value)]}`;
 
@@ -342,9 +347,13 @@ export const getTribesView = (payload: TribesNotificationPayload, {now, selfId}:
       if (rank === 1)
         summary = level > 1 ? <>{place} shares first place in the Great War</> : <>{place} won the Great War</>;
 
+      // An award this page has no name for yet is left out
+      const awards = (payload.awards ?? []).map(awardTitle).filter((title): title is string => !!title);
+
       return {
         action: {text: 'See the report'},
         badge: {icon: mdiTrophy, kind: 'gold'},
+        body: awards.length ? renderNote(`You won ${getList(awards)}.`) : undefined,
         details: getDetails(payload, [
           `Place ${rank.toLocaleString()} of ${countries.toLocaleString()}`,
           `Score ${score.toLocaleString()}`,
