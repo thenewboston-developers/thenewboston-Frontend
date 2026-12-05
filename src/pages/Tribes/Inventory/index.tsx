@@ -21,7 +21,7 @@ const Inventory = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps
   if (!state.viewer)
     return (
       <S.Card>
-        <EmptyState scene="camp" title="Sign in to see your inventory">
+        <EmptyState scene="camp" title="Sign in to see your pack">
           Your pack appears here once you sign in, with the way to your country&apos;s warehouse, food store and
           treasury.
         </EmptyState>

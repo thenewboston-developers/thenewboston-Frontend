@@ -79,12 +79,14 @@ const TRIBES_TITLES = new Map([
   ['guide', 'How to Play'],
   ['history', 'History'],
   ['home', 'Overview'],
-  ['inventory', 'Inventory'],
+  ['inventory', 'My pack'],
   ['market', 'Marketplace'],
   ['military', 'Military'],
-  ['production', 'Production'],
+  ['pack', 'My pack'],
+  ['production', 'Work'],
   ['rosters', 'Countries'],
   ['tribe', 'Tribe'],
+  ['work', 'Work'],
   ['world', 'World'],
 ]);
 

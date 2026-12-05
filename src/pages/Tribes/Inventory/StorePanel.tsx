@@ -19,7 +19,7 @@ const StorePanel = ({act, busy, canPlay, go, now, state, store, tribe}: TribesPa
 
   if (!state.viewer || !tribe) return null;
 
-  // The stage lays itself out by the width of this container, as it does on the Inventory page
+  // The stage lays itself out by the width of this container, as it does on the My pack page
   return (
     <S.Inventory>
       <Stores

@@ -13,7 +13,7 @@ import {StorageMeter} from '../Inventory/Storage';
 import * as S from './Styles';
 
 // One storage place at a glance, with the way to it: a country store is opened on the map, where it stands, and the
-// pack on the Inventory page. A country store also says its level, since its level is where all of its room comes
+// pack on the My pack page. A country store also says its level, since its level is where all of its room comes
 // from.
 const Store = ({
   go,
@@ -30,7 +30,7 @@ const Store = ({
   const level = fullness(store);
   const name = PLACE_NAMES[store.place];
   const reached = store.place === 'pack' ? null : storeLevel(state, tribe, store.place);
-  const section = store.place === 'pack' ? 'inventory' : siteLink(tribe, store.place);
+  const section = store.place === 'pack' ? 'pack' : siteLink(tribe, store.place);
   return (
     <S.Store $place={store.place} aria-labelledby={id}>
       <S.StoreHead>
@@ -72,7 +72,7 @@ const Store = ({
       {go && (
         <S.StoreAction>
           <S.Button $secondary $size="small" onClick={() => go(section)} type="button">
-            {store.place === 'pack' ? 'Open inventory' : `Open the ${name.toLowerCase()}`} <ArrowRight size={14} />
+            {store.place === 'pack' ? 'Open your pack' : `Open the ${name.toLowerCase()}`} <ArrowRight size={14} />
           </S.Button>
         </S.StoreAction>
       )}

@@ -135,8 +135,8 @@ const STRINGS = {
     'guide',
     'rosters',
     'world',
-    'production',
-    'inventory',
+    'work',
+    'pack',
     'market',
     'military',
     'history',
@@ -207,7 +207,7 @@ export const getGameplayContext = (pathname: string): {game: GameplayGame; secti
   if (game === 'tribes') {
     if (['', 'home', 'guide'].includes(suffix)) return {game, section: 'lobby'};
     if (
-      /^tournaments\/[1-9]\d*(?:\/(?:home|guide|rosters|world|production|inventory|market|military|history|messages|town-hall|tribe))?$/.test(
+      /^tournaments\/[1-9]\d*(?:\/(?:home|guide|rosters|world|work|pack|production|inventory|market|military|history|messages|town-hall|tribe))?$/.test(
         suffix,
       )
     )

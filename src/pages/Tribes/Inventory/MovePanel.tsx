@@ -274,7 +274,7 @@ const MovePanel = ({
       {empty && (
         <S.Reason>
           <Info aria-hidden size={14} />
-          {closed ?? `Gather or craft ${goodsName(item)} from Production, or buy it at the marketplace.`}
+          {closed ?? `Gather or craft ${goodsName(item)} on the Work tab, or buy it at the marketplace.`}
         </S.Reason>
       )}
       {!empty && !onOpen && renderForm()}

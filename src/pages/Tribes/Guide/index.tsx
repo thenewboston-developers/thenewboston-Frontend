@@ -194,7 +194,7 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
             <ItemIcon item="timber" size={30} />
             <h3>Gather something</h3>
             <p>
-              Open Production. Choose one of your country’s plots, a resource and a few hours. It all goes into your
+              Open the Work tab. Choose one of your country’s plots, a resource and a few hours. It all goes into your
               pack.
             </p>
           </li>
@@ -534,8 +534,8 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                   <li>
                     You can make your pack bigger, up to level {packLevels}. Each level adds {count(packLevelRoom)}{' '}
                     items and is paid for at once, from your pack or from the warehouse: {packPrice} for each level the
-                    pack already has. Upgrade it on the pack itself, on the Inventory page or wherever the warehouse or
-                    the food store is open on the map. A bigger pack stays yours if you change countries.
+                    pack already has. Upgrade it on the pack itself, under My pack or wherever the warehouse or the food
+                    store is open on the map. A bigger pack stays yours if you change countries.
                   </li>
                 )}
                 <li>

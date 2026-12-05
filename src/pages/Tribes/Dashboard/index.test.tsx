@@ -120,7 +120,7 @@ test('shows houses, meals, land and army, each with a button for the move that f
 
   expect(moves()).toEqual([
     ['Invite a player', 'rosters?invite=1'],
-    ['Craft food', 'production?craft=bread'],
+    ['Craft food', 'work?craft=bread'],
     ['Add a building', 'world?build=any'],
     ['Build a weapon', 'world?build=weapons'],
   ]);
@@ -221,13 +221,13 @@ test('shows the room left in the warehouse, the food store and the pack, with th
     'A full pack stops your gathering. A full warehouse or food store takes nothing more from buildings or packs.',
   );
 
-  // A country store is opened where it stands on the map, and the pack on the Inventory page
+  // A country store is opened where it stands on the map, and the pack on the My pack page
   await act(async () => buttonWith('Open the warehouse').click());
   expect(go).toHaveBeenLastCalledWith('world?plot=1&place=warehouse');
   await act(async () => buttonWith('Open the food store').click());
   expect(go).toHaveBeenLastCalledWith('world?plot=1&place=food_store');
-  await act(async () => buttonWith('Open inventory').click());
-  expect(go).toHaveBeenLastCalledWith('inventory');
+  await act(async () => buttonWith('Open your pack').click());
+  expect(go).toHaveBeenLastCalledWith('pack');
 });
 
 test('says the level each country store has reached', async () => {
@@ -269,7 +269,7 @@ test('lists what needs the player now, the most pressing first, with the way to 
     'No meals in the food store. Gathering is halved, except wheat and fish.',
   );
   await act(async () => buttonWith('Craft food').click());
-  expect(go).toHaveBeenLastCalledWith('production?craft=bread');
+  expect(go).toHaveBeenLastCalledWith('work?craft=bread');
   await act(async () => buttonWith('Open the map').click());
   expect(go).toHaveBeenLastCalledWith('world');
 });
@@ -310,7 +310,7 @@ test('says when a building, a gather or a weapon has stopped, with the way to ea
   await act(async () => buttonWith('Collect').click());
   expect(go).toHaveBeenLastCalledWith('world?plot=1');
   await act(async () => buttonWith('Gather again').click());
-  expect(go).toHaveBeenLastCalledWith('production?gather=timber');
+  expect(go).toHaveBeenLastCalledWith('work?gather=timber');
 
   // With work under way and the pack seen to, the weapon that sits out the battle comes up
   state.jobs.push({...state.jobs[0], end_at: '2026-12-10T13:00:00Z', id: 2, start_at: '2026-12-10T11:30:00Z'});
@@ -366,7 +366,7 @@ test('welcomes a citizen on their first visit with three first steps', async () 
   ]);
 
   await act(async () => buttonWith('Queue work').click());
-  expect(go).toHaveBeenLastCalledWith('production');
+  expect(go).toHaveBeenLastCalledWith('work');
   await act(async () => buttonWith('Open the chat').click());
   expect(document.activeElement).toBe(chat.querySelector('textarea'));
   expect(go).toHaveBeenCalledTimes(1);

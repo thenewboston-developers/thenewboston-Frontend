@@ -367,12 +367,12 @@ describe('news from a country tournament', () => {
       notification_type: NotificationType.TRIBES_QUEUE_EMPTY,
     };
 
-    it('sends a player with an empty queue to Production', async () => {
+    it('sends a player with an empty queue to the Work tab', async () => {
       await show(reminder);
 
       expect(linkName()).toBe('Your work queue is empty | Queue work');
       expect(container).toHaveTextContent('Your last job, gathering wheat, has finished.');
-      expect(link()).toHaveAttribute('href', '/tribes/tournaments/2/production');
+      expect(link()).toHaveAttribute('href', '/tribes/tournaments/2/work');
       // Nobody did it, so the flag of the country opens the card and is not repeated in the text
       expect(flags()).toBe(1);
       expect(query('a[href^="/profile"]')).toBeNull();
@@ -391,8 +391,8 @@ describe('news from a country tournament', () => {
         'You gathered 10 of 20 timber. Move goods into the warehouse or the food store to make room.',
       );
       expect(container).not.toHaveTextContent('Your work queue is now empty.');
-      // Room is made in the pack on the Inventory page
-      expect(link()).toHaveAttribute('href', '/tribes/tournaments/2/inventory');
+      // Room is made in the pack on the My pack page
+      expect(link()).toHaveAttribute('href', '/tribes/tournaments/2/pack');
 
       // Gathers that were waiting behind it found the pack full, and the stop emptied the queue
       await show({
@@ -507,7 +507,7 @@ describe('news from a country tournament', () => {
       await show({hours: 9, meals: 14, notification_type: NotificationType.TRIBES_FOOD_LOW});
       expect(linkName()).toBe('United States has less than a day of meals | Make food');
       expect(container).toHaveTextContent('14 meals left, enough for about 9 hours.');
-      expect(link()).toHaveAttribute('href', '/tribes/tournaments/2/production');
+      expect(link()).toHaveAttribute('href', '/tribes/tournaments/2/work');
 
       await show({hours: 0, meals: 1, notification_type: NotificationType.TRIBES_FOOD_LOW});
       expect(container).toHaveTextContent('1 meal left, enough for less than an hour.');
@@ -518,7 +518,7 @@ describe('news from a country tournament', () => {
 
       expect(linkName()).toBe('United States is hungry | Make food');
       expect(container).toHaveTextContent('Harvesting is at half speed until its citizens eat.');
-      expect(link()).toHaveAttribute('href', '/tribes/tournaments/2/production');
+      expect(link()).toHaveAttribute('href', '/tribes/tournaments/2/work');
     });
   });
 

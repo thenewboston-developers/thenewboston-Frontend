@@ -242,7 +242,7 @@ const Queue = ({act, busy, canPlay, go, now, overview, state, tribe}: TribesPane
             <span>{jobs.length ? `queued · ${span(queue.freeSeconds)} more fits` : 'free in your queue'}</span>
           </S.QueueFigure>
           {overview && canPlay && go && (
-            <S.Button $secondary $size="small" onClick={() => go('production')} type="button">
+            <S.Button $secondary $size="small" onClick={() => go('work')} type="button">
               Queue work <ArrowRight size={14} />
             </S.Button>
           )}
@@ -252,7 +252,7 @@ const Queue = ({act, busy, canPlay, go, now, overview, state, tribe}: TribesPane
       {current && renderNow(current)}
       {!jobs.length && (
         <EmptyState scene="camp" title="Nothing in your queue">
-          Gather or craft {overview ? 'in Production' : 'below'}, or build on the world map. You do one job at a time,
+          Gather or craft {overview ? 'on the Work tab' : 'below'}, or build on the world map. You do one job at a time,
           and up to {span(length)} of work can wait in line.
         </EmptyState>
       )}

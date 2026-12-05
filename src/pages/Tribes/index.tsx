@@ -4,6 +4,7 @@ import {Link, useLocation, useNavigate} from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowRight,
+  Backpack,
   BookOpen,
   Check,
   CircleCheck,
@@ -14,7 +15,6 @@ import {
   LogIn,
   LucideIcon,
   Map as MapIcon,
-  Package,
   RefreshCw,
   Store,
   Swords,
@@ -69,8 +69,8 @@ import World from './World';
 const SECTIONS: {icon: LucideIcon; id: string; text: string}[] = [
   {icon: LayoutDashboard, id: 'home', text: 'Overview'},
   {icon: MapIcon, id: 'world', text: 'World'},
-  {icon: Hammer, id: 'production', text: 'Production'},
-  {icon: Package, id: 'inventory', text: 'Inventory'},
+  {icon: Hammer, id: 'work', text: 'Work'},
+  {icon: Backpack, id: 'pack', text: 'My pack'},
   {icon: Store, id: 'market', text: 'Marketplace'},
   {icon: Swords, id: 'military', text: 'Military'},
   {icon: Users, id: 'rosters', text: 'Countries'},
@@ -107,8 +107,8 @@ const CONFIRMATIONS: Record<string, string> = {
 
 const ALERT_TIME = 8000;
 const DAY = 86400000;
-// Sections that were folded into another one. An address from then opens the section that took them in.
-const MOVED: Record<string, string> = {history: 'home', tribe: 'rosters'};
+// Sections that were folded into another one or renamed. An address from then opens the section that took them in.
+const MOVED: Record<string, string> = {history: 'home', inventory: 'pack', production: 'work', tribe: 'rosters'};
 // The address a notification about a country's government opens. It leads to the town hall, or to the Countries page
 // where none stands.
 const TOWN_HALL = 'town-hall';
@@ -415,11 +415,12 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
     navigate(`/tribes/tournaments/${tournamentId}/home${location.search}`, {replace: true});
   }, [loaded, location.search, navigate, section, tournamentId]);
 
-  // The tribe page was folded into the rosters and the battle report into the overview. An address from then is
-  // rewritten to where its contents went.
+  // The tribe page was folded into the rosters and the battle report into the overview, and Production and Inventory
+  // became Work and My pack. An address from then is rewritten to where its contents went, keeping what it asked
+  // that page to open on, such as `?craft=bread`.
   useEffect(() => {
-    if (moved) navigate(`/tribes/tournaments/${tournamentId}/${moved}`, {replace: true});
-  }, [moved, navigate, tournamentId]);
+    if (moved) navigate(`/tribes/tournaments/${tournamentId}/${moved}${location.search}`, {replace: true});
+  }, [location.search, moved, navigate, tournamentId]);
 
   // The market moved into the marketplace on each capital. An address from then opens that building, or the overview
   // before kickoff, when nothing is built.
@@ -486,10 +487,10 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
         );
       case 'world':
         return waiting ? <Locked {...props} section="world" /> : <World {...props} />;
-      case 'production':
-        return waiting ? <Locked {...props} section="production" /> : <Workers {...props} />;
-      case 'inventory':
-        return waiting ? <Locked {...props} section="inventory" /> : <Inventory {...props} />;
+      case 'work':
+        return waiting ? <Locked {...props} section="work" /> : <Workers {...props} />;
+      case 'pack':
+        return waiting ? <Locked {...props} section="pack" /> : <Inventory {...props} />;
       case 'market':
         // An address from when the market was a section is on its way to a marketplace
         return marketTab ? <Market {...props} /> : null;

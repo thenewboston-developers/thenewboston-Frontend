@@ -38,7 +38,7 @@ const partAt = (store: StoreSummary, share: number) => {
 
 // How full a pack, warehouse or food store is, split into goods free to use, goods in sell listings and goods set
 // aside for work. Each part keeps its place's color, and the parts that hold nothing are left out. Pointing at a part
-// says what it is and which goods are in it. On the Inventory page the meter lies on the dark frame of its place.
+// says what it is and which goods are in it. On the My pack page the meter lies on the dark frame of its place.
 export const StorageMeter = ({label, onDark, store}: {label: string; onDark?: boolean; store: StoreSummary}) => {
   const tip = useBarTip();
   const full = fullness(store) === 'full';

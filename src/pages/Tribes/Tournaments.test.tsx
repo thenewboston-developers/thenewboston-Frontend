@@ -302,7 +302,7 @@ test('a replacement cover resets a failed image when tournament metadata is refr
 test('switching explicit tournament URLs cancels the old read and never requests an implicit game', async () => {
   await render('/tribes/tournaments/12/world');
   const firstSignal = jest.mocked(getTribesState).mock.calls[0][1]!;
-  await act(async () => navigate('/tribes/tournaments/25/inventory'));
+  await act(async () => navigate('/tribes/tournaments/25/pack'));
   expect(firstSignal.aborted).toBe(true);
   expect(getTribesState).toHaveBeenLastCalledWith(25, expect.any(AbortSignal));
   await act(async () => navigate('/tribes/tournaments/0/home'));

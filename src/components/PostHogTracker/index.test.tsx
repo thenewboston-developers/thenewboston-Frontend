@@ -95,7 +95,7 @@ describe('PostHogTracker', () => {
     location.pathname = '/tribes/tournaments/2/home';
     renderTracker(true);
     now.mockReturnValue(6000);
-    location.pathname = '/tribes/tournaments/2/production';
+    location.pathname = '/tribes/tournaments/2/work';
     renderTracker(true);
     expect(captureGameplayEvent).not.toHaveBeenCalled();
 

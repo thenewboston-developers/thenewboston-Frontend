@@ -129,7 +129,7 @@ test('offers the sound switch beside the sections, off until the player turns it
 });
 
 test('keeps the switch in reach from every section', async () => {
-  await render('inventory');
+  await render('pack');
   expect(toggle()).not.toBeNull();
 
   await render('messages');

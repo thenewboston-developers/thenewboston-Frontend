@@ -274,7 +274,7 @@ describe('stacks', () => {
     await click(stack('pack:timber')!);
     expect(panel()).not.toBeNull();
     await act(async () => {
-      pointer(container.querySelector('#inventory-title')!, 'pointerdown');
+      pointer(container.querySelector('#pack-title')!, 'pointerdown');
     });
     expect(panel()).toBeNull();
   });
@@ -359,7 +359,7 @@ describe('when goods cannot move', () => {
     state.viewer!.tribe_id = null;
     const props = await render({canPlay: false, state, tribe: undefined});
 
-    expect(container.querySelector('#inventory-title')!.textContent).toBe('Your pack');
+    expect(container.querySelector('#pack-title')!.textContent).toBe('Your pack');
     expect(container.querySelectorAll('[role="meter"]')).toHaveLength(1);
     expect(stack('pack:timber')).not.toBeNull();
     expect(town().textContent).toContain('Warehouse, food store and treasury');
@@ -375,7 +375,7 @@ describe('when goods cannot move', () => {
     state.viewer = null;
     await render({canPlay: false, state, tribe: undefined});
 
-    expect(container.textContent).toContain('Sign in to see your inventory');
+    expect(container.textContent).toContain('Sign in to see your pack');
     expect(container.querySelector('[role="meter"]')).toBeNull();
     expect(container.querySelector('form')).toBeNull();
   });

@@ -333,9 +333,9 @@ describe('the work queue', () => {
     // The gather is over, so it is not listed with the work still to do
     expect(queue).not.toHaveTextContent('Gathering now');
     expect(queue.querySelector('[aria-label="Up next"]')).toBeNull();
-    // Before the server says where the country's stores stand, room is made from the Inventory page
+    // Before the server says where the country's stores stand, room is made from the My pack page
     await click(button('Make room in your pack'));
-    expect(go).toHaveBeenCalledWith('inventory');
+    expect(go).toHaveBeenCalledWith('pack');
 
     // It stays in view under an empty queue, and offers nothing to someone who cannot play
     state.jobs = [stopped];
@@ -549,7 +549,7 @@ describe('the work queue', () => {
     expect(card('Work queue')).not.toHaveTextContent('Cannot be finished early');
   });
 
-  it('links to Production from the overview, where the forms are not beside it', async () => {
+  it('links to the Work tab from the overview, where the forms are not beside it', async () => {
     const state = testState();
     await act(async () => {
       root.render(
@@ -566,10 +566,10 @@ describe('the work queue', () => {
       );
     });
     expect(container).toHaveTextContent('Nothing in your queue');
-    expect(container).toHaveTextContent('Gather or craft in Production, or build on the world map.');
+    expect(container).toHaveTextContent('Gather or craft on the Work tab, or build on the world map.');
     expect(container).toHaveTextContent('24hfree in your queue');
     await click(button('Queue work'));
-    expect(go).toHaveBeenCalledWith('production');
+    expect(go).toHaveBeenCalledWith('work');
   });
 });
 
@@ -793,7 +793,7 @@ describe('gathering', () => {
     expect(gather).toHaveTextContent('10 timber an hourEnds at once in a full pack');
     expect(button('Queue gathering')).toBeEnabled();
     await click(button('Make room in your pack'));
-    expect(go).toHaveBeenCalledWith('inventory');
+    expect(go).toHaveBeenCalledWith('pack');
 
     // Bread made from the pack's own wheat opens room in a pack that is full now: each loaf takes the place of four
     state.viewer!.storage = {capacity: 100, used: 100};
@@ -1063,7 +1063,7 @@ describe('who can queue work', () => {
     const state = testState();
     state.plots[0].buildings = ['farm', 'house', 'house'];
     await render(state);
-    expect(card('Production that runs on its own')).toHaveTextContent(
+    expect(card('Work that runs on its own')).toHaveTextContent(
       'Each holds what it makes and stops when it is full, until someone collects it into the warehouse or the food store. Collect on the world map, or from the warehouse and the food store.',
     );
     const buildings = container.querySelector('[aria-label="Buildings your country has"]')!;

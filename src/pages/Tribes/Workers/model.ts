@@ -1,4 +1,4 @@
-// What the Production page works out before anything is sent: the viewer's work queue and what still fits in it, what
+// What the Work page works out before anything is sent: the viewer's work queue and what still fits in it, what
 // a gather would bring into a pack with only so much room, what a recipe uses and where its goods go back to, and what
 // finishing a building early costs. The server stays the authority on all of it.
 

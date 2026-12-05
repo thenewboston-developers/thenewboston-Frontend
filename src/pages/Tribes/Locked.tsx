@@ -7,16 +7,6 @@ import {date, duration} from './common';
 import * as S from './Styles';
 
 const COPY: Record<string, {icons: string[]; points: string[]; text: string; title: string}> = {
-  inventory: {
-    icons: ['pack', 'warehouse', 'treasury'],
-    points: [
-      'A pack of your own, and a warehouse the whole country shares',
-      'A treasury funded with real TNB from your wallet',
-      'Every transfer recorded for the country to see',
-    ],
-    text: 'Goods and the shared treasury open the moment the tournament starts. Your country starts with a house and three days of food for each of its original citizens.',
-    title: 'Empty shelves, for now',
-  },
   military: {
     icons: ['catapult', 'trebuchet', 'stone_wall'],
     points: [
@@ -27,7 +17,17 @@ const COPY: Record<string, {icons: string[]; points: string[]; text: string; tit
     text: 'Armies are built during the tournament and strike once, all together, when the tournament ends.',
     title: 'No armies yet',
   },
-  production: {
+  pack: {
+    icons: ['pack', 'warehouse', 'treasury'],
+    points: [
+      'A pack of your own, and a warehouse the whole country shares',
+      'A treasury funded with real TNB from your wallet',
+      'Every transfer recorded for the country to see',
+    ],
+    text: 'Goods and the shared treasury open the moment the tournament starts. Your country starts with a house and three days of food for each of its original citizens.',
+    title: 'Nothing in your pack yet',
+  },
+  work: {
     icons: ['worker', 'pickaxe', 'workshop'],
     points: [
       'One job at a time, with up to 24 hours of work lined up',

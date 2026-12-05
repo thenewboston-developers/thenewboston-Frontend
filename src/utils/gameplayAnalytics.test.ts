@@ -15,6 +15,8 @@ it.each(GAMEPLAY_GAMES)('recognizes the canonical %s game route', (game) => {
 });
 
 it('recognizes real Tribes sections without treating arbitrary URLs as games', () => {
+  expect(getGameplayContext('/tribes/tournaments/12/work')).toEqual({game: 'tribes', section: 'game'});
+  // An address from before Work and My pack were renamed still opens the game
   expect(getGameplayContext('/tribes/tournaments/12/production')).toEqual({game: 'tribes', section: 'game'});
   expect(getGameplayContext('/checkers/matches/9')).toEqual({game: 'checkers', section: 'match'});
   expect(getGameplayContext('/tribes/tournaments/12/private-text')).toBeNull();

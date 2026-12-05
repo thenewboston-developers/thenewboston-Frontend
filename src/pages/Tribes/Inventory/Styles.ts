@@ -15,7 +15,7 @@ export const PLACE_COLORS: Record<Place, {fill: string; light: string; line: str
   warehouse: {fill: '#4f6b7a', light: '#a9bfcb', line: '#d3e0e6', text: '#34505e', wash: '#edf3f6'},
 };
 
-// The same three places as they are drawn on the Inventory page: the material that frames each one, the dark it is
+// The same three places as they are drawn on the My pack page: the material that frames each one, the dark it is
 // lined with inside, and the pale tones that text and meters take on those surfaces. White and the pale tone keep
 // 4.5:1 on the frame.
 const PLACE_FRAMES: Record<Place, {deep: string; frame: string; inside: string; pale: string; tint: string}> = {

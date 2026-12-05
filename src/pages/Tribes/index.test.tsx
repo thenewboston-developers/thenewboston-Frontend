@@ -1,6 +1,6 @@
 import {act} from 'react';
 import {createRoot, Root} from 'react-dom/client';
-import {MemoryRouter} from 'react-router-dom';
+import {MemoryRouter, useLocation} from 'react-router-dom';
 
 import {getTribesPlot} from 'api/tribes';
 import {TribesBuilding, TribesJob, TribesPlotDetail, TribesSite, TribesState} from 'types/tribes';
@@ -261,15 +261,52 @@ test('keeps tournament navigation and shows country food, houses and storage', a
   expect(button('Add a building')).toBeDefined();
 });
 
-test('links the work queue on the overview to Production, where work is queued', async () => {
+test('links the work queue on the overview to the Work tab, where work is queued', async () => {
   await render();
-  expect(container).toHaveTextContent('Nothing in your queueGather or craft in Production');
+  expect(container).toHaveTextContent('Nothing in your queueGather or craft on the Work tab');
   expect(button('Queue work')).toBeDefined();
   await act(async () => root.unmount());
   root = createRoot(container);
-  await render('production');
+  await render('work');
   expect(container).toHaveTextContent('Nothing in your queueGather or craft below');
   expect(button('Queue work')).toBeUndefined();
+});
+
+test('opens Work and My pack for an address from when they were called Production and Inventory', async () => {
+  // The address the page ends up at, as the address bar shows it
+  let address = '';
+  const Address = () => {
+    const location = useLocation();
+    address = `${location.pathname}${location.search}`;
+    return null;
+  };
+  const open = async (path: string) => {
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    await act(async () =>
+      root.render(
+        <MemoryRouter
+          future={{v7_relativeSplatPath: true, v7_startTransition: true}}
+          initialEntries={[`/tribes/tournaments/1/${path}`]}
+        >
+          <Tribes />
+          <Address />
+        </MemoryRouter>,
+      ),
+    );
+  };
+  const tab = () => container.querySelector('nav [aria-current="page"]')?.textContent;
+
+  // A link to a form keeps the form it asked for
+  await open('production?craft=bread');
+  expect(address).toBe('/tribes/tournaments/1/work?craft=bread');
+  expect(tab()).toBe('Work');
+  expect(container.querySelector<HTMLInputElement>('input[name="item"][value="bread"]')).toBeChecked();
+
+  await open('inventory');
+  expect(address).toBe('/tribes/tournaments/1/pack');
+  expect(tab()).toBe('My pack');
+  expect(container.querySelector('#pack-title')).toHaveTextContent('Your pack');
 });
 
 test('titles the overview with the country over the landscape, and opens every other section with one line', async () => {
@@ -282,7 +319,7 @@ test('titles the overview with the country over the landscape, and opens every o
   expect(container.querySelector('[role="timer"]')).toHaveAccessibleName(/^6 days, 12 hours/);
   await act(async () => root.unmount());
   root = createRoot(container);
-  await render('production');
+  await render('work');
   expect(container.querySelectorAll('h1')).toHaveLength(1);
   expect(container.querySelector('h1')).toHaveTextContent(/^United States$/);
   expect(container.querySelector('header')).toHaveTextContent(
@@ -314,7 +351,7 @@ test('keeps the lobby and the battle report under the landscape, and says when t
   expect(container.querySelector('[aria-label="Tournament timeline"]')).not.toBeNull();
   await act(async () => root.unmount());
   root = createRoot(container);
-  await render('inventory');
+  await render('pack');
   expect(container.querySelector('header')).toHaveTextContent('Country Cup · Upcoming tournamentStarts in1h 30m 00s');
   await act(async () => root.unmount());
   root = createRoot(container);
@@ -337,14 +374,14 @@ test('keeps the page header quiet until the tournament is known, without a name 
   expect(container.querySelector('h1 .sr-only')).not.toBeNull();
   await act(async () => root.unmount());
   root = createRoot(container);
-  await render('production');
+  await render('work');
   expect(container.querySelector('h1 .sr-only')).not.toBeNull();
   expect(container.querySelector('[role="timer"]')).toBeNull();
   await act(async () => root.unmount());
   root = createRoot(container);
   // A tournament that could not be read still gets a title
   jest.mocked(useTribes).mockImplementation((...args) => ({...game(...args), loading: false, state: null}));
-  await render('production');
+  await render('work');
   expect(container.querySelector('h1')).toHaveTextContent(/^Tribes$/);
   expect(container.querySelector('h1 .sr-only')).toBeNull();
   expect(container.querySelector('header')).toHaveTextContent('TribesMultiplayer strategy tournaments');
@@ -365,13 +402,13 @@ test('holds the pinned navigation still when the section changes, and starts at 
     return {bottom: top, height: 0, left: 0, right: 0, toJSON: () => ({}), top, width: 0, x: 0, y: top};
   });
   try {
-    await render('production');
+    await render('work');
     const page = container.firstElementChild!;
     const section = () => container.querySelector('nav')!.parentElement!.lastElementChild!.previousElementSibling!;
     expect(scrolled).toEqual([]);
 
     // With the header in view and the same kind of header on both sections, nothing moves
-    await act(async () => button('Inventory').click());
+    await act(async () => button('My pack').click());
     expect(scrolled).toEqual([]);
 
     // Pinned: the next section starts right below the navigation, on the overview too
@@ -383,7 +420,7 @@ test('holds the pinned navigation still when the section changes, and starts at 
 
     // In view, from the tall header to the short one and back: the page starts at its top
     lift = 0;
-    await act(async () => button('Production').click());
+    await act(async () => button('Work').click());
     expect(scrolled.slice(2)).toEqual([page]);
     await act(async () => button('Overview').click());
     expect(scrolled.slice(2)).toEqual([page, page]);
@@ -706,7 +743,7 @@ describe('a citizen whose vote is needed', () => {
     state.applications = [
       {id: 5, kind: 'application', payer: 'personal', status: 'pending', tribe_id: 1, user_id: 9, username: 'newcomer'},
     ];
-    await render('production');
+    await render('work');
     const count = tab('Countries').querySelector('[role="status"]')!;
     expect(count).toHaveTextContent('2');
     expect(count).toHaveAttribute(
@@ -780,16 +817,16 @@ test('shows a refused action for a moment and in its own section, without a Refr
     expect(notices()).toHaveTextContent('Not enough lumber in your pack.');
     expect(button('Refresh')).toBeUndefined();
     // It does not follow the player into another section
-    await act(async () => button('Production').click());
+    await act(async () => button('Work').click());
     expect(notices()).not.toHaveTextContent('Not enough lumber');
     // The same refusal is shown again when it happens again, and goes away by itself
     jest.mocked(useTribes).mockImplementation(game);
-    await render('production');
+    await render('work');
     jest.mocked(useTribes).mockImplementation((...args) => ({
       ...game(...args),
       error: 'Not enough lumber in your pack.',
     }));
-    await render('production');
+    await render('work');
     expect(notices()).toHaveTextContent('Not enough lumber in your pack.');
     await act(async () => {
       jest.advanceTimersByTime(8000);
@@ -813,7 +850,7 @@ test('keeps a failed read on screen with a Refresh until the game can be read ag
     }));
     await render('military');
     const notices = () => container.querySelector('[aria-label="Notifications"]')!;
-    await act(async () => button('Production').click());
+    await act(async () => button('Work').click());
     await act(async () => {
       jest.advanceTimersByTime(8000);
     });
@@ -1308,7 +1345,7 @@ test('sends a player from the build menu to gather what it is short of, with the
   await act(async () => container.querySelector<HTMLInputElement>('input[name="source"][value="personal"]')!.click());
   expect(menuNote()).toHaveTextContent('The house needs 20 timber and 20 stone. Your pack has no stone.');
   await act(async () => button('Gather stone').click());
-  // Production opens with the gather form on stone. What is gathered always goes to the gatherer's pack, so the
+  // Work opens with the gather form on stone. What is gathered always goes to the gatherer's pack, so the
   // form asks for no place to deliver it.
   const gather = Array.from(container.querySelectorAll('h2'))
     .find((heading) => heading.textContent === 'Gather resources')!
@@ -1595,7 +1632,7 @@ test('opens one of the country’s buildings for a link from another page, with 
   serveTown();
   state.tribes[0].inventory = {bread: 8, stone: 20, timber: 20};
   state.viewer!.inventory = {timber: 5};
-  // The Inventory page's way to the warehouse
+  // The My pack page's way to the warehouse
   await render('world?plot=1&place=warehouse');
   expect(place('Warehouse')!.querySelector('[data-store="warehouse"]')).not.toBeNull();
   expect(menuCards()).toHaveLength(0);
@@ -1816,7 +1853,7 @@ test('keeps another country’s target secret during the tournament', async () =
 
 test('crafts from the player’s pack and sends what is made back there, with no place to choose', async () => {
   state.viewer!.inventory = {timber: 5, wheat: 8};
-  await render('production');
+  await render('work');
   // The amount is the player's to type: nothing is filled in ahead of them
   expect(field('quantity').value).toBe('');
   await act(async () => (container.querySelector('[name="source"][value="personal"]') as HTMLInputElement).click());
@@ -1925,7 +1962,7 @@ test('only reorders the viewer’s unstarted jobs', async () => {
     {...job, id: 12, item: 'lumber', start_at: '2026-12-10T14:00:00Z', end_at: '2026-12-10T15:00:00Z'},
     {...job, id: 13, user_id: 2, item: 'coal', start_at: '2026-12-10T13:00:00Z', end_at: '2026-12-10T14:00:00Z'},
   ];
-  await render('production');
+  await render('work');
   expect(container.querySelector('[aria-label="Move timber later"]')).toBeNull();
   expect(container.querySelector('[aria-label="Move coal later"]')).toBeNull();
   await act(async () => (container.querySelector('[aria-label="Move bread later"]') as HTMLButtonElement).click());
@@ -2138,7 +2175,7 @@ describe('requests to join that wait for the player', () => {
 
   it('are counted on the Countries tab of their leader', async () => {
     state.applications = [application, {...application, id: 6, user_id: 8, username: 'second'}];
-    await render('production');
+    await render('work');
 
     const count = tab('Countries').querySelector('[role="status"]')!;
     expect(count).toHaveTextContent('2');
@@ -2149,7 +2186,7 @@ describe('requests to join that wait for the player', () => {
   it('are not counted for a citizen who cannot answer them', async () => {
     state.tribes[0].leader_id = 2;
     state.applications = [application];
-    await render('production');
+    await render('work');
 
     expect(tab('Countries').querySelector('[role="status"]')).toBeNull();
   });

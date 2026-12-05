@@ -24,7 +24,7 @@ const closedReason = ({canPlay, now, state, tribe}: TribesPanelProps) => {
   return 'Work cannot be queued right now.';
 };
 
-// The Production tab: the viewer's own work queue, the two forms that fill it by hand, and a pointer to the buildings
+// The Work tab: the viewer's own work queue, the two forms that fill it by hand, and a pointer to the buildings
 // that produce without anyone working them
 const Workers = (props: TribesPanelProps) => {
   const {canPlay, go, state, tribe} = props;
@@ -57,7 +57,7 @@ const Workers = (props: TribesPanelProps) => {
               <S.Eyebrow>
                 <Hammer size={14} /> Buildings
               </S.Eyebrow>
-              <h2>Production that runs on its own</h2>
+              <h2>Work that runs on its own</h2>
               <S.Muted>
                 Farms, docks, mines and camps keep producing without you. Each holds what it makes and stops when it is
                 full, until someone collects it into the warehouse or the food store. Collect on the world map, or from

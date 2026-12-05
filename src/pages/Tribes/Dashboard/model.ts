@@ -118,12 +118,12 @@ export const housesVital = (state: TribesState, tribe: Tribe, canPlay: boolean) 
 };
 
 // The quickest way to put meals in the food store. Meals in the viewer's pack feed no one, so storing them comes
-// before making more: the food store opens on the map, beside the pack. Production opens on the form that makes a
+// before making more: the food store opens on the map, beside the pack. Work opens on the form that makes a
 // meal.
 const feedStep = (state: TribesState, tribe: Tribe, stray: number) => {
   if (stray) return {section: siteLink(tribe, 'food_store'), text: 'Store your meals'};
   const meal = state.catalog.food_items.find((item) => isMeal(state.catalog, item));
-  return {section: meal ? `production?craft=${meal}` : 'production', text: 'Craft food'};
+  return {section: meal ? `work?craft=${meal}` : 'work', text: 'Craft food'};
 };
 
 // The meals in the food store against what the country eats before the final battle. Citizens eat only from the food
@@ -314,7 +314,7 @@ const packNeed = (state: TribesState, tribe: Tribe, now: number): BriefingItem |
     };
   if (stopped)
     return {
-      action: {section: `production?gather=${stopped.item}`, text: 'Gather again'},
+      action: {section: `work?gather=${stopped.item}`, text: 'Gather again'},
       detail: `${broughtIn(stopped)} Your pack was full then and has room now.`,
       headline: `Your ${goodsName(stopped.item)} gather stopped early.`,
       key: 'pack',
@@ -437,7 +437,7 @@ const needs = (state: TribesState, tribe: Tribe, now: number): BriefingItem[] =>
   const idle: BriefingItem | null = openJobs(state).length
     ? null
     : {
-        action: {section: 'production', text: 'Queue work'},
+        action: {section: 'work', text: 'Queue work'},
         detail: 'You do one job at a time. Idle hours never come back.',
         headline: 'You have no work queued.',
         key: 'idle',
@@ -503,7 +503,7 @@ const nextMoves = (state: TribesState, tribe: Tribe, now: number, canPlay: boole
   const hours = Math.floor(queue.freeSeconds / 3600);
   if (canPlay && queue.jobs.length && hours >= 1)
     moves.push({
-      action: {section: 'production', text: 'Add work'},
+      action: {section: 'work', text: 'Add work'},
       detail: `It runs until ${clock(queue.endsAt, now)}, and ${plural(hours, 'more hour')} ${
         hours === 1 ? 'fits' : 'fit'
       }.`,
@@ -558,7 +558,7 @@ export const firstSteps = (state: TribesState, guideRead: boolean): FirstStep[] 
   const id = state.viewer?.id;
   return [
     {
-      action: {section: 'production', text: 'Queue work'},
+      action: {section: 'work', text: 'Queue work'},
       detail: 'Gather, craft or build. You do one job at a time.',
       done: state.jobs.some((job) => job.user_id === id),
       headline: 'Queue some work.',

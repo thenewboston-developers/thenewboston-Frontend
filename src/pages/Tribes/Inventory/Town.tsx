@@ -1,4 +1,4 @@
-// The way from the Inventory page to the country's own buildings. Goods and TNB move at the building that keeps them:
+// The way from the My pack page to the country's own buildings. Goods and TNB move at the building that keeps them:
 // the warehouse, the food store, the treasury and the shipping depot all stand on the map, and each opens there. So
 // does the marketplace, where goods are bought and sold. This card says what each one is for and how it stands, and
 // its buttons open them.

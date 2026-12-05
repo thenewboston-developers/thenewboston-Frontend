@@ -682,7 +682,7 @@ describe('stacks', () => {
     expect(quick('country:wheat')).toBeNull();
     await click(stack('country:wheat')!);
     expect(panel()!.textContent).toContain('None in the food store');
-    expect(panel()!.textContent).toContain('Gather or craft wheat from Production, or buy it at the marketplace.');
+    expect(panel()!.textContent).toContain('Gather or craft wheat on the Work tab, or buy it at the marketplace.');
     expect(panel()!.querySelector('form')).toBeNull();
   });
 });

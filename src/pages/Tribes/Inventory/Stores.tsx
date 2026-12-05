@@ -9,7 +9,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import {Lock, Package} from 'lucide-react';
+import {Lock} from 'lucide-react';
 
 import {Tribe, TribesAction, TribesSiteName, TribesState, TribesStore} from 'types/tribes';
 
@@ -117,7 +117,7 @@ const SHINGLES = shingles();
 // stores, as when the warehouse or the food store is opened on the map, that store is drawn too: a stack is picked to
 // open its move panel, carried across with a mouse, or sent across whole with the arrow that shows on it, and goods
 // that move fly to where they went. The store also says what level it has reached and collects what waits in the
-// buildings that feed it. On its own, as the Inventory page shows it, the pack stands beside the way to the country's
+// buildings that feed it. On its own, as the My pack page shows it, the pack stands beside the way to the country's
 // buildings on the map, and a stack leads to the building that takes it.
 const Stores = ({
   act,
@@ -591,14 +591,7 @@ const Stores = ({
   return (
     <S.Stage $carrying={!!drag.carried} onKeyDown={handleKeyDown} ref={area}>
       <S.StageHead>
-        {alone && (
-          <>
-            <S.Eyebrow>
-              <Package aria-hidden size={14} /> Inventory
-            </S.Eyebrow>
-            <h2 id="inventory-title">Your pack</h2>
-          </>
-        )}
+        {alone && <h2 id="pack-title">Your pack</h2>}
         <S.Muted>{renderGuide()}</S.Muted>
         {closed && (
           <S.Closed>

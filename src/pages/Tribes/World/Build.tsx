@@ -295,7 +295,7 @@ const Build = ({
 }: {
   // What can stand on this plot
   choices: string[];
-  // Opens another section of the game, such as Production with the gather form on a resource
+  // Opens another section of the game, such as Work with the gather form on a resource
   go?: (section: string) => void;
   // Why the open plot has no place for something, by what it is: a building that draws a resource from the ground
   // needs free ground that holds it. What has a place is left out.
@@ -329,9 +329,9 @@ const Build = ({
     choices.some((entry) => catalog.recipes[entry]?.inputs[good] !== undefined),
   );
 
-  // Opens Production with the form that gets the missing material
+  // Opens Work with the form that gets the missing material
   const handleFetch = () => {
-    if (note.fetch) go?.(`production?${note.fetch.how}=${note.fetch.good}`);
+    if (note.fetch) go?.(`work?${note.fetch.how}=${note.fetch.good}`);
   };
 
   const handlePick = (event: MouseEvent<HTMLButtonElement>, entry: string, blocked: boolean) => {
@@ -473,7 +473,7 @@ const Build = ({
             </S.Button>
           )}
           {note.kind === 'queue' && go && (
-            <S.Button $secondary $size="small" onClick={() => go('production')} type="button">
+            <S.Button $secondary $size="small" onClick={() => go('work')} type="button">
               View your queue
             </S.Button>
           )}

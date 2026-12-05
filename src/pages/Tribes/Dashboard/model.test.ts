@@ -215,7 +215,7 @@ describe('meals', () => {
   });
 
   test('opens the form that makes a meal while the food store runs short', () => {
-    const craft = {primary: true, section: 'production?craft=bread', text: 'Craft food'};
+    const craft = {primary: true, section: 'work?craft=bread', text: 'Craft food'};
     expect(meals(0).action).toEqual(craft);
     expect(meals(3).action).toEqual(craft);
     expect(meals(24).action).toEqual(craft);
@@ -363,7 +363,7 @@ describe('briefing', () => {
     const calm = brief(settled());
     expect(calm.needs).toBe(0);
     expect(calm.items.map((item) => [item.key, item.signal, item.action.section])).toEqual([
-      ['queue', 'plain', 'production'],
+      ['queue', 'plain', 'work'],
       ['buildings', 'plain', 'world'],
       ['country', 'plain', 'rosters'],
     ]);
@@ -438,7 +438,7 @@ describe('briefing', () => {
     expect(brief(state).needs).toBe(2);
     expect(brief(state).items.slice(0, 2)).toMatchObject([
       {
-        action: {section: 'production?craft=bread', text: 'Craft food'},
+        action: {section: 'work?craft=bread', text: 'Craft food'},
         headline: 'Your citizens are hungry.',
         signal: 'alert',
       },
@@ -486,7 +486,7 @@ describe('briefing', () => {
     const state = settled();
     state.viewer!.storage = {capacity: 100, used: 100};
     expect(brief(state).items[0]).toEqual({
-      action: {section: 'inventory', text: 'Open inventory'},
+      action: {section: 'pack', text: 'Open your pack'},
       detail: 'A gather into a full pack ends at once. Move goods to the warehouse or food store, or use them.',
       headline: 'Your pack is full.',
       key: 'pack',
@@ -512,7 +512,7 @@ describe('briefing', () => {
     state.viewer!.storage = {capacity: 100, used: 100};
     state.jobs.push(stoppedGather());
     expect(brief(state).items[0]).toEqual({
-      action: {section: 'inventory', text: 'Open inventory'},
+      action: {section: 'pack', text: 'Open your pack'},
       detail: 'It brought in 10 of 40. Move goods to the warehouse or food store, or use them.',
       headline: 'Your pack is full and your timber gather stopped.',
       key: 'pack',
@@ -522,7 +522,7 @@ describe('briefing', () => {
     // A stopped gather does not resume, so it is still said once the pack has room
     state.viewer!.storage = {capacity: 100, used: 60};
     expect(line(state, 'pack')).toEqual({
-      action: {section: 'production?gather=timber', text: 'Gather again'},
+      action: {section: 'work?gather=timber', text: 'Gather again'},
       detail: 'It brought in 10 of 40. Your pack was full then and has room now.',
       headline: 'Your timber gather stopped early.',
       key: 'pack',
@@ -591,7 +591,7 @@ describe('briefing', () => {
     const state = settled();
     state.tribes[0].food = 3;
     expect(brief(state).items[0]).toMatchObject({
-      action: {section: 'production?craft=bread', text: 'Craft food'},
+      action: {section: 'work?craft=bread', text: 'Craft food'},
       headline: 'Meals run out in under a day.',
       signal: 'warn',
     });
@@ -663,7 +663,7 @@ describe('briefing', () => {
     const state = settled();
     state.jobs[0].status = 'completed';
     expect(brief(state).items[0]).toMatchObject({
-      action: {section: 'production', text: 'Queue work'},
+      action: {section: 'work', text: 'Queue work'},
       headline: 'You have no work queued.',
       signal: 'warn',
     });
@@ -730,7 +730,7 @@ describe('first steps', () => {
     const state = testState();
     expect(isNewcomer(state)).toBe(true);
     expect(firstSteps(state, false).map((step) => [step.key, step.done, step.action.section])).toEqual([
-      ['work', false, 'production'],
+      ['work', false, 'work'],
       ['hello', false, 'messages'],
       ['guide', false, 'guide'],
     ]);
@@ -748,7 +748,7 @@ describe('first steps', () => {
     const {items, needs} = briefing(state, state.tribes[0], NOW, true, open);
     expect(needs).toBe(1);
     expect(items.map((item) => [item.key, item.signal, item.action.section])).toEqual([
-      ['hungry', 'alert', 'production?craft=bread'],
+      ['hungry', 'alert', 'work?craft=bread'],
       ['hello', 'plain', 'messages'],
       ['guide', 'plain', 'guide'],
     ]);
