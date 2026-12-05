@@ -88,9 +88,26 @@ test('a leader sees the invitation they sent and can withdraw it', () => {
   });
 });
 
-test('the payer is asked to agree again when the fee rose above what they agreed to', () => {
-  const view = requestView(state, request({max_fee: 20}));
+test('an invitation keeps the fee it was sent at, so nobody has to agree again when the country grows', () => {
+  // Sent at 20 TNB, before the country had its second citizen
+  const kept = requestView(state, request({max_fee: 20}));
+  expect(kept.detail).toBe('Fee 20 TNB, kept from when it was sent, paid from United States’ treasury');
+  expect(kept.fee).toBe(20);
+  expect(kept.confirm).toBe(false);
+  expect(kept.notes).toEqual([]);
+  // A fee that fell is the one that is charged
+  expect(requestView(state, request({max_fee: 60})).fee).toBe(40);
+  // An invitation sent before fees were kept costs what joining costs now
+  expect(requestView(state, request({max_fee: undefined})).fee).toBe(40);
+});
+
+test('an applicant who pays is asked to agree again when the fee rose above what they agreed to', () => {
+  asNewcomer();
+  const application = (values: Partial<TribesApplication>) =>
+    request({inviter_id: null, kind: 'application', payer: 'personal', ...values});
+  const view = requestView(state, application({max_fee: 20}));
   expect(view.confirm).toBe(true);
+  expect(view.fee).toBe(40);
   expect(view.notes).toEqual([
     {
       text: 'The fee rose to 40 TNB. You agreed to 20 TNB, so nothing is charged until you agree to the new fee.',
@@ -98,12 +115,12 @@ test('the payer is asked to agree again when the fee rose above what they agreed
     },
   ]);
   // A request sent before fees were capped has no agreed amount, so nothing is asked
-  expect(requestView(state, request({max_fee: undefined})).confirm).toBe(false);
+  expect(requestView(state, application({max_fee: undefined})).confirm).toBe(false);
   // A fee that fell needs no new agreement
-  expect(requestView(state, request({max_fee: 60})).confirm).toBe(false);
+  expect(requestView(state, application({max_fee: 60})).confirm).toBe(false);
 });
 
-test('an invited player sees who invited them, who pays and what holds the invitation up', () => {
+test('an invited player sees who invited them and who pays, and a fee that rose does not hold them up', () => {
   asNewcomer();
   const view = requestView(state, request());
   expect(view.title).toBe('United States invited you');
@@ -111,12 +128,10 @@ test('an invited player sees who invited them, who pays and what holds the invit
   expect(view.country).toBe(state.tribes[0]);
   expect(view.answer).toEqual({action: 'accept_invite', blocked: false, text: 'Accept'});
   expect(view.refuse).toEqual({action: 'decline_invite', text: 'Decline'});
-  const risen = requestView(state, request({max_fee: 20}));
-  expect(risen.answer!.blocked).toBe(true);
-  expect(risen.confirm).toBe(false);
-  expect(risen.notes[0].text).toBe(
-    'The fee rose to 40 TNB. maya agreed to 20 TNB and has to agree to the new fee first.',
-  );
+  const kept = requestView(state, request({max_fee: 20}));
+  expect(kept.detail).toBe('Invited by maya · Free for you: the 20 TNB fee is paid from United States’ treasury');
+  expect(kept.answer).toEqual({action: 'accept_invite', blocked: false, text: 'Accept'});
+  expect(kept.notes).toEqual([]);
 });
 
 test('an invited player is never asked to pay, whatever their own wallet holds', () => {
@@ -194,8 +209,9 @@ test('an applicant follows their own application and can cancel it', () => {
 test('what the viewer has to act on comes first', () => {
   const sent = request({id: 3});
   const application = request({id: 7, inviter_id: null, kind: 'application', payer: 'personal', username: 'nova'});
-  const risen = request({id: 9, max_fee: 20, username: 'broke'});
-  expect(sortRequests(state, [sent, application, risen]).map((entry) => entry.id)).toEqual([7, 9, 3]);
+  // An invitation whose country grew keeps its fee, so it waits for nothing from the leader
+  const kept = request({id: 9, max_fee: 20, username: 'broke'});
+  expect(sortRequests(state, [sent, kept, application]).map((entry) => entry.id)).toEqual([7, 3, 9]);
 });
 
 test('an applicant is told what joining costs, and that a wallet too small leaves only the country to ask', () => {

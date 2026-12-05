@@ -73,7 +73,7 @@ const Invite = ({
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy || !player?.eligible) return;
-    // The fee on screen travels with the invitation: nobody is charged more than it without agreeing again
+    // The fee on screen travels with the invitation, which keeps it: accepting never costs more
     const success = await act('invite', {max_fee: fee, payer, user_id: player.id});
     if (!success) return;
     setSent(player);
@@ -159,7 +159,10 @@ const Invite = ({
             <dt>Charged</dt>
             <dd>
               When they accept
-              <small>Never more than {count(fee)} TNB, unless whoever pays agrees to a new fee first.</small>
+              <small>
+                Never more than {count(fee)} TNB. The invitation keeps this fee if {country.name} grows before they
+                accept.
+              </small>
             </dd>
             <dt>Houses</dt>
             {renderHouses()}
