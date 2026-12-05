@@ -915,6 +915,8 @@ export const workshop: ModelBuilder = ({seed}) => {
 // The warehouse roof from ridge to eave, and the roof of the hoist bay that breaks through it
 const BARN = pitch(0.83, 0.74, 6, 0.22);
 const LUCAM = pitch(0.4, 0.34, 3, 0.1);
+// Both are laid in blue shingles, the colour the warehouse has on every other page
+const SHINGLES = {paint: 'roofBlue', under: 'roofBlueUnder'} as const;
 
 // One leaf of a plank door hung at the origin and reaching toward +x, on a wall at z = 0 that faces +z: painted
 // planks under two iron strap hinges, a brace and a ring to pull it by
@@ -954,9 +956,9 @@ const doorLeaf = (wide: number, tall: number, paint: Color, seed: number) => {
   return group(...parts);
 };
 
-// A warehouse: a long barn of upright planks in a timber frame on a stone footing, under a clay roof. Wagon doors
-// open in the sunny wall below a hoist bay with its beam, rope and load, and the goods wait in the paved yard.
-// Warehouses differ in which side of the doors the crates and the barrels stand.
+// A warehouse: a long barn of upright planks in a timber frame on a stone footing, under a roof of blue shingles.
+// Wagon doors painted blue open in the sunny wall below a hoist bay with its beam, rope and load, and the goods wait
+// in the paved yard. Warehouses differ in which side of the doors the crates and the barrels stand.
 export const warehouse: ModelBuilder = ({seed}) => {
   const timber: Surface = 'timber';
   const side = jitter(seed, 3) > 0.5 ? 1 : -1;
@@ -1070,7 +1072,7 @@ export const warehouse: ModelBuilder = ({seed}) => {
       );
     });
     [-1, 1].forEach((end) => {
-      const leaf = doorLeaf(0.15, 0.3, 'teal', seed + 8 + index + end);
+      const leaf = doorLeaf(0.15, 0.3, 'blue', seed + 8 + index + end);
       leaf.position.set(end * 0.15, 0.03, 0.028);
       leaf.scale.x = -end;
       parts.push(facing(x, top + 0.05, cz, index ? 3 : 1, leaf));
@@ -1078,7 +1080,7 @@ export const warehouse: ModelBuilder = ({seed}) => {
   });
 
   // Roof and the boards under its ends
-  parts.push(tiledRoof({length, profile: BARN, seed}, cx, ridge, cz, 'x'));
+  parts.push(tiledRoof({...SHINGLES, length, profile: BARN, seed}, cx, ridge, cz, 'x'));
   [-1, 1].forEach((end) =>
     parts.push(facing(cx, ridge, cz, 0, bargeBoards(BARN, 0.095, 0.06, timber, end * (length / 2 - 0.02), 0.078))),
   );
@@ -1088,9 +1090,9 @@ export const warehouse: ModelBuilder = ({seed}) => {
   [-1, 1].forEach((end) => parts.push(...post(cx + end * 0.46, z1 + 0.02, doorTop + 0.02, seed + 20 + end, 0.11)));
   parts.push(chunk(0.82, doorTop - 0.03, 0.012, {color: '#2b2420', drift: 0}, cx, 0.03, z1 + 0.004, {radius: 0}));
   parts.push(chunk(1.0, 0.045, 0.24, 'stoneLight', cx, 0, z1 + 0.1, {radius: 0.016, seat: true}));
-  const shut = doorLeaf(0.4, doorTop - 0.08, 'teal', seed + 1);
+  const shut = doorLeaf(0.4, doorTop - 0.08, 'blue', seed + 1);
   shut.position.set(cx - 0.4, 0.05, z1 + 0.03);
-  const open = doorLeaf(0.4, doorTop - 0.08, 'teal', seed + 2);
+  const open = doorLeaf(0.4, doorTop - 0.08, 'blue', seed + 2);
   open.position.set(cx + 0.4, 0.05, z1 + 0.04);
   open.scale.x = -1;
   open.rotation.y = 1.25;
@@ -1119,12 +1121,14 @@ export const warehouse: ModelBuilder = ({seed}) => {
         radius: 0.018,
       }),
     );
-    const hatch = doorLeaf(0.2, 0.34, 'teal', seed + 4 + end);
+    const hatch = doorLeaf(0.2, 0.34, 'blue', seed + 4 + end);
     hatch.position.set(cx + end * 0.2, bayFloor + 0.03, bayFront + 0.01);
     hatch.scale.x = -end;
     parts.push(hatch);
   });
-  parts.push(tiledRoof({length: bayLong, profile: LUCAM, seed: seed + 3, width: 0.15}, cx, bayRidge, bayZ, 'z'));
+  parts.push(
+    tiledRoof({...SHINGLES, length: bayLong, profile: LUCAM, seed: seed + 3, width: 0.15}, cx, bayRidge, bayZ, 'z'),
+  );
   parts.push(facing(cx, bayRidge, bayZ, 1, bargeBoards(LUCAM, 0.07, 0.05, timber, -(bayLong / 2 - 0.02), 0.07)));
 
   // The hoist: a braced beam out of the gable, a pulley, and a crate on the rope

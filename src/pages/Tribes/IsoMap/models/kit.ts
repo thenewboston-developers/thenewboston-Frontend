@@ -46,6 +46,9 @@ export const PAINT = paints({
   roofSlate: ['#5b7286', '#52687b', '#667d91', '#4a5f72'],
   roofSlateDark: ['#46596b', '#3e5061', '#4f6375'],
   roofGreen: ['#4f8a67', '#467d5d', '#5a9672'],
+  // The warehouse's own blue, the colour it has everywhere else in the game
+  roofBlue: ['#4c6d8c', '#446381', '#587a99', '#3d5976'],
+  roofBlueUnder: '#1f3542',
   thatch: ['#dcb463', '#d0a856', '#e6c074'],
   thatchDark: ['#b98d47', '#ad823f', '#c49a52'],
   // Stone and metal

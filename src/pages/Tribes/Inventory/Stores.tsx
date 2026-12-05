@@ -65,13 +65,50 @@ const KIND_NOTES: Record<GoodKind, string> = {
   tool: "Help only from a gatherer's own pack",
 };
 
-const ROOF_COLORS = {dark: '#2f4855', light: '#7f9aa8', main: '#55707f'};
+// The warehouse's roof in the blues its shingles have on the map, over the timber it rests on
+const ROOF_COLORS = {
+  beam: '#6b4226',
+  dark: '#2c4658',
+  light: '#8fb0c2',
+  shingles: ['#587d95', '#4f7289', '#648aa1', '#486a81'],
+  under: '#2a4253',
+};
+// The roof is drawn 400 wide and 46 tall: its ridge at 3, its eave at 40, and the beam under the eave below that
+const SHINGLE_COURSES = 4;
+const SHINGLE_TALL = 37 / SHINGLE_COURSES;
+const SHINGLE_WIDE = 12;
 const THATCH_COLORS = {beam: '#6b4226', dark: '#8a6420', light: '#f0d99a', main: '#c9a04a'};
 
 const capitalize = (text: string) => text.replace(/^./, (char) => char.toUpperCase());
 
+// The warehouse's shingles, laid as they are on the map: in courses from the ridge down, every other course shifted
+// by half a shingle, each shingle in one of the roof's blues and rounded at its foot. The dark under them shows in
+// the joints. Returns one outline per blue.
+const shingles = () => {
+  const outlines = ROOF_COLORS.shingles.map(() => '');
+  for (let course = 0; course < SHINGLE_COURSES; course += 1) {
+    const top = 3 + course * SHINGLE_TALL;
+    const foot = top + SHINGLE_TALL - 0.9;
+    // How far the roof reaches from its middle at the foot of this course
+    const reach = (200 * (course + 1)) / SHINGLE_COURSES;
+    for (let index = 0; index <= 400 / SHINGLE_WIDE; index += 1) {
+      const left = index * SHINGLE_WIDE - (course % 2 ? SHINGLE_WIDE / 2 : 0);
+      const right = left + SHINGLE_WIDE - 0.8;
+      if (right > 200 - reach && left < 200 + reach) {
+        outlines[(index * 7 + course * 3 + ((index * index + course) % 5)) % outlines.length] +=
+          `M${left} ${top}H${right}V${foot - 2.6}Q${right} ${foot} ${right - 2.2} ${foot}H${left + 2.2}` +
+          `Q${left} ${foot} ${left} ${foot - 2.6}Z`;
+      }
+    }
+  }
+  return outlines;
+};
+
 // The straw at the eave of the food store's roof hangs in tufts, drawn from right to left
 const tufts = (amount: number) => 'q-8 7-16 0'.repeat(amount);
+
+// The same roof on every warehouse, so it is laid once
+const SHINGLES = shingles();
 
 // The player's pack beside their country's warehouse and food store, each drawn as the thing it is, with every good
 // shown in the place that holds it. A stack is picked to open its move panel, carried across with a mouse, or sent
@@ -122,6 +159,8 @@ const Stores = ({
   const packed = goods.filter((good) => holds(good, 'pack'));
   const panel = useRef<HTMLDivElement>(null);
   const pickedGood = picked ? byItem.get(picked.item) : undefined;
+  // The outline the shingles are cut to. A page can show more than one roof, so each names its own.
+  const roofId = `${id.replace(/[^\w-]/g, '')}-roof`;
   const sequence = useRef(0);
   const shown: TribesStore[] = only ? [only] : ['warehouse', 'food_store'];
   const timers = useRef<number[]>([]);
@@ -416,15 +455,25 @@ const Stores = ({
     );
   };
 
-  // The slate roof of the warehouse, with the country's flag in its gable, or the thatched roof of the food store,
-  // with a painted loaf hanging in its gable. The thatch has a soft ridge, courses of straw and a ragged eave over
-  // the beam that carries it.
+  // The warehouse's roof of blue shingles, the one it has on the map, with the country's flag in its gable, or the
+  // thatched roof of the food store, with a painted loaf hanging in its gable. The shingles lie in courses over a
+  // timber beam, with a lighter cap along the ridge; the thatch has a soft ridge, courses of straw and a ragged eave
+  // over the beam that carries it.
   const renderRoof = (place: TribesStore) => (
     <S.Roof aria-hidden>
       {place === 'warehouse' ? (
         <svg preserveAspectRatio="none" viewBox="0 0 400 46">
-          <path d="M0 40L200 3L400 40V46H0Z" fill={ROOF_COLORS.main} />
-          <path d="M200 3L400 40V46H200Z" fill={ROOF_COLORS.dark} opacity="0.5" />
+          <clipPath id={roofId}>
+            <path d="M0 40L200 3L400 40Z" />
+          </clipPath>
+          <rect fill={ROOF_COLORS.beam} height="6" width="390" x="5" y="40" />
+          <path d="M0 40L200 3L400 40Z" fill={ROOF_COLORS.under} />
+          <g clipPath={`url(#${roofId})`}>
+            {SHINGLES.map((outline, index) => (
+              <path d={outline} fill={ROOF_COLORS.shingles[index]} key={ROOF_COLORS.shingles[index]} />
+            ))}
+          </g>
+          <path d="M200 3L400 40H200Z" fill={ROOF_COLORS.dark} opacity="0.28" />
           <path
             d="M0 40L200 3L400 40"
             fill="none"
@@ -433,7 +482,6 @@ const Stores = ({
             strokeWidth="2.5"
             vectorEffect="non-scaling-stroke"
           />
-          <rect fill={ROOF_COLORS.dark} height="6" width="400" y="40" />
         </svg>
       ) : (
         <svg preserveAspectRatio="none" viewBox="0 0 400 46">
