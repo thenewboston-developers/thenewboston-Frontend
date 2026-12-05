@@ -24,8 +24,6 @@ export interface TribesMember {
   id: number;
   username: string;
   avatar?: string | null;
-  // Free spaces left in this member's pack. Sent only to members of the same country.
-  pack_room?: number;
 }
 export interface Tribe {
   id: number;
