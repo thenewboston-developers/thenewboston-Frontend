@@ -102,15 +102,22 @@ test('Enter picks the highlighted player without sending, and the invitation car
   expect(input()).toBeNull();
   expect(container.querySelector('a[href="/profile/99"]')).toHaveTextContent('kai');
   expect(container).toHaveTextContent('Not in this tournament yet. Can be invited.');
-  expect(container).toHaveTextContent('kai pays from their own wallet when they accept.');
+  // The invited player is never one of the choices: the treasury pays unless the leader takes the fee on
+  expect(Array.from(container.querySelectorAll<HTMLInputElement>('[name="payer"]'), (entry) => entry.value)).toEqual([
+    'tribe',
+    'inviter',
+  ]);
+  expect(payer('tribe')).toBeChecked();
+  expect(container).toHaveTextContent('joining costs them nothing.');
+  expect(container).toHaveTextContent('The treasury holds 200 TNB.');
   expect(container).toHaveTextContent('Fee now40 TNB20 TNB × 2 citizens');
   expect(container).toHaveTextContent('Never more than 40 TNB, unless whoever pays agrees to a new fee first.');
   expect(container).toHaveTextContent('Houses2 of 4 freeA new citizen takes one house and eats from the food store.');
-  await act(async () => payer('tribe').click());
-  expect(container).toHaveTextContent('The treasury holds 200 TNB.');
+  await act(async () => payer('inviter').click());
+  expect(container).toHaveTextContent('Your wallet holds 1,000 TNB.');
   await submit();
   expect(action).toHaveBeenCalledTimes(1);
-  expect(action).toHaveBeenCalledWith('invite', {max_fee: 40, payer: 'tribe', user_id: 99});
+  expect(action).toHaveBeenCalledWith('invite', {max_fee: 40, payer: 'inviter', user_id: 99});
   // The field is ready for the next player
   expect(input()).not.toBeNull();
   expect(button('Send invitation')).toBeDisabled();
@@ -126,7 +133,7 @@ test('confirms the invitation in place while it is waiting, and stops once it is
       id: 5,
       inviter_id: 1,
       kind: 'invitation',
-      payer: 'personal',
+      payer: 'tribe',
       status: 'pending',
       tribe_id: 1,
       user_id: 99,
@@ -196,7 +203,6 @@ test('warns before sending when the country has no free house or the tournament 
   state.tribes[0].treasury = 10;
   await render();
   expect(container).toHaveTextContent('No free houseThey can accept once United States builds another.');
-  await act(async () => payer('tribe').click());
   expect(container).toHaveTextContent('The treasury holds 10 TNB, less than the fee. Top it up before they accept.');
   state.tournament.player_count = 100;
   await render();

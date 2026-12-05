@@ -285,9 +285,11 @@ export const getTribesView = (payload: TribesNotificationPayload, {now, selfId}:
     case NotificationType.TRIBES_INVITATION_RECEIVED: {
       const {inviter, payer, status, tribe} = payload;
       const isPending = status === 'pending';
-      let fee = 'You pay the joining fee from your wallet.';
-      if (payer === 'inviter') fee = `${inviter.username} pays the joining fee.`;
-      if (payer === 'tribe') fee = `${tribe.name} pays the joining fee from its treasury.`;
+      // An invited player never pays the joining fee
+      const fee =
+        payer === 'inviter'
+          ? `Free for you: ${inviter.username} pays the joining fee.`
+          : `Free for you: ${tribe.name} pays the joining fee from its treasury.`;
 
       return {
         action: isPending ? {isPrimary: true, text: 'Answer'} : undefined,

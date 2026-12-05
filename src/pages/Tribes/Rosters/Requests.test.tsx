@@ -99,7 +99,9 @@ test('an invited player sees the country and cannot accept above the agreed fee'
   state.applications = [invitation()];
   await render();
   expect(rows()).toEqual(['United States invited you']);
-  expect(container).toHaveTextContent('Invited by maya · Fee now 40 TNB, paid from United States’ treasury');
+  expect(container).toHaveTextContent(
+    'Invited by maya · Free for you: the 40 TNB fee is paid from United States’ treasury',
+  );
   await act(async () => button('Accept').click());
   expect(action).toHaveBeenLastCalledWith('accept_invite', {application_id: 5, max_fee: 40});
   await act(async () => button('Decline').click());
