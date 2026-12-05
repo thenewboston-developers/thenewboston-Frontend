@@ -1,4 +1,4 @@
-import {FormEvent, useCallback, useState} from 'react';
+import {FormEvent, useCallback, useEffect, useRef, useState} from 'react';
 import {CircleCheck, Info, MailPlus, Send, TriangleAlert} from 'lucide-react';
 
 import {getTribesInviteCandidates} from 'api/tribes';
@@ -6,6 +6,7 @@ import {Tribe, TribesAction, TribesInviteCandidate, TribesState} from 'types/tri
 
 import {count, plural} from '../common';
 import Flag from '../components/Flag';
+import {prefersReducedMotion} from '../IsoMap/support';
 
 import {feeSum, freeHouses, joinFee, Payer, payerNote, tournamentFull} from './membership';
 import PlayerSearch from './PlayerSearch';
@@ -17,13 +18,18 @@ const Invite = ({
   act,
   busy,
   country,
+  reveal,
   state,
 }: {
   act: TribesAction;
   busy: boolean;
   country: Tribe;
+  // A link asked for this card, such as the overview's "Invite a player": it comes into view with the focus on the
+  // field a name is typed in
+  reveal?: boolean;
   state: TribesState;
 }) => {
+  const card = useRef<HTMLElement>(null);
   const [payer, setPayer] = useState<Payer>('personal');
   const [player, setPlayer] = useState<TribesInviteCandidate | null>(null);
   // Who the last invitation went to. Said under the button while it is still waiting for their answer.
@@ -48,6 +54,16 @@ const Invite = ({
     {text: 'I pay', value: 'inviter'},
     {text: 'Treasury pays', value: 'tribe'},
   ];
+
+  useEffect(() => {
+    if (!reveal) return undefined;
+    // After the page has put its own top in view, which it does when a section opens
+    const frame = window.requestAnimationFrame(() => {
+      card.current?.scrollIntoView?.({behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start'});
+      card.current?.querySelector('input')?.focus({preventScroll: true});
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [reveal]);
 
   const handlePick = (picked: TribesInviteCandidate | null) => {
     if (picked) setSent(null);
@@ -90,7 +106,7 @@ const Invite = ({
   };
 
   return (
-    <S.Card>
+    <S.Card ref={card} style={{scrollMarginTop: 88}}>
       <S.PanelTitle>
         <div>
           <S.Eyebrow>

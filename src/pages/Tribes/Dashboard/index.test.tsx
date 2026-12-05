@@ -23,6 +23,13 @@ const buttonWith = (text: string) =>
 const meter = (name: string) => container.querySelector(`[role="meter"][aria-label="${name}"]`)!;
 const vital = (name: string) =>
   Array.from(container.querySelectorAll('article')).find((card) => card.querySelector('h3')?.textContent === name)!;
+// What the button of each of the four cards says, and the address it opens
+const moves = () =>
+  ['Houses', 'Meals', 'Land', 'Army'].map((name) => {
+    const button = vital(name).querySelector('button')!;
+    act(() => button.click());
+    return [button.textContent, go.mock.calls[go.mock.calls.length - 1][0]];
+  });
 
 const render = async (state: TribesState = testState(), props: Partial<TribesPanelProps> = {}) =>
   act(async () => {
@@ -78,7 +85,7 @@ afterEach(async () => {
   container.remove();
 });
 
-test('shows houses, meals, land and army, each with a way to the section that changes it', async () => {
+test('shows houses, meals, land and army, each with a button for the move that follows from it', async () => {
   const state = testState();
   state.plots[0].buildings = ['house', 'farm'];
   await render(state);
@@ -97,15 +104,61 @@ test('shows houses, meals, land and army, each with a way to the section that ch
   expect(vital('Army').textContent).toContain('0weapons');
   expect(vital('Army').querySelector('[aria-label="No weapons or defenses yet"]')).not.toBeNull();
 
-  const sections = ['Houses', 'Meals', 'Land', 'Army'].map((name) => {
-    const open = vital(name).querySelector('button')!;
-    act(() => open.click());
-    return [open.getAttribute('aria-label'), go.mock.calls[go.mock.calls.length - 1][0]];
-  });
-  expect(sections).toEqual([
-    ['Open Countries', 'rosters'],
-    ['Open Production', 'production'],
-    ['Open World', 'world'],
+  expect(moves()).toEqual([
+    ['Invite a player', 'rosters?invite=1'],
+    ['Craft food', 'production?craft=bread'],
+    ['Add a building', 'world?build=any'],
+    ['Build a weapon', 'world?build=weapons'],
+  ]);
+});
+
+test('names the move a figure calls for on its button, and opens the place it is made', async () => {
+  const state = testState();
+  state.tribes[0].shelter = 2;
+  state.tribes[0].food = 0;
+  state.tribes[0].hungry = true;
+  state.viewer!.inventory = {bread: 5};
+  state.units = [
+    {
+      controller_id: 1,
+      id: 31,
+      item: 'catapult',
+      plot_id: 1,
+      quantity: 1,
+      size: 1,
+      target_id: null,
+      tribe_id: 1,
+      valid_target_ids: [2],
+      x: 0,
+      y: 0,
+    },
+  ];
+  await render(state);
+
+  expect(vital('Houses').textContent).toContain('Every house is taken. Build another to welcome a new citizen.');
+  expect(moves()).toEqual([
+    ['Build a house', 'world?build=housing'],
+    ['Store your meals', 'inventory'],
+    ['Add a building', 'world?build=any'],
+    ['Aim it', 'military?weapon=31'],
+  ]);
+  // A card is not a link: pressing anywhere on it but its button goes nowhere
+  go.mockClear();
+  act(() => vital('Houses').click());
+  act(() => vital('Houses').querySelector('h3')!.click());
+  expect(go).not.toHaveBeenCalled();
+  expect(vital('Houses').querySelectorAll('button')).toHaveLength(1);
+});
+
+test('only offers a look around to someone who cannot play', async () => {
+  const state = testState();
+  state.tribes[0].shelter = 2;
+  await render(state, {canPlay: false});
+
+  expect(moves()).toEqual([
+    ['See citizens', 'rosters'],
+    ['See the food store', 'inventory'],
+    ['Open the map', 'world'],
     ['Open Military', 'military'],
   ]);
 });
@@ -195,7 +248,7 @@ test('lists what needs the player now, the most pressing first, with the way to 
     'No meals in the food store. Gathering is halved, except wheat and fish.',
   );
   await act(async () => buttonWith('Craft food').click());
-  expect(go).toHaveBeenLastCalledWith('production');
+  expect(go).toHaveBeenLastCalledWith('production?craft=bread');
   await act(async () => buttonWith('Open the map').click());
   expect(go).toHaveBeenLastCalledWith('world');
 });

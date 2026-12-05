@@ -249,7 +249,7 @@ test('keeps tournament navigation and shows country food, houses and storage', a
   expect(button('Countries')).toBeDefined();
   // The map has a section of its own, which the overview links to
   expect(container.querySelector('[aria-label="World map"]')).toBeNull();
-  expect(container.querySelector('[aria-label="Open World"]')).not.toBeNull();
+  expect(button('Add a building')).toBeDefined();
 });
 
 test('links the work queue on the overview to Production, where work is queued', async () => {
@@ -1280,6 +1280,12 @@ test('opens the weapons of the build menu for a link from Military', async () =>
   servePlots();
   await render('world?build=weapons');
   expect(menuCard('Catapult')).toHaveFocus();
+});
+
+test('opens the build menu on its first card for a link from the overview', async () => {
+  servePlots();
+  await render('world?build=any');
+  expect(menuCard('House')).toHaveFocus();
 });
 
 test('leaves the country’s own buildings out of the build menu, and allows one workshop', async () => {

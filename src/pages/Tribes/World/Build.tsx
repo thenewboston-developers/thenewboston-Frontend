@@ -291,8 +291,9 @@ const Build = ({
   // A card was picked, with what picked it: 'key', 'mouse', 'pen' or 'touch'. Picking the card in hand puts it back.
   onPick: (item: string, input: string) => void;
   onSource: (source: TribesAccount) => void;
-  // A group a link asked for, such as the weapons from the Military page: its first card comes into view
-  reveal?: BuildGroup | null;
+  // A group a link asked for, such as the weapons from the Military page: its first card comes into view. 'any' asks
+  // for the menu itself, which opens on its first card.
+  reveal?: BuildGroup | 'any' | null;
   source: TribesAccount;
   state: TribesState;
 }) => {
@@ -380,7 +381,8 @@ const Build = ({
 
   // The group a link asked for is shown once, when the menu opens
   useEffect(() => {
-    const card = reveal && shelf.current?.querySelector<HTMLElement>(`[data-group="${reveal}"]`);
+    const wanted = reveal === 'any' ? '[data-group]' : `[data-group="${reveal}"]`;
+    const card = reveal && shelf.current?.querySelector<HTMLElement>(wanted);
     if (!card) return;
     card.scrollIntoView?.({behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center'});
     card.focus({preventScroll: true});

@@ -74,10 +74,10 @@ const dialogButton = (name: string) =>
   Array.from(dialog()!.querySelectorAll('button')).find((button) => button.textContent?.trim() === name)!;
 const removeButton = (name: string) =>
   container.querySelector<HTMLButtonElement>(`button[aria-label="Remove ${name}"]`)!;
-const render = async () =>
+const render = async (address = '/') =>
   act(async () => {
     root.render(
-      <MemoryRouter future={{v7_relativeSplatPath: true, v7_startTransition: true}}>
+      <MemoryRouter future={{v7_relativeSplatPath: true, v7_startTransition: true}} initialEntries={[address]}>
         <NoticeContext.Provider value={alert}>
           <Rosters
             act={action}
@@ -110,6 +110,26 @@ afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
   modalRoot.remove();
+});
+
+test('a link from the overview brings the invite card into view, ready for a name', async () => {
+  const frame = async () =>
+    act(async () => {
+      await new Promise<void>((resolve) => {
+        window.requestAnimationFrame(() => resolve());
+      });
+    });
+  const field = () => container.querySelector('[role="combobox"]');
+  await render();
+  await frame();
+  expect(field()).not.toBeNull();
+  expect(field()).not.toHaveFocus();
+
+  await act(async () => root.unmount());
+  root = createRoot(container);
+  await render('/tribes/tournaments/1/rosters?invite=1');
+  await frame();
+  expect(field()).toHaveFocus();
 });
 
 test('a removal is put to the leader with what stops, returns and is lost before anyone is removed', async () => {

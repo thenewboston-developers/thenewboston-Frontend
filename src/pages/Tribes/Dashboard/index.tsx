@@ -15,7 +15,7 @@ import * as S from './Styles';
 import Vitals from './Vitals';
 
 const Dashboard = (props: TribesPanelProps) => {
-  const {go, now, state, tribe} = props;
+  const {canPlay, go, now, state, tribe} = props;
 
   if (!tribe) {
     // An invitation or an application of the viewer's own is the one thing to act on, so it takes the card's place
@@ -57,7 +57,7 @@ const Dashboard = (props: TribesPanelProps) => {
     <S.Overview>
       <ElectionCallout country={tribe} go={go} now={now} state={state} />
       <Briefing {...props} />
-      <Vitals go={go} now={now} state={state} tribe={tribe} />
+      <Vitals canPlay={canPlay} go={go} now={now} state={state} tribe={tribe} />
       <Storage go={go} state={state} tribe={tribe} />
       <WorkerQueue {...props} overview />
       <Messages {...props} />

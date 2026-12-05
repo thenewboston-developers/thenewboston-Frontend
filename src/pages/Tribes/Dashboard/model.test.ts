@@ -94,36 +94,65 @@ const keys = (state: TribesState, now = NOW, canPlay = true) =>
 const line = (state: TribesState, key: string, now = NOW) => brief(state, now).items.find((item) => item.key === key);
 
 describe('houses', () => {
+  const houses = (change: (state: TribesState) => void = () => undefined, canPlay = true) => {
+    const state = testState();
+    change(state);
+    return housesVital(state, state.tribes[0], canPlay);
+  };
+
   test('counts the houses left for new citizens, one citizen to a house', () => {
-    const [country] = testState().tribes;
-    expect(housesVital(country)).toEqual({
+    expect(houses()).toEqual({
+      action: {primary: false, section: 'rosters?invite=1', text: 'Invite a player'},
       citizens: 2,
       free: 2,
       houses: 4,
       note: {signal: 'good', text: '2 houses free for new citizens.'},
     });
-    country.shelter = 3;
-    expect(housesVital(country).note).toEqual({signal: 'good', text: '1 house free for a new citizen.'});
+    const one = houses((state) => {
+      state.tribes[0].shelter = 3;
+    });
+    expect(one.note).toEqual({signal: 'good', text: '1 house free for a new citizen.'});
   });
 
-  test('says how to make room once every house is taken', () => {
-    const [country] = testState().tribes;
-    country.shelter = 2;
-    expect(housesVital(country).note).toEqual({
+  test('says how to make room once every house is taken, and opens the build menu on the house', () => {
+    const full = houses((state) => {
+      state.tribes[0].shelter = 2;
+    });
+    expect(full.note).toEqual({
       signal: 'warn',
       text: 'Every house is taken. Build another to welcome a new citizen.',
     });
-    country.shelter = 1;
-    expect(housesVital(country).free).toBe(0);
+    expect(full.action).toEqual({primary: true, section: 'world?build=housing', text: 'Build a house'});
+    const crowded = houses((state) => {
+      state.tribes[0].shelter = 1;
+    });
+    expect(crowded.free).toBe(0);
+  });
+
+  test('lets any citizen build a house, and only the leader invite a player to a free one', () => {
+    const citizen = (shelter: number) =>
+      houses((state) => {
+        state.tribes[0].leader_id = 2;
+        state.tribes[0].shelter = shelter;
+      }).action;
+    expect(citizen(2)).toEqual({primary: true, section: 'world?build=housing', text: 'Build a house'});
+    expect(citizen(4)).toEqual({primary: false, section: 'rosters', text: 'See citizens'});
+  });
+
+  test('only shows the citizens to someone who cannot play', () => {
+    const watching = houses((state) => {
+      state.tribes[0].shelter = 2;
+    }, false);
+    expect(watching.action).toEqual({primary: false, section: 'rosters', text: 'See citizens'});
   });
 });
 
 describe('meals', () => {
-  const meals = (food: number, change: (state: TribesState) => void = () => undefined, now = NOW) => {
+  const meals = (food: number, change: (state: TribesState) => void = () => undefined, now = NOW, canPlay = true) => {
     const state = testState();
     state.tribes[0].food = food;
     change(state);
-    return mealsVital(state, state.tribes[0], now);
+    return mealsVital(state, state.tribes[0], now, canPlay);
   };
 
   test('warns when the food store empties within a day', () => {
@@ -183,13 +212,34 @@ describe('meals', () => {
     expect(vital.mark).toBeNull();
     expect(vital.note).toEqual({signal: 'plain', text: 'Lasts under a day at 6 a day.'});
   });
+
+  test('opens the form that makes a meal while the food store runs short', () => {
+    const craft = {primary: true, section: 'production?craft=bread', text: 'Craft food'};
+    expect(meals(0).action).toEqual(craft);
+    expect(meals(3).action).toEqual(craft);
+    expect(meals(24).action).toEqual(craft);
+  });
+
+  test('sends meals that sit in the pack to the food store before making more', () => {
+    const vital = meals(3, (state) => {
+      state.viewer!.inventory = {bread: 50};
+    });
+    expect(vital.action).toEqual({primary: true, section: 'inventory', text: 'Store your meals'});
+  });
+
+  test('only shows the food store when it is stocked past the battle, or to someone who cannot play', () => {
+    const look = {primary: false, section: 'inventory', text: 'See the food store'};
+    expect(meals(42).action).toEqual(look);
+    expect(meals(0, undefined, NOW, false).action).toEqual(look);
+  });
 });
 
 describe('land', () => {
   test('counts plots and buildings, leaving out the weapons that stand on a plot', () => {
     const state = testState();
     state.plots[0].buildings = ['farm', 'house', 'catapult', 'house', 'stone_wall'];
-    expect(landVital(state, state.tribes[0])).toEqual({
+    expect(landVital(state, state.tribes[0], true)).toEqual({
+      action: {primary: false, section: 'world?build=any', text: 'Add a building'},
       buildings: [
         {item: 'house', quantity: 2},
         {item: 'farm', quantity: 1},
@@ -204,21 +254,34 @@ describe('land', () => {
   test('mentions plots that are being settled and land with nothing on it', () => {
     const state = testState();
     state.plots[1].claim = {end_at: '', id: 1, start_at: '', tribe_id: 1, user_id: 1};
-    expect(landVital(state, state.tribes[0]).note.text).toBe(
+    expect(landVital(state, state.tribes[0], true).note.text).toBe(
       'No buildings yet. Place one on the map. 1 plot being settled.',
     );
+  });
+
+  test('only opens the map for someone who cannot play', () => {
+    const state = testState();
+    expect(landVital(state, state.tribes[0], false).action).toEqual({
+      primary: false,
+      section: 'world',
+      text: 'Open the map',
+    });
   });
 });
 
 describe('army', () => {
-  const army = (units: TribesUnit[]) => {
+  const army = (units: TribesUnit[], change: (state: TribesState) => void = () => undefined, canPlay = true) => {
     const state = testState();
     state.units = units;
-    return armyVital(state, state.tribes[0]);
+    change(state);
+    return armyVital(state, state.tribes[0], canPlay);
   };
+  const build = {primary: false, section: 'world?build=weapons', text: 'Build a weapon'};
+  const look = {primary: false, section: 'military', text: 'Open Military'};
 
-  test('says so when there is nothing to field', () => {
+  test('says so when there is nothing to field, and opens the build menu on the weapons', () => {
     expect(army([unit('catapult', {tribe_id: 2})])).toMatchObject({
+      action: build,
       defenses: 0,
       lineup: [],
       note: {signal: 'plain', text: 'No weapons or defenses yet.'},
@@ -228,6 +291,7 @@ describe('army', () => {
 
   test('is content once every weapon has a target', () => {
     expect(army([unit('catapult', {target_id: 2}), unit('stone_wall'), unit('stone_wall')])).toMatchObject({
+      action: look,
       defenses: 2,
       lineup: [
         {item: 'catapult', quantity: 1},
@@ -252,10 +316,31 @@ describe('army', () => {
   });
 
   test('notes a country that has only defenses', () => {
-    expect(army([unit('stone_wall')]).note).toEqual({
-      signal: 'plain',
-      text: 'No weapons yet. 1 defense stands guard.',
+    const vital = army([unit('stone_wall')]);
+    expect(vital.note).toEqual({signal: 'plain', text: 'No weapons yet. 1 defense stands guard.'});
+    expect(vital.action).toEqual(build);
+  });
+
+  test('sends the leader to aim: to the weapon itself when it is the only one without a target', () => {
+    expect(army([unit('catapult', {id: 31}), unit('catapult', {target_id: 2})]).action).toEqual({
+      primary: true,
+      section: 'military?weapon=31',
+      text: 'Aim it',
     });
+    expect(army([unit('catapult'), unit('catapult')]).action).toEqual({
+      primary: true,
+      section: 'military',
+      text: 'Aim them',
+    });
+  });
+
+  test('only opens Military for a citizen who cannot aim, and for someone who cannot play', () => {
+    const citizen = (state: TribesState) => {
+      state.tribes[0].leader_id = 2;
+    };
+    expect(army([unit('catapult')], citizen).action).toEqual(look);
+    expect(army([unit('catapult')], undefined, false).action).toEqual(look);
+    expect(army([], undefined, false).action).toEqual(look);
   });
 });
 
@@ -320,7 +405,11 @@ describe('briefing', () => {
     state.tribes[0].storage!.materials = {capacity: 100, used: 100};
     expect(brief(state).needs).toBe(2);
     expect(brief(state).items.slice(0, 2)).toMatchObject([
-      {action: {section: 'production', text: 'Craft food'}, headline: 'Your citizens are hungry.', signal: 'alert'},
+      {
+        action: {section: 'production?craft=bread', text: 'Craft food'},
+        headline: 'Your citizens are hungry.',
+        signal: 'alert',
+      },
       {action: {section: 'inventory', text: 'Open inventory'}, headline: 'The warehouse is full.', signal: 'warn'},
     ]);
     expect(keys(state)[2]).toBe('queue');
@@ -454,7 +543,7 @@ describe('briefing', () => {
     const state = settled();
     state.tribes[0].food = 3;
     expect(brief(state).items[0]).toMatchObject({
-      action: {section: 'production', text: 'Craft food'},
+      action: {section: 'production?craft=bread', text: 'Craft food'},
       headline: 'Meals run out in under a day.',
       signal: 'warn',
     });
@@ -611,7 +700,7 @@ describe('first steps', () => {
     const {items, needs} = briefing(state, state.tribes[0], NOW, true, open);
     expect(needs).toBe(1);
     expect(items.map((item) => [item.key, item.signal, item.action.section])).toEqual([
-      ['hungry', 'alert', 'production'],
+      ['hungry', 'alert', 'production?craft=bread'],
       ['hello', 'plain', 'messages'],
       ['guide', 'plain', 'guide'],
     ]);

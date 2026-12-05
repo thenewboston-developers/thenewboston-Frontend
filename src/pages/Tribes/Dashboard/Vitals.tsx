@@ -9,7 +9,7 @@ import AnimatedNumber from '../components/AnimatedNumber';
 import Progress from '../components/Progress';
 import {daysText} from '../Inventory/model';
 
-import {armyVital, housesVital, landVital, mealsVital, Note, Tally} from './model';
+import {armyVital, housesVital, landVital, mealsVital, Note, Tally, VitalAction} from './model';
 import * as S from './Styles';
 
 // More houses than this are drawn as one bar. Up to here every house is its own block.
@@ -49,24 +49,25 @@ const Lineup = ({empty, entries, name}: {empty: string; entries: Tally[]; name: 
   );
 };
 
+// One figure, what it means for the country, and a button for the move that follows from it. The button says what it
+// does and opens the page where that is done; the card itself is not a link.
 const Vital = ({
+  action,
   children,
+  go,
   hue,
   icon,
   name,
   note,
-  onOpen,
-  section,
   value,
 }: {
+  action: VitalAction;
   children: ReactNode;
+  go?: (section: string) => void;
   hue: S.Hue;
   icon: string;
   name: string;
   note: Note;
-  onOpen?: () => void;
-  // The name of the section the card opens, as the navigation spells it
-  section: string;
   value: ReactNode;
 }) => {
   const id = useId();
@@ -82,14 +83,15 @@ const Vital = ({
         </div>
       </S.VitalHead>
       <S.VitalVisual>{children}</S.VitalVisual>
-      <S.VitalFoot>
-        <S.VitalNote $signal={note.signal}>{note.text}</S.VitalNote>
-        {onOpen && (
-          <S.VitalGo aria-label={`Open ${section}`} onClick={onOpen} title={`Open ${section}`} type="button">
-            <ArrowRight aria-hidden size={14} strokeWidth={2.4} />
-          </S.VitalGo>
-        )}
-      </S.VitalFoot>
+      <S.VitalNote $signal={note.signal}>{note.text}</S.VitalNote>
+      {go && (
+        <S.VitalAction>
+          <S.Button $secondary={!action.primary} $size="small" onClick={() => go(action.section)} type="button">
+            {action.text}
+            <ArrowRight aria-hidden size={14} />
+          </S.Button>
+        </S.VitalAction>
+      )}
     </S.Vital>
   );
 };
@@ -97,21 +99,22 @@ const Vital = ({
 // The four things a country lives on: houses for its citizens, meals for them, land to work and arms for the final
 // battle
 const Vitals = ({
+  canPlay,
   go,
   now,
   state,
   tribe,
 }: {
+  canPlay: boolean;
   go?: (section: string) => void;
   now: number;
   state: TribesState;
   tribe: Tribe;
 }) => {
-  const army = armyVital(state, tribe);
-  const land = landVital(state, tribe);
-  const meals = mealsVital(state, tribe, now);
-  const homes = housesVital(tribe);
-  const open = (section: string) => (go ? () => go(section) : undefined);
+  const army = armyVital(state, tribe, canPlay);
+  const land = landVital(state, tribe, canPlay);
+  const meals = mealsVital(state, tribe, now, canPlay);
+  const homes = housesVital(state, tribe, canPlay);
 
   const renderHouses = () => {
     const text = `${count(homes.citizens)} of ${plural(homes.houses, 'house')} taken, ${count(homes.free)} free`;
@@ -161,12 +164,12 @@ const Vitals = ({
   return (
     <S.Vitals aria-label="Your country at a glance" role="group">
       <Vital
+        action={homes.action}
+        go={go}
         hue="houses"
         icon="house"
         name="Houses"
         note={homes.note}
-        onOpen={open('rosters')}
-        section="Countries"
         value={
           <>
             <AnimatedNumber value={homes.citizens} />
@@ -177,12 +180,12 @@ const Vitals = ({
         {renderHouses()}
       </Vital>
       <Vital
+        action={meals.action}
+        go={go}
         hue="meals"
         icon="bread"
         name="Meals"
         note={meals.note}
-        onOpen={open('production')}
-        section="Production"
         value={
           <>
             <AnimatedNumber value={meals.stock} />
@@ -193,12 +196,12 @@ const Vitals = ({
         {renderRunway()}
       </Vital>
       <Vital
+        action={land.action}
+        go={go}
         hue="land"
         icon="plains"
         name="Land"
         note={land.note}
-        onOpen={open('world')}
-        section="World"
         value={
           <>
             <AnimatedNumber value={land.plots} />
@@ -209,12 +212,12 @@ const Vitals = ({
         <Lineup empty="No buildings yet" entries={land.buildings} name="Buildings on your land" />
       </Vital>
       <Vital
+        action={army.action}
+        go={go}
         hue="army"
         icon="catapult"
         name="Army"
         note={army.note}
-        onOpen={open('military')}
-        section="Military"
         value={
           <>
             <AnimatedNumber value={army.weapons} />

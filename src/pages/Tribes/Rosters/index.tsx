@@ -1,4 +1,5 @@
 import {useId, useState} from 'react';
+import {useLocation} from 'react-router-dom';
 import {ChevronDown, Crown, Home, Info, LoaderCircle, Users, Vote} from 'lucide-react';
 
 import {Tribe, TribesPanelProps} from 'types/tribes';
@@ -31,6 +32,8 @@ const Rosters = ({act, busy, now, state, tribe, uploadEmblem}: TribesPanelProps)
   const active = state.tournament.status !== 'finished';
   const applications = (state.applications ?? []).filter((entry) => entry.status === 'pending');
   const countriesHeading = useId();
+  // A link from the overview can ask for the card a leader invites a player with
+  const inviting = new URLSearchParams(useLocation().search).has('invite');
   const leader = !!tribe && tribe.leader_id === state.viewer?.id;
   // A player has one open request at a time: their own application, or an invitation they have not answered
   const openRequest = applications.find((entry) => entry.user_id === state.viewer?.id);
@@ -365,7 +368,7 @@ const Rosters = ({act, busy, now, state, tribe, uploadEmblem}: TribesPanelProps)
       {tribe ? renderOwnCountry(tribe) : renderWithoutCountry()}
       {tribe && leader && active && (
         <S.Grid $even>
-          <Invite act={act} busy={busy} country={tribe} state={state} />
+          <Invite act={act} busy={busy} country={tribe} reveal={inviting} state={state} />
           <Requests
             act={act}
             active={active}

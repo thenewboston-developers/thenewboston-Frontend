@@ -67,8 +67,9 @@ const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
   // A plot opened from a link, such as from the overview's map. Without one, a player starts on their capital.
   const location = useLocation();
   const linked = Number(new URLSearchParams(location.search).get('plot')) || null;
-  // A group of the build menu a link asked for, as the Military page asks for the weapons
-  const asked = new URLSearchParams(location.search).get('build') as BuildGroup | null;
+  // A group of the build menu a link asked for, as the Military page asks for the weapons, or 'any' for the menu
+  // itself, as the overview asks
+  const asked = new URLSearchParams(location.search).get('build') as BuildGroup | 'any' | null;
   // Where the building in hand is pinned on the plot: where a finger put it, or where an order on its way builds it
   const [anchor, setAnchor] = useState<Cell | null>(null);
   const [focusId] = useState(linked);

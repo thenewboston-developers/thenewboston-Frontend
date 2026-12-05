@@ -337,6 +337,7 @@ export const StoreStrip = styled.div`
   margin-top: 16px;
 `;
 
+// The card is not a link, so it does not answer the pointer. Its button is the one thing on it to press.
 export const Vital = styled.article`
   ${stagger};
   background: ${palette.white};
@@ -348,83 +349,12 @@ export const Vital = styled.article`
   gap: 12px;
   min-width: 0;
   padding: 16px;
-  position: relative;
-  transition:
-    border-color 0.18s ease,
-    box-shadow 0.18s ease;
-
-  &:hover {
-    border-color: #d3c9ae;
-    box-shadow: ${shadows.lifted};
-  }
-
-  &:focus-within {
-    border-color: ${palette.gold};
-    box-shadow: ${shadows.focus};
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    transition: none;
-  }
 `;
 
-export const VitalFoot = styled.div`
-  align-items: flex-end;
+// The button sits on the card's floor, so the buttons of a row line up whether a note takes one line or two
+export const VitalAction = styled.div`
   display: flex;
-  gap: 10px;
-  justify-content: space-between;
   margin-top: auto;
-`;
-
-// The arrow is the card's one control. Its hit area is stretched over the whole card.
-export const VitalGo = styled.button`
-  align-items: center;
-  background: ${palette.white};
-  border: 1px solid ${palette.line};
-  border-radius: 50%;
-  color: ${palette.muted};
-  cursor: pointer;
-  display: inline-flex;
-  flex-shrink: 0;
-  height: 26px;
-  justify-content: center;
-  outline: none;
-  padding: 0;
-  transition:
-    background 0.18s ease,
-    border-color 0.18s ease,
-    color 0.18s ease;
-  width: 26px;
-
-  &::after {
-    border-radius: 16px;
-    content: '';
-    inset: 0;
-    position: absolute;
-  }
-
-  svg {
-    transition: transform 0.18s ${easing.out};
-  }
-
-  ${Vital}:hover &,
-  &:focus-visible {
-    background: ${palette.forest};
-    border-color: ${palette.forest};
-    color: ${palette.white};
-
-    svg {
-      transform: translateX(1px);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    transition: none;
-
-    svg {
-      transition: none;
-    }
-  }
 `;
 
 export const VitalHead = styled.div`
