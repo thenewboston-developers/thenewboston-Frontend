@@ -11,7 +11,7 @@ import {
 } from 'react';
 import {Lock, Package} from 'lucide-react';
 
-import {Tribe, TribesAction, TribesState, TribesStore} from 'types/tribes';
+import {Tribe, TribesAction, TribesSiteName, TribesState, TribesStore} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
 import {count, label} from '../common';
@@ -44,6 +44,7 @@ import PackUpgrade from './PackUpgrade';
 import Spot from './Spot';
 import {Collect, PlaceFoot, PlaceHead, PlaceLevel} from './Storage';
 import * as S from './Styles';
+import Town from './Town';
 import {useStackDrag} from './useStackDrag';
 
 interface Flight {
@@ -112,11 +113,12 @@ const tufts = (amount: number) => 'q-8 7-16 0'.repeat(amount);
 // The same roof on every warehouse, so it is laid once
 const SHINGLES = shingles();
 
-// The player's pack beside their country's warehouse and food store, each drawn as the thing it is, with every good
-// shown in the place that holds it. A stack is picked to open its move panel, carried across with a mouse, or sent
-// across whole with the arrow that shows on it. Goods that move fly to where they went. Each country store also says
-// what level it has reached and collects what waits in the buildings that feed it. Given one store, as when that
-// store is opened on the map, it shows the pack beside that store alone.
+// The player's pack, drawn as the thing it is, with every good in it shown as a stack. Beside one of the country's
+// stores, as when the warehouse or the food store is opened on the map, that store is drawn too: a stack is picked to
+// open its move panel, carried across with a mouse, or sent across whole with the arrow that shows on it, and goods
+// that move fly to where they went. The store also says what level it has reached and collects what waits in the
+// buildings that feed it. On its own, as the Inventory page shows it, the pack stands beside the way to the country's
+// buildings on the map, and a stack leads to the building that takes it.
 const Stores = ({
   act,
   busy,
@@ -124,9 +126,8 @@ const Stores = ({
   days,
   goods,
   onFind,
-  onMap,
   onMarket,
-  onSend,
+  onOpen,
   only,
   state,
   stores,
@@ -138,12 +139,11 @@ const Stores = ({
   days: number | null;
   goods: Good[];
   onFind?: () => void;
-  // Opens the plot a store stands on. Left out where the player is already looking at the map.
-  onMap?: (plotId: number) => void;
   onMarket?: () => void;
-  // Hands a stack to the form that sends goods to someone else. Left out where that form is not on the page.
-  onSend?: (stack: Stack) => void;
-  only?: TribesStore;
+  // Opens one of the country's own buildings on the map. `query` adds what it should open with.
+  onOpen?: (name: TribesSiteName, query?: string) => void;
+  // The store the pack stands beside, or the pack on its own
+  only: TribesStore | 'pack';
   state: TribesState;
   stores: Record<Place, StoreSummary | null>;
   tribe?: Tribe;
@@ -153,6 +153,7 @@ const Stores = ({
   const [flights, setFlights] = useState<Flight[]>([]);
   const [picked, setPicked] = useState<Stack | null>(null);
   const alert = useAlert();
+  const alone = only === 'pack';
   const area = useRef<HTMLDivElement>(null);
   const byItem = useMemo(() => new Map(goods.map((good) => [good.item, good])), [goods]);
   const ghost = useRef<HTMLSpanElement>(null);
@@ -168,7 +169,7 @@ const Stores = ({
   // The outline the shingles are cut to. A page can show more than one roof, so each names its own.
   const roofId = `${id.replace(/[^\w-]/g, '')}-roof`;
   const sequence = useRef(0);
-  const shown: TribesStore[] = only ? [only] : ['warehouse', 'food_store'];
+  const shown: TribesStore[] = alone ? [] : [only];
   const timers = useRef<number[]>([]);
 
   const destinationOf = (stack: Stack) => {
@@ -295,7 +296,7 @@ const Stores = ({
     handleCarry(stack);
   };
 
-  const drag = useStackDrag({area, enabled: !closed && !busy, ghost, onDrop: handleDrop});
+  const drag = useStackDrag({area, enabled: !alone && !closed && !busy, ghost, onDrop: handleDrop});
   const carriedGood = drag.carried ? byItem.get(drag.carried.item) : undefined;
 
   const handlePick = (stack: Stack) => {
@@ -303,14 +304,16 @@ const Stores = ({
     setPicked((value) => (value && stackKey(value) === stackKey(stack) ? null : stack));
   };
 
+  // Goods leave for another country from the shipping depot, which opens on the stack that asked
   const handleSend = (stack: Stack) => {
     setPicked(null);
-    onSend?.(stack);
+    onOpen?.('shipping_depot', `&item=${stack.item}&from=${stack.side}`);
   };
 
-  // What the arrow on a stack does, or null when the stack cannot go across right now
+  // What the arrow on a stack does, or null when the stack cannot go across right now. With no store beside the pack
+  // there is nowhere for it to go.
   const quickOf = (good: Good, side: Stack['side']) => {
-    if (closed || !tribe) return null;
+    if (alone || closed || !tribe) return null;
     const {available, limit} = ownMove(state, tribe, good, side);
     if (!limit) return null;
     const amount = moveAmount(good.item, limit, available);
@@ -393,7 +396,7 @@ const Stores = ({
           {renderShelves(place)}
         </S.PlaceInside>
         <PlaceFoot days={days} level={level} store={store} tribe={tribe}>
-          {level && <PlaceLevel level={level} onMap={onMap && (() => onMap(level.plotId))} />}
+          {level && <PlaceLevel level={level} />}
           {!closed && <Collect act={act} busy={busy} free={store.free} store={place} tribe={tribe} />}
         </PlaceFoot>
       </S.PlaceFrame>
@@ -409,27 +412,23 @@ const Stores = ({
     return <S.DropHint>{text}</S.DropHint>;
   };
 
-  // How goods move here, in a line. Beside one store alone the place that embeds this names the store, so the line
-  // only says how to move a stack.
+  // What the page shows, in a line. Beside a store the place that embeds this names the store, so the line only says
+  // how to move a stack.
   const renderGuide = () => {
     if (!tribe)
       return (
         'Your pack is yours alone. Join a country to share its warehouse, food store and treasury with its ' +
         'citizens.'
       );
-    if (only)
+    if (alone)
       return (
-        <>
-          Pick a stack to move it between your pack and the {PLACE_NAMES[only].toLowerCase()}
-          <S.MouseOnly>, or drag it across</S.MouseOnly>.
-        </>
+        "What you carry. Goods move in and out of your pack at your country's buildings on the map. Pick a stack to " +
+        'see what it is for and where it goes.'
       );
     return (
       <>
-        Pick a stack to move it between your pack and <Flag code={tribe.country_code} decorative size={16} />{' '}
-        <strong>{tribe.name}</strong>
-        <S.MouseOnly>, or drag it across</S.MouseOnly>. Goods listed for sale or set aside for work stay where they are
-        and still take space.
+        Pick a stack to move it between your pack and the {PLACE_NAMES[only].toLowerCase()}
+        <S.MouseOnly>, or drag it across</S.MouseOnly>.
       </>
     );
   };
@@ -592,12 +591,12 @@ const Stores = ({
   return (
     <S.Stage $carrying={!!drag.carried} onKeyDown={handleKeyDown} ref={area}>
       <S.StageHead>
-        {!only && (
+        {alone && (
           <>
             <S.Eyebrow>
               <Package aria-hidden size={14} /> Inventory
             </S.Eyebrow>
-            <h2 id="inventory-title">{tribe ? "Your pack and your country's storage" : 'Your pack'}</h2>
+            <h2 id="inventory-title">Your pack</h2>
           </>
         )}
         <S.Muted>{renderGuide()}</S.Muted>
@@ -608,26 +607,12 @@ const Stores = ({
           </S.Closed>
         )}
       </S.StageHead>
-      <S.Places>
+      <S.Places $alone={alone}>
         {renderPack()}
-        {tribe ? (
-          <S.Country data-side="country">{shown.map(renderCountryStore)}</S.Country>
+        {alone ? (
+          <Town days={days} onFind={onFind} onOpen={onOpen} stores={stores} tribe={tribe} />
         ) : (
-          <S.PlaceFrame $place="warehouse" aria-labelledby={`${id}-locked`}>
-            {renderRoof('warehouse')}
-            <S.PlaceInside $place="warehouse">
-              <S.Locked>
-                <Lock aria-hidden size={24} />
-                <strong id={`${id}-locked`}>Warehouse and food store</strong>
-                <span>Join a country to store materials and food with its citizens and draw on its treasury.</span>
-                {onFind && (
-                  <S.Button $secondary $size="small" onClick={onFind} type="button">
-                    Find a country
-                  </S.Button>
-                )}
-              </S.Locked>
-            </S.PlaceInside>
-          </S.PlaceFrame>
+          <S.Country data-side="country">{shown.map(renderCountryStore)}</S.Country>
         )}
       </S.Places>
       {picked && pickedGood && (
@@ -642,7 +627,8 @@ const Stores = ({
           onClose={handleClose}
           onMarket={onMarket}
           onMove={handleMove}
-          onSend={onSend && handleSend}
+          onOpen={alone && onOpen ? onOpen : undefined}
+          onSend={onOpen && tribe?.sites?.shipping_depot ? handleSend : undefined}
           panel={panel}
           stack={picked}
           state={state}

@@ -63,6 +63,7 @@ const town = (): TribesState => {
   state.tribes[0].sites = {
     food_store: {...site, id: 12},
     furnace: null,
+    shipping_depot: {...site, id: 14},
     treasury: {...site, id: 13},
     warehouse: {...site, id: 11, level: 2},
     workshop: null,

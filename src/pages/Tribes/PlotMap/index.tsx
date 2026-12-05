@@ -12,7 +12,7 @@ import {Check, CircleAlert, Hammer, X} from 'lucide-react';
 import {Tribe, TribesPlotDetail, TribesState} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
-import {count, label, plural} from '../common';
+import {count, hasLevels, label, plural} from '../common';
 import IsoViewport, {MapLabel, MapPick, MapPin} from '../IsoMap/IsoViewport';
 import {PickGrid} from '../IsoMap/picking';
 import {anchorAt, CellProblem, covers, PLOT_TILES, PROBLEM_SHORT, PROBLEM_TEXT} from '../IsoMap/placement';
@@ -26,7 +26,6 @@ import {
   checkPlotPlacement,
   cursorFor,
   entityAt,
-  entityKind,
   footprintLabel,
   footprintSize,
   jobFraction,
@@ -401,12 +400,11 @@ const PlotMap = ({
       );
     }
     const job = workOn(jobs, entity.id);
-    const kind = entityKind(catalog, entity.item);
     const full = entity.stored !== undefined && entity.capacity > 0 && entity.stored >= entity.capacity;
     const makes = !!catalog.buildings[entity.item]?.resource;
     const working = jobs.filter((work) => work.facility_id === entity.id && OPEN.includes(work.status)).length;
-    // Only buildings have levels: a defense or a weapon is simply there
-    let status = kind === 'building' && entity.item !== 'treasury' ? `Level ${entity.level}` : 'Ready';
+    // Only buildings have levels: a defense or a weapon is simply there, and so are the treasury and the shipping depot
+    let status = hasLevels(catalog, entity.item) ? `Level ${entity.level}` : 'Ready';
     if (entity.status === 'constructing') status = 'Under construction';
     if (entity.status === 'upgrading') status = `Upgrading to level ${entity.level + 1}`;
     return (

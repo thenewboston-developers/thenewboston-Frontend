@@ -43,7 +43,7 @@ const possessive = (name: string) => (name.endsWith('s') ? `${name}'` : `${name}
 const verb = (amount: number) => (amount === 1 ? 'is' : 'are');
 
 // Sends goods to another country's warehouse or food store, the only place they can go beyond the player's own pack
-// and their country's storage. Moves between those two are made on the stacks themselves, above this form. Every
+// and their country's storage. It is the shipping depot's form: it opens where the depot is opened on the map. Every
 // choice names whose storage it is, and the form checks what it can before sending: the amount free at the source,
 // and whether the chosen amount fits. Another country's room is private, so the server is asked about that.
 const Transfer = ({
@@ -137,7 +137,7 @@ const Transfer = ({
   const shown = result ?? status;
   const invalid = !result && status.tone === 'error';
 
-  // A stack above asked to be sent to another country. Start a fresh amount of it and take the player here.
+  // A stack asked to be sent to another country. Start a fresh amount of it and take the player here.
   useEffect(() => {
     if (!request) return;
     setQuantity('');

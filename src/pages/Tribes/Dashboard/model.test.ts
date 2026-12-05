@@ -54,6 +54,7 @@ const withTown = (state: TribesState) => {
   state.tribes[0].sites = {
     food_store: {...site, id: 12},
     furnace: null,
+    shipping_depot: {...site, id: 14},
     treasury: {...site, id: 13},
     warehouse: {...site, id: 11},
     workshop: null,
@@ -222,15 +223,17 @@ describe('meals', () => {
 
   test('sends meals that sit in the pack to the food store before making more', () => {
     const vital = meals(3, (state) => {
+      withTown(state);
       state.viewer!.inventory = {bread: 50};
     });
-    expect(vital.action).toEqual({primary: true, section: 'inventory', text: 'Store your meals'});
+    // The food store opens on the map, where the pack is drawn beside it
+    expect(vital.action).toEqual({primary: true, section: 'world?plot=1&place=food_store', text: 'Store your meals'});
   });
 
   test('only shows the food store when it is stocked past the battle, or to someone who cannot play', () => {
-    const look = {primary: false, section: 'inventory', text: 'See the food store'};
-    expect(meals(42).action).toEqual(look);
-    expect(meals(0, undefined, NOW, false).action).toEqual(look);
+    const look = {primary: false, section: 'world?plot=1&place=food_store', text: 'See the food store'};
+    expect(meals(42, withTown).action).toEqual(look);
+    expect(meals(0, withTown, NOW, false).action).toEqual(look);
   });
 });
 
@@ -369,7 +372,7 @@ describe('briefing', () => {
   });
 
   test('offers what waits in the production buildings as a next move', () => {
-    const state = settled();
+    const state = withTown(settled());
     state.tribes[0].output = [
       {capacity: 100, id: 21, item: 'farm', plot_id: 1, resource: 'wheat', store: 'food_store', stored: 0},
       {capacity: 100, id: 22, item: 'quarry', plot_id: 1, resource: 'stone', store: 'warehouse', stored: 0},
@@ -381,8 +384,9 @@ describe('briefing', () => {
     });
 
     state.tribes[0].output[0].stored = 30;
+    // Goods are collected at the store their buildings feed
     expect(line(state, 'buildings')).toEqual({
-      action: {section: 'inventory', text: 'Collect'},
+      action: {section: 'world?plot=1&place=food_store', text: 'Collect'},
       detail: '30 goods wait in 1 building. It stops when it is full.',
       headline: 'Collect from your buildings.',
       key: 'buildings',
@@ -390,6 +394,9 @@ describe('briefing', () => {
     });
     state.tribes[0].output[1].stored = 12;
     expect(line(state, 'buildings')!.detail).toBe('42 goods wait in 2 buildings. They stop when they are full.');
+    // The store with the most waiting opens
+    state.tribes[0].output[1].stored = 60;
+    expect(line(state, 'buildings')!.action).toEqual({section: 'world?plot=1&place=warehouse', text: 'Collect'});
   });
 
   test('offers only next moves to someone who cannot play', () => {
@@ -400,7 +407,7 @@ describe('briefing', () => {
   });
 
   test('puts what costs the country now ahead of what can wait', () => {
-    const state = settled();
+    const state = withTown(settled());
     state.tribes[0].hungry = true;
     state.tribes[0].storage!.materials = {capacity: 100, used: 100};
     expect(brief(state).needs).toBe(2);
@@ -410,7 +417,11 @@ describe('briefing', () => {
         headline: 'Your citizens are hungry.',
         signal: 'alert',
       },
-      {action: {section: 'inventory', text: 'Open inventory'}, headline: 'The warehouse is full.', signal: 'warn'},
+      {
+        action: {section: 'world?plot=1&place=warehouse', text: 'Open it on the map'},
+        headline: 'The warehouse is full.',
+        signal: 'warn',
+      },
     ]);
     expect(keys(state)[2]).toBe('queue');
   });
@@ -420,7 +431,7 @@ describe('briefing', () => {
     state.tribes[0].sites!.food_store!.plot_id = 7;
     state.tribes[0].storage!.food = {capacity: 500, used: 500};
     expect(line(state, 'stores')).toEqual({
-      action: {section: 'world?plot=7', text: 'Open it on the map'},
+      action: {section: 'world?plot=7&place=food_store', text: 'Open it on the map'},
       detail: 'Nothing can be collected or moved into it. Upgrade it on the map, or use or sell goods.',
       headline: 'The food store is full.',
       key: 'stores',
@@ -428,8 +439,9 @@ describe('briefing', () => {
     });
 
     state.tribes[0].storage!.materials = {capacity: 1000, used: 1000};
+    // Two full stores stand together on the capital
     expect(line(state, 'stores')).toMatchObject({
-      action: {section: 'inventory', text: 'Open inventory'},
+      action: {section: 'world?plot=1', text: 'Open the map'},
       detail: 'Nothing can be collected or moved into them. Upgrade them on the map, or use or sell goods.',
       headline: 'The warehouse and the food store are full.',
     });
@@ -458,6 +470,16 @@ describe('briefing', () => {
 
     state.jobs.push(laterGather());
     expect(line(state, 'pack')!.signal).toBe('alert');
+
+    // Room is made at the country's store that takes the most of what the pack holds
+    withTown(state);
+    state.viewer!.inventory = {bread: 10, timber: 90};
+    expect(line(state, 'pack')!.action).toEqual({section: 'world?plot=1&place=warehouse', text: 'Open the warehouse'});
+    state.viewer!.inventory = {bread: 60, timber: 40};
+    expect(line(state, 'pack')!.action).toEqual({
+      section: 'world?plot=1&place=food_store',
+      text: 'Open the food store',
+    });
   });
 
   test('says when a gather stopped early because the pack was full', () => {
@@ -520,8 +542,9 @@ describe('briefing', () => {
     });
 
     state.tribes[0].output[1].stored = 100;
+    // Several are collected from at the store they feed
     expect(line(state, 'output')).toMatchObject({
-      action: {section: 'inventory', text: 'Collect'},
+      action: {section: 'world?plot=1&place=warehouse', text: 'Collect'},
       detail: 'They have stopped producing. Collect from them into the warehouse and the food store.',
       headline: '2 buildings are full.',
     });
@@ -529,7 +552,7 @@ describe('briefing', () => {
     // Nothing can be collected into a full store, so making room comes first
     state.tribes[0].storage = {food: {capacity: 500, used: 500}, materials: {capacity: 1000, used: 1000}};
     expect(line(state, 'output')).toMatchObject({
-      action: {section: 'inventory', text: 'Open inventory'},
+      action: {section: 'world?plot=1&place=warehouse', text: 'Open the warehouse'},
       detail: 'They have stopped producing. Make room in the warehouse and the food store to collect from them.',
     });
     expect(keys(state).slice(0, 2)).toEqual(['output', 'stores']);
@@ -554,7 +577,7 @@ describe('briefing', () => {
   });
 
   test('points to the meals in the player’s own pack when the country runs short', () => {
-    const state = settled();
+    const state = withTown(settled());
     state.tribes[0].hungry = true;
     expect(line(state, 'hungry')!.detail).toBe(
       'The food store has no meals, so gathering runs at half speed, except for wheat and fish.',
@@ -562,7 +585,7 @@ describe('briefing', () => {
 
     state.viewer!.inventory = {bread: 4};
     expect(line(state, 'hungry')).toMatchObject({
-      action: {section: 'inventory', text: 'Store your meals'},
+      action: {section: 'world?plot=1&place=food_store', text: 'Store your meals'},
       detail:
         'The food store has no meals, so gathering runs at half speed, except for wheat and fish. The 4 meals in ' +
         'your pack feed no one.',
@@ -572,7 +595,7 @@ describe('briefing', () => {
     state.tribes[0].hungry = false;
     state.viewer!.inventory = {bread: 1};
     expect(line(state, 'meals')).toMatchObject({
-      action: {section: 'inventory', text: 'Store your meals'},
+      action: {section: 'world?plot=1&place=food_store', text: 'Store your meals'},
       detail: 'Citizens eat 6 a day, only from the food store. The 1 meal in your pack feeds no one.',
     });
   });

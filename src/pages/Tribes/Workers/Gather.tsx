@@ -5,6 +5,7 @@ import {TribesPanelProps} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
 import {ActionForm, count, label, ownedPlots, plural} from '../common';
+import {packStep} from '../Inventory/model';
 import {placeName, placeNames} from '../places';
 import {palette} from '../theme';
 
@@ -73,9 +74,10 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
   const describePlot = (entry: (typeof places)[number]) =>
     `${placeName(state, entry)}${entry.id === recommended?.id ? ' · Best estimate' : ''} · ${gatheringDescription(entry, chosen)}`;
 
-  const renderInventoryLink = (text: string) =>
+  // Room is made in a pack at the country's store that takes its goods, which opens on the map
+  const renderRoomLink = (text: string) =>
     go ? (
-      <S.TextButton onClick={() => go('inventory')} type="button">
+      <S.TextButton onClick={() => go(packStep(state, tribe).section)} type="button">
         {text}
       </S.TextButton>
     ) : (
@@ -188,7 +190,7 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
           <TriangleAlert size={14} />
           <span>
             Your pack is full, so a gather would end at once.{' '}
-            {renderInventoryLink('Move goods into the warehouse or the food store')} in Inventory to make room.
+            {renderRoomLink('Move goods into the warehouse or the food store')} to make room.
           </span>
         </S.PackRoom>
       );
@@ -200,7 +202,7 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
             {gathering
               ? 'At the usual rate, the work already queued would fill your pack. This gather could end as it starts.'
               : 'The work already queued will fill your pack, so this gather would end as it starts.'}{' '}
-            {renderInventoryLink('Make room in Inventory')} before then.
+            {renderRoomLink('Make room in your pack')} before then.
           </span>
         </S.PackRoom>
       );

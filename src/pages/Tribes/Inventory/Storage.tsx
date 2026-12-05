@@ -1,5 +1,5 @@
 import {ReactNode, useId} from 'react';
-import {AlertTriangle, ArrowDownToLine, ArrowRight, Info, Layers, Soup, UserRound} from 'lucide-react';
+import {AlertTriangle, ArrowDownToLine, Info, Layers, Soup, UserRound} from 'lucide-react';
 
 import {Tribe, TribesAction, TribesStore} from 'types/tribes';
 
@@ -180,7 +180,7 @@ const PlaceNote = ({
       text = `Full. Nothing can be collected or moved into it. ${
         level && level.level >= level.max
           ? 'Use or sell goods to make room.'
-          : 'Upgrade it on the map, or use or sell goods.'
+          : 'Upgrade it below, or use or sell goods.'
       }`;
     return (
       <S.PlaceNote $tone="alert">
@@ -257,18 +257,12 @@ export const PlaceFoot = ({
   );
 };
 
-// The level a country store has reached and what its levels hold. A store grows only by being upgraded where it
-// stands, so the line leads to it on the map when the page it is on has a way there.
-export const PlaceLevel = ({level, onMap}: {level: StoreLevel; onMap?: () => void}) => (
+// The level a country store has reached and what its levels hold. A store grows only by being upgraded, on the card
+// under it where it is open on the map.
+export const PlaceLevel = ({level}: {level: StoreLevel}) => (
   <S.PlaceLevel>
     <Layers aria-hidden size={14} />
     <span>{levelText(level)}</span>
-    {onMap && (
-      <S.PlaceLink onClick={onMap} type="button">
-        {level.level < level.max && !level.upgrading ? 'Upgrade it on the map' : 'See it on the map'}
-        <ArrowRight aria-hidden size={13} />
-      </S.PlaceLink>
-    )}
   </S.PlaceLevel>
 );
 

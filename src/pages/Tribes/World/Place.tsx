@@ -1,17 +1,19 @@
 // What opens under the plot map when a player clicks one of their own country's places. The warehouse and the food
-// store open their shelves with the player's pack beside them, as the Inventory page shows them. The treasury opens
-// the form that deposits and withdraws TNB. The furnace and the workshop open what is made at them, and the workshop
-// also lists the weapons and defenses it lets the country build, each of which can be picked up and placed from here.
+// store open their shelves with the player's pack beside them. The treasury opens the form that deposits and
+// withdraws TNB. The shipping depot opens the form that sends goods to another country. The furnace and the workshop
+// open what is made at them, and the workshop also lists the weapons and defenses it lets the country build, each of
+// which can be picked up and placed from here.
 
 import {MouseEvent, useEffect, useRef} from 'react';
 import {X} from 'lucide-react';
 
-import {TribesAccount, TribesBuilding, TribesPanelProps, TribesState, TribesStore} from 'types/tribes';
+import {TribesAccount, TribesBuilding, TribesPanelProps, TribesState} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
-import {count, isFacility, isTown, label, plural} from '../common';
+import {count, isFacility, isStore, isTown, label, plural} from '../common';
 import Coins from '../Inventory/Coins';
-import {closedReason} from '../Inventory/model';
+import DepotPanel from '../Inventory/DepotPanel';
+import {closedReason, Selection} from '../Inventory/model';
 import StorePanel from '../Inventory/StorePanel';
 import {SEA_ITEMS} from '../IsoMap/placement';
 import {prefersReducedMotion} from '../IsoMap/support';
@@ -28,13 +30,15 @@ const NOTES: Record<string, string> = {
   food_store:
     'The country’s wheat, fish and meals. Citizens eat only the meals kept here. Move goods between it and your pack.',
   furnace: 'Iron ingots are made here. Any number of citizens can work at it at once.',
+  shipping_depot:
+    'Goods sent to another country leave from here, out of your pack or out of the warehouse or the food store.',
   treasury: 'The country’s TNB. Every citizen can deposit into it, and spend or withdraw what it holds.',
   warehouse: 'The country’s materials and tools. Move goods between it and your pack.',
   workshop: 'Tools are made here. Any number of citizens can work at it at once.',
 };
 
-// Whether clicking a building opens something: a country's own warehouse, food store, treasury, furnace and workshop
-// do, once they stand
+// Whether clicking a building opens something: a country's own warehouse, food store, treasury, shipping depot,
+// furnace and workshop do, once they stand
 export const opensPlace = (catalog: Catalog, building: TribesBuilding) =>
   building.status !== 'constructing' && (isTown(catalog, building.item) || isFacility(catalog, building.item));
 
@@ -47,6 +51,7 @@ export const unlockedBy = (catalog: Catalog, facility: string) =>
 const Place = ({
   building,
   choices,
+  goods,
   onClose,
   onHold,
   source,
@@ -55,6 +60,8 @@ const Place = ({
   building: TribesBuilding;
   // What can be built on the open plot
   choices: string[];
+  // The goods a link handed to the shipping depot to start with
+  goods?: Selection;
   onClose: () => void;
   // Puts something the workshop unlocks in the player's hand, with what picked it, to be placed on the open plot
   onHold: (item: string, input: string) => void;
@@ -94,7 +101,6 @@ const Place = ({
     return (
       <W.Unlock
         $blocked={!!problem}
-        $selected={false}
         aria-disabled={!!problem}
         aria-label={`${label(entry)}: ${what}.${problem ? ` ${problem}` : ''}`}
         key={entry}
@@ -115,7 +121,9 @@ const Place = ({
       return (
         <Coins act={act} busy={busy} closed={closedReason(state, tribe, canPlay, now)} state={state} tribe={tribe} />
       );
-    if (isTown(catalog, item)) return <StorePanel {...panel} store={item as TribesStore} />;
+    if (item === 'shipping_depot') return <DepotPanel {...panel} start={goods} />;
+    if (isStore(item)) return <StorePanel {...panel} store={item} />;
+    if (isTown(catalog, item)) return null;
     return (
       <>
         {canPlay && <Craft {...panel} facility={item} />}

@@ -419,8 +419,9 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
               <ItemIcon item="treasury" size={40} />
               <p>
                 <strong>Your town stands on the capital.</strong> A house for each starting citizen, the warehouse, the
-                food store and the treasury are there from kickoff. Click the warehouse, the food store or the treasury
-                on the map to open it.
+                food store, the treasury and the shipping depot are there from kickoff. Click any of the four on the map
+                to open it. Goods are stored at the warehouse and the food store, TNB is kept at the treasury, and goods
+                leave for another country from the shipping depot.
               </p>
             </div>
             <Detail title="Placement, deposits and expansion">
@@ -440,7 +441,7 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 <li>
                   Docks and war galleys need sea. Houses need land and cannot cover mineral veins. Buildings and
                   defenses never move. The leader can demolish most of them, with no refund, but never a house, the
-                  warehouse, the food store or the treasury.
+                  warehouse, the food store, the treasury or the shipping depot.
                 </li>
                 <li>
                   Claim adjacent land or sea when you need resources, space or weapon range. Claims cost country TNB,
@@ -531,9 +532,9 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                   </li>
                 )}
                 <li>
-                  A country has one warehouse, one food store and one treasury. None can be built again or demolished.
-                  The warehouse and the food store grow by upgrading, up to level {levels}, and keep working while they
-                  are upgraded.
+                  A country has one warehouse, one food store, one treasury and one shipping depot. None can be built
+                  again or demolished. The warehouse and the food store grow by upgrading, up to level {levels}, and
+                  keep working while they are upgraded.
                 </li>
                 <li>
                   The warehouse holds {count(warehouseRoom)} items for each level: raw materials, refined goods and

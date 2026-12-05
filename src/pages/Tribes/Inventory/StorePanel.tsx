@@ -1,11 +1,13 @@
-// One of the country's two stores with the player's pack beside it, for showing outside the Inventory page: the map
-// opens it when the warehouse or the food store is clicked. It is the same stage the Inventory page shows, with the
-// same stacks, move panel, level line and collect button, kept to the pack and that one store. Sending goods to
-// someone else stays on the Inventory page, so a stack here does not offer it.
+// One of the country's two stores with the player's pack beside it, where the map opens the warehouse or the food
+// store. Goods move between the pack and that store on the stacks themselves, and the store says its level and
+// collects what waits in the buildings that feed it. Goods leave for another country from the shipping depot, so a
+// stack here leads there.
 
 import {useMemo} from 'react';
 
 import {TribesPanelProps, TribesStore} from 'types/tribes';
+
+import {siteLink} from '../common';
 
 import {closedReason, goods, mealDays, storeSummaries} from './model';
 import Stores from './Stores';
@@ -27,6 +29,7 @@ const StorePanel = ({act, busy, canPlay, go, now, state, store, tribe}: TribesPa
         days={mealDays(state, tribe)}
         goods={list}
         onMarket={go ? () => go('market') : undefined}
+        onOpen={go ? (name, query) => go(siteLink(tribe, name, query)) : undefined}
         only={store}
         state={state}
         stores={stores}

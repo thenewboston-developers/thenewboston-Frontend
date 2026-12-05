@@ -46,16 +46,17 @@ export interface Tribe {
   inventory: TribesInventory | null;
   // Goods set aside for the country's queued or running work, by item. Null for other countries.
   reserved?: TribesInventory | null;
-  // The plot the country's town stands on: its warehouse, food store and treasury. Chosen at kickoff, and it never
-  // changes.
+  // The plot the country's town stands on: its warehouse, food store, treasury and shipping depot. Chosen at kickoff,
+  // and it never changes.
   capital_id?: number | null;
-  // Where the country's one warehouse, food store, treasury, furnace and workshop stand. A furnace or workshop it has
-  // not built is null. Sent only for the viewer's own country.
+  // Where the country's one warehouse, food store, treasury, shipping depot, furnace and workshop stand. A furnace or
+  // workshop it has not built is null, and so is a shipping depot in a game whose server has none. Sent only for the
+  // viewer's own country.
   sites?: Record<TribesSiteName, TribesSite | null> | null;
   // What waits inside the country's production buildings to be collected. Sent only for the viewer's own country.
   output?: TribesOutput[] | null;
 }
-export type TribesSiteName = 'food_store' | 'furnace' | 'treasury' | 'warehouse' | 'workshop';
+export type TribesSiteName = 'food_store' | 'furnace' | 'shipping_depot' | 'treasury' | 'warehouse' | 'workshop';
 // The country stores goods are collected into: food goes to the food store and everything else to the warehouse
 export type TribesStore = 'food_store' | 'warehouse';
 export interface TribesSite {
@@ -246,6 +247,8 @@ export interface TribesState {
     facilities?: string[];
     // The buildings every country has one of on its capital from kickoff. They cannot be built or demolished.
     town?: string[];
+    // The town buildings that have a single level, so they are never upgraded
+    unlevelled?: string[];
     // What each level of a warehouse or food store holds
     store_room?: Record<TribesStore, number>;
     // A food store's first level holds this much for each citizen the country began with, when that is more

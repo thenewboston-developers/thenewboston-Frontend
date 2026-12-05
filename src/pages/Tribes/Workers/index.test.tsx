@@ -16,7 +16,14 @@ jest.mock('utils/gameplayAnalytics', () => ({captureGameplayEvent: jest.fn()}));
 
 // The test tournament's server time
 const NOW = Date.parse('2026-12-10T12:00:00Z');
-const NO_SITES = {food_store: null, furnace: null, treasury: null, warehouse: null, workshop: null};
+const NO_SITES = {
+  food_store: null,
+  furnace: null,
+  shipping_depot: null,
+  treasury: null,
+  warehouse: null,
+  workshop: null,
+};
 
 let container: HTMLDivElement;
 let root: Root;
@@ -321,12 +328,13 @@ describe('the work queue', () => {
       `You gathered 10 of about 40 timber and stopped at ${clock(Date.parse(stopped.end_at), NOW)}: your pack was full.`,
     );
     expect(note).toHaveTextContent(
-      'A stopped gather does not start again. Make room in Inventory, then queue another.',
+      'A stopped gather does not start again. Make room in your pack, then queue another.',
     );
     // The gather is over, so it is not listed with the work still to do
     expect(queue).not.toHaveTextContent('Gathering now');
     expect(queue.querySelector('[aria-label="Up next"]')).toBeNull();
-    await click(button('Make room in Inventory'));
+    // Before the server says where the country's stores stand, room is made from the Inventory page
+    await click(button('Make room in your pack'));
     expect(go).toHaveBeenCalledWith('inventory');
 
     // It stays in view under an empty queue, and offers nothing to someone who cannot play
@@ -334,7 +342,7 @@ describe('the work queue', () => {
     await render(state, {canPlay: false});
     expect(queue).toHaveTextContent('Nothing in your queue');
     expect(queue.lastElementChild).toHaveTextContent('your pack was full.');
-    expect(queue.lastElementChild).not.toHaveTextContent('Make room in Inventory');
+    expect(queue.lastElementChild).not.toHaveTextContent('Make room in your pack');
   });
 
   it('asks before cancelling work', async () => {
@@ -735,13 +743,17 @@ describe('gathering', () => {
     expect(action).toHaveBeenCalledWith('queue_job', {hours: 4, item: 'timber', kind: 'gather', plot_id: 3});
   });
 
-  it('does not queue a gather into a full pack, and points to Inventory', async () => {
+  it('does not queue a gather into a full pack, and points to where room is made', async () => {
     const state = settled();
+    state.tribes[0].sites = {
+      ...NO_SITES,
+      warehouse: {id: 11, level: 1, plot_id: 3, status: 'ready', x: 0, y: 0},
+    };
     state.viewer!.storage = {capacity: 100, used: 100};
     await render(state);
     const gather = card('Gather resources');
     expect(gather.querySelector('[role="status"]')).toHaveTextContent(
-      'Your pack is full, so a gather would end at once. Move goods into the warehouse or the food store in Inventory to make room.',
+      'Your pack is full, so a gather would end at once. Move goods into the warehouse or the food store to make room.',
     );
     expect(button('Queue gathering')).toBeDisabled();
     await click(button('1h'));
@@ -749,8 +761,9 @@ describe('gathering', () => {
     expect(button('Queue gathering')).toBeDisabled();
     await submit(gather);
     expect(action).not.toHaveBeenCalled();
+    // The pack holds timber, which the warehouse keeps, so the warehouse opens on the map beside the pack
     await click(button('Move goods into the warehouse or the food store'));
-    expect(go).toHaveBeenCalledWith('inventory');
+    expect(go).toHaveBeenCalledWith('world?plot=3&place=warehouse');
   });
 
   it('counts the work already queued, which fills the pack or makes room in it', async () => {
@@ -770,11 +783,11 @@ describe('gathering', () => {
     state.jobs = [gathering({end_at: '2026-12-10T16:00:00Z', start_at: '2026-12-10T12:00:00Z'})];
     await render(state);
     expect(gather.querySelector('[role="status"]')).toHaveTextContent(
-      'The work already queued will fill your pack, so this gather would end as it starts. Make room in Inventory before then.',
+      'The work already queued will fill your pack, so this gather would end as it starts. Make room in your pack before then.',
     );
     expect(gather).toHaveTextContent('10 timber an hourEnds at once in a full pack');
     expect(button('Queue gathering')).toBeEnabled();
-    await click(button('Make room in Inventory'));
+    await click(button('Make room in your pack'));
     expect(go).toHaveBeenCalledWith('inventory');
 
     // Bread made from the pack's own wheat opens room in a pack that is full now: each loaf takes the place of four

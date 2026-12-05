@@ -151,10 +151,14 @@ test('the guide explains who owns what and that nothing is lost for lack of room
     'A wheat field, a farm building and a food store with sacks of grain, a barrel of fish and loaves of bread',
   );
   expect(space).toHaveTextContent('Your town stands on the capital');
-  expect(space).toHaveTextContent('Click the warehouse, the food store or the treasury on the map to open it');
+  expect(space).toHaveTextContent(
+    'the warehouse, the food store, the treasury and the shipping depot are there from kickoff. Click any of the four ' +
+      'on the map to open it.',
+  );
+  expect(space).toHaveTextContent('goods leave for another country from the shipping depot');
   expect(space).toHaveTextContent('Goods move between a pack and a store only when a citizen moves them');
   expect(space).toHaveTextContent('Nothing is ever lost or passed on for lack of room');
-  expect(space).toHaveTextContent('never a house, the warehouse, the food store or the treasury');
+  expect(space).toHaveTextContent('never a house, the warehouse, the food store, the treasury or the shipping depot');
   expect(container).not.toHaveTextContent(/goes to the worker|fits in neither|Deliver meals|demolishing storage|silo/i);
 });
 

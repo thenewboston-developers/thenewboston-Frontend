@@ -1,7 +1,16 @@
 import {FormEvent, ReactNode, useEffect, useRef, useState} from 'react';
 import {Globe} from 'lucide-react';
 
-import {Tribe, TribesAccount, TribesAction, TribesActionData, TribesPlot, TribesState, TribesStore} from 'types/tribes';
+import {
+  Tribe,
+  TribesAccount,
+  TribesAction,
+  TribesActionData,
+  TribesPlot,
+  TribesSiteName,
+  TribesState,
+  TribesStore,
+} from 'types/tribes';
 import {captureGameplayEvent} from 'utils/gameplayAnalytics';
 
 import ItemIcon from './art/ItemIcon';
@@ -74,10 +83,25 @@ export const itemKind = (catalog: TribesState['catalog'], item: string): ItemKin
 export const isFacility = (catalog: TribesState['catalog'], item: string) =>
   (catalog.facilities ?? ['furnace', 'workshop']).includes(item) && !!catalog.buildings[item];
 
-// The warehouse, the food store and the treasury: every country has one of each on its capital from kickoff. They
-// cannot be built or demolished.
+// The warehouse, the food store, the treasury and the shipping depot: every country has one of each on its capital
+// from kickoff. They cannot be built or demolished.
 export const isTown = (catalog: TribesState['catalog'], item: string) =>
   (catalog.town ?? ['warehouse', 'food_store', 'treasury']).includes(item);
+
+// Whether a building has levels to show and to upgrade through. The treasury and the shipping depot stay as they were
+// founded.
+export const hasLevels = (catalog: TribesState['catalog'], item: string) =>
+  !!catalog.buildings[item] && !(catalog.unlevelled ?? ['treasury']).includes(item);
+
+// The warehouse and the food store: the two town buildings that keep goods
+export const isStore = (item: string): item is TribesStore => item === 'food_store' || item === 'warehouse';
+
+// The way to one of the country's own buildings from another page: the map on the plot it stands on, with the building
+// open under it. `query` adds what the building should open with. A country without that building gets the map.
+export const siteLink = (tribe: Tribe | undefined, name: TribesSiteName, query = '') => {
+  const site = tribe?.sites?.[name];
+  return site ? `world?plot=${site.plot_id}&place=${name}${query}` : 'world';
+};
 
 // Whether something is built on a tile, as buildings, defenses and weapons are, rather than crafted into a pack or
 // a country store

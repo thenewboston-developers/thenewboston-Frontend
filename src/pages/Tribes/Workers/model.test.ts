@@ -39,7 +39,14 @@ import {
 // The test tournament's server time. Its work queue is 24 hours long.
 const NOW = Date.parse('2026-12-10T12:00:00Z');
 
-const NO_SITES = {food_store: null, furnace: null, treasury: null, warehouse: null, workshop: null};
+const NO_SITES = {
+  food_store: null,
+  furnace: null,
+  shipping_depot: null,
+  treasury: null,
+  warehouse: null,
+  workshop: null,
+};
 
 // A loaf of bread being made by hand from the country's wheat
 const job = (values: Partial<TribesJob> = {}): TribesJob => ({

@@ -20,6 +20,15 @@ export const Below = styled.div<{$split: boolean}>`
   }
 `;
 
+// The end of a building's card: its state, and the button that closes it
+export const CardEnd = styled.span`
+  align-items: center;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+`;
+
 // The question a destructive action asks before it runs
 export const Confirm = styled.div`
   animation: ${fadeIn} 0.2s ${easing.out} both;
@@ -74,10 +83,10 @@ export const Entities = styled.div`
   gap: 6px;
 `;
 
-export const Entity = styled.button<{$selected: boolean}>`
+export const Entity = styled.button`
   align-items: center;
-  background: ${({$selected}) => ($selected ? palette.goldWash : palette.paper)};
-  border: 1px solid ${({$selected}) => ($selected ? palette.gold : palette.line)};
+  background: ${palette.paper};
+  border: 1px solid ${palette.line};
   border-radius: 12px;
   color: ${palette.text};
   cursor: pointer;
@@ -110,6 +119,18 @@ export const EntityMain = styled.span`
   small {
     color: ${palette.muted};
     font-size: 12px;
+  }
+`;
+
+// The card of the building that is open under the plot map. A building with no place of its own has only this card,
+// kept to a width its lines read well at.
+export const Inside = styled.div<{$alone: boolean}>`
+  animation: ${fadeIn} 0.2s ${easing.out} both;
+  margin-top: 20px;
+  max-width: ${({$alone}) => ($alone ? '720px' : 'none')};
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
   }
 `;
 
@@ -184,6 +205,14 @@ export const MenuSource = styled.div`
 
   @media (max-width: ${breakpoints.mini}) {
     flex-basis: 100%;
+  }
+`;
+
+// The building that is open under the plot map. It takes the focus when an entry in the list opened it, since the
+// entry goes away with the list.
+export const Opened = styled.div`
+  &:focus {
+    outline: none;
   }
 `;
 

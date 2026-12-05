@@ -5,7 +5,14 @@ import {testState} from '../testState';
 import {buildChoices, buildGroup, buildProblem, shelfNote} from './Build';
 
 const NOW = Date.parse('2026-12-10T12:00:00Z');
-const NO_SITES = {food_store: null, furnace: null, treasury: null, warehouse: null, workshop: null};
+const NO_SITES = {
+  food_store: null,
+  furnace: null,
+  shipping_depot: null,
+  treasury: null,
+  warehouse: null,
+  workshop: null,
+};
 
 // A country with the server's kind of catalog: every building costs 20 timber and 20 stone, and each defense and
 // weapon is made of crafted materials of its own

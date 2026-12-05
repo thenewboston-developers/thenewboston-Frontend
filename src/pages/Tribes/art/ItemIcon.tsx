@@ -15,6 +15,10 @@ const COAL_MID = '#5a626a';
 const COAL_SHADE = '#363b40';
 const CRUST = '#b47a30';
 const CRUST_DARK = '#93601f';
+// The shipping depot's green tiles, in the tones they have on the map
+const DEPOT = '#47916c';
+const DEPOT_DARK = '#2f6c50';
+const DEPOT_LIGHT = '#6bb18b';
 const DOOR = '#3d8fb1';
 const DOOR_DARK = '#2b6c89';
 const FIRE = '#f39a35';
@@ -591,6 +595,51 @@ const ART: Record<string, ReactNode> = {
       <path d="M21 7.5V15" stroke={art.cloth} strokeWidth="1.3" />
       <rect fill={art.stoneLight} height="7.5" rx="1" width="10" x="16" y="14.5" />
       <rect fill={art.stoneBright} height="2.4" rx="1" width="10" x="16" y="14.5" />
+    </>
+  ),
+  shipping_depot: (
+    <>
+      {ground(20, 22.5)}
+      <rect fill={PLASTER} height="20.5" width="27" x="12" y="20" />
+      <rect fill={PLASTER_SHADE} height="20.5" opacity="0.6" width="6.5" x="32.5" y="20" />
+      <path d="M12.9 20.5V30M38.1 20.5V40.5" stroke={art.woodDark} strokeWidth="1.8" />
+      <path d="M29.6 40.5V30.4a3.8 3.8 0 0 1 7.6 0V40.5Z" fill={art.woodDark} />
+      <path d="M30.8 40.5V30.5a2.6 2.6 0 0 1 5.2 0V40.5Z" fill={DEPOT} />
+      <path d="M33.4 28.2V40.5" opacity="0.7" stroke={DEPOT_DARK} strokeWidth="0.8" />
+      <path d="M8 21L25.5 3.5L43 21Z" fill={DEPOT} />
+      <path
+        d="M22 9.5h7v5.8h-7ZM13.8 15.3H18.5V21H11.5V17.6ZM32.5 15.3H37.2L39.5 17.6V21H32.5Z"
+        fill={DEPOT_LIGHT}
+        opacity="0.6"
+      />
+      <path d="M18.5 15.3h7V21h-7Z" fill={DEPOT_DARK} opacity="0.35" />
+      <path d="M25.5 3.5L43 21H33.5Z" fill={DEPOT_DARK} opacity="0.55" />
+      <path
+        d={
+          'M19.6 9.5H31.4M13.9 15.3H37.1M25.5 5V9.5M22 9.5V15.3M29 9.5V15.3' +
+          'M11.5 17.7V21M18.5 15.3V21M25.5 15.3V21M32.5 15.3V21M39.5 17.7V21'
+        }
+        opacity="0.8"
+        stroke={DEPOT_DARK}
+        strokeWidth="0.8"
+      />
+      <path d="M8.7 20.5L25.5 3.6" stroke={DEPOT_LIGHT} strokeLinecap="round" strokeWidth="1.1" />
+      <rect fill={art.woodDark} height="1.9" rx="0.9" width="33" x="9" y="20.2" />
+      <path d="M4 30.6V27.4a3.2 3.2 0 0 1 3.2-3.2h6.1a3.2 3.2 0 0 1 3.2 3.2V30.6Z" fill={art.cloth} />
+      <path d="M12.3 24.2h1a3.2 3.2 0 0 1 3.2 3.2V30.6H12.3Z" fill={CLOTH_SHADE} />
+      <path d="M8.1 24.5V30.6M12.3 24.5V30.6" opacity="0.8" stroke={CLOTH_SHADE} strokeWidth="0.9" />
+      {crate(17.8, 23.6, 6.6)}
+      <rect fill={DEPOT} height="6" rx="0.8" width="25.5" x="2.5" y="29.8" />
+      <rect fill={DEPOT_LIGHT} height="1.6" rx="0.8" width="25.5" x="2.5" y="29.8" />
+      <rect fill={DEPOT_DARK} height="1.5" width="25.5" x="2.5" y="34.3" />
+      <circle cx="9" cy="36.4" fill={art.woodDark} r="5" />
+      <circle cx="9" cy="36.4" fill={art.woodCut} r="3.3" />
+      <path d="M9 33.1v6.6M5.7 36.4h6.6" stroke={art.wood} strokeWidth="1" />
+      <circle cx="9" cy="36.4" fill={art.woodDark} r="1.3" />
+      <circle cx="21.5" cy="36.4" fill={art.woodDark} r="5" />
+      <circle cx="21.5" cy="36.4" fill={art.woodCut} r="3.3" />
+      <path d="M21.5 33.1v6.6M18.2 36.4h6.6" stroke={art.wood} strokeWidth="1" />
+      <circle cx="21.5" cy="36.4" fill={art.woodDark} r="1.3" />
     </>
   ),
   stone: (

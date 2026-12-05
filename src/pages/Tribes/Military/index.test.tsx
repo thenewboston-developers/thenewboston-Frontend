@@ -483,7 +483,14 @@ test('compares what can be built, with the countries each weapon could reach fro
   // A country known to have no workshop is told what that rules out
   state.tribes[0] = {
     ...state.tribes[0],
-    sites: {food_store: null, furnace: null, treasury: null, warehouse: null, workshop: null},
+    sites: {
+      food_store: null,
+      furnace: null,
+      shipping_depot: null,
+      treasury: null,
+      warehouse: null,
+      workshop: null,
+    },
   };
   await render();
   expect(container).toHaveTextContent('Your country has no workshop yet, so only what needs none can be built.');

@@ -317,6 +317,12 @@ export const StorageHead = styled.div`
   }
 `;
 
+// The one thing to press on a storage tile: the way to the place itself
+export const StoreAction = styled.div`
+  display: flex;
+  margin-top: 4px;
+`;
+
 // The place's name, with its "Full" or "Nearly full" mark beside it while there is room and under it when there is not
 export const StoreName = styled.div`
   align-items: center;

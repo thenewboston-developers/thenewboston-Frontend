@@ -1,6 +1,6 @@
 import {Tribe, TribesState, TribesStore, TribesUnit} from 'types/tribes';
 
-import {count, label, ownedPlots, plural} from '../common';
+import {count, label, ownedPlots, plural, siteLink} from '../common';
 import {
   daysText,
   fullness,
@@ -8,6 +8,7 @@ import {
   goodsName,
   mealDays,
   packMeals,
+  packStep,
   storeLevel,
   storeSummaries,
   waitingOutput,
@@ -116,9 +117,10 @@ export const housesVital = (state: TribesState, tribe: Tribe, canPlay: boolean) 
 };
 
 // The quickest way to put meals in the food store. Meals in the viewer's pack feed no one, so storing them comes
-// before making more, and Production opens on the form that makes a meal.
-const feedStep = (state: TribesState, stray: number) => {
-  if (stray) return {section: 'inventory', text: 'Store your meals'};
+// before making more: the food store opens on the map, beside the pack. Production opens on the form that makes a
+// meal.
+const feedStep = (state: TribesState, tribe: Tribe, stray: number) => {
+  if (stray) return {section: siteLink(tribe, 'food_store'), text: 'Store your meals'};
   const meal = state.catalog.food_items.find((item) => isMeal(state.catalog, item));
   return {section: meal ? `production?craft=${meal}` : 'production', text: 'Craft food'};
 };
@@ -147,8 +149,8 @@ export const mealsVital = (state: TribesState, tribe: Tribe, now: number, canPla
   const short = note.signal === 'alert' || note.signal === 'warn';
   const action: VitalAction =
     canPlay && short
-      ? {primary: true, ...feedStep(state, packMeals(goods(state, tribe)))}
-      : {primary: false, section: 'inventory', text: 'See the food store'};
+      ? {primary: true, ...feedStep(state, tribe, packMeals(goods(state, tribe)))}
+      : {primary: false, section: siteLink(tribe, 'food_store'), text: 'See the food store'};
   return {action, daily, days, fill, left, mark: left > 0 && scale > 0 ? left / scale : null, note, stock};
 };
 
@@ -295,7 +297,7 @@ const packNeed = (state: TribesState, tribe: Tribe, now: number): BriefingItem |
   const remedy = 'Move goods to the warehouse or food store, or use them.';
   if (full && stopped)
     return {
-      action: {section: 'inventory', text: 'Open inventory'},
+      action: packStep(state, tribe),
       detail: `${broughtIn(stopped)} ${remedy}`,
       headline: `Your pack is full and your ${goodsName(stopped.item)} gather stopped.`,
       key: 'pack',
@@ -303,7 +305,7 @@ const packNeed = (state: TribesState, tribe: Tribe, now: number): BriefingItem |
     };
   if (full)
     return {
-      action: {section: 'inventory', text: 'Open inventory'},
+      action: packStep(state, tribe),
       detail: `A gather into a full pack ends at once. ${remedy}`,
       headline: 'Your pack is full.',
       key: 'pack',
@@ -334,11 +336,10 @@ const storesNeed = (state: TribesState, tribe: Tribe): BriefingItem | null => {
   const one = full.length === 1;
   const [level] = levels;
   return {
-    // One store that can still grow opens on the map, where it is upgraded
-    action:
-      one && grows && level
-        ? {section: `world?plot=${level.plotId}`, text: 'Open it on the map'}
-        : {section: 'inventory', text: 'Open inventory'},
+    // A store is emptied and upgraded where it stands. One opens on the map; two stand together on the capital.
+    action: one
+      ? {section: siteLink(tribe, full[0]), text: 'Open it on the map'}
+      : {section: level ? `world?plot=${level.plotId}` : 'world', text: 'Open the map'},
     detail: `Nothing can be collected or moved into ${one ? 'it' : 'them'}. ${
       grows ? `Upgrade ${one ? 'it' : 'them'} on the map, or use or sell goods.` : 'Use or sell goods to make room.'
     }`,
@@ -361,9 +362,10 @@ const outputNeed = (state: TribesState, tribe: Tribe): BriefingItem | null => {
   const one = full.length === 1;
   const plot = one ? state.plots.find((entry) => entry.id === first.plot_id) : undefined;
   const stopped = one ? 'It has stopped producing.' : 'They have stopped producing.';
-  // One building is collected from where it stands. Several are collected from on the Inventory page, which is also
-  // where room is made when their stores have none.
-  let action = {section: 'inventory', text: open.length ? 'Collect' : 'Open inventory'};
+  // One building is collected from where it stands. Several are collected from at the store they feed, which is also
+  // where room is made when it has none.
+  const [target = 'warehouse'] = open.length ? open : stores;
+  let action = {section: siteLink(tribe, target), text: open.length ? 'Collect' : `Open ${STORES[target]}`};
   if (plot && open.length) action = {section: `world?plot=${plot.id}`, text: 'Collect'};
   return {
     action,
@@ -406,7 +408,7 @@ const needs = (state: TribesState, tribe: Tribe, now: number): BriefingItem[] =>
   const meals = mealsVital(state, tribe, now, true);
   const pack = packNeed(state, tribe, now);
   const stray = packMeals(goods(state, tribe));
-  const feed = feedStep(state, stray);
+  const feed = feedStep(state, tribe, stray);
   const carried = `The ${plural(stray, 'meal')} in your pack ${stray === 1 ? 'feeds' : 'feed'} no one.`;
   const hungry: BriefingItem | null = tribe.hungry
     ? {
@@ -480,8 +482,10 @@ const buildingsMove = (tribe: Tribe): BriefingItem => {
       key: 'buildings',
       signal: 'plain',
     };
+  // Goods are collected at the store their buildings feed, so the one with the most waiting opens
+  const [warehouse, foodStore] = waiting;
   return {
-    action: {section: 'inventory', text: 'Collect'},
+    action: {section: siteLink(tribe, foodStore.goods > warehouse.goods ? 'food_store' : 'warehouse'), text: 'Collect'},
     detail: `${plural(amount, 'good')} ${amount === 1 ? 'waits' : 'wait'} in ${plural(buildings, 'building')}. ${
       buildings === 1 ? 'It stops when it is' : 'They stop when they are'
     } full.`,

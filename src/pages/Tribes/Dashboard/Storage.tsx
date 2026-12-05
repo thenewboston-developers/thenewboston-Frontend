@@ -4,7 +4,7 @@ import {ArrowRight, Package, UserRound} from 'lucide-react';
 import {Tribe, TribesState} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
-import {count} from '../common';
+import {count, siteLink} from '../common';
 import AnimatedNumber from '../components/AnimatedNumber';
 import Flag from '../components/Flag';
 import {fullness, PLACE_NAMES, storeLevel, storeSummaries, StoreSummary} from '../Inventory/model';
@@ -12,13 +12,25 @@ import {StorageMeter} from '../Inventory/Storage';
 
 import * as S from './Styles';
 
-// One storage place at a glance. It is drawn like its tile on the Inventory page, which adds what fills it. A country
-// store also says its level, since its level is where all of its room comes from.
-const Store = ({state, store, tribe}: {state: TribesState; store: StoreSummary; tribe: Tribe}) => {
+// One storage place at a glance, with the way to it: a country store is opened on the map, where it stands, and the
+// pack on the Inventory page. A country store also says its level, since its level is where all of its room comes
+// from.
+const Store = ({
+  go,
+  state,
+  store,
+  tribe,
+}: {
+  go?: (section: string) => void;
+  state: TribesState;
+  store: StoreSummary;
+  tribe: Tribe;
+}) => {
   const id = useId();
   const level = fullness(store);
   const name = PLACE_NAMES[store.place];
   const reached = store.place === 'pack' ? null : storeLevel(state, tribe, store.place);
+  const section = store.place === 'pack' ? 'inventory' : siteLink(tribe, store.place);
   return (
     <S.Store $place={store.place} aria-labelledby={id}>
       <S.StoreHead>
@@ -57,6 +69,13 @@ const Store = ({state, store, tribe}: {state: TribesState; store: StoreSummary; 
         </span>
       </S.StoreCount>
       <StorageMeter label={`${name} space`} store={store} />
+      {go && (
+        <S.StoreAction>
+          <S.Button $secondary $size="small" onClick={() => go(section)} type="button">
+            {store.place === 'pack' ? 'Open inventory' : `Open the ${name.toLowerCase()}`} <ArrowRight size={14} />
+          </S.Button>
+        </S.StoreAction>
+      )}
     </S.Store>
   );
 };
@@ -81,15 +100,10 @@ const Storage = ({go, state, tribe}: {go?: (section: string) => void; state: Tri
             Goods listed for sale or set aside for work still take space.
           </S.Muted>
         </div>
-        {go && (
-          <S.Button $secondary $size="small" onClick={() => go('inventory')} type="button">
-            Open inventory <ArrowRight size={14} />
-          </S.Button>
-        )}
       </S.StorageHead>
       <S.StoreStrip>
         {stores.map((store) => (
-          <Store key={store.place} state={state} store={store} tribe={tribe} />
+          <Store go={go} key={store.place} state={state} store={store} tribe={tribe} />
         ))}
       </S.StoreStrip>
     </S.Card>

@@ -7,6 +7,7 @@ import ItemIcon from '../art/ItemIcon';
 import {count, duration} from '../common';
 import EmptyState from '../components/EmptyState';
 import Progress from '../components/Progress';
+import {packStep} from '../Inventory/model';
 
 import Finish from './Finish';
 import {
@@ -214,11 +215,11 @@ const Queue = ({act, busy, canPlay, go, now, overview, state, tribe}: TribesPane
           <small>
             A stopped gather does not start again.{' '}
             {go ? (
-              <S.TextButton onClick={() => go('inventory')} type="button">
-                Make room in Inventory
+              <S.TextButton onClick={() => go(packStep(state, tribe).section)} type="button">
+                Make room in your pack
               </S.TextButton>
             ) : (
-              'Make room in Inventory'
+              'Make room in your pack'
             )}
             , then queue another.
           </small>

@@ -328,9 +328,11 @@ export const Closed = styled.p`
   }
 `;
 
+// One column that never grows past the card: the amount field would otherwise push it wider than a phone
 export const Coins = styled.form`
   display: grid;
   gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
 `;
 
 // The button that collects from the buildings that feed a store, with what waits there beside it
@@ -366,10 +368,12 @@ export const Composer = styled.form`
   gap: 14px;
 `;
 
+// One column that never grows past the form: the amount field would otherwise push it wider than a phone
 export const ComposerColumn = styled.div`
   align-content: start;
   display: grid;
   gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
 `;
 
@@ -575,44 +579,6 @@ export const Level = styled.span<{$level: 'full' | 'high'}>`
 `;
 
 // What stands in for the warehouse and food store of a player without a country
-export const Locked = styled.div`
-  align-items: center;
-  color: ${PLACE_FRAMES.warehouse.pale};
-  display: grid;
-  font-size: 13px;
-  gap: 10px;
-  justify-items: center;
-  line-height: 1.55;
-  padding: 26px 18px;
-  text-align: center;
-
-  > svg {
-    color: ${PLACE_FRAMES.warehouse.tint};
-  }
-
-  strong {
-    color: ${palette.white};
-    font-size: 15px;
-    font-weight: 700;
-  }
-
-  span {
-    max-width: 340px;
-  }
-`;
-
-// The forms under the stores: sending goods beyond the player's own storage, and TNB
-export const Lower = styled.div`
-  align-items: start;
-  display: grid;
-  gap: 18px;
-  grid-template-columns: minmax(0, 1fr);
-
-  @container (min-width: 940px) {
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-  }
-`;
-
 export const Meter = styled.div<{$onDark?: boolean}>`
   background: ${({$onDark}) => ($onDark ? 'rgba(0, 0, 0, 0.32)' : '#ece6d6')};
   border-radius: 999px;
@@ -1085,7 +1051,7 @@ export const PlaceLegend = styled.div`
   justify-content: space-between;
 `;
 
-// The level of a country store and what its levels hold, with the way to it on the map
+// The level of a country store and what its levels hold
 export const PlaceLevel = styled.p`
   align-items: flex-start;
   display: flex;
@@ -1105,32 +1071,6 @@ export const PlaceLevel = styled.p`
     flex: 1 1 200px;
     min-width: 0;
     opacity: 0.9;
-  }
-`;
-
-// A link written on the frame of a place. White keeps 4.5:1 there.
-export const PlaceLink = styled.button`
-  align-items: center;
-  background: none;
-  border: 0;
-  border-radius: 6px;
-  color: ${palette.white};
-  cursor: pointer;
-  display: inline-flex;
-  font: inherit;
-  font-weight: 650;
-  gap: 4px;
-  padding: 0;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-
-  &:hover {
-    color: ${palette.goldBright};
-  }
-
-  &:focus-visible {
-    box-shadow: ${shadows.focus};
-    outline: none;
   }
 `;
 
@@ -1188,15 +1128,18 @@ export const PlaceRoom = styled.p`
 
 // One column on a phone, with the player's pack first. Once there is room the pack stands on the left, as the
 // player's own place does everywhere in the game, and the country's warehouse and food store on the right.
-export const Places = styled.div`
+// The pack beside a country store, or beside the way to the country's buildings when it stands on its own. On its
+// own the pack keeps the width it has beside a store, and the rest of the row is for the card next to it.
+export const Places = styled.div<{$alone?: boolean}>`
   align-items: start;
   display: grid;
-  gap: 50px 22px;
+  gap: ${({$alone}) => ($alone ? '26px 22px' : '50px 22px')};
   grid-template-columns: minmax(0, 1fr);
   padding-top: 30px;
 
   @container (min-width: ${SIDE_BY_SIDE}) {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    grid-template-columns: ${({$alone}) =>
+      $alone ? 'minmax(0, 480px) minmax(0, 1fr)' : 'minmax(0, 5fr) minmax(0, 7fr)'};
   }
 `;
 
@@ -1879,5 +1822,105 @@ export const TileTags = styled.span<{$place: Place}>`
   > span[data-kind='reserved'] {
     background: ${PLACE_COLORS.warehouse.wash};
     color: ${PLACE_COLORS.warehouse.text};
+  }
+`;
+
+// The way to the country's buildings on the map, beside the pack
+export const Town = styled.section`
+  background: ${palette.white};
+  border: 1px solid ${palette.line};
+  border-radius: 18px;
+  box-shadow: ${shadows.card};
+  color: ${palette.text};
+  min-width: 0;
+  padding: 20px 22px;
+
+  h3 {
+    font-size: 17px;
+    margin: 0 0 4px;
+  }
+`;
+
+// One building to a row: its picture, what it is and how it stands, and the button that opens it. The button drops
+// under the words where the row is too narrow for both.
+export const TownList = styled.ul`
+  container-type: inline-size;
+  display: grid;
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+
+  li {
+    align-items: center;
+    border-top: 1px solid ${palette.line};
+    display: grid;
+    gap: 8px 12px;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    padding: 12px 0;
+  }
+
+  li:last-child {
+    padding-bottom: 0;
+  }
+
+  @container (max-width: 430px) {
+    li {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    li > button {
+      grid-column: 2;
+      justify-self: start;
+    }
+  }
+`;
+
+// What stands in for the country's buildings while the player has no country
+export const TownLocked = styled.div`
+  align-items: center;
+  color: ${palette.muted};
+  display: grid;
+  font-size: 13px;
+  gap: 8px;
+  justify-items: center;
+  line-height: 1.55;
+  padding: 18px 8px;
+  text-align: center;
+
+  > svg {
+    color: ${palette.faint};
+  }
+
+  h3 {
+    color: ${palette.text};
+    font-size: 15px;
+    margin: 0;
+  }
+
+  p {
+    margin: 0;
+    max-width: 340px;
+  }
+`;
+
+export const TownText = styled.div`
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+
+  strong {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    font-size: 14.5px;
+    font-weight: 700;
+    gap: 4px 8px;
+    line-height: 1.3;
+  }
+
+  span {
+    color: ${palette.muted};
+    font-size: 12.5px;
+    line-height: 1.45;
   }
 `;

@@ -1,6 +1,6 @@
 import {Tribe, TribesAccount, TribesActionData, TribesCapacity, TribesState, TribesStore} from 'types/tribes';
 
-import {count, itemKind, label, plural, storeOf} from '../common';
+import {count, itemKind, label, plural, siteLink, storeOf} from '../common';
 import {availableRoom} from '../economy';
 
 // Where goods can sit. A player's pack is theirs alone; the warehouse (materials) and the food store (food) belong
@@ -379,6 +379,20 @@ export const fullness = (store: StoreSummary) => {
 // The meals a pack holds free to move. Citizens eat only from the food store, so these feed no one.
 export const packMeals = (list: Good[]) =>
   list.filter((good) => good.kind === 'meal').reduce((sum, good) => sum + good.pack, 0);
+
+// Where a player makes room in their pack: the country's store that takes the most of what the pack holds, opened on
+// the map beside the pack. A player with no country, or with nothing in their pack a store takes, gets the Inventory
+// page, which shows the pack.
+export const packStep = (state: TribesState, tribe?: Tribe) => {
+  const held: Record<TribesStore, number> = {food_store: 0, warehouse: 0};
+  goods(state, tribe).forEach((good) => {
+    held[good.store] += good.pack;
+  });
+  const store: TribesStore = held.food_store > held.warehouse ? 'food_store' : 'warehouse';
+  return held[store] && tribe?.sites?.[store]
+    ? {section: siteLink(tribe, store), text: `Open the ${PLACE_NAMES[store].toLowerCase()}`}
+    : {section: 'inventory', text: 'Open inventory'};
+};
 
 // The level of the country's warehouse or food store, and what its levels hold. All of a store's room comes from its
 // level, so the first level holds whatever the levels above it do not account for: more than the others in a food

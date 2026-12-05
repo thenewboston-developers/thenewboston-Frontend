@@ -72,6 +72,20 @@ const seasoned = () => {
 
 const lines = () => Array.from(container.querySelectorAll('ol > li')).map((item) => item.textContent);
 
+// Gives the country its town: the buildings on the capital that goods and TNB move in and out at
+const withTown = (state: TribesState) => {
+  const site = {level: 1, plot_id: 1, status: 'ready', x: 0, y: 0};
+  state.tribes[0].sites = {
+    food_store: {...site, id: 12},
+    furnace: null,
+    shipping_depot: {...site, id: 14},
+    treasury: {...site, id: 13},
+    warehouse: {...site, id: 11},
+    workshop: null,
+  };
+  return state;
+};
+
 beforeEach(() => {
   jest.clearAllMocks();
   localStorage.clear();
@@ -113,7 +127,7 @@ test('shows houses, meals, land and army, each with a button for the move that f
 });
 
 test('names the move a figure calls for on its button, and opens the place it is made', async () => {
-  const state = testState();
+  const state = withTown(testState());
   state.tribes[0].shelter = 2;
   state.tribes[0].food = 0;
   state.tribes[0].hungry = true;
@@ -138,7 +152,8 @@ test('names the move a figure calls for on its button, and opens the place it is
   expect(vital('Houses').textContent).toContain('Every house is taken. Build another to welcome a new citizen.');
   expect(moves()).toEqual([
     ['Build a house', 'world?build=housing'],
-    ['Store your meals', 'inventory'],
+    // Meals are stored at the food store, which opens on the map
+    ['Store your meals', 'world?plot=1&place=food_store'],
     ['Add a building', 'world?build=any'],
     ['Aim it', 'military?weapon=31'],
   ]);
@@ -151,13 +166,13 @@ test('names the move a figure calls for on its button, and opens the place it is
 });
 
 test('only offers a look around to someone who cannot play', async () => {
-  const state = testState();
+  const state = withTown(testState());
   state.tribes[0].shelter = 2;
   await render(state, {canPlay: false});
 
   expect(moves()).toEqual([
     ['See citizens', 'rosters'],
-    ['See the food store', 'inventory'],
+    ['See the food store', 'world?plot=1&place=food_store'],
     ['Open the map', 'world'],
     ['Open Military', 'military'],
   ]);
@@ -182,8 +197,8 @@ test('draws a large country as one bar and sums up a long list of buildings', as
   expect(buildings.lastElementChild!.textContent).toBe('+3and 3 more kinds');
 });
 
-test('shows the room left in the warehouse, the food store and the pack', async () => {
-  const state = testState();
+test('shows the room left in the warehouse, the food store and the pack, with the way to each', async () => {
+  const state = withTown(testState());
   state.tribes[0].storage = {food: {capacity: 100, used: 90}, materials: {capacity: 100, used: 120}};
   await render(state);
 
@@ -206,6 +221,11 @@ test('shows the room left in the warehouse, the food store and the pack', async 
     'A full pack stops your gathering. A full warehouse or food store takes nothing more from buildings or packs.',
   );
 
+  // A country store is opened where it stands on the map, and the pack on the Inventory page
+  await act(async () => buttonWith('Open the warehouse').click());
+  expect(go).toHaveBeenLastCalledWith('world?plot=1&place=warehouse');
+  await act(async () => buttonWith('Open the food store').click());
+  expect(go).toHaveBeenLastCalledWith('world?plot=1&place=food_store');
   await act(async () => buttonWith('Open inventory').click());
   expect(go).toHaveBeenLastCalledWith('inventory');
 });
@@ -217,6 +237,7 @@ test('says the level each country store has reached', async () => {
   state.tribes[0].sites = {
     food_store: {...site, id: 12},
     furnace: null,
+    shipping_depot: {...site, id: 14},
     treasury: {...site, id: 13},
     warehouse: {...site, id: 11, level: 3},
     workshop: null,

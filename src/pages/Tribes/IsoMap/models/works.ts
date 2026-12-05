@@ -230,15 +230,15 @@ const bellowsOutline = (scale = 1) => [
 ];
 
 // A timber post on a stone pad, its foot on the ground at (x, z) and its top at `top`
-const post = (x: number, z: number, top: number, seed: number, thick = 0.09) => [
+export const post = (x: number, z: number, top: number, seed: number, thick = 0.09) => [
   stone(thick + 0.07, 0.09, thick + 0.07, x, 0.02, z, seed),
   chunk(thick, top - 0.1, thick, 'timber', x, 0.1, z, {radius: 0.022}),
 ];
 
 // The tones a wall or a crate of sawn planks is made of
-const PLANKS: Color[] = ['plank', 'woodLight', 'plank', '#c9955b', 'woodLight'];
+export const PLANKS: Color[] = ['plank', 'woodLight', 'plank', '#c9955b', 'woodLight'];
 
-const pick = (paints: Color[], seed: number, index = 0) =>
+export const pick = (paints: Color[], seed: number, index = 0) =>
   paints[Math.floor(hash(seed, index, 3) * paints.length) % paints.length];
 
 interface Boarding {
@@ -616,7 +616,7 @@ const trestle = (x: number, z: number, tall: number, long: number) => [
 ];
 
 // A spoked cart wheel standing on y = 0 around x = 0, its axle along z
-const cartWheel = (radius: number, seed: number, count = 8) => {
+export const cartWheel = (radius: number, seed: number, count = 8) => {
   const parts: Object3D[] = [];
   const middle = radius - 0.028;
   for (let index = 0; index < count; index += 1) {
@@ -920,7 +920,7 @@ const SHINGLES = {paint: 'roofBlue', under: 'roofBlueUnder'} as const;
 
 // One leaf of a plank door hung at the origin and reaching toward +x, on a wall at z = 0 that faces +z: painted
 // planks under two iron strap hinges, a brace and a ring to pull it by
-const doorLeaf = (wide: number, tall: number, paint: Color, seed: number) => {
+export const doorLeaf = (wide: number, tall: number, paint: Color, seed: number) => {
   const planks = Math.max(2, Math.round(wide / 0.13));
   const each = wide / planks;
   const parts: Object3D[] = [];

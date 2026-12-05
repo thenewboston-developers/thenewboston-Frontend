@@ -2,6 +2,7 @@
 
 import {catapult} from './catapult';
 import {barricade, fortress, stoneWall} from './defenses';
+import {shippingDepot} from './depot';
 import {fallback} from './fallback';
 import {dock, warGalley} from './harbor';
 import {farm, house} from './homestead';
@@ -31,6 +32,7 @@ export const MODELS: Record<string, ModelBuilder> = {
   oil_well: oilWell,
   quarry,
   scorpion,
+  shipping_depot: shippingDepot,
   stone_wall: stoneWall,
   treasury,
   trebuchet,

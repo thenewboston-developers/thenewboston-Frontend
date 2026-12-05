@@ -8,7 +8,18 @@ import {CircleAlert, Crosshair, Hammer, Lock, Shield, X} from 'lucide-react';
 import {Tribe, TribesAccount, TribesBuilding, TribesPanelProps, TribesPlot, TribesState} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
-import {count, date, duration, isFacility, isTown, label, memberName, storeOf} from '../common';
+import {
+  AccountField,
+  count,
+  date,
+  duration,
+  hasLevels,
+  isFacility,
+  isTown,
+  label,
+  memberName,
+  storeOf,
+} from '../common';
 import Flag from '../components/Flag';
 import {goodsName} from '../Inventory/model';
 import {VEIN_TERRAINS} from '../IsoMap/placement';
@@ -27,18 +38,18 @@ const OPEN = ['queued', 'working'];
 const TOWN_NOTES: Record<string, string> = {
   food_store:
     'Every country has one food store, on its capital since kickoff. It cannot be demolished, and it grows only by upgrading.',
+  shipping_depot:
+    'Every country has one shipping depot, on its capital since kickoff. It cannot be upgraded or demolished.',
   treasury: 'Every country has one treasury, on its capital since kickoff. It cannot be upgraded or demolished.',
   warehouse:
     'Every country has one warehouse, on its capital since kickoff. It cannot be demolished, and it grows only by upgrading.',
 };
 
-// Only buildings have levels, and the treasury has just the one
+// Only buildings have levels, and the treasury and the shipping depot have just the one
 const statusText = (catalog: Catalog, building: TribesBuilding) => {
   if (building.status === 'constructing') return 'Under construction';
   if (building.status === 'upgrading') return `Upgrading to level ${building.level + 1}`;
-  return entityKind(catalog, building.item) === 'building' && building.item !== 'treasury'
-    ? `Level ${building.level}`
-    : 'Ready';
+  return hasLevels(catalog, building.item) ? `Level ${building.level}` : 'Ready';
 };
 
 // How much the country's warehouse or food store holds of what it has room for
@@ -56,7 +67,9 @@ export const EntityCard = ({
   leader,
   now,
   onChanged,
+  onClose,
   onRemoved,
+  onSource,
   own,
   plot,
   source,
@@ -66,9 +79,13 @@ export const EntityCard = ({
   building: TribesBuilding;
   leader: boolean;
   onChanged: () => void;
-  // After a demolition or a cancelled construction, which takes the building's card and its entry in the list away:
-  // the focus moves to the list
+  // Puts the player back on the plot. Left out where the place opened above this card has the button for it.
+  onClose?: () => void;
+  // After a demolition or a cancelled construction, which takes the building's card away: the focus moves to the
+  // list of what is left on the plot
   onRemoved: (id: number) => void;
+  // Chooses where an upgrade takes its materials from
+  onSource: (source: TribesAccount) => void;
   own: boolean;
   plot: TribesPlot;
   source: TribesAccount;
@@ -108,12 +125,11 @@ export const EntityCard = ({
   const keepButton = useRef<HTMLButtonElement>(null);
   const name = label(building.item).toLowerCase();
   const target = state.tribes.find((entry) => entry.id === unit?.target_id);
-  // Houses and the treasury stay as they are
+  // Houses, the treasury and the shipping depot stay as they are
   const upgradable =
-    kind === 'building' &&
+    hasLevels(catalog, building.item) &&
     building.status === 'ready' &&
     building.item !== 'house' &&
-    building.item !== 'treasury' &&
     building.level < catalog.max_building_level;
   // What one more level of a warehouse or food store adds
   const upgradeRoom = catalog.store_room?.[building.item as 'food_store' | 'warehouse'];
@@ -162,9 +178,10 @@ export const EntityCard = ({
     if (await act('queue_job', {building_id: building.id, kind: 'upgrade', plot_id: plot.id, source})) onChanged();
   };
 
-  // The card goes away with the building, and so does the building's entry in the list of what stands on the plot. Focus
-  // in either, or left on the page while the card still shows, moves to that list. A player who moved on while the
-  // order was on its way keeps their place, and the plot is only read again.
+  // The card goes away with the building, and so does the building's entry in the list of what stands on the plot,
+  // which a player who closed the card meanwhile is back on. Focus in either, or left on the page while the card still
+  // shows, moves to that list. A player who moved on while the order was on its way keeps their place, and the plot is
+  // only read again.
   const leave = () => {
     const active = document.activeElement;
     const onEntry = !!active?.closest(`[data-building-id="${building.id}"]`);
@@ -202,7 +219,14 @@ export const EntityCard = ({
           <ItemIcon item={building.item} size={30} />
           <strong>{label(building.item)}</strong>
         </S.RowMain>
-        <S.Badge $tone={building.status === 'ready' ? 'green' : 'gold'}>{statusText(catalog, building)}</S.Badge>
+        <W.CardEnd>
+          <S.Badge $tone={building.status === 'ready' ? 'green' : 'gold'}>{statusText(catalog, building)}</S.Badge>
+          {onClose && (
+            <S.Button $secondary $size="small" onClick={onClose} type="button">
+              <X size={14} /> Close
+            </S.Button>
+          )}
+        </W.CardEnd>
       </S.Row>
       <S.Hint>
         Tile {building.x + 1}, {building.y + 1} · {footprintLabel(building.size)}
@@ -307,6 +331,13 @@ export const EntityCard = ({
       )}
       {own && canPlay && upgradable && (
         <>
+          <AccountField
+            label="Upgrade with materials from"
+            mode="goods"
+            name={`upgrade-source-${building.id}`}
+            onChange={onSource}
+            value={source}
+          />
           <S.Hint>
             Upgrade: {duration(upgradeSeconds)} ·{' '}
             {Object.entries(upgradeNeeds)
@@ -400,31 +431,23 @@ export const EntityCard = ({
   );
 };
 
+// What stands on the open plot. An entry opens its building, which then takes the list's place under the plot map.
 export const EntityList = ({
   buildings,
   now,
   onSelect,
-  selectedId,
   state,
 }: {
   buildings: TribesBuilding[];
   now: number;
   onSelect: (id: number) => void;
-  selectedId: number | null;
   state: TribesState;
 }) => (
   <W.Entities>
     {buildings.map((building) => {
       const job = workOn(state.jobs, building.id);
       return (
-        <W.Entity
-          $selected={building.id === selectedId}
-          aria-pressed={building.id === selectedId}
-          data-building-id={building.id}
-          key={building.id}
-          onClick={() => onSelect(building.id)}
-          type="button"
-        >
+        <W.Entity data-building-id={building.id} key={building.id} onClick={() => onSelect(building.id)} type="button">
           <ItemIcon item={building.item} size={26} />
           <W.EntityMain>
             {label(building.item)}

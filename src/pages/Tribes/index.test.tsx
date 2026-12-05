@@ -130,6 +130,8 @@ const shiftEnter = async () =>
 // The heading of that list, where the focus goes when a demolition takes away what had it
 const onThisPlot = () =>
   Array.from(container.querySelectorAll('h3')).find((entry) => entry.textContent === 'On this plot');
+// The building that is open under the plot map, in place of the build menu and that list
+const openBuilding = (name: string) => container.querySelector<HTMLElement>(`[role="group"][aria-label="${name}"]`);
 // A plot's detail as the server sends it: every tile of the plot's own ground, and what stands there
 const plotDetail = (plotId: number, buildings: TribesBuilding[] = []): TribesPlotDetail => {
   const plot = state.plots.find((entry) => entry.id === plotId)!;
@@ -173,7 +175,14 @@ const farm: TribesBuilding = {
 // A house to stand beside the farm. Houses cannot be demolished.
 const house: TribesBuilding = {...farm, capacity: 0, id: 12, item: 'house', level: 1, rate: 0, x: 8, y: 8};
 // A country with none of its own buildings standing, and one of them as the snapshot lists it
-const NO_SITES = {food_store: null, furnace: null, treasury: null, warehouse: null, workshop: null};
+const NO_SITES = {
+  food_store: null,
+  furnace: null,
+  shipping_depot: null,
+  treasury: null,
+  warehouse: null,
+  workshop: null,
+};
 const site = (id: number, placed: Partial<TribesSite> = {}): TribesSite => ({
   id,
   level: 1,
@@ -851,12 +860,42 @@ test('opens a plot from the world map and builds what is picked from the menu wh
     tile_y: 3,
     source: 'tribe',
   });
-  // Nothing is left in hand, and the new site is open with its progress and the way to cancel it
+  // Nothing is left in hand. The build menu stays for the next building, and the new site joins the list.
   expect(menuCard('House')).toHaveAttribute('aria-pressed', 'false');
   expect(map('Plot map: choose')).toBeNull();
-  expect(entity('House')).toHaveAttribute('aria-pressed', 'true');
-  expect(container).toHaveTextContent('Tile 3, 4 · 2 × 2');
-  expect(container).toHaveTextContent('Under construction');
+  expect(openBuilding('House')).toBeNull();
+  expect(entity('House')).toHaveTextContent('Tile 3, 4 · Under construction');
+});
+
+test('shows only the building that is open under the plot map, and brings the build menu and the list back when it is closed', async () => {
+  servePlots({1: [farm, house]});
+  await render('world');
+  expect(menu()).toEqual(['House', 'Farm', 'Stone wall', 'Catapult']);
+  expect(onThisPlot()).toBeDefined();
+  expect(openBuilding('Farm')).toBeNull();
+  // An entry in the list opens its building. The list goes away with the entry that was pressed, so the focus moves
+  // to the building.
+  await act(async () => {
+    entity('Farm').focus();
+    entity('Farm').click();
+  });
+  expect(openBuilding('Farm')).toHaveFocus();
+  expect(openBuilding('Farm')).toHaveTextContent('Tile 5, 5 · 2 × 2');
+  expect(menuCards()).toHaveLength(0);
+  expect(onThisPlot()).toBeUndefined();
+  expect(entity('House')).toBeUndefined();
+  expect(container).not.toHaveTextContent('Build on this plot');
+  // Close puts the player back on the plot, on the entry of the building they were in
+  await act(async () => button('Close').click());
+  expect(openBuilding('Farm')).toBeNull();
+  expect(menu()).toEqual(['House', 'Farm', 'Stone wall', 'Catapult']);
+  expect(entity('Farm')).toHaveFocus();
+  // A building picked on the plot map opens the same way. The map's cursor is still on the farm, four tiles up and
+  // left of the house.
+  await pick('Plot map', [...repeat('ArrowRight', 4), ...repeat('ArrowDown', 4)]);
+  expect(openBuilding('House')).not.toBeNull();
+  expect(menuCards()).toHaveLength(0);
+  expect(onThisPlot()).toBeUndefined();
 });
 
 test('builds nothing over what stands there, and offers no demolition for a completed house', async () => {
@@ -876,6 +915,9 @@ test('builds nothing over what stands there, and offers no demolition for a comp
   expect(container).toHaveTextContent('Tile 1, 1: Grass, House');
   expect(button('Demolish · no refund')).toBeUndefined();
   expect(container).toHaveTextContent('A permanent home for one citizen. This house cannot be demolished.');
+  // The open house has taken the build menu's place, and closing it brings the menu back
+  expect(menuCards()).toHaveLength(0);
+  await act(async () => button('Close').click());
   // A new house held over the old one is not built: the map says why, and Enter sends nothing
   await act(async () => menuCard('House').click());
   expect(container).toHaveTextContent('House from tile 1, 1: Part of this footprint is already built on.');
@@ -1166,9 +1208,10 @@ test('cancels an upgrade the viewer ordered and keeps the building open', async 
   servePlots({1: [farm]});
   await act(async () => button('Cancel upgrade').click());
   expect(action).toHaveBeenCalledWith('cancel_job', {job_id: 32});
-  // The farm still stands, so its card stays and the plot is read again
+  // The farm still stands, so it stays open and the plot is read again
   expect(getTribesPlot).toHaveBeenCalledTimes(2);
-  expect(entity('Farm')).toHaveAttribute('aria-pressed', 'true');
+  expect(openBuilding('Farm')).not.toBeNull();
+  expect(button('Cancel upgrade')).toBeUndefined();
 });
 
 test('says on a card why it cannot be built yet, and why an upgrade cannot be queued, in the order the server checks', async () => {
@@ -1202,14 +1245,16 @@ test('says on a card why it cannot be built yet, and why an upgrade cannot be qu
   // that is the reason given, although the stone and the timber are still short.
   state = {...state, jobs: [fullQueue]};
   await render('world');
+  expect(container).toHaveTextContent('Your queue is too full: the upgrade would end over 24 hours from now.');
+  expect(container).not.toHaveTextContent('Country storage is short of');
+  expect(button('Upgrade')).toBeDisabled();
+  // The build menu, back once the farm is closed, gives the same reason
+  await act(async () => button('Close').click());
   expect(menuNote()).toHaveTextContent('Your work queue is too full for the house.');
   expect(menuNote()).not.toHaveTextContent('short of');
   expect(menuCard('House')).toHaveAttribute('aria-label', expect.stringContaining('Your work queue is too full.'));
   expect(menuCard('House')).not.toHaveTextContent('Short of');
   expect(button('View your queue')).toBeDefined();
-  expect(container).toHaveTextContent('Your queue is too full: the upgrade would end over 24 hours from now.');
-  expect(container).not.toHaveTextContent('Country storage is short of');
-  expect(button('Upgrade')).toBeDisabled();
   // An hour of work no longer fits before the tournament ends, though half an hour does
   state = {...state, jobs: [], tournament: {...state.tournament, ends_at: '2026-12-10T12:30:00Z'}};
   await render('world');
@@ -1348,12 +1393,14 @@ const withTown = () => {
   state.catalog.buildings = {
     ...state.catalog.buildings,
     food_store: {resource: null, size: 3},
+    shipping_depot: {resource: null, size: 2},
     treasury: {resource: null, size: 2},
     warehouse: {resource: null, size: 3},
     workshop: {resource: null, size: 2},
   };
   state.catalog.facilities = ['furnace', 'workshop'];
-  state.catalog.town = ['warehouse', 'food_store', 'treasury'];
+  state.catalog.town = ['warehouse', 'food_store', 'treasury', 'shipping_depot'];
+  state.catalog.unlevelled = ['treasury', 'shipping_depot'];
   state.tribes[0].capital_id = 1;
 };
 // What opens under the plot map for one of the country's places
@@ -1424,12 +1471,14 @@ test('leaves the country’s own buildings out of the build menu, and allows one
   );
 });
 
-test('opens the treasury, the warehouse and the food store from the plot map, and never offers to demolish them', async () => {
+// A town on the capital: the warehouse, the food store, the treasury and the shipping depot, side by side
+const serveTown = () => {
   withTown();
   state.tribes[0].inventory = {stone: 20, timber: 20};
   state.tribes[0].sites = {
     ...NO_SITES,
     food_store: site(42, {x: 4}),
+    shipping_depot: site(44, {x: 12}),
     treasury: site(43, {x: 8}),
     warehouse: site(41),
   };
@@ -1438,8 +1487,13 @@ test('opens the treasury, the warehouse and the food store from the plot map, an
       standing('warehouse', 41, {size: 3, x: 0, y: 0}),
       standing('food_store', 42, {size: 3, x: 4, y: 0}),
       standing('treasury', 43, {x: 8, y: 0}),
+      standing('shipping_depot', 44, {x: 12, y: 0}),
     ],
   });
+};
+
+test('opens the treasury, the warehouse and the food store from the plot map, and never offers to demolish them', async () => {
+  serveTown();
   await render('world');
   expect(place('Treasury')).toBeNull();
   // The treasury opens the form that deposits and withdraws TNB, under the map it was clicked on
@@ -1453,9 +1507,15 @@ test('opens the treasury, the warehouse and the food store from the plot map, an
   expect(container).not.toHaveTextContent('spaces used');
   expect(button('Upgrade')).toBeUndefined();
   expect(button('Demolish · no refund')).toBeUndefined();
-  // Close puts it away, and the treasury stays chosen on the map
+  // Nothing else shows under the map while it is open: the player is in the treasury
+  expect(menuCards()).toHaveLength(0);
+  expect(onThisPlot()).toBeUndefined();
+  expect(entity('Warehouse')).toBeUndefined();
+  // Close puts it away, and brings back the build menu and the list of what stands on the plot
   await act(async () => button('Close').click());
   expect(place('Treasury')).toBeNull();
+  expect(menu()).toContain('House');
+  expect(entity('Treasury')).toHaveFocus();
   // The warehouse and the food store open their shelves. Each grows only by upgrading.
   await act(async () => entity('Warehouse').click());
   expect(place('Warehouse')).toHaveTextContent('The country’s materials and tools.');
@@ -1464,12 +1524,63 @@ test('opens the treasury, the warehouse and the food store from the plot map, an
   expect(button('Collect from all buildings')).toBeDefined();
   expect(container).toHaveTextContent('It cannot be demolished, and it grows only by upgrading.');
   expect(button('Demolish · no refund')).toBeUndefined();
+  expect(menuCards()).toHaveLength(0);
+  await act(async () => button('Close').click());
   await act(async () => entity('Food store').click());
   expect(place('Warehouse')).toBeNull();
   expect(place('Food store')).toHaveTextContent('Citizens eat only the meals kept here.');
-  // Picking something to build puts the open place away, so the map is clear for placing
-  await act(async () => menuCard('House').click());
-  expect(place('Food store')).toBeNull();
+  expect(place('Food store')!.querySelector('[data-store="food_store"]')).not.toBeNull();
+});
+
+test('opens the shipping depot on the form that sends goods to another country', async () => {
+  serveTown();
+  state.viewer!.inventory = {timber: 5};
+  await render('world');
+  // It stands in every town from kickoff, so it is not in the build menu
+  expect(menu()).not.toContain('Shipping depot');
+  await act(async () => entity('Shipping depot').click());
+  const depot = place('Shipping depot')!;
+  expect(depot).toHaveTextContent(
+    'Goods sent to another country leave from here, out of your pack or out of the warehouse or the food store.',
+  );
+  expect(depot).toHaveTextContent('Send goods to another country');
+  expect(depot.querySelector('select')).toHaveValue('timber');
+  // Nothing is filled in for the player
+  expect(depot.querySelector<HTMLInputElement>('input[inputmode="numeric"]')).toHaveValue('');
+  // It has one level and stands for good, like the treasury
+  expect(openBuilding('Shipping depot')).toHaveTextContent('Ready');
+  expect(openBuilding('Shipping depot')).not.toHaveTextContent('Level 1');
+  expect(container).toHaveTextContent(
+    'Every country has one shipping depot, on its capital since kickoff. It cannot be upgraded or demolished.',
+  );
+  expect(button('Upgrade')).toBeUndefined();
+  expect(button('Demolish · no refund')).toBeUndefined();
+  expect(menuCards()).toHaveLength(0);
+});
+
+test('opens one of the country’s buildings for a link from another page, with the goods it was handed', async () => {
+  serveTown();
+  state.tribes[0].inventory = {bread: 8, stone: 20, timber: 20};
+  state.viewer!.inventory = {timber: 5};
+  // The Inventory page's way to the warehouse
+  await render('world?plot=1&place=warehouse');
+  expect(place('Warehouse')!.querySelector('[data-store="warehouse"]')).not.toBeNull();
+  expect(menuCards()).toHaveLength(0);
+  // A link opens its building once: closed, it stays closed
+  await act(async () => button('Close').click());
+  expect(place('Warehouse')).toBeNull();
+  expect(menu()).toContain('House');
+});
+
+test('opens the shipping depot on the stack a link handed it', async () => {
+  serveTown();
+  state.tribes[0].inventory = {bread: 8, stone: 20, timber: 20};
+  state.viewer!.inventory = {timber: 5};
+  await render('world?plot=1&place=shipping_depot&item=bread&from=country');
+  const depot = place('Shipping depot')!;
+  expect(depot.querySelector('select')).toHaveValue('bread');
+  expect(depot.querySelector<HTMLInputElement>('input[name$="-from"][value="country"]')).toBeChecked();
+  expect(depot.querySelector<HTMLInputElement>('input[inputmode="numeric"]')).toHaveValue('');
 });
 
 test('opens the workshop on what is made there and what it lets the country build, and hands over a weapon to place', async () => {
@@ -1515,6 +1626,7 @@ test('says when a production building is full, and what a collection left behind
   expect(container).toHaveTextContent(
     'It keeps what it makes until a citizen collects it into the food store, and stops when it is full.',
   );
+  await act(async () => button('Close').click());
   await act(async () => container.querySelector<HTMLButtonElement>('button[data-building-id="13"]')!.click());
   expect(container).toHaveTextContent('100 / 100 stored · 10 / hour');
   expect(container).toHaveTextContent(
@@ -1560,62 +1672,41 @@ test('leaves the player where they are when a slow demolition comes back after t
   await render('world');
   await act(async () => entity('Farm').click());
   await act(async () => button('Demolish · no refund').click());
-  // The demolition takes a while, and meanwhile the player opens the house
+  // The demolition takes a while, and meanwhile the player closes the farm and opens the house
   const finish = holdNextAction();
   await act(async () => button('Demolish farm').click());
+  await act(async () => button('Close').click());
   await act(async () => {
     entity('House').focus();
     entity('House').click();
   });
+  expect(openBuilding('House')).toHaveFocus();
+  servePlots({1: [house]});
   await finish(true);
   // The house stays open with the focus where the player put it, and the plot is read again
-  expect(entity('House')).toHaveAttribute('aria-pressed', 'true');
-  expect(entity('House')).toHaveFocus();
+  expect(openBuilding('House')).toHaveFocus();
   expect(container).toHaveTextContent('A permanent home for one citizen. This house cannot be demolished.');
   expect(getTribesPlot).toHaveBeenCalledTimes(2);
 });
 
-test('moves the focus to the list when a slow demolition takes away the entry the player tabbed to', async () => {
+test('moves the focus to the list when a slow demolition takes away the entry the player went back to', async () => {
   servePlots({1: [farm, house]});
   await render('world');
   await act(async () => entity('Farm').click());
   await act(async () => button('Demolish · no refund').click());
   const finish = holdNextAction();
   await act(async () => button('Demolish farm').click());
-  // The demolition takes a while. Meanwhile the player tabs on from the question, out of the farm's card, to the farm's
-  // own entry in the list.
-  await act(async () => nextStop(button('Demolish farm'))!.focus());
+  // The demolition takes a while. Meanwhile the player closes the farm, which puts them on the farm's own entry in the
+  // list.
+  await act(async () => button('Close').click());
   expect(entity('Farm')).toHaveFocus();
   // The demolition goes through, and the plot read again holds only the house
   servePlots({1: [house]});
   await finish(true);
-  // The farm's card and its entry are gone, and the focus is on the list rather than on the page
+  // The farm's entry is gone, and the focus is on the list rather than on the page
   expect(button('Demolish · no refund')).toBeUndefined();
   expect(entity('Farm')).toBeUndefined();
   expect(onThisPlot()).toHaveFocus();
-  expect(getTribesPlot).toHaveBeenCalledTimes(2);
-});
-
-test('keeps the house open and moves the focus to the list when a slow demolition takes away the entry the player went back to', async () => {
-  servePlots({1: [farm, house]});
-  await render('world');
-  await act(async () => entity('Farm').click());
-  await act(async () => button('Demolish · no refund').click());
-  const finish = holdNextAction();
-  await act(async () => button('Demolish farm').click());
-  // The demolition takes a while. Meanwhile the player opens the house, which takes the farm's card away, and then goes
-  // back to the farm's entry.
-  await act(async () => entity('House').click());
-  await act(async () => entity('Farm').focus());
-  expect(button('Demolish · no refund')).toBeUndefined();
-  // The demolition goes through, and the plot read again holds only the house
-  servePlots({1: [house]});
-  await finish(true);
-  // The farm's entry is gone, so the focus moves to the list rather than to the page, and the house stays open
-  expect(entity('Farm')).toBeUndefined();
-  expect(onThisPlot()).toHaveFocus();
-  expect(entity('House')).toHaveAttribute('aria-pressed', 'true');
-  expect(container).toHaveTextContent('A permanent home for one citizen. This house cannot be demolished.');
   expect(getTribesPlot).toHaveBeenCalledTimes(2);
 });
 
@@ -1640,10 +1731,10 @@ test('closes the card and moves the focus to the list when a demolition goes thr
       }),
   );
   await finish(true);
-  // The farm is no longer selected, so its card goes away at once, although its entry stays in the list until the plot
-  // is read again. The focus moves to the list rather than staying on the page.
+  // The farm is no longer open, so its card goes away at once, although its entry is in the list until the plot is
+  // read again. The focus moves to the list rather than staying on the page.
   expect(button('Demolish · no refund')).toBeUndefined();
-  expect(entity('Farm')).toHaveAttribute('aria-pressed', 'false');
+  expect(entity('Farm')).toBeDefined();
   expect(onThisPlot()).toHaveFocus();
   expect(getTribesPlot).toHaveBeenCalledTimes(2);
   await act(async () => arrive(plotDetail(1, [house])));
@@ -1651,50 +1742,24 @@ test('closes the card and moves the focus to the list when a demolition goes thr
   expect(onThisPlot()).toHaveFocus();
 });
 
-test('leaves the focus on the page when a slow demolition comes back after the player opened the house with a click', async () => {
+test('leaves the focus where the player put it when a slow demolition comes back after they went on to the plot map', async () => {
   servePlots({1: [farm, house]});
   await render('world');
   await act(async () => entity('Farm').click());
   await act(async () => button('Demolish · no refund').click());
   const finish = holdNextAction();
   await act(async () => button('Demolish farm').click());
-  // The demolition takes a while. Meanwhile the player opens the house with a click that does not take the focus, as a
-  // click on a button does not in Safari. The farm's card goes away with the question that had the focus, which leaves
-  // the focus on the page.
-  await act(async () => entity('House').click());
-  expect(button('Demolish · no refund')).toBeUndefined();
-  expect(document.body).toHaveFocus();
-  // The demolition goes through, and the plot read again holds only the house
-  servePlots({1: [house]});
-  await finish(true);
-  // The house stays open, and the focus stays where the player left it rather than jumping to the list
-  expect(entity('House')).toHaveAttribute('aria-pressed', 'true');
-  expect(container).toHaveTextContent('A permanent home for one citizen. This house cannot be demolished.');
-  expect(entity('Farm')).toBeUndefined();
-  expect(document.body).toHaveFocus();
-  expect(getTribesPlot).toHaveBeenCalledTimes(2);
-});
-
-test('leaves the focus on the house’s entry when the player tabbed on to it while a slow demolition was on its way', async () => {
-  servePlots({1: [farm, house]});
-  await render('world');
-  await act(async () => entity('Farm').click());
-  await act(async () => button('Demolish · no refund').click());
-  const finish = holdNextAction();
-  await act(async () => button('Demolish farm').click());
-  // The demolition takes a while. Meanwhile the player tabs on, out of the farm's card and past the farm's entry, to the
-  // house's entry, while the farm's card still shows.
-  await act(async () => nextStop(entity('Farm'))!.focus());
-  expect(entity('House')).toHaveFocus();
+  // The demolition takes a while. Meanwhile the player goes back to the plot map, while the farm's card still shows.
+  await act(async () => map('Plot map').focus());
   expect(button('Demolish · no refund')).toBeDefined();
   // The demolition goes through, and the plot read again holds only the house
   servePlots({1: [house]});
   await finish(true);
-  // The farm's card and entry are gone, and the focus stays where the player put it rather than moving to the list's
-  // heading
+  // The farm's card is gone and the plot's list is back, and the focus stays where the player put it
   expect(button('Demolish · no refund')).toBeUndefined();
   expect(entity('Farm')).toBeUndefined();
-  expect(entity('House')).toHaveFocus();
+  expect(entity('House')).toBeDefined();
+  expect(map('Plot map')).toHaveFocus();
   expect(getTribesPlot).toHaveBeenCalledTimes(2);
 });
 

@@ -13,7 +13,7 @@ import {
   X,
 } from 'lucide-react';
 
-import {Tribe, TribesState} from 'types/tribes';
+import {Tribe, TribesState, TribesStore} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
 import {count, label, plural, wholeNumber} from '../common';
@@ -43,10 +43,11 @@ const TONE_ICONS: Record<Tone, ReactNode> = {
 const capitalize = (text: string) => text.replace(/^./, (char) => char.toUpperCase());
 const verb = (amount: number) => (amount === 1 ? 'is' : 'are');
 
-// Opens under the stack the player picked. It moves the stack to the other side of the player's own storage: out of
-// the pack into the country's warehouse or food store, or out of them into the pack. Left empty, the amount is the
-// whole stack, or as much of it as the other side has room for, so two clicks move everything. It also says what the
-// good is for, and leads to the form that sends goods to another country where the page has one.
+// Opens under the stack the player picked. Beside a country store it moves the stack to the other side of the
+// player's own storage: out of the pack into the warehouse or food store, or out of them into the pack. Left empty,
+// the amount is the whole stack, or as much of it as the other side has room for, so two clicks move everything. Where
+// the pack stands on its own it leads to the building that takes the stack instead. Either way it says what the good
+// is for, and leads to the shipping depot, where goods are sent to another country.
 const MovePanel = ({
   aboutOpen,
   anchor,
@@ -57,6 +58,7 @@ const MovePanel = ({
   onClose,
   onMarket,
   onMove,
+  onOpen,
   onSend,
   panel,
   stack,
@@ -72,6 +74,9 @@ const MovePanel = ({
   onClose: () => void;
   onMarket?: () => void;
   onMove: (stack: Stack, quantity: number) => Promise<boolean>;
+  // Opens the country store that keeps this good, on the map. Given where the page shows the pack alone, so the
+  // stack is moved there rather than here.
+  onOpen?: (store: TribesStore) => void;
   onSend?: (stack: Stack) => void;
   panel: RefObject<HTMLDivElement | null>;
   stack: Stack;
@@ -266,13 +271,27 @@ const MovePanel = ({
           <X aria-hidden size={17} />
         </S.MoverClose>
       </S.MoverHead>
-      {empty ? (
+      {empty && (
         <S.Reason>
           <Info aria-hidden size={14} />
           {closed ?? `Gather or craft ${goodsName(item)} from Production, or buy it in the Marketplace.`}
         </S.Reason>
-      ) : (
-        renderForm()
+      )}
+      {!empty && !onOpen && renderForm()}
+      {!empty && onOpen && tribe && (
+        <S.MoverForm as="div">
+          <S.Status $tone="info">
+            {TONE_ICONS.info}
+            <span>
+              Your country keeps this in the {storeName}. Open it on the map to store yours there, or to take more into
+              your pack.
+            </span>
+          </S.Status>
+          <S.Button $block onClick={() => onOpen(good.store)} ref={submit} type="button">
+            Open the {storeName}
+            <ArrowRight aria-hidden size={16} />
+          </S.Button>
+        </S.MoverForm>
       )}
       <S.MoverLinks>
         {onSend && tribe && !closed && available > 0 && (

@@ -2,11 +2,19 @@ import {useEffect, useId, useMemo, useRef, useState} from 'react';
 import {useLocation, useNavigate} from 'react-router-dom';
 import {Hourglass, MapPin, RefreshCw} from 'lucide-react';
 
-import {Tribe, TribesAccount, TribesPanelProps, TribesPlot, TribesPlotDetail, TribesState} from 'types/tribes';
+import {
+  Tribe,
+  TribesAccount,
+  TribesPanelProps,
+  TribesPlot,
+  TribesPlotDetail,
+  TribesSiteName,
+  TribesState,
+} from 'types/tribes';
 
 import {count, date, distance, duration, label, memberName, ownedPlots} from '../common';
 import Flag from '../components/Flag';
-import {goodsName} from '../Inventory/model';
+import {goodsName, Selection} from '../Inventory/model';
 import {prefersReducedMotion} from '../IsoMap/support';
 import {Cell} from '../mapGeometry';
 import {countriesInRange} from '../Military/model';
@@ -66,10 +74,21 @@ const withSite = (detail: TribesPlotDetail, site: Cell & {item: string; size: nu
 const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) => {
   // A plot opened from a link, such as from the overview's map. Without one, a player starts on their capital.
   const location = useLocation();
-  const linked = Number(new URLSearchParams(location.search).get('plot')) || null;
+  const params = useMemo(() => new URLSearchParams(location.search), [location.search]);
+  const linked = Number(params.get('plot')) || null;
   // A group of the build menu a link asked for, as the Military page asks for the weapons, or 'any' for the menu
   // itself, as the overview asks
-  const asked = new URLSearchParams(location.search).get('build') as BuildGroup | 'any' | null;
+  const asked = params.get('build') as BuildGroup | 'any' | null;
+  // One of the country's own buildings a link asked to open under the plot map, as the Inventory page asks for the
+  // warehouse
+  const askedPlace = params.get('place') as TribesSiteName | null;
+  // The goods a link hands to the shipping depot to start with, and where they are taken from
+  const askedGoods = useMemo<Selection | undefined>(() => {
+    const good = params.get('item');
+    return good ? {from: params.get('from') === 'country' ? 'country' : 'pack', item: good} : undefined;
+  }, [params]);
+  // The link whose building has been opened. A link opens its building once, so closing it does not open it again.
+  const answered = useRef<string | null>(null);
   // Where the building in hand is pinned on the plot: where a finger put it, or where an order on its way builds it
   const [anchor, setAnchor] = useState<Cell | null>(null);
   const [focusId] = useState(linked);
@@ -83,9 +102,11 @@ const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
   const {catalog} = state;
   const claimReasonId = useId();
   const leader = !!tribe && tribe.leader_id === state.viewer?.id;
-  // Where the focus goes once a demolished building's card goes away
+  // Where the focus goes once an open building is demolished, or closed with its entry gone from the list
   const listHeading = useRef<HTMLHeadingElement>(null);
   const mapStage = useRef<HTMLDivElement>(null);
+  // The building that is open under the plot map
+  const openedBox = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   // A finger pinned the building in hand, so the pin outlasts an order the server refuses
   const pinned = useRef(false);
@@ -105,21 +126,13 @@ const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
   const plotHeading = useRef<HTMLHeadingElement>(null);
   // The player picked a plot on the world map, so its card should come into view
   const reveal = useRef(false);
-  // The construction site just ordered, which is selected once the plot's next reading shows it
-  const site = useRef<(Cell & {item: string; plotId: number}) | null>(null);
+  // The focus is owed to the list of what stands on the plot, which comes back once no building is open: to the entry
+  // of the building that was closed, or to the list's heading
+  const toList = useRef<number | boolean>(false);
+  // The focus is owed to the building an entry in the list opened, since the entry goes away with the list
+  const toOpened = useRef(false);
   // A link can name a plot this world does not have. It is never asked for.
   const {detail, error, loading, reload, setDetail} = usePlotDetail({
-    // The site just ordered opens, with its progress and the button that cancels it, unless the player has opened
-    // something else since
-    onRead: (result) => {
-      const wanted = site.current;
-      const ordered =
-        wanted?.plotId === result.plot.id &&
-        result.buildings.find((entry) => entry.item === wanted.item && entry.x === wanted.x && entry.y === wanted.y);
-      if (!ordered) return;
-      site.current = null;
-      setSelection((current) => current ?? {id: ordered.id, kind: 'entity'});
-    },
     // Retry goes away with the error it stands in, so the focus leaves it first
     onStart: () => {
       if (plotAlert.current?.contains(document.activeElement)) plotHeading.current?.focus({preventScroll: true});
@@ -137,8 +150,11 @@ const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
     selection?.kind === 'entity' ? shown?.buildings.find((entry) => entry.id === selection.id) : undefined;
   const selectedTerrain = selection?.kind === 'tile' && shown ? terrainAt(shown, selection) : undefined;
   const stale = !!detail && !shown;
-  // One of the country's own places is open under the map: its shelves, its form or what is made there
-  const opened = own && !item && selected && opensPlace(catalog, selected) ? selected : null;
+  // A building, defense or weapon the player picked is open under the map. The player is in it then, so the build
+  // menu and the list of what stands on the plot make way until it is closed.
+  const inside = !item && selected ? selected : null;
+  // One of the country's own places is open: its shelves, its form or what is made there
+  const opened = own && inside && opensPlace(catalog, inside) ? inside : null;
   // A weapon in hand shows on the world map how far it would reach from this plot and which countries lie within
   // that. A selected weapon shows its reach and its target.
   const held = item ? catalog.units[item] : undefined;
@@ -192,7 +208,6 @@ const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
     setAnchor(null);
     if (!success) return;
     pinned.current = false;
-    site.current = more ? null : {...cell, item, plotId: plot.id};
     setDetail((current) =>
       current?.plot.id === plot.id ? withSite(current, {...cell, item, size: footprintSize(catalog, item)}) : current,
     );
@@ -215,7 +230,6 @@ const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
       return;
     }
     pinned.current = input === 'touch';
-    site.current = null;
     setAnchor(
       input === 'touch'
         ? suggestSpot({catalog, detail: shown, item: next, near: anchor, size: footprintSize(catalog, next)})
@@ -226,17 +240,27 @@ const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
     revealStage(mapStage.current, input);
   };
 
-  // A demolished building's card and entry go away, and the focus with them, so the focus moves to the list of what is
-  // left. The selection clears if it was that building, and stays on what the player opened since.
+  // A demolished building's card goes away, and the focus with it, so the focus moves to the list of what is left on
+  // the plot. The selection clears if it was that building, and stays on what the player opened since.
   const handleRemoved = (id: number) => {
-    listHeading.current?.focus({preventScroll: true});
+    // The list is on the page already for a player who closed the building while the order was on its way
+    if (listHeading.current) listHeading.current.focus({preventScroll: true});
+    else toList.current = true;
     setSelection((current) => (current?.kind === 'entity' && current.id === id ? null : current));
     reload();
   };
 
+  // Closing a building puts the player back on the plot, with its build menu and the list of what stands on it. The
+  // close button goes away with the building, so the focus moves to the building's entry in that list.
+  const handleLeave = () => {
+    toList.current = inside?.id ?? true;
+    setSelection(null);
+  };
+
+  // An entry in the list opens its building, which takes the list's place
   const handleSelectEntity = (id: number) => {
     handleStopPlacing();
-    site.current = null;
+    toOpened.current = true;
     setSelection({id, kind: 'entity'});
   };
 
@@ -259,11 +283,40 @@ const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
   // Another plot starts with nothing selected or in hand
   useEffect(() => {
     pinned.current = false;
-    site.current = null;
     setAnchor(null);
     setInHand(null);
     setSelection(null);
   }, [plotId]);
+
+  // The list of what stands on the plot takes the focus once the building that had it is gone
+  useEffect(() => {
+    if (inside || !toList.current) return;
+    const heading = listHeading.current;
+    const entry =
+      typeof toList.current === 'number'
+        ? heading?.parentElement?.querySelector<HTMLElement>(`[data-building-id="${toList.current}"]`)
+        : null;
+    toList.current = false;
+    (entry ?? heading)?.focus({preventScroll: true});
+  }, [inside]);
+
+  // The building an entry opened takes the focus, and comes into view when it lies off the screen
+  useEffect(() => {
+    if (!inside || !toOpened.current) return;
+    toOpened.current = false;
+    openedBox.current?.focus({preventScroll: true});
+    openedBox.current?.scrollIntoView?.({behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'nearest'});
+  }, [inside]);
+
+  // A link that names one of the country's own buildings opens it once its plot is shown
+  useEffect(() => {
+    if (!askedPlace || !shown || answered.current === location.key) return;
+    const place = tribe?.sites?.[askedPlace];
+    if (!place || place.plot_id !== shown.plot.id) return;
+    answered.current = location.key;
+    handleStopPlacing();
+    setSelection({id: place.id, kind: 'entity'});
+  }, [askedPlace, location.key, shown, tribe]);
 
   // The building in hand is put back once it can no longer be built, and its card says why
   useEffect(() => {
@@ -381,7 +434,8 @@ const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
         <h2>Countries, coastlines and open water</h2>
         <S.Muted>
           Claim a neighboring plot to grow. Land is never captured. Sea supports fishing and war galleys; houses need
-          land. Your country&apos;s warehouse, food store and treasury stand on its capital: click one to open it.
+          land. Your country&apos;s warehouse, food store, treasury and shipping depot stand on its capital: click one
+          to open it.
         </S.Muted>
         <WorldMap
           available
@@ -446,24 +500,50 @@ const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
                   state={state}
                 />
               </PlotStage>
-              {shown && opened && (
-                <Place
-                  act={act}
-                  building={opened}
-                  busy={busy}
-                  canPlay={canPlay}
-                  choices={choices}
-                  go={go}
-                  key={opened.id}
-                  now={now}
-                  onClose={() => setSelection(null)}
-                  onHold={handlePickItem}
-                  source={source}
-                  state={state}
-                  tribe={tribe}
-                />
+              {shown && inside && (
+                <W.Opened aria-label={label(inside.item)} ref={openedBox} role="group" tabIndex={-1}>
+                  {opened && (
+                    <Place
+                      act={act}
+                      building={opened}
+                      busy={busy}
+                      canPlay={canPlay}
+                      choices={choices}
+                      go={go}
+                      goods={askedGoods}
+                      key={opened.id}
+                      now={now}
+                      onClose={handleLeave}
+                      onHold={handlePickItem}
+                      source={source}
+                      state={state}
+                      tribe={tribe}
+                    />
+                  )}
+                  <W.Inside $alone={!opened}>
+                    <EntityCard
+                      act={act}
+                      building={inside}
+                      busy={busy}
+                      canPlay={canPlay}
+                      go={go}
+                      key={inside.id}
+                      leader={leader}
+                      now={now}
+                      onChanged={reload}
+                      onClose={opened ? undefined : handleLeave}
+                      onRemoved={handleRemoved}
+                      onSource={setSource}
+                      own={own}
+                      plot={plot}
+                      source={source}
+                      state={state}
+                      tribe={tribe}
+                    />
+                  </W.Inside>
+                </W.Opened>
               )}
-              {shown && (
+              {shown && !inside && (
                 <W.Below $split={building}>
                   {building && (
                     <Build
@@ -480,25 +560,6 @@ const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
                   )}
                   <S.Stack>
                     {adjacent && canPlay && renderExpand()}
-                    {!item && selected && (
-                      <EntityCard
-                        act={act}
-                        building={selected}
-                        busy={busy}
-                        canPlay={canPlay}
-                        go={go}
-                        key={selected.id}
-                        leader={leader}
-                        now={now}
-                        onChanged={reload}
-                        onRemoved={handleRemoved}
-                        own={own}
-                        plot={plot}
-                        source={source}
-                        state={state}
-                        tribe={tribe}
-                      />
-                    )}
                     {!item && selection?.kind === 'tile' && selectedTerrain && (
                       <TileCard catalog={catalog} terrain={selectedTerrain} tile={selection} />
                     )}
@@ -507,13 +568,7 @@ const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
                         On this plot
                       </h3>
                       {shown.buildings.length ? (
-                        <EntityList
-                          buildings={shown.buildings}
-                          now={now}
-                          onSelect={handleSelectEntity}
-                          selectedId={selection?.kind === 'entity' ? selection.id : null}
-                          state={state}
-                        />
+                        <EntityList buildings={shown.buildings} now={now} onSelect={handleSelectEntity} state={state} />
                       ) : (
                         <S.Muted>Nothing built yet.</S.Muted>
                       )}
