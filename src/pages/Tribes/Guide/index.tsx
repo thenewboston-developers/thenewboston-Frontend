@@ -639,8 +639,8 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 </span>
               </div>
               <p>
-                A country of 5 costs <strong>{5 * immigration} TNB</strong> to join. Choose the joining player,
-                consenting inviter or treasury to pay.
+                A country of 5 costs <strong>{5 * immigration} TNB</strong> to join. An applicant pays it or asks the
+                treasury to. An invited player never pays: the treasury or the inviting leader does.
               </p>
             </article>
           </div>
@@ -815,6 +815,11 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
               <li>
                 Defense reduces incoming damage proportionally across attackers. Rank measures effective damage dealt
                 minus effective damage received.
+              </li>
+              <li>
+                The results also name the tournament’s top citizens across all countries: top gatherer, crafter,
+                builder, trader, settler, armorer and defender. Their figures stay private until the battle, and equal
+                figures share an award.
               </li>
               <li>
                 Remaining treasury is split among current citizens regardless of rank. Unfilled buy orders are refunded

@@ -327,13 +327,10 @@ describe('news from a country tournament', () => {
     it('says who pays the fee of an invitation that waits for an answer', async () => {
       await show(invitation);
       expect(linkName()).toBe('demo_maya invited you to join United States | Answer');
-      expect(container).toHaveTextContent('demo_maya pays the joining fee.');
+      expect(container).toHaveTextContent('Free for you: demo_maya pays the joining fee.');
 
       await show({...invitation, payer: 'tribe'});
-      expect(container).toHaveTextContent('United States pays the joining fee from its treasury.');
-
-      await show({...invitation, payer: 'personal'});
-      expect(container).toHaveTextContent('You pay the joining fee from your wallet.');
+      expect(container).toHaveTextContent('Free for you: United States pays the joining fee from its treasury.');
 
       await show({...invitation, status: 'declined'});
       expect(linkName()).toBe('demo_maya invited you to join United States | Declined');
@@ -560,6 +557,18 @@ describe('news from a country tournament', () => {
       expect(linkName()).toBe('United States finished 2nd in the Great War | See the report');
       expect(details()).toEqual(['Tribes · Winter War', 'Place 2 of 4', 'Score 1,240']);
       expect(link()).toHaveAttribute('href', '/tribes/tournaments/2/home');
+    });
+
+    it('names the awards a citizen won with the result', async () => {
+      await show({...finished, awards: ['gatherer']});
+      expect(container).toHaveTextContent('You won Top gatherer.');
+
+      // An award a newer server gives is left out until this page has a name for it
+      await show({...finished, awards: ['gatherer', 'trader', 'diplomat', 'defender']});
+      expect(container).toHaveTextContent('You won Top gatherer, Top trader and Top defender.');
+
+      await show(finished);
+      expect(container).not.toHaveTextContent('You won');
     });
 
     it('tells a win from a shared place', async () => {

@@ -29,6 +29,8 @@ import {useControlsInset, useFrameSize, useMapGestures, ZOOM_STEP} from '../useM
 import {
   BoardMarks,
   Borders,
+  Capitals,
+  CapitalSample,
   Grid,
   Houses,
   INK,
@@ -36,6 +38,7 @@ import {
   Marks,
   PatternIds,
   Patterns,
+  starReach,
   tint,
   WeaponKind,
   Weapons,
@@ -82,6 +85,13 @@ const DETAIL_ZOOM = 9;
 // cursor at 3:1 contrast or more on pale land, and with the light line on darker ground and on land or sea washed in a
 // country's colour too.
 const EDGE_OPACITY = 0.85;
+// A country's name, in pixels: how tall it is at most, how far it stands from its capital's plot and star, and how
+// close to the frame's top edge it may come before it moves below the capital instead. `LABEL_FADED` is how much of
+// it still shows while the plot the player points at or has open lies under it.
+const LABEL_HEIGHT = 23;
+const LABEL_GAP = 5;
+const LABEL_MARGIN = 4;
+const LABEL_FADED = 0.25;
 // One empty list for every render, so the marks only change when something on the map does
 const NONE: never[] = [];
 // The key's sample of the viewer's country takes a little more of its colour than the wash on the map, as the page
@@ -95,7 +105,17 @@ const WEAPON_KEYS: {kind: WeaponKind; note: string; text: string}[] = [
   {kind: 'threat', note: 'weapons here could reach your country', text: 'Could reach you'},
 ];
 
+// A rectangle on screen, in pixels
+interface Box {
+  bottom: number;
+  left: number;
+  right: number;
+  top: number;
+}
+
 const cellOf = (item?: Cell | null) => (item ? {x: item.x, y: item.y} : null);
+
+const overlap = (a: Box, b: Box) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 
 const sameCell = (a: Cell | null, b: Cell | null) => a === b || (!!a && !!b && a.x === b.x && a.y === b.y);
 
@@ -150,6 +170,10 @@ const WorldMap = ({
       }),
     [plots, tribes],
   );
+  const capitalIds = useMemo(
+    () => new Set(capitals.map(({x, y}) => byPosition.get(y * columns + x)?.id)),
+    [byPosition, capitals, columns],
+  );
   const controlsRef = useRef<HTMLDivElement>(null);
   const fittedKey = useRef('');
   const focusPlot = plots.find((plot) => plot.id === focusId);
@@ -178,6 +202,10 @@ const WorldMap = ({
   const selected = plots.find((plot) => plot.id === selectedId);
   const selectedX = selected?.x;
   const selectedY = selected?.y;
+  const stars = useMemo(
+    () => capitals.map(({tribeId, x, y}) => ({own: tribeId === tribe?.id, x, y})),
+    [capitals, tribe?.id],
+  );
   const tooltipRef = useRef<HTMLDivElement>(null);
   // A preview map leaves every touch to the page, and the full map leaves it vertical swipes while the whole height of
   // the world is in view
@@ -246,6 +274,7 @@ const WorldMap = ({
     const owner = plot.tribe_id === null ? undefined : owners.get(plot.tribe_id);
     const own = !!tribe && plot.tribe_id === tribe.id;
     const notes = [
+      capitalIds.has(plot.id) && !own ? 'its capital' : '',
       plot.claim ? `being claimed by ${owners.get(plot.claim.tribe_id)?.name ?? 'a country'}` : '',
       plot.buildings?.length ? `${plot.buildings.length} built` : '',
       weaponNote(plot),
@@ -428,30 +457,56 @@ const WorldMap = ({
     }
   };
 
-  // Country names over each country, or just their flags from further out. Names that would overlap one shown
-  // already are left out.
+  // Country names, or just their flags from further out, each above its capital: clear of the capital's star and of
+  // the whole plot, so the capital and whatever outlines it stay in sight. A name stands below its capital instead
+  // where the frame's top edge would cut it, or where it would lie over a name shown already or another capital's
+  // star, and is left out where neither place is free. A name fades while the plot the player points at or has open
+  // lies under it.
   const renderLabels = () => {
     if (!view || !frame.width) return null;
-    const placed: {bottom: number; left: number; right: number; top: number}[] = [];
     const named = view.zoom >= DETAIL_ZOOM;
-    return labels.map(({capital, owner}) => {
+    const pointed = keyboard ? cursor : hovered;
+    // Each capital's middle and the square its plot and star take up around it
+    const spots = labels.map(({capital, owner}) => {
       const at = toScreen(view, frame, capital.x + 0.5, capital.y + 0.5);
-      if (at.x < -80 || at.y < -20 || at.x > frame.width + 80 || at.y > frame.height + 20) return null;
+      const reach = Math.max(starReach(view.zoom, owner.id === tribe?.id), 0.5) * view.zoom;
+      const star = {bottom: at.y + reach, left: at.x - reach, right: at.x + reach, top: at.y - reach};
+      return {at, owner, reach, star};
+    });
+    const taken: Box[] = [];
+    const watched = [dragging ? null : pointed, cellOf(selected)].flatMap((cell) => {
+      const corner = cell && toScreen(view, frame, cell.x, cell.y);
+      return corner ? [{bottom: corner.y + view.zoom, left: corner.x, right: corner.x + view.zoom, top: corner.y}] : [];
+    });
+    return spots.map(({at, owner, reach}) => {
+      if (at.x < -80 || at.x > frame.width + 80) return null;
+      const lift = reach + LABEL_GAP;
       const width = named ? 34 + owner.name.length * 7 : 30;
-      const box = {bottom: at.y + 13, left: at.x - width / 2, right: at.x + width / 2, top: at.y - 13};
-      const overlaps = placed.some(
-        (other) => box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top,
-      );
-      if (overlaps) return null;
-      placed.push(box);
+      const place = [false, true]
+        .map((below) => {
+          const top = below ? at.y + lift : at.y - lift - LABEL_HEIGHT;
+          return {below, box: {bottom: top + LABEL_HEIGHT, left: at.x - width / 2, right: at.x + width / 2, top}};
+        })
+        .find(
+          ({below, box}) =>
+            (below || box.top >= LABEL_MARGIN) &&
+            !taken.some((other) => overlap(box, other)) &&
+            !spots.some((spot) => spot.owner !== owner && overlap(box, spot.star)),
+        );
+      if (!place || place.box.bottom < -7 || place.box.top > frame.height + 7) return null;
+      const {below, box} = place;
+      taken.push(box);
       return (
         <M.Label
           $own={owner.id === tribe?.id}
           $tone="country"
           key={owner.id}
           style={{
+            opacity: watched.some((plot) => overlap(box, plot)) ? LABEL_FADED : undefined,
             padding: named ? undefined : 3,
-            transform: `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px) translate(-50%, -50%)`,
+            // Held by the edge that faces the capital, so the gap between them is the same however tall the name is
+            transform: `translate(${Math.round(at.x)}px, ${Math.round(below ? box.top : box.bottom)}px) translate(-50%, ${below ? 0 : '-100%'})`,
+            transition: 'opacity 0.15s ease',
           }}
         >
           <Flag code={owner.country_code} decorative name={owner.name} size={18} />
@@ -537,6 +592,7 @@ const WorldMap = ({
       <M.Tooltip aria-hidden ref={tooltipRef}>
         <strong>{title}</strong>
         {own ? `${placeName(state, plot)} · plot ${plotSpot(plot)}` : plotName(plot)}
+        {capitalIds.has(plot.id) && !own && <div>Capital</div>}
         {claimant && <div>Being claimed by {claimant.name}</div>}
         {built.length > 0 && (
           <div>
@@ -642,9 +698,10 @@ const WorldMap = ({
               {view.zoom >= GRID_ZOOM && <Grid columns={columns} rows={rows} />}
               <Borders columns={columns} owners={owners} plots={plots} rows={rows} viewerId={tribe?.id} />
               <Marks columns={columns} ids={patterns} marks={marks} rows={rows} />
-              {view.zoom >= DETAIL_ZOOM && <Houses plots={plots} />}
+              {view.zoom >= DETAIL_ZOOM && <Houses capitals={capitals} plots={plots} />}
               <Weapons weapons={pins} />
               {renderPointers()}
+              <Capitals capitals={stars} crowded={pins} zoom={view.zoom} />
             </g>
           )}
         </W.Board>
@@ -689,6 +746,12 @@ const WorldMap = ({
             <M.Key>
               <M.Swatch $border={palette.goldBright} $fill={tint(tribe.color, OWN_SWATCH_OPACITY)} />
               Your country
+            </M.Key>
+          )}
+          {capitals.length > 0 && (
+            <M.Key>
+              <CapitalSample own={!!tribe} />
+              Capital
             </M.Key>
           )}
           {available && tribe && (

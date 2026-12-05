@@ -1859,7 +1859,15 @@ test('shows country damage to members and safe leader attribution in battle hist
     ],
   };
   await render('history');
-  expect(container).toHaveTextContent('Country’s effective damage40');
+  expect(container).toHaveTextContent('United States won the Great War');
+  // The score is laid out as the sum it is, and a sentence each says what the defenses on both sides did
+  expect(container).toHaveTextContent('How United States scored +20');
+  expect(container).toHaveTextContent('40Damage dealt−20Damage received=+20Net score, 1st place');
+  expect(container).toHaveTextContent(
+    'Your weapons aimed 80 damage at other countries. 40 of it landed, and their defenses blocked the rest.',
+  );
+  expect(container).toHaveTextContent('Other countries aimed 80 damage at yours. Your defenses blocked 60 of it.');
+  expect(container).toHaveTextContent('40of 80 landed1 weapon');
   expect(container).toHaveTextContent('Leader: maya');
   expect(container).toHaveTextContent('India · no elected leader');
   expect(container.querySelector('a[href="/profile/null"]')).toBeNull();
@@ -1902,7 +1910,9 @@ test('puts countries with equal scores on the same podium step', async () => {
   );
   expect(step(2)).toBeNull();
   expect(step(3)).toBeNull();
-  expect(container).toHaveTextContent('Your country rank#1tied');
+  expect(container).toHaveTextContent('United States shares first place');
+  expect(container).toHaveTextContent('Level with India, Brazil and Canada at 0 net. Nobody finished above them.');
+  expect(container).toHaveTextContent('Net score, 1st place (tied)');
 
   state.battle = {
     attacks: [],
@@ -1917,7 +1927,82 @@ test('puts countries with equal scores on the same podium step', async () => {
   expect(step(1)).toHaveTextContent('United StatesIndiaTied at +40 net1');
   expect(step(2)).toBeNull();
   expect(step(3)).toHaveTextContent('Brazil-30 net3');
-  expect(container).toHaveTextContent('Your country rank#1tied');
+  expect(container).toHaveTextContent('Level with India at +40 net. Nobody finished above them.');
+  expect(container).toHaveTextContent('Net score, 1st place (tied)');
+});
+
+test('names the citizens a finished tournament recognizes and the awards the reader won', async () => {
+  state.tournament.status = 'finished';
+  state.battle = {
+    attacks: [],
+    standings: [
+      {
+        attacks: [],
+        blocked: 0,
+        defense: 0,
+        incoming: 0,
+        name: 'United States',
+        outgoing: 0,
+        rank: 1,
+        raw_incoming: 0,
+        score: 0,
+        tribe_id: 1,
+      },
+    ],
+  };
+  const placed = (rank: number, user_id: number, tribe_id: number, value: number) => ({rank, tribe_id, user_id, value});
+  state.awards = [
+    {
+      contenders: 3,
+      key: 'gatherer',
+      leaders: [placed(1, 1, 1, 1030), placed(2, 3, 2, 631)],
+      winners: 1,
+      you: {rank: 1, value: 1030},
+    },
+    {
+      contenders: 14,
+      key: 'crafter',
+      leaders: [placed(1, 3, 2, 271), placed(2, 2, 1, 120)],
+      winners: 1,
+      you: {rank: 4, value: 94},
+    },
+    {
+      contenders: 12,
+      key: 'settler',
+      leaders: [placed(1, 1, 1, 1), placed(1, 3, 2, 1)],
+      winners: 12,
+      you: {rank: 1, value: 1},
+    },
+    {contenders: 0, key: 'defender', leaders: [], winners: 0, you: {rank: null, value: 0}},
+    // An award this page has no name for yet is left out
+    {contenders: 1, key: 'diplomat', leaders: [placed(1, 3, 2, 5)], winners: 1, you: {rank: null, value: 0}},
+  ];
+  const award = (title: string) => container.querySelector(`article[aria-label="${title}"]`)!;
+  await render('history');
+  expect(container.querySelector('[aria-label="Awards you won"]')).toHaveTextContent(
+    'You wonTop gathererTop settlershared',
+  );
+  expect(
+    Array.from(container.querySelectorAll('article[aria-label^="Top "]'), (entry) => entry.getAttribute('aria-label')),
+  ).toEqual(['Top gatherer', 'Top crafter', 'Top settler', 'Top defender']);
+  // The reader's own row is marked, and every citizen stands with their country and their figure
+  expect(award('Top gatherer')).toHaveTextContent('mayaYouUnited States1,030gathered');
+  expect(award('Top gatherer')).toHaveTextContent('samIndia631gathered');
+  expect(award('Top gatherer').querySelector('[aria-label="1st place"]')).toHaveTextContent('1');
+  expect(award('Top gatherer').querySelector('a[href="/profile/3"]')).not.toBeNull();
+  expect(award('Top gatherer')).not.toHaveTextContent('You placed');
+  // Placed below the citizens listed: the reader gets a line of their own
+  expect(award('Top crafter')).toHaveTextContent('You placed 4th of 14 with 94 crafted');
+  // A tie wider than the list says how many more share it
+  expect(award('Top settler')).toHaveTextContent('samIndia1plot');
+  expect(award('Top settler')).toHaveTextContent('and 10 more share first place');
+  expect(award('Top defender')).toHaveTextContent('Nobody earned this one.');
+
+  // While the tournament is played the server sends no awards and the page shows no card for them
+  state.awards = [];
+  await render('history');
+  expect(container).not.toHaveTextContent('The awards');
+  expect(container.querySelector('[aria-label="Awards you won"]')).toBeNull();
 });
 
 test('shows a nonmember applicant’s supplied username to the receiving leader', async () => {

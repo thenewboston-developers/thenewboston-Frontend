@@ -51,7 +51,7 @@ test('counts free houses and never goes below none', () => {
 });
 
 test('names the player who answers for the account that pays', () => {
-  expect(feePayerId(request({payer: 'personal'}), state.tribes[0])).toBe(99);
+  expect(feePayerId(request({inviter_id: null, kind: 'application', payer: 'personal'}), state.tribes[0])).toBe(99);
   expect(feePayerId(request({payer: 'inviter'}), state.tribes[0])).toBe(1);
   expect(feePayerId(request({payer: 'tribe'}), state.tribes[0])).toBe(1);
   expect(feePayerId(request({payer: 'tribe'}))).toBeNull();
@@ -65,13 +65,6 @@ test('a tournament is full once every place is taken', () => {
 
 test('says whether the chosen account can cover the fee', () => {
   const country = state.tribes[0];
-  expect(payerNote('personal', 40, state, country)).toEqual({
-    text: 'The invited player pays from their own wallet when they accept.',
-    tone: 'plain',
-  });
-  expect(payerNote('personal', 40, state, country, 'kai').text).toBe(
-    'kai pays from their own wallet when they accept.',
-  );
   expect(payerNote('tribe', 40, state, country)).toEqual({text: 'The treasury holds 200 TNB.', tone: 'plain'});
   expect(payerNote('inviter', 40, state, country)).toEqual({text: 'Your wallet holds 1,000 TNB.', tone: 'plain'});
   country.treasury = 10;
@@ -95,9 +88,26 @@ test('a leader sees the invitation they sent and can withdraw it', () => {
   });
 });
 
-test('the payer is asked to agree again when the fee rose above what they agreed to', () => {
-  const view = requestView(state, request({max_fee: 20}));
+test('an invitation keeps the fee it was sent at, so nobody has to agree again when the country grows', () => {
+  // Sent at 20 TNB, before the country had its second citizen
+  const kept = requestView(state, request({max_fee: 20}));
+  expect(kept.detail).toBe('Fee 20 TNB, kept from when it was sent, paid from United States’ treasury');
+  expect(kept.fee).toBe(20);
+  expect(kept.confirm).toBe(false);
+  expect(kept.notes).toEqual([]);
+  // A fee that fell is the one that is charged
+  expect(requestView(state, request({max_fee: 60})).fee).toBe(40);
+  // An invitation sent before fees were kept costs what joining costs now
+  expect(requestView(state, request({max_fee: undefined})).fee).toBe(40);
+});
+
+test('an applicant who pays is asked to agree again when the fee rose above what they agreed to', () => {
+  asNewcomer();
+  const application = (values: Partial<TribesApplication>) =>
+    request({inviter_id: null, kind: 'application', payer: 'personal', ...values});
+  const view = requestView(state, application({max_fee: 20}));
   expect(view.confirm).toBe(true);
+  expect(view.fee).toBe(40);
   expect(view.notes).toEqual([
     {
       text: 'The fee rose to 40 TNB. You agreed to 20 TNB, so nothing is charged until you agree to the new fee.',
@@ -105,37 +115,32 @@ test('the payer is asked to agree again when the fee rose above what they agreed
     },
   ]);
   // A request sent before fees were capped has no agreed amount, so nothing is asked
-  expect(requestView(state, request({max_fee: undefined})).confirm).toBe(false);
+  expect(requestView(state, application({max_fee: undefined})).confirm).toBe(false);
   // A fee that fell needs no new agreement
-  expect(requestView(state, request({max_fee: 60})).confirm).toBe(false);
+  expect(requestView(state, application({max_fee: 60})).confirm).toBe(false);
 });
 
-test('an invited player sees who invited them, who pays and what holds the invitation up', () => {
+test('an invited player sees who invited them and who pays, and a fee that rose does not hold them up', () => {
   asNewcomer();
   const view = requestView(state, request());
   expect(view.title).toBe('United States invited you');
-  expect(view.detail).toBe('Invited by maya · Fee now 40 TNB, paid from United States’ treasury');
+  expect(view.detail).toBe('Invited by maya · Free for you: the 40 TNB fee is paid from United States’ treasury');
   expect(view.country).toBe(state.tribes[0]);
   expect(view.answer).toEqual({action: 'accept_invite', blocked: false, text: 'Accept'});
   expect(view.refuse).toEqual({action: 'decline_invite', text: 'Decline'});
-  const risen = requestView(state, request({max_fee: 20}));
-  expect(risen.answer!.blocked).toBe(true);
-  expect(risen.confirm).toBe(false);
-  expect(risen.notes[0].text).toBe(
-    'The fee rose to 40 TNB. maya agreed to 20 TNB and has to agree to the new fee first.',
-  );
+  const kept = requestView(state, request({max_fee: 20}));
+  expect(kept.detail).toBe('Invited by maya · Free for you: the 20 TNB fee is paid from United States’ treasury');
+  expect(kept.answer).toEqual({action: 'accept_invite', blocked: false, text: 'Accept'});
+  expect(kept.notes).toEqual([]);
 });
 
-test('an invited player who pays is shown the new fee on the button they press', () => {
+test('an invited player is never asked to pay, whatever their own wallet holds', () => {
   asNewcomer();
-  const view = requestView(state, request({max_fee: 20, payer: 'personal'}));
-  expect(view.detail).toBe('Invited by maya · Fee now 40 TNB, paid from your wallet');
-  expect(view.answer).toEqual({action: 'accept_invite', blocked: false, text: 'Accept and pay 40 TNB'});
-  expect(view.notes).toEqual([{text: 'The fee was 20 TNB when this was sent. It is 40 TNB now.', tone: 'warn'}]);
-  state.viewer!.wallet_balance = 10;
-  const short = requestView(state, request({payer: 'personal'}));
-  expect(short.answer!.blocked).toBe(true);
-  expect(short.notes).toEqual([{text: 'Your wallet holds 10 TNB, less than the fee.', tone: 'warn'}]);
+  state.viewer!.wallet_balance = 0;
+  const view = requestView(state, request({payer: 'inviter'}));
+  expect(view.detail).toBe('Invited by maya · Free for you: the 40 TNB fee is paid from maya’s wallet');
+  expect(view.answer).toEqual({action: 'accept_invite', blocked: false, text: 'Accept'});
+  expect(view.notes).toEqual([]);
 });
 
 test('an invitation cannot be accepted without a free house or a place in the tournament', () => {
@@ -204,8 +209,9 @@ test('an applicant follows their own application and can cancel it', () => {
 test('what the viewer has to act on comes first', () => {
   const sent = request({id: 3});
   const application = request({id: 7, inviter_id: null, kind: 'application', payer: 'personal', username: 'nova'});
-  const risen = request({id: 9, max_fee: 20, username: 'broke'});
-  expect(sortRequests(state, [sent, application, risen]).map((entry) => entry.id)).toEqual([7, 9, 3]);
+  // An invitation whose country grew keeps its fee, so it waits for nothing from the leader
+  const kept = request({id: 9, max_fee: 20, username: 'broke'});
+  expect(sortRequests(state, [sent, kept, application]).map((entry) => entry.id)).toEqual([7, 3, 9]);
 });
 
 test('an applicant is told what joining costs, and that a wallet too small leaves only the country to ask', () => {
@@ -280,6 +286,6 @@ test('a request says when it was sent and where a mover comes from', () => {
   expect(requestView(state, request({created_at: '2026-12-10T11:59:30Z'})).detail).toContain('Sent just now · ');
   asNewcomer();
   expect(requestView(state, request(sent)).detail).toBe(
-    'Invited by maya 2h 5m ago · Fee now 40 TNB, paid from United States’ treasury',
+    'Invited by maya 2h 5m ago · Free for you: the 40 TNB fee is paid from United States’ treasury',
   );
 });
