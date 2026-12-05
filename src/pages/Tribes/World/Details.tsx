@@ -401,19 +401,21 @@ export const EntityCard = ({
         </S.Actions>
       )}
       {finishing && job && (
-        <Finish
-          account={payFrom}
-          act={act}
-          busy={busy}
-          job={job}
-          now={now}
-          onAccount={setPayFrom}
-          onClose={handleCloseFinish}
-          onPaid={handlePaid}
-          queue={workQueue(state, now, job.user_id)}
-          state={state}
-          tribe={tribe}
-        />
+        <W.Price>
+          <Finish
+            account={payFrom}
+            act={act}
+            busy={busy}
+            job={job}
+            now={now}
+            onAccount={setPayFrom}
+            onClose={handleCloseFinish}
+            onPaid={handlePaid}
+            queue={workQueue(state, now, job.user_id)}
+            state={state}
+            tribe={tribe}
+          />
+        </W.Price>
       )}
       {demolishable && demolishBlocker && <S.Hint id={demolishReasonId}>{demolishBlocker}</S.Hint>}
       {confirming && demolishable && !demolishBlocker && (
