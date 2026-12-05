@@ -74,7 +74,7 @@ interface Paving {
 }
 
 // Flagstones laid in rows over the rectangle from (x0, z0) to (x1, z1)
-const paving = (
+export const paving = (
   x0: number,
   z0: number,
   x1: number,
@@ -114,7 +114,7 @@ interface Ring {
 
 // One course of a square stack round (cx, cz), w wide and d deep: a dark core inside four runs of stones that lap
 // over the corners in turn, like bonded masonry
-const ringCourse = (
+export const ringCourse = (
   cx: number,
   cz: number,
   w: number,
@@ -249,7 +249,7 @@ interface Boarding {
 
 // Upright planks along a wall from (x0, z0) to (x1, z1), standing on y, each in its own tone. `tall` gives a
 // plank's height from how far along the wall its middle is.
-const boarding = (
+export const boarding = (
   x0: number,
   z0: number,
   x1: number,
@@ -1649,7 +1649,7 @@ const barredWindow = (seed: number) =>
   );
 
 // An iron-bound chest built round the origin, its lid thrown back on a heap of coin
-const coinChest = (seed: number) => {
+export const coinChest = (seed: number) => {
   const lid = group(
     chunk(0.32, 0.07, 0.21, 'wood', 0, 0, 0.105, {radius: 0.016}),
     ...[-0.1, 0.1].map((x) => chunk(0.04, 0.076, 0.216, 'ironDark', x, -0.003, 0.105, {radius: 0})),

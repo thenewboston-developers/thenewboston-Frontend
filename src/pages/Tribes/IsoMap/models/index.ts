@@ -8,7 +8,9 @@ import {dock, warGalley} from './harbor';
 import {farm, house} from './homestead';
 import {coalMine, huntingLodge, ironMine, lumberCamp, oilWell, quarry} from './industry';
 import {ModelBuilder, ModelOptions} from './kit';
+import {marketplace} from './marketplace';
 import {batteringRam, bombard, fireThrower, scorpion, trebuchet} from './siege';
+import {townHall} from './townhall';
 import {foodStore, furnace, treasury, warehouse, workshop} from './works';
 
 export type {ModelBuilder, ModelOptions};
@@ -29,11 +31,13 @@ export const MODELS: Record<string, ModelBuilder> = {
   hunting_lodge: huntingLodge,
   iron_mine: ironMine,
   lumber_camp: lumberCamp,
+  marketplace,
   oil_well: oilWell,
   quarry,
   scorpion,
   shipping_depot: shippingDepot,
   stone_wall: stoneWall,
+  town_hall: townHall,
   treasury,
   trebuchet,
   war_galley: warGalley,

@@ -30,10 +30,17 @@ const FISH_FIN = '#285774';
 const GLASS = '#a8d0de';
 const GRASS = '#93c672';
 const HOLLOW = '#3a2616';
+// The town hall's white limestone, in the light and in the shade
+const LIMESTONE = '#eae0c8';
+const LIMESTONE_LIGHT = '#faf4e4';
+const LIMESTONE_SHADE = '#c2b598';
 const ORE_LIGHT = '#e79c5f';
 const PLASTER = '#e6d2ac';
 const PLASTER_LIGHT = '#f5ead0';
 const PLASTER_SHADE = '#c9b388';
+// The marketplace's plum canvas, in the tones it has on the map
+const PLUM = '#8f4477';
+const PLUM_DARK = '#632a58';
 const ROCK = '#5f6c74';
 const ROCK_DARK = '#48545c';
 const ROCK_LIGHT = '#7d8b92';
@@ -42,6 +49,9 @@ const SHINGLE = '#587d95';
 const SHINGLE_DARK = '#3d5c73';
 const SHINGLE_LIGHT = '#7399ae';
 const SKIN = '#e6b98f';
+// The town hall's pale slate, in the tones it has on the map
+const SLATE = '#a9a59b';
+const SLATE_DARK = '#85817a';
 const SMOKED = '#c98a45';
 const SMOKED_BELLY = '#ecc98c';
 const SMOKED_DARK = '#9a6229';
@@ -500,6 +510,46 @@ const ART: Record<string, ReactNode> = {
       <path d="M7.5 35.5l2.5-1 1 2.5-2.5 1z" fill={art.ore} />
     </>
   ),
+  marketplace: (
+    <>
+      {ground(21)}
+      <rect fill={PLUM_DARK} height="8.4" width="33" x="7.5" y="27" />
+      <path d="M7.4 28V41M40.6 28V41" stroke={art.woodDark} strokeWidth="2.4" />
+      <path d="M11.2 35.2c-2-1.5-2-4.9.5-6.1v-1.3h3.6v1.3c2.5 1.2 2.5 4.6.5 6.1Z" fill={art.ore} />
+      <rect fill={art.hideDark} height="1.4" rx="0.7" width="5" x="11" y="27.4" />
+      <circle cx="31.2" cy="32.8" fill={palette.gold} r="2.4" />
+      <circle cx="36" cy="32.8" fill={palette.sky} r="2.4" />
+      <circle cx="33.6" cy="29.2" fill={BARN} r="2.4" />
+      <path d="M31.2 32.8h0M36 32.8h0M33.6 29.2h0" stroke={art.cloth} strokeLinecap="round" strokeWidth="1.6" />
+      <rect fill={art.wood} height="5.6" width="31" x="8.5" y="35.4" />
+      <rect fill={art.woodDark} height="5.6" opacity="0.45" width="7" x="32.5" y="35.4" />
+      <rect fill={art.woodLight} height="2" rx="0.6" width="33" x="7.5" y="34.4" />
+      <path d="M8 19.5H40L44 28.2H4Z" fill={art.cloth} />
+      <path d="M8 19.5H14.4L12 28.2H4ZM20.8 19.5H27.2L28 28.2H20ZM33.6 19.5H40L44 28.2H36Z" fill={PLUM} />
+      <path d="M27.2 19.5H33.6L36 28.2H28Z" fill={CLOTH_SHADE} opacity="0.7" />
+      <path d="M33.6 19.5H40L44 28.2H36Z" fill={PLUM_DARK} opacity="0.45" />
+      <path d="M12 27.8h8v1.2a4 2.4 0 01-8 0ZM28 27.8h8v1.2a4 2.4 0 01-8 0Z" fill={art.cloth} />
+      <path d="M4 27.8h8v1.2a4 2.4 0 01-8 0ZM20 27.8h8v1.2a4 2.4 0 01-8 0ZM36 27.8h8v1.2a4 2.4 0 01-8 0Z" fill={PLUM} />
+      <rect fill={art.woodDark} height="1.7" rx="0.8" width="34" x="7" y="18.7" />
+      <rect fill={art.stoneLight} height="3" rx="1" width="10" x="19" y="38.2" />
+      <rect fill={art.stoneBright} height="1.3" rx="0.6" width="10" x="19" y="38.2" />
+      <rect fill={palette.gold} height="33" width="3.4" x="22.3" y="5.6" />
+      <rect fill={palette.goldDeep} height="33" opacity="0.5" width="1.2" x="24.5" y="5.6" />
+      <path
+        d="M8 9.8L2.8 15.8M8 9.8L13.2 15.8M40 7.6L34.8 13.4M40 7.6L45.2 13.4"
+        stroke={palette.goldDeep}
+        strokeWidth="1.1"
+      />
+      <path d="M8 9.8L40 7.6" stroke={palette.gold} strokeLinecap="round" strokeWidth="3" />
+      <path d="M1.8 15.8h12.4c0 3.3-2.8 5.2-6.2 5.2s-6.2-1.9-6.2-5.2Z" fill={palette.gold} />
+      <path d="M9.6 15.8h4.6c0 3.3-2.8 5.2-6.2 5.2c1.5-1.3 1.9-3 1.6-5.2Z" fill={palette.goldDeep} opacity="0.45" />
+      <rect fill={palette.goldBright} height="1.6" rx="0.8" width="13.4" x="1.3" y="15" />
+      <path d="M33.8 13.4h12.4c0 3.3-2.8 5.2-6.2 5.2s-6.2-1.9-6.2-5.2Z" fill={palette.gold} />
+      <path d="M41.6 13.4h4.6c0 3.3-2.8 5.2-6.2 5.2c1.5-1.3 1.9-3 1.6-5.2Z" fill={palette.goldDeep} opacity="0.45" />
+      <rect fill={palette.goldBright} height="1.6" rx="0.8" width="13.4" x="33.3" y="12.6" />
+      <circle cx="24" cy="5.2" fill={palette.goldBright} r="2.7" />
+    </>
+  ),
   pack: (
     <>
       {ground(16)}
@@ -698,6 +748,40 @@ const ART: Record<string, ReactNode> = {
     </>
   ),
   tnb: <image height="36" href={tnbLogo} width="36" x="6" y="6" />,
+  town_hall: (
+    <>
+      {ground(21)}
+      <rect fill={LIMESTONE} height="12" width="12.8" x="17.6" y="8.6" />
+      <rect fill={LIMESTONE_SHADE} height="12" opacity="0.7" width="3.8" x="26.6" y="8.6" />
+      <path d="M17.8 7.2a6.2 4.8 0 0 1 12.4 0Z" fill={palette.gold} />
+      <path d="M24 2.4a6.2 4.8 0 0 1 6.2 4.8H25.8c0.4-1.9-0.2-3.5-1.8-4.8Z" fill={palette.goldDeep} opacity="0.45" />
+      <circle cx="24" cy="2.1" fill={palette.goldBright} r="1.4" />
+      <rect fill={LIMESTONE_SHADE} height="2.1" rx="0.8" width="16.4" x="15.8" y="6.8" />
+      <circle cx="24" cy="13.3" fill={palette.gold} r="4" />
+      <circle cx="24" cy="13.3" fill={LIMESTONE_LIGHT} r="2.9" />
+      <path d="M24 13.5V11.3M24 13.3H25.7" stroke={HOLLOW} strokeLinecap="round" strokeWidth="1" />
+      <rect fill={HOLLOW} height="7.3" width="33" x="7.5" y="29.9" />
+      <path d="M20.9 29.9h6.2v6.6l-3.1-2.2l-3.1 2.2Z" fill={BARN} />
+      <path d="M24 29.9h3.1v6.6l-3.1-2.2Z" fill={BARN_DARK} opacity="0.55" />
+      <path
+        d="M7.5 29.9h4.4v7.3h-4.4ZM15.4 29.9h4.4v7.3h-4.4ZM28.2 29.9h4.4v7.3h-4.4ZM36.1 29.9h4.4v7.3h-4.4Z"
+        fill={LIMESTONE}
+      />
+      <path
+        d="M10.4 29.9h1.5v7.3h-1.5ZM18.3 29.9h1.5v7.3h-1.5ZM31.1 29.9h1.5v7.3h-1.5ZM39 29.9h1.5v7.3h-1.5Z"
+        fill={LIMESTONE_SHADE}
+      />
+      <path d="M6 28L24 20.3L42 28Z" fill={LIMESTONE} />
+      <path d="M24 20.3L42 28H32Z" fill={LIMESTONE_SHADE} opacity="0.6" />
+      <circle cx="24" cy="24.9" fill="none" r="1.5" stroke={palette.gold} strokeWidth="1.1" />
+      <path d="M24 17.2L46.3 26.6L45 28.8L24 20L3 28.8L1.7 26.6Z" fill={SLATE} />
+      <path d="M24 17.2L46.3 26.6L45 28.8L24 20Z" fill={SLATE_DARK} opacity="0.55" />
+      <rect fill={LIMESTONE} height="2.3" width="38" x="5" y="27.6" />
+      <rect fill={LIMESTONE_SHADE} height="0.9" width="38" x="5" y="29" />
+      <rect fill={LIMESTONE} height="2" width="37" x="5.5" y="37.2" />
+      <rect fill={LIMESTONE_SHADE} height="2.3" rx="0.6" width="41" x="3.5" y="39" />
+    </>
+  ),
   treasury: (
     <>
       {ground(20)}

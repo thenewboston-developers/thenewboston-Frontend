@@ -779,6 +779,22 @@ export interface ModelOptions {
 
 export type ModelBuilder = (options: ModelOptions) => Group;
 
+// Gives every piece under `object` a shade of its own. A paint with several colours does this by itself; a roof laid
+// in one colour needs it done afterwards.
+export const mottled = <T extends Object3D>(object: T, seed: number, amount = 0.14) => {
+  let index = 0;
+  object.traverse((child) => {
+    const colors = (child as Mesh).geometry?.getAttribute('color');
+    if (!colors) return;
+    const scale = 1 + (hash(seed, index, 17) - 0.5) * amount;
+    index += 1;
+    for (let at = 0; at < colors.count; at += 1) {
+      colors.setXYZ(at, colors.getX(at) * scale, colors.getY(at) * scale, colors.getZ(at) * scale);
+    }
+  });
+  return object;
+};
+
 // Deterministic 0..1 noise for small variations that stay put between renders
 export const jitter = (seed: number, salt = 0) => {
   const value = Math.sin(seed * 12.9898 + salt * 78.233) * 43758.5453;
