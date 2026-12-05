@@ -46,7 +46,7 @@ const verb = (amount: number) => (amount === 1 ? 'is' : 'are');
 // Opens under the stack the player picked. It moves the stack to the other side of the player's own storage: out of
 // the pack into the country's warehouse or food store, or out of them into the pack. Left empty, the amount is the
 // whole stack, or as much of it as the other side has room for, so two clicks move everything. It also says what the
-// good is for, and leads to the form that sends goods to a fellow citizen or another country where the page has one.
+// good is for, and leads to the form that sends goods to another country where the page has one.
 const MovePanel = ({
   aboutOpen,
   anchor,
@@ -278,7 +278,7 @@ const MovePanel = ({
         {onSend && tribe && !closed && available > 0 && (
           <S.TextButton onClick={() => onSend(stack)} type="button">
             <Send aria-hidden size={14} />
-            Give to a fellow citizen or another country
+            Send to another country
           </S.TextButton>
         )}
         {onMarket && (

@@ -1,12 +1,11 @@
 import {FormEvent, ReactNode, useEffect, useId, useRef, useState} from 'react';
-import {AlertCircle, ArrowRight, CheckCircle2, Globe, Info, Minus, Plus, Send, Users} from 'lucide-react';
+import {AlertCircle, ArrowRight, CheckCircle2, Globe, Info, Minus, Plus, Send} from 'lucide-react';
 
 import {Tribe, TribesAction, TribesState} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
-import {count, label, plural, wholeNumber} from '../common';
+import {count, label, wholeNumber} from '../common';
 import Flag from '../components/Flag';
-import PlayerAvatar from '../components/PlayerAvatar';
 import {palette} from '../theme';
 
 import {
@@ -15,8 +14,6 @@ import {
   KIND_ORDER,
   KIND_TITLES,
   listText,
-  OUTSIDE,
-  Outside,
   Place,
   PLACE_NAMES,
   Selection,
@@ -45,11 +42,10 @@ const capitalize = (text: string) => text.replace(/^./, (char) => char.toUpperCa
 const possessive = (name: string) => (name.endsWith('s') ? `${name}'` : `${name}'s`);
 const verb = (amount: number) => (amount === 1 ? 'is' : 'are');
 
-// Sends goods beyond the player's own storage: to a fellow citizen's pack, or to another country's warehouse or food
-// store. Moves between the player's pack and their own country's storage are made on the stacks themselves, above
-// this form. Every choice names whose storage it is, and the form checks what it can before sending: the amount free
-// at the source and the room at the destination. Another country's room is private, so the server is asked whether
-// the chosen amount fits.
+// Sends goods to another country's warehouse or food store, the only place they can go beyond the player's own pack
+// and their country's storage. Moves between those two are made on the stacks themselves, above this form. Every
+// choice names whose storage it is, and the form checks what it can before sending: the amount free at the source,
+// and whether the chosen amount fits. Another country's room is private, so the server is asked about that.
 const Transfer = ({
   act,
   busy,
@@ -71,65 +67,43 @@ const Transfer = ({
   state: TribesState;
   tribe?: Tribe;
 }) => {
+  const [countryId, setCountryId] = useState<number | null>(null);
   const [quantity, setQuantity] = useState('');
-  const [recipients, setRecipients] = useState<{abroad: number | null; teammate: number | null}>({
-    abroad: null,
-    teammate: null,
-  });
   const [result, setResult] = useState<{text: string; tone: Tone} | null>(null);
-  const [target, setTarget] = useState<Outside>('teammate');
   const amountInput = useRef<HTMLInputElement>(null);
   const formId = useId();
 
   const {from, item} = selection;
   const amount = Number(quantity) || 0;
   const countries = state.tribes.filter((entry) => entry.id !== tribe?.id).sort(byName((entry) => entry.name));
-  const country = countries.find((entry) => entry.id === recipients.abroad);
+  const country = countries.find((entry) => entry.id === countryId);
   const good = goods.find((entry) => entry.item === item) ?? goods[0];
   const available = (from === 'pack' ? good?.pack : good?.country) ?? 0;
   const listed = (from === 'pack' ? good?.packListed : good?.countryListed) ?? 0;
   const reserved = (from === 'pack' ? good?.packReserved : good?.countryReserved) ?? 0;
   const store = good?.store ?? 'warehouse';
   const storeName = PLACE_NAMES[store].toLowerCase();
-  const teammates = (tribe?.members ?? [])
-    .filter((member) => member.id !== state.viewer?.id)
-    .sort(byName((member) => member.username));
-  const teammate = teammates.find((member) => member.id === recipients.teammate);
   const what = amount ? goodsName(item, amount) : goodsName(item);
 
-  // Members see the room left in each other's packs
-  const room = target === 'teammate' && teammate?.pack_room !== undefined ? teammate.pack_room : null;
-  const limit = room === null ? available : Math.min(available, room);
   const check = useTransferCheck(
-    !closed && target === 'abroad' && country && amount > 0 && amount <= available
+    !closed && country && amount > 0 && amount <= available
       ? {
-          ...transferData({from, item, quantity: amount, recipient: country.id, to: target}),
+          ...transferData({from, item, quantity: amount, recipient: country.id, to: 'abroad'}),
           tournament_id: state.tournament.id,
         }
       : null,
   );
 
-  const places: Record<Outside, string> = {
-    abroad: country ? `${possessive(country.name)} ${storeName}` : `another country's ${storeName}`,
-    teammate: teammate ? `${possessive(teammate.username)} pack` : "a fellow citizen's pack",
-  };
+  // The store the goods arrive in. Sentences that open with it start with a capital.
+  const place = country ? `${possessive(country.name)} ${storeName}` : `another country's ${storeName}`;
+  const opening = capitalize(place);
   const source = from === 'pack' ? 'your pack' : `the ${storeName}`;
-  const submit: Record<Outside, string> = {
-    abroad: `Send ${what} to ${country ? country.name : 'another country'}`,
-    teammate: `Give ${what} to ${teammate ? teammate.username : 'a fellow citizen'}`,
-  };
-  const outcome: Record<Outside, string> = {
-    abroad: `Sent ${what} to ${country?.name}.`,
-    teammate: `Gave ${what} to ${teammate?.username}.`,
-  };
 
   // Goods at the source that cannot move: in sell listings, or set aside for work
   const held = [
     listed > 0 && `${count(listed)} ${verb(listed)} listed for sale`,
     reserved > 0 && `${count(reserved)} ${verb(reserved)} set aside for work`,
   ].filter(Boolean) as string[];
-  // Sentences open with the destination. A teammate's name keeps the case they chose.
-  const opening = target === 'teammate' && teammate ? places.teammate : capitalize(places[target]);
 
   // What the form says under the amount, from the first thing in the way to what will happen
   let ready = false;
@@ -140,29 +114,11 @@ const Transfer = ({
       text: `${capitalize(source)} has no ${goodsName(item)} free to move.${held.length ? ` ${capitalize(listText(held))}.` : ''}`,
       tone: 'warning',
     };
-  else if (target === 'teammate' && !tribe)
-    status = {text: 'Join a country to give goods to its citizens.', tone: 'warning'};
-  else if (target === 'teammate' && !teammates.length)
-    status = {text: `You are the only citizen of ${tribe?.name}. Packs go only to fellow citizens.`, tone: 'warning'};
-  else if (target === 'abroad' && !countries.length) status = {text: 'There is no other country yet.', tone: 'warning'};
-  else if (target === 'teammate' && !teammate) status = {text: 'Choose the citizen who receives them.', tone: 'info'};
-  else if (target === 'abroad' && !country) status = {text: 'Choose the country that receives them.', tone: 'info'};
-  else if (room === 0)
-    status = {text: `${opening} is full. Choose another citizen or destination.`, tone: amount ? 'error' : 'warning'};
+  else if (!countries.length) status = {text: 'There is no other country yet.', tone: 'warning'};
+  else if (!country) status = {text: 'Choose the country that receives them.', tone: 'info'};
   else if (amount > available)
     status = {text: `Only ${count(available)} ${goodsName(item)} ${verb(available)} free in ${source}.`, tone: 'error'};
-  else if (room !== null && amount > room)
-    status = {text: `${opening} has room for only ${count(room)} more.`, tone: 'error'};
-  else if (!amount && room !== null)
-    status = {
-      text:
-        room < available
-          ? `Up to ${count(limit)} can move. ${opening} has room for ${count(room)}.`
-          : `Up to ${count(limit)} can move.`,
-      tone: 'info',
-    };
-  else if (!amount)
-    status = {text: `Up to ${count(available)} can move if ${places[target]} has room for them.`, tone: 'info'};
+  else if (!amount) status = {text: `Up to ${count(available)} can move if ${place} has room for them.`, tone: 'info'};
   else if (check?.state === 'answered' && !check.answer.ok) {
     let text = check.answer.detail || 'This move would not go through.';
     if (check.answer.full)
@@ -173,16 +129,15 @@ const Transfer = ({
     status = {text, tone: 'error'};
   } else {
     ready = true;
-    let text = `If ${places[target]} ${amount === 1 ? 'is full' : `lacks room for all ${count(amount)}`}, nothing moves.`;
-    if (room !== null) text = `${opening} will have ${plural(room - amount, 'free space')} left.`;
-    else if (check?.state === 'checking') text = `Checking that ${places[target]} has room…`;
+    let text = `If ${place} ${amount === 1 ? 'is full' : `lacks room for all ${count(amount)}`}, nothing moves.`;
+    if (check?.state === 'checking') text = `Checking that ${place} has room…`;
     else if (check?.state === 'answered') text = `${opening} has room for ${what}.`;
     status = {text, tone: 'info'};
   }
   const shown = result ?? status;
   const invalid = !result && status.tone === 'error';
 
-  // A stack above asked to be sent to someone else. Start a fresh amount of it and take the player here.
+  // A stack above asked to be sent to another country. Start a fresh amount of it and take the player here.
   useEffect(() => {
     if (!request) return;
     setQuantity('');
@@ -197,13 +152,8 @@ const Transfer = ({
     setResult(null);
   };
 
-  const handleDestination = (destination: Outside) => {
-    setTarget(destination);
-    setResult(null);
-  };
-
-  const handleRecipient = (key: 'abroad' | 'teammate', id: number | null) => {
-    setRecipients((value) => ({...value, [key]: id}));
+  const handleCountry = (id: number | null) => {
+    setCountryId(id);
     setResult(null);
   };
 
@@ -215,59 +165,24 @@ const Transfer = ({
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!ready || busy) return;
-    const done = outcome[target];
-    const recipient = target === 'abroad' ? country?.id : teammate?.id;
-    const success = await act('transfer_items', transferData({from, item, quantity: amount, recipient, to: target}));
+    const done = `Sent ${what} to ${country?.name}.`;
+    const data = transferData({from, item, quantity: amount, recipient: country?.id, to: 'abroad'});
+    const success = await act('transfer_items', data);
     setResult(success ? {text: done, tone: 'success'} : {text: FAILED, tone: 'error'});
     if (success) setQuantity('');
   };
 
-  const renderDestination = (destination: Outside) => {
-    const abroad = destination === 'abroad';
-    return (
-      <S.Option $place={abroad ? undefined : 'pack'} key={destination}>
-        <input
-          checked={target === destination}
-          disabled={!!closed}
-          name={`${formId}-to`}
-          onChange={() => handleDestination(destination)}
-          type="radio"
-          value={destination}
-        />
-        <span>
-          {abroad ? (
-            <Globe aria-hidden color={palette.muted} size={22} />
-          ) : (
-            <Users aria-hidden color={palette.muted} size={22} />
-          )}
-          <span>
-            {abroad ? 'Another country' : 'A fellow citizen'}
-            <small>{abroad ? `Their ${storeName}` : 'Their pack'}</small>
-          </span>
-        </span>
-      </S.Option>
-    );
-  };
-
-  const renderEnd = (end: Outside | 'source') => {
-    let place: Place = store;
+  const renderEnd = (end: 'abroad' | 'source') => {
+    let holder: Place | undefined = store;
     let icon: ReactNode = tribe ? <Flag code={tribe.country_code} decorative size={18} /> : null;
     let text = `${tribe?.name ?? 'Country'} ${storeName}`;
     if (end === 'source' && from === 'pack') {
-      place = 'pack';
+      holder = 'pack';
       icon = <ItemIcon item="pack" size={20} />;
       text = 'My pack';
     }
-    if (end === 'teammate') {
-      icon = teammate ? (
-        <PlayerAvatar avatar={teammate.avatar} name={teammate.username} size={20} />
-      ) : (
-        <Users aria-hidden size={15} />
-      );
-      place = 'pack';
-      text = teammate ? `${possessive(teammate.username)} pack` : "A fellow citizen's pack";
-    }
     if (end === 'abroad') {
+      holder = undefined;
       icon = country ? (
         <Flag code={country.country_code} decorative size={18} />
       ) : (
@@ -276,85 +191,20 @@ const Transfer = ({
       text = country ? `${country.name} ${storeName}` : `Another country's ${storeName}`;
     }
     return (
-      <S.RouteEnd $place={end === 'abroad' ? undefined : place}>
+      <S.RouteEnd $place={holder}>
         {icon}
         <span>{text}</span>
       </S.RouteEnd>
     );
   };
 
-  const renderRecipient = () => {
-    if (target === 'teammate')
-      return (
-        <div>
-          <S.GroupLabel id={`${formId}-teammate`}>Citizen</S.GroupLabel>
-          {teammates.length ? (
-            <S.People $min={132} aria-labelledby={`${formId}-teammate`} role="radiogroup">
-              {teammates.map((member) => (
-                <S.Option key={member.id}>
-                  <input
-                    checked={recipients.teammate === member.id}
-                    disabled={!!closed}
-                    name={`${formId}-teammate`}
-                    onChange={() => handleRecipient('teammate', member.id)}
-                    type="radio"
-                    value={member.id}
-                  />
-                  <span>
-                    <PlayerAvatar avatar={member.avatar} name={member.username} size={24} />
-                    <span>
-                      {member.username}
-                      {member.pack_room !== undefined && <small>{count(member.pack_room)} free</small>}
-                    </span>
-                  </span>
-                </S.Option>
-              ))}
-            </S.People>
-          ) : (
-            <S.Reason>
-              <Info aria-hidden size={14} />
-              {tribe ? `Nobody else is in ${tribe.name} yet.` : 'You have no fellow citizens until you join a country.'}
-            </S.Reason>
-          )}
-        </div>
-      );
-    if (target === 'abroad')
-      return (
-        <S.Field>
-          Country
-          <S.IconControl>
-            {country ? (
-              <Flag code={country.country_code} decorative name={country.name} size={24} />
-            ) : (
-              <Globe aria-hidden color={palette.faint} size={20} />
-            )}
-            <select
-              disabled={!!closed || !countries.length}
-              onChange={(event) => handleRecipient('abroad', Number(event.target.value) || null)}
-              value={recipients.abroad ?? ''}
-            >
-              <option value="">Choose a country</option>
-              {countries.map((entry) => (
-                <option key={entry.id} value={entry.id}>
-                  {entry.name}
-                </option>
-              ))}
-            </select>
-          </S.IconControl>
-        </S.Field>
-      );
-    return null;
-  };
-
   return (
     <S.Card aria-labelledby={`${formId}-title`}>
-      <h2 id={`${formId}-title`}>Give or send goods</h2>
+      <h2 id={`${formId}-title`}>Send goods to another country</h2>
       <S.Muted>
         {tribe
-          ? `From your pack or ${possessive(tribe.name)} storage to a fellow citizen's pack, or to another country's ` +
-            'warehouse or food store.'
-          : "From your pack to another country's warehouse or food store. Giving to a fellow citizen takes a country " +
-            'of your own.'}
+          ? `From your pack or ${possessive(tribe.name)} storage to another country's warehouse or food store.`
+          : "From your pack to another country's warehouse or food store."}
       </S.Muted>
       <S.Composer noValidate onSubmit={handleSubmit}>
         <S.ComposerGrid>
@@ -423,13 +273,28 @@ const Transfer = ({
             </div>
           </S.ComposerColumn>
           <S.ComposerColumn>
-            <div>
-              <S.GroupLabel id={`${formId}-to`}>Send to</S.GroupLabel>
-              <S.Options $min={120} aria-labelledby={`${formId}-to`} role="radiogroup">
-                {OUTSIDE.map(renderDestination)}
-              </S.Options>
-            </div>
-            {renderRecipient()}
+            <S.Field>
+              Send to
+              <S.IconControl>
+                {country ? (
+                  <Flag code={country.country_code} decorative name={country.name} size={24} />
+                ) : (
+                  <Globe aria-hidden color={palette.faint} size={20} />
+                )}
+                <select
+                  disabled={!!closed || !countries.length}
+                  onChange={(event) => handleCountry(Number(event.target.value) || null)}
+                  value={countryId ?? ''}
+                >
+                  <option value="">Choose a country</option>
+                  {countries.map((entry) => (
+                    <option key={entry.id} value={entry.id}>
+                      {entry.name}
+                    </option>
+                  ))}
+                </select>
+              </S.IconControl>
+            </S.Field>
             <div>
               <S.GroupLabel as="label" htmlFor={`${formId}-amount`}>
                 Amount
@@ -451,13 +316,13 @@ const Transfer = ({
                   id={`${formId}-amount`}
                   inputMode="numeric"
                   onChange={(event) => handleAmount(wholeNumber(event.target.value))}
-                  placeholder={limit ? `Up to ${count(limit)}` : 'Amount'}
+                  placeholder={available ? `Up to ${count(available)}` : 'Amount'}
                   ref={amountInput}
                   value={quantity}
                 />
                 <button
                   aria-label="One more"
-                  disabled={!!closed || amount >= limit}
+                  disabled={!!closed || amount >= available}
                   onClick={() => handleAmount(String(amount + 1))}
                   type="button"
                 >
@@ -469,12 +334,12 @@ const Transfer = ({
               {[
                 {text: '1', value: 1},
                 {text: '10', value: 10},
-                {text: 'Half', value: Math.floor(limit / 2)},
-                {text: limit ? `Max ${count(limit)}` : 'Max', value: limit},
+                {text: 'Half', value: Math.floor(available / 2)},
+                {text: available ? `Max ${count(available)}` : 'Max', value: available},
               ].map((pick) => (
                 <S.Pick
                   $active={!!amount && amount === pick.value}
-                  disabled={!!closed || pick.value < 1 || pick.value > limit}
+                  disabled={!!closed || pick.value < 1 || pick.value > available}
                   key={pick.text}
                   onClick={() => handleAmount(String(pick.value))}
                   type="button"
@@ -492,11 +357,11 @@ const Transfer = ({
         <S.Route aria-hidden>
           {renderEnd('source')}
           <ArrowRight size={15} />
-          {renderEnd(target)}
+          {renderEnd('abroad')}
         </S.Route>
         <S.Button $block disabled={!ready || busy} type="submit">
           {busy ? <S.Spinner aria-hidden /> : <Send aria-hidden size={16} />}
-          {submit[target]}
+          {`Send ${what} to ${country ? country.name : 'another country'}`}
         </S.Button>
       </S.Composer>
     </S.Card>

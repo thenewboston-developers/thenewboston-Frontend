@@ -138,7 +138,7 @@ test('opens the move panel of a stack without the way to send goods to someone e
   await click(stack('pack:timber')!);
   expect(panel()!.textContent).toContain('5 free in your pack');
   expect(buttonWith(panel()!, 'Store all 5 timber in the warehouse')).toBeDefined();
-  expect(buttonWith(panel()!, 'Give to a fellow citizen or another country')).toBeUndefined();
+  expect(buttonWith(panel()!, 'Send to another country')).toBeUndefined();
   await click(buttonWith(panel()!, 'Buy or sell in the Marketplace'));
   expect(props.go).toHaveBeenCalledWith('market');
 });

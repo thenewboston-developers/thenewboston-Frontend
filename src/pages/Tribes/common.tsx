@@ -114,7 +114,6 @@ const NUMBER_FIELDS = new Set([
   'quantity',
   'price',
   'hours',
-  'recipient_user_id',
   'recipient_tribe_id',
   'listing_id',
   'job_id',

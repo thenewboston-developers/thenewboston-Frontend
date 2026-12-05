@@ -12,7 +12,7 @@ import Transfer from './Transfer';
 
 // What the player and their country hold, drawn as the places that hold it: the player's leather pack beside the
 // country's warehouse and food store. Goods move between them on the stacks themselves. Under them are the form that
-// sends goods to a fellow citizen or another country, and the player's wallet beside the country's treasury.
+// sends goods to another country, and the player's wallet beside the country's treasury.
 const Inventory = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) => {
   const [request, setRequest] = useState<{from: Side; id: number} | null>(null);
   const [selection, setSelection] = useState<Selection>(() => firstSelection(goods(state, tribe)));
@@ -21,7 +21,7 @@ const Inventory = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps
   const list = useMemo(() => goods(state, tribe), [state, tribe]);
   const stores = useMemo(() => storeSummaries(state, tribe), [state, tribe]);
 
-  // A stack hands itself to the form that sends goods to a fellow citizen or another country
+  // A stack hands itself to the form that sends goods to another country
   const handleSend = (stack: Stack) => {
     setSelection({from: stack.side, item: stack.item});
     setRequest((value) => ({from: stack.side, id: (value?.id ?? 0) + 1}));

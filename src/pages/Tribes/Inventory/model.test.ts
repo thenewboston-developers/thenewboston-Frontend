@@ -347,8 +347,6 @@ describe('transferData', () => {
   it.each([
     ['pack', 'country', undefined, {destination: 'tribe', source: 'personal'}],
     ['country', 'pack', undefined, {destination: 'personal', source: 'tribe'}],
-    ['pack', 'teammate', 2, {destination: 'personal', recipient_user_id: 2, source: 'personal'}],
-    ['country', 'teammate', 2, {destination: 'personal', recipient_user_id: 2, source: 'tribe'}],
     ['pack', 'abroad', 7, {destination: 'tribe', recipient_tribe_id: 7, source: 'personal'}],
     ['country', 'abroad', 7, {destination: 'tribe', recipient_tribe_id: 7, source: 'tribe'}],
   ] as const)('moves goods from the %s to %s', (from, to, recipient, expected) => {

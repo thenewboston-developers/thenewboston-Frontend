@@ -40,7 +40,8 @@ const quick = (slot: string) =>
   container.querySelector<HTMLButtonElement>(`[data-slot="${slot}"] > button:not([aria-haspopup])`);
 const radio = (form: HTMLFormElement, group: string, value: string) =>
   form.querySelector<HTMLInputElement>(`input[name$="-${group}"][value="${value}"]`)!;
-const sendForm = () => heading('Give or send goods').parentElement!.querySelector('form')!;
+const sendCard = () => heading('Send goods to another country').parentElement!;
+const sendForm = () => sendCard().querySelector('form')!;
 // A stack is named by its side and its good: "pack:timber", "country:bread"
 const stack = (slot: string) =>
   container.querySelector<HTMLButtonElement>(`[data-slot="${slot}"] > button[aria-haspopup]`);
@@ -482,14 +483,14 @@ describe('stacks', () => {
     expect(panel()!.querySelector('form')).toBeNull();
   });
 
-  test('hands a stack to the form that gives or sends goods', async () => {
+  test('hands a stack to the form that sends goods to another country', async () => {
     await render();
     const form = sendForm();
     expect(form.querySelector('select')!.value).toBe('timber');
     expect(radio(form, 'from', 'pack').checked).toBe(true);
 
     await click(stack('country:bread')!);
-    await click(buttonWith(panel()!, 'Give to a fellow citizen or another country'));
+    await click(buttonWith(panel()!, 'Send to another country'));
     expect(panel()).toBeNull();
     expect(form.querySelector('select')!.value).toBe('bread');
     expect(radio(form, 'from', 'country').checked).toBe(true);
@@ -614,7 +615,7 @@ describe('moving goods between the pack and the country', () => {
       'Your pack has no timber free to move. 2 are listed for sale and 5 are set aside for work.',
     );
     expect(submitButton(panelForm()).disabled).toBe(true);
-    expect(buttonWith(panel()!, 'Give to a fellow citizen or another country')).toBeUndefined();
+    expect(buttonWith(panel()!, 'Send to another country')).toBeUndefined();
   });
 
   test('keeps the amount when the server refuses a move', async () => {
@@ -730,104 +731,8 @@ describe('carrying a stack across with the mouse', () => {
   });
 });
 
-describe('giving goods to a fellow citizen', () => {
-  test("gives goods as far as the citizen's pack has room", async () => {
-    const state = testState();
-    state.tribes[0].members[1].pack_room = 3;
-    const props = await render({state});
-    const form = sendForm();
-
-    expect(radio(form, 'to', 'teammate').checked).toBe(true);
-    expect(status(form)).toBe('Choose the citizen who receives them.');
-    expect(submitButton(form).textContent).toBe('Give timber to a fellow citizen');
-    expect(radio(form, 'teammate', '2').parentElement!.textContent).toContain('3 free');
-    await click(radio(form, 'teammate', '2'));
-    expect(status(form)).toBe("Up to 3 can move. alex's pack has room for 3.");
-
-    await type(amountInput(form), '4');
-    expect(status(form)).toBe("alex's pack has room for only 3 more.");
-    expect(submitButton(form).disabled).toBe(true);
-
-    await type(amountInput(form), '2');
-    expect(status(form)).toBe("alex's pack will have 1 free space left.");
-    await click(submitButton(form));
-    expect(props.act).toHaveBeenLastCalledWith('transfer_items', {
-      destination: 'personal',
-      item: 'timber',
-      quantity: 2,
-      recipient_user_id: 2,
-      source: 'personal',
-    });
-    expect(status(form)).toBe('Gave 2 timber to alex.');
-    expect(checkTribesTransfer).not.toHaveBeenCalled();
-  });
-
-  test('still gives goods when the server does not say how much room the citizen has', async () => {
-    const props = await render();
-    const form = sendForm();
-
-    expect(radio(form, 'teammate', '2').parentElement!.textContent).not.toContain('free');
-    await click(radio(form, 'teammate', '2'));
-    await type(amountInput(form), '2');
-    expect(status(form)).toBe("If alex's pack lacks room for all 2, nothing moves.");
-    await click(submitButton(form));
-    expect(props.act).toHaveBeenLastCalledWith('transfer_items', {
-      destination: 'personal',
-      item: 'timber',
-      quantity: 2,
-      recipient_user_id: 2,
-      source: 'personal',
-    });
-  });
-
-  test("explains a fellow citizen's full pack", async () => {
-    const state = testState();
-    state.tribes[0].members[1].pack_room = 0;
-    await render({state});
-    const form = sendForm();
-
-    await click(radio(form, 'teammate', '2'));
-    expect(status(form)).toBe("alex's pack is full. Choose another citizen or destination.");
-    expect(amountInput(form).getAttribute('aria-invalid')).toBe('false');
-    expect(buttonWith(form, 'Max').disabled).toBe(true);
-
-    await type(amountInput(form), '1');
-    expect(amountInput(form).getAttribute('aria-invalid')).toBe('true');
-    expect(submitButton(form).disabled).toBe(true);
-  });
-
-  test('gives goods out of the warehouse too', async () => {
-    const props = await render();
-    const form = sendForm();
-
-    await click(radio(form, 'from', 'country'));
-    await click(radio(form, 'teammate', '2'));
-    await type(amountInput(form), '4');
-    await click(submitButton(form));
-    expect(props.act).toHaveBeenLastCalledWith('transfer_items', {
-      destination: 'personal',
-      item: 'timber',
-      quantity: 4,
-      recipient_user_id: 2,
-      source: 'tribe',
-    });
-  });
-
-  test('keeps the amount when the server refuses', async () => {
-    await render({act: jest.fn().mockResolvedValue(false)});
-    const form = sendForm();
-
-    await click(radio(form, 'teammate', '2'));
-    await type(amountInput(form), '3');
-    await click(submitButton(form));
-    expect(status(form)).toBe('Nothing moved. The reason is shown at the bottom of the screen.');
-    expect(amountInput(form).value).toBe('3');
-  });
-});
-
 describe('sending goods to another country', () => {
   const chooseIndia = async (form: HTMLFormElement) => {
-    await click(radio(form, 'to', 'abroad'));
     expect(status(form)).toBe('Choose the country that receives them.');
     const country = Array.from(form.querySelectorAll('select')).find((select) =>
       select.textContent?.includes('India'),
@@ -843,6 +748,20 @@ describe('sending goods to another country', () => {
 
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());
+
+  test('offers another country and never a fellow citizen', async () => {
+    const props = await render();
+    const form = sendForm();
+
+    // alex is a citizen of the same country, and goods cannot be given to them
+    expect(testState().tribes[0].members.map((member) => member.username)).toContain('alex');
+    expect(sendCard().textContent).not.toMatch(/alex|citizen/i);
+    expect(form.querySelector('input[name$="-to"]')).toBeNull();
+    expect(submitButton(form).textContent).toBe('Send timber to another country');
+    expect(submitButton(form).disabled).toBe(true);
+    await click(submitButton(form));
+    expect(props.act).not.toHaveBeenCalled();
+  });
 
   test('asks the server whether the amount fits before sending', async () => {
     jest.mocked(checkTribesTransfer).mockImplementation(async (payload) => (payload.quantity === 5 ? FULL : FITS));
@@ -947,6 +866,34 @@ describe('sending goods to another country', () => {
       source: 'personal',
     });
   });
+
+  test('sends goods out of the warehouse too', async () => {
+    const props = await render();
+    const form = sendForm();
+
+    await click(radio(form, 'from', 'country'));
+    await chooseIndia(form);
+    await type(amountInput(form), '4');
+    await click(submitButton(form));
+    expect(props.act).toHaveBeenLastCalledWith('transfer_items', {
+      destination: 'tribe',
+      item: 'timber',
+      quantity: 4,
+      recipient_tribe_id: 2,
+      source: 'tribe',
+    });
+  });
+
+  test('keeps the amount when the server refuses', async () => {
+    await render({act: jest.fn().mockResolvedValue(false)});
+    const form = sendForm();
+
+    await chooseIndia(form);
+    await type(amountInput(form), '3');
+    await click(submitButton(form));
+    expect(status(form)).toBe('Nothing moved. The reason is shown at the bottom of the screen.');
+    expect(amountInput(form).value).toBe('3');
+  });
 });
 
 describe('TNB', () => {
@@ -1029,7 +976,7 @@ describe('when goods cannot move', () => {
     expect(status(panelForm())).toBe(reason);
     expect(amountInput(panelForm()).disabled).toBe(true);
     expect(submitButton(panelForm()).disabled).toBe(true);
-    expect(buttonWith(panel()!, 'Give to a fellow citizen or another country')).toBeUndefined();
+    expect(buttonWith(panel()!, 'Send to another country')).toBeUndefined();
     expect(props.act).not.toHaveBeenCalled();
   });
 

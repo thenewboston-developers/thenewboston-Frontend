@@ -8,10 +8,9 @@ import {availableRoom} from '../economy';
 export type Place = TribesStore | 'pack';
 // The two sides of every move the player starts: their own pack, or their country's warehouse or food store
 export type Side = 'country' | 'pack';
-// Where a move can send goods: the other side, a teammate's pack, or another country's warehouse or food store
-export type Destination = 'abroad' | 'country' | 'pack' | 'teammate';
-// Where the send form can send goods: beyond the player's own pack and their country's storage
-export type Outside = 'abroad' | 'teammate';
+// Where a move can send goods: the other side, or another country's warehouse or food store. Goods never go into
+// another player's pack.
+export type Destination = 'abroad' | 'country' | 'pack';
 export type GoodKind = 'food' | 'material' | 'meal' | 'resource' | 'tool';
 
 // What takes space in a store: goods free to use, goods in sell listings and goods set aside for work
@@ -424,8 +423,6 @@ export const collectOffer = (tribe: Tribe | undefined, store: TribesStore, free:
   return {blocked: null, waiting: amount > free ? `${waiting} The ${name} has room for ${count(free)}.` : waiting};
 };
 
-export const OUTSIDE: Outside[] = ['teammate', 'abroad'];
-
 // The other side of the player's own storage: goods in the pack go to the country, and the country's go to the pack
 export const otherSide = (side: Side): Side => (side === 'pack' ? 'country' : 'pack');
 
@@ -463,12 +460,11 @@ export const transferData = ({
   to: Destination;
 }): TribesActionData => {
   const data: TribesActionData = {
-    destination: to === 'pack' || to === 'teammate' ? 'personal' : 'tribe',
+    destination: to === 'pack' ? 'personal' : 'tribe',
     item,
     quantity,
     source: from === 'pack' ? 'personal' : 'tribe',
   };
-  if (to === 'teammate') data.recipient_user_id = recipient ?? null;
   if (to === 'abroad') data.recipient_tribe_id = recipient ?? null;
   return data;
 };

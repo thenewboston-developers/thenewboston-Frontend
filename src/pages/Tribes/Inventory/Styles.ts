@@ -853,13 +853,6 @@ export const Owner = styled.span<{$place: Place}>`
   min-width: 0;
 `;
 
-// Teammates to give goods to. A big country scrolls inside the list instead of pushing the form down.
-export const People = styled(Options)`
-  max-height: 196px;
-  overflow-y: auto;
-  padding: 2px;
-`;
-
 export const Pick = styled.button<{$active?: boolean}>`
   background: ${({$active}) => ($active ? '#eef5ef' : palette.white)};
   border: 1px solid ${({$active}) => ($active ? palette.moss : palette.line)};
