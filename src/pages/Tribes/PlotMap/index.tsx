@@ -17,7 +17,7 @@ import ItemIcon from '../art/ItemIcon';
 import {count, hasLevels, label, plural} from '../common';
 import IsoViewport, {MapLabel, MapPick, MapPin} from '../IsoMap/IsoViewport';
 import {PickGrid} from '../IsoMap/picking';
-import {anchorAt, CellProblem, covers, PLOT_TILES, PROBLEM_SHORT, PROBLEM_TEXT} from '../IsoMap/placement';
+import {anchorAt, covers, PLOT_TILES} from '../IsoMap/placement';
 import {Bounds} from '../IsoMap/projection';
 import {PlotMarks, Rect} from '../IsoMap/scenes/types';
 import * as M from '../IsoMap/Styles';
@@ -34,6 +34,8 @@ import {
   jobFraction,
   NEUTRAL,
   plotScene,
+  problemShort,
+  problemText,
   terrainAt,
   workOn,
 } from './model';
@@ -94,14 +96,15 @@ const guideFor = ({
   // What moves the footprint: the mouse, a pen or the keyboard cursor
   input?: MapPick['input'];
   pinned: boolean;
-  problem?: CellProblem | null;
+  // Why the footprint cannot stand where it is, as a sentence
+  problem?: string | null;
   repeat: boolean;
   // The footprint follows the pointer or the keyboard cursor
   shown: boolean;
   words: (typeof WORDS)['build'];
 }) => {
   if (busy) return 'Sending the order…';
-  if (problem) return PROBLEM_TEXT[problem];
+  if (problem) return problem;
   if (pinned) return words.tap;
   if (shown) return `${input === 'key' ? words.enter : words.click}${repeat ? ` ${words.more}` : ''}`;
   return 'Choose a spot on the plot.';
@@ -133,7 +136,8 @@ const PlotMap = ({
   // An order to build is on its way, so what is being placed stays where it is
   busy?: boolean;
   detail: TribesPlotDetail;
-  // Shows what lies in the plot's ground under the map. Left out where the map only serves to put something down.
+  // Shows what lies in the plot's ground under the map. Left out where the map only serves to put something down,
+  // and while a building on the plot is open under it.
   ground?: boolean;
   height?: string;
   now: number;
@@ -157,7 +161,7 @@ const PlotMap = ({
   const [hover, setHover] = useState<MapPick | null>(null);
   // The tile Enter was last pressed on, so the keyboard cursor can stay on it
   const [keyed, setKeyed] = useState<Cell | null>(null);
-  // The deposits the key to the ground points at, which the map outlines
+  // The tiles of the resource the key to the ground points at, which the map outlines
   const [shown, setShown] = useState<Rect[] | null>(null);
   const bar = useRef<HTMLDivElement>(null);
   const {catalog, jobs} = state;
@@ -178,10 +182,12 @@ const PlotMap = ({
   const check = useMemo(
     () =>
       item && ghostX !== undefined && ghostY !== undefined
-        ? checkPlotPlacement({anchor: {x: ghostX, y: ghostY}, detail, item, size})
+        ? checkPlotPlacement({anchor: {x: ghostX, y: ghostY}, catalog, detail, item, size})
         : null,
-    [detail, ghostX, ghostY, item, size],
+    [catalog, detail, ghostX, ghostY, item, size],
   );
+  // Why what is being placed cannot stand where it is
+  const problem = item && check?.problem ? problemText(catalog, detail, item, check.problem) : null;
 
   // The footprint rests on its pin, where a finger can drag it and the buttons beside it build it or put it away
   const pinned = !!item && !!anchor && !preview && !busy;
@@ -189,7 +195,7 @@ const PlotMap = ({
     busy,
     input: hover?.input,
     pinned,
-    problem: check?.problem,
+    problem,
     repeat,
     shown: !!preview,
     words,
@@ -200,7 +206,7 @@ const PlotMap = ({
           content: (
             <>
               {check.problem ? (
-                <M.PinNote>{PROBLEM_SHORT[check.problem]}</M.PinNote>
+                <M.PinNote>{problemShort(catalog, detail, item, check.problem)}</M.PinNote>
               ) : (
                 <M.PinButton $tone="go" onClick={() => onBuild?.(anchor, false)} type="button">
                   <Check aria-hidden size={17} strokeWidth={3} /> {words.button}
@@ -339,14 +345,14 @@ const PlotMap = ({
       if (entity) text += `, ${label(entity.item)}${STATUS[entity.status] ? ` ${STATUS[entity.status]}` : ''}`;
       if (item) {
         const at = anchorAt({x: cell.x + 0.5, y: cell.y + 0.5}, size);
-        const result = checkPlotPlacement({anchor: at, detail, item, size});
+        const result = checkPlotPlacement({anchor: at, catalog, detail, item, size});
         text += `. ${label(item)} from tile ${at.x + 1}, ${at.y + 1}: ${
-          result.problem ? PROBLEM_TEXT[result.problem] : 'fits here'
+          result.problem ? problemText(catalog, detail, item, result.problem) : 'fits here'
         }`;
       }
       return text;
     },
-    [detail, item, size],
+    [catalog, detail, item, size],
   );
 
   // A finger drags the pinned footprint, which keeps the hold the finger took of it
@@ -378,7 +384,8 @@ const PlotMap = ({
       if (pick.input === 'touch') {
         setHover(null);
         if (!anchor || !covers({...anchor, size}, pick.cell.x, pick.cell.y)) onAnchor?.(spot);
-      } else if (checkPlotPlacement({anchor: spot, detail, item, size}).valid) onBuild?.(spot, repeat && pick.shift);
+      } else if (checkPlotPlacement({anchor: spot, catalog, detail, item, size}).valid)
+        onBuild?.(spot, repeat && pick.shift);
       return;
     }
     const entity =
@@ -390,11 +397,11 @@ const PlotMap = ({
   // While placing, the footprint's colour says whether it fits; the tooltip only says why it does not
   const renderTooltip = (cell: Cell) => {
     if (item) {
-      if (!check?.problem || busy) return null;
+      if (!problem || busy) return null;
       return (
         <>
           <strong>{words.refused}</strong>
-          {PROBLEM_TEXT[check.problem]}
+          {problem}
         </>
       );
     }
@@ -437,8 +444,8 @@ const PlotMap = ({
     if (!item) setHover(null);
   }, [item]);
 
-  // Another plot has other ground, so nothing of the last one stays outlined
-  useEffect(() => setShown(null), [detail.plot.id]);
+  // Another plot has other ground, and the key can be put away, so nothing it pointed at stays outlined
+  useEffect(() => setShown(null), [detail.plot.id, ground]);
 
   // The pin's buttons stay clear of the bar over the map, whose size follows what it says and how wide the map is
   useLayoutEffect(() => {

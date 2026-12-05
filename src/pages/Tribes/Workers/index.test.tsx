@@ -584,8 +584,8 @@ describe('gathering', () => {
       'Capital · 500 left · 2 other workers · 1 building · ~8 next hour',
     ]);
     expect(gather).toHaveTextContent('Best estimate selected');
-    const detail = field(gather, '[aria-label="Selected gathering deposit"]');
-    expect(detail).toHaveTextContent('Remaining supply1,200 timberRegrows over time');
+    const detail = field(gather, '[aria-label="Supply on the selected plot"]');
+    expect(detail).toHaveTextContent('Remaining supply1,200 timberGrows back over time');
     expect(detail).toHaveTextContent('Competing workers0 other workers0 buildings drawing here');
     expect(detail).toHaveTextContent('Expected next hour~10 timberIf you started now');
     await click(mapPlot('Capital · 500 left · 2 other workers · 1 building · ~8 next hour'));
@@ -629,14 +629,14 @@ describe('gathering', () => {
     const gather = card('Gather resources');
     const where = field<HTMLSelectElement>(gather, 'select[name="plot_id"]');
     expect(where.value).toBe('1');
-    expect(gather).toHaveTextContent('Remaining supply0 timberFinite supply');
+    expect(gather).toHaveTextContent('Remaining supply0 timberA fixed amount');
     expect(gather).toHaveTextContent('Expected next hour~0 timber');
     expect(gather).toHaveTextContent('Southeast forest · Supply and yield unavailable');
     await click(button('4h'));
     expect(gather).toHaveTextContent('Up to 0 timber4 hours of work');
     expect(gather).not.toHaveTextContent('About 40 timber');
     await click(mapPlot('Southeast forest · Supply and yield unavailable'));
-    expect(gather.querySelector('[aria-label="Selected gathering deposit"]')).toBeNull();
+    expect(gather.querySelector('[aria-label="Supply on the selected plot"]')).toBeNull();
     expect(gather).toHaveTextContent('Supply and yield are unavailable for this plot.');
   });
 

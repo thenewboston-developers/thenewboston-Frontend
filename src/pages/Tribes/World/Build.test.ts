@@ -202,3 +202,23 @@ describe('what the build menu says once above its cards', () => {
     });
   });
 });
+
+describe('a plot whose ground has no place for a building', () => {
+  it('says so before anything else that holds the building back', () => {
+    const state = country();
+    const ground = {farm: "No wheat in this plot's ground."};
+    const check = (item: string, told?: Record<string, string>) =>
+      buildProblem({ground: told, item, now: NOW, source: 'tribe', state});
+    expect(check('farm', ground)).toEqual({kind: 'ground', text: "No wheat in this plot's ground."});
+    // What the plot has a place for is judged as ever
+    expect(check('sawmill', ground)).toBeNull();
+    expect(check('house', ground)).toBeNull();
+    // A menu that is for no plot in particular does not ask
+    expect(check('farm')).toBeNull();
+    // The ground comes first: nothing the country gathers or queues would change it
+    state.tribes[0].inventory = {};
+    expect(check('farm', ground)?.kind).toBe('ground');
+    expect(check('farm', {})?.kind).toBe('materials');
+    expect(check('sawmill', ground)?.kind).toBe('materials');
+  });
+});

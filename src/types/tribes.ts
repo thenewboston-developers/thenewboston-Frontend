@@ -86,11 +86,11 @@ export interface TribesOutput {
   stored: number;
   capacity: number;
 }
-// The deposit used when gathering this resource on a plot. Private to citizens of its country.
+// What a plot holds of this resource, for a citizen deciding where to gather. Private to citizens of its country.
 export interface TribesGathering {
   remaining: number;
   renewable: boolean;
-  // Other citizens and production buildings currently drawing from this same deposit.
+  // Other citizens and production buildings currently drawing on the plot's same supply.
   workers: number;
   buildings: number;
   // A one-hour gather starting now, using the viewer's current tools and pack space. Not a forecast for queued work.
@@ -469,36 +469,30 @@ export interface TribesBuilding {
   status: string;
   job_id?: number | null;
 }
-// One deposit in a plot's ground: a block of tiles that holds one resource. A plot has sixteen, and several can hold
-// the same resource.
-export interface TribesDeposit {
-  // The block's corner tile and how many tiles a side it covers, as a building's are given
-  x: number;
-  y: number;
-  size: number;
+// What a plot's ground holds of one resource. A plot holds one amount of each resource found on it, which every
+// gatherer on the plot and every production building on that resource's ground draws on.
+export interface TribesSupply {
   resource: string;
   remaining: number;
-  // What the deposit began with, which is also the most it can hold
+  // What the ground began with, which is also the most it can hold
   capacity: number;
+  // Timber, wheat, hides and fish grow back. Stone, iron ore, coal and oil are a fixed amount.
   renewable: boolean;
-  // How much it gains an hour while it is below its capacity. 0 for a deposit that does not grow back.
+  // How much it gains an hour while it is below its capacity. 0 for a fixed amount.
   regrowth: number;
   // How much is taken out of it an hour right now, by gatherers and buildings together
   draw: number;
-  // The citizens gathering from it now
+  // The citizens gathering it now
   gatherers: number[];
   // The buildings producing from it now. One that is full has stopped and is not counted.
   buildings: number;
-  // The deposit a gather queued on the plot works: the first of its resource. The others are reached only by a
-  // production building on or beside their tiles.
-  by_hand: boolean;
 }
 export interface TribesPlotDetail {
   plot: Omit<TribesPlot, 'buildings' | 'price'>;
   tile_size: number;
   tiles: {x: number; y: number; terrain: string}[];
   buildings: TribesBuilding[];
-  // What lies in the ground. Sent only to citizens of the country that holds the plot; null for everyone else, and
-  // left out by a server that does not tell it yet.
-  deposits?: TribesDeposit[] | null;
+  // What lies in the ground, one entry for each resource. Sent only to citizens of the country that holds the plot;
+  // null for everyone else, and left out by a server that does not tell it yet.
+  supplies?: TribesSupply[] | null;
 }

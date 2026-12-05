@@ -3,7 +3,7 @@
 // it is put on. Every card says what the thing is for. What keeps most of them from being built, such as a store
 // short of timber, is said once above the cards, with the button that helps.
 
-import {MouseEvent, useEffect, useId} from 'react';
+import {MouseEvent, useEffect, useId, useMemo} from 'react';
 import {CircleCheck, TriangleAlert} from 'lucide-react';
 
 import {TribesAccount, TribesInventory, TribesSiteName, TribesState} from 'types/tribes';
@@ -29,7 +29,7 @@ export type BuildGroup = (typeof GROUPS)[number];
 
 // Why something in the build menu cannot be built right now. `text` fits on a card.
 export interface BuildProblem {
-  kind: 'catalog' | 'end' | 'facility' | 'materials' | 'only' | 'queue';
+  kind: 'catalog' | 'end' | 'facility' | 'ground' | 'materials' | 'only' | 'queue';
   text: string;
 }
 
@@ -155,14 +155,18 @@ export const workBlocker = ({
   return missing.length ? `${PLACES[source]} is short of ${listWords(missing)}.` : null;
 };
 
-// Why something in the build menu cannot be built right now, in the order the server checks: a furnace or workshop
-// the country already has, the facility it needs, the work queue, then the materials. Null when it can be.
+// Why something in the build menu cannot be built right now: ground the open plot does not have, then in the order
+// the server checks, a furnace or workshop the country already has, the facility it needs, the work queue, then the
+// materials. Null when it can be. `ground` says why the open plot has no place for something, where the menu is for
+// one plot: a building that draws a resource from the ground stands on free ground that holds it.
 export const buildProblem = ({
+  ground,
   item,
   now,
   source,
   state,
 }: {
+  ground?: Record<string, string>;
   item: string;
   now: number;
   source: TribesAccount;
@@ -170,6 +174,7 @@ export const buildProblem = ({
 }): BuildProblem | null => {
   const recipe = state.catalog.recipes[item];
   if (!recipe) return {kind: 'catalog', text: 'Not in the catalog.'};
+  if (ground?.[item]) return {kind: 'ground', text: ground[item]};
   if (isFacility(state.catalog, item) && facilityOf(state, item))
     return {kind: 'only', text: 'Your country has one, and can have only one.'};
   if (recipe.facility && !hasFacility(state, recipe.facility))
@@ -182,8 +187,13 @@ export const buildProblem = ({
 };
 
 // The same, as the words alone
-export const buildBlocker = (args: {item: string; now: number; source: TribesAccount; state: TribesState}) =>
-  buildProblem(args)?.text ?? null;
+export const buildBlocker = (args: {
+  ground?: Record<string, string>;
+  item: string;
+  now: number;
+  source: TribesAccount;
+  state: TribesState;
+}) => buildProblem(args)?.text ?? null;
 
 // The materials of `needs` that `stock` holds too little of
 const lacking = (needs: TribesInventory, stock: TribesInventory | null | undefined) =>
@@ -274,6 +284,7 @@ const purposeOf = (catalog: Catalog, item: string) => {
 const Build = ({
   choices,
   go,
+  ground,
   item,
   now,
   onPick,
@@ -286,6 +297,9 @@ const Build = ({
   choices: string[];
   // Opens another section of the game, such as Production with the gather form on a resource
   go?: (section: string) => void;
+  // Why the open plot has no place for something, by what it is: a building that draws a resource from the ground
+  // needs free ground that holds it. What has a place is left out.
+  ground?: Record<string, string>;
   // What the player holds, ready to be placed on the plot map
   item: string | null;
   now: number;
@@ -300,7 +314,9 @@ const Build = ({
 }) => {
   const {catalog} = state;
   const headingId = useId();
-  const note = shelfNote({choices, now, source, state});
+  // What the menu says above the cards is about what this plot has a place for
+  const placeable = useMemo(() => choices.filter((entry) => !ground?.[entry]), [choices, ground]);
+  const note = shelfNote({choices: placeable, now, source, state});
   const pickInput = usePickInput();
   // A menu with one group, as on the sea, needs no group names
   const ruled = new Set(choices.map((entry) => buildGroup(catalog, entry))).size > 1;
@@ -341,7 +357,7 @@ const Build = ({
 
   const renderOption = (entry: string, index: number) => {
     const group = buildGroup(catalog, entry);
-    const problem = buildProblem({item: entry, now, source, state});
+    const problem = buildProblem({ground, item: entry, now, source, state});
     const recipe = catalog.recipes[entry];
     const needs = Object.entries(recipe?.inputs ?? {});
     const size = footprintSize(catalog, entry);

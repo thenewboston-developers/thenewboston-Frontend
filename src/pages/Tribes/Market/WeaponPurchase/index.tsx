@@ -127,7 +127,7 @@ const WeaponPurchase = ({act, busy, go, input, listing, now, onClose, returnTo, 
     !sending &&
     !!shown &&
     spot.plotId === shown.plot.id &&
-    !checkPlotPlacement({anchor: spot, detail: shown, item, size}).valid;
+    !checkPlotPlacement({anchor: spot, catalog, detail: shown, item, size}).valid;
   const carried = placing && !bought && !gone && !!shown;
 
   // The plot of a listing picked with the keyboard is on the map now, which takes the focus so the arrow keys move

@@ -21,7 +21,7 @@ import {Cell} from '../mapGeometry';
 import {countriesInRange} from '../Military/model';
 import {placeName, plotSpot} from '../places';
 import PlotMap, {PlotSelection} from '../PlotMap';
-import {footprintSize, suggestSpot, terrainAt} from '../PlotMap/model';
+import {footprintSize, groundProblems, suggestSpot, terrainAt} from '../PlotMap/model';
 import {usePlotDetail} from '../PlotMap/usePlotDetail';
 import * as S from '../Styles';
 import WorldMap, {MapRange} from '../WorldMap';
@@ -143,10 +143,17 @@ const World = ({act, busy, canPlay, go, now, state, tribe, uploadEmblem}: Tribes
   });
   // The selected plot's detail. Until it arrives, the plot map keeps showing the plot that was open before, faded.
   const shown = detail && detail.plot.id === plotId ? detail : null;
+  // Why the open plot has no place for some of the menu: a building that draws a resource from the ground needs free
+  // ground that holds it
+  const ground = useMemo(
+    () => (shown ? groundProblems(catalog, shown, choices) : undefined),
+    [catalog, choices, shown],
+  );
   // What is being placed on the plot map
   const item = building && shown && inHand && choices.includes(inHand) ? inHand : null;
-  // Why the building in hand can no longer be built, as after the last of a material went into the one before it
-  const refused = item ? buildBlocker({item, now, source, state}) : null;
+  // Why the building in hand can no longer be built, as after the last of a material went into the one before it, or
+  // on a plot whose ground has no place for it
+  const refused = item ? buildBlocker({ground, item, now, source, state}) : null;
   const selected =
     selection?.kind === 'entity' ? shown?.buildings.find((entry) => entry.id === selection.id) : undefined;
   const selectedTerrain = selection?.kind === 'tile' && shown ? terrainAt(shown, selection) : undefined;
@@ -521,6 +528,7 @@ const World = ({act, busy, canPlay, go, now, state, tribe, uploadEmblem}: Tribes
                   anchor={stale ? null : anchor}
                   busy={sending}
                   detail={detail}
+                  ground={!inside}
                   now={now}
                   onAnchor={stale ? undefined : handleAnchor}
                   onBuild={stale ? undefined : handleBuild}
@@ -564,6 +572,7 @@ const World = ({act, busy, canPlay, go, now, state, tribe, uploadEmblem}: Tribes
                     <Build
                       choices={choices}
                       go={go}
+                      ground={ground}
                       item={item}
                       now={now}
                       onPick={handlePickItem}

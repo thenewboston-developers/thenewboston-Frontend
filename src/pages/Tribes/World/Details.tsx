@@ -324,8 +324,8 @@ export const EntityCard = ({
       )}
       {building.remaining_seconds !== null && building.remaining_seconds !== undefined && (
         <S.Hint>
-          Deposit lasts about {duration(building.remaining_seconds)} at this rate. Upgrading digs faster, without adding
-          resources.
+          This plot's ground holds enough for about {duration(building.remaining_seconds)} at this rate. Upgrading digs
+          faster, without adding any.
         </S.Hint>
       )}
       {weapon && (

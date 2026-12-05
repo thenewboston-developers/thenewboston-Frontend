@@ -427,19 +427,23 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 the marketplace, and the country votes and decides who joins at the town hall.
               </p>
             </div>
-            <Detail title="Placement, deposits and expansion">
+            <Detail title="Placement, resources and expansion">
               <ul>
                 <li>
                   Every plot has 16 × 16 tiles. Footprints must fit and cannot overlap anything that is built or being
                   built: buildings, weapons and defenses alike.
                 </li>
                 <li>
-                  Production uses a matching deposit under or immediately beside the footprint. Richness stays hidden
-                  until construction finishes.
+                  A plot holds one amount of each resource in its ground. Everyone gathering a resource on the plot and
+                  every building making it there take from that same amount.
                 </li>
                 <li>
-                  Iron, coal, stone and oil are finite. Upgrading mines extracts faster; it does not add resources.
-                  Timber, wheat, hide and fish regrow.
+                  A production building stands wholly on the ground that holds its resource: an oil well on an oil
+                  field, a quarry on rock, a lumber camp in forest.
+                </li>
+                <li>
+                  Stone, iron ore, coal and oil are a fixed amount: what is taken does not come back. Upgrading a mine
+                  takes it out faster; it does not add any. Timber, wheat, hides and fish grow back.
                 </li>
                 <li>
                   Docks and war galleys need sea. Houses need land and cannot cover mineral veins. Buildings and

@@ -1,34 +1,24 @@
 // What a plot's ground holds, for the key under the plot map: each resource with the tiles that hold it and, where the
-// viewer is told, how much is left in its deposits, how fast it comes back and what draws on it.
+// viewer is told, how much of it is left, how fast it comes back and what draws on it. A plot holds one amount of each
+// resource, however many patches of its ground the resource lies in.
 
-import {TribesDeposit, TribesPlotDetail, TribesState} from 'types/tribes';
+import {TribesPlotDetail, TribesState, TribesSupply} from 'types/tribes';
 
 import {count, label} from '../common';
+import {PLOT_TILES} from '../IsoMap/placement';
 import {Rect} from '../IsoMap/scenes/types';
 
 type Catalog = TribesState['catalog'];
 
-// Below this share of what a deposit began with, it shows as running low
+// Below this share of what the ground began with, a resource shows as running low
 const LOW = 0.15;
-
-export interface GroundSupply {
-  // The buildings producing from the resource's deposits now
-  buildings: number;
-  capacity: number;
-  // The resource's deposits: the one gathers work first, then the others as they lie on the plot
-  deposits: TribesDeposit[];
-  draw: number;
-  // The citizens gathering the resource here now
-  gatherers: number[];
-  regrowth: number;
-  remaining: number;
-  renewable: boolean;
-}
+// A plot's ground is laid out in patches this many tiles a side
+const PATCH = 4;
 
 export interface GroundRow {
   resource: string;
   // Null where the viewer is not told what the ground holds
-  supply: GroundSupply | null;
+  supply: TribesSupply | null;
   // The ground the resource lies in, in whose colour the map draws its tiles
   terrain: string;
   tiles: number;
@@ -36,10 +26,8 @@ export interface GroundRow {
 
 export type SupplyLevel = 'empty' | 'fine' | 'low';
 
-const add = (values: number[]) => values.reduce((total, value) => total + value, 0);
-
 // Each resource in the plot's ground, the one with the most tiles first. Terrain is public, so the tiles are counted
-// for every plot; the supply is there only when the server tells the viewer the plot's deposits.
+// for every plot; the supply is there only when the server tells the viewer what the plot holds.
 export const groundRows = (detail: TribesPlotDetail, catalog: Catalog): GroundRow[] => {
   const rows = new Map<string, GroundRow>();
   detail.tiles.forEach(({terrain}) => {
@@ -49,43 +37,38 @@ export const groundRows = (detail: TribesPlotDetail, catalog: Catalog): GroundRo
     row.tiles += 1;
     rows.set(resource, row);
   });
-  if (detail.deposits) {
-    rows.forEach((row) => {
-      const deposits = detail.deposits!.filter((deposit) => deposit.resource === row.resource);
-      if (!deposits.length) return;
-      deposits.sort((a, b) => Number(b.by_hand) - Number(a.by_hand) || a.y - b.y || a.x - b.x);
-      row.supply = {
-        buildings: add(deposits.map((deposit) => deposit.buildings)),
-        capacity: add(deposits.map((deposit) => deposit.capacity)),
-        deposits,
-        draw: add(deposits.map((deposit) => deposit.draw)),
-        gatherers: Array.from(new Set(deposits.flatMap((deposit) => deposit.gatherers))),
-        regrowth: add(deposits.map((deposit) => deposit.regrowth)),
-        remaining: add(deposits.map((deposit) => deposit.remaining)),
-        renewable: deposits.some((deposit) => deposit.renewable),
-      };
-    });
-  }
+  detail.supplies?.forEach((supply) => {
+    const row = rows.get(supply.resource);
+    if (row) row.supply = supply;
+  });
   return Array.from(rows.values()).sort(
     (a, b) => b.tiles - a.tiles || label(a.resource).localeCompare(label(b.resource)),
   );
 };
 
-// The deposit under a tile, where the viewer is told the plot's deposits
-export const depositAt = (detail: TribesPlotDetail, cell: {x: number; y: number}) =>
-  detail.deposits?.find(
-    (deposit) =>
-      cell.x >= deposit.x &&
-      cell.x < deposit.x + deposit.size &&
-      cell.y >= deposit.y &&
-      cell.y < deposit.y + deposit.size,
+// The tiles that hold a resource, for the map to outline: whole patches where a patch is all one ground, as the
+// world lays it out, and single tiles anywhere else
+export const groundRects = (detail: TribesPlotDetail, catalog: Catalog, resource: string): Rect[] => {
+  const grid = detail.tile_size || PLOT_TILES;
+  const held = new Set(
+    detail.tiles.filter(({terrain}) => catalog.land[terrain]?.resource === resource).map(({x, y}) => `${x}:${y}`),
   );
+  const rects: Rect[] = [];
+  for (let y = 0; y < grid; y += PATCH) {
+    for (let x = 0; x < grid; x += PATCH) {
+      const tiles = [];
+      for (let dy = 0; dy < PATCH && y + dy < grid; dy += 1) {
+        for (let dx = 0; dx < PATCH && x + dx < grid; dx += 1) tiles.push({x: x + dx, y: y + dy});
+      }
+      const own = tiles.filter((tile) => held.has(`${tile.x}:${tile.y}`));
+      if (own.length === tiles.length) rects.push({d: PATCH, w: PATCH, x, y});
+      else own.forEach((tile) => rects.push({d: 1, w: 1, ...tile}));
+    }
+  }
+  return rects;
+};
 
-// The tiles of these deposits, for the map to outline
-export const depositRects = (deposits: TribesDeposit[]): Rect[] =>
-  deposits.map(({size, x, y}) => ({d: size, w: size, x, y}));
-
-// How much of what it began with a deposit, or a resource's deposits together, still holds: from 0 to 1
+// How much of what it began with the ground still holds: from 0 to 1
 export const fullness = ({capacity, remaining}: {capacity: number; remaining: number}) =>
   capacity > 0 ? Math.min(1, Math.max(0, remaining / capacity)) : 0;
 
@@ -94,9 +77,15 @@ export const supplyLevel = (supply: {capacity: number; remaining: number}): Supp
   return fullness(supply) < LOW ? 'low' : 'fine';
 };
 
-// Seconds until a deposit is empty if everything that works it keeps on as now. Null while it gains at least as much
+// "81%", and never "0%" while something is left
+export const percent = (supply: {capacity: number; remaining: number}) => {
+  const share = Math.floor(fullness(supply) * 100);
+  return share === 0 && supply.remaining >= 1 ? 'under 1%' : `${share}%`;
+};
+
+// Seconds until the ground is empty if everything that works it keeps on as now. Null while it gains at least as much
 // as is taken, and once it is empty.
-export const emptyIn = ({draw, regrowth, remaining}: Pick<TribesDeposit, 'draw' | 'regrowth' | 'remaining'>) =>
+export const emptyIn = ({draw, regrowth, remaining}: Pick<TribesSupply, 'draw' | 'regrowth' | 'remaining'>) =>
   remaining >= 1 && draw > regrowth ? (remaining / (draw - regrowth)) * 3600 : null;
 
 // Whole units, as goods are counted everywhere else. What is left of a unit is not shown.
@@ -115,22 +104,4 @@ export const buildingsText = (catalog: Catalog, resource: string, buildings: num
   const name = label(harvesterOf(catalog, resource) ?? 'building').toLowerCase();
   if (buildings === 1) return `1 ${name}`;
   return `${count(buildings)} ${name.endsWith('y') ? `${name.slice(0, -1)}ies` : `${name}s`}`;
-};
-
-// Where a deposit lies, in the words of the plot's compass: rows count south and columns count east. A plot's ground
-// is four deposits a side, so each has a name of its own: a corner, a place along a side, or one of the four in the
-// middle.
-export const depositPlace = ({size, x, y}: Pick<TribesDeposit, 'size' | 'x' | 'y'>, grid: number) => {
-  // Which quarter of the plot the deposit's middle falls in along one side, from 0 to 3
-  const quarter = (at: number) => Math.min(3, Math.max(0, Math.floor(((at + size / 2) / grid) * 4)));
-  const column = quarter(x);
-  const row = quarter(y);
-  const eastWest = column < 2 ? 'west' : 'east';
-  const northSouth = row < 2 ? 'north' : 'south';
-  const outerColumn = column === 0 || column === 3;
-  const outerRow = row === 0 || row === 3;
-  if (outerColumn && outerRow) return `${northSouth}-${eastWest} corner`;
-  if (outerRow) return `${northSouth} side, ${eastWest} of the middle`;
-  if (outerColumn) return `${eastWest} side, ${northSouth} of the middle`;
-  return `middle, to the ${northSouth}-${eastWest}`;
 };

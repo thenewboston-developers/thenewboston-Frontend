@@ -27,7 +27,7 @@ export interface PlotSceneData {
   tiles: (Cell & {terrain: string})[];
 }
 
-export type GhostProblem = 'occupied' | 'outside' | 'reserved' | 'terrain' | 'vein';
+export type GhostProblem = 'ground' | 'occupied' | 'outside' | 'reserved' | 'terrain' | 'vein';
 
 export interface PlotGhost extends Cell {
   cells: (Cell & {problem: GhostProblem | null})[];
@@ -42,6 +42,6 @@ export interface PlotMarks {
   // Placing hides the dressing under the footprint and fades whatever stands in front of it
   mode: 'inspect' | 'place';
   selected: Rect | null;
-  // Ground the key under the map points at, such as the deposits of the resource under the pointer there
+  // Ground the key under the map points at, such as the tiles of the resource under the pointer there
   shown?: Rect[];
 }

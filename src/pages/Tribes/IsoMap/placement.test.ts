@@ -7,13 +7,14 @@ const check = (
   y: number,
   size: number,
   entities: PlacedEntity[] = [],
-  {excluding = null, item = 'house', plotTerrain = 'grass', terrainAt = grass} = {} as {
+  {excluding = null, ground = undefined, item = 'house', plotTerrain = 'grass', terrainAt = grass} = {} as {
     excluding?: number | null;
+    ground?: string[];
     item?: string;
     plotTerrain?: string;
     terrainAt?: (x: number, y: number) => string | undefined;
   },
-) => checkPlacement({entities, excluding, footprint: {size, x, y}, item, plotTerrain, terrainAt});
+) => checkPlacement({entities, excluding, footprint: {size, x, y}, ground, item, plotTerrain, terrainAt});
 
 test('footprints cannot cross plot edges or overlap buildings, weapons or reservations', () => {
   expect(check(14, 14, 2).valid).toBe(true);
@@ -50,6 +51,26 @@ test('only houses are kept off mineral veins', () => {
   expect(check(2, 0, 2, [], {terrainAt}).problem).toBe('vein');
   expect(check(2, 0, 2, [], {item: 'iron_mine', terrainAt}).valid).toBe(true);
   expect(check(4, 0, 2, [], {terrainAt}).valid).toBe(true);
+});
+
+test('a building that draws from the ground stands wholly on the ground it is told', () => {
+  const terrainAt = (x: number) => (x < 4 ? 'oil_field' : 'grass');
+  const ground = ['oil_field'];
+  expect(check(2, 0, 2, [], {ground, item: 'oil_well', terrainAt}).valid).toBe(true);
+  const half = check(3, 0, 2, [], {ground, item: 'oil_well', terrainAt});
+  expect(half.problem).toBe('ground');
+  expect(half.cells.map((cell) => cell.problem)).toEqual([null, 'ground', null, 'ground']);
+  expect(check(8, 0, 2, [], {ground, item: 'oil_well', terrainAt}).problem).toBe('ground');
+  // Hides lie in two kinds of ground, and either will do
+  const mixed = (x: number) => (x < 4 ? 'wilderness' : 'frozen');
+  expect(check(3, 0, 2, [], {ground: ['wilderness', 'frozen'], item: 'hunting_lodge', terrainAt: mixed}).valid).toBe(
+    true,
+  );
+  // Without ground to keep to, anything on land goes anywhere on it
+  expect(check(8, 0, 2, [], {item: 'oil_well', terrainAt}).valid).toBe(true);
+  // What is in the way is said before the ground
+  const taken = [{id: 1, size: 2, status: 'ready', x: 8, y: 0}];
+  expect(check(8, 0, 2, taken, {ground, item: 'oil_well', terrainAt}).problem).toBe('occupied');
 });
 
 test('a weapon being moved within its plot does not block its own new position', () => {

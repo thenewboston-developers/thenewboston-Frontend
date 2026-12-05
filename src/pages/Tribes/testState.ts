@@ -31,7 +31,7 @@ export const testState = (): TribesState => ({
     gather_rate: 10,
     immigration_per_member: 20,
     items: ['timber', 'wheat', 'bread'],
-    land: {plains: {price: 30, resource: 'wheat'}},
+    land: {grass: {price: 30, resource: 'wheat'}},
     queue_seconds: 86400,
     recipes: {
       house: {inputs: {timber: 20, stone: 20}, seconds: 3600, facility: null},

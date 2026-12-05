@@ -2168,3 +2168,46 @@ describe('requests to join that wait for the player', () => {
     );
   });
 });
+
+test('puts the key to the ground away while a building is open, and says what the plot has no ground for', async () => {
+  state.catalog.buildings.oil_well = {resource: 'oil', size: 2};
+  state.catalog.land.oil_field = {price: 30, resource: 'oil'};
+  state.catalog.recipes.farm = {inputs: {timber: 15}, seconds: 1800, facility: null};
+  state.catalog.recipes.oil_well = {inputs: {timber: 15}, seconds: 1800, facility: null};
+  // The plot is all grass, and holds one amount of wheat
+  const wheat = {
+    buildings: 1,
+    capacity: 4800,
+    draw: 20,
+    gatherers: [],
+    regrowth: 96,
+    remaining: 3100,
+    renewable: true,
+    resource: 'wheat',
+  };
+  jest
+    .mocked(getTribesPlot)
+    .mockImplementation(async (_tournament, plotId) => ({...plotDetail(plotId, [farm]), supplies: [wheat]}));
+  await render('world');
+  const ground = () => container.querySelector('[aria-label="What the ground holds"]');
+  expect(ground()).toHaveTextContent('Wheat3,100 of 4,800Grows back 96 an hour256 tiles1 farm·20 an hour taken');
+  // The plot has no oil field, so it has no place for an oil well, though storage has the timber for one
+  expect(menuCard('Oil well')).toHaveAttribute(
+    'aria-label',
+    "Oil well: 2 by 2 tiles, 30m, costs 15 timber. No oil in this plot's ground.",
+  );
+  expect(menuCard('Oil well')).toHaveAttribute('aria-disabled', 'true');
+  expect(menuCard('Oil well')).toHaveTextContent("No oil in this plot's ground.");
+  await act(async () => menuCard('Oil well').click());
+  expect(map('Plot map: choose')).toBeNull();
+  expect(menuCard('Farm')).toHaveAttribute('aria-disabled', 'false');
+  // The farm opens under the map in place of the build menu, and the key to the ground makes way for it
+  await act(async () => entity('Farm').click());
+  expect(openBuilding('Farm')).not.toBeNull();
+  expect(ground()).toBeNull();
+  // Closing it brings back the key and the build menu
+  await act(async () => button('Close').click());
+  expect(openBuilding('Farm')).toBeNull();
+  expect(ground()).toHaveTextContent('Wheat3,100 of 4,800Grows back 96 an hour256 tiles');
+  expect(menuCard('Farm')).toBeDefined();
+});

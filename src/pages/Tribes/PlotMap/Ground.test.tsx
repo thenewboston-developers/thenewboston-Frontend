@@ -1,7 +1,7 @@
 import {act} from 'react';
 import {createRoot, Root} from 'react-dom/client';
 
-import {Tribe, TribesDeposit, TribesPlotDetail, TribesState} from 'types/tribes';
+import {Tribe, TribesPlotDetail, TribesState, TribesSupply} from 'types/tribes';
 
 import {testState} from '../testState';
 
@@ -29,38 +29,23 @@ const state: TribesState = {
 
 // The west half of the plot is forest and the east half rock
 const terrainAt = (x: number) => (x < 8 ? 'forest' : 'rock');
-const deposit = (x: number, y: number, extra: Partial<TribesDeposit> = {}): TribesDeposit => {
-  const stone = terrainAt(x) === 'rock';
-  return {
-    buildings: 0,
-    by_hand: false,
-    capacity: 500,
-    draw: 0,
-    gatherers: [],
-    regrowth: stone ? 0 : 7.26,
-    remaining: 500,
-    renewable: !stone,
-    resource: stone ? 'stone' : 'timber',
-    size: 4,
-    x,
-    y,
-    ...extra,
-  };
-};
-// Every deposit of the plot's ground. The stone gathered by hand is nearly spent, with two citizens still on it, and a
-// quarry works another deposit of it.
-const deposits = [0, 4, 8, 12].flatMap((y) =>
-  [0, 4, 8, 12].map((x) => {
-    if (x === 8 && y === 0) return deposit(x, y, {by_hand: true, draw: 20, gatherers: [1, 2], remaining: 96});
-    if (x === 12 && y === 0) return deposit(x, y, {buildings: 1, draw: 30, remaining: 250});
-    if (x === 0 && y === 0) return deposit(x, y, {by_hand: true});
-    return deposit(x, y);
-  }),
-);
+const supply = (resource: string, extra: Partial<TribesSupply> = {}): TribesSupply => ({
+  buildings: 0,
+  capacity: 4000,
+  draw: 0,
+  gatherers: [],
+  regrowth: resource === 'stone' ? 0 : 58.08,
+  remaining: 4000,
+  renewable: resource !== 'stone',
+  resource,
+  ...extra,
+});
+// What the plot holds: one amount of each resource. Two citizens gather the stone and a quarry works it.
+const supplies = [supply('timber'), supply('stone', {buildings: 1, draw: 50, gatherers: [1, 2], remaining: 3346.4})];
 const plot = (extra: Partial<TribesPlotDetail> = {}): TribesPlotDetail => ({
   buildings: [],
-  deposits,
   plot: state.plots[0],
+  supplies,
   tile_size: 16,
   tiles: Array.from({length: 256}, (_, index) => ({
     terrain: terrainAt(index % 16),
@@ -101,60 +86,51 @@ afterEach(async () => {
   container.remove();
 });
 
-test('tells a citizen what is left of each resource, how fast it grows back and who is taking it', async () => {
+test('tells a citizen what is left of each resource, whether it grows back and who is taking it', async () => {
   await render(plot());
   expect(container).toHaveTextContent('In the ground');
   expect(container).toHaveTextContent('Point at a resource, or tap it, to find it on the map.');
   const stone = card('Stone');
-  expect(stone).toHaveTextContent('128 tiles in 8 deposits');
-  // 96 and 250 left in the two worked deposits, and six untouched ones of 500
-  expect(stone).toHaveTextContent('3,346left of 4,00083%');
-  expect(stone).toHaveTextContent('Does not grow back');
-  expect(stone).toHaveTextContent('96 left to gather by hand');
+  // One amount for the whole plot, however many patches of rock it lies in
+  expect(stone).toHaveTextContent('Stone3,346 of 4,000Fixed amount128 tiles');
+  expect(stone).not.toHaveTextContent('deposit');
+  expect(stone).toHaveTextContent('Fixed amount');
   expect(stone).toHaveTextContent('2 gathering·1 quarry·50 an hour taken');
-  // One part of the bar for each deposit, the one gathered by hand first
-  const parts = stone.querySelectorAll('[data-part]');
-  expect(parts).toHaveLength(8);
-  expect((parts[0].firstElementChild as HTMLElement).style.width).toBe('19.2%');
-  expect(stone.querySelector('[role="img"]')).toHaveAccessibleName(
-    expect.stringContaining(
-      '8 deposits. north side, east of the middle: 96 of 500, gathered by hand; north-east corner',
-    ),
-  );
+  // One bar, filled as far as the ground is full
+  const bars = stone.querySelectorAll('[role="img"]');
+  expect(bars).toHaveLength(1);
+  expect(bars[0]).toHaveAccessibleName('3,346 of 4,000 left, 83%');
+  expect((bars[0].firstElementChild as HTMLElement).style.width).toBe('83.66%');
   const timber = card('Timber');
-  expect(timber).toHaveTextContent('4,000of 4,000100%');
-  // Eight deposits that each grow back 7.26 an hour
-  expect(timber).toHaveTextContent('Grows back 58 an hour');
-  expect(timber).toHaveTextContent('No one gathering');
+  expect(timber).toHaveTextContent('4,000 of 4,000');
+  expect(timber).toHaveTextContent('Grows back 58 an hour128 tiles');
+  // A resource nobody works says nothing about who takes it
+  expect(timber).not.toHaveTextContent('gathering');
   expect(timber).not.toHaveTextContent('an hour taken');
+  expect(timber).not.toHaveTextContent('Fixed amount');
 });
 
-test('leaves the hand-gathered line out for a resource with one deposit', async () => {
-  const one = deposits.map((entry) => (entry.resource === 'stone' ? {...entry, resource: 'timber'} : entry));
-  one[0] = deposit(0, 0, {by_hand: true, resource: 'stone'});
-  const tiles = plot().tiles.map((tile) => ({...tile, terrain: tile.x < 4 && tile.y < 4 ? 'rock' : 'forest'}));
-  await render(plot({deposits: one, tiles}));
-  expect(card('Stone')).toHaveTextContent('16 tiles');
-  expect(card('Stone')).not.toHaveTextContent('deposits');
-  expect(card('Stone')).not.toHaveTextContent('by hand');
+test('says when a fixed amount is used up', async () => {
+  await render(plot({supplies: [supply('timber', {remaining: 0}), supply('stone', {remaining: 0.3})]}));
+  expect(card('Stone')).toHaveTextContent('0 of 4,000');
+  expect(card('Stone')).toHaveTextContent('Fixed amount, used up');
+  // What grows back is never used up for good
+  expect(card('Timber')).toHaveTextContent('0 of 4,000');
+  expect(card('Timber')).toHaveTextContent('Grows back 58 an hour');
 });
 
 test('shows the map where a resource lies while the pointer or the focus is on it', async () => {
   await render(plot());
   const stone = card('Stone');
   await move(null, stone);
-  // All eight deposits of stone
+  // All eight patches of rock
   expect(onShow.mock.lastCall![0]).toHaveLength(8);
   expect(onShow.mock.lastCall![0]).toContainEqual({d: 4, w: 4, x: 12, y: 12});
-  // One part of the bar stands for one deposit
-  const part = stone.querySelectorAll('[data-part]')[1];
-  await move(stone, part);
-  expect(onShow).toHaveBeenLastCalledWith([{d: 4, w: 4, x: 12, y: 0}]);
-  // The line on gathering by hand points at the deposit a gather works
-  const hand = Array.from(stone.querySelectorAll('p')).find((entry) => entry.textContent?.includes('by hand'))!;
-  await move(part, hand);
-  expect(onShow).toHaveBeenLastCalledWith([{d: 4, w: 4, x: 8, y: 0}]);
-  await move(hand, null);
+  // The bar is part of the card, so the whole resource stays outlined over it
+  const calls = onShow.mock.calls.length;
+  await move(stone, stone.querySelector('[role="img"]'));
+  expect(onShow).toHaveBeenCalledTimes(calls);
+  await move(stone, null);
   expect(onShow).toHaveBeenLastCalledWith(null);
   await act(async () => card('Timber').focus());
   expect(onShow.mock.lastCall![0]).toHaveLength(8);
@@ -165,19 +141,22 @@ test('shows the map where a resource lies while the pointer or the focus is on i
 
 test('tells nobody else how much is left, only which resources the ground holds', async () => {
   // Another country's plot
-  await render(plot({deposits: null, plot: {...state.plots[0], tribe_id: 2}}), state.tribes[1]);
+  await render(plot({plot: {...state.plots[0], tribe_id: 2}, supplies: null}), state.tribes[1]);
   expect(container).toHaveTextContent('Only citizens of India are told how much is left.');
-  expect(card('Stone')).toHaveTextContent('128 tiles');
-  expect(container).not.toHaveTextContent('left of');
-  expect(container.querySelector('[data-part]')).toBeNull();
-  // Nothing on the map answers a card that has no deposits to show
+  expect(card('Stone').textContent).toBe('Stone128 tiles');
+  expect(container).not.toHaveTextContent('of 4,000');
+  expect(container.querySelector('[role="img"]')).toBeNull();
+  expect(container).not.toHaveTextContent('Fixed amount');
+  // The ground is drawn on the map for everyone, so pointing at a resource still finds its tiles
   expect(card('Stone')).not.toHaveAttribute('tabindex');
   await move(null, card('Stone'));
-  expect(onShow).not.toHaveBeenCalled();
+  expect(onShow.mock.lastCall![0]).toHaveLength(8);
+  await move(card('Stone'), null);
+  expect(onShow).toHaveBeenLastCalledWith(null);
   // A plot nobody holds, for a citizen and for someone watching
-  await render(plot({deposits: null, plot: {...state.plots[0], tribe_id: null}}), null);
+  await render(plot({plot: {...state.plots[0], tribe_id: null}, supplies: null}), null);
   expect(container).toHaveTextContent('How much is left is told once your country holds this plot.');
-  await render(plot({deposits: null, plot: {...state.plots[0], tribe_id: null}}), null, {
+  await render(plot({plot: {...state.plots[0], tribe_id: null}, supplies: null}), null, {
     ...state,
     viewer: {...state.viewer!, tribe_id: null},
   });
@@ -185,12 +164,12 @@ test('tells nobody else how much is left, only which resources the ground holds'
 });
 
 test('speaks of the water on a sea plot, and shows nothing where the ground yields nothing', async () => {
-  const sea = plot({deposits: null, plot: state.plots[1]});
+  const sea = plot({plot: state.plots[1], supplies: null});
   sea.tiles = sea.tiles.map((tile) => ({...tile, terrain: 'water'}));
   await render(sea, null);
   expect(container).toHaveTextContent('In the water');
   expect(card('Fish')).toHaveTextContent('256 tiles');
-  const barren = plot({deposits: null});
+  const barren = plot({supplies: null});
   barren.tiles = barren.tiles.map((tile) => ({...tile, terrain: 'frozen'}));
   await render(barren);
   expect(container).toBeEmptyDOMElement();

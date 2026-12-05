@@ -139,7 +139,7 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
     return (
       <S.Note>
         <Info color={palette.faint} size={14} />
-        An estimate. A deposit shared with others can run low while you work.
+        An estimate. A plot's supply is shared, and can run low while you work.
       </S.Note>
     );
   };
@@ -287,12 +287,12 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
           </S.PlotRecommendation>
         )}
         {gathering && (
-          <S.PlotDetails aria-label="Selected gathering deposit">
+          <S.PlotDetails aria-label="Supply on the selected plot">
             <div>
               <dt>Remaining supply</dt>
               <dd>
                 {count(gathering.remaining)} {name}
-                <small>{gathering.renewable ? 'Regrows over time' : 'Finite supply'}</small>
+                <small>{gathering.renewable ? 'Grows back over time' : 'A fixed amount'}</small>
               </dd>
             </div>
             <div>
@@ -314,8 +314,8 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
         {!gathering && recommended && <S.Note>Supply and yield are unavailable for this plot.</S.Note>}
         {recommended && (
           <S.PlotEstimateNote>
-            Supply and competition refer to the deposit you would gather from. Estimates use your current tools and pack
-            space. Queued work, food and other activity can change the result.
+            Supply and competition are for this resource across the whole plot. Estimates use your current tools and
+            pack space. Queued work, food and other activity can change the result.
           </S.PlotEstimateNote>
         )}
         {plots.length > 1 && (

@@ -3,7 +3,16 @@
 
 import {Tribe, TribesJob, TribesPlotDetail, TribesState} from 'types/tribes';
 
-import {anchorAt, checkPlacement, PlacementCheck, PLOT_TILES} from '../IsoMap/placement';
+import {label} from '../common';
+import {
+  anchorAt,
+  CellProblem,
+  checkPlacement,
+  PlacementCheck,
+  PLOT_TILES,
+  PROBLEM_SHORT,
+  PROBLEM_TEXT,
+} from '../IsoMap/placement';
 import {EntityKind, PlotEntity, PlotSceneData, Rect} from '../IsoMap/scenes/types';
 import {Cell} from '../mapGeometry';
 
@@ -73,8 +82,6 @@ export const entityAt = (detail: TribesPlotDetail, cell: Cell) =>
 export const terrainAt = (detail: TribesPlotDetail, cell: Cell) =>
   detail.tiles.find((tile) => tile.x === cell.x && tile.y === cell.y)?.terrain;
 
-const tileKey = ({x, y}: Cell) => `${x}:${y}`;
-
 // Where the keyboard cursor rests for what the map shows chosen, so that Enter there chooses the same again. It stays
 // on the tile Enter was pressed on while that tile still accounts for the choice, which keeps it in place where a
 // footprint was pushed back inside the plot; otherwise it goes to the tile a footprint is centred on, or to the
@@ -111,13 +118,55 @@ export const cursorFor = ({
   return {x: selected.x, y: selected.y};
 };
 
+// The kinds of ground a production building works: every kind that holds what it makes, such as the oil field for an
+// oil well. Undefined for everything that makes nothing from the ground.
+export const groundFor = (catalog: Catalog, item: string) => {
+  const resource = catalog.buildings[item]?.resource;
+  return resource
+    ? Object.keys(catalog.land).filter((terrain) => catalog.land[terrain].resource === resource)
+    : undefined;
+};
+
+// Ground named like water rather than like a field: "on rock", never "on a rock"
+const UNCOUNTED = ['forest', 'rock', 'grass', 'wilderness', 'water'];
+
+const withArticle = (name: string) => `${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name}`;
+
+// A kind of ground by its bare name: "forest", "oil field", "frozen ground"
+const groundWord = (terrain: string) => (terrain === 'frozen' ? 'frozen ground' : label(terrain).toLowerCase());
+
+// A kind of ground as a sentence names it: "forest", "an oil field", "frozen ground"
+const groundName = (terrain: string) =>
+  UNCOUNTED.includes(terrain) || terrain === 'frozen' ? groundWord(terrain) : withArticle(groundWord(terrain));
+
+// The kind of ground on this plot that a production building works. Hides lie in wilderness, and on frozen ground in
+// a frozen country, so the plot's own tiles decide where there is a choice. Undefined where the plot has none of it.
+const groundHere = (catalog: Catalog, detail: TribesPlotDetail, item: string) =>
+  groundFor(catalog, item)?.find((terrain) => detail.tiles.some((tile) => tile.terrain === terrain));
+
+// The ground a production building needs on this plot, as a sentence names it
+const neededGround = (catalog: Catalog, detail: TribesPlotDetail, item: string) =>
+  groundName(groundHere(catalog, detail, item) ?? groundFor(catalog, item)?.[0] ?? 'ground');
+
+// Why something cannot stand where it is being put, as a sentence. The server says the same when it refuses.
+export const problemText = (catalog: Catalog, detail: TribesPlotDetail, item: string, problem: CellProblem) =>
+  problem === 'ground'
+    ? `${withArticle(label(item).toLowerCase()).replace(/^a/, 'A')} must stand on ${neededGround(catalog, detail, item)}.`
+    : PROBLEM_TEXT[problem];
+
+// The same in a few words, for the bubble beside a footprint
+export const problemShort = (catalog: Catalog, detail: TribesPlotDetail, item: string, problem: CellProblem) =>
+  problem === 'ground' ? `Not on ${neededGround(catalog, detail, item)}` : PROBLEM_SHORT[problem];
+
 export const checkPlotPlacement = ({
   anchor,
+  catalog,
   detail,
   item,
   size,
 }: {
   anchor: Cell;
+  catalog: Catalog;
   detail: TribesPlotDetail;
   item: string;
   size: number;
@@ -126,15 +175,41 @@ export const checkPlotPlacement = ({
     entities: detail.buildings,
     footprint: {...anchor, size},
     grid: detail.tile_size || PLOT_TILES,
+    ground: groundFor(catalog, item),
     item,
     plotTerrain: detail.plot.terrain,
     terrainAt: (x, y) => terrainAt(detail, {x, y}),
   });
 
+// Why a plot has no place for each of `items`, whatever the country has in store. A building that draws a resource
+// from the ground stands on ground that holds it, so the plot needs that ground, and room on it for the building. Only
+// what has no place is listed.
+export const groundProblems = (catalog: Catalog, detail: TribesPlotDetail, items: string[]) => {
+  const grid = detail.tile_size || PLOT_TILES;
+  const problems: Record<string, string> = {};
+  items.forEach((item) => {
+    const resource = catalog.buildings[item]?.resource;
+    if (!resource) return;
+    const here = groundHere(catalog, detail, item);
+    if (!here) {
+      problems[item] = `No ${label(resource).toLowerCase()} in this plot's ground.`;
+      return;
+    }
+    const size = footprintSize(catalog, item);
+    for (let y = 0; y + size <= grid; y += 1) {
+      for (let x = 0; x + size <= grid; x += 1) {
+        if (checkPlotPlacement({anchor: {x, y}, catalog, detail, item, size}).valid) return;
+      }
+    }
+    problems[item] = `No free ${groundWord(here)} left on this plot.`;
+  });
+  return problems;
+};
+
 // Where something picked from the build menu first stands on a touch screen, which has no pointer to follow: the free
 // footprint nearest `near` (the middle of the plot unless told otherwise). A building that draws a resource from the
-// ground prefers a spot on or beside that ground, where it produces the most. With no free spot at all it stands on
-// `near`, where the map shows what is in the way.
+// ground only fits on that ground, so that is where it goes. With no free spot at all it stands on `near`, where the
+// map shows what is in the way.
 export const suggestSpot = ({
   catalog,
   detail,
@@ -152,24 +227,12 @@ export const suggestSpot = ({
   const last = Math.max(0, grid - size);
   const middle = Math.floor(last / 2);
   const wanted = {x: Math.min(last, near?.x ?? middle), y: Math.min(last, near?.y ?? middle)};
-  const resource = catalog.buildings[item]?.resource;
-  const ground = new Set(
-    detail.tiles.filter((tile) => resource && catalog.land[tile.terrain]?.resource === resource).map(tileKey),
-  );
-  // The building works the ground under it and one tile around it
-  const works = (spot: Cell) => {
-    for (let y = spot.y - 1; y <= spot.y + size; y += 1) {
-      for (let x = spot.x - 1; x <= spot.x + size; x += 1) if (ground.has(tileKey({x, y}))) return true;
-    }
-    return false;
-  };
   let best: {cost: number; spot: Cell} | null = null;
   for (let y = 0; y <= last; y += 1) {
     for (let x = 0; x <= last; x += 1) {
       const spot = {x, y};
-      // Any spot on the right ground beats every spot off it
-      const cost = Math.hypot(x - wanted.x, y - wanted.y) + (ground.size && !works(spot) ? grid * 2 : 0);
-      if ((!best || cost < best.cost) && checkPlotPlacement({anchor: spot, detail, item, size}).valid) {
+      const cost = Math.hypot(x - wanted.x, y - wanted.y);
+      if ((!best || cost < best.cost) && checkPlotPlacement({anchor: spot, catalog, detail, item, size}).valid) {
         best = {cost, spot};
       }
     }

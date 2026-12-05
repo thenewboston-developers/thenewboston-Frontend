@@ -51,6 +51,7 @@ const STRATA = [
 ];
 const SEA_FLOOR = -0.62;
 const PROBLEM_COLORS: Record<GhostProblem, string> = {
+  ground: '#e0563f',
   occupied: '#e0563f',
   outside: '#e0563f',
   reserved: '#f0a93c',

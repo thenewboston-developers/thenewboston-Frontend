@@ -214,37 +214,33 @@ test('places a stone wall on the single tile under the pointer, beside a wall th
   expect(onBuild).toHaveBeenLastCalledWith({x: 5, y: 5}, false);
 });
 
-test('outlines on the map the deposits the key to the ground points at, and leaves the key out where it is not wanted', async () => {
+test('outlines on the map the resource the key to the ground points at, and leaves the key out where it is not wanted', async () => {
   const farmed = testState();
   farmed.catalog.land = {grass: {price: 30, resource: 'wheat'}};
-  // One deposit of wheat under every four by four tiles of the plot
-  const deposits = [0, 4, 8, 12].flatMap((y) =>
-    [0, 4, 8, 12].map((x) => ({
+  // The whole plot is grass, and holds one amount of wheat
+  const supplies = [
+    {
       buildings: 0,
-      by_hand: x === 0 && y === 0,
-      capacity: 300,
+      capacity: 4800,
       draw: 0,
       gatherers: [],
-      regrowth: 6,
-      remaining: 300,
+      regrowth: 96,
+      remaining: 4800,
       renewable: true,
       resource: 'wheat',
-      size: 4,
-      x,
-      y,
-    })),
-  );
+    },
+  ];
   const show = async (props: Partial<ComponentProps<typeof PlotMap>> = {}) =>
     act(async () =>
       root.render(
-        <PlotMap detail={{...detail, deposits}} now={Date.parse(farmed.server_time)} state={farmed} {...props} />,
+        <PlotMap detail={{...detail, supplies}} now={Date.parse(farmed.server_time)} state={farmed} {...props} />,
       ),
     );
   await show();
   expect(container).toHaveTextContent('In the ground');
   expect(mockViewport.props!.marks.shown).toBeUndefined();
   const wheat = container.querySelector('li')!;
-  expect(wheat).toHaveTextContent('4,800of 4,800100%');
+  expect(wheat).toHaveTextContent('4,800 of 4,800');
   await act(async () => wheat.focus());
   expect(mockViewport.props!.marks.shown).toHaveLength(16);
   expect(mockViewport.props!.marks.shown).toContainEqual({d: 4, w: 4, x: 12, y: 8});
@@ -252,8 +248,12 @@ test('outlines on the map the deposits the key to the ground points at, and leav
   expect(mockViewport.props!.marks.shown).toBeUndefined();
   // Nothing of one plot's ground stays outlined on the next
   await act(async () => wheat.focus());
-  await show({detail: {...detail, deposits, plot: farmed.plots[1]}});
+  await show({detail: {...detail, plot: farmed.plots[1], supplies}});
   expect(mockViewport.props!.marks.shown).toBeUndefined();
-  await show({ground: false});
+  // Nor once the key is put away, as while a building on the plot is open
+  await act(async () => container.querySelector('li')!.focus());
+  expect(mockViewport.props!.marks.shown).toHaveLength(16);
+  await show({detail: {...detail, plot: farmed.plots[1], supplies}, ground: false});
   expect(container).not.toHaveTextContent('In the ground');
+  expect(mockViewport.props!.marks.shown).toBeUndefined();
 });

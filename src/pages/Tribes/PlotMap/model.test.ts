@@ -9,6 +9,9 @@ import {
   footprintLabel,
   footprintSize,
   footprintText,
+  groundProblems,
+  problemShort,
+  problemText,
   suggestSpot,
   workOn,
 } from './model';
@@ -108,29 +111,125 @@ test('suggests the free spot nearest the middle of the plot, or nearest where th
   // What stands in the middle pushes it to the nearest spot beside it
   const built = ground(() => 'grass', [hall]);
   const spot = suggestSpot({catalog, detail: built, item: 'house', size: 2});
-  expect(checkPlotPlacement({anchor: spot, detail: built, item: 'house', size: 2}).valid).toBe(true);
+  expect(checkPlotPlacement({anchor: spot, catalog, detail: built, item: 'house', size: 2}).valid).toBe(true);
   expect(Math.hypot(spot.x - 7, spot.y - 7)).toBe(3);
   // A house keeps off a mineral vein under the middle
   const vein = ground((x, y) => (x >= 6 && x < 10 && y >= 6 && y < 10 ? 'rock' : 'grass'));
   const beside = suggestSpot({catalog, detail: vein, item: 'house', size: 2});
-  expect(checkPlotPlacement({anchor: beside, detail: vein, item: 'house', size: 2}).valid).toBe(true);
+  expect(checkPlotPlacement({anchor: beside, catalog, detail: vein, item: 'house', size: 2}).valid).toBe(true);
   expect(Math.hypot(beside.x - 7, beside.y - 7)).toBe(3);
 });
 
-test('suggests a spot on or beside the ground a building draws from, and the middle when nothing fits', () => {
-  // Wheat grows on the plains in the plot's top corner
-  const corner = ground((x, y) => (x < 4 && y < 4 ? 'plains' : 'grass'));
-  expect(suggestSpot({catalog, detail: corner, item: 'farm', size: 2})).toEqual({x: 4, y: 4});
+test('suggests a spot on the ground a building draws from, and the middle when nothing fits', () => {
+  // Wheat grows on the grass in the plot's top corner, and the rest of the plot is forest
+  const corner = ground((x, y) => (x < 4 && y < 4 ? 'grass' : 'forest'));
+  // The farm goes on the grass, as near the middle as it fits
+  expect(suggestSpot({catalog, detail: corner, item: 'farm', size: 2})).toEqual({x: 2, y: 2});
   // A house draws nothing from the ground, so it stays in the middle
   expect(suggestSpot({catalog, detail: corner, item: 'house', size: 2})).toEqual({x: 7, y: 7});
-  // With the plains built over, the farm still goes beside them
-  const taken = ground((x, y) => (x < 4 && y < 4 ? 'plains' : 'grass'), [{...hall, x: 0, y: 0}]);
+  // With the grass built over, the farm has no place left: it stands in the middle, where the map says why
+  const taken = ground((x, y) => (x < 4 && y < 4 ? 'grass' : 'forest'), [{...hall, x: 0, y: 0}]);
   const spot = suggestSpot({catalog, detail: taken, item: 'farm', size: 2});
-  expect(checkPlotPlacement({anchor: spot, detail: taken, item: 'farm', size: 2}).valid).toBe(true);
-  expect(Math.min(spot.x, spot.y)).toBeLessThanOrEqual(4);
+  expect(spot).toEqual({x: 7, y: 7});
+  expect(checkPlotPlacement({anchor: spot, catalog, detail: taken, item: 'farm', size: 2}).problem).toBe('ground');
   // No house fits anywhere on the sea, so it stands in the middle, where the map shows what is wrong
   const sea = ground(() => 'water', [], plots[1]);
   expect(suggestSpot({catalog, detail: sea, item: 'house', size: 2})).toEqual({x: 7, y: 7});
+});
+
+test('keeps a production building wholly on the ground that holds what it makes, and names that ground', () => {
+  const real = {
+    ...catalog,
+    buildings: {
+      ...catalog.buildings,
+      hunting_lodge: {resource: 'animal_hide', size: 2},
+      lumber_camp: {resource: 'timber', size: 2},
+      oil_well: {resource: 'oil', size: 2},
+    },
+    land: {
+      forest: {price: 100, resource: 'timber'},
+      frozen: {price: 100, resource: 'animal_hide'},
+      grass: {price: 100, resource: 'wheat'},
+      oil_field: {price: 100, resource: 'oil'},
+      wilderness: {price: 100, resource: 'animal_hide'},
+    },
+  };
+  // An oil field in the plot's top corner with forest beside it, wilderness along the far side, and grass between
+  const plot = ground((x, y) => {
+    if (y >= 12) return 'wilderness';
+    if (y >= 4) return 'grass';
+    if (x < 4) return 'oil_field';
+    return x < 8 ? 'forest' : 'grass';
+  });
+  const place = (item: string, x: number, y: number) =>
+    checkPlotPlacement({anchor: {x, y}, catalog: real, detail: plot, item, size: 2});
+  expect(place('oil_well', 2, 2).valid).toBe(true);
+  // Half on the oil field is not on it: the tiles off it are the ones marked
+  const half = place('oil_well', 3, 1);
+  expect(half.problem).toBe('ground');
+  expect(half.cells.map((cell) => cell.problem)).toEqual([null, 'ground', null, 'ground']);
+  expect(place('oil_well', 8, 8).problem).toBe('ground');
+  expect(place('lumber_camp', 4, 0).valid).toBe(true);
+  expect(place('lumber_camp', 2, 2).problem).toBe('ground');
+  // What draws nothing from the ground stands on any of it, though a house keeps off a mineral vein
+  expect(place('catapult', 2, 2).valid).toBe(true);
+  expect(place('house', 8, 8).valid).toBe(true);
+  expect(place('house', 2, 2).problem).toBe('vein');
+  // Something already standing there is said first
+  const built = {...plot, buildings: [{...hall, size: 2, x: 2, y: 2}]};
+  expect(
+    checkPlotPlacement({anchor: {x: 3, y: 2}, catalog: real, detail: built, item: 'oil_well', size: 2}).problem,
+  ).toBe('occupied');
+  expect(problemText(real, plot, 'oil_well', 'ground')).toBe('An oil well must stand on an oil field.');
+  expect(problemShort(real, plot, 'oil_well', 'ground')).toBe('Not on an oil field');
+  expect(problemText(real, plot, 'lumber_camp', 'ground')).toBe('A lumber camp must stand on forest.');
+  expect(problemShort(real, plot, 'farm', 'ground')).toBe('Not on grass');
+  // Hides lie in wilderness, and on frozen ground where the country has that instead
+  expect(problemText(real, plot, 'hunting_lodge', 'ground')).toBe('A hunting lodge must stand on wilderness.');
+  const cold = ground((x) => (x < 8 ? 'frozen' : 'grass'));
+  expect(problemText(real, cold, 'hunting_lodge', 'ground')).toBe('A hunting lodge must stand on frozen ground.');
+  // Every other problem keeps its own words
+  expect(problemText(real, plot, 'house', 'vein')).toBe('A permanent house cannot cover a mineral vein.');
+  expect(problemShort(real, plot, 'house', 'occupied')).toBe(problemShort(real, plot, 'oil_well', 'occupied'));
+});
+
+test('says which buildings a plot has no place for: ground it lacks, or ground that is built over', () => {
+  const real = {
+    ...catalog,
+    buildings: {
+      ...catalog.buildings,
+      hunting_lodge: {resource: 'animal_hide', size: 2},
+      lumber_camp: {resource: 'timber', size: 2},
+      oil_well: {resource: 'oil', size: 2},
+    },
+    land: {
+      forest: {price: 100, resource: 'timber'},
+      frozen: {price: 100, resource: 'animal_hide'},
+      grass: {price: 100, resource: 'wheat'},
+      oil_field: {price: 100, resource: 'oil'},
+      wilderness: {price: 100, resource: 'animal_hide'},
+    },
+  };
+  const items = ['house', 'farm', 'lumber_camp', 'oil_well', 'hunting_lodge', 'catapult'];
+  // Forest in the plot's top corner, frozen ground beside it, and grass everywhere else
+  const terrain = (x: number, y: number) => {
+    if (y >= 4) return 'grass';
+    if (x < 4) return 'forest';
+    return x < 8 ? 'frozen' : 'grass';
+  };
+  // Only what draws a resource the plot does not hold is ruled out
+  expect(groundProblems(real, ground(terrain), items)).toEqual({oil_well: "No oil in this plot's ground."});
+  // A town on the forest leaves a strip one tile wide, which no lumber camp fits on
+  const town = ground(terrain, [{...hall, size: 3, x: 0, y: 0}]);
+  expect(groundProblems(real, town, items)).toEqual({
+    lumber_camp: 'No free forest left on this plot.',
+    oil_well: "No oil in this plot's ground.",
+  });
+  // A smaller building on it leaves room for one
+  const hut = ground(terrain, [{...hall, size: 2, x: 0, y: 0}]);
+  expect(groundProblems(real, hut, items)).toEqual({oil_well: "No oil in this plot's ground."});
+  const lodge = ground(terrain, [{...hall, x: 4, y: 0}]);
+  expect(groundProblems(real, lodge, items).hunting_lodge).toBe('No free frozen ground left on this plot.');
 });
 
 test('covers the tiles the catalog gives a building, a weapon or a defense', () => {
