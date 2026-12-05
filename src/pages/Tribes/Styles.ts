@@ -1345,11 +1345,13 @@ export const Muted = styled.p<{$dark?: boolean}>`
 `;
 
 export const Nav = styled.nav`
+  align-items: stretch;
   backdrop-filter: blur(14px);
   background: rgba(251, 249, 243, 0.86);
   border: 1px solid ${palette.line};
   border-radius: 16px;
   box-shadow: ${shadows.card};
+  display: flex;
   position: sticky;
   top: 8px;
   z-index: 20;
@@ -1440,6 +1442,7 @@ export const NavItem = styled.button<{$active: boolean; $plain?: boolean}>`
 export const NavScroller = styled.div<{$fadeLeft: boolean; $fadeRight: boolean}>`
   border-radius: 15px;
   display: flex;
+  flex: 1 1 auto;
   gap: 2px;
   mask-image: linear-gradient(
     90deg,
@@ -1448,6 +1451,7 @@ export const NavScroller = styled.div<{$fadeLeft: boolean; $fadeRight: boolean}>
     #000 calc(100% - 44px),
     ${({$fadeRight}) => ($fadeRight ? 'transparent' : '#000')} 100%
   );
+  min-width: 0;
   overflow-x: auto;
   padding: 6px;
   position: relative;
@@ -1872,6 +1876,50 @@ export const Segmented = styled.div<{$adaptive?: boolean; $dark?: boolean}>`
         color: ${palette.white};
       }
     `}
+`;
+
+// The switch for the game's sounds. It stands at the end of the section navigation, so it is in reach from every
+// section, and on a narrow screen it is the speaker alone.
+export const SoundToggle = styled.button`
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-left: 1px solid ${palette.line};
+  border-radius: 0 15px 15px 0;
+  color: ${palette.muted};
+  cursor: pointer;
+  display: inline-flex;
+  flex-shrink: 0;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  gap: 7px;
+  justify-content: center;
+  min-width: 44px;
+  padding: 10px 14px;
+  transition: color 0.2s ease;
+  white-space: nowrap;
+
+  &[aria-pressed='true'] {
+    color: ${palette.forest};
+  }
+
+  &:hover {
+    color: ${palette.ink};
+  }
+
+  &:focus-visible {
+    box-shadow: ${shadows.focus};
+    outline: none;
+  }
+
+  @media (max-width: ${breakpoints.mobile}) {
+    padding: 10px;
+
+    span {
+      display: none;
+    }
+  }
 `;
 
 export const Spinner = styled.span`

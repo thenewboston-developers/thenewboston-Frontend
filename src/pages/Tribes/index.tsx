@@ -25,8 +25,9 @@ import {
 } from 'lucide-react';
 
 import {PATH_AUTHENTICATION} from 'constants/paths';
+import useArcadeSounds from 'hooks/useArcadeSounds';
 import {getSelf} from 'selectors/state';
-import {TribesAction, TribesEmblemUpload, TribesPanelProps} from 'types/tribes';
+import {TribesAction, TribesEmblemUpload, TribesPanelProps, TribesState} from 'types/tribes';
 import {analyticsArea, analyticsTarget} from 'utils/analyticsAttributes';
 import {getAuthenticationPath} from 'utils/authentication';
 import {captureGameplayEvent} from 'utils/gameplayAnalytics';
@@ -37,6 +38,7 @@ import AnimatedNumber from './components/AnimatedNumber';
 import Countdown from './components/Countdown';
 import Flag from './components/Flag';
 import Masthead from './components/Masthead';
+import SoundToggle from './components/SoundToggle';
 import {UnreadBadge} from './Messages/Styles';
 import {electionPhase, electionSchedule} from './Rosters/elections';
 import Activity from './Activity';
@@ -53,6 +55,7 @@ import {NoticeContext} from './notices';
 import PublicGuide from './PublicGuide';
 import {requestsWaiting} from './requests';
 import Rosters from './Rosters';
+import {actionSound, stateSounds} from './sounds';
 import * as S from './Styles';
 import Tournaments from './Tournaments';
 import {useTribes} from './useTribes';
@@ -107,6 +110,8 @@ const DAY = 86400000;
 const MOVED: Record<string, string> = {history: 'home', tribe: 'rosters'};
 // A move that takes longer than this to be answered says so, so a slow connection never looks like a dead button
 const SLOW = 900;
+// News the game brings by itself is heard a moment after the sound of the action that brought it
+const NEWS_DELAY = 220;
 // The landscape only changes with the tournament's phase, not with the clock
 const Scene = memo(HeroScene);
 
@@ -124,10 +129,13 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
   const game = useTribes(self.id, tournamentId);
   const alertTimers = useRef<number[]>([]);
   const container = useRef<HTMLDivElement>(null);
+  // The reading of the game before this one, which the next is compared with to hear what happened in between
+  const heard = useRef<TribesState | null>(null);
   const navigation = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   // Whether the navigation was pinned to the top of the screen when the player asked for another section
   const pinned = useRef<boolean | null>(null);
+  const {playSound, soundEnabled, toggleSound} = useArcadeSounds('tribes');
   const sequence = useRef(0);
   const {
     act,
@@ -237,9 +245,13 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
       // left goods behind
       const text = takeNotice() || CONFIRMATIONS[action];
       if (success && text) setToast({id: Date.now(), text});
+      // Every answer can be heard as well: the sound of what was done, or a dull one when it was refused. Nothing
+      // plays until the player has turned sound on.
+      const sound = success ? actionSound(action, data) : 'refuse';
+      if (sound) playSound(sound);
       return success;
     },
-    [act, takeNotice],
+    [act, playSound, takeNotice],
   );
 
   // Places the sliding highlight under the current section and notes which edges of the navigation are cut off
@@ -303,6 +315,14 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
     const timer = window.setTimeout(() => setToast(null), 3400);
     return () => window.clearTimeout(timer);
   }, [toast]);
+
+  // The player's own work finishing and a message arriving are heard wherever they are in the game. Every reading
+  // becomes the one the next is compared with, heard or not, so nothing old is ever played back.
+  useEffect(() => {
+    if (!state) return;
+    stateSounds(heard.current, state).forEach((sound, index) => playSound(sound, NEWS_DELAY + index * 160));
+    heard.current = state;
+  }, [playSound, state]);
 
   // A dismissed error may come back the next time the same thing goes wrong
   useEffect(() => {
@@ -626,6 +646,7 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
               </S.NavItem>
             ))}
           </S.NavScroller>
+          {state?.viewer && <SoundToggle onToggle={toggleSound} soundEnabled={soundEnabled} />}
         </S.Nav>
         {unreadLetters > 0 && (
           <S.Banner $tone="sky">
