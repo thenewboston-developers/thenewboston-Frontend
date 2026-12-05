@@ -283,11 +283,12 @@ describe('news from a country tournament', () => {
       status: 'pending',
     };
 
-    it('asks a leader to review an application on the Countries tab', async () => {
+    it('asks a leader to review an application at the town hall', async () => {
       await show(application);
 
       expect(linkName()).toBe('demo_maya applied to join United States | Review');
-      expect(link()).toHaveAttribute('href', '/tribes/tournaments/2/rosters');
+      // The game opens the country's town hall from this address, or the Countries page where none stands
+      expect(link()).toHaveAttribute('href', '/tribes/tournaments/2/town-hall');
       expect(details()).toEqual(['Tribes · Winter War']);
       // The applicant opens the card, so the flag goes with the name of the country
       expect(flags()).toBe(1);
@@ -451,7 +452,7 @@ describe('news from a country tournament', () => {
       expect(linkName()).toBe('United States is electing its leader | Vote');
       expect(container).toHaveTextContent('Voting closes in 3 hours.');
       expect(details()).toEqual(['Tribes · Winter War', 'Election 2']);
-      expect(link()).toHaveAttribute('href', '/tribes/tournaments/2/rosters');
+      expect(link()).toHaveAttribute('href', '/tribes/tournaments/2/town-hall');
     });
 
     it('counts the time left in the unit that says it', async () => {
