@@ -381,7 +381,8 @@ const World = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =>
         <h2>Countries, coastlines and open water</h2>
         <S.Muted>
           Claim a neighboring plot to grow. Land is never captured. Sea supports fishing and war galleys; houses need
-          land. Your country&apos;s warehouse, food store and treasury stand on its capital: click one to open it.
+          land. A star marks your country&apos;s capital, where its warehouse, food store and treasury stand: click one
+          to open it.
         </S.Muted>
         <WorldMap
           available

@@ -44,6 +44,11 @@ const world = (east = false): TribesState => {
 };
 
 const idAt = (x: number, y: number) => y * COLUMNS + x + 1;
+// The same world with the given plots handed to India, the second country
+const withIndia = (cells: [number, number][], state = world()) => {
+  const ids = cells.map(([x, y]) => idAt(x, y));
+  return {...state, plots: state.plots.map((plot) => (ids.includes(plot.id) ? {...plot, tribe_id: 2} : plot))};
+};
 const button = (name: string) => container.querySelector(`button[aria-label="${name}"]`) as HTMLButtonElement;
 // A property the element's own rules give it. jsdom computes few properties, so the rules styled-components wrote for
 // the element's classes are read instead.
@@ -57,6 +62,20 @@ const cssOf = (element: Element, property: string) => {
     .pop();
 };
 const frame = () => container.querySelector('[aria-label="World map"]') as HTMLElement;
+// The houses drawn on built plots, as one path
+const houses = () => frame().querySelector('path[fill="#fbf6e8"]:not([data-capital])')!.getAttribute('d')!;
+// A country's name over the map: the middle of the edge it is held by, in pixels, whether that is its upper edge, as
+// for a name below its capital, and whether it is faded
+const nameOf = (country: string) => {
+  const element = Array.from(frame().querySelectorAll<HTMLElement>('div')).find(
+    (entry) => entry.style.transform && entry.textContent === country,
+  );
+  if (!element) return undefined;
+  const [x, y] = element.style.transform.match(/-?[\d.]+(?=px)/g)!.map(Number);
+  return {below: !element.style.transform.includes('-100%'), faded: element.style.opacity === '0.25', x, y};
+};
+// The stars drawn on capitals, as one path: the viewer's own country's, or every other country's
+const stars = (kind: 'other' | 'own') => frame().querySelector(`path[data-capital="${kind}"]`)!.getAttribute('d')!;
 // The sample drawn beside an entry of the map's key
 const swatch = (entry: string) =>
   Array.from(container.querySelectorAll('[aria-label="Map key"] > span')).find((key) => key.textContent === entry)
@@ -724,4 +743,121 @@ test('lists every country under the map, unless the map is told to go without th
   await render({countries: false});
   expect(container).not.toHaveTextContent('India');
   expect(swatch('Your country')).toBeDefined();
+});
+
+test('a star marks each capital in place of its house, in gold on the viewer’s own', async () => {
+  const state = world();
+  const built = [idAt(31, 13), idAt(30, 12)];
+  const plots = state.plots.map((plot) => (built.includes(plot.id) ? {...plot, buildings: ['warehouse']} : plot));
+  await render({}, {...state, plots});
+  // One star, with its upper point over the middle of the capital
+  expect(stars('own')).toMatch(/^M31\.5 [^M]+$/);
+  expect(stars('other')).toBe('');
+  expect(frame().querySelector('path[data-capital="own"]')).toHaveAttribute('fill', palette.goldBright);
+  // The other built plot keeps its house, and the capital has none under its star
+  expect(houses()).toContain('M30.3 12.54');
+  expect(houses()).not.toContain('M31.3 13.54');
+  // A viewer without a country sees the capital as any other
+  await render({tribe: undefined}, {...state, plots});
+  expect(stars('own')).toBe('');
+  expect(stars('other')).toMatch(/^M31\.5 /);
+});
+
+test('a capital’s star keeps its size on screen with the whole world in view, and grows with its plot up close', async () => {
+  // How far the star reaches from its middle, in pixels: its upper point is 0.91 of that above the plot's middle
+  const reach = () => ((13.5 - Number(stars('own').match(/^M31\.5 ([\d.]+)/)![1])) / 0.91) * view().zoom;
+  await render();
+  expect(view().zoom).toBeCloseTo(800 / 72);
+  expect(reach()).toBeCloseTo(7.5, 1);
+  await render({focusId: idAt(31, 13)});
+  expect(view().zoom).toBe(26);
+  expect(reach()).toBeCloseTo(0.32 * 26, 1);
+});
+
+test('a capital that holds marked weapons wears its star in the corner of its plot', async () => {
+  await render({weapons: [{kind: 'aimed', plotId: idAt(31, 13)}]});
+  expect(stars('own')).toMatch(/^M31\.24 /);
+  await render({weapons: [{kind: 'aimed', plotId: idAt(30, 12)}]});
+  expect(stars('own')).toMatch(/^M31\.5 /);
+});
+
+test('a country’s name stands above its capital, clear of the plot and of its star', async () => {
+  const check = () => {
+    const {zoom} = view();
+    const capital = toScreen(view(), size, 31.5, 13.5);
+    const name = nameOf('United States')!;
+    expect(name.below).toBe(false);
+    expect(name.x).toBe(Math.round(capital.x));
+    // The name's lower edge is above the plot's upper edge and above the star, which reaches at least 7.5 pixels
+    expect(name.y).toBeLessThan(capital.y - zoom / 2);
+    expect(name.y).toBeLessThan(capital.y - 7.5);
+  };
+  // With the whole world in view, and close up
+  await render();
+  check();
+  await render({focusId: idAt(31, 13)});
+  check();
+});
+
+test('a name the frame’s top edge would cut stands below its capital instead', async () => {
+  // A plot seven rows south of the capital opens in the middle of the frame, which leaves the capital near the top
+  await render({focusId: idAt(31, 20)});
+  const {zoom} = view();
+  const capital = toScreen(view(), size, 31.5, 13.5);
+  expect(capital.y).toBeCloseTo(18);
+  const name = nameOf('United States')!;
+  expect(name.below).toBe(true);
+  expect(name.y).toBeGreaterThan(capital.y + zoom / 2);
+});
+
+test('a name gives way to another capital’s star, and both countries keep their names', async () => {
+  // India holds one plot three rows north of the viewer's capital: right where the viewer's name would stand
+  await render({}, withIndia([[31, 10]]));
+  expect(stars('other')).toMatch(/^M31\.5 /);
+  expect(nameOf('United States')!.below).toBe(true);
+  expect(nameOf('India')!.below).toBe(false);
+});
+
+test('a name fades while the plot under the mouse or the open plot lies under it', async () => {
+  await render({focusId: idAt(31, 13)});
+  expect(nameOf('United States')!.faded).toBe(false);
+  // Close up, the name lies over the plot north of the capital
+  const north = toScreen(view(), size, 31.5, 12.5);
+  await pointer('pointermove', north.x, north.y);
+  expect(outline()).toEqual({x: 31, y: 12});
+  expect(nameOf('United States')!.faded).toBe(true);
+  const capital = toScreen(view(), size, 31.5, 13.5);
+  await pointer('pointermove', capital.x, capital.y);
+  expect(nameOf('United States')!.faded).toBe(false);
+  // The open plot shows through the name as well, and the capital itself never lies under it
+  await render({focusId: idAt(31, 13), selectedId: idAt(31, 12)});
+  expect(nameOf('United States')!.faded).toBe(true);
+  await render({focusId: idAt(31, 13), selectedId: idAt(31, 13)});
+  expect(nameOf('United States')!.faded).toBe(false);
+});
+
+test('another country’s capital is named as one when pointed at or read out', async () => {
+  const cells: [number, number][] = [40, 41, 42].flatMap((x) => [12, 13, 14].map((y): [number, number] => [x, y]));
+  await render({selectedId: idAt(41, 13)}, withIndia(cells));
+  const capital = toScreen(view(), size, 41.5, 13.5);
+  await pointer('pointermove', capital.x, capital.y);
+  expect(tooltip()).toHaveTextContent('IndiaLand (42, 14)Capital');
+  const beside = toScreen(view(), size, 40.5, 13.5);
+  await pointer('pointermove', beside.x, beside.y);
+  expect(tooltip()).toHaveTextContent('IndiaLand (41, 14)');
+  expect(tooltip()).not.toHaveTextContent('Capital');
+  // The keyboard cursor starts on the open plot
+  await act(async () => frame().focus());
+  expect(live()).toHaveTextContent('Land (42, 14): India, its capital');
+});
+
+test('the map’s key shows the star of a capital, in gold for a viewer with a country', async () => {
+  await render();
+  expect(swatch('Capital')!.querySelector('path')).toHaveAttribute('fill', palette.goldBright);
+  await render({tribe: undefined});
+  expect(swatch('Capital')!.querySelector('path')).toHaveAttribute('fill', '#fbf6e8');
+  // No country holds land yet, so there is no capital to mark
+  const empty = world();
+  await render({}, {...empty, plots: empty.plots.map((plot) => ({...plot, tribe_id: null}))});
+  expect(swatch('Capital')).toBeUndefined();
 });
