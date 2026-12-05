@@ -43,8 +43,9 @@ export const PAINT = paints({
   roofUnder: '#5e2418',
   roofTile: ['#d2603a', '#c65635', '#db6d43'],
   roofTileDark: ['#a94a2e', '#9d4229', '#b45434'],
-  roofSlate: ['#5b7286', '#52687b', '#667d91', '#4a5f72'],
-  roofSlateDark: ['#46596b', '#3e5061', '#4f6375'],
+  // Slate is a warm charcoal with no blue in it, so that blue stays the warehouse's alone
+  roofSlate: ['#4f4c49', '#464341', '#595652', '#3e3c3a'],
+  roofSlateDark: ['#3a3836', '#333130', '#42403d'],
   roofGreen: ['#4f8a67', '#467d5d', '#5a9672'],
   // The warehouse's own blue, the colour it has everywhere else in the game
   roofBlue: ['#4c6d8c', '#446381', '#587a99', '#3d5976'],
