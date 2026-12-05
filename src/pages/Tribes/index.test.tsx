@@ -1222,6 +1222,39 @@ test('says on a card why it cannot be built yet, and why an upgrade cannot be qu
   expect(action).not.toHaveBeenCalled();
 });
 
+test('names the material a cost on a build card stands for, and what the store holds of it, under the mouse', async () => {
+  // Country storage holds the timber for a house but no stone, so the card is dimmed and its pictures are grey
+  await render('world');
+  const cost = (good: string) => menuCard('House').querySelector(`[data-part="house ${good}"]`)!;
+  // Moves the mouse onto an element, or off it. React tells a leave from the mouse going out to somewhere else.
+  const point = async (element: Element, kind: 'mousemove' | 'mouseout' = 'mousemove') =>
+    act(async () => {
+      element.dispatchEvent(new MouseEvent(kind, {bubbles: true, relatedTarget: document.body}));
+    });
+  // The tip floats over the page, outside the card, so the card cannot dim it or cut it off
+  const tip = () => document.body.querySelector(':scope > [aria-hidden]');
+  expect(menuCard('House')).toHaveAttribute('aria-disabled', 'true');
+  expect(tip()).toBeNull();
+  await point(cost('stone'));
+  expect(tip()).toHaveTextContent('StoneCosts 20 · Country storage has 0');
+  await point(cost('timber'));
+  expect(tip()).toHaveTextContent('TimberCosts 20 · Country storage has 20');
+  // The rest of the card has no tip, and neither has the page once the mouse leaves the cards
+  await point(menuCard('House').querySelector('strong')!);
+  expect(tip()).toBeNull();
+  await point(cost('stone'));
+  await point(menuCard('House').parentElement!.parentElement!, 'mouseout');
+  expect(tip()).toBeNull();
+  // The tip counts what the chosen store holds
+  state.viewer!.inventory = {stone: 7};
+  await render('world');
+  await act(async () => container.querySelector<HTMLInputElement>('input[name="source"][value="personal"]')!.click());
+  await point(cost('stone'));
+  expect(tip()).toHaveTextContent('StoneCosts 20 · Your pack has 7');
+  // It only repeats what the card's name already says in words
+  expect(menuCard('House')).toHaveAttribute('aria-label', expect.stringContaining('costs 20 timber and 20 stone'));
+});
+
 test('sends a player from the build menu to gather what it is short of, with the form already on that material', async () => {
   // Stone can be gathered in this country, and its storage holds none. The player builds from their own pack.
   state.catalog.land.hills = {price: 30, resource: 'stone'};
