@@ -50,7 +50,7 @@
     "reconnecting-websocket": "^4.4.0",
     "redux-persist": "^6.0.0",
     "remark-gfm": "^4.0.1",
-    "styled-components": "^6.1.18",
+    "styled-components": "^6.7.0",
     "three": "^0.187.0",
     "typescript": "^5.8.3",
     "yup": "^1.6.1"
