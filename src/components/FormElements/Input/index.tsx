@@ -44,8 +44,9 @@ const Input: SFC<InputProps> = ({
         className={className}
         maxLength={maxLength}
         name={name}
-        onChange={onChange}
         type={type}
+        // Formik lets a prop it is given replace its own handler, so onChange is only sent when there is one
+        {...(onChange ? {onChange} : {})}
       />
       <S.SecondaryContainer>
         {errors[name] && touched[name] ? <S.ErrorMessage>{errors[name]}</S.ErrorMessage> : null}

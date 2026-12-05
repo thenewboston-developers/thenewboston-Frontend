@@ -425,6 +425,7 @@ const Military = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps)
               anchor={stale ? null : anchor}
               busy={sending}
               detail={ground ?? detail}
+              ground={false}
               now={now}
               onAnchor={stale ? undefined : handleAnchor}
               onBuild={stale ? undefined : handlePlace}

@@ -4,7 +4,9 @@
 // it and red where it will not, and one click or Enter builds it there. A touch screen has no pointer to follow, so
 // there the model is pinned to a spot: a tap moves it, a finger drags it, and the buttons beside it build it or put it
 // away. A finished weapon the leader moves is put down the same way. On the viewer's own country's plots the map also
-// says where goods wait to be collected, which buildings are full, and where a furnace or workshop is in use.
+// says where goods wait to be collected, which buildings are full, and where a furnace or workshop is in use. Under
+// the map is its key, and with it the key to the plot's ground: which resources lie in it and, for the country that
+// holds the plot, how much of each is left.
 
 import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {Check, CircleAlert, Hammer, X} from 'lucide-react';
@@ -22,6 +24,7 @@ import * as M from '../IsoMap/Styles';
 import {Cell, FrameSize} from '../mapGeometry';
 import {palette} from '../theme';
 
+import Ground from './Ground';
 import {
   checkPlotPlacement,
   cursorFor,
@@ -111,6 +114,7 @@ const PlotMap = ({
   anchor = null,
   busy = false,
   detail,
+  ground = true,
   height = 'clamp(320px, 58vh, 560px)',
   now,
   onAnchor,
@@ -129,6 +133,8 @@ const PlotMap = ({
   // An order to build is on its way, so what is being placed stays where it is
   busy?: boolean;
   detail: TribesPlotDetail;
+  // Shows what lies in the plot's ground under the map. Left out where the map only serves to put something down.
+  ground?: boolean;
   height?: string;
   now: number;
   // A finger pinned what is being placed to this top-left tile
@@ -151,6 +157,8 @@ const PlotMap = ({
   const [hover, setHover] = useState<MapPick | null>(null);
   // The tile Enter was last pressed on, so the keyboard cursor can stay on it
   const [keyed, setKeyed] = useState<Cell | null>(null);
+  // The deposits the key to the ground points at, which the map outlines
+  const [shown, setShown] = useState<Rect[] | null>(null);
   const bar = useRef<HTMLDivElement>(null);
   const {catalog, jobs} = state;
   const color = owner?.color ?? NEUTRAL;
@@ -227,10 +235,11 @@ const PlotMap = ({
           : null,
       mode: item ? 'place' : 'inspect',
       selected,
+      shown: shown ?? undefined,
     }),
     // `selected` is rebuilt every render; its fields say whether it changed
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [check, color, ghostX, ghostY, item, selected?.d, selected?.x, selected?.y, size],
+    [check, color, ghostX, ghostY, item, selected?.d, selected?.x, selected?.y, shown, size],
   );
 
   // Construction and upgrades under way, in steps small enough to look continuous and few enough to draw cheaply
@@ -428,6 +437,9 @@ const PlotMap = ({
     if (!item) setHover(null);
   }, [item]);
 
+  // Another plot has other ground, so nothing of the last one stays outlined
+  useEffect(() => setShown(null), [detail.plot.id]);
+
   // The pin's buttons stay clear of the bar over the map, whose size follows what it says and how wide the map is
   useLayoutEffect(() => {
     const element = bar.current;
@@ -516,6 +528,7 @@ const PlotMap = ({
           {item ? 'Reserved' : 'Reserved for construction'}
         </M.Key>
       </M.Legend>
+      {ground && <Ground detail={detail} key={detail.plot.id} onShow={setShown} owner={owner} state={state} />}
     </M.Stage>
   );
 };

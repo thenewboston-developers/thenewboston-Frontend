@@ -42,4 +42,6 @@ export interface PlotMarks {
   // Placing hides the dressing under the footprint and fades whatever stands in front of it
   mode: 'inspect' | 'place';
   selected: Rect | null;
+  // Ground the key under the map points at, such as the deposits of the resource under the pointer there
+  shown?: Rect[];
 }

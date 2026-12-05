@@ -38,19 +38,8 @@ import {TILE_DECOR} from '../models/nature';
 import {boxesInFront, PickBox} from '../picking';
 
 import {hash, isDressed} from './dressing';
+import {TERRAIN_COLORS} from './terrain';
 import {GhostProblem, PlotEntity, PlotMarks, PlotSceneData, Rect} from './types';
-
-export const TERRAIN_COLORS: Record<string, string> = {
-  coal_deposit: '#80827b',
-  forest: '#74a867',
-  frozen: '#e3ecee',
-  grass: '#a3cb80',
-  iron_deposit: '#bd9e85',
-  oil_field: '#8f7e5f',
-  rock: '#b5b4a6',
-  water: '#3f93ad',
-  wilderness: '#adba7d',
-};
 
 const SIZE = 16;
 const TILE_DEPTH = 0.22;
@@ -568,6 +557,26 @@ export class PlotScene {
         width: 0.08,
       });
     } else this.highlights.clear('selected');
+
+    // What the key under the map points at is lit and outlined, and shows through whatever stands on it
+    const shown = this.marks.shown ?? [];
+    if (shown.length) {
+      const cells: CellMark[] = [];
+      shown.forEach((rect) => {
+        for (let dy = 0; dy < rect.d; dy += 1) {
+          for (let dx = 0; dx < rect.w; dx += 1) cells.push({h: 0, x: rect.x + dx, y: rect.y + dy});
+        }
+      });
+      this.highlights.fill('shown-ground', cells, {color: palette.white, opacity: 0.2});
+      this.highlights.frame(
+        'shown',
+        shown.map((rect) => ({...rect, h: 0})),
+        {color: palette.white, edge: FRAME_EDGE, onTop: true, width: 0.09},
+      );
+    } else {
+      this.highlights.clear('shown-ground');
+      this.highlights.clear('shown');
+    }
 
     if (this.gridLines) {
       (this.gridLines.material as LineBasicMaterial).opacity = this.marks.mode === 'place' ? 0.34 : 0.14;
