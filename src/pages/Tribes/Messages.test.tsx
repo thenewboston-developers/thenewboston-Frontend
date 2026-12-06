@@ -5,6 +5,7 @@ import {MemoryRouter, useLocation} from 'react-router-dom';
 import {getTribesMessages} from 'api/tribes';
 import {Tribe, TribesAction, TribesState} from 'types/tribes';
 
+import {forgetDrafts} from './Messages/drafts';
 import Messages from './Messages';
 
 jest.mock('api/tribes', () => ({getTribesMessages: jest.fn()}));
@@ -65,6 +66,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+  forgetDrafts();
 });
 
 it('loads and deduplicates earlier private correspondence in chronological order', async () => {

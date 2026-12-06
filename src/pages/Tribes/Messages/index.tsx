@@ -1,4 +1,14 @@
-import {DragEvent, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState} from 'react';
+import {
+  DragEvent,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import {useLocation} from 'react-router-dom';
 import {ChevronDown, ImagePlus, Lock, MessagesSquare, Pin} from 'lucide-react';
 
@@ -14,6 +24,7 @@ import {useAlert} from '../notices';
 
 import Attachments from './Attachments';
 import Composer from './Composer';
+import {hasDraft, readPictures, readWords, subscribe} from './drafts';
 import {Taggable} from './MentionField';
 import Message, {MessageMenu} from './Message';
 import PinnedList, {messagePreview} from './PinnedList';
@@ -106,14 +117,20 @@ const Messages = ({act, busy, markMessagesRead, now, state, tribe, uploadMessage
   // neither has neither, and the page then offers neither.
   const maxImages = canMessage && uploadMessageImage ? (state.catalog.message_images ?? 0) : 0;
   const canPin = (state.catalog.pinned_messages ?? 0) > 0;
-  const attachments = useMessageImages(uploadMessageImage, maxImages);
-  const clearAttachments = attachments.clear;
+  const attachments = useMessageImages(uploadMessageImage, maxImages, conversationScope);
   // The pins of the open conversation, the latest pin first
   const pins = (state.pinned_messages ?? [])
     .filter((message) => !!message.pinned && isBetween(message, recipientId))
     .sort((a, b) => (b.pinned?.at ?? '').localeCompare(a.pinned?.at ?? '') || b.id - a.id);
   const hasPins = pins.length > 0;
   const others = state.tribes.filter((team) => team.id !== tribe?.id);
+  // The other conversations with a message being written in them. Their place in the list says so, since the page
+  // opens on the country's own conversation.
+  const drafted = useSyncExternalStore(subscribe, () =>
+    ['tribe', ...others.map((team) => String(team.id))]
+      .filter((key) => key !== recipient && hasDraft(`${scope}:${key}`))
+      .join(),
+  ).split(',');
   const other = others.find((team) => team.id === recipientId);
   // The viewer's own conversation carries their country's name, like every conversation under Diplomacy
   const ownName = tribe?.name ?? 'Your country';
@@ -218,16 +235,15 @@ const Messages = ({act, busy, markMessagesRead, now, state, tribe, uploadMessage
     };
   }, [scope]);
 
-  // The pictures picked for a message belong to the conversation it was written in, like its words
+  // What is open over one conversation closes when another is opened. Its draft waits for it.
   useEffect(
     () => () => {
       dragDepth.current = 0;
-      clearAttachments();
       setDropping(false);
       setPinsOpen(false);
       setViewer(null);
     },
-    [clearAttachments, conversationScope],
+    [conversationScope],
   );
 
   // A busy campfire can push every diplomatic letter out of the latest game snapshot.
@@ -491,6 +507,16 @@ const Messages = ({act, busy, markMessagesRead, now, state, tribe, uploadMessage
   };
 
   const renderPreview = (otherId: number | undefined, fallback: string) => {
+    const key = otherId === tribe?.id ? 'tribe' : String(otherId);
+    if (drafted.includes(key)) {
+      const words = readWords(`${scope}:${key}`).trim();
+      const count = readPictures(`${scope}:${key}`)?.images.length ?? 0;
+      return (
+        <>
+          <S.DraftMark>Draft:</S.DraftMark> {words || (count === 1 ? 'a picture' : `${count} pictures`)}
+        </>
+      );
+    }
     const lines = between(otherId);
     const last = lines[lines.length - 1];
     const pictures = last?.images?.length ?? 0;
@@ -663,8 +689,9 @@ const Messages = ({act, busy, markMessagesRead, now, state, tribe, uploadMessage
             attachments={attachments}
             busy={busy}
             canMessage={canMessage}
+            conversation={conversationScope}
             hint={hint}
-            key={recipient}
+            key={conversationScope}
             maxImages={maxImages}
             messages={state.messages}
             people={people}

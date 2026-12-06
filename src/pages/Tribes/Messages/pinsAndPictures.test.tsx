@@ -7,6 +7,7 @@ import {Tribe, TribesAction, TribesMessage, TribesMessageImage, TribesState} fro
 
 import {NoticeContext} from '../notices';
 
+import {forgetDrafts} from './drafts';
 import Messages from './index';
 
 jest.mock('api/tribes', () => ({getTribesMessages: jest.fn()}));
@@ -111,6 +112,7 @@ afterEach(() => {
   act(() => root.unmount());
   container.remove();
   modalRoot.remove();
+  forgetDrafts();
 });
 
 describe('pinned messages', () => {
@@ -356,12 +358,18 @@ describe('pictures', () => {
     expect(attachments()!.querySelectorAll('img')).toHaveLength(2);
   });
 
-  it('drops the pictures picked for one conversation when another is opened', async () => {
+  it('keeps the pictures picked for one conversation out of another', async () => {
+    const conversations = () => container.querySelector('[aria-label="Conversations"]')!;
     await render(makeState());
     await pick(file('camp.jpg'));
-    await press(container.querySelector('[aria-label="Conversations"]')!, 'Golden Owls');
+    await press(conversations(), 'Golden Owls');
     expect(attachments()).toBeNull();
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:picture-1');
+    await pick(file('owl.jpg'), file('nest.jpg'));
+    expect(attachments()!.querySelectorAll('img')).toHaveLength(2);
+
+    await press(conversations(), 'Iron Wolves');
+    expect(Array.from(attachments()!.querySelectorAll('img')).map((image) => image.alt)).toEqual(['camp.jpg']);
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
   });
 
   it('offers emoji everywhere, and pictures only where the server takes them', async () => {

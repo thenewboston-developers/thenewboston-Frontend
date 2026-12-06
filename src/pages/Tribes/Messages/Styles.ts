@@ -489,6 +489,11 @@ export const UnreadBadge = styled.span`
   padding: 3px 6px;
 `;
 
+export const DraftMark = styled.span`
+  color: ${palette.moss};
+  font-weight: 700;
+`;
+
 export const ConversationProfileLink = styled(UProfileLink)`
   position: relative;
   z-index: 1;

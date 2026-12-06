@@ -4,9 +4,10 @@ import {ImagePlus, Send} from 'lucide-react';
 import {TribesAction, TribesMessage} from 'types/tribes';
 import {captureGameplayEvent} from 'utils/gameplayAnalytics';
 
+import {forgetWords, useWords} from './drafts';
 import MentionField, {Taggable} from './MentionField';
 import * as S from './Styles';
-import {MessageImages, PICTURE_TYPES} from './useMessageImages';
+import {keysOf, MessageImages, PICTURE_TYPES} from './useMessageImages';
 
 export interface ComposerProps {
   act: TribesAction;
@@ -15,6 +16,8 @@ export interface ComposerProps {
   busy: boolean;
   // False without a tribe and once the tournament has ended
   canMessage: boolean;
+  // The conversation the message is written in. Its draft waits under this name while the player is elsewhere.
+  conversation: string;
   // What is said under the field
   hint: string;
   // The most pictures a message can show. Zero when the server takes none.
@@ -28,15 +31,15 @@ export interface ComposerProps {
   scope: string;
 }
 
-const keysOf = (attachments: MessageImages) => attachments.images.map((image) => image.key).join();
-
 // Where a message is written: its words, its pictures and the emoji put into it. Pictures are picked, pasted or
-// dropped on the conversation, and are uploaded when the message is sent.
+// dropped on the conversation, and are uploaded when the message is sent. Until then the message is a draft, which
+// waits while the player looks elsewhere in the game.
 const Composer = ({
   act,
   attachments,
   busy,
   canMessage,
+  conversation,
   hint,
   maxImages,
   messages,
@@ -45,7 +48,7 @@ const Composer = ({
   recipientId,
   scope,
 }: ComposerProps) => {
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useWords(conversation);
   const [sending, setSending] = useState(false);
   const block = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -84,10 +87,10 @@ const Composer = ({
     const {attachments: pictures, draft: words} = latest.current;
     if (confirmed.recipientId === recipientId && words.trim() === confirmed.text) {
       setDraft('');
-      if (sent.current && sent.current.keys === keysOf(pictures)) pictures.clear();
+      if (sent.current) pictures.clear(sent.current.keys);
     }
     submitted.current = null;
-  }, [messages, recipientId, scope]);
+  }, [messages, recipientId, scope, setDraft]);
 
   const handleFiles = (event: ChangeEvent<HTMLInputElement>) => {
     attachments.add(Array.from(event.target.files ?? []));
@@ -124,7 +127,7 @@ const Composer = ({
       form.reportValidity?.();
       return;
     }
-    const keys = keysOf(attachments);
+    const keys = keysOf(attachments.images);
     const text = draft;
     setSending(true);
     try {
@@ -136,10 +139,11 @@ const Composer = ({
         to_tribe_id: recipientId ?? null,
         ...(imageIds.length ? {image_ids: imageIds} : {}),
       });
-      if (!done || !mounted.current) return;
-      // Whatever was typed while the message was on its way stays
-      setDraft((current) => (current === text ? '' : current));
-      if (keysOf(latest.current.attachments) === keys) attachments.clear();
+      if (!done) return;
+      // The draft goes with the message, also when the player has gone elsewhere in the meantime. Whatever was
+      // typed or picked while it was on its way stays.
+      forgetWords(conversation, text);
+      attachments.clear(keys);
     } finally {
       if (mounted.current) setSending(false);
     }
