@@ -23,6 +23,7 @@ import {
   packRoom,
   plotsFor,
   span,
+  supplyShades,
   workQueue,
 } from './model';
 import PlotPicker from './PlotPicker';
@@ -51,6 +52,9 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
   const plot = places.find((entry) => entry.id === plotId) ?? places[0];
   const gathering = plot?.gathering?.[chosen];
   const recommended = places[0]?.gathering?.[chosen] ? places[0] : undefined;
+  // How much of the resource each plot holds, for the map
+  const shades = known ? supplyShades(plots, chosen) : null;
+  const shaded = S.SUPPLY_COLORS[chosen === 'fish' ? 'sea' : 'land'];
   const queue = workQueue(state, now);
   const most = maxHours(queue);
   const rate = gatherRate(state, tribe, chosen);
@@ -322,26 +326,45 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
           <>
             <PlotPicker
               chosen={plot.id}
-              descriptions={
-                recommended ? Object.fromEntries(places.map((entry) => [entry.id, describePlot(entry)])) : undefined
-              }
+              item={chosen}
+              known={known}
               names={placeNames(state)}
               onChoose={setPlotId}
               open={places.map((entry) => entry.id)}
               plots={plots}
+              recommended={recommended?.id}
+              shades={shades}
             />
             <S.Legend aria-hidden>
               <span>
-                <i style={{background: palette.gold}} />
+                <i
+                  style={{
+                    background: shaded[2],
+                    boxShadow: `inset 0 0 0 1.5px ${palette.paper}`,
+                    outline: `2px solid ${palette.ink}`,
+                  }}
+                />
                 Chosen
               </span>
-              <span>
-                <i style={{background: chosen === 'fish' ? palette.sky : palette.leaf}} />
-                {known ? `Has ${name}` : 'Can be chosen'}
-              </span>
+              {shades ? (
+                <span>
+                  Less
+                  <S.LegendShades>
+                    {shaded.map((color) => (
+                      <i key={color} style={{background: color}} />
+                    ))}
+                  </S.LegendShades>
+                  More {name}
+                </span>
+              ) : (
+                <span>
+                  <i style={{background: chosen === 'fish' ? palette.sky : palette.leaf}} />
+                  {known ? `Has ${name}` : 'Can be chosen'}
+                </span>
+              )}
               {places.length < plots.length && (
                 <span>
-                  <i style={{background: '#e3ddcc'}} />
+                  <i style={{background: S.PLOT_EMPTY.land}} />
                   {known ? `No ${name}` : 'Cannot be chosen'}
                 </span>
               )}

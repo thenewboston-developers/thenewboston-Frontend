@@ -31,6 +31,7 @@ import {
   stoppedGathers,
   stoppedText,
   storeName,
+  supplyShades,
   timelineAt,
   workQueue,
 } from './model';
@@ -233,6 +234,47 @@ describe('plotsFor', () => {
     ];
     expect(plotsFor(plots, 'timber').map((entry) => entry.id)).toEqual([1, 2, 3, 7, 4, 5, 6, 8]);
     expect(plots.map((entry) => entry.id)).toEqual([5, 4, 3, 7, 2, 1, 6, 8]);
+  });
+});
+
+describe('supplyShades', () => {
+  const plot = (id: number, resources?: Record<string, number>, remaining?: number) => ({
+    buildings: [],
+    gathering:
+      remaining === undefined
+        ? undefined
+        : {timber: {buildings: 0, estimated_hour_yield: 10, remaining, renewable: true, workers: 0}},
+    id,
+    price: 0,
+    resources,
+    terrain: 'land',
+    tribe_id: 1,
+    x: id,
+    y: 0,
+  });
+
+  it('shades each plot by its supply left, from nothing up to the richest plot', () => {
+    const plots = [
+      plot(1, {timber: 10}, 6000),
+      plot(2, {timber: 90}, 3000),
+      plot(3, {timber: 50}, 1100),
+      plot(4, {timber: 50}, 1300),
+      plot(5, {timber: 4}, 0),
+      plot(6, {stone: 30}),
+    ];
+    // The supply left counts, not how many tiles hold it. A plot without the resource has no shade.
+    expect(supplyShades(plots, 'timber')).toEqual({1: 5, 2: 3, 3: 1, 4: 2, 5: 1});
+  });
+
+  it('falls back to the tiles holding the resource while any plot’s supply is unknown', () => {
+    const plots = [plot(1, {timber: 10}, 6000), plot(2, {timber: 100}), plot(3, {timber: 40})];
+    expect(supplyShades(plots, 'timber')).toEqual({1: 1, 2: 5, 3: 2});
+  });
+
+  it('draws nothing when the plots do not say what they hold, and one shade when all are empty', () => {
+    expect(supplyShades([plot(1), plot(2)], 'timber')).toBeNull();
+    expect(supplyShades([plot(1, {timber: 0})], 'timber')).toBeNull();
+    expect(supplyShades([plot(1, {timber: 5}, 0), plot(2, {timber: 9}, 0)], 'timber')).toEqual({1: 1, 2: 1});
   });
 });
 

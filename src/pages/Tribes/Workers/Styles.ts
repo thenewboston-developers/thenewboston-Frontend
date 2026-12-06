@@ -576,34 +576,59 @@ export const PlotCapital = styled.circle`
   stroke-width: 0.07;
 `;
 
-export const PlotCell = styled.rect<{$chosen: boolean; $open: boolean; $sea: boolean}>`
+// How much of a resource a plot holds, from least to most: one hue that darkens, green on land and blue for fish.
+// Lightness falls by an even step from shade to shade, and the lightest keeps 2:1 against the map's paper so it never
+// reads as a plot without the resource.
+export const SUPPLY_COLORS = {
+  land: ['#7dbe8f', '#56a66f', '#358b53', '#276c3f', '#1a4e2c'],
+  sea: ['#70b5e2', '#429cd0', '#1680b5', '#0f638d', '#084868'],
+};
+
+// Plots without the resource, which cannot be picked
+export const PLOT_EMPTY = {land: '#ebe5d6', sea: '#e3edf1'};
+
+export const PlotCell = styled.rect<{$fill: string; $open: boolean}>`
   cursor: ${({$open}) => ($open ? 'pointer' : 'default')};
-  fill: ${({$open, $sea}) => {
-    if (!$open) return $sea ? '#e3edf1' : '#ebe5d6';
-    return $sea ? palette.sky : palette.leaf;
-  }};
-  stroke: ${({$chosen}) => ($chosen ? palette.ink : 'transparent')};
-  stroke-width: 0.12;
+  fill: ${({$fill}) => $fill};
+  stroke: transparent;
+  stroke-width: 0.08;
   transition:
     fill 0.2s ease,
-    opacity 0.2s ease;
+    stroke 0.2s ease;
 
-  ${({$chosen}) =>
-    $chosen &&
-    css`
-      fill: ${palette.gold};
-    `}
-
-  ${({$chosen, $open}) =>
+  ${({$open}) =>
     $open &&
-    !$chosen &&
     css`
       &:hover {
-        opacity: 0.72;
+        stroke: ${palette.ink};
       }
     `}
 
   ${still};
+`;
+
+// The ring around the chosen plot, which keeps the plot's own shade in view. A ring of paper inside the dark one
+// keeps it clear of the darkest shades.
+export const PlotChosen = styled.g`
+  fill: none;
+  pointer-events: none;
+
+  rect:first-child {
+    stroke: ${palette.paper};
+    stroke-width: 0.1;
+  }
+
+  rect:last-child {
+    stroke: ${palette.ink};
+    stroke-width: 0.1;
+  }
+`;
+
+// The map's key for the shades: least on the left, most on the right
+export const LegendShades = styled.span`
+  && {
+    gap: 2px;
+  }
 `;
 
 export const PlotDetails = styled.dl`

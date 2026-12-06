@@ -60,9 +60,8 @@ const point = async (element: Element, kind: 'mousemove' | 'mouseout' = 'mousemo
   });
 // The tip that floats over the page while the mouse is on the timeline
 const tip = () => document.body.querySelector(':scope > [aria-hidden]');
-// A plot drawn on the gathering form's map of the country, found by its name
-const mapPlot = (name: string) =>
-  Array.from(container.querySelectorAll('rect')).find((entry) => entry.querySelector('title')?.textContent === name)!;
+// A plot drawn on the gathering form's map of the country, found by its id
+const mapPlot = (id: number) => container.querySelector<SVGRectElement>(`rect[data-part="${id}"]`)!;
 const option = (scope: Element, value: string) => field(scope, `input[name="item"][value="${value}"]`);
 // What a form offers to gather or to craft, in the order it lists them
 const offered = (scope: Element) =>
@@ -588,8 +587,21 @@ describe('gathering', () => {
     expect(detail).toHaveTextContent('Remaining supply1,200 timberGrows back over time');
     expect(detail).toHaveTextContent('Competing workers0 other workers0 buildings drawing here');
     expect(detail).toHaveTextContent('Expected next hour~10 timberIf you started now');
-    await click(mapPlot('Capital · 500 left · 2 other workers · 1 building · ~8 next hour'));
+    // The map shades the plots by the timber they hold and says what each holds when pointed at
+    expect(gather).toHaveTextContent('LessMore timber');
+    expect(gather).not.toHaveTextContent('Has timber');
+    await point(mapPlot(3));
+    expect(tip()).toHaveTextContent(
+      'Southeast forest · Best estimate1,200 timber leftGrows back over time0 other workers · 0 buildingsAbout 10 timber in the next hour',
+    );
+    await point(mapPlot(2));
+    expect(tip()).toHaveTextContent('East watersNo timber');
+    await point(mapPlot(2), 'mouseout');
+    expect(tip()).toBeNull();
+    expect(gather.querySelector('[data-chosen]')).toHaveAttribute('data-chosen', '3');
+    await click(mapPlot(1));
     expect(where.value).toBe('1');
+    expect(gather.querySelector('[data-chosen]')).toHaveAttribute('data-chosen', '1');
     expect(detail).toHaveTextContent('Remaining supply500 timber');
     expect(detail).toHaveTextContent('Competing workers2 other workers1 building drawing here');
     expect(detail).toHaveTextContent('Expected next hour~8 timber');
@@ -635,7 +647,7 @@ describe('gathering', () => {
     await click(button('4h'));
     expect(gather).toHaveTextContent('Up to 0 timber4 hours of work');
     expect(gather).not.toHaveTextContent('About 40 timber');
-    await click(mapPlot('Southeast forest · Supply and yield unavailable'));
+    await click(mapPlot(3));
     expect(gather.querySelector('[aria-label="Supply on the selected plot"]')).toBeNull();
     expect(gather).toHaveTextContent('Supply and yield are unavailable for this plot.');
   });
@@ -678,7 +690,7 @@ describe('gathering', () => {
     await render(settled(), {}, '/?gather=wheat');
     expect(option(card('Gather resources'), 'wheat')).toBeChecked();
     // The small map marks the capital, which the other plots are named from
-    expect(mapPlot('Capital').closest('svg')!.querySelectorAll('circle')).toHaveLength(1);
+    expect(mapPlot(1).closest('svg')!.querySelectorAll('circle')).toHaveLength(1);
     // A resource the game does not have is not asked for, and the form opens as it always does
     await render(settled(), {}, '/?gather=gold');
     expect(option(card('Gather resources'), 'timber')).toBeChecked();
@@ -700,7 +712,7 @@ describe('gathering', () => {
     await click(labelled('Hours to gather: one more')!);
     expect(hours.value).toBe('5');
     // The second plot that holds timber, picked on the map
-    await click(mapPlot('Capital'));
+    await click(mapPlot(1));
     await submit(gather);
     expect(action).toHaveBeenCalledWith('queue_job', {hours: 5, item: 'timber', kind: 'gather', plot_id: 1});
     // The amount is cleared for the next job, and what was chosen stays

@@ -440,6 +440,30 @@ export const plotsFor = (plots: TribesPlot[], item: string) =>
       return (b.resources?.[item] ?? 0) - (a.resources?.[item] ?? 0) || a.id - b.id;
     });
 
+// How many shades the gathering form's map draws a resource's supply in
+export const SUPPLY_SHADES = 5;
+
+// How much of a resource each plot that holds it has, as a shade from 1 (least) to SUPPLY_SHADES (most), so the plots
+// worth working stand out on the gathering form's map. Shades count up from nothing to the richest plot, so a plot with
+// half of its supply is drawn halfway. The supply left is used when every plot sends it; older responses only say how
+// many tiles hold the resource. Null when neither is known for every plot, as two measures cannot share one scale.
+export const supplyShades = (plots: TribesPlot[], item: string): Record<number, number> | null => {
+  const places = plotsFor(plots, item);
+  const measure = [
+    (plot: TribesPlot) => plot.gathering?.[item]?.remaining,
+    (plot: TribesPlot) => plot.resources?.[item],
+  ].find((read) => places.every((plot) => read(plot) !== undefined));
+  if (!places.length || !measure) return null;
+  const amounts = places.map((plot) => Math.max(0, measure(plot) ?? 0));
+  const most = Math.max(...amounts);
+  return Object.fromEntries(
+    places.map((plot, index) => [
+      plot.id,
+      most > 0 ? Math.min(SUPPLY_SHADES, Math.max(1, Math.ceil((amounts[index] / most) * SUPPLY_SHADES))) : 1,
+    ]),
+  );
+};
+
 // The same concise comparison in the native picker and the map's hover labels.
 export const gatheringDescription = (plot: TribesPlot, item: string) => {
   const detail = plot.gathering?.[item];
