@@ -62,6 +62,15 @@ const point = async (element: Element, kind: 'mousemove' | 'mouseout' = 'mousemo
 const tip = () => document.body.querySelector(':scope > [aria-hidden]');
 // A plot drawn on the gathering form's map of the country, found by its id
 const mapPlot = (id: number) => container.querySelector<SVGRectElement>(`rect[data-part="${id}"]`)!;
+// The plot a gather is queued on, which is chosen on the map
+const chosenPlot = (scope: Element) => field<HTMLInputElement>(scope, 'input[name="plot_id"]').value;
+// What the map offers to a keyboard or a screen reader, in the order the plots are drawn
+const mapChoices = (scope: Element) =>
+  Array.from(scope.querySelectorAll('[role="radio"]')).map((entry) => entry.getAttribute('aria-label'));
+const press = async (element: Element, key: string) =>
+  act(async () => {
+    element.dispatchEvent(new KeyboardEvent('keydown', {bubbles: true, key}));
+  });
 const option = (scope: Element, value: string) => field(scope, `input[name="item"][value="${value}"]`);
 // What a form offers to gather or to craft, in the order it lists them
 const offered = (scope: Element) =>
@@ -573,16 +582,22 @@ describe('the work queue', () => {
 });
 
 describe('gathering', () => {
-  it('compares supply, competing workers and buildings, and next-hour yield in the picker and map', async () => {
+  it('compares supply, competing workers and buildings, and next-hour yield on the map', async () => {
     await render(surveyed());
     const gather = card('Gather resources');
-    const where = field<HTMLSelectElement>(gather, 'select[name="plot_id"]');
-    expect(where.value).toBe('3');
-    expect(Array.from(where.options).map((entry) => entry.textContent)).toEqual([
-      'Southeast forest · Best estimate · 1,200 left · 0 other workers · 0 buildings · ~10 next hour',
+    // The map is the only place a plot is chosen. Each plot reads out the same comparison its tip shows.
+    expect(gather.querySelector('select')).toBeNull();
+    expect(chosenPlot(gather)).toBe('3');
+    expect(field(gather, 'svg[role="radiogroup"]')).toHaveAttribute('aria-label', 'Plot to gather on');
+    expect(mapChoices(gather)).toEqual([
       'Capital · 500 left · 2 other workers · 1 building · ~8 next hour',
+      'Southeast forest · Best estimate · 1,200 left · 0 other workers · 0 buildings · ~10 next hour',
     ]);
-    expect(gather).toHaveTextContent('Best estimate selected');
+    expect(mapPlot(3)).toHaveAttribute('aria-checked', 'true');
+    expect(mapPlot(1)).toHaveAttribute('aria-checked', 'false');
+    expect(mapPlot(2)).toHaveAttribute('aria-hidden', 'true');
+    expect(gather).toHaveTextContent('Southeast forest · Best estimate');
+    expect(gather).not.toHaveTextContent('Choose best plot');
     const detail = field(gather, '[aria-label="Supply on the selected plot"]');
     expect(detail).toHaveTextContent('Remaining supply1,200 timberGrows back over time');
     expect(detail).toHaveTextContent('Competing workers0 other workers0 buildings drawing here');
@@ -600,28 +615,46 @@ describe('gathering', () => {
     expect(tip()).toBeNull();
     expect(gather.querySelector('[data-chosen]')).toHaveAttribute('data-chosen', '3');
     await click(mapPlot(1));
-    expect(where.value).toBe('1');
+    expect(chosenPlot(gather)).toBe('1');
+    expect(mapPlot(1)).toHaveAttribute('aria-checked', 'true');
     expect(gather.querySelector('[data-chosen]')).toHaveAttribute('data-chosen', '1');
+    expect(gather).toHaveTextContent('CapitalBest estimate: Southeast forest Choose best plot');
     expect(detail).toHaveTextContent('Remaining supply500 timber');
     expect(detail).toHaveTextContent('Competing workers2 other workers1 building drawing here');
     expect(detail).toHaveTextContent('Expected next hour~8 timber');
     await click(button('Choose best plot'));
-    expect(where.value).toBe('3');
+    expect(chosenPlot(gather)).toBe('3');
   });
 
-  it('preserves an explicit dropdown choice when fresh estimates change the recommendation', async () => {
+  it('moves between the plots that can be picked with the arrow keys', async () => {
+    await render(settled());
+    const gather = card('Gather resources');
+    expect(chosenPlot(gather)).toBe('3');
+    // Only the chosen plot takes the focus with Tab
+    expect(mapPlot(3)).toHaveAttribute('tabindex', '0');
+    expect(mapPlot(1)).toHaveAttribute('tabindex', '-1');
+    expect(mapPlot(2)).not.toHaveAttribute('tabindex');
+    await press(mapPlot(3), 'ArrowLeft');
+    expect(chosenPlot(gather)).toBe('1');
+    expect(document.activeElement).toBe(mapPlot(1));
+    expect(mapPlot(1)).toHaveAttribute('tabindex', '0');
+    // Nothing that can be picked lies above the capital, so the choice stays
+    await press(mapPlot(1), 'ArrowUp');
+    expect(chosenPlot(gather)).toBe('1');
+    // The sea plot beside it has no timber, so the arrow skips to the forest below it
+    await press(mapPlot(1), 'ArrowRight');
+    expect(chosenPlot(gather)).toBe('3');
+  });
+
+  it('preserves an explicit map choice when fresh estimates change the recommendation', async () => {
     const state = surveyed();
     await render(state);
     const gather = card('Gather resources');
-    const where = field<HTMLSelectElement>(gather, 'select[name="plot_id"]');
-    await act(async () => {
-      where.value = '1';
-      where.dispatchEvent(new Event('change', {bubbles: true}));
-    });
-    expect(where.value).toBe('1');
+    await click(mapPlot(1));
+    expect(chosenPlot(gather)).toBe('1');
     state.plots[1].gathering!.timber.estimated_hour_yield = 20;
     await render(state);
-    expect(where.value).toBe('1');
+    expect(chosenPlot(gather)).toBe('1');
     await click(button('1h'));
     await submit(gather);
     expect(action).toHaveBeenCalledWith('queue_job', {hours: 1, item: 'timber', kind: 'gather', plot_id: 1});
@@ -639,11 +672,10 @@ describe('gathering', () => {
     state.plots[1].gathering = undefined;
     await render(state);
     const gather = card('Gather resources');
-    const where = field<HTMLSelectElement>(gather, 'select[name="plot_id"]');
-    expect(where.value).toBe('1');
+    expect(chosenPlot(gather)).toBe('1');
     expect(gather).toHaveTextContent('Remaining supply0 timberA fixed amount');
     expect(gather).toHaveTextContent('Expected next hour~0 timber');
-    expect(gather).toHaveTextContent('Southeast forest · Supply and yield unavailable');
+    expect(mapPlot(3)).toHaveAttribute('aria-label', 'Southeast forest · Supply and yield unavailable');
     await click(button('4h'));
     expect(gather).toHaveTextContent('Up to 0 timber4 hours of work');
     expect(gather).not.toHaveTextContent('About 40 timber');
@@ -679,11 +711,11 @@ describe('gathering', () => {
     expect(option(gather, 'stone')).toBeDisabled();
     expect(gather).toHaveTextContent('StoneNot on your land');
     expect(gather).toHaveTextContent('2 of 3 plots have timber');
-    const where = field<HTMLSelectElement>(gather, 'select[name="plot_id"]');
-    expect(Array.from(where.options).map((entry) => entry.textContent)).toEqual(['Southeast forest', 'Capital']);
+    expect(mapChoices(gather)).toEqual(['Capital', 'Southeast forest']);
+    expect(gather).toHaveTextContent('Southeast forest');
     await click(option(gather, 'fish'));
     expect(gather).toHaveTextContent('1 of 3 plots has fish');
-    expect(Array.from(where.options).map((entry) => entry.textContent)).toEqual(['East waters']);
+    expect(mapChoices(gather)).toEqual(['East waters']);
   });
 
   it('opens on the resource a link from the build menu asked for', async () => {
@@ -863,7 +895,7 @@ describe('gathering', () => {
     expect(option(gather, 'stone')).not.toBeDisabled();
     expect(gather).toHaveTextContent('2 plots');
     await click(option(gather, 'fish'));
-    expect(field<HTMLSelectElement>(gather, 'select[name="plot_id"]').value).toBe('2');
+    expect(chosenPlot(gather)).toBe('2');
   });
 });
 

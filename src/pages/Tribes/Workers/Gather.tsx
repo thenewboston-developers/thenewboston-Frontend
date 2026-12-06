@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {CircleCheck, Info, MapPin, TriangleAlert} from 'lucide-react';
+import {CircleCheck, Info, TriangleAlert} from 'lucide-react';
 
 import {TribesPanelProps} from 'types/tribes';
 
@@ -251,6 +251,64 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
       : `${plural(amount, 'hour')} of work · ready ${ready}`;
   };
 
+  // The country's plots, where the plot to gather on is chosen, and the key to the map
+  const renderMap = () => (
+    <>
+      <PlotPicker
+        chosen={plot?.id}
+        item={chosen}
+        known={known}
+        labels={Object.fromEntries(
+          places.map((entry) => [entry.id, recommended ? describePlot(entry) : placeName(state, entry)]),
+        )}
+        names={placeNames(state)}
+        onChoose={setPlotId}
+        open={places.map((entry) => entry.id)}
+        plots={plots}
+        recommended={recommended?.id}
+        shades={shades}
+      />
+      <S.Legend aria-hidden>
+        <span>
+          <i
+            style={{
+              background: shaded[2],
+              boxShadow: `inset 0 0 0 1.5px ${palette.paper}`,
+              outline: `2px solid ${palette.ink}`,
+            }}
+          />
+          Chosen
+        </span>
+        {shades ? (
+          <span>
+            Less
+            <S.LegendShades>
+              {shaded.map((color) => (
+                <i key={color} style={{background: color}} />
+              ))}
+            </S.LegendShades>
+            More {name}
+          </span>
+        ) : (
+          <span>
+            <i style={{background: chosen === 'fish' ? palette.sky : palette.leaf}} />
+            {known ? `Has ${name}` : 'Can be chosen'}
+          </span>
+        )}
+        {places.length < plots.length && (
+          <span>
+            <i style={{background: S.PLOT_EMPTY.land}} />
+            {known ? `No ${name}` : 'Cannot be chosen'}
+          </span>
+        )}
+        <span>
+          <i style={{background: palette.ink, borderRadius: 999, height: 8, width: 8}} />
+          Capital
+        </span>
+      </S.Legend>
+    </>
+  );
+
   const renderWhere = () => {
     if (!plot) return null;
     return (
@@ -263,33 +321,22 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
               : plural(places.length, 'plot')}
           </span>
         </S.StepLabel>
-        <S.Field>
-          <S.VisuallyHidden>Plot to gather on</S.VisuallyHidden>
-          <S.IconControl>
-            <MapPin color={palette.moss} size={18} />
-            <select name="plot_id" onChange={(event) => setPlotId(Number(event.target.value))} required value={plot.id}>
-              {places.map((entry) => (
-                <option key={entry.id} value={entry.id}>
-                  {recommended ? describePlot(entry) : placeName(state, entry)}
-                </option>
-              ))}
-            </select>
-          </S.IconControl>
-        </S.Field>
-        {recommended && (
-          <S.PlotRecommendation>
+        <input name="plot_id" type="hidden" value={plot.id} />
+        {plots.length > 1 && renderMap()}
+        <S.PlotRecommendation>
+          <span>
+            <strong>{placeName(state, plot)}</strong>
+            {plot.id === recommended?.id ? ' · Best estimate' : ''}
+          </span>
+          {recommended && plot.id !== recommended.id && (
             <span>
-              {plot.id === recommended.id
-                ? 'Best estimate selected'
-                : `Best estimate: ${placeName(state, recommended)}`}
-            </span>
-            {plot.id !== recommended.id && (
+              Best estimate: {placeName(state, recommended)}{' '}
               <S.TextButton onClick={() => setPlotId(recommended.id)} type="button">
                 Choose best plot
               </S.TextButton>
-            )}
-          </S.PlotRecommendation>
-        )}
+            </span>
+          )}
+        </S.PlotRecommendation>
         {gathering && (
           <S.PlotDetails aria-label="Supply on the selected plot">
             <div>
@@ -321,59 +368,6 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
             Supply and competition are for this resource across the whole plot. Estimates use your current tools and
             pack space. Queued work, food and other activity can change the result.
           </S.PlotEstimateNote>
-        )}
-        {plots.length > 1 && (
-          <>
-            <PlotPicker
-              chosen={plot.id}
-              item={chosen}
-              known={known}
-              names={placeNames(state)}
-              onChoose={setPlotId}
-              open={places.map((entry) => entry.id)}
-              plots={plots}
-              recommended={recommended?.id}
-              shades={shades}
-            />
-            <S.Legend aria-hidden>
-              <span>
-                <i
-                  style={{
-                    background: shaded[2],
-                    boxShadow: `inset 0 0 0 1.5px ${palette.paper}`,
-                    outline: `2px solid ${palette.ink}`,
-                  }}
-                />
-                Chosen
-              </span>
-              {shades ? (
-                <span>
-                  Less
-                  <S.LegendShades>
-                    {shaded.map((color) => (
-                      <i key={color} style={{background: color}} />
-                    ))}
-                  </S.LegendShades>
-                  More {name}
-                </span>
-              ) : (
-                <span>
-                  <i style={{background: chosen === 'fish' ? palette.sky : palette.leaf}} />
-                  {known ? `Has ${name}` : 'Can be chosen'}
-                </span>
-              )}
-              {places.length < plots.length && (
-                <span>
-                  <i style={{background: S.PLOT_EMPTY.land}} />
-                  {known ? `No ${name}` : 'Cannot be chosen'}
-                </span>
-              )}
-              <span>
-                <i style={{background: palette.ink, borderRadius: 999, height: 8, width: 8}} />
-                Capital
-              </span>
-            </S.Legend>
-          </>
         )}
       </S.Step>
     );

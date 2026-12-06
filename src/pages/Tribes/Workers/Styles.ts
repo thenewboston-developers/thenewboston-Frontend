@@ -567,6 +567,10 @@ export const PlotCell = styled.rect<{$fill: string; $open: boolean}>`
     fill 0.2s ease,
     stroke 0.2s ease;
 
+  &:focus {
+    outline: none;
+  }
+
   ${({$open}) =>
     $open &&
     css`
@@ -579,19 +583,29 @@ export const PlotCell = styled.rect<{$fill: string; $open: boolean}>`
 `;
 
 // The ring around the chosen plot, which keeps the plot's own shade in view. A ring of paper inside the dark one
-// keeps it clear of the darkest shades.
+// keeps it clear of the darkest shades. The chosen plot is the one the keyboard is on, so a halo around the ring shows
+// the map has the keyboard's focus.
 export const PlotChosen = styled.g`
   fill: none;
   pointer-events: none;
 
-  rect:first-child {
+  rect:nth-child(1) {
+    stroke: transparent;
+    stroke-width: 0.14;
+  }
+
+  rect:nth-child(2) {
     stroke: ${palette.paper};
     stroke-width: 0.1;
   }
 
-  rect:last-child {
+  rect:nth-child(3) {
     stroke: ${palette.ink};
     stroke-width: 0.1;
+  }
+
+  svg:has(:focus-visible) > & rect:nth-child(1) {
+    stroke: rgba(230, 170, 60, 0.6);
   }
 `;
 
@@ -644,6 +658,7 @@ export const PlotEstimateNote = styled.p`
   margin: 0;
 `;
 
+// The plot chosen on the map, by name, and the best estimate when another plot is chosen
 export const PlotRecommendation = styled.div`
   align-items: baseline;
   color: ${palette.moss};
@@ -653,6 +668,12 @@ export const PlotRecommendation = styled.div`
   font-weight: 650;
   gap: 4px 12px;
   justify-content: space-between;
+
+  strong {
+    color: ${palette.ink};
+    font-size: 13.5px;
+    font-weight: 700;
+  }
 `;
 
 export const Next = styled.li`
