@@ -125,6 +125,10 @@ export const EntityCard = ({
   const finishable = !!job && own && canPlay && canSpeedUp(job);
   const finishing = finishable && pricedJob === job?.id;
   const finishButton = useRef<HTMLButtonElement>(null);
+  const collectable = !!makes && building.status !== 'constructing';
+  // The row of buttons is left out when it would be empty, so whatever ends the card ends it flush
+  const actionable =
+    own && canPlay && (collectable || (!!weapon && !!unit && !!go) || finishable || cancellable || demolishable);
   const fraction = job ? jobFraction(job, now) : null;
   const keepButton = useRef<HTMLButtonElement>(null);
   const name = label(building.item).toLowerCase();
@@ -345,9 +349,9 @@ export const EntityCard = ({
           tribe={tribe}
         />
       )}
-      {own && canPlay && (
+      {actionable && (
         <S.Actions>
-          {makes && building.status !== 'constructing' && (
+          {collectable && (
             <S.Button disabled={busy || (building.stored ?? 0) <= 0} onClick={handleCollect}>
               Collect what fits
             </S.Button>

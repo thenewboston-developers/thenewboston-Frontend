@@ -246,6 +246,8 @@ export const NoteActions = styled.span`
   gap: 6px;
 `;
 
+// Kept clear of what comes after it on the building's card too, like the card's own buttons or its note, unless it ends
+// the card
 export const Offer = styled.section<{$tone: OfferTone}>`
   animation: ${fadeIn} 0.25s ${easing.out} both;
   background: ${({$tone}) => OFFER_TONES[$tone].background};
@@ -256,8 +258,12 @@ export const Offer = styled.section<{$tone: OfferTone}>`
     0 14px 30px -22px ${({$tone}) => OFFER_TONES[$tone].shadow};
   display: grid;
   gap: 14px;
-  margin-top: 14px;
+  margin: 14px 0 18px;
   padding: 16px 18px;
+
+  &:last-child {
+    margin-bottom: 0;
+  }
 
   @media (max-width: ${breakpoints.mini}) {
     padding: 14px;
