@@ -125,6 +125,7 @@ const Stores = ({
   closed,
   days,
   goods,
+  onCraft,
   onFind,
   onMarket,
   onOpen,
@@ -138,6 +139,8 @@ const Stores = ({
   closed: string | null;
   days: number | null;
   goods: Good[];
+  // Opens the Work tab on crafting a good, as the leather the pack's next level is paid in
+  onCraft?: (item: string) => void;
   onFind?: () => void;
   onMarket?: () => void;
   // Opens one of the country's own buildings on the map. `query` adds what it should open with.
@@ -476,7 +479,17 @@ const Stores = ({
           )}
         </S.PlaceInside>
         <PlaceFoot days={null} meals={meals} store={store} tribe={tribe}>
-          {pack && <PackUpgrade act={act} busy={busy} closed={closed} pack={pack} state={state} tribe={tribe} />}
+          {pack && (
+            <PackUpgrade
+              act={act}
+              busy={busy}
+              closed={closed}
+              onCraft={onCraft}
+              pack={pack}
+              state={state}
+              tribe={tribe}
+            />
+          )}
         </PlaceFoot>
       </S.PlaceFrame>
     );

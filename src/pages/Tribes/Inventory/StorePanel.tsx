@@ -28,6 +28,7 @@ const StorePanel = ({act, busy, canPlay, go, now, state, store, tribe}: TribesPa
         closed={closedReason(state, tribe, canPlay, now)}
         days={mealDays(state, tribe)}
         goods={list}
+        onCraft={go ? (item) => go(`work?craft=${item}`) : undefined}
         onMarket={go ? () => go(marketLink(state, tribe)) : undefined}
         onOpen={go ? (name, query) => go(siteLink(tribe, name, query)) : undefined}
         only={store}

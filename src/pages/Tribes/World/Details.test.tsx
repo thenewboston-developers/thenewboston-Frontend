@@ -230,3 +230,127 @@ test('does not open the price of the next work on a building by itself', async (
   expect(button('Finish now · 30 TNB')).toHaveAttribute('aria-expanded', 'false');
   expect(finish()).toBeNull();
 });
+
+describe('the upgrade offer', () => {
+  const go = jest.fn();
+  const onSource = jest.fn();
+  const offer = () =>
+    Array.from(container.querySelectorAll<HTMLElement>('section[aria-labelledby]')).find((entry) =>
+      entry.querySelector('h4'),
+    ) ?? null;
+  const costs = () => container.querySelector<HTMLElement>('[aria-label="What the upgrade costs"]');
+  // A level 2 farm on the capital, making 30 wheat an hour and holding 200 until collected. Its recipe is 20 timber.
+  const standing = (values: Partial<TribesBuilding> = {}): TribesBuilding => ({
+    ...site,
+    capacity: 200,
+    item: 'farm',
+    level: 2,
+    rate: 30,
+    status: 'ready',
+    stored: 0,
+    ...values,
+  });
+  const farmState = () => {
+    const state = testState();
+    state.catalog.recipes.farm = {inputs: {timber: 20}, seconds: 3600, facility: null};
+    state.tribes[0].inventory = {timber: 40};
+    return state;
+  };
+
+  test('leads with what the next level makes and holds, then its price, and queues it', async () => {
+    await render(farmState(), standing(), {go});
+    expect(offer()).toHaveTextContent('Upgrade to level 3');
+    expect(offer()).toHaveTextContent('Makes 50% more wheat');
+    // 15 more an hour
+    expect(offer()).toHaveTextContent('About 360 more wheat every day.');
+    expect(offer()).toHaveTextContent('Wheat an hour30 to 45+50%');
+    expect(offer()).toHaveTextContent('Holds until collected200 to 300+100');
+    expect(offer()!.querySelector('[role="img"]')).toHaveAttribute(
+      'aria-label',
+      'Level 2 of 5. Wheat an hour at each level: 15, 30, 45, 60 and 75.',
+    );
+    // The recipe once for each level the farm has, and an hour of work for each
+    expect(costs()).toHaveTextContent('Costs40 timber40 in storage2h 0m of work');
+    expect(offer()).toHaveTextContent('Joins your work queue, done around');
+    await click(button('Upgrade to level 3')!);
+    expect(action).toHaveBeenCalledWith('queue_job', {building_id: 21, kind: 'upgrade', plot_id: 1, source: 'tribe'});
+    expect(changed).toHaveBeenCalledTimes(1);
+  });
+
+  test('says what is short, and offers the other store or the way to get what is missing', async () => {
+    const state = farmState();
+    state.catalog.land.forest = {price: 30, resource: 'timber'};
+    state.tribes[0].inventory = {timber: 25};
+    await render(state, standing(), {go, onSource});
+    expect(costs()).toHaveTextContent('40 timber25 in storage');
+    expect(offer()).toHaveTextContent('Country storage is short of 15 timber.');
+    expect(button('Upgrade to level 3')).toBeDisabled();
+    // The pack holds only 5 timber, so it is no way out
+    expect(button('Use your pack')).toBeUndefined();
+    await click(button('Gather timber')!);
+    expect(go).toHaveBeenCalledWith('work?gather=timber');
+
+    state.viewer!.inventory = {timber: 50};
+    await render(state, standing(), {go, onSource});
+    await click(button('Use your pack')!);
+    expect(onSource).toHaveBeenCalledWith('personal');
+    expect(action).not.toHaveBeenCalled();
+  });
+
+  test('shows what an upgrade on its way brings, and the top level once it is reached', async () => {
+    const state = farmState();
+    state.jobs = [work({building_id: 21, item: 'farm', kind: 'upgrade'})];
+    await render(state, standing({status: 'upgrading'}));
+    expect(offer()).toHaveTextContent('Upgrading to level 3');
+    expect(offer()).toHaveTextContent('Makes 50% more wheat');
+    expect(offer()).toHaveTextContent('Ready in 30m.');
+    expect(offer()).toHaveTextContent('Wheat an hour30 to 45+50%');
+    expect(costs()).toBeNull();
+    expect(button('Upgrade to level 3')).toBeUndefined();
+
+    state.jobs = [];
+    await render(state, standing({capacity: 500, level: 5, rate: 75}));
+    expect(offer()).toHaveTextContent('Top level');
+    expect(offer()).toHaveTextContent('Fully upgraded');
+    expect(offer()).toHaveTextContent('Makes 5 times what it made at level 1.');
+    expect(offer()).not.toHaveTextContent('to 90');
+    expect(costs()).toBeNull();
+  });
+
+  test('offers a warehouse by the room it adds, and says when it is filling up', async () => {
+    const state = testState();
+    state.catalog.buildings.warehouse = {resource: null, size: 3};
+    state.catalog.recipes.warehouse = {inputs: {timber: 20}, seconds: 3600, facility: null};
+    state.catalog.store_room = {food_store: 500, warehouse: 1000};
+    state.tribes[0].storage = {food: {capacity: 500, used: 8}, materials: {capacity: 2000, used: 1720}};
+    const warehouse = standing({capacity: 0, item: 'warehouse', rate: 0, stored: undefined});
+    await render(state, warehouse);
+    expect(offer()).toHaveTextContent('Room for 1,000 more goods');
+    expect(offer()).toHaveTextContent('86% full');
+    expect(offer()).toHaveTextContent('Only 280 of its 2,000 spaces are free.');
+    expect(offer()).toHaveTextContent('Spaces2,000 to 3,000+50%');
+    expect(offer()).toHaveTextContent('Free280 to 1,280+1,000');
+
+    state.tribes[0].storage = {food: {capacity: 500, used: 8}, materials: {capacity: 2000, used: 200}};
+    await render(state, warehouse);
+    expect(offer()).not.toHaveTextContent('% full');
+    expect(offer()).toHaveTextContent('Level 2 of 5 now, with 3 upgrades left.');
+  });
+
+  test('says plainly when a level changes nothing, and offers nothing for a house or to anyone else', async () => {
+    const state = farmState();
+    state.catalog.buildings.furnace = {resource: null, size: 2};
+    state.catalog.recipes.furnace = {inputs: {timber: 20}, seconds: 3600, facility: null};
+    await render(state, standing({capacity: 0, item: 'furnace', rate: 0, stored: undefined}));
+    expect(offer()).toHaveTextContent('A higher level does not change what the furnace makes.');
+    expect(offer()).not.toHaveTextContent('Makes');
+    expect(button('Upgrade to level 3')).toBeDefined();
+
+    await render(state, standing({capacity: 0, item: 'house', level: 1, rate: 0}));
+    expect(offer()).toBeNull();
+    await render(state, standing(), {canPlay: false});
+    expect(offer()).toBeNull();
+    await render(state, standing(), {own: false});
+    expect(offer()).toBeNull();
+  });
+});

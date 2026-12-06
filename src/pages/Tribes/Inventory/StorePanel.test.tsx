@@ -330,20 +330,30 @@ describe('upgrading the pack', () => {
     return state;
   };
   const upgrade = () => buttonWith(container, 'Upgrade to level');
-  // The line that says what the upgrade brings and costs, which the button is described by
-  const terms = () => document.getElementById(upgrade().getAttribute('aria-describedby')!)!.textContent;
+  // What the button is described by: the price, then where it is paid from or what the player has toward it
+  const terms = () =>
+    upgrade()
+      .getAttribute('aria-describedby')!
+      .split(' ')
+      .map((id) => document.getElementById(id)!.textContent)
+      .join(' ');
+  const offer = () => container.querySelector<HTMLElement>('[data-side="pack"] section[aria-labelledby]');
   // Every pocket the pack is drawn with, holding a stack or not
   const pockets = () => container.querySelectorAll('[data-side="pack"] :is([data-pocket], [data-slot])').length;
 
-  test('says the level of the pack and pays for the next from the pack', async () => {
+  test('offers the room the next level adds and pays for it from the pack', async () => {
     const props = await render('warehouse', {state: levelled(12, 40)});
 
-    expect(container.querySelector('[data-side="pack"]')!.textContent).toContain(
-      'Level 1 of 5. Each level adds 50 spaces.',
+    expect(offer()).toHaveTextContent('Room for 50 more goods');
+    expect(offer()).toHaveTextContent('Yours in every country, and ready the moment you pay.');
+    expect(offer()).toHaveTextContent('Spaces100 to 150+50%');
+    expect(offer()!.querySelector('[role="img"]')).toHaveAttribute(
+      'aria-label',
+      'Level 1 of 5. Spaces at each level: 100, 150, 200, 250 and 300.',
     );
     expect(upgrade().textContent).toBe('Upgrade to level 2');
     expect(upgrade().disabled).toBe(false);
-    expect(terms()).toBe('Holds 150 after. Costs 10 leather from your pack.');
+    expect(terms()).toBe('10 leather Paid from your pack.');
     await click(upgrade());
     expect(props.act).toHaveBeenCalledTimes(1);
     expect(props.act).toHaveBeenCalledWith('upgrade_pack', {level: 2, source: 'personal'});
@@ -352,7 +362,7 @@ describe('upgrading the pack', () => {
   test('pays from the warehouse when the pack does not hold the price', async () => {
     const props = await render('food_store', {state: levelled(4, 35)});
 
-    expect(terms()).toBe('Holds 150 after. Costs 10 leather from the warehouse.');
+    expect(terms()).toBe('10 leather Paid from the warehouse.');
     await click(upgrade());
     expect(props.act).toHaveBeenCalledWith('upgrade_pack', {level: 2, source: 'tribe'});
   });
@@ -363,22 +373,26 @@ describe('upgrading the pack', () => {
 
     const props = await render('warehouse', {state: levelled(30, 0, 3)});
 
-    expect(container.textContent).toContain('Level 3 of 5. Each level adds 50 spaces.');
+    expect(offer()).toHaveTextContent('Spaces200 to 250+25%');
     expect(upgrade().textContent).toBe('Upgrade to level 4');
-    expect(terms()).toBe('Holds 250 after. Costs 30 leather from your pack.');
+    expect(terms()).toBe('30 leather Paid from your pack.');
     // Two levels, four pockets each
     expect(pockets()).toBe(20);
     await click(upgrade());
     expect(props.act).toHaveBeenCalledWith('upgrade_pack', {level: 4, source: 'personal'});
   });
 
-  test('says what the player has when neither place holds the price', async () => {
-    const props = await render('warehouse', {state: levelled(4, 9)});
+  test('says what the player has when neither place holds the price, and leads to crafting it', async () => {
+    const state = levelled(4, 9);
+    state.catalog.recipes.leather = {inputs: {animal_hide: 2}, seconds: 120, facility: null};
+    const props = await render('warehouse', {state});
 
     expect(upgrade().disabled).toBe(true);
-    expect(terms()).toBe('Holds 150 after. Costs 10 leather. Your pack has 4 leather and the warehouse has 9 leather.');
+    expect(terms()).toBe('10 leather Your pack has 4 leather and the warehouse has 9 leather.');
     await click(upgrade());
     expect(props.act).not.toHaveBeenCalled();
+    await click(buttonWith(container, 'Craft leather'));
+    expect(props.go).toHaveBeenCalledWith('work?craft=leather');
   });
 
   test('waits while another action is on its way', async () => {
@@ -390,7 +404,8 @@ describe('upgrading the pack', () => {
   test('offers nothing more at the highest level', async () => {
     await render('warehouse', {state: levelled(500, 500, 5)});
 
-    expect(container.textContent).toContain('Level 5 of 5. Your pack is as big as a pack gets.');
+    expect(offer()).toHaveTextContent('As big as a pack gets');
+    expect(offer()).toHaveTextContent('Level 5 of 5, with room for 300.');
     expect(upgrade()).toBeUndefined();
   });
 

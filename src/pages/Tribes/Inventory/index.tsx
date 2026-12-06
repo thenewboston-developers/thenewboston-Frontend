@@ -36,6 +36,7 @@ const Inventory = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps
         closed={closed}
         days={days}
         goods={list}
+        onCraft={go ? (item) => go(`work?craft=${item}`) : undefined}
         onFind={go ? () => go('rosters') : undefined}
         onMarket={go ? () => go(marketLink(state, tribe)) : undefined}
         onOpen={go ? (name, query) => go(siteLink(tribe, name, query)) : undefined}

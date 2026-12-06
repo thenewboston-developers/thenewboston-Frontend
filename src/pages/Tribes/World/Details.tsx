@@ -10,18 +10,7 @@ import {CircleAlert, Crosshair, Hammer, Lock, Shield, X, Zap} from 'lucide-react
 import {Tribe, TribesAccount, TribesBuilding, TribesPanelProps, TribesPlot, TribesState} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
-import {
-  AccountField,
-  count,
-  date,
-  duration,
-  hasLevels,
-  isFacility,
-  isTown,
-  label,
-  memberName,
-  storeOf,
-} from '../common';
+import {count, duration, hasLevels, isFacility, isTown, label, memberName, storeOf} from '../common';
 import Flag from '../components/Flag';
 import {goodsName} from '../Inventory/model';
 import {VEIN_TERRAINS} from '../IsoMap/placement';
@@ -31,8 +20,8 @@ import * as S from '../Styles';
 import Finish from '../Workers/Finish';
 import {canSpeedUp, speedUpPrice, workQueue} from '../Workers/model';
 
-import {schedule, workBlocker} from './Build';
 import * as W from './Styles';
+import UpgradeOffer from './UpgradeOffer';
 
 type Catalog = TribesState['catalog'];
 
@@ -146,22 +135,14 @@ export const EntityCard = ({
     building.status === 'ready' &&
     building.item !== 'house' &&
     building.level < catalog.max_building_level;
-  // What one more level of a warehouse or food store adds
-  const upgradeRoom = catalog.store_room?.[building.item as 'food_store' | 'warehouse'];
-  // An upgrade costs the building's recipe and an hour of work for each level it already has
-  const upgradeNeeds = Object.fromEntries(
-    Object.entries(catalog.recipes[building.item]?.inputs ?? {}).map(([good, amount]) => [
-      good,
-      amount * building.level,
-    ]),
-  );
-  const upgradeSeconds = 3600 * building.level;
-  const upgradeBlocker =
-    own && canPlay && upgradable
-      ? workBlocker({needs: upgradeNeeds, now, seconds: upgradeSeconds, source, state, what: 'upgrade'})
-      : null;
-  const upgradeFinish = schedule(state, now, upgradeSeconds).finish;
-  const upgradeReasonId = useId();
+  // The upgrade is offered, or shown on its way, or the top level shown as reached, to the country's own citizens. Only
+  // a finished building is upgraded.
+  const offered =
+    own &&
+    canPlay &&
+    hasLevels(catalog, building.item) &&
+    building.item !== 'house' &&
+    (upgradable || building.status === 'upgrading' || building.level >= catalog.max_building_level);
 
   // Cancelling a construction takes the site away, as a demolition takes a building. A cancelled upgrade leaves the
   // building standing.
@@ -199,10 +180,6 @@ export const EntityCard = ({
   const handlePaid = () => {
     card.current?.focus({preventScroll: true});
     onChanged();
-  };
-
-  const handleUpgrade = async () => {
-    if (await act('queue_job', {building_id: building.id, kind: 'upgrade', plot_id: plot.id, source})) onChanged();
   };
 
   // The card goes away with the building, and so does the building's entry in the list of what stands on the plot,
@@ -353,48 +330,26 @@ export const EntityCard = ({
           country, not this plot. A defense is never moved or sold.
         </S.Hint>
       )}
-      {own && canPlay && upgradable && (
-        <>
-          <AccountField
-            label="Upgrade with materials from"
-            mode="goods"
-            name={`upgrade-source-${building.id}`}
-            onChange={onSource}
-            value={source}
-          />
-          <S.Hint>
-            Upgrade: {duration(upgradeSeconds)} ·{' '}
-            {Object.entries(upgradeNeeds)
-              .map(([good, amount]) => goodsName(good, amount))
-              .join(', ')}{' '}
-            from {source === 'tribe' ? 'country storage' : 'your pack'}.
-            {upgradeRoom ? ` Adds room for ${count(upgradeRoom)} more.` : ''}
-          </S.Hint>
-          <W.Outlook>
-            <W.Problem aria-live="polite" id={upgradeReasonId}>
-              {upgradeBlocker}
-            </W.Problem>
-            {!upgradeBlocker &&
-              Number.isFinite(upgradeFinish) &&
-              `Done around ${date(new Date(upgradeFinish).toISOString())} if queued now.`}
-          </W.Outlook>
-        </>
+      {offered && (
+        <UpgradeOffer
+          act={act}
+          building={building}
+          busy={busy}
+          go={go}
+          now={now}
+          onChanged={onChanged}
+          onSource={onSource}
+          plot={plot}
+          source={source}
+          state={state}
+          tribe={tribe}
+        />
       )}
       {own && canPlay && (
         <S.Actions>
           {makes && building.status !== 'constructing' && (
             <S.Button disabled={busy || (building.stored ?? 0) <= 0} onClick={handleCollect}>
               Collect what fits
-            </S.Button>
-          )}
-          {upgradable && (
-            <S.Button
-              $secondary
-              aria-describedby={upgradeBlocker ? upgradeReasonId : undefined}
-              disabled={busy || !!upgradeBlocker}
-              onClick={handleUpgrade}
-            >
-              Upgrade
             </S.Button>
           )}
           {weapon && unit && go && (

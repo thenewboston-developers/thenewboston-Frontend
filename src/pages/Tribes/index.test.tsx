@@ -132,6 +132,12 @@ const onThisPlot = () =>
   Array.from(container.querySelectorAll('h3')).find((entry) => entry.textContent === 'On this plot');
 // The building that is open under the plot map, in place of the build menu and that list
 const openBuilding = (name: string) => container.querySelector<HTMLElement>(`[role="group"][aria-label="${name}"]`);
+// The offer of a building's next level on its card, and the price in it
+const upgradeOffer = () =>
+  Array.from(container.querySelectorAll<HTMLElement>('section[aria-labelledby]')).find(
+    (entry) => entry.querySelector('h4') && /^(Upgrade|Upgrading|Top level)/i.test(entry.textContent ?? ''),
+  ) ?? null;
+const upgradeCosts = () => container.querySelector<HTMLElement>('[aria-label="What the upgrade costs"]');
 // A plot's detail as the server sends it: every tile of the plot's own ground, and what stands there
 const plotDetail = (plotId: number, buildings: TribesBuilding[] = []): TribesPlotDetail => {
   const plot = state.plots.find((entry) => entry.id === plotId)!;
@@ -1273,18 +1279,24 @@ test('says on a card why it cannot be built yet, and why an upgrade cannot be qu
   // A farm costs only timber, which storage has
   expect(menuCard('Farm')).toHaveAttribute('aria-label', 'Farm: 2 by 2 tiles, 30m, costs 15 timber.');
   expect(menuCard('Farm')).toHaveAttribute('aria-disabled', 'false');
-  // An upgrade costs the farm's recipe once for each level it has
+  // An upgrade leads with what the next level brings: a level 2 farm makes half as much again at level 3
   await act(async () => entity('Farm').click());
-  expect(container).toHaveTextContent('Upgrade: 2h 0m · 30 timber from country storage.');
+  expect(upgradeOffer()).toHaveTextContent('Upgrade to level 3');
+  expect(upgradeOffer()).toHaveTextContent('Makes 50% more wheat');
+  expect(upgradeOffer()).toHaveTextContent('About 120 more wheat every day.');
+  expect(upgradeOffer()).toHaveTextContent('Wheat an hour10 to 15+50%');
+  expect(upgradeOffer()).toHaveTextContent('Holds until collected100 to 150+50');
+  // It costs the farm's recipe once for each level it has, and says what the chosen store holds of each good
+  expect(upgradeCosts()).toHaveTextContent('Costs30 timber20 in storage2h 0m of work');
   expect(container).toHaveTextContent('Country storage is short of 10 timber.');
-  expect(button('Upgrade')).toBeDisabled();
+  expect(button('Upgrade to level 3')).toBeDisabled();
   // The viewer's queue is now too full for more work. The server refuses that before it looks at the materials, so
   // that is the reason given, although the stone and the timber are still short.
   state = {...state, jobs: [fullQueue]};
   await render('world');
   expect(container).toHaveTextContent('Your queue is too full: the upgrade would end over 24 hours from now.');
   expect(container).not.toHaveTextContent('Country storage is short of');
-  expect(button('Upgrade')).toBeDisabled();
+  expect(button('Upgrade to level 3')).toBeDisabled();
   // The build menu, back once the farm is closed, gives the same reason
   await act(async () => button('Close').click());
   expect(menuNote()).toHaveTextContent('Your work queue is too full for the house.');
@@ -1409,8 +1421,8 @@ test('counts stone blocks and iron ingots in the plural in what an upgrade or a 
   );
   await pick('World map', ['ArrowLeft']);
   await act(async () => entity('Farm').click());
-  expect(container).toHaveTextContent(
-    'Upgrade: 1h 0m · 20 timber, 10 iron ingots, 1 stone block from country storage.',
+  expect(upgradeCosts()).toHaveTextContent(
+    'Costs20 timber20 in storage10 iron ingots0 in storage1 stone block0 in storage1h 0m of work',
   );
 });
 
@@ -1575,7 +1587,7 @@ test('opens the treasury, the warehouse and the food store from the plot map, an
   expect(container).toHaveTextContent('It cannot be upgraded or demolished.');
   // The treasury holds TNB, not goods, so its card counts no spaces
   expect(container).not.toHaveTextContent('spaces used');
-  expect(button('Upgrade')).toBeUndefined();
+  expect(upgradeOffer()).toBeNull();
   expect(button('Demolish · no refund')).toBeUndefined();
   // Nothing else shows under the map while it is open: the player is in the treasury
   expect(menuCards()).toHaveLength(0);
@@ -1623,7 +1635,7 @@ test('opens the shipping depot on the form that sends goods to another country',
   expect(container).toHaveTextContent(
     'Every country has one shipping depot, on its capital since kickoff. It cannot be upgraded or demolished.',
   );
-  expect(button('Upgrade')).toBeUndefined();
+  expect(upgradeOffer()).toBeNull();
   expect(button('Demolish · no refund')).toBeUndefined();
   expect(menuCards()).toHaveLength(0);
 });
