@@ -912,21 +912,25 @@ describe('crafting', () => {
     expect(option(craft, 'bread')).toBeChecked();
   });
 
-  it('shows what a recipe uses against what the chosen store holds, and sends no place for the goods', async () => {
+  it('says what one of a recipe needs and what each place holds of it, and sends no place for the goods', async () => {
     await render(stocked());
     const craft = card('Craft goods and food');
     const quantity = field(craft, 'input[name="quantity"]');
-    expect(craft).toHaveTextContent('My packEnough for 2');
-    expect(craft).toHaveTextContent('Country storageEnough for 12');
+    // The count comes before the material, and the line is not a choice
+    expect(craft).toHaveTextContent('Each bread needs4 wheat3m of workTake materials from');
+    expect(craft).toHaveTextContent('My pack9 wheat · enough for 2');
+    expect(craft).toHaveTextContent('Country storage50 wheat · enough for 12');
     expect(source(craft, 'tribe')).toBeChecked();
-    expect(craft).toHaveTextContent('Wheat50 in country storage4');
+    expect(craft).toHaveTextContent('Takes4 wheateach, from country storage');
     expect(craft).toHaveTextContent('up to 12');
     expect(quantity.value).toBe('');
     await click(button('10'));
-    expect(craft).toHaveTextContent('Uses for 10');
-    expect(craft).toHaveTextContent('Wheat50 in country storage40');
+    // The recipe stays as it is for one, and the summary gives the whole batch
+    expect(craft).toHaveTextContent('Each bread needs4 wheat');
+    expect(craft).toHaveTextContent('Takes40 wheatfrom country storage');
     expect(craft).toHaveTextContent('10 bread30m of work');
     await click(source(craft, 'personal'));
+    expect(craft).toHaveTextContent('Takes40 wheatfrom your pack');
     expect(craft).toHaveTextContent('Not enough wheat in your pack. There is enough for 2.');
     expect(button('Queue crafting')).toBeDisabled();
     await click(button('Max'));
@@ -952,8 +956,9 @@ describe('crafting', () => {
     expect(source(craft, 'tribe')).toBeChecked();
     await type(quantity, '3');
     expect(source(craft, 'personal')).toBeChecked();
-    expect(craft).toHaveTextContent('Wheat40 in my pack12');
-    expect(craft).toHaveTextContent('Back to your pack');
+    expect(craft).toHaveTextContent('My pack40 wheat · enough for 10');
+    expect(craft).toHaveTextContent('Country storage8 wheat · enough for 2');
+    expect(craft).toHaveTextContent('Takes12 wheatfrom your packGoes toyour pack');
     expect(button('Queue crafting')).toBeEnabled();
     // Lumber is made from timber, which only the country has
     await click(option(craft, 'lumber'));
@@ -976,28 +981,27 @@ describe('crafting', () => {
     await render(state);
     const craft = card('Craft goods and food');
     // Four wheat become one loaf, so each loaf opens three spaces in the food store
-    expect(craft).toHaveTextContent('Where the goods gowhere their materials came from');
-    expect(craft).toHaveTextContent('Back to the food store50 free now · each one made frees 3 spaces');
+    expect(craft).toHaveTextContent('Goes tothe food store50 free now · each one made frees 3 spaces');
     await click(button('1'));
-    expect(craft).toHaveTextContent('Back to the food store50 free now · 53 free when it is made');
+    expect(craft).toHaveTextContent('Goes tothe food store50 free now · 53 free when it is made');
     await click(button('10'));
-    expect(craft).toHaveTextContent('Back to the food store50 free now · 80 free when all 10 are made');
+    expect(craft).toHaveTextContent('Goes tothe food store50 free now · 80 free when all 10 are made');
     expect(craft).toHaveTextContent(
       'Each one arrives as it is finished and takes the place of its materials, so it always fits.',
     );
     // A full store still takes what is made from the goods it holds
     state.tribes[0].storage!.food = {capacity: 50, used: 50};
     await render(state);
-    expect(craft).toHaveTextContent('Back to the food storeFull now · 30 free when all 10 are made');
+    expect(craft).toHaveTextContent('Goes tothe food storeFull now · 30 free when all 10 are made');
     expect(button('Queue crafting')).toBeEnabled();
     // Lumber is kept in the warehouse, where two timber become one
     await click(option(craft, 'lumber'));
-    expect(craft).toHaveTextContent('Back to the warehouse80 free now · 90 free when all 10 are made');
+    expect(craft).toHaveTextContent('Goes tothe warehouse80 free now · 90 free when all 10 are made');
     // From the pack, the bread comes back to the pack
     await click(option(craft, 'bread'));
     await click(source(craft, 'personal'));
     await click(button('Max'));
-    expect(craft).toHaveTextContent('Back to your pack91 free now · 97 free when all 2 are made');
+    expect(craft).toHaveTextContent('Goes toyour pack91 free now · 97 free when all 2 are made');
   });
 
   it('says that meals made in a pack do not feed the country until they are in the food store', async () => {
@@ -1015,7 +1019,7 @@ describe('crafting', () => {
     expect(button('Queue crafting')).toBeEnabled();
     // Lumber feeds no one wherever it is kept
     await click(option(craft, 'lumber'));
-    expect(craft).toHaveTextContent('Back to your pack');
+    expect(craft).toHaveTextContent('Goes toyour pack');
     expect(craft).not.toHaveTextContent('These meals');
   });
 
@@ -1092,7 +1096,11 @@ describe('crafting', () => {
     expect(offered(craft)).toEqual(['axe']);
     // One place needs no heading over its goods
     expect(field(craft, '[aria-label="Recipe to craft"]')).toHaveTextContent('What to craftAxe30m each');
-    expect(craft).toHaveTextContent('Back to the warehouse80 free now · each one made frees 3 spaces');
+    // A recipe of two materials joins them, each count before its material
+    expect(craft).toHaveTextContent('Each axe needs2 iron ingot+2 lumber30m of work');
+    expect(craft).toHaveTextContent('Country storage4 iron ingot, 6 lumber · enough for 2');
+    expect(craft).toHaveTextContent('Takes2 iron ingot+2 lumbereach, from country storage');
+    expect(craft).toHaveTextContent('Goes tothe warehouse80 free now · each one made frees 3 spaces');
     await click(button('Max'));
     await submit(craft);
     expect(action).toHaveBeenCalledWith('queue_job', {item: 'axe', kind: 'craft', quantity: 2, source: 'tribe'});

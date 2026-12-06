@@ -1,10 +1,10 @@
-import {useState} from 'react';
-import {Info, Lock, TriangleAlert} from 'lucide-react';
+import {Fragment, useState} from 'react';
+import {Clock, Info, Lock, TriangleAlert} from 'lucide-react';
 
 import {TribesAccount, TribesPanelProps} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
-import {ACCOUNTS, ActionForm, count, label, plural} from '../common';
+import {ActionForm, count, label, plural} from '../common';
 import {palette} from '../theme';
 
 import Amount from './Amount';
@@ -35,10 +35,11 @@ import {useAsked} from './useAsked';
 const PICKS = [1, 5, 10, 25];
 const PLACES: TribesAccount[] = ['personal', 'tribe'];
 
-// Crafting goods and food from materials. Each recipe shows what it uses against what the chosen store holds, so a
-// player sees what can be made before trying it. The materials come from the player's own pack or from the country's
-// stores, and what is made goes back to the same place, where it takes the place of what it used. Given a facility,
-// the form lists only what is made there: the map opens it from the country's furnace and from its workshop.
+// Crafting goods and food from materials. The chosen recipe says what one of it needs, and each place the materials
+// can come from says how much of them it holds and how many that makes, so a player sees what can be made before
+// trying it. The materials come from the player's own pack or from the country's stores, and what is made goes back
+// to the same place, where it takes the place of what it used. Given a facility, the form lists only what is made
+// there: the map opens it from the country's furnace and from its workshop.
 const Craft = ({act, busy, canPlay, facility, go, now, state, tribe}: TribesPanelProps & {facility?: string}) => {
   const groups = craftGroups(state.catalog, facility);
   const items = groups.flatMap((group) => group.items);
@@ -67,8 +68,14 @@ const Craft = ({act, busy, canPlay, facility, go, now, state, tribe}: TribesPane
   const ready = facilityReady(tribe, recipe.facility);
   const room = craftRoom(state, tribe, chosen, source, amount);
   const short = parts.filter((entry) => entry.short);
-  const sourceName = ACCOUNTS.goods[source].text.toLowerCase();
+  const sourceName = source === 'personal' ? 'your pack' : 'country storage';
   const blocked = !ready || (amount > 0 && (short.length > 0 || amount > limit.time));
+  // How many each place's materials make, and whether that falls short of what is asked
+  const enough = (place: TribesAccount) => craftLimit(state, tribe, chosen, place, queue).materials;
+  const goods = (place: TribesAccount) =>
+    ingredients(state, tribe, chosen, place, 1)
+      .map((entry) => `${count(entry.have)} ${label(entry.item).toLowerCase()}`)
+      .join(', ');
 
   const renderGroup = (group: CraftGroup) => (
     <S.OptionGroup key={group.facility ?? 'hand'}>
@@ -83,6 +90,12 @@ const Craft = ({act, busy, canPlay, facility, go, now, state, tribe}: TribesPane
       <S.Options>{group.items.map(renderOption)}</S.Options>
     </S.OptionGroup>
   );
+
+  // What a place holds of the recipe's materials and how many that makes
+  const renderHolds = (place: TribesAccount) => {
+    const most = enough(place);
+    return `${goods(place)} · ${most ? `enough for ${count(most)}` : 'not enough'}`;
+  };
 
   const renderNote = () => {
     if (!ready && recipe.facility) {
@@ -216,36 +229,39 @@ const Craft = ({act, busy, canPlay, facility, go, now, state, tribe}: TribesPane
           <S.StepLabel>What to craft</S.StepLabel>
           {groups.map(renderGroup)}
         </S.Step>
+        <S.Step>
+          <S.StepLabel>Each {name} needs</S.StepLabel>
+          <S.Recipe>
+            {parts.map((entry, index) => (
+              <Fragment key={entry.item}>
+                {index > 0 && <S.RecipeJoin aria-hidden>+</S.RecipeJoin>}
+                <S.RecipePart>
+                  <ItemIcon item={entry.item} size={26} />
+                  <span>
+                    <b>{count(entry.each)}</b> {label(entry.item).toLowerCase()}
+                  </span>
+                </S.RecipePart>
+              </Fragment>
+            ))}
+            <S.RecipeTime>
+              <Clock aria-hidden size={15} />
+              <span>
+                <b>{itemSpan(seconds)}</b> of work
+              </span>
+            </S.RecipeTime>
+          </S.Recipe>
+        </S.Step>
         <PlaceField
           label="Take materials from"
           name="source"
-          notes={{
-            personal: `Enough for ${count(craftLimit(state, tribe, chosen, 'personal', queue).materials)}`,
-            tribe: `Enough for ${count(craftLimit(state, tribe, chosen, 'tribe', queue).materials)}`,
-          }}
+          notes={{personal: renderHolds('personal'), tribe: renderHolds('tribe')}}
           onChange={setPicked}
+          short={{
+            personal: enough('personal') < Math.max(1, amount),
+            tribe: enough('tribe') < Math.max(1, amount),
+          }}
           value={source}
         />
-        <S.Step>
-          <S.StepLabel>
-            {amount > 1 ? `Uses for ${count(amount)}` : 'Uses for each one'}
-            <span>{itemSpan(seconds)} each</span>
-          </S.StepLabel>
-          <S.Ingredients>
-            {parts.map((entry) => (
-              <S.Ingredient $short={entry.short} key={entry.item}>
-                <ItemIcon item={entry.item} size={28} />
-                <div>
-                  <strong>{label(entry.item)}</strong>
-                  <small>
-                    {count(entry.have)} in {sourceName}
-                  </small>
-                </div>
-                <span>{count(entry.need)}</span>
-              </S.Ingredient>
-            ))}
-          </S.Ingredients>
-        </S.Step>
         <S.Step>
           <S.StepLabel>
             How many
@@ -267,19 +283,6 @@ const Craft = ({act, busy, canPlay, facility, go, now, state, tribe}: TribesPane
             value={quantity}
           />
         </S.Step>
-        <S.Step>
-          <S.StepLabel>
-            Where the goods go
-            <span>where their materials came from</span>
-          </S.StepLabel>
-          <S.Route>
-            <ItemIcon item={room.store} size={26} />
-            <span>
-              <b>Back to {storeName(room.store)}</b>
-              <small>{renderRoom()}</small>
-            </span>
-          </S.Route>
-        </S.Step>
         <S.Summary>
           <S.SummaryMain>
             <ItemIcon item={chosen} size={34} />
@@ -292,6 +295,37 @@ const Craft = ({act, busy, canPlay, facility, go, now, state, tribe}: TribesPane
               </small>
             </div>
           </S.SummaryMain>
+          <S.SummaryLines>
+            <div>
+              <dt>Takes</dt>
+              <dd>
+                {parts.map((entry, index) => (
+                  <Fragment key={entry.item}>
+                    {index > 0 && <S.RecipeJoin aria-hidden>+</S.RecipeJoin>}
+                    <S.SummaryGood $short={amount > 0 && entry.short}>
+                      <ItemIcon item={entry.item} size={20} />
+                      <b>
+                        {count(amount ? entry.need : entry.each)} {label(entry.item).toLowerCase()}
+                      </b>
+                    </S.SummaryGood>
+                  </Fragment>
+                ))}
+                <span>
+                  {amount ? 'from' : 'each, from'} {sourceName}
+                </span>
+              </dd>
+            </div>
+            <div>
+              <dt>Goes to</dt>
+              <dd>
+                <S.SummaryGood $short={false}>
+                  <ItemIcon item={room.store} size={20} />
+                  <b>{storeName(room.store)}</b>
+                </S.SummaryGood>
+                <span>{renderRoom()}</span>
+              </dd>
+            </div>
+          </S.SummaryLines>
           {renderNote()}
         </S.Summary>
       </ActionForm>

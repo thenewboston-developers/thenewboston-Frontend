@@ -432,56 +432,6 @@ export const IconButton = styled.button`
   ${still};
 `;
 
-export const Ingredient = styled.li<{$short: boolean}>`
-  align-items: center;
-  background: ${({$short}) => ($short ? palette.emberWash : palette.white)};
-  border: 1px solid ${({$short}) => ($short ? '#f3cdc2' : palette.lineSoft)};
-  border-radius: 12px;
-  display: flex;
-  gap: 10px;
-  min-width: 0;
-  padding: 8px 12px 8px 9px;
-
-  div {
-    flex: 1;
-    min-width: 0;
-  }
-
-  strong {
-    color: ${palette.text};
-    display: block;
-    font-size: 13px;
-    font-weight: 650;
-    line-height: 1.3;
-  }
-
-  small {
-    color: ${({$short}) => ($short ? palette.emberDeep : palette.muted)};
-    display: block;
-    font-size: 11.5px;
-    font-weight: 600;
-    line-height: 1.35;
-  }
-
-  > span {
-    color: ${({$short}) => ($short ? palette.emberDeep : palette.text)};
-    font-feature-settings: 'tnum';
-    font-size: 15px;
-    font-weight: 750;
-    letter-spacing: -0.02em;
-    white-space: nowrap;
-  }
-`;
-
-export const Ingredients = styled.ul`
-  display: grid;
-  gap: 6px;
-  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
-  list-style: none;
-  margin: 0;
-  padding: 0;
-`;
-
 export const KindTag = styled.span<{$kind: Kind}>`
   background: ${({$kind}) => KIND_COLORS[$kind].wash};
   border: 1px solid ${({$kind}) => KIND_COLORS[$kind].line};
@@ -1068,9 +1018,9 @@ export const PackRoom = styled(Note)`
   }
 `;
 
-// Where a craft's materials come from: the player's own pack or the country's storage, each with what matters about
-// it now
-export const Place = styled.label`
+// Where a craft's materials come from: the player's own pack or the country's storage, each with what it holds of them
+// and how many that makes, in the alert color when that falls short
+export const Place = styled.label<{$short?: boolean}>`
   display: block;
   min-width: 0;
   position: relative;
@@ -1108,7 +1058,7 @@ export const Place = styled.label`
   }
 
   small {
-    color: ${palette.muted};
+    color: ${({$short}) => ($short ? palette.emberDeep : palette.muted)};
     display: block;
     font-feature-settings: 'tnum';
     font-size: 11.5px;
@@ -1232,37 +1182,46 @@ export const QuickButton = styled.button<{$on: boolean}>`
   ${still};
 `;
 
-// Where a craft's goods go back to, and the room there. It is a statement and not a choice, so it is drawn flat.
-export const Route = styled.div`
+// What one of a recipe needs: each material with its count before its name, then the work it takes. It is a
+// statement and not a choice, so it is a line of text with no box around it, unlike the tiles above and below it.
+export const Recipe = styled.div`
   align-items: center;
-  background: ${palette.paper};
-  border: 1px solid ${palette.lineSoft};
-  border-radius: 12px;
+  color: ${palette.text};
   display: flex;
-  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  font-weight: 600;
+  gap: 6px 10px;
   min-width: 0;
-  padding: 9px 12px 9px 10px;
 
-  > span {
-    flex: 1;
-    min-width: 0;
+  b {
+    font-feature-settings: 'tnum';
+    font-size: 16px;
+    font-weight: 750;
+    letter-spacing: -0.02em;
   }
+`;
+
+export const RecipeJoin = styled.span`
+  color: ${palette.faint};
+  font-size: 15px;
+  font-weight: 700;
+`;
+
+export const RecipePart = styled.span`
+  align-items: center;
+  display: inline-flex;
+  gap: 7px;
+  white-space: nowrap;
+`;
+
+export const RecipeTime = styled(RecipePart)`
+  color: ${palette.muted};
+  gap: 6px;
+  margin-left: 8px;
 
   b {
     color: ${palette.text};
-    display: block;
-    font-size: 13px;
-    font-weight: 650;
-    line-height: 1.3;
-  }
-
-  small {
-    color: ${palette.muted};
-    display: block;
-    font-feature-settings: 'tnum';
-    font-size: 11.5px;
-    font-weight: 600;
-    line-height: 1.35;
   }
 `;
 
@@ -1343,6 +1302,55 @@ export const Summary = styled.div`
     > p {
       min-height: calc(3 * 1.45em);
     }
+  }
+`;
+
+// A good in a summary line, with its icon. One the chosen place has too little of is in the alert color.
+export const SummaryGood = styled.span<{$short: boolean}>`
+  align-items: center;
+  color: ${({$short}) => ($short ? palette.emberDeep : palette.text)};
+  display: inline-flex;
+  gap: 5px;
+  white-space: nowrap;
+
+  b {
+    font-weight: 700;
+  }
+`;
+
+// What a craft takes and from where, and where its goods go, as plain lines under what it makes
+export const SummaryLines = styled.dl`
+  border-top: 1px solid ${palette.lineSoft};
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-top: 10px;
+
+  > div {
+    display: grid;
+    gap: 10px;
+    grid-template-columns: 54px minmax(0, 1fr);
+  }
+
+  dt {
+    color: ${palette.faint};
+    font-size: 11.5px;
+    font-weight: 650;
+    line-height: 20px;
+  }
+
+  dd {
+    align-items: center;
+    color: ${palette.muted};
+    display: flex;
+    flex-wrap: wrap;
+    font-feature-settings: 'tnum';
+    font-size: 12.5px;
+    font-weight: 600;
+    gap: 2px 8px;
+    line-height: 20px;
+    margin: 0;
+    min-width: 0;
   }
 `;
 
