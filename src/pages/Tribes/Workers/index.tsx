@@ -2,12 +2,8 @@ import {Hammer, Map} from 'lucide-react';
 
 import {TribesPanelProps} from 'types/tribes';
 
-import ItemIcon from '../art/ItemIcon';
-import {count, label} from '../common';
-
 import Craft from './Craft';
 import Gather from './Gather';
-import {buildingCounts} from './model';
 import Queue from './Queue';
 import * as S from './Styles';
 
@@ -28,7 +24,6 @@ const closedReason = ({canPlay, now, state, tribe}: TribesPanelProps) => {
 // that produce without anyone working them
 const Workers = (props: TribesPanelProps) => {
   const {canPlay, go, state, tribe} = props;
-  const buildings = buildingCounts(state, tribe);
   const closed = closedReason(props);
 
   return (
@@ -69,17 +64,6 @@ const Workers = (props: TribesPanelProps) => {
               Open world map
             </S.Button>
           </S.BuildingsCard>
-          {buildings.length > 0 && (
-            <S.Buildings aria-label="Buildings your country has">
-              {buildings.map((entry) => (
-                <S.Building key={entry.item}>
-                  <ItemIcon item={entry.item} size={26} />
-                  {label(entry.item)}
-                  <span>×{count(entry.count)}</span>
-                </S.Building>
-              ))}
-            </S.Buildings>
-          )}
         </S.Card>
       )}
     </S.Stack>

@@ -4,7 +4,7 @@
 
 import {Tribe, TribesAccount, TribesJob, TribesPlot, TribesSiteName, TribesState, TribesStore} from 'types/tribes';
 
-import {count, isPlaced, label, ownedPlots, plural, storeOf} from '../common';
+import {count, isPlaced, label, plural, storeOf} from '../common';
 import {placeName} from '../places';
 
 type Catalog = TribesState['catalog'];
@@ -149,14 +149,6 @@ export const activeJobs = (state: TribesState, userId = state.viewer?.id) =>
   state.jobs
     .filter((job) => job.user_id === userId && OPEN.includes(job.status))
     .sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at) || a.id - b.id);
-
-// Production buildings, facilities, storage and houses standing on the country's plots, in the catalog's order
-export const buildingCounts = (state: TribesState, tribe?: Tribe) => {
-  const standing = ownedPlots(state, tribe).flatMap((plot) => plot.buildings);
-  return Object.keys(state.catalog.buildings)
-    .map((item) => ({count: standing.filter((entry) => entry === item).length, item}))
-    .filter((entry) => entry.count > 0);
-};
 
 // Whether a job can be finished at once for TNB. The server prices each job that can: whatever is built on a tile of
 // the map, which is a building or its upgrade, a defense or a weapon.

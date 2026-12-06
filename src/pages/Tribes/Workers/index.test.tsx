@@ -1078,9 +1078,7 @@ describe('who can queue work', () => {
     expect(card('Work that runs on its own')).toHaveTextContent(
       'Each holds what it makes and stops when it is full, until someone collects it into the warehouse or the food store. Collect on the world map, or from the warehouse and the food store.',
     );
-    const buildings = container.querySelector('[aria-label="Buildings your country has"]')!;
-    expect(buildings).toHaveTextContent('House×2');
-    expect(buildings).toHaveTextContent('Farm×1');
+    expect(card('Work that runs on its own')).not.toHaveTextContent('House');
     await click(button('Open world map'));
     expect(go).toHaveBeenCalledWith('world');
   });

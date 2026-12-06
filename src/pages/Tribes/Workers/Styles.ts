@@ -149,35 +149,6 @@ export const AmountButton = styled.button`
   ${still};
 `;
 
-export const Building = styled.li`
-  align-items: center;
-  background: ${palette.paper};
-  border: 1px solid ${palette.lineSoft};
-  border-radius: 12px;
-  color: ${palette.text};
-  display: flex;
-  font-size: 13px;
-  font-weight: 650;
-  gap: 8px;
-  min-width: 0;
-  padding: 7px 12px 7px 8px;
-
-  span {
-    color: ${palette.muted};
-    font-feature-settings: 'tnum';
-    font-weight: 700;
-  }
-`;
-
-export const Buildings = styled.ul`
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  list-style: none;
-  margin: 16px 0 0;
-  padding: 0;
-`;
-
 export const BuildingsCard = styled.div`
   align-items: center;
   display: grid;
