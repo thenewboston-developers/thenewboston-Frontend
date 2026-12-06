@@ -1,22 +1,27 @@
 // What one more level of a building is worth, for the card that offers the upgrade: the numbers it raises, from what
 // they are now to what they would be, and the main one at every level, for the ladder that shows how far the building
 // can still go. A production building makes and holds more at each level, in step with its level: level 3 makes three
-// times what level 1 does. The furnace smelts faster in the same step, and the warehouse and the food store hold more.
-// A level of the workshop changes nothing it does, so it has nothing to show.
+// times what level 1 does. The furnace and the workshop work faster in the same step, and the warehouse and the food
+// store hold more.
 
 import {Tribe, TribesBuilding, TribesInventory, TribesState} from 'types/tribes';
 
-import {isStore, label} from '../common';
+import {isPlaced, isStore, label} from '../common';
 import {pluralName} from '../Inventory/model';
+import {itemSpan} from '../Workers/model';
 
 type Catalog = TribesState['catalog'];
+
+// What the work at a building whose level sets its pace is called in a headline
+const PACE_VERBS: Record<string, string> = {furnace: 'Smelts', workshop: 'Makes tools and weapons'};
 
 export interface UpgradeGain {
   // How the step up is shown: as a share of what there is now, or as the amount it adds. Room that is free can grow
   // many times over, which reads better as the spaces it gains.
   delta: 'amount' | 'percent';
-  // How the number is shown: goods an hour can be fractions, spaces are whole
-  kind: 'rate' | 'space';
+  // How the number is shown: goods an hour can be fractions, spaces are whole, and the time one thing takes reads in
+  // minutes and seconds
+  kind: 'rate' | 'space' | 'time';
   label: string;
   next: number;
   now: number;
@@ -36,14 +41,18 @@ export interface UpgradePitch {
   pace?: {item: string; next: number; now: number; verb: string};
 }
 
-// "12", "12.5": goods an hour are worked out to a tenth, spaces are whole
-export const gainText = (gain: Pick<UpgradeGain, 'kind'>, value: number) =>
-  value.toLocaleString(undefined, {maximumFractionDigits: gain.kind === 'rate' ? 1 : 0});
+// "12", "12.5", "1m 30s": goods an hour are worked out to a tenth, spaces are whole, times are to the second
+export const gainText = (gain: Pick<UpgradeGain, 'kind'>, value: number) => {
+  if (gain.kind === 'time') return itemSpan(value);
+  return value.toLocaleString(undefined, {maximumFractionDigits: gain.kind === 'rate' ? 1 : 0});
+};
 
-// "+50%" or "+1,000": how much more the next level gives
+// "+50%", "+1,000" or "-50%": how much the next level adds, or how much of the time it takes away
 export const gainDelta = (gain: UpgradeGain) => {
   if (gain.delta === 'amount') return `+${gainText(gain, gain.next - gain.now)}`;
-  return gain.now > 0 ? `+${Math.round(((gain.next - gain.now) / gain.now) * 100)}%` : null;
+  if (gain.now <= 0) return null;
+  const change = Math.round(((gain.next - gain.now) / gain.now) * 100);
+  return `${change > 0 ? '+' : ''}${change}%`;
 };
 
 const levels = (max: number, valueAt: (level: number) => number) =>
@@ -83,29 +92,37 @@ export const upgradePitch = (catalog: Catalog, building: TribesBuilding, tribe?:
       ladder: levels(max, (step) => (rate > 0 ? rate : holds) * step),
     };
   }
-  // A building whose level sets its pace, as the furnace, does its work in its level's share of the recipe's time
+  // A building whose level sets its pace does the work that needs it in its level's share of the recipe's time
   const made = catalog.faster_by_level?.includes(building.item)
-    ? Object.keys(catalog.recipes).find((item) => catalog.recipes[item].facility === building.item)
-    : undefined;
-  if (made && level > 0) {
-    const each = (step: number) => Math.ceil(catalog.recipes[made].seconds / step);
-    const hourly = (step: number) => 3600 / each(step);
-    const verb = building.item === 'furnace' ? 'Smelts' : 'Works';
-    return {
-      fill: null,
-      gains: [
-        {
-          delta: 'percent',
-          kind: 'rate',
-          label: `${label(pluralName(catalog, made))} an hour`,
-          next: hourly(level + 1),
-          now: hourly(level),
-        },
-      ],
-      headline: level === 1 ? `${verb} twice as fast` : `${verb} ${Math.round(100 / level)}% faster`,
-      ladder: levels(max, hourly),
-      pace: {item: made, next: each(level + 1), now: each(level), verb},
-    };
+    ? Object.keys(catalog.recipes).filter((item) => catalog.recipes[item].facility === building.item)
+    : [];
+  if (made.length && level > 0) {
+    const each = (item: string, step: number) => Math.ceil(catalog.recipes[item].seconds / step);
+    const verb = PACE_VERBS[building.item] ?? 'Works';
+    const headline = level === 1 ? `${verb} twice as fast` : `${verb} ${Math.round(100 / level)}% faster`;
+    const pace = {item: made[0], next: each(made[0], level + 1), now: each(made[0], level), verb};
+    // A furnace makes one good, which it turns out in a stream, so how many an hour says it best
+    if (made.length === 1) {
+      const hourly = (step: number) => 3600 / each(made[0], step);
+      const rate: UpgradeGain = {
+        delta: 'percent',
+        kind: 'rate',
+        label: `${label(pluralName(catalog, made[0]))} an hour`,
+        next: hourly(level + 1),
+        now: hourly(level),
+      };
+      return {fill: null, gains: [rate], headline, ladder: levels(max, hourly), pace};
+    }
+    // A workshop's tools and weapons are made one at a time and take long, so the time one takes says it best: its
+    // first tool and the first weapon built with it
+    const shown = [made.find((item) => !isPlaced(catalog, item)), made.find((item) => isPlaced(catalog, item))];
+    const gains = shown.flatMap((item): UpgradeGain[] =>
+      item
+        ? [{delta: 'percent', kind: 'time', label: label(item), next: each(item, level + 1), now: each(item, level)}]
+        : [],
+    );
+    // The times shrink as the level rises, so the ladder shows the speed: level 3 works three times as fast as level 1
+    return {fill: null, gains, headline, ladder: levels(max, (step) => step), pace};
   }
   const room = isStore(building.item) ? tribe?.storage?.[building.item === 'food_store' ? 'food' : 'materials'] : null;
   const each = isStore(building.item) ? catalog.store_room?.[building.item] : undefined;

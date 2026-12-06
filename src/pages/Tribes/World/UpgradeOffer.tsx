@@ -19,7 +19,7 @@ import * as S from '../Styles';
 import {itemSpan} from '../Workers/model';
 
 import {listWords, schedule, workBlocker} from './Build';
-import {fetchFor, gainText, upgradeCost, upgradePitch} from './upgradePitch';
+import {fetchFor, gainText, upgradeCost, UpgradeGain, upgradePitch} from './upgradePitch';
 
 const HELD: Record<TribesAccount, string> = {personal: 'in your pack', tribe: 'in storage'};
 const OTHER: Record<TribesAccount, TribesAccount> = {personal: 'tribe', tribe: 'personal'};
@@ -71,9 +71,12 @@ const UpgradeOffer = ({
   if (coming) tone = 'coming';
   else if (top) tone = 'top';
   const main = pitch.gains[0];
-  const ladderLabel =
-    `Level ${level} of ${max}.` +
-    (main ? ` ${main.label} at each level: ${listWords(pitch.ladder.map((value) => gainText(main, value)))}.` : '');
+  // Times shrink as the level rises, so a ladder of times is a ladder of speeds
+  const ladderWords =
+    main?.kind === 'time'
+      ? `Speed at each level: ${listWords(pitch.ladder.map((value) => `${count(value)}×`))}.`
+      : main && `${main.label} at each level: ${listWords(pitch.ladder.map((value) => gainText(main, value)))}.`;
+  const ladderLabel = `Level ${level} of ${max}.${ladderWords ? ` ${ladderWords}` : ''}`;
 
   const handleFetch = () => {
     if (fetch) go?.(`work?${fetch.how}=${fetch.good}`);
@@ -124,6 +127,17 @@ const UpgradeOffer = ({
       return `Ready in ${duration(Math.max(0, Date.parse(job.end_at) - now) / 1000)}. Here is what it brings.`;
     }
     if (!pitch.headline) return `A higher level does not change what the ${name} makes.`;
+    // A workshop's work is said by what its tools and weapons take now and at the next level
+    if (main?.kind === 'time') {
+      const [first, second] = pitch.gains;
+      const named = (gain: UpgradeGain) => {
+        const thing = gain.label.toLowerCase();
+        return `${/^[aeiou]/.test(thing) ? 'an' : 'a'} ${thing}`;
+      };
+      const times = (gain: UpgradeGain) => `${gainText(gain, gain.next)} instead of ${gainText(gain, gain.now)}`;
+      const more = second ? `, and ${named(second)} ${times(second)}` : '';
+      return `${named(first).replace(/^./, (char) => char.toUpperCase())} takes ${times(first)}${more}.`;
+    }
     // Work at the building goes faster for every citizen there, so the time one item takes says it best
     if (pitch.pace) {
       const {item, next: then, now: before} = pitch.pace;

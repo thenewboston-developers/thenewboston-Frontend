@@ -14,7 +14,6 @@ import {
   craftGroups,
   craftLimit,
   craftRoom,
-  craftSeconds,
   defaultSource,
   facilityReady,
   facilitySite,
@@ -24,6 +23,7 @@ import {
   madeAt,
   MAX_CRAFT,
   paceLevel,
+  recipeSeconds,
   span,
   storeName,
   workQueue,
@@ -58,7 +58,7 @@ const Craft = ({act, busy, canPlay, facility, go, now, state, tribe}: TribesPane
 
   const amount = Number(quantity) || 0;
   const queue = workQueue(state, now);
-  const seconds = craftSeconds(state.catalog, tribe, chosen);
+  const seconds = recipeSeconds(state.catalog, tribe, chosen);
   // Until the player chooses, the country's stores supply the materials, unless only the pack holds enough of them
   const source = picked ?? defaultSource(state, tribe, chosen, amount);
   const limit = craftLimit(state, tribe, chosen, source, queue);
@@ -150,7 +150,7 @@ const Craft = ({act, busy, canPlay, facility, go, now, state, tribe}: TribesPane
     );
     const renderDetail = () => {
       if (locked) return `Needs ${label(entryRecipe.facility!).toLowerCase()}`;
-      return stocked ? `${itemSpan(craftSeconds(state.catalog, tribe, entry))} each` : 'No materials';
+      return stocked ? `${itemSpan(recipeSeconds(state.catalog, tribe, entry))} each` : 'No materials';
     };
     return (
       <S.Option $locked={locked} $off={locked || !stocked} key={entry}>

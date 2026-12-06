@@ -232,7 +232,7 @@ export const craftLimit = (
     MAX_CRAFT,
     ...ingredients(state, tribe, item, source, 1).map((entry) => Math.floor(entry.have / entry.each)),
   );
-  const time = Math.min(MAX_CRAFT, Math.floor(queue.freeSeconds / craftSeconds(state.catalog, tribe, item)));
+  const time = Math.min(MAX_CRAFT, Math.floor(queue.freeSeconds / recipeSeconds(state.catalog, tribe, item)));
   return {materials, most: Math.max(0, Math.min(materials, time)), time};
 };
 
@@ -270,9 +270,10 @@ export const craftRoom = (
 
 // Where a craft takes its materials from until the player chooses. Goods are made for the whole country, so its
 // stores come first. The player's own pack takes their place when it alone holds enough for the amount being made.
-// How long one of a recipe takes. At a building whose level sets its pace, as the furnace, it takes the recipe's time
-// divided by the building's level: a level 2 furnace smelts an ingot in half the time.
-export const craftSeconds = (catalog: Catalog, tribe: Tribe | undefined, item: string) => {
+// How long making one of a recipe takes. What needs a building whose level sets its pace takes the recipe's time
+// divided by that building's level: a level 2 furnace smelts an ingot in half the time, and a level 2 workshop makes
+// an axe, or lets a catapult be built, in half the time.
+export const recipeSeconds = (catalog: Catalog, tribe: Tribe | undefined, item: string) => {
   const recipe = catalog.recipes[item];
   if (!recipe) return 0;
   return Math.ceil(recipe.seconds / paceLevel(catalog, tribe, recipe.facility));

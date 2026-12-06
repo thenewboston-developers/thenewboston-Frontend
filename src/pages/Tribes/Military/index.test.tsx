@@ -494,6 +494,14 @@ test('compares what can be built, with the countries each weapon could reach fro
   };
   await render();
   expect(container).toHaveTextContent('Your country has no workshop yet, so only what needs none can be built.');
+  // Each level of the workshop builds the weapons that need it faster
+  state.catalog = {...state.catalog, faster_by_level: ['furnace', 'workshop']};
+  state.tribes[0] = {
+    ...state.tribes[0],
+    sites: {...state.tribes[0].sites!, workshop: {id: 9, level: 2, plot_id: 1, status: 'ready', x: 0, y: 0}},
+  };
+  await render();
+  expect(container.querySelector('[data-catalog="catapult"]')).toHaveTextContent('1h 0m');
 });
 
 test('shows someone without a country the world and what can be built, and nothing to command', async () => {

@@ -365,6 +365,34 @@ describe('the upgrade offer', () => {
     expect(offer()).toHaveTextContent('Smelts 5 times as fast as it did at level 1.');
   });
 
+  test('offers a workshop by how much faster its tools and weapons are made', async () => {
+    const state = farmState();
+    state.catalog.buildings.workshop = {resource: null, size: 3};
+    state.catalog.faster_by_level = ['furnace', 'workshop'];
+    state.catalog.recipes.workshop = {inputs: {timber: 20}, seconds: 3600, facility: null};
+    state.catalog.recipes.pickaxe = {inputs: {iron_ingot: 3, lumber: 2}, seconds: 1800, facility: 'workshop'};
+    state.catalog.recipes.axe = {inputs: {iron_ingot: 2, lumber: 2}, seconds: 1800, facility: 'workshop'};
+    state.catalog.recipes.catapult = {inputs: {iron_ingot: 10, lumber: 20}, seconds: 7200, facility: 'workshop'};
+    const workshop = (level: number) => standing({capacity: 0, item: 'workshop', level, rate: 0, stored: undefined});
+    await render(state, workshop(1));
+    expect(offer()).toHaveTextContent('Makes tools and weapons twice as fast');
+    expect(offer()).toHaveTextContent('A pickaxe takes 15m instead of 30m, and a catapult 1h instead of 2h.');
+    expect(offer()).toHaveTextContent('Pickaxe30m to 15m-50%');
+    expect(offer()).toHaveTextContent('Catapult2h to 1h-50%');
+    expect(offer()!.querySelector('[role="img"]')).toHaveAttribute(
+      'aria-label',
+      'Level 1 of 5. Speed at each level: 1×, 2×, 3×, 4× and 5×.',
+    );
+    expect(button('Upgrade to level 2')).toBeEnabled();
+
+    await render(state, workshop(3));
+    expect(offer()).toHaveTextContent('Makes tools and weapons 33% faster');
+    expect(offer()).toHaveTextContent('A pickaxe takes 7m 30s instead of 10m, and a catapult 30m instead of 40m.');
+
+    await render(state, workshop(5));
+    expect(offer()).toHaveTextContent('Makes tools and weapons 5 times as fast as it did at level 1.');
+  });
+
   test('says plainly when a level changes nothing, and offers nothing for a house or to anyone else', async () => {
     // A server that does not say which buildings work faster by level
     const state = farmState();

@@ -12,6 +12,7 @@ import {count, duration, label, plural} from '../common';
 import Flag from '../components/Flag';
 import {SEA_ITEMS} from '../IsoMap/placement';
 import * as S from '../Styles';
+import {recipeSeconds} from '../Workers/model';
 
 import {homeReach} from './model';
 import * as M from './Styles';
@@ -80,8 +81,9 @@ const Catalog = ({
     );
   };
 
+  // A weapon that needs the workshop is built faster at each of its levels
   const renderTime = (item: string) => {
-    const seconds = catalog.recipes[item]?.seconds;
+    const seconds = recipeSeconds(catalog, tribe, item);
     return seconds ? <M.Whole>{duration(seconds)}</M.Whole> : null;
   };
 

@@ -17,6 +17,7 @@ import {footprintLabel, footprintSize} from '../PlotMap/model';
 import {usePickInput} from '../PlotMap/usePickInput';
 import * as S from '../Styles';
 import useBarTip, {BarPointer} from '../useBarTip';
+import {recipeSeconds} from '../Workers/model';
 
 import * as W from './Styles';
 
@@ -179,7 +180,8 @@ export const buildProblem = ({
     return {kind: 'only', text: 'Your country has one, and can have only one.'};
   if (recipe.facility && !hasFacility(state, recipe.facility))
     return {kind: 'facility', text: `Needs a finished ${label(recipe.facility).toLowerCase()}.`};
-  const {problem} = schedule(state, now, recipe.seconds);
+  // A weapon that needs the workshop is built faster at each of its levels
+  const {problem} = schedule(state, now, recipeSeconds(state.catalog, countryOf(state), item));
   if (problem === 'end') return {kind: 'end', text: 'Would finish after the tournament.'};
   if (problem === 'queue') return {kind: 'queue', text: 'Your work queue is too full.'};
   const missing = shortfall(recipe.inputs, stockOf(state, source));
@@ -360,6 +362,7 @@ const Build = ({
     const problem = buildProblem({ground, item: entry, now, source, state});
     const recipe = catalog.recipes[entry];
     const needs = Object.entries(recipe?.inputs ?? {});
+    const seconds = recipeSeconds(catalog, countryOf(state), entry);
     const size = footprintSize(catalog, entry);
     // A stone wall covers one tile, which is not "1 by 1 tiles"
     const spoken = size === 1 ? '1 tile' : `${size} by ${size} tiles`;
@@ -381,7 +384,7 @@ const Build = ({
         <W.Option
           $blocked={!!problem}
           aria-disabled={!!problem}
-          aria-label={`${label(entry)}: ${spoken}, ${duration(recipe?.seconds ?? 0)}${
+          aria-label={`${label(entry)}: ${spoken}, ${duration(seconds)}${
             costs ? `, costs ${costs}` : ''
           }.${problem ? ` ${problem.text}` : ''}`}
           aria-pressed={entry === item}
@@ -394,7 +397,7 @@ const Build = ({
             <W.OptionName>
               <strong>{label(entry)}</strong>
               <small>
-                {footprintLabel(size)} · {duration(recipe?.seconds ?? 0)}
+                {footprintLabel(size)} · {duration(seconds)}
               </small>
             </W.OptionName>
           </W.OptionTop>

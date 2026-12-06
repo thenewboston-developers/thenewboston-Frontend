@@ -10,7 +10,6 @@ import {
   craftItems,
   craftLimit,
   craftRoom,
-  craftSeconds,
   defaultSource,
   facilityReady,
   facilitySite,
@@ -28,6 +27,7 @@ import {
   mealNames,
   packRoom,
   plotsFor,
+  recipeSeconds,
   span,
   speedUpPrice,
   stoppedGathers,
@@ -457,15 +457,23 @@ describe('crafting', () => {
     const country = state.tribes[0];
     country.inventory = {coal: 50, iron_ore: 100};
     country.sites = {...NO_SITES, furnace: {...site(), level: 3}};
-    expect(craftSeconds(state.catalog, country, 'iron_ingot')).toBe(60);
-    expect(craftSeconds(state.catalog, country, 'axe')).toBe(1800);
-    expect(craftSeconds(state.catalog, country, 'bread')).toBe(180);
+    expect(recipeSeconds(state.catalog, country, 'iron_ingot')).toBe(60);
+    // The workshop of this catalog does not set its pace, and bread needs no building
+    expect(recipeSeconds(state.catalog, country, 'axe')).toBe(1800);
+    expect(recipeSeconds(state.catalog, country, 'bread')).toBe(180);
+    // A level 2 workshop halves its tools and the weapons built with it
+    state.catalog.faster_by_level = ['furnace', 'workshop'];
+    state.catalog.recipes.catapult = {facility: 'workshop', inputs: {iron_ingot: 10, lumber: 20}, seconds: 7200};
+    country.sites = {...country.sites, workshop: {...site(), level: 2}};
+    expect(recipeSeconds(state.catalog, country, 'axe')).toBe(900);
+    expect(recipeSeconds(state.catalog, country, 'catapult')).toBe(3600);
+    state.catalog.faster_by_level = ['furnace'];
     // A queue with six minutes left has time for six ingots of a minute each
     state.jobs = [job({end_at: '2026-12-11T11:54:00Z'})];
     expect(craftLimit(state, country, 'iron_ingot', 'tribe', workQueue(state, NOW)).time).toBe(6);
     // A server that does not say which buildings speed up keeps every recipe at its own time
     delete state.catalog.faster_by_level;
-    expect(craftSeconds(state.catalog, country, 'iron_ingot')).toBe(180);
+    expect(recipeSeconds(state.catalog, country, 'iron_ingot')).toBe(180);
     expect([180, 90, 60, 45, 36].map(itemSpan)).toEqual(['3m', '1m 30s', '1m', '45s', '36s']);
   });
 
