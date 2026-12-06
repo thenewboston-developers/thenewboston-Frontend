@@ -1,0 +1,497 @@
+// What the side of the plot map says about the selection: a building, defense or weapon with what it holds, the work
+// on it and what can be done with it, or a bare tile and what its ground is good for. Everything here is also
+// reachable without the map, through the list of what stands on the plot. Whatever is still being built or upgraded
+// can be finished at once for TNB by any citizen of the country: Finish now opens the price on the card, and nothing
+// is paid until it is confirmed there.
+
+import {KeyboardEvent, useEffect, useId, useRef, useState} from 'react';
+import {CircleAlert, Crosshair, Hammer, Lock, Shield, X, Zap} from 'lucide-react';
+
+import {Tribe, TribesAccount, TribesBuilding, TribesPanelProps, TribesPlot, TribesState} from 'types/tribes';
+
+import ItemIcon from '../art/ItemIcon';
+import {count, duration, hasLevels, isFacility, isTown, label, memberName, storeOf} from '../common';
+import Flag from '../components/Flag';
+import {goodsName} from '../Inventory/model';
+import {VEIN_TERRAINS} from '../IsoMap/placement';
+import {Cell} from '../mapGeometry';
+import {entityKind, footprintLabel, jobFraction, workOn} from '../PlotMap/model';
+import * as S from '../Styles';
+import Finish from '../Workers/Finish';
+import {canSpeedUp, speedUpPrice, workQueue} from '../Workers/model';
+
+import * as W from './Styles';
+import UpgradeOffer from './UpgradeOffer';
+
+type Catalog = TribesState['catalog'];
+
+const OPEN = ['queued', 'working'];
+
+// Why each of the country's own buildings cannot be demolished
+const TOWN_NOTES: Record<string, string> = {
+  food_store:
+    'Every country has one food store, on its capital since kickoff. It cannot be demolished, and it grows only by upgrading.',
+  marketplace: 'Every country has one marketplace, on its capital since kickoff. It cannot be upgraded or demolished.',
+  shipping_depot:
+    'Every country has one shipping depot, on its capital since kickoff. It cannot be upgraded or demolished.',
+  town_hall: 'Every country has one town hall, on its capital since kickoff. It cannot be upgraded or demolished.',
+  treasury: 'Every country has one treasury, on its capital since kickoff. It cannot be upgraded or demolished.',
+  warehouse:
+    'Every country has one warehouse, on its capital since kickoff. It cannot be demolished, and it grows only by upgrading.',
+};
+
+// Only buildings have levels, and the treasury, the shipping depot, the marketplace and the town hall have just the one
+const statusText = (catalog: Catalog, building: TribesBuilding) => {
+  if (building.status === 'constructing') return 'Under construction';
+  if (building.status === 'upgrading') return `Upgrading to level ${building.level + 1}`;
+  return hasLevels(catalog, building.item) ? `Level ${building.level}` : 'Ready';
+};
+
+// How much the country's warehouse or food store holds of what it has room for
+const storeRoom = (tribe: Tribe | undefined, item: string) => {
+  if (item !== 'food_store' && item !== 'warehouse') return null;
+  return tribe?.storage?.[item === 'food_store' ? 'food' : 'materials'] ?? null;
+};
+
+export const EntityCard = ({
+  act,
+  building,
+  busy,
+  canPlay,
+  go,
+  leader,
+  now,
+  onChanged,
+  onClose,
+  onRemoved,
+  onSource,
+  own,
+  plot,
+  source,
+  state,
+  tribe,
+}: Pick<TribesPanelProps, 'act' | 'busy' | 'canPlay' | 'go' | 'now' | 'state' | 'tribe'> & {
+  building: TribesBuilding;
+  leader: boolean;
+  onChanged: () => void;
+  // Puts the player back on the plot. Left out where the place opened above this card has the button for it.
+  onClose?: () => void;
+  // After a demolition or a cancelled construction, which takes the building's card away: the focus moves to the
+  // list of what is left on the plot
+  onRemoved: (id: number) => void;
+  // Chooses where an upgrade takes its materials from
+  onSource: (source: TribesAccount) => void;
+  own: boolean;
+  plot: TribesPlot;
+  source: TribesAccount;
+}) => {
+  const [confirming, setConfirming] = useState(false);
+  // The job whose price is open on the card: what finishing the work on this site at once costs. Held by the job, so
+  // the price of one piece of work never opens by itself on the next.
+  const [pricedJob, setPricedJob] = useState<number | null>(null);
+  const [payFrom, setPayFrom] = useState<TribesAccount>('personal');
+  // Null once the card is gone, as when the player opened something else while a demolition was on its way
+  const card = useRef<HTMLDivElement>(null);
+  const {catalog} = state;
+  const kind = entityKind(catalog, building.item);
+  const town = isTown(catalog, building.item);
+  const weapon = catalog.units[building.item];
+  const unit = weapon ? state.units.find((entry) => entry.id === building.id) : undefined;
+  const listed = unit?.listing_id !== undefined;
+  // Crafting queued or under way at this furnace or workshop, the soonest to finish first
+  const crafts =
+    own && isFacility(catalog, building.item)
+      ? state.jobs
+          .filter((entry) => entry.facility_id === building.id && OPEN.includes(entry.status))
+          .sort((a, b) => Date.parse(a.end_at) - Date.parse(b.end_at))
+      : [];
+  // Only the leader demolishes, and never a house, one of the country's own three buildings, a site still being
+  // worked on or a weapon that is for sale
+  const demolishable =
+    own && canPlay && leader && building.item !== 'house' && !town && building.status === 'ready' && !listed;
+  const demolishBlocker = crafts.length
+    ? 'Work is queued or running here. It can be demolished once that work is finished or cancelled.'
+    : null;
+  const demolishButton = useRef<HTMLButtonElement>(null);
+  const demolishReasonId = useId();
+  const full = own && building.stored !== undefined && building.capacity > 0 && building.stored >= building.capacity;
+  const job = own ? workOn(state.jobs, building.id) : undefined;
+  const makes = catalog.buildings[building.item]?.resource ?? null;
+  const room = own && town ? storeRoom(tribe, building.item) : null;
+  // Work is cancelled only by the player who queued it. Everything it set aside comes back.
+  const cancellable = !!job && canPlay && job.user_id === state.viewer?.id;
+  // Any citizen may pay to finish the country's construction, whoever is doing the work. The server prices what can
+  // be finished this way.
+  const finishable = !!job && own && canPlay && canSpeedUp(job);
+  const finishing = finishable && pricedJob === job?.id;
+  const finishButton = useRef<HTMLButtonElement>(null);
+  const collectable = !!makes && building.status !== 'constructing';
+  // The row of buttons is left out when it would be empty, so whatever ends the card ends it flush
+  const actionable =
+    own && canPlay && (collectable || (!!weapon && !!unit && !!go) || finishable || cancellable || demolishable);
+  const fraction = job ? jobFraction(job, now) : null;
+  const keepButton = useRef<HTMLButtonElement>(null);
+  const name = label(building.item).toLowerCase();
+  const target = state.tribes.find((entry) => entry.id === unit?.target_id);
+  // Houses, the treasury and the shipping depot stay as they are
+  const upgradable =
+    hasLevels(catalog, building.item) &&
+    building.status === 'ready' &&
+    building.item !== 'house' &&
+    building.level < catalog.max_building_level;
+  // The upgrade is offered, or shown on its way, or the top level shown as reached, to the country's own citizens. Only
+  // a finished building is upgraded.
+  const offered =
+    own &&
+    canPlay &&
+    hasLevels(catalog, building.item) &&
+    building.item !== 'house' &&
+    (upgradable || building.status === 'upgrading' || building.level >= catalog.max_building_level);
+
+  // Cancelling a construction takes the site away, as a demolition takes a building. A cancelled upgrade leaves the
+  // building standing.
+  const handleCancelWork = async () => {
+    if (!job || !(await act('cancel_job', {job_id: job.id}))) return;
+    if (building.status === 'constructing') leave();
+    else onChanged();
+  };
+
+  const handleCollect = async () => {
+    if (await act('collect_building', {building_id: building.id, plot_id: plot.id})) onChanged();
+  };
+
+  const handleConfirmKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === 'Escape') handleKeep();
+  };
+
+  // The price closes without a payment, and the focus goes back to the button that opened it
+  const handleCloseFinish = () => {
+    setPricedJob(null);
+    finishButton.current?.focus();
+  };
+
+  const handleDemolish = async () => {
+    if (await act('demolish_building', {building_id: building.id, plot_id: plot.id})) leave();
+  };
+
+  // The question closes and the focus goes back to the button that asked it, rather than to the top of the page
+  const handleKeep = () => {
+    setConfirming(false);
+    demolishButton.current?.focus();
+  };
+
+  // The site is a finished building now. Its card stays and takes the focus the payment's button held.
+  const handlePaid = () => {
+    card.current?.focus({preventScroll: true});
+    onChanged();
+  };
+
+  // The card goes away with the building, and so does the building's entry in the list of what stands on the plot,
+  // which a player who closed the card meanwhile is back on. Focus in either, or left on the page while the card still
+  // shows, moves to that list. A player who moved on while the order was on its way keeps their place, and the plot is
+  // only read again.
+  const leave = () => {
+    const active = document.activeElement;
+    const onEntry = !!active?.closest(`[data-building-id="${building.id}"]`);
+    const stranded = !active || active === document.body || !!card.current?.contains(active);
+    if (onEntry || (card.current && stranded)) onRemoved(building.id);
+    else onChanged();
+  };
+
+  // The question takes the focus, so a keyboard player answers it straight away, and the safe answer comes first
+  useEffect(() => {
+    if (confirming) keepButton.current?.focus();
+  }, [confirming]);
+
+  // Another country's aim stays secret during the tournament: the server leaves the target out rather than sending none
+  const renderTarget = () => {
+    if (unit?.target_id === undefined)
+      return (
+        <>
+          <Lock size={12} /> Target classified
+        </>
+      );
+    if (listed) return 'For sale, so it has no target';
+    if (!target) return 'No target, so it does not fight';
+    return (
+      <>
+        Aimed at <Flag code={target.country_code} decorative name={target.name} size={14} /> {target.name}
+      </>
+    );
+  };
+
+  return (
+    <S.Card ref={card} tabIndex={-1}>
+      <S.Row>
+        <S.RowMain>
+          <ItemIcon item={building.item} size={30} />
+          <strong>{label(building.item)}</strong>
+        </S.RowMain>
+        <W.CardEnd>
+          <S.Badge $tone={building.status === 'ready' ? 'green' : 'gold'}>{statusText(catalog, building)}</S.Badge>
+          {onClose && (
+            <S.Button $secondary $size="small" onClick={onClose} type="button">
+              <X size={14} /> Close
+            </S.Button>
+          )}
+        </W.CardEnd>
+      </S.Row>
+      <S.Hint>
+        Tile {building.x + 1}, {building.y + 1} · {footprintLabel(building.size)}
+      </S.Hint>
+      {job && fraction !== null && (
+        <div>
+          <S.ProgressTrack
+            aria-label={`${label(building.item)} work progress`}
+            aria-valuemax={100}
+            aria-valuemin={0}
+            aria-valuenow={Math.floor(fraction * 100)}
+            role="progressbar"
+          >
+            <S.ProgressFill $active={job.status === 'working'} style={{width: `${fraction * 100}%`}} />
+          </S.ProgressTrack>
+          <S.Hint>
+            {job.status === 'queued' ? 'Waiting in the work queue · ' : `${Math.floor(fraction * 100)}% · `}
+            {duration(Math.max(0, Date.parse(job.end_at) - now) / 1000)} left
+          </S.Hint>
+        </div>
+      )}
+      {building.status !== 'ready' && !job && (
+        <S.Hint>
+          <Hammer size={12} /> Work on this site is under way.
+        </S.Hint>
+      )}
+      {cancellable && <S.Hint>Cancelling returns its materials to where they came from.</S.Hint>}
+      {(building.rate > 0 || (own && makes && building.status !== 'constructing')) && (
+        <p>
+          {own ? `${count(building.stored)} / ${count(building.capacity)} stored · ` : ''}
+          {count(building.rate)} / hour
+        </p>
+      )}
+      {own && makes && building.status !== 'constructing' && (
+        <S.Hint>
+          {full ? (
+            <>
+              <CircleAlert size={12} /> Full, so it has stopped. It starts again once its {label(makes).toLowerCase()}{' '}
+              is collected into the {label(storeOf(catalog, makes)).toLowerCase()}.
+            </>
+          ) : (
+            `It keeps what it makes until a citizen collects it into the ${label(storeOf(catalog, makes)).toLowerCase()}, and stops when it is full.`
+          )}
+        </S.Hint>
+      )}
+      {room && (
+        <p>
+          {count(room.used)} / {count(room.capacity)} spaces used
+        </p>
+      )}
+      {own && building.item === 'treasury' && <p>{count(tribe?.treasury)} TNB</p>}
+      {crafts.length > 0 && (
+        <W.Works aria-label={`Work at the ${name}`}>
+          {crafts.map((entry) => (
+            <li key={entry.id}>
+              <ItemIcon item={entry.item} size={18} />
+              <span>
+                {memberName(state, entry.user_id)} · {goodsName(entry.item, entry.quantity)}
+              </span>
+              <small>
+                {entry.status === 'working'
+                  ? `${duration(Math.max(0, Date.parse(entry.end_at) - now) / 1000)} left`
+                  : 'Queued'}
+              </small>
+            </li>
+          ))}
+        </W.Works>
+      )}
+      {building.remaining_seconds !== null && building.remaining_seconds !== undefined && (
+        <S.Hint>
+          This plot's ground holds enough for about {duration(building.remaining_seconds)} at this rate. Upgrading digs
+          faster, without adding any.
+        </S.Hint>
+      )}
+      {weapon && (
+        <S.Hint>
+          <Crosshair size={12} /> {count(weapon.damage)} damage · range {weapon.range} plots
+          {unit && (
+            <>
+              {' · '}
+              {renderTarget()}
+            </>
+          )}
+        </S.Hint>
+      )}
+      {weapon && unit && own && (
+        <S.Hint>
+          {listed
+            ? 'It stays here and does not fight until it is bought or its listing is cancelled.'
+            : 'It belongs to the country. Only the leader moves, aims or sells it.'}
+        </S.Hint>
+      )}
+      {kind === 'defense' && (
+        <S.Hint>
+          <Shield size={12} /> Adds {count(catalog.defenses[building.item])} to the country&apos;s defense, which blocks
+          that much incoming damage in the Great War. It counts the same wherever it stands: it protects the whole
+          country, not this plot. A defense is never moved or sold.
+        </S.Hint>
+      )}
+      {offered && (
+        <UpgradeOffer
+          act={act}
+          building={building}
+          busy={busy}
+          go={go}
+          now={now}
+          onChanged={onChanged}
+          onSource={onSource}
+          plot={plot}
+          source={source}
+          state={state}
+          tribe={tribe}
+        />
+      )}
+      {actionable && (
+        <S.Actions>
+          {collectable && (
+            <S.Button disabled={busy || (building.stored ?? 0) <= 0} onClick={handleCollect}>
+              Collect what fits
+            </S.Button>
+          )}
+          {weapon && unit && go && (
+            <S.Button $secondary onClick={() => go(`military?weapon=${unit.id}`)}>
+              {leader && !listed ? 'Aim or move in Military' : 'See it in Military'}
+            </S.Button>
+          )}
+          {finishable && job && (
+            <S.Button
+              $secondary={finishing}
+              $variant={finishing ? undefined : 'accent'}
+              aria-expanded={finishing}
+              onClick={() => setPricedJob(finishing ? null : job.id)}
+              ref={finishButton}
+              title="See what the price covers before you pay"
+            >
+              <Zap size={16} /> Finish now · {count(speedUpPrice(job, now))} TNB
+            </S.Button>
+          )}
+          {cancellable && (
+            <S.Button $secondary disabled={busy} onClick={handleCancelWork}>
+              <X size={16} /> {building.status === 'upgrading' ? 'Cancel upgrade' : 'Cancel construction'}
+            </S.Button>
+          )}
+          {demolishable && (
+            <S.Button
+              $variant="danger"
+              aria-describedby={demolishBlocker ? demolishReasonId : undefined}
+              aria-expanded={confirming}
+              disabled={busy || !!demolishBlocker}
+              onClick={() => setConfirming((value) => !value)}
+              ref={demolishButton}
+            >
+              Demolish · no refund
+            </S.Button>
+          )}
+        </S.Actions>
+      )}
+      {finishing && job && (
+        <W.Price>
+          <Finish
+            account={payFrom}
+            act={act}
+            busy={busy}
+            job={job}
+            now={now}
+            onAccount={setPayFrom}
+            onClose={handleCloseFinish}
+            onPaid={handlePaid}
+            queue={workQueue(state, now, job.user_id)}
+            state={state}
+            tribe={tribe}
+          />
+        </W.Price>
+      )}
+      {demolishable && demolishBlocker && <S.Hint id={demolishReasonId}>{demolishBlocker}</S.Hint>}
+      {confirming && demolishable && !demolishBlocker && (
+        <W.Confirm aria-label="Confirm demolition" role="group">
+          <p>
+            <strong>
+              Demolish this {name}
+              {kind === 'building' ? ` (level ${building.level})` : ''}?
+            </strong>{' '}
+            This cannot be undone, and nothing is refunded.
+          </p>
+          <S.Actions>
+            <S.Button $secondary $size="small" onClick={handleKeep} onKeyDown={handleConfirmKeyDown} ref={keepButton}>
+              Keep it
+            </S.Button>
+            <S.Button
+              $size="small"
+              $variant="danger"
+              disabled={busy}
+              onClick={handleDemolish}
+              onKeyDown={handleConfirmKeyDown}
+            >
+              Demolish {name}
+            </S.Button>
+          </S.Actions>
+        </W.Confirm>
+      )}
+      {building.item === 'house' && building.status === 'ready' && (
+        <S.Hint>A permanent home for one citizen. This house cannot be demolished.</S.Hint>
+      )}
+      {town && <S.Hint>{TOWN_NOTES[building.item]}</S.Hint>}
+    </S.Card>
+  );
+};
+
+// What stands on the open plot. An entry opens its building, which then takes the list's place under the plot map.
+export const EntityList = ({
+  buildings,
+  now,
+  onSelect,
+  state,
+}: {
+  buildings: TribesBuilding[];
+  now: number;
+  onSelect: (id: number) => void;
+  state: TribesState;
+}) => (
+  <W.Entities>
+    {buildings.map((building) => {
+      const job = workOn(state.jobs, building.id);
+      return (
+        <W.Entity data-building-id={building.id} key={building.id} onClick={() => onSelect(building.id)} type="button">
+          <ItemIcon item={building.item} size={26} />
+          <W.EntityMain>
+            {label(building.item)}
+            <small>
+              Tile {building.x + 1}, {building.y + 1} · {statusText(state.catalog, building)}
+              {job ? ` · ${Math.floor(jobFraction(job, now) * 100)}%` : ''}
+            </small>
+          </W.EntityMain>
+        </W.Entity>
+      );
+    })}
+  </W.Entities>
+);
+
+export const TileCard = ({catalog, terrain, tile}: {catalog: Catalog; terrain: string; tile: Cell}) => {
+  const resource = catalog.land[terrain]?.resource;
+  const harvester = Object.keys(catalog.buildings).find(
+    (key) => resource && catalog.buildings[key].resource === resource,
+  );
+  return (
+    <S.Card>
+      <S.Eyebrow>
+        Tile {tile.x + 1}, {tile.y + 1}
+      </S.Eyebrow>
+      <h3>{label(terrain)}</h3>
+      {harvester && resource && (
+        <S.Muted>
+          A {label(harvester).toLowerCase()} on or beside this ground draws {label(resource).toLowerCase()} from it. How
+          rich it is shows once something is built.
+        </S.Muted>
+      )}
+      {VEIN_TERRAINS.includes(terrain) && <S.Hint>A mineral vein: a house cannot be built over it.</S.Hint>}
+    </S.Card>
+  );
+};

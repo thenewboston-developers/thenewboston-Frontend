@@ -1,9 +1,20 @@
-import {FormEvent, ReactNode, useState} from 'react';
+import {FormEvent, ReactNode, useEffect, useRef, useState} from 'react';
+import {Globe} from 'lucide-react';
 
-import {Tribe, TribesAccount, TribesAction, TribesActionData, TribesPlot, TribesState} from 'types/tribes';
+import {
+  Tribe,
+  TribesAccount,
+  TribesAction,
+  TribesActionData,
+  TribesPlot,
+  TribesSiteName,
+  TribesState,
+  TribesStore,
+} from 'types/tribes';
 import {captureGameplayEvent} from 'utils/gameplayAnalytics';
 
 import ItemIcon from './art/ItemIcon';
+import Flag from './components/Flag';
 import PlayerAvatar from './components/PlayerAvatar';
 import * as S from './Styles';
 
@@ -35,7 +46,9 @@ export const duration = (seconds: number, showSeconds = false) => {
   if (hours < 24) return `${hours}h ${minutes % 60}m`;
   return `${Math.floor(hours / 24)}d ${hours % 24}h`;
 };
-export const plotName = (plot: TribesPlot) => `${label(plot.terrain)} (${plot.x + 1}, ${plot.y + 1})`;
+// A plot by its terrain and coordinates. The viewer's own country's plots have names: see `placeName` in places.ts.
+export const plotName = (plot: Pick<TribesPlot, 'terrain' | 'x' | 'y'>) =>
+  `${label(plot.terrain)} (${plot.x + 1}, ${plot.y + 1})`;
 export const tribeName = (state: TribesState, id: number | null | undefined) =>
   state.tribes.find((tribe) => tribe.id === id)?.name ?? 'Unassigned';
 export const memberName = (state: TribesState, id: number) =>
@@ -66,49 +79,73 @@ export const itemKind = (catalog: TribesState['catalog'], item: string): ItemKin
   return catalog.recipes[item] ? 'material' : 'resource';
 };
 
-// Buildings come in two sorts. A facility (the furnace, the workshop) serves the whole tribe from whichever plot it
-// stands on, so a tribe has one of each. Every other building is a land upgrade: it speeds up gathering on the plot
-// it stands on, and every such plot can have its own.
+// The furnace and the workshop: a country has at most one of each, and their recipes are worked at them
 export const isFacility = (catalog: TribesState['catalog'], item: string) =>
-  !!catalog.buildings[item] && !catalog.buildings[item].resource;
+  (catalog.facilities ?? ['furnace', 'workshop']).includes(item) && !!catalog.buildings[item];
 
-// What an item is called by its sort, for the places that list everything a player can make
-export const kindName = (catalog: TribesState['catalog'], item: string) => {
-  const kind = itemKind(catalog, item);
-  if (kind !== 'building') return label(kind);
-  return isFacility(catalog, item) ? 'Tribe facility' : 'Land upgrade';
+// The warehouse, the food store, the treasury, the shipping depot, the marketplace and the town hall: every country
+// has one of each on its capital from kickoff. They cannot be built or demolished.
+export const isTown = (catalog: TribesState['catalog'], item: string) =>
+  (catalog.town ?? ['warehouse', 'food_store', 'treasury']).includes(item);
+
+// Whether a building has levels to show and to upgrade through. The treasury, the shipping depot, the marketplace and
+// the town hall stay as they were founded.
+export const hasLevels = (catalog: TribesState['catalog'], item: string) =>
+  !!catalog.buildings[item] && !(catalog.unlevelled ?? ['treasury']).includes(item);
+
+// The warehouse and the food store: the two town buildings that keep goods
+export const isStore = (item: string): item is TribesStore => item === 'food_store' || item === 'warehouse';
+
+// The way to one of the country's own buildings from another page: the map on the plot it stands on, with the building
+// open under it. `query` adds what the building should open with. A country without that building gets the map.
+export const siteLink = (tribe: Tribe | undefined, name: TribesSiteName, query = '') => {
+  const site = tribe?.sites?.[name];
+  return site ? `world?plot=${site.plot_id}&place=${name}${query}` : 'world';
 };
 
+// The way to the town hall, where a country votes, keeps its citizens and decides who joins. `query` adds what it
+// should open with. A country without one, as before kickoff, has all of that on the Countries page.
+export const hallLink = (tribe: Tribe | undefined, query = '') => {
+  if (tribe?.sites?.town_hall) return siteLink(tribe, 'town_hall', query);
+  return query ? `rosters?${query.slice(1)}` : 'rosters';
+};
+
+// The way to the market: the marketplace of the player's own country, or of any country for someone without one,
+// since every marketplace opens the same market. A game with no marketplace standing, as one that ended before they
+// were founded, keeps the market on a page of its own.
+export const marketLink = (state: TribesState, tribe: Tribe | undefined) => {
+  if (tribe?.sites?.marketplace) return siteLink(tribe, 'marketplace');
+  const plot = state.plots.find((entry) => entry.buildings.includes('marketplace'));
+  return plot ? `world?plot=${plot.id}&place=marketplace` : 'market';
+};
+
+// Whether something is built on a tile, as buildings, defenses and weapons are, rather than crafted into a pack or
+// a country store
+export const isPlaced = (catalog: TribesState['catalog'], item: string) =>
+  !!catalog.buildings[item] || !!catalog.units[item] || catalog.defenses[item] !== undefined;
+
+// The country store that keeps a good: food goes to the food store and everything else to the warehouse
+export const storeOf = (catalog: TribesState['catalog'], item: string): TribesStore =>
+  catalog.food_items.includes(item) ? 'food_store' : 'warehouse';
+
+export const kindName = (catalog: TribesState['catalog'], item: string) => label(itemKind(catalog, item));
+
 export const ITEM_NOTES: Record<string, string> = {
-  animal_hide: 'Gathered in the wilderness. Tanned into leather.',
-  axe: 'Adds +5 timber an hour to gathering. One in the warehouse works for the whole tribe.',
-  barricade: 'Sharpened stakes. Each one absorbs 30 incoming damage.',
-  bread: 'Rations for your soldiers.',
-  catapult: 'Siege engine. 80 damage, reaches 2 plots.',
-  coal: 'Dug from coal deposits. Fuels the furnace.',
-  farm: 'A land upgrade for plains. +10 wheat an hour on its plot.',
-  flour: 'Milled wheat. Baked into bread.',
-  furnace: 'A tribe facility. Smelts ore and coal into iron ingots for every member.',
-  infantry: 'Foot soldiers. 10 damage each, reach 1 plot.',
-  iron_ingot: 'Smelted in a furnace. The backbone of tools and weapons.',
-  iron_ore: 'Mined from iron deposits. Smelted into ingots.',
-  leather: 'Tanned hide for armor and siege slings.',
-  lumber: 'Sawn timber. Needed for almost everything.',
-  lumber_camp: 'A land upgrade for forest. +10 timber an hour on its plot.',
-  mine: 'A land upgrade for iron and coal deposits. +10 an hour on its plot.',
-  pickaxe: 'Adds +5 ore, coal and stone an hour to gathering. One in the warehouse works for the whole tribe.',
-  quarry_building: 'A land upgrade for a quarry. +10 stone an hour on its plot.',
-  stone: 'Cut from quarries. Shaped into blocks and foundations.',
-  stone_block: 'Dressed stone for walls.',
-  stone_wall: 'A proper wall. Each one absorbs 100 incoming damage.',
-  timber: 'Felled in forests. Sawn into lumber.',
-  trebuchet: 'The heaviest weapon. 200 damage, reaches 3 plots.',
-  wheat: 'Grown on plains. Milled into flour.',
-  workshop: 'A tribe facility. Lets every member make tools, soldiers and siege engines.',
+  axe: 'Speeds up timber gathering while carried in your pack. Listed tools do not help.',
+  pickaxe: 'Speeds up ore, coal and stone gathering while carried in your pack.',
+  bread: 'A meal, made by hand from four wheat. Citizens eat only the meals kept in the food store.',
+  smoked_fish: 'A meal, made by hand from four fish. Citizens eat only the meals kept in the food store.',
+  house: 'A permanent home for one citizen. Finished houses cannot be demolished.',
+  oil: 'A finite resource for fire throwers, bombards and war galleys.',
 };
 
 const NUMBER_FIELDS = new Set([
   'amount',
+  'candidate_id',
+  'application_id',
+  'building_id',
+  'tile_x',
+  'tile_y',
   'plot_id',
   'unit_id',
   'user_id',
@@ -117,7 +154,6 @@ const NUMBER_FIELDS = new Set([
   'quantity',
   'price',
   'hours',
-  'recipient_user_id',
   'recipient_tribe_id',
   'listing_id',
   'job_id',
@@ -139,6 +175,7 @@ export const ActionForm = ({
   submit,
   submitDisabled,
   transform,
+  variant,
 }: {
   action: string;
   act: TribesAction;
@@ -155,6 +192,8 @@ export const ActionForm = ({
   // Keep form controls usable when a choice can resolve the blocker, such as choosing another materials source.
   submitDisabled?: boolean;
   transform?: (data: TribesActionData) => TribesActionData;
+  // Marks a submit that goes ahead against a warning the form has just given
+  variant?: 'danger';
 }) => {
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -186,7 +225,13 @@ export const ActionForm = ({
     <S.Form onSubmit={handleSubmit}>
       <S.Fieldset $inline={inline} disabled={disabled}>
         {children}
-        <S.Button $block={!inline} $secondary={secondary} disabled={disabled || submitDisabled} type="submit">
+        <S.Button
+          $block={!inline}
+          $secondary={secondary}
+          $variant={variant}
+          disabled={disabled || submitDisabled}
+          type="submit"
+        >
           {icon}
           {submit}
         </S.Button>
@@ -214,10 +259,11 @@ export const NumberField = ({
   </S.Field>
 );
 
-// The four places things are kept, named and pictured the same way everywhere: goods sit in a player's own pack or
-// the tribe's shared warehouse, and TNB sits in a player's own wallet or the tribe's shared treasury.
+// The places things are kept, named and pictured the same way everywhere: goods sit in a player's own pack or in the
+// country's stores (its warehouse and its food store), and TNB sits in a player's own wallet or the country's
+// treasury.
 export const ACCOUNTS = {
-  goods: {personal: {icon: 'pack', text: 'My pack'}, tribe: {icon: 'warehouse', text: 'Warehouse'}},
+  goods: {personal: {icon: 'pack', text: 'My pack'}, tribe: {icon: 'warehouse', text: 'Country storage'}},
   tnb: {personal: {icon: 'tnb', text: 'My wallet'}, tribe: {icon: 'treasury', text: 'Treasury'}},
 };
 
@@ -279,6 +325,60 @@ export const ItemField = ({
           {items.map((entry) => (
             <option key={entry} value={entry}>
               {label(entry)}
+            </option>
+          ))}
+        </select>
+      </S.IconControl>
+    </S.Field>
+  );
+};
+
+// A country picker that shows the chosen country's flag, the way ItemField shows the chosen item
+export const CountryField = ({
+  countries,
+  initial,
+  label: text,
+  name,
+  placeholder,
+}: {
+  countries: Tribe[];
+  initial?: number | null;
+  label: string;
+  name: string;
+  placeholder: string;
+}) => {
+  const [selected, setSelected] = useState(initial ?? null);
+  const select = useRef<HTMLSelectElement>(null);
+  const country = countries.find((entry) => entry.id === selected);
+
+  // A form puts its fields back after a successful action. The flag follows the select once it has moved.
+  useEffect(() => {
+    const form = select.current?.form;
+    if (!form) return undefined;
+    const handleReset = () => window.setTimeout(() => setSelected(Number(select.current?.value) || null));
+    form.addEventListener('reset', handleReset);
+    return () => form.removeEventListener('reset', handleReset);
+  }, []);
+
+  return (
+    <S.Field>
+      {text}
+      <S.IconControl>
+        {country ? (
+          <Flag code={country.country_code} decorative name={country.name} size={24} />
+        ) : (
+          <Globe aria-hidden color="#8d978f" size={20} />
+        )}
+        <select
+          defaultValue={initial ?? ''}
+          name={name}
+          onChange={(event) => setSelected(Number(event.target.value) || null)}
+          ref={select}
+        >
+          <option value="">{placeholder}</option>
+          {countries.map((entry) => (
+            <option key={entry.id} value={entry.id}>
+              {entry.name}
             </option>
           ))}
         </select>

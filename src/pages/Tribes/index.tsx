@@ -4,6 +4,7 @@ import {Link, useLocation, useNavigate} from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowRight,
+  Backpack,
   BookOpen,
   Check,
   CircleCheck,
@@ -14,18 +15,19 @@ import {
   LogIn,
   LucideIcon,
   Map as MapIcon,
-  Package,
   RefreshCw,
   Store,
   Swords,
   TriangleAlert,
   Users,
+  Vote,
   X,
 } from 'lucide-react';
 
 import {PATH_AUTHENTICATION} from 'constants/paths';
+import useArcadeSounds from 'hooks/useArcadeSounds';
 import {getSelf} from 'selectors/state';
-import {TribesAction, TribesEmblemUpload, TribesPanelProps} from 'types/tribes';
+import {TribesAction, TribesEmblemUpload, TribesPanelProps, TribesState} from 'types/tribes';
 import {analyticsArea, analyticsTarget} from 'utils/analyticsAttributes';
 import {getAuthenticationPath} from 'utils/authentication';
 import {captureGameplayEvent} from 'utils/gameplayAnalytics';
@@ -34,10 +36,13 @@ import HeroScene, {HeroPhase} from './art/HeroScene';
 import ItemIcon from './art/ItemIcon';
 import AnimatedNumber from './components/AnimatedNumber';
 import Countdown from './components/Countdown';
-import Emblem from './components/Emblem';
+import Flag from './components/Flag';
+import Masthead from './components/Masthead';
+import SoundToggle from './components/SoundToggle';
 import {UnreadBadge} from './Messages/Styles';
+import {electionPhase, electionSchedule} from './Rosters/elections';
 import Activity from './Activity';
-import {date, day, plural} from './common';
+import {date, day, hallLink, marketLink, plural} from './common';
 import Dashboard from './Dashboard';
 import Guide from './Guide';
 import History from './History';
@@ -48,7 +53,9 @@ import Messages from './Messages';
 import Military from './Military';
 import {NoticeContext} from './notices';
 import PublicGuide from './PublicGuide';
+import {requestsWaiting} from './requests';
 import Rosters from './Rosters';
+import {actionSound, stateSounds} from './sounds';
 import * as S from './Styles';
 import Tournaments from './Tournaments';
 import {useTribes} from './useTribes';
@@ -57,40 +64,58 @@ import World from './World';
 
 // The sections a player works in come first. The rosters are looked at now and then, so they follow those. The
 // battle report has no section of its own: it is the overview once the battle is fought, and before that there is
-// nothing in it to do.
+// nothing in it to do. The market is entered at a marketplace on the map, so it has a section of its own only in a
+// game where no marketplace stands.
 const SECTIONS: {icon: LucideIcon; id: string; text: string}[] = [
   {icon: LayoutDashboard, id: 'home', text: 'Overview'},
   {icon: MapIcon, id: 'world', text: 'World'},
-  {icon: Hammer, id: 'production', text: 'Production'},
-  {icon: Package, id: 'inventory', text: 'Inventory'},
+  {icon: Hammer, id: 'work', text: 'Work'},
+  {icon: Backpack, id: 'pack', text: 'My pack'},
   {icon: Store, id: 'market', text: 'Marketplace'},
   {icon: Swords, id: 'military', text: 'Military'},
-  {icon: Users, id: 'rosters', text: 'Rosters'},
+  {icon: Users, id: 'rosters', text: 'Countries'},
   {icon: BookOpen, id: 'guide', text: 'How to play'},
 ];
 
 // Shown for a moment after the server confirms an action, so every move gets an answer
 const CONFIRMATIONS: Record<string, string> = {
-  cancel_job: 'Work cancelled. Unused materials came back.',
-  cancel_listing: 'Listing cancelled and escrow returned.',
+  cancel_job: 'Work cancelled. Unused materials returned.',
+  cancel_listing: 'Listing cancelled. Committed goods or TNB released.',
   create_listing: 'Your listing is on the market.',
-  deploy: 'Deployment saved.',
+  deploy: 'Weapon orders saved.',
   fill_listing: 'Trade complete.',
   fill_listings: 'Trade complete.',
-  purchase_land: 'Settlement queued. The plot becomes usable when your worker finishes.',
-  queue: 'Added to your queue.',
+  purchase_land: 'Settlement queued. The plot becomes usable when your claim finishes.',
+  queue_job: 'Added to your queue.',
+  collect_all: 'Collected into country storage.',
+  collect_building: 'Collected into country storage.',
+  vote: 'Vote saved.',
+  apply_join: 'Application sent.',
+  approve_join: 'Citizen welcomed.',
+  accept_invite: 'Invitation accepted.',
+  cancel_application: 'Application cancelled.',
+  confirm_fee: 'New fee agreed.',
+  decline_invite: 'Invitation declined.',
+  reject_join: 'Application rejected.',
+  withdraw_invite: 'Invitation withdrawn.',
+  speed_up: 'Construction completed.',
   transfer_items: 'Goods moved.',
-  transfer_unit: 'Units handed over.',
   treasury_deposit: 'Deposited into the treasury.',
   treasury_withdraw: 'Withdrawn to your wallet.',
+  upgrade_pack: 'Your pack is bigger.',
 };
 
 const ALERT_TIME = 8000;
 const DAY = 86400000;
-// Sections that were folded into another one. An address from then opens the section that took them in.
-const MOVED: Record<string, string> = {history: 'home', tribe: 'rosters'};
+// Sections that were folded into another one or renamed. An address from then opens the section that took them in.
+const MOVED: Record<string, string> = {history: 'home', inventory: 'pack', production: 'work', tribe: 'rosters'};
+// The address a notification about a country's government opens. It leads to the town hall, or to the Countries page
+// where none stands.
+const TOWN_HALL = 'town-hall';
 // A move that takes longer than this to be answered says so, so a slow connection never looks like a dead button
 const SLOW = 900;
+// News the game brings by itself is heard a moment after the sound of the action that brought it
+const NEWS_DELAY = 220;
 // The landscape only changes with the tournament's phase, not with the clock
 const Scene = memo(HeroScene);
 
@@ -107,17 +132,49 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
   const self = useSelector(getSelf);
   const game = useTribes(self.id, tournamentId);
   const alertTimers = useRef<number[]>([]);
+  const container = useRef<HTMLDivElement>(null);
+  // The reading of the game before this one, which the next is compared with to hear what happened in between
+  const heard = useRef<TribesState | null>(null);
   const navigation = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  // Whether the navigation was pinned to the top of the screen when the player asked for another section
+  const pinned = useRef<boolean | null>(null);
+  const {playSound, soundEnabled, toggleSound} = useArcadeSounds('tribes');
   const sequence = useRef(0);
-  const {act, busy, error, loading, now, pending, refresh, retry, retrying, state, unconfirmed, uploadEmblem} = game;
+  const {
+    act,
+    busy,
+    error,
+    loading,
+    now,
+    pending,
+    readFailed,
+    refresh,
+    retry,
+    retrying,
+    state,
+    takeNotice,
+    unconfirmed,
+    uploadEmblem,
+  } = game;
   const loaded = !!state;
+  // What the game said when it refused the player's last action. Reading the game again does not change that answer.
+  const refusal = error && !readFailed && !unconfirmed ? error : '';
+  const lastRefusal = useRef(refusal);
+  lastRefusal.current = refusal;
+  // The section that was open before the one open now
+  const refusalSection = useRef('');
   const working = busy && !unconfirmed;
 
   const moved = section ? MOVED[section] : undefined;
-  const requested = moved ?? section;
+  // Until the game is read, an address for the town hall shows the Countries tab, which is where it leads without one
+  const requested = section === TOWN_HALL ? 'rosters' : (moved ?? section);
   const tab = SECTIONS.some((entry) => entry.id === requested) ? requested! : 'home';
   const tribe = state?.tribes.find((entry) => entry.id === state.viewer?.tribe_id);
+  // Where an address for the town hall leads
+  const hallPath = state ? hallLink(tribe) : null;
+  // Where the market is entered: a marketplace on the map, or the market's own section in a game without one
+  const marketPath = state ? marketLink(state, tribe) : null;
   const unreadLetters = state?.diplomacy_unread?.reduce((total, entry) => total + entry.unread_count, 0) ?? 0;
   const status = state?.tournament.status;
   const startsAt = state ? new Date(state.tournament.starts_at).getTime() : 0;
@@ -129,7 +186,26 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
   if (tab === 'home' && status === 'finished') selected = 'history';
   let current = tab;
   if (status === 'upcoming' && tab === 'rosters') current = 'home';
-  const sections = SECTIONS.filter((entry) => !(status === 'upcoming' && entry.id === 'rosters'));
+  // The market has a tab only where it is a section: once the game runs and no marketplace stands in it
+  const marketTab = marketPath === 'market' && status !== 'upcoming';
+  const sections = SECTIONS.filter(
+    (entry) => !(status === 'upcoming' && entry.id === 'rosters') && (entry.id !== 'market' || marketTab),
+  );
+  // Requests to join are counted on the Countries tab, which is the overview while countries form. A leader answers
+  // them at the town hall, which that page opens.
+  const requests = state ? requestsWaiting(state) : 0;
+  const requestsTab = status === 'upcoming' ? 'home' : 'rosters';
+  // The viewer's country is voting and the viewer has no vote in it that counts
+  const ownElection = tribe ? electionSchedule(tribe.elections).current : undefined;
+  const voteNeeded =
+    !!tribe &&
+    !!ownElection &&
+    electionPhase(ownElection, now) === 'open' &&
+    !tribe.members.some((member) => member.id === ownElection.my_vote);
+  // The overview opens with the tall landscape. Every other section opens with one line, so its work starts near the
+  // top of the screen.
+  const slim = current !== 'home';
+  const shown = useRef({slim, tab});
 
   let phase: HeroPhase = 'upcoming';
   if (status === 'active') phase = endsAt - now < DAY ? 'final' : 'active';
@@ -156,6 +232,13 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
     headline = 'Build your world together. Plan your strategy, then face one decisive battle.';
     statusLine = 'Multiplayer strategy tournaments';
   }
+  // A player's country names the page, and the tournament does for someone without one. "Tribes" is the game they
+  // are both part of, so it is the small line above. While nothing is known yet the line is kept empty instead of
+  // showing a name that is about to change.
+  let heading = tribe?.name ?? state?.tournament.title ?? 'Tribes';
+  if (!state && loading) heading = '';
+  let headingSize: 'large' | 'medium' | 'small' = 'large';
+  if (heading.length > 18) headingSize = heading.length > 40 ? 'small' : 'medium';
 
   // A short-lived message about something that went wrong, raised from anywhere in the game
   const handleAlert = useCallback((text: string) => {
@@ -172,10 +255,17 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
   const handleAct = useCallback<TribesAction>(
     async (action, data) => {
       const success = await act(action, data);
-      if (success && CONFIRMATIONS[action]) setToast({id: Date.now(), text: CONFIRMATIONS[action]});
+      // The server's own account of what the action did comes before the stock answer, as after a collection that
+      // left goods behind
+      const text = takeNotice() || CONFIRMATIONS[action];
+      if (success && text) setToast({id: Date.now(), text});
+      // Every answer can be heard as well: the sound of what was done, or a dull one when it was refused. Nothing
+      // plays until the player has turned sound on.
+      const sound = success ? actionSound(action, data) : 'refuse';
+      if (sound) playSound(sound);
       return success;
     },
-    [act],
+    [act, playSound, takeNotice],
   );
 
   // Places the sliding highlight under the current section and notes which edges of the navigation are cut off
@@ -195,7 +285,16 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
   }, []);
 
   const handleGo = useCallback(
-    (next: string) => navigate(`/tribes/tournaments/${tournamentId}/${next}`),
+    (next: string) => {
+      // The navigation is pinned once it has left its place under the header
+      const bar = navigation.current?.parentElement;
+      const header = bar?.previousElementSibling;
+      if (bar?.parentElement && header && next.split('?')[0] !== shown.current.tab) {
+        const gap = parseFloat(window.getComputedStyle(bar.parentElement).rowGap) || 0;
+        pinned.current = bar.getBoundingClientRect().top - header.getBoundingClientRect().bottom > gap + 1;
+      }
+      navigate(`/tribes/tournaments/${tournamentId}/${next}`);
+    },
     [navigate, tournamentId],
   );
 
@@ -212,6 +311,15 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
     [uploadEmblem],
   );
 
+  // The ballot is at the town hall. Before kickoff none stands, and the ballot is on the Countries page, which is the
+  // overview while countries form.
+  const handleVote = () => {
+    if (status !== 'upcoming' && tribe?.sites?.town_hall) handleGo(hallLink(tribe));
+    else if (selected === 'rosters')
+      document.getElementById('election')?.scrollIntoView?.({behavior: 'smooth', block: 'start'});
+    else handleGo('rosters');
+  };
+
   useEffect(() => {
     if (lastViewedSection.current === tab) return;
     lastViewedSection.current = tab;
@@ -224,10 +332,32 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
     return () => window.clearTimeout(timer);
   }, [toast]);
 
+  // The player's own work finishing and a message arriving are heard wherever they are in the game. Every reading
+  // becomes the one the next is compared with, heard or not, so nothing old is ever played back.
+  useEffect(() => {
+    if (!state) return;
+    stateSounds(heard.current, state).forEach((sound, index) => playSound(sound, NEWS_DELAY + index * 160));
+    heard.current = state;
+  }, [playSound, state]);
+
   // A dismissed error may come back the next time the same thing goes wrong
   useEffect(() => {
     if (!error) setDismissed('');
   }, [error]);
+
+  // A refused action is news for a moment, like every other alert, so it goes away by itself
+  useEffect(() => {
+    if (!refusal) return undefined;
+    const timer = window.setTimeout(() => setDismissed(refusal), ALERT_TIME);
+    return () => window.clearTimeout(timer);
+  }, [refusal]);
+
+  // It is also news about the section it happened in, so it does not follow the player into another one
+  useEffect(() => {
+    const left = refusalSection.current && refusalSection.current !== tab;
+    refusalSection.current = tab;
+    if (left && lastRefusal.current) setDismissed(lastRefusal.current);
+  }, [tab]);
 
   useEffect(() => {
     if (!working) {
@@ -253,7 +383,7 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
     if (scroller && item && scroller.scrollWidth > scroller.clientWidth) {
       scroller.scrollTo?.({behavior: 'smooth', left: item.offsetLeft - (scroller.clientWidth - item.offsetWidth) / 2});
     }
-  }, [current, handleMeasure, sections.length, unreadLetters]);
+  }, [current, handleMeasure, requests, sections.length, unreadLetters]);
 
   // Labels change width when the window resizes or the interface font finishes loading
   useEffect(() => {
@@ -262,11 +392,21 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
     return () => window.removeEventListener('resize', handleMeasure);
   }, [handleMeasure]);
 
-  // A section opened from further down the page starts at its top, just below the pinned navigation
-  useEffect(() => {
+  // Changing section keeps the player's place on the screen. With the navigation pinned to the top, the new section
+  // starts right below it and the navigation stays under the pointer. With the header in view, the page stays at its
+  // top when the header changes height between the overview and the other sections.
+  useLayoutEffect(() => {
+    const bar = navigation.current?.parentElement;
     const element = panel.current;
-    if (element && element.getBoundingClientRect().top < 0) element.scrollIntoView?.({block: 'start'});
-  }, [tab]);
+    const resized = shown.current.slim !== slim;
+    const wasPinned = pinned.current;
+    pinned.current = null;
+    shown.current = {slim, tab};
+    if (!bar || !element) return;
+    if (wasPinned === false && resized) container.current?.scrollIntoView?.({block: 'start'});
+    else if (wasPinned || element.getBoundingClientRect().top < bar.getBoundingClientRect().bottom)
+      element.scrollIntoView?.({block: 'start'});
+  }, [slim, tab]);
 
   // The conversations used to be a section of their own. An address from then opens the overview at the messages.
   useEffect(() => {
@@ -275,11 +415,46 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
     navigate(`/tribes/tournaments/${tournamentId}/home${location.search}`, {replace: true});
   }, [loaded, location.search, navigate, section, tournamentId]);
 
-  // The tribe page was folded into the rosters and the battle report into the overview. An address from then is
-  // rewritten to where its contents went.
+  // The tribe page was folded into the rosters and the battle report into the overview, and Production and Inventory
+  // became Work and My pack. An address from then is rewritten to where its contents went, keeping what it asked
+  // that page to open on, such as `?craft=bread`.
   useEffect(() => {
-    if (moved) navigate(`/tribes/tournaments/${tournamentId}/${moved}`, {replace: true});
-  }, [moved, navigate, tournamentId]);
+    if (moved) navigate(`/tribes/tournaments/${tournamentId}/${moved}${location.search}`, {replace: true});
+  }, [location.search, moved, navigate, tournamentId]);
+
+  // The market moved into the marketplace on each capital. An address from then opens that building, or the overview
+  // before kickoff, when nothing is built.
+  useEffect(() => {
+    if (section !== 'market' || !marketPath || marketTab) return;
+    navigate(`/tribes/tournaments/${tournamentId}/${status === 'upcoming' ? 'home' : marketPath}`, {replace: true});
+  }, [marketPath, marketTab, navigate, section, status, tournamentId]);
+
+  // A notification about a country's government opens its town hall
+  useEffect(() => {
+    if (section !== TOWN_HALL || !hallPath) return;
+    navigate(`/tribes/tournaments/${tournamentId}/${hallPath}`, {replace: true});
+  }, [hallPath, navigate, section, tournamentId]);
+
+  // What waits for the player in a section, counted on its tab
+  const renderCount = (id: string) => {
+    const letters = id === 'home' ? unreadLetters : 0;
+    const waiting = id === requestsTab ? requests : 0;
+    // The ballot is counted with the requests: both are at the town hall
+    const ballot = id === requestsTab && voteNeeded ? 1 : 0;
+    if (!letters && !waiting && !ballot) return null;
+    const label = [
+      letters ? `${letters} unread diplomacy messages` : '',
+      waiting ? `${plural(waiting, 'request')} to join waiting for your answer` : '',
+      ballot ? 'your vote in the election is needed' : '',
+    ]
+      .filter(Boolean)
+      .join(', ');
+    return (
+      <UnreadBadge aria-label={label} role="status">
+        {letters + waiting + ballot}
+      </UnreadBadge>
+    );
+  };
 
   const renderPanel = () => {
     if (tab === 'guide') return <Guide catalog={state?.catalog} />;
@@ -294,6 +469,7 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
       state,
       tribe,
       uploadEmblem: handleUploadEmblem,
+      uploadMessageImage: game.uploadMessageImage,
     };
     const waiting = state.tournament.status === 'upcoming';
     // The conversations and the activity record live on the overview, whichever page stands in for it in this phase
@@ -311,12 +487,13 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
         );
       case 'world':
         return waiting ? <Locked {...props} section="world" /> : <World {...props} />;
-      case 'production':
-        return waiting ? <Locked {...props} section="production" /> : <Workers {...props} />;
-      case 'inventory':
-        return waiting ? <Locked {...props} section="inventory" /> : <Inventory {...props} />;
+      case 'work':
+        return waiting ? <Locked {...props} section="work" /> : <Workers {...props} />;
+      case 'pack':
+        return waiting ? <Locked {...props} section="pack" /> : <Inventory {...props} />;
       case 'market':
-        return waiting ? <Locked {...props} section="market" /> : <Market {...props} />;
+        // An address from when the market was a section is on its way to a marketplace
+        return marketTab ? <Market {...props} /> : null;
       case 'military':
         return waiting ? <Locked {...props} section="military" /> : <Military {...props} />;
       case 'history':
@@ -341,112 +518,130 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
   };
 
   return (
-    <S.Container {...analyticsArea('tribes')}>
+    <S.Container {...analyticsArea('tribes')} ref={container}>
       <S.Content>
-        <S.Hero>
-          <Scene phase={phase} />
-          <S.HeroScrim />
-          <S.HeroBody>
-            <S.HeroTop>
-              <S.HeroLink to="/tribes">
-                <ArrowLeft size={16} /> All tournaments
-              </S.HeroLink>
-              <S.Actions>
-                <S.HeroBadge>Multiplayer strategy tournaments</S.HeroBadge>
-                <S.HeroLink to="/wallets/home">
-                  <ItemIcon item="tnb" size={18} /> TNB economy
+        {slim ? (
+          <Masthead
+            now={now}
+            signInPath={self.id ? undefined : getAuthenticationPath(PATH_AUTHENTICATION.SIGN_IN, location.pathname)}
+            state={state}
+            statusLine={statusLine}
+            title={heading}
+            tribe={tribe}
+          />
+        ) : (
+          <S.Hero>
+            <Scene phase={phase} />
+            <S.HeroScrim />
+            <S.HeroBody>
+              <S.HeroTop>
+                <S.HeroLink to="/tribes">
+                  <ArrowLeft size={16} /> All tournaments
                 </S.HeroLink>
-              </S.Actions>
-            </S.HeroTop>
-            <S.HeroCopy>
-              <S.HeroStatus>
-                {state && status !== 'finished' && <S.Live />}
-                {state ? state.tournament.title : 'Tribes tournament'}
-                <span aria-hidden>·</span>
-                {statusLine}
-              </S.HeroStatus>
-              <S.HeroTitle>Tribes</S.HeroTitle>
-              <S.HeroTagline>{headline}</S.HeroTagline>
-              <S.Actions style={{marginTop: 20}}>
-                {!self.id && (
-                  <S.Button
-                    $size="large"
-                    $variant="accent"
-                    as={Link}
-                    to={getAuthenticationPath(PATH_AUTHENTICATION.SIGN_IN, location.pathname)}
-                  >
-                    <LogIn size={18} /> Sign in to play
-                  </S.Button>
-                )}
-                {tribe && (
-                  <S.HeroTribe>
-                    <Emblem color={tribe.color} emblem={tribe.emblem} image={tribe.emblem_image} size={34} />
-                    <span>
-                      <small>Your tribe</small>
-                      {tribe.name}
-                    </span>
-                  </S.HeroTribe>
-                )}
-                {tab !== 'guide' && (
+                <S.Actions>
+                  <S.HeroBadge>Multiplayer strategy tournaments</S.HeroBadge>
+                  <S.HeroLink to="/wallets/home">
+                    <ItemIcon item="tnb" size={18} /> TNB economy
+                  </S.HeroLink>
+                </S.Actions>
+              </S.HeroTop>
+              <S.HeroCopy>
+                <S.HeroStatus>
+                  {state && status !== 'finished' && <S.Live />}
+                  {state && (
+                    <>
+                      Tribes
+                      <span aria-hidden>·</span>
+                    </>
+                  )}
+                  {state && tribe && (
+                    <>
+                      {state.tournament.title}
+                      <span aria-hidden>·</span>
+                    </>
+                  )}
+                  {statusLine}
+                </S.HeroStatus>
+                <S.HeroTitle $size={headingSize}>
+                  {tribe && <Flag code={tribe.country_code} decorative name={tribe.name} />}
+                  {heading || <span className="sr-only">Tribes</span>}
+                </S.HeroTitle>
+                <S.HeroTagline>{headline}</S.HeroTagline>
+                <S.Actions style={{marginTop: 20}}>
+                  {voteNeeded && (
+                    <S.Button $size="large" $variant="accent" onClick={handleVote} type="button">
+                      <Vote size={18} /> Vote for your leader
+                    </S.Button>
+                  )}
+                  {!self.id && (
+                    <S.Button
+                      $size="large"
+                      $variant="accent"
+                      as={Link}
+                      to={getAuthenticationPath(PATH_AUTHENTICATION.SIGN_IN, location.pathname)}
+                    >
+                      <LogIn size={18} /> Sign in to play
+                    </S.Button>
+                  )}
                   <S.HeroGhost onClick={() => handleGo('guide')} type="button">
                     How it works <ArrowRight size={15} />
                   </S.HeroGhost>
-                )}
-              </S.Actions>
-            </S.HeroCopy>
-            {state && (
-              <S.HeroFooter>
-                <S.HeroTimer>
-                  <span>{status === 'finished' ? 'Final battle fought' : timerLabel}</span>
-                  {status === 'finished' ? (
-                    <S.HeroDate>{date(state.tournament.ends_at)}</S.HeroDate>
-                  ) : (
-                    <Countdown now={now} target={status === 'upcoming' ? startsAt : endsAt} />
-                  )}
-                </S.HeroTimer>
-                <S.HeroStats>
-                  <S.HeroStat>
-                    <span>Tribes</span>
-                    <strong>
-                      <AnimatedNumber value={state.tribes.length} />
-                    </strong>
-                    <small>
-                      {state.tribes.length
-                        ? plural(
-                            state.tribes.reduce((total, team) => total + team.members.length, 0),
-                            'player',
-                          )
-                        : 'Rosters being prepared'}
-                    </small>
-                  </S.HeroStat>
-                  {!!self.id && (
+                </S.Actions>
+              </S.HeroCopy>
+              {state && (
+                <S.HeroFooter>
+                  <S.HeroTimer>
+                    <span>{status === 'finished' ? 'Final battle fought' : timerLabel}</span>
+                    {status === 'finished' ? (
+                      <S.HeroDate>{date(state.tournament.ends_at)}</S.HeroDate>
+                    ) : (
+                      <Countdown now={now} target={status === 'upcoming' ? startsAt : endsAt} />
+                    )}
+                  </S.HeroTimer>
+                  <S.HeroStats>
                     <S.HeroStat>
-                      <span>Wallet</span>
+                      <span>Countries</span>
                       <strong>
-                        <AnimatedNumber value={state.viewer?.wallet_balance ?? 0} />
+                        <AnimatedNumber value={state.tribes.length} />
                       </strong>
-                      <small>TNB</small>
+                      <small>
+                        {state.tribes.length
+                          ? plural(
+                              state.tribes.reduce((total, team) => total + team.members.length, 0),
+                              'player',
+                            )
+                          : 'Countries being prepared'}
+                      </small>
                     </S.HeroStat>
-                  )}
-                  {tribe && (
-                    <S.HeroStat>
-                      <span>Treasury</span>
-                      <strong>
-                        <AnimatedNumber value={tribe.treasury ?? 0} />
-                      </strong>
-                      <small>TNB</small>
-                    </S.HeroStat>
-                  )}
-                </S.HeroStats>
-              </S.HeroFooter>
-            )}
-          </S.HeroBody>
-        </S.Hero>
-        {state && (
+                    {!!self.id && (
+                      <S.HeroStat>
+                        <span>Wallet</span>
+                        <strong>
+                          <AnimatedNumber value={state.viewer?.wallet_balance ?? 0} />
+                        </strong>
+                        <small>TNB</small>
+                      </S.HeroStat>
+                    )}
+                    {tribe && (
+                      <S.HeroStat>
+                        <span>Treasury</span>
+                        <strong>
+                          <AnimatedNumber value={tribe.treasury ?? 0} />
+                        </strong>
+                        <small>TNB</small>
+                      </S.HeroStat>
+                    )}
+                  </S.HeroStats>
+                </S.HeroFooter>
+              )}
+            </S.HeroBody>
+          </S.Hero>
+        )}
+        {state && !slim && (
           <S.TournamentBar>
             <S.Phases aria-label="Tournament timeline">
               {[
-                ['Team setup', `Until ${day(state.tournament.starts_at)}`],
+                ['Setup and election', `Until ${day(state.tournament.starts_at)}`],
                 ['Build and trade', `${day(state.tournament.starts_at)} — ${day(state.tournament.ends_at)}`],
                 ['The Great War', day(state.tournament.ends_at)],
                 ['History', 'Results revealed'],
@@ -478,19 +673,16 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
               >
                 <Icon size={16} strokeWidth={2.2} />
                 {text}
-                {id === 'home' && unreadLetters > 0 && (
-                  <UnreadBadge aria-label={`${unreadLetters} unread diplomacy messages`} role="status">
-                    {unreadLetters}
-                  </UnreadBadge>
-                )}
+                {renderCount(id)}
               </S.NavItem>
             ))}
           </S.NavScroller>
+          {state?.viewer && <SoundToggle onToggle={toggleSound} soundEnabled={soundEnabled} />}
         </S.Nav>
         {unreadLetters > 0 && (
           <S.Banner $tone="sky">
             <Info size={18} />
-            <div>{plural(unreadLetters, 'unread diplomacy message')} from other tribes.</div>
+            <div>{plural(unreadLetters, 'unread diplomacy message')} from other countries.</div>
             <S.Button
               $size="small"
               onClick={() =>
@@ -515,7 +707,9 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
         {state?.tournament.status === 'active' && !tribe && (
           <S.Banner>
             <Info size={18} />
-            <div>You are viewing this tournament as a spectator. The organizer enrolls players and assigns tribes.</div>
+            <div>
+              You have no country in this tournament. Open Countries to apply for a place or accept an invitation.
+            </div>
           </S.Banner>
         )}
         {state?.tournament.status === 'active' && !active && (
@@ -533,9 +727,9 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
           </S.Loading>
         )}
         <NoticeContext.Provider value={handleAlert}>
-          <S.Panel key={`${self.id}:${selected}:${state?.tournament.id ?? 0}`} ref={panel}>
-            {renderPanel()}
-          </S.Panel>
+          <S.PanelFrame ref={panel}>
+            <S.Panel key={`${self.id}:${selected}:${state?.tournament.id ?? 0}`}>{renderPanel()}</S.Panel>
+          </S.PanelFrame>
         </NoticeContext.Provider>
         {state && (
           <S.Meta>
@@ -564,7 +758,7 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
           <S.Notice role="alert">
             <TriangleAlert size={18} />
             <div>{error}</div>
-            {!pending && (
+            {readFailed && !pending && (
               <S.Button $secondary $size="small" onClick={() => refresh()}>
                 <RefreshCw size={14} /> Refresh
               </S.Button>

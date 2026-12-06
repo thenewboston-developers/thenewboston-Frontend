@@ -6,7 +6,7 @@ import {setComment} from 'store/comments';
 import {upsertChallenge, upsertMatch} from 'store/connectFive';
 import {setExchangeOrder} from 'store/exchangeOrders';
 import {setCurrentDeployment, setUpdateAvailable} from 'store/frontendDeployments';
-import {setNotification, setTotalUnreadCount} from 'store/notifications';
+import {setNotification, setTotalUnreadCount, unsetNotification} from 'store/notifications';
 import {updateOrderBookOrder} from 'store/orderBook';
 import {processTrade} from 'store/tradePriceChartData';
 import {setTrade} from 'store/trades';
@@ -54,6 +54,15 @@ const handleCreateTrade = (dispatch: AppDispatch, socketData: any) => {
   }
 };
 
+const handleDeleteNotification = (dispatch: AppDispatch, socketData: any) => {
+  const {notification_id, total_unread_count} = socketData;
+  dispatch(unsetNotification(notification_id));
+
+  if (total_unread_count !== undefined) {
+    dispatch(setTotalUnreadCount(total_unread_count));
+  }
+};
+
 const handleDeploymentUpdate = (dispatch: AppDispatch, deployment: FrontendDeployment) => {
   const storedTimestamp = localStorage.getItem(DEPLOYMENT_TIMESTAMP);
 
@@ -89,6 +98,8 @@ const rootRouter = (dispatch: AppDispatch, event: MessageEvent) => {
     handleCreateNotification(dispatch, socketData);
   } else if (type === SocketDataType.CREATE_TRADE) {
     handleCreateTrade(dispatch, socketData);
+  } else if (type === SocketDataType.DELETE_NOTIFICATION) {
+    handleDeleteNotification(dispatch, socketData);
   } else if (type === SocketDataType.UPDATE_FRONTEND_DEPLOYMENT) {
     handleDeploymentUpdate(dispatch, socketData.frontend_deployment);
   } else if (type === SocketDataType.UPDATE_WALLET) {

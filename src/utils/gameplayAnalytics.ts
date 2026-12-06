@@ -28,8 +28,6 @@ const EVENTS = [
   'game_help_opened',
   'game_help_closed',
   'game_load_failed',
-  'game_upgrade_opened',
-  'game_upgrade_cancelled',
   'game_action_requested',
   'game_action_retried',
   'game_action_blocked',
@@ -41,7 +39,6 @@ const EVENTS = [
   'game_section_viewed',
   'game_help_viewed',
   'game_blocker_presented',
-  'game_action_blocker_viewed',
 ] as const;
 export type GameplayEvent = (typeof EVENTS)[number];
 
@@ -62,9 +59,21 @@ const STRINGS = {
     'draw',
     'reconnect',
     'upload_emblem',
-    'queue',
-    'cancel_job',
+    'queue_job',
     'move_job',
+    'collect_building',
+    'demolish_building',
+    'speed_up',
+    'vote',
+    'apply_join',
+    'cancel_application',
+    'invite',
+    'accept_invite',
+    'approve_join',
+    'reject_join',
+    'decline_invite',
+    'remove_member',
+    'cancel_job',
     'purchase_land',
     'transfer_items',
     'treasury_deposit',
@@ -74,15 +83,12 @@ const STRINGS = {
     'fill_listing',
     'fill_listings',
     'deploy',
-    'transfer_unit',
     'message',
     'edit_message',
     'delete_message',
     'react_message',
-    'update_tribe',
-    'create_tribe',
-    'join_tribe',
-    'leave_tribe',
+    'pin_message',
+    'unpin_message',
     'other',
   ],
   reason: [
@@ -119,8 +125,6 @@ const STRINGS = {
     'queue_full',
     'animation_in_progress',
     'none',
-    'non_adjacent_land',
-    'treasury_balance',
   ],
   auth_state: ['authenticated', 'guest'],
   section: [
@@ -131,8 +135,8 @@ const STRINGS = {
     'guide',
     'rosters',
     'world',
-    'production',
-    'inventory',
+    'work',
+    'pack',
     'market',
     'military',
     'history',
@@ -169,8 +173,6 @@ export const captureGameplayEvent = (event: GameplayEvent, game: GameplayGame, p
         'game_action_failed',
         'game_help_opened',
         'game_help_closed',
-        'game_upgrade_opened',
-        'game_upgrade_cancelled',
       ].includes(event)
     )
       activityType = 'player';
@@ -205,7 +207,7 @@ export const getGameplayContext = (pathname: string): {game: GameplayGame; secti
   if (game === 'tribes') {
     if (['', 'home', 'guide'].includes(suffix)) return {game, section: 'lobby'};
     if (
-      /^tournaments\/[1-9]\d*(?:\/(?:home|guide|rosters|world|production|inventory|market|military|history|messages|tribe))?$/.test(
+      /^tournaments\/[1-9]\d*(?:\/(?:home|guide|rosters|world|work|pack|production|inventory|market|military|history|messages|town-hall|tribe))?$/.test(
         suffix,
       )
     )

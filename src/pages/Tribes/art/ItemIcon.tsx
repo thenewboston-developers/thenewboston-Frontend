@@ -1,3 +1,5 @@
+// The game's icons for goods, buildings, weapons and land, drawn as inline SVG on a 48 by 48 grid
+
 import {ReactNode} from 'react';
 
 import tnbLogo from 'assets/tnb-logo.svg';
@@ -13,17 +15,59 @@ const COAL_MID = '#5a626a';
 const COAL_SHADE = '#363b40';
 const CRUST = '#b47a30';
 const CRUST_DARK = '#93601f';
+// The shipping depot's green tiles, in the tones they have on the map
+const DEPOT = '#47916c';
+const DEPOT_DARK = '#2f6c50';
+const DEPOT_LIGHT = '#6bb18b';
+const DOOR = '#3d8fb1';
+const DOOR_DARK = '#2b6c89';
 const FIRE = '#f39a35';
 const FIRE_BRIGHT = '#ffd66e';
+const FISH = '#5b9dbd';
+const FISH_BELLY = '#c3dfe9';
+const FISH_DARK = '#3b7697';
+const FISH_FIN = '#285774';
+const GLASS = '#a8d0de';
 const GRASS = '#93c672';
 const HOLLOW = '#3a2616';
+// The town hall's white limestone, in the light and in the shade
+const LIMESTONE = '#eae0c8';
+const LIMESTONE_LIGHT = '#faf4e4';
+const LIMESTONE_SHADE = '#c2b598';
 const ORE_LIGHT = '#e79c5f';
+const PLASTER = '#e6d2ac';
+const PLASTER_LIGHT = '#f5ead0';
+const PLASTER_SHADE = '#c9b388';
+// The marketplace's plum canvas, in the tones it has on the map
+const PLUM = '#8f4477';
+const PLUM_DARK = '#632a58';
 const ROCK = '#5f6c74';
 const ROCK_DARK = '#48545c';
 const ROCK_LIGHT = '#7d8b92';
-const ROOF = '#55707f';
-const ROOF_DARK = '#3f5766';
+// The warehouse's blue shingles, in the tones they have on the map
+const SHINGLE = '#587d95';
+const SHINGLE_DARK = '#3d5c73';
+const SHINGLE_LIGHT = '#7399ae';
 const SKIN = '#e6b98f';
+// The town hall's pale slate, in the tones it has on the map
+const SLATE = '#a9a59b';
+const SLATE_DARK = '#85817a';
+const SMOKED = '#c98a45';
+const SMOKED_BELLY = '#ecc98c';
+const SMOKED_DARK = '#9a6229';
+const SMOKED_FIN = '#6f4420';
+const THATCH = '#d2ad63';
+const THATCH_DARK = '#a57f3f';
+const TILE = '#b65a3a';
+const TILE_DARK = '#8f4329';
+
+// The pelt's outline: neck at the top, four legs and a tail. Drawn several times over for the rim, the hide and its fur.
+const HIDE_OUTLINE =
+  'M24 5.6C25.6 5.6 27.2 4.9 28.4 4.2C28.7 6.8 29.6 9 31.2 10.6C34.2 10 37.4 8 40 5.8C42.2 6.4 44 8.4 44.6 10.8C42 13.8 ' +
+  '38.4 16.2 34.6 17.4C32.8 21.4 32.8 26 34.6 30C38.2 31.6 41.4 34 43.8 36.8C43.6 39.2 42.2 41.2 40.2 42.2C37.4 40.2 34 ' +
+  '38.6 30.4 37.6C28.6 38.2 27 39.2 26.2 40.6C25.8 42.2 25 43.6 24 44.4C23 43.6 22.2 42.2 21.8 40.6C21 39.2 19.4 38.2 ' +
+  '17.6 37.6C14 38.6 10.6 40.2 7.8 42.2C5.8 41.2 4.4 39.2 4.2 36.8C6.6 34 9.8 31.6 13.4 30C15.2 26 15.2 21.4 13.4 17.4C9.6 ' +
+  '16.2 6 13.8 3.4 10.8C4 8.4 5.8 6.4 8 5.8C10.6 8 13.8 10 16.8 10.6C18.4 9 19.3 6.8 19.6 4.2C20.8 4.9 22.4 5.6 24 5.6Z';
 
 const crate = (x: number, y: number, size: number) => (
   <g>
@@ -47,6 +91,42 @@ const crate = (x: number, y: number, size: number) => (
     />
     <rect fill={art.woodLight} height={size * 0.07} opacity="0.7" width={size * 0.76} x={x + size * 0.12} y={y} />
   </g>
+);
+
+// One fish with its nose to the right. The fresh and the smoked fish share the drawing and differ in their colors and
+// in the marks on their sides.
+const fish = (tones: {back: string; belly: string; body: string; fin: string}, marks: ReactNode) => (
+  <>
+    <path d="M13.5 24L2.5 13.8C5.4 20.4 5.4 27.6 2.5 34.2Z" fill={tones.fin} />
+    <path d="M21 16.6C22.5 11.5 27 8.6 32.5 8.4C31.6 10.8 32.4 13 34.5 15Z" fill={tones.fin} />
+    <path d="M23.5 32.4C23.8 35.8 26 38.2 29.6 38.6C28.6 36.6 28.8 34.8 30 33.2Z" fill={tones.fin} />
+    <path d="M16.5 29.6C16 32 17 34 19 35C18.8 33.4 19.4 32.2 20.6 31.4Z" fill={tones.fin} />
+    <path
+      d="M10.5 24C15 17.6 22.5 14 30 14C37 14 42.5 18.6 45 23.7C42.5 29.2 37 33.8 30 33.8C22.5 33.8 15 30.4 10.5 24Z"
+      fill={tones.body}
+    />
+    <path
+      d="M10.5 24C15 17.6 22.5 14 30 14C37 14 42.5 18.6 45 23.7C41.5 20.4 36.5 18.4 30.5 18.4C23.5 18.4 16 20.6 10.5 24Z"
+      fill={tones.back}
+    />
+    <path
+      d="M10.5 24C16 27.8 23.5 29.6 30.5 29.6C36.5 29.6 41.5 27.4 45 23.7C42.5 29.2 37 33.8 30 33.8C22.5 33.8 15 30.4 10.5 24Z"
+      fill={tones.belly}
+    />
+    {marks}
+    <path
+      d="M36.6 16.4C34.2 20.6 34.2 27.4 36.6 31.6"
+      fill="none"
+      opacity="0.75"
+      stroke={tones.fin}
+      strokeLinecap="round"
+      strokeWidth="1.2"
+    />
+    <path d="M33.4 25.4C30.6 24.6 27.8 26 26.6 28.8C29.4 29.6 32.2 28.4 33.4 25.4Z" fill={tones.back} />
+    <path d="M44.8 23.9l-2.5 1.2" stroke={tones.fin} strokeLinecap="round" />
+    <circle cx="40.2" cy="21.4" fill={palette.white} r="2.2" />
+    <circle cx="40.7" cy="21.4" fill={tones.fin} r="1.15" />
+  </>
 );
 
 const ground = (rx = 16, cx = 24, cy = 41.4) => <ellipse cx={cx} cy={cy} fill={art.shadow} rx={rx} ry="2.8" />;
@@ -125,6 +205,22 @@ const stake = (x: number, rotation: number) => (
   </g>
 );
 
+// A patch of sea for the things that stand or float in it
+const water = (rx = 21, cx = 24, cy = 39.4) => (
+  <g>
+    <ellipse cx={cx} cy={cy} fill={palette.sky} rx={rx} ry="4.2" />
+    <path
+      d={`M${cx - rx * 0.66} ${cy - 0.4}q1.6 -1.4 3.2 0t3.2 0M${cx + rx * 0.3} ${cy + 0.2}q1.6 -1.4 3.2 0t3.2 0M${
+        cx - rx * 0.2
+      } ${cy + 2.2}q1.6 -1.4 3.2 0t3.2 0`}
+      fill="none"
+      opacity="0.85"
+      stroke={palette.skyWash}
+      strokeLinecap="round"
+    />
+  </g>
+);
+
 const wheatHead = (cx: number, cy: number, rotation: number) => (
   <g transform={`rotate(${rotation} ${cx} ${cy})`}>
     <ellipse cx={cx} cy={cy} fill={art.wheat} rx="3.3" ry="7.2" />
@@ -137,14 +233,27 @@ const ART: Record<string, ReactNode> = {
   animal_hide: (
     <>
       <path
-        d="M24 5.5c2.6 0 3.6 2.8 5.8 4L38.5 6.5l-1 8.5c-.6 3-1.9 5.2-1.9 8.4 0 4 2 7 6.4 10.8l-5.4 6.3-5-3.9C29.4 39 27 42 24 42s-5.4-3-7.6-5.4l-5 3.9L6 34.2c4.4-3.8 6.4-6.8 6.4-10.8 0-3.2-1.3-5.4-1.9-8.4l-1-8.5L18.2 9.5c2.2-1.2 3.2-4 5.8-4z"
-        fill={art.hideDark}
+        d={HIDE_OUTLINE}
+        fill={art.shadow}
+        stroke={art.shadow}
+        strokeLinejoin="round"
+        strokeWidth="2.2"
+        transform="translate(0 1.4)"
+      />
+      <path d={HIDE_OUTLINE} fill={art.hideDark} stroke={art.hideDark} strokeLinejoin="round" strokeWidth="2.2" />
+      <path d={HIDE_OUTLINE} fill={art.hide} />
+      <path
+        d={HIDE_OUTLINE}
+        fill={art.hideLight}
+        opacity="0.9"
+        transform="translate(24 23.6) scale(0.56 0.6) translate(-24 -24)"
       />
       <path
-        d="M24 8.6c1.7 0 2.6 2.4 5 3.7l6.1-2.1-.6 5.2c-.6 2.8-1.9 5-1.9 8.2 0 4.2 1.9 7.3 5.3 10.4l-2.4 2.8-4.3-3.4C29.2 36 27 38.8 24 38.8S18.8 36 16.8 33.4l-4.3 3.4-2.4-2.8c3.4-3.1 5.3-6.2 5.3-10.4 0-3.2-1.3-5.4-1.9-8.2l-.6-5.2 6.1 2.1c2.4-1.3 3.3-3.7 5-3.7z"
-        fill={art.hide}
+        d="M22 16.5l1 2M26.2 19.5l1 2M21.6 24l1 2M26 27.5l1 2"
+        stroke={art.hide}
+        strokeLinecap="round"
+        strokeWidth="1.2"
       />
-      <path d="M24 14c3 0 5.2 3.6 5.2 9S27 33.5 24 33.5 18.8 28.4 18.8 23 21 14 24 14z" fill={art.hideLight} />
     </>
   ),
   axe: (
@@ -272,18 +381,6 @@ const ART: Record<string, ReactNode> = {
       />
     </>
   ),
-  flour: (
-    <>
-      {ground(15)}
-      <path d="M16.5 15.5L12.5 8.5L20 11.5L24 8.5L28 11.5L35.5 8.5L31.5 15.5Z" fill={CLOTH_SHADE} />
-      <path d="M11.5 40.5C8.5 31 10.5 20.5 16 15.5h16c5.5 5 7.5 15.5 4.5 25z" fill={art.cloth} />
-      <path d="M28 15.5h4c5.5 5 7.5 15.5 4.5 25H29c3-8 3-17-1-25z" fill={CLOTH_SHADE} />
-      <rect fill={art.wood} height="3.2" rx="1.6" width="18" x="15" y="14" />
-      <ellipse cx="22.5" cy="27.5" fill={art.wheat} rx="2.6" ry="5.6" transform="rotate(-14 22.5 27.5)" />
-      <path d="M21.5 33.5L20.5 37" stroke={art.wheatDark} strokeLinecap="round" strokeWidth="1.4" />
-      <path d="M22.8 22.8L21.6 32.5" stroke={art.wheatDark} strokeLinecap="round" />
-    </>
-  ),
   forest: (
     <>
       <ellipse cx="24" cy="38.5" fill={GRASS} rx="21" ry="5" />
@@ -309,37 +406,6 @@ const ART: Record<string, ReactNode> = {
       <path d="M17.5 40.5V32.5c0-6 13-6 13 0v8z" fill={art.coalDark} />
       <path d="M19.5 40.5c-1-5 2.5-6 3.5-10.5 2 2.5 3 3 3.5 1.5 2.5 3 3 6 2 9z" fill={FIRE} />
       <path d="M22 40.5c-.5-3 1.5-4 2-6.5 1.5 2 2.5 4 2 6.5z" fill={FIRE_BRIGHT} />
-    </>
-  ),
-  infantry: (
-    <>
-      {ground(14)}
-      <path d="M37 41.5V6" stroke={art.wood} strokeLinecap="round" strokeWidth="2.4" />
-      <path d="M37 0.8L40.2 8H33.8Z" fill={art.ironLight} />
-      <rect fill={art.woodDark} height="9.5" rx="1.6" width="4.8" x="18.6" y="31" />
-      <rect fill={art.woodDark} height="9.5" rx="1.6" width="4.8" x="24.6" y="31" />
-      <rect fill={palette.ink} height="3.4" rx="1.6" width="6.2" x="17.6" y="38" />
-      <rect fill={palette.ink} height="3.4" rx="1.6" width="6.2" x="24.2" y="38" />
-      <path d="M16.6 34L18.2 26H29.8L31.4 34Z" fill={palette.ember} />
-      <path d="M24 26h5.8l1.6 8H26z" fill={palette.emberDeep} />
-      <path d="M31 22.5L36.8 25.5" stroke={palette.ember} strokeLinecap="round" strokeWidth="4" />
-      <circle cx="37" cy="25.6" fill={SKIN} r="2.3" />
-      <path d="M16.5 22.5c0-2.2 1.8-3.6 4-3.6h7c2.2 0 4 1.4 4 3.6V29h-15z" fill={art.iron} />
-      <path d="M18.4 27.5v-4.8c0-1.3.9-2.1 2.2-2.1h1.6c-1.3 1.6-1.6 4.2-1.6 6.9z" fill={art.ironLight} />
-      <rect fill={art.woodDark} height="2.4" width="15" x="16.5" y="27.6" />
-      <circle cx="24" cy="13.6" fill={SKIN} r="6.2" />
-      <path d="M17.2 12.6C17.2 3.8 30.8 3.8 30.8 12.6z" fill={art.iron} />
-      <path d="M19.4 11c.3-3.2 2.1-4.8 4.4-5.1-1.5 1.3-2.2 3-2.5 5.1z" fill={art.ironLight} />
-      <rect fill={art.ironDark} height="2.5" rx="1.25" width="15.2" x="16.4" y="11" />
-      <rect fill={art.ironDark} height="5" rx="1" width="2" x="23" y="12" />
-      <path d="M20.6 5.8C21 0.9 27 0.9 27.4 5.8z" fill={palette.ember} />
-      <path d="M24 2.1c1.9 0 3.2 1.3 3.4 3.7H24z" fill={palette.emberDeep} />
-      <circle cx="15" cy="28.6" fill={art.ironDark} r="8.4" />
-      <circle cx="15" cy="28.6" fill={palette.ember} r="6.8" />
-      <path d="M15 21.8a6.8 6.8 0 016.8 6.8H15z" fill={palette.emberDeep} />
-      <path d="M15 35.4a6.8 6.8 0 01-6.8-6.8H15z" fill={palette.emberDeep} />
-      <circle cx="15" cy="28.6" fill={palette.goldBright} r="2.4" />
-      <circle cx="15" cy="28.6" fill={palette.gold} r="1.1" />
     </>
   ),
   iron_deposit: (
@@ -424,7 +490,7 @@ const ART: Record<string, ReactNode> = {
       <circle cx="13.8" cy="38" fill={art.woodCut} r="2.3" />
     </>
   ),
-  mine: (
+  iron_mine: (
     <>
       {ground(22)}
       <path d="M3 40.5C5 25 13 12 24 12s19 13 21 28.5z" fill={ROCK} />
@@ -442,6 +508,46 @@ const ART: Record<string, ReactNode> = {
       <rect fill={art.woodLight} height="4.6" rx="1.2" width="25" x="11.5" y="20.8" />
       <path d="M37 31l3-1.5 1.5 3-3 1.5z" fill={art.ore} />
       <path d="M7.5 35.5l2.5-1 1 2.5-2.5 1z" fill={art.ore} />
+    </>
+  ),
+  marketplace: (
+    <>
+      {ground(21)}
+      <rect fill={PLUM_DARK} height="8.4" width="33" x="7.5" y="27" />
+      <path d="M7.4 28V41M40.6 28V41" stroke={art.woodDark} strokeWidth="2.4" />
+      <path d="M11.2 35.2c-2-1.5-2-4.9.5-6.1v-1.3h3.6v1.3c2.5 1.2 2.5 4.6.5 6.1Z" fill={art.ore} />
+      <rect fill={art.hideDark} height="1.4" rx="0.7" width="5" x="11" y="27.4" />
+      <circle cx="31.2" cy="32.8" fill={palette.gold} r="2.4" />
+      <circle cx="36" cy="32.8" fill={palette.sky} r="2.4" />
+      <circle cx="33.6" cy="29.2" fill={BARN} r="2.4" />
+      <path d="M31.2 32.8h0M36 32.8h0M33.6 29.2h0" stroke={art.cloth} strokeLinecap="round" strokeWidth="1.6" />
+      <rect fill={art.wood} height="5.6" width="31" x="8.5" y="35.4" />
+      <rect fill={art.woodDark} height="5.6" opacity="0.45" width="7" x="32.5" y="35.4" />
+      <rect fill={art.woodLight} height="2" rx="0.6" width="33" x="7.5" y="34.4" />
+      <path d="M8 19.5H40L44 28.2H4Z" fill={art.cloth} />
+      <path d="M8 19.5H14.4L12 28.2H4ZM20.8 19.5H27.2L28 28.2H20ZM33.6 19.5H40L44 28.2H36Z" fill={PLUM} />
+      <path d="M27.2 19.5H33.6L36 28.2H28Z" fill={CLOTH_SHADE} opacity="0.7" />
+      <path d="M33.6 19.5H40L44 28.2H36Z" fill={PLUM_DARK} opacity="0.45" />
+      <path d="M12 27.8h8v1.2a4 2.4 0 01-8 0ZM28 27.8h8v1.2a4 2.4 0 01-8 0Z" fill={art.cloth} />
+      <path d="M4 27.8h8v1.2a4 2.4 0 01-8 0ZM20 27.8h8v1.2a4 2.4 0 01-8 0ZM36 27.8h8v1.2a4 2.4 0 01-8 0Z" fill={PLUM} />
+      <rect fill={art.woodDark} height="1.7" rx="0.8" width="34" x="7" y="18.7" />
+      <rect fill={art.stoneLight} height="3" rx="1" width="10" x="19" y="38.2" />
+      <rect fill={art.stoneBright} height="1.3" rx="0.6" width="10" x="19" y="38.2" />
+      <rect fill={palette.gold} height="33" width="3.4" x="22.3" y="5.6" />
+      <rect fill={palette.goldDeep} height="33" opacity="0.5" width="1.2" x="24.5" y="5.6" />
+      <path
+        d="M8 9.8L2.8 15.8M8 9.8L13.2 15.8M40 7.6L34.8 13.4M40 7.6L45.2 13.4"
+        stroke={palette.goldDeep}
+        strokeWidth="1.1"
+      />
+      <path d="M8 9.8L40 7.6" stroke={palette.gold} strokeLinecap="round" strokeWidth="3" />
+      <path d="M1.8 15.8h12.4c0 3.3-2.8 5.2-6.2 5.2s-6.2-1.9-6.2-5.2Z" fill={palette.gold} />
+      <path d="M9.6 15.8h4.6c0 3.3-2.8 5.2-6.2 5.2c1.5-1.3 1.9-3 1.6-5.2Z" fill={palette.goldDeep} opacity="0.45" />
+      <rect fill={palette.goldBright} height="1.6" rx="0.8" width="13.4" x="1.3" y="15" />
+      <path d="M33.8 13.4h12.4c0 3.3-2.8 5.2-6.2 5.2s-6.2-1.9-6.2-5.2Z" fill={palette.gold} />
+      <path d="M41.6 13.4h4.6c0 3.3-2.8 5.2-6.2 5.2c1.5-1.3 1.9-3 1.6-5.2Z" fill={palette.goldDeep} opacity="0.45" />
+      <rect fill={palette.goldBright} height="1.6" rx="0.8" width="13.4" x="33.3" y="12.6" />
+      <circle cx="24" cy="5.2" fill={palette.goldBright} r="2.7" />
     </>
   ),
   pack: (
@@ -541,6 +647,51 @@ const ART: Record<string, ReactNode> = {
       <rect fill={art.stoneBright} height="2.4" rx="1" width="10" x="16" y="14.5" />
     </>
   ),
+  shipping_depot: (
+    <>
+      {ground(20, 22.5)}
+      <rect fill={PLASTER} height="20.5" width="27" x="12" y="20" />
+      <rect fill={PLASTER_SHADE} height="20.5" opacity="0.6" width="6.5" x="32.5" y="20" />
+      <path d="M12.9 20.5V30M38.1 20.5V40.5" stroke={art.woodDark} strokeWidth="1.8" />
+      <path d="M29.6 40.5V30.4a3.8 3.8 0 0 1 7.6 0V40.5Z" fill={art.woodDark} />
+      <path d="M30.8 40.5V30.5a2.6 2.6 0 0 1 5.2 0V40.5Z" fill={DEPOT} />
+      <path d="M33.4 28.2V40.5" opacity="0.7" stroke={DEPOT_DARK} strokeWidth="0.8" />
+      <path d="M8 21L25.5 3.5L43 21Z" fill={DEPOT} />
+      <path
+        d="M22 9.5h7v5.8h-7ZM13.8 15.3H18.5V21H11.5V17.6ZM32.5 15.3H37.2L39.5 17.6V21H32.5Z"
+        fill={DEPOT_LIGHT}
+        opacity="0.6"
+      />
+      <path d="M18.5 15.3h7V21h-7Z" fill={DEPOT_DARK} opacity="0.35" />
+      <path d="M25.5 3.5L43 21H33.5Z" fill={DEPOT_DARK} opacity="0.55" />
+      <path
+        d={
+          'M19.6 9.5H31.4M13.9 15.3H37.1M25.5 5V9.5M22 9.5V15.3M29 9.5V15.3' +
+          'M11.5 17.7V21M18.5 15.3V21M25.5 15.3V21M32.5 15.3V21M39.5 17.7V21'
+        }
+        opacity="0.8"
+        stroke={DEPOT_DARK}
+        strokeWidth="0.8"
+      />
+      <path d="M8.7 20.5L25.5 3.6" stroke={DEPOT_LIGHT} strokeLinecap="round" strokeWidth="1.1" />
+      <rect fill={art.woodDark} height="1.9" rx="0.9" width="33" x="9" y="20.2" />
+      <path d="M4 30.6V27.4a3.2 3.2 0 0 1 3.2-3.2h6.1a3.2 3.2 0 0 1 3.2 3.2V30.6Z" fill={art.cloth} />
+      <path d="M12.3 24.2h1a3.2 3.2 0 0 1 3.2 3.2V30.6H12.3Z" fill={CLOTH_SHADE} />
+      <path d="M8.1 24.5V30.6M12.3 24.5V30.6" opacity="0.8" stroke={CLOTH_SHADE} strokeWidth="0.9" />
+      {crate(17.8, 23.6, 6.6)}
+      <rect fill={DEPOT} height="6" rx="0.8" width="25.5" x="2.5" y="29.8" />
+      <rect fill={DEPOT_LIGHT} height="1.6" rx="0.8" width="25.5" x="2.5" y="29.8" />
+      <rect fill={DEPOT_DARK} height="1.5" width="25.5" x="2.5" y="34.3" />
+      <circle cx="9" cy="36.4" fill={art.woodDark} r="5" />
+      <circle cx="9" cy="36.4" fill={art.woodCut} r="3.3" />
+      <path d="M9 33.1v6.6M5.7 36.4h6.6" stroke={art.wood} strokeWidth="1" />
+      <circle cx="9" cy="36.4" fill={art.woodDark} r="1.3" />
+      <circle cx="21.5" cy="36.4" fill={art.woodDark} r="5" />
+      <circle cx="21.5" cy="36.4" fill={art.woodCut} r="3.3" />
+      <path d="M21.5 33.1v6.6M18.2 36.4h6.6" stroke={art.wood} strokeWidth="1" />
+      <circle cx="21.5" cy="36.4" fill={art.woodDark} r="1.3" />
+    </>
+  ),
   stone: (
     <>
       {ground(19)}
@@ -597,6 +748,40 @@ const ART: Record<string, ReactNode> = {
     </>
   ),
   tnb: <image height="36" href={tnbLogo} width="36" x="6" y="6" />,
+  town_hall: (
+    <>
+      {ground(21)}
+      <rect fill={LIMESTONE} height="12" width="12.8" x="17.6" y="8.6" />
+      <rect fill={LIMESTONE_SHADE} height="12" opacity="0.7" width="3.8" x="26.6" y="8.6" />
+      <path d="M17.8 7.2a6.2 4.8 0 0 1 12.4 0Z" fill={palette.gold} />
+      <path d="M24 2.4a6.2 4.8 0 0 1 6.2 4.8H25.8c0.4-1.9-0.2-3.5-1.8-4.8Z" fill={palette.goldDeep} opacity="0.45" />
+      <circle cx="24" cy="2.1" fill={palette.goldBright} r="1.4" />
+      <rect fill={LIMESTONE_SHADE} height="2.1" rx="0.8" width="16.4" x="15.8" y="6.8" />
+      <circle cx="24" cy="13.3" fill={palette.gold} r="4" />
+      <circle cx="24" cy="13.3" fill={LIMESTONE_LIGHT} r="2.9" />
+      <path d="M24 13.5V11.3M24 13.3H25.7" stroke={HOLLOW} strokeLinecap="round" strokeWidth="1" />
+      <rect fill={HOLLOW} height="7.3" width="33" x="7.5" y="29.9" />
+      <path d="M20.9 29.9h6.2v6.6l-3.1-2.2l-3.1 2.2Z" fill={BARN} />
+      <path d="M24 29.9h3.1v6.6l-3.1-2.2Z" fill={BARN_DARK} opacity="0.55" />
+      <path
+        d="M7.5 29.9h4.4v7.3h-4.4ZM15.4 29.9h4.4v7.3h-4.4ZM28.2 29.9h4.4v7.3h-4.4ZM36.1 29.9h4.4v7.3h-4.4Z"
+        fill={LIMESTONE}
+      />
+      <path
+        d="M10.4 29.9h1.5v7.3h-1.5ZM18.3 29.9h1.5v7.3h-1.5ZM31.1 29.9h1.5v7.3h-1.5ZM39 29.9h1.5v7.3h-1.5Z"
+        fill={LIMESTONE_SHADE}
+      />
+      <path d="M6 28L24 20.3L42 28Z" fill={LIMESTONE} />
+      <path d="M24 20.3L42 28H32Z" fill={LIMESTONE_SHADE} opacity="0.6" />
+      <circle cx="24" cy="24.9" fill="none" r="1.5" stroke={palette.gold} strokeWidth="1.1" />
+      <path d="M24 17.2L46.3 26.6L45 28.8L24 20L3 28.8L1.7 26.6Z" fill={SLATE} />
+      <path d="M24 17.2L46.3 26.6L45 28.8L24 20Z" fill={SLATE_DARK} opacity="0.55" />
+      <rect fill={LIMESTONE} height="2.3" width="38" x="5" y="27.6" />
+      <rect fill={LIMESTONE_SHADE} height="0.9" width="38" x="5" y="29" />
+      <rect fill={LIMESTONE} height="2" width="37" x="5.5" y="37.2" />
+      <rect fill={LIMESTONE_SHADE} height="2.3" rx="0.6" width="41" x="3.5" y="39" />
+    </>
+  ),
   treasury: (
     <>
       {ground(20)}
@@ -639,18 +824,32 @@ const ART: Record<string, ReactNode> = {
   warehouse: (
     <>
       {ground(21)}
-      <rect fill={art.woodLight} height="19.5" rx="1" width="35" x="6.5" y="21.5" />
-      <path d="M12 21.5v19.5M36 21.5v19.5" opacity="0.6" stroke={art.wood} strokeWidth="1.1" />
-      <rect fill={HOLLOW} height="15" rx="1" width="18" x="15" y="26" />
-      <path d="M15 26L9.5 28.2V41H15Z" fill={art.wood} />
-      <path d="M33 26L38.5 28.2V41H33Z" fill={art.woodDark} />
-      {crate(16.8, 32.8, 8.2)}
-      {crate(25.4, 34.2, 6.8)}
-      <rect fill={art.woodDark} height="2.2" rx="1" width="21" x="13.5" y="24.5" />
-      <path d="M2.5 23.5L24 6L45.5 23.5Z" fill={ROOF} />
-      <path d="M24 6L45.5 23.5H34.5Z" fill={ROOF_DARK} />
-      <circle cx="24" cy="16.8" fill={art.cloth} r="3.3" />
-      <path d="M24 13.5v6.6M20.7 16.8h6.6" stroke={ROOF_DARK} strokeWidth="1" />
+      <rect fill={art.woodLight} height="19.5" width="34" x="7" y="21.5" />
+      <path d="M12 23v18M36 23v18" opacity="0.6" stroke={art.wood} strokeWidth="1.1" />
+      <path d="M7.9 22V41M40.1 22V41" stroke={art.woodDark} strokeWidth="1.8" />
+      <rect fill={HOLLOW} height="14.5" width="18" x="15" y="26.5" />
+      {crate(25, 33.8, 7.2)}
+      <rect fill={DOOR} height="14.5" width="9" x="15" y="26.5" />
+      <path d="M18 26.5V41M21 26.5V41" opacity="0.7" stroke={DOOR_DARK} strokeWidth="0.8" />
+      <path d="M15 29.8h7.2M15 37.6h7.2" stroke={ROCK_DARK} strokeWidth="1.1" />
+      <path d="M33 26.5L38.4 28.7V41H33Z" fill={DOOR_DARK} />
+      <rect fill={art.woodDark} height="2.2" rx="1" width="21" x="13.5" y="24.6" />
+      <path d="M2.5 23.5L24 6L45.5 23.5Z" fill={SHINGLE} />
+      <path d="M12 17.6h6v5.9h-6ZM21 11.8h6v5.8h-6ZM30 17.6h6v5.9h-6Z" fill={SHINGLE_LIGHT} opacity="0.6" />
+      <path d="M15 13.3L16.9 11.8H21V17.6H15ZM18 17.6h6v5.9h-6Z" fill={SHINGLE_DARK} opacity="0.35" />
+      <path d="M24 6L45.5 23.5H34.5Z" fill={SHINGLE_DARK} opacity="0.55" />
+      <path
+        d={
+          'M16.9 11.8H31.1M9.8 17.6H38.2M24 7.4V11.8M15 13.4V17.6M21 11.8V17.6M27 11.8V17.6M33 13.4V17.6' +
+          'M6 20.7V23.5M12 17.6V23.5M18 17.6V23.5M24 17.6V23.5M30 17.6V23.5M36 17.6V23.5M42 20.7V23.5'
+        }
+        opacity="0.8"
+        stroke={SHINGLE_DARK}
+        strokeWidth="0.8"
+      />
+      <path d="M3.2 23L24 6.1" stroke={SHINGLE_LIGHT} strokeLinecap="round" strokeWidth="1.1" />
+      <rect fill={art.woodDark} height="1.9" rx="0.9" width="41" x="3.5" y="22.7" />
+      {crate(8.6, 34.8, 6.2)}
     </>
   ),
   wheat: (
@@ -714,14 +913,531 @@ const ART: Record<string, ReactNode> = {
       <path d="M7 28.5H41M7 34.5H41" opacity="0.7" stroke={art.wood} strokeWidth="1.1" />
       <rect fill={HOLLOW} height="13.5" rx="1" width="20" x="14" y="27" />
       <path d="M17 31.5h14.5v2.3L27.5 35v2l2.8 3.5H18l2.8-3.5v-2L15 33z" fill={art.ironLight} />
-      <path d="M3 25.5L24 8L45 25.5Z" fill={ROOF} />
-      <path d="M24 8L45 25.5H35Z" fill={ROOF_DARK} />
+      <path d="M3 25.5L24 8L45 25.5Z" fill={TILE} />
+      <path d="M24 8L45 25.5H35Z" fill={TILE_DARK} />
       <circle cx="24" cy="18" fill={art.cloth} r="4.6" />
       <path d="M22.2 20.5L25 16.5" stroke={art.woodDark} strokeLinecap="round" strokeWidth="1.5" />
       <path d="M23.2 14.8L27.2 16.8L26.2 18.8L22.2 16.8Z" fill={art.ironDark} />
     </>
   ),
+  fish: (
+    <>
+      {ground(15, 24, 41.6)}
+      <g transform="rotate(-9 24 24)">
+        {fish(
+          {back: FISH_DARK, belly: FISH_BELLY, body: FISH, fin: FISH_FIN},
+          <>
+            <path
+              d="M18.6 21.6q1.9 2.2 0 4.4M23.2 20.4q1.9 2.2 0 4.4M23.2 25.4q1.9 2.2 0 4.4M27.8 21.6q1.9 2.2 0 4.4"
+              fill="none"
+              opacity="0.6"
+              stroke={FISH_DARK}
+              strokeLinecap="round"
+            />
+            <path
+              d="M22.5 16.4C25.5 15 29 14.8 32 15.4"
+              fill="none"
+              opacity="0.5"
+              stroke={FISH_BELLY}
+              strokeLinecap="round"
+            />
+          </>,
+        )}
+      </g>
+    </>
+  ),
+  smoked_fish: (
+    <>
+      {ground(15, 24, 41.6)}
+      <path
+        d="M17.5 13.5c-2.6-2.6 2.4-4.6-.2-7.6M27.5 12c-2.6-2.6 2.4-4.8-.2-8"
+        fill="none"
+        opacity="0.75"
+        stroke={art.stone}
+        strokeLinecap="round"
+        strokeWidth="1.8"
+      />
+      <g transform="translate(2 6) scale(0.92)">
+        {fish(
+          {back: SMOKED_DARK, belly: SMOKED_BELLY, body: SMOKED, fin: SMOKED_FIN},
+          <path
+            d="M18.4 20.4l3 7.6M23.6 19.2l3.2 8.8M29 19.8l2.6 7.4"
+            stroke={SMOKED_BELLY}
+            strokeLinecap="round"
+            strokeWidth="1.7"
+          />,
+        )}
+      </g>
+    </>
+  ),
+  oil: (
+    <>
+      {ground(18, 24.5)}
+      <path d="M9.5 12.5Q7 26.5 9.5 39.5Q19 42.6 28.5 39.5Q31 26.5 28.5 12.5Z" fill={art.wood} />
+      <path d="M9.5 12.5Q7 26.5 9.5 39.5Q11.6 40.2 13.8 40.6Q11.6 26.5 13.8 12.5Z" fill={art.woodLight} />
+      <path
+        d="M24.2 12.5Q26.6 26.5 24.2 40.6Q26.4 40.2 28.5 39.5Q31 26.5 28.5 12.5Z"
+        fill={art.woodDark}
+        opacity="0.55"
+      />
+      <path
+        d="M17 13Q16.4 26.5 17 41M21 13Q21.6 26.5 21 41"
+        fill="none"
+        opacity="0.35"
+        stroke={art.woodDark}
+        strokeWidth="0.8"
+      />
+      <path d="M8.6 18.2Q19 21 29.4 18.2M8.4 34Q19 36.8 29.6 34" fill="none" stroke={art.ironDark} strokeWidth="2.4" />
+      <path
+        d="M10 18.5Q13 19.3 16 19.7M9.8 34.3Q12.8 35.1 15.8 35.5"
+        fill="none"
+        opacity="0.8"
+        stroke={art.ironLight}
+        strokeLinecap="round"
+      />
+      <ellipse cx="19" cy="12.5" fill={art.woodDark} rx="9.5" ry="3.3" />
+      <ellipse cx="19" cy="12.7" fill={art.coalDark} rx="7.8" ry="2.3" />
+      <path d="M14 12.2c1.6-.8 3.6-1 5.6-.9" fill="none" stroke={art.coalLight} strokeLinecap="round" />
+      <path d="M21.6 14.4V22.4a1.7 1.7 0 003.4 0V14Z" fill={art.coalDark} />
+      <path
+        d="M37 24.5C34.6 29.4 31.6 32.6 31.6 36a5.4 5.4 0 0010.8 0C42.4 32.6 39.4 29.4 37 24.5Z"
+        fill={art.coalDark}
+      />
+      <path
+        d="M34.2 35.4a2.9 2.9 0 002.4 3.2"
+        fill="none"
+        stroke={art.coalLight}
+        strokeLinecap="round"
+        strokeWidth="1.4"
+      />
+    </>
+  ),
+  house: (
+    <>
+      {ground(21)}
+      <rect fill={art.stone} height="12" width="5.2" x="31.5" y="8" />
+      <rect fill={art.stoneLight} height="2.6" rx="1" width="7.4" x="30.4" y="6.4" />
+      <path d="M9 40.5V25L24 11.5L39 25V40.5Z" fill={PLASTER} />
+      <path d="M24 11.5L39 25V40.5H33.5V20Z" fill={PLASTER_SHADE} opacity="0.6" />
+      <path
+        d="M9.8 25.2V40.5M38.2 25.2V40.5M9 25.6H39M24 13V25.6M16.5 25.2L24 19L31.5 25.2"
+        fill="none"
+        stroke={art.woodDark}
+        strokeWidth="1.6"
+      />
+      <rect fill={art.woodDark} height="12" rx="1" width="8" x="13.5" y="28.5" />
+      <rect fill={art.wood} height="10.6" rx="0.6" width="6" x="14.5" y="29.9" />
+      <circle cx="19" cy="35.4" fill={palette.goldBright} r="0.8" />
+      <rect fill={art.woodDark} height="7.6" rx="0.8" width="9" x="25.8" y="28.6" />
+      <rect fill={GLASS} height="5.4" width="6.8" x="26.9" y="29.7" />
+      <path d="M30.3 29.7v5.4M26.9 32.4h6.8" stroke={art.woodDark} strokeWidth="0.9" />
+      <rect fill={art.wood} height="1.8" rx="0.6" width="10" x="25.3" y="36.2" />
+      <circle cx="27.4" cy="35.8" fill={BARN} r="1" />
+      <circle cx="30.3" cy="35.5" fill={palette.goldBright} r="1" />
+      <circle cx="33.2" cy="35.8" fill={BARN} r="1" />
+      <path d="M24 5.5L45.5 25.3L42.3 28.6L24 11.8L5.7 28.6L2.5 25.3Z" fill={TILE} />
+      <path d="M24 9.6L43.7 27.2L42.3 28.6L24 11.8L5.7 28.6L4.3 27.2Z" fill={TILE_DARK} />
+      <path
+        d="M19.4 9.8l2.2 2.4M14.4 14.4l2.2 2.4M9.4 19l2.2 2.4M28.6 9.8l-2.2 2.4M33.6 14.4l-2.2 2.4M38.6 19l-2.2 2.4"
+        opacity="0.7"
+        stroke={TILE_DARK}
+        strokeWidth="0.9"
+      />
+      <circle cx="41.6" cy="38.2" fill={art.foliage} r="3.2" />
+      <circle cx="44" cy="39.6" fill={art.foliageLight} r="2" />
+      <circle cx="5.6" cy="39.2" fill={art.foliageDark} r="2.4" />
+    </>
+  ),
+  food_store: (
+    <>
+      {ground(21)}
+      <rect fill={PLASTER} height="21" width="34" x="7" y="20" />
+      <rect fill={HOLLOW} height="18" width="29" x="9.5" y="23" />
+      <path d="M8.2 20V41M39.8 20V41" stroke={art.woodDark} strokeWidth="2.6" />
+      <path d="M2.5 20.5L24 4.5L45.5 20.5Z" fill={THATCH} />
+      <path d="M24 4.5L45.5 20.5H35Z" fill={THATCH_DARK} />
+      <path
+        d="M17.5 12.6l-2.4 3.2M22.4 9.4l-2.2 3.4M12.6 16.2l-2.2 2.6M24 13.4l-2.2 3.4"
+        opacity="0.55"
+        stroke={THATCH_DARK}
+        strokeLinecap="round"
+        strokeWidth="1.1"
+      />
+      <path
+        d={
+          'M9.75 19.5h4.75v3.4a2.375 2.375 0 01-4.75 0ZM19.25 19.5h4.75v3.4a2.375 2.375 0 01-4.75 0Z' +
+          'M28.75 19.5h4.75v3.4a2.375 2.375 0 01-4.75 0ZM38.25 19.5h4.75v3.4a2.375 2.375 0 01-4.75 0Z'
+        }
+        fill={art.cloth}
+      />
+      <path
+        d={
+          'M5 19.5h4.75v3.4a2.375 2.375 0 01-4.75 0ZM14.5 19.5h4.75v3.4a2.375 2.375 0 01-4.75 0Z' +
+          'M24 19.5h4.75v3.4a2.375 2.375 0 01-4.75 0ZM33.5 19.5h4.75v3.4a2.375 2.375 0 01-4.75 0Z'
+        }
+        fill={BARN}
+      />
+      <rect fill={art.woodDark} height="1.6" rx="0.8" width="40" x="4" y="18.6" />
+      <rect fill={art.wood} height="5.4" width="13" x="17.5" y="35.8" />
+      <rect fill={art.woodLight} height="1.9" rx="0.6" width="15" x="16.5" y="34.6" />
+      <path
+        d="M17.6 32.2c0-3.3 2.9-5.2 6.4-5.2s6.4 1.9 6.4 5.2c0 1.8-1.4 2.6-6.4 2.6s-6.4-.8-6.4-2.6Z"
+        fill={CRUST_DARK}
+      />
+      <path d="M17.8 31.4c.4-2.8 3-4.4 6.2-4.4s5.8 1.6 6.2 4.4c-.6 1.4-2.4 2-6.2 2s-5.6-.6-6.2-2Z" fill={CRUST} />
+      <path
+        d="M20.6 28.8l1.5 2.7M23.6 28.2l1.5 2.7M26.6 28.6l1.4 2.5"
+        stroke={art.bread}
+        strokeLinecap="round"
+        strokeWidth="1.3"
+      />
+      <path d="M4.4 41.6c-1.8-3.4-1.5-7.4.9-10.2h11.4c2.4 2.8 2.7 6.8.9 10.2Z" fill={art.cloth} />
+      <path d="M12.6 31.4h4.1c2.4 2.8 2.7 6.8.9 10.2h-4.6c1.5-3.4 1.4-7-.4-10.2Z" fill={CLOTH_SHADE} />
+      <path d="M5.8 30.2c1.6-4 8.8-4 10.4 0Z" fill={art.wheat} />
+      <path
+        d="M8.6 28.6l1 1.1M11 27.8v1.5M13.4 28.6l-1 1.1"
+        stroke={art.wheatLight}
+        strokeLinecap="round"
+        strokeWidth="1"
+      />
+      <rect fill={PLASTER_LIGHT} height="2.6" rx="1.3" width="13" x="4.5" y="29.6" />
+      <path d="M7.4 35.2h3.2M8.2 37.6h1.6" opacity="0.7" stroke={CLOTH_SHADE} strokeLinecap="round" strokeWidth="1" />
+      <g transform="rotate(-16 34.8 31)">
+        <path d="M33.2 31c-.7-2.8-.1-5.2 1.6-7.2c1.7 2 2.3 4.4 1.6 7.2Z" fill={FISH} />
+        <path d="M34.8 24.8l-2.3-3.6l2.3 1l2.3-1Z" fill={FISH_FIN} />
+      </g>
+      <g transform="rotate(15 39.2 31)">
+        <path d="M37.6 31c-.7-2.8-.1-5.2 1.6-7.2c1.7 2 2.3 4.4 1.6 7.2Z" fill={FISH_DARK} />
+        <path d="M39.2 24.8l-2.3-3.6l2.3 1l2.3-1Z" fill={FISH_FIN} />
+      </g>
+      <path d="M32.2 30h9.6c1.7 3.7 1.7 7.9 0 11.6h-9.6c-1.7-3.7-1.7-7.9 0-11.6Z" fill={art.wood} />
+      <path d="M38.6 30h3.2c1.7 3.7 1.7 7.9 0 11.6h-3.2c1.2-3.7 1.2-7.9 0-11.6Z" fill={art.woodDark} />
+      <path d="M33.4 30h2.2c-.9 3.7-.9 7.9 0 11.6h-2.2c-1.4-3.7-1.4-7.9 0-11.6Z" fill={art.woodLight} />
+      <path d="M31.2 33.2h11.6M31.2 38.4h11.6" stroke={art.ironDark} strokeWidth="1.5" />
+      <ellipse cx="37" cy="30.1" fill={FISH_BELLY} rx="4.8" ry="1.3" />
+    </>
+  ),
+  dock: (
+    <>
+      <rect fill={art.woodDark} height="17.5" rx="1" width="3" x="5.5" y="22" />
+      <rect fill={art.woodDark} height="17.5" rx="1" width="3" x="16.5" y="22" />
+      <rect fill={art.woodDark} height="17.5" rx="1" width="3" x="27.5" y="22" />
+      <path d="M8.5 25L16.5 35M19.5 25L27.5 35" stroke={art.wood} strokeWidth="1.3" />
+      {water()}
+      <rect fill={art.woodLight} height="3.6" rx="1" width="31" x="2.5" y="20.4" />
+      <rect fill={art.woodCut} height="1.3" rx="0.65" width="31" x="2.5" y="20.4" />
+      <path d="M8.5 21.8v2.2M14.5 21.8v2.2M20.5 21.8v2.2M26.5 21.8v2.2" stroke={art.wood} strokeWidth="0.8" />
+      <rect fill={art.woodDark} height="7" rx="1.2" width="3" x="29" y="14.4" />
+      <path d="M29 17.4h3M29 19h3" stroke={THATCH} strokeWidth="1.1" />
+      {crate(4.5, 12.4, 8)}
+      <rect fill={art.wood} height="8.6" rx="1.8" width="6.6" x="14.5" y="11.8" />
+      <rect fill={art.woodLight} height="8.6" opacity="0.7" rx="0.9" width="1.8" x="15.3" y="11.8" />
+      <path d="M14.5 14.2h6.6M14.5 18h6.6" stroke={art.ironDark} strokeWidth="1.1" />
+      <path d="M30.6 19.4C31.8 24 30.6 28 29.4 31.8" fill="none" stroke={THATCH_DARK} strokeLinecap="round" />
+      <path d="M36 31L43.6 24.6" stroke={art.woodCut} strokeLinecap="round" strokeWidth="1.3" />
+      <path d="M42.4 25.6l2.6-2.2" stroke={art.woodCut} strokeLinecap="round" strokeWidth="2.6" />
+      <path d="M27.5 31.5H46.5C46 35.4 43.6 37.6 40.4 37.6H33.6C30.4 37.6 28 35.4 27.5 31.5Z" fill={art.wood} />
+      <path d="M27.5 31.5H46.5L46.2 33.1H27.8Z" fill={art.woodLight} />
+      <path d="M33 33.1v1.6h8v-1.6" fill="none" stroke={art.woodDark} strokeWidth="0.9" />
+      <path d="M29.6 37.8q1.6-1.4 3.2 0t3.2 0t3.2 0t3.2 0" fill="none" stroke={palette.skyWash} strokeLinecap="round" />
+    </>
+  ),
+  oil_well: (
+    <>
+      {ground(21)}
+      <path
+        d="M18.5 8.4C18.8 5.6 17.2 4 14.4 4.8C15.2 2 18.4 1 20 2.8C21.6 1 24.8 2 25.6 4.8C22.8 4 21.2 5.6 21.5 8.4Z"
+        fill={art.coalDark}
+      />
+      <circle cx="13.2" cy="7.6" fill={art.coalDark} r="1.1" />
+      <circle cx="26.8" cy="7.6" fill={art.coalDark} r="1.1" />
+      <circle cx="15.4" cy="10.4" fill={art.coalDark} r="0.8" />
+      <circle cx="24.6" cy="10.4" fill={art.coalDark} r="0.8" />
+      <path d="M20 10V40" stroke={art.ironDark} strokeWidth="1.5" />
+      <path
+        d="M16.5 15.5L25.6 24M23.5 15.5L14.4 24M14.4 24L27.6 32.5M25.6 24L12.4 32.5M12.4 32.5L29.6 40.5M27.6 32.5L10.4 40.5"
+        stroke={art.woodLight}
+        strokeWidth="1.2"
+      />
+      <path d="M16.5 15.5H23.5M14.4 24H25.6M12.4 32.5H27.6" stroke={art.woodLight} strokeWidth="1.6" />
+      <path d="M10.4 40.5L18 9.5" stroke={art.wood} strokeLinecap="round" strokeWidth="2.6" />
+      <path d="M29.6 40.5L22 9.5" stroke={art.woodDark} strokeLinecap="round" strokeWidth="2.6" />
+      <rect fill={art.woodDark} height="3" rx="1" width="8.4" x="15.8" y="7.6" />
+      <ellipse cx="20" cy="40.5" fill={art.coalDark} rx="7.4" ry="1.8" />
+      <path
+        d="M15.6 40.2c1.4-.6 3-.8 4.6-.7"
+        fill="none"
+        stroke={art.coalLight}
+        strokeLinecap="round"
+        strokeWidth="0.8"
+      />
+      <path d="M33.4 28.6Q32.2 34.6 33.4 40Q37.4 41.4 41.4 40Q42.6 34.6 41.4 28.6Z" fill={art.wood} />
+      <path d="M33.4 28.6Q32.2 34.6 33.4 40Q34.4 40.4 35.4 40.6Q34.4 34.6 35.4 28.6Z" fill={art.woodLight} />
+      <path
+        d="M32.9 31.6Q37.4 32.8 41.9 31.6M32.9 37Q37.4 38.2 41.9 37"
+        fill="none"
+        stroke={art.ironDark}
+        strokeWidth="1.3"
+      />
+      <ellipse cx="37.4" cy="28.6" fill={art.woodDark} rx="4" ry="1.5" />
+      <ellipse cx="37.4" cy="28.7" fill={art.coalDark} rx="3" ry="1" />
+    </>
+  ),
+  battering_ram: (
+    <>
+      {ground(20, 23)}
+      <rect fill={art.wood} height="3.4" rx="1.4" width="34" x="4" y="30" />
+      <rect fill={art.wood} height="6" rx="1.4" width="37" x="3" y="23" />
+      <rect fill={art.woodLight} height="1.8" opacity="0.8" rx="0.9" width="35" x="4" y="23.6" />
+      <ellipse cx="3.6" cy="26" fill={art.woodCut} rx="1.5" ry="3" />
+      <path d="M14 20.5V29M29 20.5V29" stroke={art.cloth} strokeWidth="1.5" />
+      <path d="M38 22.2h4.4c2.6 0 4.4 1.6 4.4 3.8s-1.8 3.8-4.4 3.8H38Z" fill={art.ironDark} />
+      <path d="M38 22.2h2.4v7.6H38Z" fill={art.iron} />
+      <path d="M41.6 23.7h1.2c1.2 0 2.2.5 2.8 1.3" fill="none" stroke={art.ironLight} strokeLinecap="round" />
+      <rect fill={art.woodDark} height="12" rx="0.8" width="2.6" x="7" y="19.5" />
+      <rect fill={art.woodDark} height="12" rx="0.8" width="2.6" x="33.4" y="19.5" />
+      <path d="M10.5 7.5H32.5L39 20.5H4Z" fill={art.hide} />
+      <path d="M17.5 7.5H25.5L27.5 20.5H15.5Z" fill={art.hideLight} opacity="0.75" />
+      <path d="M17.5 7.5L15.5 20.5M25.5 7.5L27.5 20.5" stroke={art.hideDark} strokeWidth="0.9" />
+      <path d="M6.6 17.6H36.4" opacity="0.85" stroke={art.cloth} strokeDasharray="1.8 1.8" strokeLinecap="round" />
+      <rect fill={art.woodDark} height="2.6" rx="1.3" width="25" x="9" y="6" />
+      <rect fill={art.woodDark} height="2.2" rx="1" width="37" x="3" y="19.4" />
+      <circle cx="11.5" cy="36.3" fill={art.woodDark} r="5.2" />
+      <circle cx="11.5" cy="36.3" fill={art.woodCut} r="1.9" />
+      <circle cx="31.5" cy="36.3" fill={art.woodDark} r="5.2" />
+      <circle cx="31.5" cy="36.3" fill={art.woodCut} r="1.9" />
+    </>
+  ),
+  scorpion: (
+    <>
+      {ground(17)}
+      <path
+        d="M24 25L14.5 40.5M24 25L33.5 40.5M24 25V40.5"
+        stroke={art.woodDark}
+        strokeLinecap="round"
+        strokeWidth="2.6"
+      />
+      <path d="M17.8 35.5H30.2" stroke={art.wood} strokeLinecap="round" strokeWidth="1.8" />
+      <g transform="rotate(48 24 23)">
+        <path
+          d="M17.4 15.2L5.5 19.6M30.6 15.2L42.5 19.6"
+          stroke={art.woodLight}
+          strokeLinecap="round"
+          strokeWidth="2.8"
+        />
+        <path d="M5.8 20L24 33.5L42.2 20" fill="none" stroke={THATCH_DARK} strokeLinejoin="round" strokeWidth="1.1" />
+        <rect fill={art.wood} height="33" rx="1.4" width="4.4" x="21.8" y="8" />
+        <rect fill={art.woodLight} height="33" opacity="0.7" rx="0.7" width="1.4" x="21.8" y="8" />
+        <rect fill={art.woodDark} height="6.4" rx="1.2" width="19" x="14.5" y="11.8" />
+        <rect fill={art.cloth} height="6.4" rx="1" width="2.8" x="16" y="11.8" />
+        <rect fill={art.cloth} height="6.4" rx="1" width="2.8" x="29.2" y="11.8" />
+        <path d="M16 13.6l2.8 1M16 15.6l2.8 1M29.2 13.6l2.8 1M29.2 15.6l2.8 1" stroke={CLOTH_SHADE} strokeWidth="0.8" />
+        <path d="M24 33.5V6.5" stroke={art.woodCut} strokeLinecap="round" strokeWidth="1.5" />
+        <path d="M24 1.5L26.6 7.2H21.4Z" fill={art.ironDark} />
+        <path d="M24 1.5L26.6 7.2H24Z" fill={art.iron} />
+        <path d="M22.4 29.6l1.6 2 1.6-2M22.4 31.8l1.6 2 1.6-2" fill="none" stroke={BARN} strokeLinecap="round" />
+        <rect fill={art.woodDark} height="4.4" rx="1" width="7.4" x="20.3" y="36.8" />
+        <path d="M18.5 39H29.5" stroke={art.ironDark} strokeLinecap="round" strokeWidth="1.2" />
+      </g>
+    </>
+  ),
+  fire_thrower: (
+    <>
+      {ground(18, 19.5)}
+      <rect fill={art.wood} height="9.4" rx="0.8" width="2.4" x="28.4" y="20.4" />
+      <rect fill={art.wood} height="3.6" rx="1.4" width="30.5" x="2" y="29.2" />
+      <rect fill={art.woodLight} height="1.2" opacity="0.7" rx="0.6" width="30.5" x="2" y="29.2" />
+      <path d="M6.5 29.4l1.2-3.6h3.2l1.2 3.6ZM18.5 29.4l1.2-3.6h3.2l1.2 3.6Z" fill={art.woodDark} />
+      <path d="M25.5 20.4L35.4 17.2" stroke={art.ironDark} strokeWidth="3.2" />
+      <path d="M25.5 20.4l2.3-.75M33.6 17.8l2.6-.85" stroke={art.iron} strokeWidth="5.4" />
+      <path d="M4 14.4Q15 10 26 14.4V25.6Q15 30 4 25.6Z" fill={art.woodLight} />
+      <path d="M4 14.4Q15 10 26 14.4V16.6Q15 12.4 4 16.6Z" fill={art.woodCut} />
+      <path d="M4 22.6Q15 26.6 26 22.6V25.6Q15 30 4 25.6Z" fill={art.wood} opacity="0.7" />
+      <path d="M4 19.4h22" opacity="0.5" stroke={art.wood} strokeWidth="0.9" />
+      <rect fill={art.ironDark} height="13.6" rx="1" width="2.6" x="6.2" y="13.2" />
+      <rect fill={art.ironDark} height="15.8" rx="1" width="2.6" x="13.7" y="12.1" />
+      <rect fill={art.ironDark} height="13.6" rx="1" width="2.6" x="21.2" y="13.2" />
+      <path
+        d="M7.5 14.4v2.6M15 13.3v2.6M22.5 14.4v2.6"
+        stroke={art.ironLight}
+        strokeLinecap="round"
+        strokeWidth="1.2"
+      />
+      <rect fill={art.ironDark} height="2.8" rx="0.8" width="3.6" x="9.4" y="10" />
+      <path
+        d="M36.4 14.6C39.6 13.6 43.4 10 44.6 4.6C46.8 8 47 11.4 45.6 14.2C46.4 14 47 13.4 47.4 12.4C47.6 17.6 44.8 22 39.6 22.2C37.6 22.2 36.4 21 36.4 19.4Z"
+        fill={FIRE}
+      />
+      <path
+        d="M37 16C39.4 15.4 41.8 13.6 43.2 10.8C44 13.4 43.6 15.6 42.2 17.4C43 17.4 43.6 17.2 44.2 16.6C43.8 19.2 41.8 20.8 39.2 20.8C37.8 20.8 37 20 37 18.8Z"
+        fill={FIRE_BRIGHT}
+      />
+      <circle cx="9" cy="36.3" fill={art.woodDark} r="5.2" />
+      <circle cx="9" cy="36.3" fill={art.woodCut} r="1.9" />
+      <circle cx="23" cy="36.3" fill={art.woodDark} r="5.2" />
+      <circle cx="23" cy="36.3" fill={art.woodCut} r="1.9" />
+    </>
+  ),
+  bombard: (
+    <>
+      {ground(21)}
+      <rect fill={art.wood} height="9.5" rx="1" width="4.6" x="2.5" y="27.5" />
+      <rect fill={art.woodDark} height="4.6" rx="1.2" width="35" x="2.5" y="36" />
+      <rect fill={art.wood} height="1.5" rx="0.75" width="35" x="2.5" y="36" />
+      <path d="M19.5 36.4L34.5 36.4L34.5 29.6Z" fill={art.wood} />
+      <path d="M19.5 36.4L34.5 29.6" stroke={art.woodLight} strokeLinecap="round" strokeWidth="1.2" />
+      <g transform="rotate(-18 22 28)">
+        <circle cx="4.4" cy="26" fill={COAL_SHADE} r="2.3" />
+        <rect fill={art.coal} height="9.6" rx="2" width="12" x="5" y="21.2" />
+        <rect fill={art.coal} height="15" rx="2" width="27.5" x="13.5" y="18.5" />
+        <rect fill={COAL_BRIGHT} height="2.6" opacity="0.7" rx="1.3" width="33" x="7" y="20" />
+        <rect fill={art.coalDark} height="3.6" opacity="0.55" rx="1.6" width="27.5" x="13.5" y="29.9" />
+        <rect fill={art.ironDark} height="17" rx="1.1" width="2.6" x="15.4" y="17.5" />
+        <rect fill={art.ironDark} height="17" rx="1.1" width="2.6" x="22" y="17.5" />
+        <rect fill={art.ironDark} height="17" rx="1.1" width="2.6" x="28.6" y="17.5" />
+        <rect fill={art.ironDark} height="18.4" rx="1.4" width="4.4" x="36.2" y="16.8" />
+        <path
+          d="M16.7 19v3M23.3 19v3M29.9 19v3M38.4 18.4v3.2"
+          stroke={art.ironLight}
+          strokeLinecap="round"
+          strokeWidth="1.3"
+        />
+        <ellipse cx="41" cy="26" fill={art.ironDark} rx="2.6" ry="9.2" />
+        <ellipse cx="41.3" cy="26" fill={art.coalDark} rx="1.8" ry="6.6" />
+      </g>
+      <circle cx="38" cy="38.3" fill={art.stoneLight} r="3.2" />
+      <circle cx="44.2" cy="38.3" fill={art.stone} r="3.2" />
+      <circle cx="41.1" cy="33" fill={art.stoneLight} r="3.2" />
+      <path
+        d="M36.2 36.9a2.4 2.4 0 012-1.3M39.3 31.6a2.4 2.4 0 012-1.3"
+        fill="none"
+        stroke={art.stoneBright}
+        strokeLinecap="round"
+      />
+    </>
+  ),
+  war_galley: (
+    <>
+      <path d="M25 27.5V3.5" stroke={art.woodDark} strokeLinecap="round" strokeWidth="1.8" />
+      <path d="M24.4 3.4L17 5.2L24.4 7Z" fill={BARN} />
+      <path d="M14.5 9H35.5C36.9 13.5 36.9 18.5 35.5 23H14.5C13.1 18.5 13.1 13.5 14.5 9Z" fill={art.cloth} />
+      <path d="M32.5 9h3c1.4 4.5 1.4 9.5 0 14h-3c1.4-4.5 1.4-9.5 0-14Z" fill={CLOTH_SHADE} />
+      <path
+        d="M18.2 9h3c-1 4.5-1 9.5 0 14h-3c-1-4.5-1-9.5 0-14ZM28.8 9h3c1 4.5 1 9.5 0 14h-3c1-4.5 1-9.5 0-14Z"
+        fill={BARN}
+      />
+      <path d="M13 9H37" stroke={art.woodDark} strokeLinecap="round" strokeWidth="1.8" />
+      <rect fill={art.woodLight} height="5.5" rx="0.8" width="7" x="6.5" y="22.5" />
+      <path d="M6.5 22.9h7" stroke={art.woodDark} strokeWidth="1.2" />
+      <path
+        d="M3.6 19.6C6.6 20.4 8.2 23.4 8.6 27.4H41.4C43.2 26 44.6 24 45.4 21.4C46.6 27.4 44.4 32.4 40.4 35.2C38.6 36.4 36.4 37 34 37H14C7.8 37 3.9 29.6 3.6 19.6Z"
+        fill={art.wood}
+      />
+      <path
+        d="M5.6 30.6H44.2C43.2 32.4 42 34 40.4 35.2C38.6 36.4 36.4 37 34 37H14C10.2 37 7.2 34.4 5.6 30.6Z"
+        fill={art.woodDark}
+      />
+      <path d="M9 28H41" stroke={art.woodLight} strokeLinecap="round" strokeWidth="1.2" />
+      <path d="M42.6 32.6L47.6 33.9L41.6 35.6Z" fill={palette.gold} />
+      <circle cx="13" cy="30" fill={BARN} r="2" />
+      <circle cx="18.5" cy="30" fill={palette.gold} r="2" />
+      <circle cx="24" cy="30" fill={BARN} r="2" />
+      <circle cx="29.5" cy="30" fill={palette.gold} r="2" />
+      <circle cx="35" cy="30" fill={BARN} r="2" />
+      <path
+        d="M13 30h0M18.5 30h0M24 30h0M29.5 30h0M35 30h0"
+        stroke={art.cloth}
+        strokeLinecap="round"
+        strokeWidth="1.3"
+      />
+      {water(22)}
+      <path
+        d="M11 32.6L7.6 39.6M16.5 32.6L13.1 39.6M22 32.6L18.6 39.6M27.5 32.6L24.1 39.6M33 32.6L29.6 39.6"
+        stroke={art.woodCut}
+        strokeLinecap="round"
+        strokeWidth="1.2"
+      />
+    </>
+  ),
+  fortress: (
+    <>
+      {ground(21)}
+      <path d="M24 20V2.5" stroke={art.woodDark} strokeLinecap="round" strokeWidth="1.4" />
+      <path d="M24.7 3L35.2 6.7L24.7 10.4Z" fill={BARN} />
+      <path d="M24.7 6.7H35.2L24.7 10.4Z" fill={BARN_DARK} />
+      <rect fill={art.stone} height="21.5" width="20" x="14" y="19" />
+      <rect fill={art.stone} height="4" width="3.6" x="16.6" y="15.6" />
+      <rect fill={art.stone} height="4" width="3.6" x="22.2" y="15.6" />
+      <rect fill={art.stone} height="4" width="3.6" x="27.8" y="15.6" />
+      <path d="M18 40.5V31.5a6 6 0 0112 0v9Z" fill={art.stoneBright} />
+      <path d="M19.8 40.5V31.6a4.2 4.2 0 018.4 0v8.9Z" fill={palette.ink} />
+      <path
+        d="M22 28v12.5M24 27.4v13.1M26 28v12.5M19.8 32.6h8.4M19.8 36.6h8.4"
+        stroke={art.ironDark}
+        strokeWidth="0.9"
+      />
+      <rect fill={art.stoneLight} height="27" width="11" x="4" y="13.5" />
+      <rect fill={art.stone} height="27" opacity="0.55" width="3.2" x="11.8" y="13.5" />
+      <rect fill={art.stoneLight} height="27" width="11" x="33" y="13.5" />
+      <rect fill={art.stone} height="27" opacity="0.55" width="3.2" x="40.8" y="13.5" />
+      <rect fill={art.stoneBright} height="3.6" rx="0.8" width="13" x="3" y="11.6" />
+      <rect fill={art.stoneBright} height="3.6" rx="0.8" width="13" x="32" y="11.6" />
+      <path
+        d="M3 12V7.6h3.2V12M7.9 12V7.6h3.2V12M12.8 12V7.6H16V12M32 12V7.6h3.2V12M36.9 12V7.6h3.2V12M41.8 12V7.6H45V12"
+        fill={art.stoneLight}
+      />
+      <rect fill={palette.ink} height="6" opacity="0.8" rx="0.8" width="1.7" x="8.4" y="19.5" />
+      <rect fill={palette.ink} height="6" opacity="0.8" rx="0.8" width="1.7" x="37.4" y="19.5" />
+      <path
+        d="M4 30h4.5M8.5 34.5h4M5 38h4M33 30h4.5M37.5 34.5h4M34 38h4M15 24.5h4M27 23.5h4.5"
+        stroke={art.stone}
+        strokeLinecap="round"
+      />
+      <rect fill={art.stoneDark} height="2.6" opacity="0.4" width="40" x="4" y="37.9" />
+    </>
+  ),
+  hunting_lodge: (
+    <>
+      {ground(21)}
+      <rect fill={art.stone} height="13" width="5.4" x="35" y="11.5" />
+      <rect fill={art.stoneLight} height="2.8" rx="1" width="7.6" x="33.9" y="10" />
+      <rect fill={art.wood} height="14.5" width="33" x="7.5" y="26" />
+      <path d="M7.5 27.4H40.5M7.5 32.2H40.5M7.5 37H40.5" opacity="0.75" stroke={art.woodLight} strokeWidth="1.3" />
+      <path d="M7.5 30.8H40.5M7.5 35.6H40.5" stroke={art.woodDark} strokeWidth="1.1" />
+      <path d="M8.5 27L24 14L39.5 27Z" fill={art.woodLight} />
+      <path
+        d="M14.5 27V22M19.2 27V18M24 27V14M28.8 27V18M33.5 27V22"
+        opacity="0.6"
+        stroke={art.wood}
+        strokeWidth="0.9"
+      />
+      <rect fill={HOLLOW} height="11" rx="1" width="8" x="20" y="29.5" />
+      <rect fill={art.woodDark} height="6.6" rx="0.8" width="6.6" x="30.6" y="29.6" />
+      <rect fill={FIRE_BRIGHT} height="4.4" width="4.4" x="31.7" y="30.7" />
+      <path d="M33.9 30.7v4.4M31.7 32.9h4.4" stroke={art.woodDark} strokeWidth="0.9" />
+      <circle cx="7.5" cy="30.8" fill={art.woodDark} r="2.3" />
+      <circle cx="7.5" cy="30.8" fill={art.woodCut} r="1.3" />
+      <circle cx="7.5" cy="35.6" fill={art.woodDark} r="2.3" />
+      <circle cx="7.5" cy="35.6" fill={art.woodCut} r="1.3" />
+      <circle cx="40.5" cy="30.8" fill={art.woodDark} r="2.3" />
+      <circle cx="40.5" cy="30.8" fill={art.woodCut} r="1.3" />
+      <circle cx="40.5" cy="35.6" fill={art.woodDark} r="2.3" />
+      <circle cx="40.5" cy="35.6" fill={art.woodCut} r="1.3" />
+      <path d="M24 8.4L46.2 26.8L42.8 30.2L24 14.6L5.2 30.2L1.8 26.8Z" fill={THATCH} />
+      <path d="M24 12.4L44.2 29L42.8 30.2L24 14.6L5.2 30.2L3.8 29Z" fill={THATCH_DARK} />
+      <path
+        d="M23 11C18.5 10.5 15 7.5 14.5 2.5M20.2 10.1L19.4 5.2M16.9 7.6L12.6 6.4M25 11C29.5 10.5 33 7.5 33.5 2.5M27.8 10.1L28.6 5.2M31.1 7.6L35.4 6.4"
+        fill="none"
+        stroke={art.wood}
+        strokeLinecap="round"
+        strokeWidth="1.7"
+      />
+      <path d="M21.6 9.8h4.8l-.7 3.8L24 15.4l-1.7-1.8Z" fill={art.cloth} />
+    </>
+  ),
 };
+
+ART.coal_mine = ART.iron_mine;
 
 export const ITEM_ICON_KEYS = Object.keys(ART);
 

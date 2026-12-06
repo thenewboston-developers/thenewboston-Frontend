@@ -5,6 +5,7 @@ import {MemoryRouter} from 'react-router-dom';
 import {getTribesMessages} from 'api/tribes';
 import {Tribe, TribesAction, TribesMessage, TribesState} from 'types/tribes';
 
+import {forgetDrafts} from './drafts';
 import Messages from './index';
 
 jest.mock('api/tribes', () => ({getTribesMessages: jest.fn()}));
@@ -109,6 +110,7 @@ afterEach(() => {
   container.remove();
   jest.restoreAllMocks();
   Reflect.deleteProperty(window, 'IntersectionObserver');
+  forgetDrafts();
 });
 
 test('shows per-tribe counts and reads only the selected thread while it is visible in an active tab', async () => {

@@ -1,755 +1,1145 @@
 import {act} from 'react';
 import {createRoot, Root} from 'react-dom/client';
+import {MemoryRouter} from 'react-router-dom';
 
-import {TribesState} from 'types/tribes';
+import {TribesAccount, TribesJob, TribesPanelProps, TribesSite, TribesState} from 'types/tribes';
 
-import {clearRequestedItem, requestItem} from '../itemRequest';
-import {clearRequestedPlot, requestedPlot, requestPlot} from '../plotRequest';
+import {testState} from '../testState';
 
-import Workers from './index';
+import Craft from './Craft';
+import Workers, {WorkerQueue} from './index';
+import {clock} from './model';
+
+jest.mock('utils/gameplayAnalytics', () => ({captureGameplayEvent: jest.fn()}));
 
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
-const now = new Date('2026-11-26T12:00:00Z').getTime();
-// The viewer's tribe owns a home plot, a forest with the workshop and a quarry near the only rival plot. Plains and
-// forest can be upgraded; this catalog has no upgrade for a quarry.
-const makeState = (): TribesState => ({
-  activity: [],
-  battle: null,
-  catalog: {
-    building_capacity: 3,
-    buildings: {
-      farm: {land: ['plains'], resource: 'wheat'},
-      furnace: {land: ['forest', 'plains', 'quarry'], resource: null},
-      lumber_camp: {land: ['forest'], resource: 'timber'},
-      workshop: {land: ['forest', 'plains', 'quarry'], resource: null},
-    },
-    currency: 'TNB',
-    defenses: {barricade: 30},
-    gather_capacity: 5,
-    gather_rate: 10,
-    items: ['timber', 'wheat', 'stone', 'lumber', 'flour', 'pickaxe', 'axe', 'catapult', 'barricade'],
-    land: {
-      forest: {price: 40, resource: 'timber'},
-      plains: {price: 30, resource: 'wheat'},
-      quarry: {price: 40, resource: 'stone'},
-    },
-    max_members: 8,
-    queue_seconds: 86400,
-    recipes: {
-      lumber: {inputs: {timber: 2}, seconds: 120, facility: null},
-      flour: {inputs: {wheat: 2}, seconds: 60, facility: null},
-      pickaxe: {inputs: {lumber: 2}, seconds: 1800, facility: 'workshop'},
-      axe: {inputs: {lumber: 2}, seconds: 1800, facility: 'workshop'},
-      catapult: {inputs: {lumber: 20}, seconds: 7200, facility: 'workshop'},
-      barricade: {inputs: {lumber: 5}, seconds: 900, facility: null},
-      farm: {inputs: {timber: 15}, seconds: 3600, facility: null},
-      furnace: {inputs: {stone: 30}, seconds: 3600, facility: null},
-      lumber_camp: {inputs: {timber: 20}, seconds: 3600, facility: null},
-      workshop: {inputs: {timber: 30}, seconds: 3600, facility: null},
-    },
-    trade_items: ['timber', 'wheat', 'stone', 'lumber', 'flour', 'pickaxe', 'axe'],
-    unit_capacity: 100,
-    units: {catapult: {damage: 80, range: 2}},
-  },
-  jobs: [],
-  listings: [],
-  messages: [],
-  plots: [
-    {id: 1, x: 0, y: 0, terrain: 'plains', tribe_id: 1, price: 0, buildings: []},
-    {id: 2, x: 1, y: 0, terrain: 'forest', tribe_id: 1, price: 40, buildings: ['workshop']},
-    {id: 3, x: 3, y: 0, terrain: 'quarry', tribe_id: 1, price: 40, buildings: []},
-    {id: 4, x: 5, y: 0, terrain: 'forest', tribe_id: 2, price: 40, buildings: []},
-  ],
-  server_time: '2026-11-26T12:00:00Z',
-  tournament: {
-    ends_at: '2026-12-02T12:00:00Z',
-    id: 1,
-    is_participant: true,
-    max_players: 16,
-    player_count: 3,
-    starts_at: '2026-11-25T12:00:00Z',
-    status: 'active',
-    title: 'Autumn Cup',
-  },
-  tribes: [
-    {
-      color: '#43654b',
-      description: '',
-      emblem: '🐺',
-      founder_id: 7,
-      id: 1,
-      inventory: {lumber: 40, timber: 30},
-      members: [
-        {id: 7, username: 'maya'},
-        {id: 8, username: 'alex'},
-      ],
-      motto: '',
-      name: 'Iron Wolves',
-      treasury: 200,
-    },
-    {
-      color: '#876634',
-      description: '',
-      emblem: '🦉',
-      founder_id: 9,
-      id: 2,
-      inventory: null,
-      members: [{id: 9, username: 'sam'}],
-      motto: '',
-      name: 'Golden Owls',
-      treasury: null,
-    },
-  ],
-  units: [],
-  viewer: {
-    experience: {},
-    id: 7,
-    inventory: {timber: 500},
-    is_participant: true,
-    production: {},
-    tribe_id: 1,
-    username: 'maya',
-    wallet_balance: 500,
-  },
-});
+
+// The test tournament's server time
+const NOW = Date.parse('2026-12-10T12:00:00Z');
+const NO_SITES = {
+  food_store: null,
+  furnace: null,
+  shipping_depot: null,
+  treasury: null,
+  warehouse: null,
+  workshop: null,
+};
 
 let container: HTMLDivElement;
 let root: Root;
-let state: TribesState;
 const action = jest.fn();
 const go = jest.fn();
-const render = async () =>
-  act(async () =>
-    root.render(
-      <Workers
-        act={action}
-        busy={false}
-        canPlay={!!state.viewer?.tribe_id}
-        go={go}
-        now={now}
-        state={state}
-        tribe={state.tribes.find((tribe) => tribe.id === state.viewer?.tribe_id)}
-      />,
-    ),
-  );
-// Leaving the section and coming back takes it off the page and puts it on again
-const reopen = async () => {
-  act(() => root.unmount());
-  root = createRoot(container);
-  await render();
-};
-const book = () => container.querySelector('#recipes') as HTMLElement;
-const buildOrder = () => container.querySelector('#build-order') as HTMLElement;
-const step = (id: string) => container.querySelector(`[data-step="${id}"]`) as HTMLElement;
-const facilities = () => container.querySelector('#facilities') as HTMLElement;
-const facility = (item: string) => container.querySelector(`[data-facility="${item}"]`) as HTMLElement;
-const gather = () => container.querySelector('#gather') as HTMLElement;
-const buttonWith = (text: string, within: HTMLElement = container) =>
-  Array.from(within.querySelectorAll('button')).find((entry) => entry.textContent!.trim() === text)!;
-const click = async (text: string, within?: HTMLElement) => act(async () => buttonWith(text, within).click());
-const send = async (form: HTMLFormElement) =>
-  act(async () => form.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true})));
-const openPage = async (text: string) =>
-  act(async () =>
-    Array.from(book().querySelectorAll<HTMLInputElement>('input[name="recipe-category"]'))
-      .find((entry) => entry.closest('label')!.textContent === text)!
-      .click(),
-  );
-const openRecipe = async (text: string) =>
-  act(async () =>
-    Array.from(book().querySelectorAll<HTMLButtonElement>('button[aria-pressed]'))
-      .find((entry) => entry.textContent!.startsWith(text))!
-      .click(),
-  );
-const open = async (pageName: string, recipe: string) => {
-  await openPage(pageName);
-  await openRecipe(recipe);
-};
-const openPageName = () => book().querySelector<HTMLInputElement>('input[name="recipe-category"]:checked')!.value;
-const openRecipeName = () => book().querySelector('button[aria-pressed="true"]')!.textContent;
-const order = () => book().querySelector('form') as HTMLFormElement;
-const group = (label: string) => book().querySelector(`[role="radiogroup"][aria-label="${label}"]`);
-const choices = (label: string) =>
-  Array.from(group(label)!.querySelectorAll('label')).map((entry) => entry.textContent);
-const type = async (name: string, value: string) =>
+
+const button = (text: string) =>
+  Array.from(container.querySelectorAll('button')).find((entry) => entry.textContent?.trim() === text)!;
+const card = (title: string) =>
+  Array.from(container.querySelectorAll('h2'))
+    .find((heading) => heading.textContent === title)!
+    .closest('section')!;
+// Dispatched, as the plots drawn on the map are not HTML elements and have no click() of their own
+const click = async (element: Element) =>
   act(async () => {
-    const input = order().querySelector(`[name="${name}"]`) as HTMLInputElement;
+    element.dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true}));
+  });
+const field = <T extends Element = HTMLInputElement>(scope: Element, selector: string) =>
+  scope.querySelector<T>(selector)!;
+// The price of finishing a building at once, open under its job
+const finish = () => container.querySelector<HTMLElement>('[role="group"][aria-label^="Finish the"]');
+const labelled = (name: string) => container.querySelector<HTMLButtonElement>(`[aria-label="${name}"]`);
+// The lines of the open price: what is paid for, its minutes and its TNB
+const lines = () =>
+  Array.from(finish()!.querySelectorAll('dl > div')).map((line) =>
+    Array.from(line.children)
+      .map((cell) => cell.textContent)
+      .join('|'),
+  );
+// Moves the mouse onto an element, or off it. React tells a leave from the mouse going out to somewhere else.
+const point = async (element: Element, kind: 'mousemove' | 'mouseout' = 'mousemove') =>
+  act(async () => {
+    element.dispatchEvent(new MouseEvent(kind, {bubbles: true, relatedTarget: document.body}));
+  });
+// The tip that floats over the page while the mouse is on the timeline
+const tip = () => document.body.querySelector(':scope > [aria-hidden]');
+// A plot drawn on the gathering form's map of the country, found by its id
+const mapPlot = (id: number) => container.querySelector<SVGRectElement>(`rect[data-part="${id}"]`)!;
+// The plot a gather is queued on, which is chosen on the map
+const chosenPlot = (scope: Element) => field<HTMLInputElement>(scope, 'input[name="plot_id"]').value;
+// What the map offers to a keyboard or a screen reader, in the order the plots are drawn
+const mapChoices = (scope: Element) =>
+  Array.from(scope.querySelectorAll('[role="radio"]')).map((entry) => entry.getAttribute('aria-label'));
+const press = async (element: Element, key: string) =>
+  act(async () => {
+    element.dispatchEvent(new KeyboardEvent('keydown', {bubbles: true, key}));
+  });
+const option = (scope: Element, value: string) => field(scope, `input[name="item"][value="${value}"]`);
+// What a form offers to gather or to craft, in the order it lists them
+const offered = (scope: Element) =>
+  Array.from(scope.querySelectorAll<HTMLInputElement>('input[name="item"]')).map((entry) => entry.value);
+// The choice of where a craft's materials come from
+const source = (scope: Element, account: TribesAccount) => field(scope, `input[name="source"][value="${account}"]`);
+const submit = async (scope: Element) =>
+  act(async () => {
+    scope.querySelector('form')!.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
+  });
+const type = async (input: HTMLInputElement, value: string) =>
+  act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
     input.dispatchEvent(new Event('input', {bubbles: true}));
   });
-const submit = async () =>
-  act(async () => order().dispatchEvent(new Event('submit', {bubbles: true, cancelable: true})));
+
+// Four loaves of bread being made by hand from the country's wheat, half done
+const job = (values: Partial<TribesJob> = {}): TribesJob => ({
+  completed: 0,
+  destination: 'tribe',
+  end_at: '2026-12-10T13:00:00Z',
+  id: 1,
+  item: 'bread',
+  kind: 'craft',
+  plot_id: null,
+  quantity: 4,
+  source: 'tribe',
+  start_at: '2026-12-10T11:00:00Z',
+  status: 'working',
+  tribe_id: 1,
+  user_id: 1,
+  ...values,
+});
+
+// A farm being built on the capital, which the server prices for finishing early
+const farm = (values: Partial<TribesJob> = {}) =>
+  job({
+    destination: null,
+    end_at: '2026-12-10T13:30:00Z',
+    item: 'farm',
+    kind: 'build',
+    plot_id: 1,
+    speed_up_price: 90,
+    ...values,
+  });
+
+// Two hours of timber gathered on the capital for the viewer's own pack, half done
+const gathering = (values: Partial<TribesJob> = {}) =>
+  job({
+    destination: 'personal',
+    expected_amount: 20,
+    item: 'timber',
+    kind: 'gather',
+    plot_id: 1,
+    quantity: 20,
+    source: 'personal',
+    ...values,
+  });
+
+// Work that waits behind the job under way
+const waiting = {start_at: '2026-12-10T13:00:00Z', status: 'queued' as const};
+
+const site = (status = 'ready'): TribesSite => ({id: 7, level: 1, plot_id: 1, status, x: 0, y: 0});
+
+// A country with three plots, and the server's word on what each of them holds
+const settled = () => {
+  const state = testState();
+  state.catalog.land = {
+    forest: {price: 30, resource: 'timber'},
+    plains: {price: 30, resource: 'wheat'},
+    quarry: {price: 30, resource: 'stone'},
+    sea: {price: 30, resource: 'fish'},
+  };
+  state.catalog.recipes.smoked_fish = {facility: null, inputs: {fish: 4}, seconds: 180};
+  state.plots = [
+    {...state.plots[0], resources: {timber: 40, wheat: 216}},
+    {...state.plots[0], id: 3, resources: {timber: 256}, x: 1, y: 1},
+    {...state.plots[1], resources: {fish: 256}, tribe_id: 1},
+  ];
+  return state;
+};
+
+const surveyed = () => {
+  const state = settled();
+  state.plots[0].gathering = {
+    timber: {buildings: 1, estimated_hour_yield: 8, remaining: 500, renewable: true, workers: 2},
+  };
+  state.plots[1].gathering = {
+    timber: {buildings: 0, estimated_hour_yield: 10, remaining: 1200, renewable: true, workers: 0},
+  };
+  return state;
+};
+
+// A catalog with goods made by hand, at the furnace and at the workshop, next to the building, the weapon and the
+// defense it also has recipes for. The country holds wheat for twelve loaves and timber for ten lumber, and the
+// player's pack wheat for two loaves.
+const stocked = () => {
+  const state = testState();
+  Object.assign(state.catalog.recipes, {
+    axe: {facility: 'workshop', inputs: {iron_ingot: 2, lumber: 2}, seconds: 1800},
+    iron_ingot: {facility: 'furnace', inputs: {coal: 1, iron_ore: 2}, seconds: 180},
+    lumber: {facility: null, inputs: {timber: 2}, seconds: 120},
+    smoked_fish: {facility: null, inputs: {fish: 4}, seconds: 180},
+    stone_wall: {facility: null, inputs: {stone_block: 10}, seconds: 1800},
+  });
+  state.tribes[0].inventory = {timber: 20, wheat: 50};
+  state.tribes[0].storage = {food: {capacity: 100, used: 50}, materials: {capacity: 100, used: 20}};
+  state.viewer!.inventory = {wheat: 9};
+  state.viewer!.storage = {capacity: 100, used: 9};
+  return state;
+};
+
+// The forms read the address, where a link from the build menu names the material it is short of
+const render = async (state: TribesState = testState(), props: Partial<TribesPanelProps> = {}, address = '/') =>
+  act(async () => {
+    root.render(
+      <MemoryRouter initialEntries={[address]} key={address}>
+        <Workers
+          act={action}
+          busy={false}
+          canPlay
+          go={go}
+          now={Date.parse(state.server_time)}
+          state={state}
+          tribe={state.tribes[0]}
+          {...props}
+        />
+      </MemoryRouter>,
+    );
+  });
+
+// The crafting form on its own, as the map shows it for the country's furnace or workshop
+const renderCraft = async (state: TribesState, facility: string) =>
+  act(async () => {
+    root.render(
+      <MemoryRouter>
+        <Craft
+          act={action}
+          busy={false}
+          canPlay
+          facility={facility}
+          go={go}
+          now={Date.parse(state.server_time)}
+          state={state}
+          tribe={state.tribes[0]}
+        />
+      </MemoryRouter>,
+    );
+  });
 
 beforeEach(() => {
-  localStorage.clear();
-  clearRequestedItem();
-  clearRequestedPlot();
-  action.mockReset();
+  jest.clearAllMocks();
   action.mockResolvedValue(true);
-  go.mockReset();
-  state = makeState();
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
 });
 
-it('shows every teammate job in queue order with quantities and completion times without sharing or editing controls', async () => {
-  const common = {
-    completed: 0,
-    destination: 'tribe' as const,
-    kind: 'craft' as const,
-    plot_id: 1,
-    source: 'tribe' as const,
-    status: 'queued' as const,
-    tribe_id: 1,
-    user_id: 8,
-  };
-  state.jobs = [
-    {...common, id: 52, item: 'lumber', quantity: 20, start_at: '2026-11-26T13:00:00Z', end_at: '2026-11-26T13:40:00Z'},
-    {
-      ...common,
-      id: 51,
-      item: 'flour',
-      quantity: 10,
-      completed: 5,
-      status: 'working',
-      start_at: '2026-11-26T11:55:00Z',
-      end_at: '2026-11-26T12:05:00Z',
-    },
-    {...common, id: 53, item: 'pickaxe', quantity: 1, start_at: '2026-11-26T13:40:00Z', end_at: '2026-11-26T14:10:00Z'},
-    {
-      ...common,
-      id: 54,
-      item: 'axe',
-      quantity: 1,
-      tribe_id: 2,
-      user_id: 9,
-      start_at: '2026-11-26T14:10:00Z',
-      end_at: '2026-11-26T14:40:00Z',
-    },
-  ];
-  await render();
-  const team = container.querySelector('[aria-label="Teammate production queues"]')!;
-  expect(Array.from(team.querySelectorAll('li strong')).map((entry) => entry.textContent)).toEqual([
-    '1. Craft · Flour',
-    '2. Craft · Lumber',
-    '3. Craft · Pickaxe',
-  ]);
-  expect(team).toHaveTextContent('Working now');
-  expect(team).toHaveTextContent('5 / 10 completed');
-  expect(team.querySelectorAll('li')).toHaveLength(3);
-  Array.from(team.querySelectorAll('li')).forEach((entry) => expect(entry).toHaveTextContent('Estimated finish'));
-  expect(team.querySelectorAll('button')).toHaveLength(0);
-  expect(team).not.toHaveTextContent('sam');
-  state.viewer!.tribe_id = null;
-  await render();
-  expect(container.querySelector('[aria-label="Teammate production queues"]')).toBeNull();
-});
-afterEach(() => {
-  act(() => root.unmount());
+afterEach(async () => {
+  await act(async () => root.unmount());
   container.remove();
 });
 
-it('opens every page on the recipe last looked at there and reopens the book where it was left', async () => {
-  await render();
-  expect(openPageName()).toBe('material');
-  expect(openRecipeName()).toMatch(/^Lumber/);
-  await openPage('Tools');
-  expect(openRecipeName()).toMatch(/^Pickaxe/);
-  await openRecipe('Axe');
-  await openPage('Materials');
-  expect(openRecipeName()).toMatch(/^Lumber/);
-  await openRecipe('Flour');
-  await openPage('Tools');
-  expect(openRecipeName()).toMatch(/^Axe/);
-  await openPage('Materials');
-  expect(openRecipeName()).toMatch(/^Flour/);
-  await openPage('Military');
-  await reopen();
-  expect(openPageName()).toBe('unit');
-  expect(openRecipeName()).toMatch(/^Catapult/);
-  await openPage('Tools');
-  expect(openRecipeName()).toMatch(/^Axe/);
-  // Another tournament has a book of its own
-  state.tournament = {...state.tournament, id: 2};
-  await reopen();
-  expect(openPageName()).toBe('material');
-  expect(openRecipeName()).toMatch(/^Lumber/);
-});
-
-it('makes goods without asking for a plot', async () => {
-  await render();
-  expect(order().querySelector('[name="plot_id"]')).toBeNull();
-  expect(book()).not.toHaveTextContent('Location');
-  expect(book()).toHaveTextContent('2 TimberPack 500 · Warehouse 30');
-  await type('quantity', '3');
-  expect(book()).toHaveTextContent('Ingredients for 3');
-  await submit();
-  expect(action).toHaveBeenCalledWith('queue', {
-    destination: 'tribe',
-    item: 'lumber',
-    kind: 'craft',
-    plot_id: 1,
-    quantity: 3,
-    source: 'tribe',
+describe('the work queue', () => {
+  it('shows the job being done, what waits behind it and where the goods of each go', async () => {
+    const state = testState();
+    state.jobs = [job({completed: 1}), gathering({...waiting, end_at: '2026-12-10T15:00:00Z', id: 2, item: 'wheat'})];
+    await render(state);
+    const queue = card('Work queue');
+    expect(queue).toHaveTextContent('3hqueued · 21h more fits');
+    expect(queue.querySelector('[role="img"]')).toHaveAttribute('aria-label', '3h of work queued. 21h more fits.');
+    // Bread made by hand is tied to no plot, and it goes back to where its wheat came from
+    expect(queue).toHaveTextContent('Crafting nowBreadGoes back to the food store');
+    expect(queue.querySelector('[role="timer"]')).toHaveAttribute('aria-label', '1h 0m 0s left');
+    expect(queue).toHaveTextContent('1 of 4 made');
+    expect(queue.querySelector('[role="progressbar"]')).toHaveAttribute('aria-valuenow', '50');
+    const next = queue.querySelector('[aria-label="Up next"]')!;
+    expect(next).toHaveTextContent('WheatGather');
+    expect(next).toHaveTextContent('takes 2h · about 20 expected · on Capital · goes to your pack');
+    expect(queue).toHaveTextContent(
+      'Cancelling keeps what was already made or gathered and returns the unused materials to where they came from.',
+    );
+    expect(queue).toHaveTextContent(
+      'When a job is cancelled, finished early or stopped by a full pack, the work behind it moves up.',
+    );
   });
-});
 
-it('says which store is short and offers the one that has enough', async () => {
-  await render();
-  await type('quantity', '100');
-  expect(order()).toHaveTextContent('The warehouse is short 170 timber. Your pack has enough.');
-  await click('Use my pack');
-  expect(order()).not.toHaveTextContent('is short');
-  await submit();
-  expect(action).toHaveBeenCalledWith('queue', expect.objectContaining({quantity: 100, source: 'personal'}));
-});
-
-it('explains a recipe whose facility is missing and leads to where it is built, with no control left unusable', async () => {
-  state.plots[1].buildings = [];
-  await render();
-  await open('Military', 'Catapult');
-  expect(book()).toHaveTextContent('Build a workshop first');
-  expect(book()).toHaveTextContent('A catapult is made in a workshop, and your tribe does not have one yet.');
-  expect(order()).toBeNull();
-  expect(book().querySelector('input:disabled, select:disabled, fieldset:disabled, button:disabled')).toBeNull();
-  expect(facilities().querySelector('form')).toBeNull();
-  await click('Build a workshop', book());
-  // A facility is built from the tribe's facilities, and the game picks its plot
-  const form = facilities().querySelector('form') as HTMLFormElement;
-  expect(facilities()).toHaveTextContent('It will stand on your home plot.');
-  expect(form.querySelector('[name="plot_id"]')).toBeNull();
-  await send(form);
-  expect(action).toHaveBeenCalledWith('queue', {
-    item: 'workshop',
-    kind: 'build',
-    plot_id: 1,
-    quantity: 1,
-    source: 'tribe',
+  it('places work at the furnace by the building, and a craft done by hand nowhere', async () => {
+    const state = stocked();
+    state.jobs = [
+      job({facility_id: 7, item: 'iron_ingot', plot_id: 1}),
+      job({
+        ...waiting,
+        destination: 'personal',
+        end_at: '2026-12-10T14:00:00Z',
+        id: 2,
+        item: 'lumber',
+        source: 'personal',
+      }),
+    ];
+    await render(state);
+    const queue = card('Work queue');
+    expect(queue).toHaveTextContent('Crafting nowIron ingotAt the furnace · Goes back to the warehouse');
+    const next = queue.querySelector('[aria-label="Up next"]')!;
+    expect(next).toHaveTextContent('LumberCraft');
+    expect(next).toHaveTextContent('takes 1h · 4 to make · goes back to your pack');
+    expect(queue).not.toHaveTextContent('Capital');
   });
-  expect(facilities().querySelector('form')).toBeNull();
-  // Once a teammate has started one, the facility and the recipe both say when it will be there
-  state.jobs = [
-    {
-      completed: 0,
-      destination: 'tribe',
-      end_at: '2026-11-26T13:00:00Z',
-      id: 5,
-      item: 'workshop',
-      kind: 'build',
-      plot_id: 1,
-      quantity: 1,
-      source: 'tribe',
-      start_at: '2026-11-26T12:00:00Z',
-      status: 'working',
-      tribe_id: 1,
-      user_id: 8,
-    },
-  ];
-  await render();
-  expect(facility('workshop')).toHaveTextContent('On its way');
-  expect(facility('workshop')).toHaveTextContent('alex is building it · ready around');
-  expect(facility('workshop').querySelector('button')).toBeNull();
-  expect(book()).toHaveTextContent('A workshop is on its way');
-  expect(book()).toHaveTextContent('alex is building one');
-});
 
-it('shows at the top which facilities the tribe has and builds a missing one only once', async () => {
-  await render();
-  // Only the order to build in comes before them
-  expect(Array.from(container.firstElementChild!.children).slice(0, 2)).toEqual([buildOrder(), facilities()]);
-  expect(facilities()).toHaveTextContent('1 of 2 built');
-  expect(facility('workshop')).toHaveTextContent('Built');
-  expect(facility('workshop')).toHaveTextContent('Every member can make: pickaxe, axe and catapult.');
-  expect(facility('workshop')).toHaveTextContent('Stands on Forest (2, 1)');
-  expect(facility('workshop').querySelector('button')).toBeNull();
-  expect(facility('furnace')).toHaveTextContent('Not built');
-  // What it takes is said on the facility itself, before any form is opened
-  expect(facility('furnace')).toHaveTextContent('What it costs30 stone1h 0m of work');
-  expect(facility('furnace')).toHaveTextContent(
-    'The warehouse is short 30 stone. Stone comes from a quarry. Gather more below, or buy it on the marketplace.',
-  );
-  await click('buy it on the marketplace');
-  expect(go).toHaveBeenLastCalledWith('market');
-  // Neither store has the stone, and the form says so without hiding the order
-  await click('Build a furnace');
-  expect(facilities()).toHaveTextContent('The warehouse is short 30 stone.');
-  await click('Close');
-  expect(facilities().querySelector('form')).toBeNull();
-  // The pack pays when only the pack can
-  state.viewer!.inventory = {stone: 40};
-  await render();
-  expect(facility('furnace')).toHaveTextContent('Your pack has all of it. Ready to build.');
-  await click('Build a furnace');
-  expect(facilities()).not.toHaveTextContent('is short');
-  await send(facilities().querySelector('form') as HTMLFormElement);
-  expect(action).toHaveBeenLastCalledWith('queue', {
-    item: 'furnace',
-    kind: 'build',
-    plot_id: 1,
-    quantity: 1,
-    source: 'personal',
+  it('says what is queued at the part of the timeline under the pointer', async () => {
+    const state = testState();
+    state.jobs = [job({completed: 1}), gathering({...waiting, end_at: '2026-12-10T15:00:00Z', id: 2, item: 'wheat'})];
+    await render(state);
+    const timeline = card('Work queue').querySelector('[role="img"]')!;
+    expect(tip()).toBeNull();
+
+    await point(timeline.querySelector('[data-part="2"]')!);
+    expect(tip()).toHaveTextContent('Gather · starts in 1h');
+    expect(tip()).toHaveTextContent('Wheat');
+    expect(tip()).toHaveTextContent('takes 2h');
+    expect(tip()).toHaveTextContent('About 20 expected');
+    expect(tip()).toHaveTextContent('On Capital · Goes to your pack');
+
+    await point(timeline.querySelector('[data-part="1"]')!);
+    expect(tip()).toHaveTextContent('Crafting now');
+    expect(tip()).toHaveTextContent('Bread');
+    expect(tip()).toHaveTextContent('1h left');
+    expect(tip()).toHaveTextContent('1 of 4 made');
+    expect(tip()).toHaveTextContent('Goes back to the food store');
+
+    await point(timeline.querySelector('[data-part="1"]')!, 'mouseout');
+    expect(tip()).toBeNull();
   });
-  // A facility the viewer queued is theirs to wait for
-  state.jobs = [
-    {
-      completed: 0,
-      destination: 'tribe',
-      end_at: '2026-11-26T15:00:00Z',
-      id: 9,
-      item: 'furnace',
-      kind: 'build',
-      plot_id: 1,
-      quantity: 1,
-      source: 'personal',
-      start_at: '2026-11-26T14:00:00Z',
-      status: 'queued',
-      tribe_id: 1,
-      user_id: 7,
-    },
-  ];
-  await render();
-  expect(facility('furnace')).toHaveTextContent('You have it queued · ready around');
-  expect(facility('furnace').querySelector('button')).toBeNull();
-});
 
-it('keeps buildings out of the recipe book', async () => {
-  await render();
-  expect(
-    Array.from(book().querySelectorAll('input[name="recipe-category"]')).map(
-      (entry) => entry.closest('label')!.textContent,
-    ),
-  ).toEqual(['Materials', 'Tools', 'Military', 'Defenses']);
-  expect(book()).not.toHaveTextContent('Farm');
-});
-
-it('says what each plot means for a weapon and suggests the one in range of an enemy', async () => {
-  state.units = [
-    {controller_id: 8, id: 20, item: 'catapult', plot_id: 3, quantity: 40, tribe_id: 1, valid_target_ids: [2]},
-  ];
-  state.jobs = [
-    {
-      completed: 4,
-      destination: 'tribe',
-      end_at: '2026-11-26T20:00:00Z',
-      id: 6,
-      item: 'barricade',
-      kind: 'craft',
-      plot_id: 3,
-      quantity: 10,
-      source: 'tribe',
-      start_at: '2026-11-26T12:00:00Z',
-      status: 'working',
-      tribe_id: 1,
-      user_id: 8,
-    },
-  ];
-  state.listings = [
-    {
-      account: 'personal',
-      escrow_unit: {controller_id: 8, plot_id: 3},
-      id: 30,
-      item: 'catapult',
-      kind: 'sell',
-      price: 9,
-      quantity: 5,
-      tribe_id: 1,
-      user_id: 8,
-    },
-  ];
-  await render();
-  await open('Military', 'Catapult');
-  expect(choices('Station at')).toEqual([
-    'Quarry (4, 1)SuggestedReaches Golden Owls · room for 49',
-    'Plains (1, 1)No enemy land in range · room for 100',
-    'Forest (2, 1)No enemy land in range · room for 100',
-  ]);
-  expect(group('Deposit output into')).toBeNull();
-  expect(Array.from(order().querySelectorAll('[name="target_id"] option')).map((entry) => entry.textContent)).toEqual([
-    'Unassigned · choose later',
-    '🦉 Golden Owls',
-  ]);
-  await type('quantity', '1');
-  await submit();
-  expect(action).toHaveBeenLastCalledWith('queue', expect.objectContaining({item: 'catapult', plot_id: 3}));
-  await act(async () => (order().querySelector('[name="plot_id"][value="2"]') as HTMLInputElement).click());
-  expect(order().querySelectorAll('[name="target_id"] option')).toHaveLength(1);
-  await type('quantity', '1');
-  await submit();
-  expect(action).toHaveBeenLastCalledWith('queue', expect.objectContaining({plot_id: 2, target_id: null}));
-  // Defenses work from anywhere, so they are steered away from the plots weapons need
-  await open('Defenses', 'Barricade');
-  expect(book()).toHaveTextContent('Defenses protect the whole tribe from any plot.');
-  expect(choices('Place on')).toEqual([
-    'Plains (1, 1)SuggestedRoom for 100',
-    'Forest (2, 1)Room for 100',
-    'Quarry (4, 1)Room for 49 · weapons can reach enemies from here',
-  ]);
-});
-
-it('leaves land to the world map: the page is the facilities, gathering, the recipe book and the player’s own work', async () => {
-  await render();
-  expect(Array.from(container.querySelectorAll('h2')).map((entry) => entry.textContent)).toEqual([
-    'What to build first',
-    'Tribe facilities',
-    'Gather resources',
-    'Craft and manufacture',
-    'Your work',
-    'Your teammates’ work',
-  ]);
-  expect(container).not.toHaveTextContent('Your land');
-  expect(container.querySelector('#land')).toBeNull();
-  // Every plot can still be chosen to gather on, with what it yields an hour
-  expect(
-    Array.from(gather().querySelectorAll('[name="plot_id"]')).map((entry) => entry.closest('label')!.textContent),
-  ).toEqual(['Wheat1, 1 · 10/h', 'Timber2, 1 · 10/h', 'Stone4, 1 · 10/h']);
-});
-
-it('sends the upgrade of the plot being gathered on to the world map and gathers on a plot the map asked for', async () => {
-  await render();
-  expect(container).toHaveTextContent(
-    'This plot has no farm yet. A farm adds +10 wheat an hour here for every member.',
-  );
-  await click('Upgrade this plot');
-  // The map opens on that plot with the upgrade ready to order
-  expect(requestedPlot('upgrade')).toBe(1);
-  expect(go).toHaveBeenCalledWith('world');
-  // The quarry has no upgrade in this tournament, so nothing is offered for it
-  await act(async () => (container.querySelector('[name="plot_id"][value="3"]') as HTMLInputElement).click());
-  expect(container).not.toHaveTextContent('Upgrade this plot');
-  // The world map sends the player here to gather on the plot they were looking at
-  requestPlot(2, 'gather');
-  await reopen();
-  expect(gather().querySelector<HTMLInputElement>('[name="plot_id"]:checked')!.value).toBe('2');
-  expect(gather()).toHaveTextContent('About 40 timber over 4 hours');
-});
-
-it('makes one tool for the whole tribe unless more are asked for', async () => {
-  await render();
-  await open('Tools', 'Pickaxe');
-  expect(book()).toHaveTextContent('One pickaxe is enough for the whole tribe');
-  expect(order().querySelector('[name="quantity"]')).toBeNull();
-  expect(group('Deposit output into')).toBeNull();
-  await submit();
-  expect(action).toHaveBeenLastCalledWith('queue', {
-    destination: 'tribe',
-    item: 'pickaxe',
-    kind: 'craft',
-    plot_id: 2,
-    quantity: 1,
-    source: 'tribe',
-  });
-  await act(async () => (order().querySelector('input[type="checkbox"]') as HTMLInputElement).click());
-  expect((order().querySelector('[name="quantity"]') as HTMLInputElement).value).toBe('');
-  expect(choices('Deposit output into')).toEqual(['My pack', 'Warehouse']);
-  await type('quantity', '3');
-  await submit();
-  expect(action).toHaveBeenLastCalledWith('queue', expect.objectContaining({destination: 'tribe', quantity: 3}));
-});
-
-it('says where the tribe’s tool is and moves one out of a pack into the warehouse', async () => {
-  state.viewer!.inventory = {pickaxe: 1};
-  await render();
-  await open('Tools', 'Pickaxe');
-  expect(book()).toHaveTextContent('Only you get the bonus right now');
-  await click('Move it to the warehouse');
-  expect(action).toHaveBeenCalledWith('transfer_items', {
-    destination: 'tribe',
-    item: 'pickaxe',
-    quantity: 1,
-    source: 'personal',
-  });
-  state.viewer!.inventory = {};
-  state.tribes[0].inventory = {pickaxe: 1};
-  await render();
-  expect(book()).toHaveTextContent('Your tribe already has a pickaxe');
-  expect(book()).toHaveTextContent('make extra only to sell or give away');
-  expect(order().querySelector('input[type="checkbox"]')).toBeNull();
-  expect((order().querySelector('[name="quantity"]') as HTMLInputElement).value).toBe('');
-  state.tribes[0].inventory = {};
-  state.jobs = [
-    {
-      completed: 0,
-      destination: 'tribe',
-      end_at: '2026-11-26T12:30:00Z',
-      id: 7,
-      item: 'pickaxe',
-      kind: 'craft',
-      plot_id: 2,
-      quantity: 1,
-      source: 'tribe',
-      start_at: '2026-11-26T12:00:00Z',
-      status: 'working',
-      tribe_id: 1,
-      user_id: 7,
-    },
-  ];
-  await render();
-  expect(book()).toHaveTextContent('A pickaxe is on its way to the warehouse');
-  expect(book()).toHaveTextContent('You are making one');
-});
-
-it('points from gathering to the tool that would speed it up', async () => {
-  await render();
-  expect(container).not.toHaveTextContent('Your tribe has no');
-  await act(async () => (container.querySelector('[name="plot_id"][value="2"]') as HTMLInputElement).click());
-  expect(container).toHaveTextContent(
-    'Your tribe has no axe yet. One in the warehouse adds +5 timber an hour for every member.',
-  );
-  await click('See the recipe');
-  expect(openPageName()).toBe('tool');
-  expect(openRecipeName()).toMatch(/^Axe/);
-  state.tribes[0].inventory = {axe: 1};
-  await render();
-  expect(container).not.toHaveTextContent('Your tribe has no');
-});
-
-it('tells a spectator why nothing can be ordered', async () => {
-  state.viewer = {...state.viewer!, tribe_id: null};
-  await render();
-  expect(book()).toHaveTextContent('You need a tribe to make this');
-  expect(order()).toBeNull();
-  expect(facilities()).toBeNull();
-});
-
-it('leaves the building buttons off once production has closed', async () => {
-  await act(async () =>
-    root.render(
-      <Workers act={action} busy={false} canPlay={false} go={go} now={now} state={state} tribe={state.tribes[0]} />,
-    ),
-  );
-  expect(facility('furnace')).toHaveTextContent('Not built');
-  expect(facilities().querySelector('button')).toBeNull();
-  expect(container).not.toHaveTextContent('Upgrade this plot');
-});
-
-it('says what to build first, marks how far the tribe has come and opens the step it names', async () => {
-  const steps = () =>
-    Array.from(buildOrder().querySelectorAll('[data-step]')).map((entry) => [
-      entry.getAttribute('data-step'),
-      entry.querySelector('small')!.textContent,
-    ]);
-  await render();
-  // This tribe built its workshop before a furnace, so the furnace is what it is sent to build
-  expect(steps()).toEqual([
-    ['furnace', 'Do this now'],
-    ['workshop', 'Done'],
-    ['tools', 'Later'],
-    ['upgrade', 'Later'],
-    ['army', 'Later'],
-  ]);
-  expect(step('furnace')).toHaveAttribute('aria-current', 'step');
-  expect(buildOrder()).toHaveTextContent('1 of 5 done');
-  expect(buildOrder()).toHaveTextContent('Build the furnace first. It costs 30 stone.');
-  expect(facility('furnace')).toHaveTextContent('Build this first');
-  expect(facility('workshop')).not.toHaveTextContent('Build this');
-  await click('Build the furnace');
-  expect(facilities().querySelector('form')).not.toBeNull();
-  expect(facilities()).toHaveTextContent('Build a furnace');
-
-  // With both facilities up the tools are next, and the step opens their recipe
-  state.plots[0].buildings = ['furnace'];
-  await render();
-  expect(steps().slice(0, 3)).toEqual([
-    ['furnace', 'Done'],
-    ['workshop', 'Done'],
-    ['tools', 'Do this now'],
-  ]);
-  expect(buildOrder()).toHaveTextContent('Make an axe and a pickaxe for the warehouse.');
-  await click('See the recipe');
-  expect(openPageName()).toBe('tool');
-  expect(openRecipeName()).toMatch(/^Axe/);
-
-  // A tool that is being made counts as on its way, and the step after it becomes the one to do
-  state.tribes[0].inventory = {...state.tribes[0].inventory, pickaxe: 1};
-  state.jobs = [
-    {
-      completed: 0,
-      destination: 'tribe',
-      end_at: '2026-11-26T12:30:00Z',
-      id: 31,
-      item: 'axe',
-      kind: 'craft',
-      plot_id: 1,
-      quantity: 1,
-      source: 'tribe',
-      start_at: '2026-11-26T12:00:00Z',
-      status: 'working',
-      tribe_id: 1,
-      user_id: 8,
-    },
-  ];
-  await render();
-  expect(steps().slice(2, 4)).toEqual([
-    ['tools', 'On its way'],
-    ['upgrade', 'Do this now'],
-  ]);
-  await click('Open the map');
-  expect(go).toHaveBeenLastCalledWith('world');
-});
-
-it('reminds a tribe to build the furnace before the workshop only while the furnace is not on its way', async () => {
-  // The rules of the real game: the workshop's goods are made of the furnace's ingots
-  state.catalog.recipes.iron_ingot = {facility: 'furnace', inputs: {stone: 1}, seconds: 180};
-  state.catalog.recipes.pickaxe = {facility: 'workshop', inputs: {iron_ingot: 3}, seconds: 1800};
-  state.plots[1].buildings = [];
-  await render();
-  expect(facility('furnace')).toHaveTextContent('Build this first');
-  expect(facility('workshop')).toHaveTextContent(
-    'What is made here is made of iron ingots from a furnace, so build the furnace first.',
-  );
-  expect(facility('workshop')).not.toHaveTextContent('Build this');
-  state.jobs = [
-    {
-      completed: 0,
-      destination: null,
-      end_at: '2026-11-26T13:00:00Z',
-      id: 40,
-      item: 'furnace',
-      kind: 'build',
-      plot_id: 1,
-      quantity: 1,
-      source: 'tribe',
-      start_at: '2026-11-26T12:00:00Z',
-      status: 'working',
-      tribe_id: 1,
-      user_id: 8,
-    },
-  ];
-  await render();
-  expect(facility('workshop')).toHaveTextContent('Build this next');
-  expect(facility('workshop')).not.toHaveTextContent('build the furnace first');
-});
-
-it('steps aside once the tribe has been through its opening', async () => {
-  state.plots[0].buildings = ['furnace', 'farm'];
-  state.tribes[0].inventory = {axe: 1, pickaxe: 1};
-  state.units = [
-    {controller_id: 7, id: 20, item: 'catapult', plot_id: 1, quantity: 1, tribe_id: 1, valid_target_ids: []},
-  ];
-  await render();
-  expect(buildOrder()).toBeNull();
-  expect(container.firstElementChild!.firstElementChild).toBe(facilities());
-  expect(facilities()).toHaveTextContent('2 of 2 built');
-});
-
-it('opens what the overview sent the player to build', async () => {
-  jest.useFakeTimers();
-  try {
-    requestItem('furnace');
+  it('says how much more fits where the timeline is empty', async () => {
     await render();
-    expect(facilities().querySelector('form')).toBeNull();
-    await act(async () => {
-      jest.advanceTimersByTime(100);
+    const track = card('Work queue').querySelector('[role="img"]')!.firstElementChild!;
+    await point(track);
+    expect(tip()).toHaveTextContent('Nothing queued');
+    expect(tip()).toHaveTextContent('Free now · 24h of work fits');
+    // The tip is not part of the page's layout, so showing it moves nothing
+    expect(tip()!.parentElement).toBe(document.body);
+  });
+
+  it('says what became of a gather that a full pack stopped, under the queue it has left', async () => {
+    const state = testState();
+    const stopped = gathering({
+      completed: 10,
+      end_at: '2026-12-10T11:30:00Z',
+      expected_amount: 40,
+      id: 2,
+      start_at: '2026-12-10T10:30:00Z',
+      status: 'completed',
+      stopped: 'pack_full',
     });
-    expect(facilities().querySelector('form')).not.toBeNull();
-    // The request is spent: coming back to the section later opens nothing
-    await reopen();
+    state.jobs = [job(), stopped];
+    await render(state);
+    const queue = card('Work queue');
+    // The note comes last in the card, so nothing above it moves when it appears
+    const note = queue.lastElementChild!;
+    expect(note).toHaveAttribute('role', 'status');
+    expect(note).toHaveTextContent(
+      `You gathered 10 of about 40 timber and stopped at ${clock(Date.parse(stopped.end_at), NOW)}: your pack was full.`,
+    );
+    expect(note).toHaveTextContent(
+      'A stopped gather does not start again. Make room in your pack, then queue another.',
+    );
+    // The gather is over, so it is not listed with the work still to do
+    expect(queue).not.toHaveTextContent('Gathering now');
+    expect(queue.querySelector('[aria-label="Up next"]')).toBeNull();
+    // Before the server says where the country's stores stand, room is made from the My pack page
+    await click(button('Make room in your pack'));
+    expect(go).toHaveBeenCalledWith('pack');
+
+    // It stays in view under an empty queue, and offers nothing to someone who cannot play
+    state.jobs = [stopped];
+    await render(state, {canPlay: false});
+    expect(queue).toHaveTextContent('Nothing in your queue');
+    expect(queue.lastElementChild).toHaveTextContent('your pack was full.');
+    expect(queue.lastElementChild).not.toHaveTextContent('Make room in your pack');
+  });
+
+  it('asks before cancelling work', async () => {
+    const state = testState();
+    state.jobs = [job()];
+    await render(state);
+    await click(button('Cancel'));
+    expect(action).not.toHaveBeenCalled();
+    expect(container).toHaveTextContent('Cancel this work?');
+    await click(button('Keep'));
+    expect(container).not.toHaveTextContent('Cancel this work?');
+    await click(button('Cancel'));
+    await click(button('Cancel work'));
+    expect(action).toHaveBeenCalledWith('cancel_job', {job_id: 1});
+    expect(container).not.toHaveTextContent('Cancel this work?');
+  });
+
+  it('reorders only the work that has not started', async () => {
+    const state = testState();
+    state.jobs = [
+      gathering(),
+      job({...waiting, id: 2}),
+      job({...waiting, end_at: '2026-12-10T14:00:00Z', id: 3, item: 'lumber', start_at: '2026-12-10T13:30:00Z'}),
+    ];
+    await render(state);
+    expect(labelled('Move timber later')).toBeNull();
+    expect(labelled('Move bread earlier')).toBeDisabled();
+    expect(labelled('Move lumber later')).toBeDisabled();
+    await click(labelled('Move lumber earlier')!);
+    expect(action).toHaveBeenCalledWith('move_job', {before_job_id: 2, job_id: 3});
+    await click(labelled('Move bread later')!);
+    expect(action).toHaveBeenCalledWith('move_job', {before_job_id: null, job_id: 2});
+  });
+
+  it('shows what finishing a building at once costs before anything is paid, and pays from the chosen place', async () => {
+    const state = testState();
+    state.jobs = [farm()];
+    await render(state);
+    expect(container).toHaveTextContent('Building now');
+    expect(container).toHaveTextContent(
+      'Finish now shows what the price covers, and nothing is paid until you confirm it.',
+    );
+    expect(finish()).toBeNull();
+
+    await click(button('Finish now · 90 TNB'));
+    expect(action).not.toHaveBeenCalled();
+    expect(button('Finish now · 90 TNB')).toHaveAttribute('aria-expanded', 'true');
+    expect(finish()).toHaveAttribute('aria-label', 'Finish the farm now');
+    expect(document.activeElement).toBe(finish());
+    expect(finish()).toHaveTextContent('You pay 1 TNB for each minute until it would be done on its own, at');
+    expect(lines()).toEqual(['Construction left|1h 30m|90 TNB']);
+    expect(finish()).toHaveTextContent('A started minute counts as a whole one.');
+    expect(finish()).not.toHaveTextContent('at the front of your queue');
+    expect(finish()).toHaveTextContent('Your wallet holds 1,000 TNB.');
+
+    await click(button('Pay 90 TNB'));
+    expect(action).toHaveBeenCalledWith('speed_up', {account: 'personal', job_id: 1, max_price: 90});
+    expect(finish()).toBeNull();
+
+    await click(button('Finish now · 90 TNB'));
+    await click(field(container, 'input[name="finish-1"][value="tribe"]'));
+    expect(finish()).toHaveTextContent('The treasury holds 200 TNB.');
+    await click(button('Pay 90 TNB'));
+    expect(action).toHaveBeenLastCalledWith('speed_up', {account: 'tribe', job_id: 1, max_price: 90});
+
+    await click(button('Finish now · 90 TNB'));
+    await click(button('Not now'));
+    expect(finish()).toBeNull();
+    expect(action).toHaveBeenCalledTimes(2);
+  });
+
+  it('splits the price of a waiting building into its wait and its construction, and offers the cheaper order', async () => {
+    const state = testState();
+    state.jobs = [
+      gathering(),
+      job({...waiting, end_at: '2026-12-10T14:00:00Z', id: 2}),
+      farm({
+        end_at: '2026-12-10T15:00:00Z',
+        id: 3,
+        item: 'house',
+        speed_up_price: 180,
+        start_at: '2026-12-10T14:00:00Z',
+        status: 'queued',
+      }),
+    ];
+    await render(state);
+    await click(button('Finish now · 180 TNB'));
+    expect(finish()).toHaveTextContent('It has not started yet, so that includes its wait in your queue.');
+    expect(lines()).toEqual([
+      'Waiting in your queue behind timber and bread|2h|120 TNB',
+      'Construction|1h|60 TNB',
+      'To finish it now|3h|180 TNB',
+    ]);
+    expect(finish()).toHaveTextContent('It costs 120 TNB at the front of your queue');
+    expect(finish()).toHaveTextContent('That is 60 TNB less.');
+    expect(finish()).toHaveTextContent('it waits only for the job you are doing now');
+
+    await click(button('Move it first'));
+    expect(action).toHaveBeenCalledWith('move_job', {before_job_id: 2, job_id: 3});
+    expect(action).toHaveBeenCalledTimes(1);
+
+    // The server's answer puts the house in front of the bread: the wait shrinks and there is nothing left to offer
+    state.jobs = [
+      state.jobs[0],
+      {...state.jobs[2], end_at: '2026-12-10T14:00:00Z', speed_up_price: 120, start_at: '2026-12-10T13:00:00Z'},
+      {...state.jobs[1], end_at: '2026-12-10T15:00:00Z', start_at: '2026-12-10T14:00:00Z'},
+    ];
+    await render({...state});
+    expect(lines()).toEqual([
+      'Waiting in your queue behind timber|1h|60 TNB',
+      'Construction|1h|60 TNB',
+      'To finish it now|2h|120 TNB',
+    ]);
+    expect(finish()).not.toHaveTextContent('at the front of your queue');
+    await click(button('Pay 120 TNB'));
+    expect(action).toHaveBeenLastCalledWith('speed_up', {account: 'personal', job_id: 3, max_price: 120});
+  });
+
+  it('does not let an account pay a price it cannot cover', async () => {
+    const state = testState();
+    state.viewer!.wallet_balance = 40;
+    state.jobs = [farm()];
+    await render(state);
+    await click(button('Finish now · 90 TNB'));
+    expect(finish()).toHaveTextContent('Your wallet holds 40 TNB, 50 TNB short of the price.');
+    expect(button('Pay 90 TNB')).toBeDisabled();
+    await click(field(container, 'input[name="finish-1"][value="tribe"]'));
+    expect(finish()).toHaveTextContent('The treasury holds 200 TNB.');
+    expect(button('Pay 90 TNB')).toBeEnabled();
+  });
+
+  it('asks again when the price has risen above the one that was agreed to', async () => {
+    const state = testState();
+    const later = farm({end_at: '2026-12-10T14:30:00Z', id: 2, speed_up_price: 150, ...waiting});
+    state.jobs = [gathering(), later];
+    await render(state);
+    await click(button('Finish now · 150 TNB'));
+    // The server refuses: on another screen the farm was moved behind the bread after this price was shown
+    action.mockResolvedValue(false);
+    await click(button('Pay 150 TNB'));
+    expect(action).toHaveBeenCalledWith('speed_up', {account: 'personal', job_id: 2, max_price: 150});
+    expect(finish()).not.toHaveTextContent('The price rose');
+
+    state.jobs = [
+      state.jobs[0],
+      job({...waiting, end_at: '2026-12-10T14:00:00Z', id: 3}),
+      {...later, end_at: '2026-12-10T15:30:00Z', speed_up_price: 210, start_at: '2026-12-10T14:00:00Z'},
+    ];
+    await render({...state});
+    expect(finish()).toHaveTextContent(
+      'The price rose from the 150 TNB you agreed to, because your queue changed. Nothing was paid.',
+    );
+    expect(finish()!.querySelector('s')).toHaveAttribute('aria-label', 'was 150 TNB');
+    expect(lines()).toEqual([
+      'Waiting in your queue behind timber and bread|2h|120 TNB',
+      'Construction|1h 30m|90 TNB',
+      'To finish it now|3h 30m|150210 TNB',
+    ]);
+    action.mockResolvedValue(true);
+    await click(button('Pay 210 TNB'));
+    expect(action).toHaveBeenLastCalledWith('speed_up', {account: 'personal', job_id: 2, max_price: 210});
+    expect(finish()).toBeNull();
+  });
+
+  it('closes the price when the work is to be cancelled instead', async () => {
+    const state = testState();
+    state.jobs = [farm()];
+    await render(state);
+    await click(button('Finish now · 90 TNB'));
+    await click(button('Cancel'));
+    expect(finish()).toBeNull();
+    expect(container).toHaveTextContent('Cancel this work?');
+  });
+
+  it('offers no paid finish for gathering or crafting', async () => {
+    const state = testState();
+    state.jobs = [job(), gathering({...waiting, end_at: '2026-12-10T15:00:00Z', id: 2})];
+    await render(state);
+    expect(card('Work queue')).not.toHaveTextContent('TNB');
+    expect(container.querySelector('input[name^="finish-"]')).toBeNull();
+  });
+
+  it('finishes a weapon at once like a building, and says nothing where the server set no price', async () => {
+    const state = testState();
+    const catapult = job({building_id: 9, destination: null, item: 'catapult', kind: 'build', plot_id: 1});
+    state.jobs = [{...catapult, speed_up_price: 60}, gathering({...waiting, end_at: '2026-12-10T15:00:00Z', id: 2})];
+    await render(state);
+    const queue = card('Work queue');
+    expect(queue).toHaveTextContent('Building nowCatapultOn Capital');
+    expect(queue).not.toHaveTextContent('Cannot be finished early');
+    // Only the catapult is built on the map: the gathering behind it runs its time
+    expect(
+      Array.from(queue.querySelectorAll('button')).filter((entry) => entry.textContent?.includes('Finish now')),
+    ).toHaveLength(1);
+    await click(button('Finish now · 60 TNB'));
+    expect(finish()).toHaveAttribute('aria-label', 'Finish the catapult now');
+    await click(button('Pay 60 TNB'));
+    expect(action).toHaveBeenCalledWith('speed_up', {account: 'personal', job_id: 1, max_price: 60});
+
+    // A server that has not priced the weapon offers nothing, and the queue does not explain a rule that is gone
+    state.jobs = [catapult];
+    await render(state);
+    expect(card('Work queue')).not.toHaveTextContent('Finish now ·');
+    expect(card('Work queue')).not.toHaveTextContent('Cannot be finished early');
+  });
+
+  it('links to the Work tab from the overview, where the forms are not beside it', async () => {
+    const state = testState();
     await act(async () => {
-      jest.advanceTimersByTime(100);
+      root.render(
+        <WorkerQueue
+          act={action}
+          busy={false}
+          canPlay
+          go={go}
+          now={Date.parse(state.server_time)}
+          overview
+          state={state}
+          tribe={state.tribes[0]}
+        />,
+      );
     });
-    expect(facilities().querySelector('form')).toBeNull();
-  } finally {
-    jest.useRealTimers();
-  }
+    expect(container).toHaveTextContent('Nothing in your queue');
+    expect(container).toHaveTextContent('Gather or craft on the Work tab, or build on the world map.');
+    expect(container).toHaveTextContent('24hfree in your queue');
+    await click(button('Queue work'));
+    expect(go).toHaveBeenCalledWith('work');
+  });
+});
+
+describe('gathering', () => {
+  it('compares supply, competing workers and buildings, and next-hour yield on the map', async () => {
+    await render(surveyed());
+    const gather = card('Gather resources');
+    // The map is the only place a plot is chosen. Each plot reads out the same comparison its tip shows.
+    expect(gather.querySelector('select')).toBeNull();
+    expect(chosenPlot(gather)).toBe('3');
+    expect(field(gather, 'svg[role="radiogroup"]')).toHaveAttribute('aria-label', 'Plot to gather on');
+    expect(mapChoices(gather)).toEqual([
+      'Capital · 500 left · 2 other workers · 1 building · ~8 next hour',
+      'Southeast forest · Best estimate · 1,200 left · 0 other workers · 0 buildings · ~10 next hour',
+    ]);
+    expect(mapPlot(3)).toHaveAttribute('aria-checked', 'true');
+    expect(mapPlot(1)).toHaveAttribute('aria-checked', 'false');
+    expect(mapPlot(2)).toHaveAttribute('aria-hidden', 'true');
+    expect(gather).toHaveTextContent('Southeast forest · Best estimate');
+    expect(gather).not.toHaveTextContent('Choose best plot');
+    const detail = field(gather, '[aria-label="Supply on the selected plot"]');
+    expect(detail).toHaveTextContent('Remaining supply1,200 timberGrows back over time');
+    expect(detail).toHaveTextContent('Competing workers0 other workers0 buildings drawing here');
+    expect(detail).toHaveTextContent('Expected next hour~10 timberIf you started now');
+    // The map shades the plots by the timber they hold and says what each holds when pointed at
+    expect(gather).toHaveTextContent('LessMore timber');
+    expect(gather).not.toHaveTextContent('Has timber');
+    await point(mapPlot(3));
+    expect(tip()).toHaveTextContent(
+      'Southeast forest · Best estimate1,200 timber leftGrows back over time0 other workers · 0 buildingsAbout 10 timber in the next hour',
+    );
+    await point(mapPlot(2));
+    expect(tip()).toHaveTextContent('East watersNo timber');
+    await point(mapPlot(2), 'mouseout');
+    expect(tip()).toBeNull();
+    expect(gather.querySelector('[data-chosen]')).toHaveAttribute('data-chosen', '3');
+    await click(mapPlot(1));
+    expect(chosenPlot(gather)).toBe('1');
+    expect(mapPlot(1)).toHaveAttribute('aria-checked', 'true');
+    expect(gather.querySelector('[data-chosen]')).toHaveAttribute('data-chosen', '1');
+    expect(gather).toHaveTextContent('CapitalBest estimate: Southeast forest Choose best plot');
+    expect(detail).toHaveTextContent('Remaining supply500 timber');
+    expect(detail).toHaveTextContent('Competing workers2 other workers1 building drawing here');
+    expect(detail).toHaveTextContent('Expected next hour~8 timber');
+    await click(button('Choose best plot'));
+    expect(chosenPlot(gather)).toBe('3');
+  });
+
+  it('moves between the plots that can be picked with the arrow keys', async () => {
+    await render(settled());
+    const gather = card('Gather resources');
+    expect(chosenPlot(gather)).toBe('3');
+    // Only the chosen plot takes the focus with Tab
+    expect(mapPlot(3)).toHaveAttribute('tabindex', '0');
+    expect(mapPlot(1)).toHaveAttribute('tabindex', '-1');
+    expect(mapPlot(2)).not.toHaveAttribute('tabindex');
+    await press(mapPlot(3), 'ArrowLeft');
+    expect(chosenPlot(gather)).toBe('1');
+    expect(document.activeElement).toBe(mapPlot(1));
+    expect(mapPlot(1)).toHaveAttribute('tabindex', '0');
+    // Nothing that can be picked lies above the capital, so the choice stays
+    await press(mapPlot(1), 'ArrowUp');
+    expect(chosenPlot(gather)).toBe('1');
+    // The sea plot beside it has no timber, so the arrow skips to the forest below it
+    await press(mapPlot(1), 'ArrowRight');
+    expect(chosenPlot(gather)).toBe('3');
+  });
+
+  it('preserves an explicit map choice when fresh estimates change the recommendation', async () => {
+    const state = surveyed();
+    await render(state);
+    const gather = card('Gather resources');
+    await click(mapPlot(1));
+    expect(chosenPlot(gather)).toBe('1');
+    state.plots[1].gathering!.timber.estimated_hour_yield = 20;
+    await render(state);
+    expect(chosenPlot(gather)).toBe('1');
+    await click(button('1h'));
+    await submit(gather);
+    expect(action).toHaveBeenCalledWith('queue_job', {hours: 1, item: 'timber', kind: 'gather', plot_id: 1});
+  });
+
+  it('distinguishes exhausted finite supply from missing data and avoids promising normal yields', async () => {
+    const state = surveyed();
+    state.plots[0].gathering!.timber = {
+      buildings: 1,
+      estimated_hour_yield: 0,
+      remaining: 0,
+      renewable: false,
+      workers: 2,
+    };
+    state.plots[1].gathering = undefined;
+    await render(state);
+    const gather = card('Gather resources');
+    expect(chosenPlot(gather)).toBe('1');
+    expect(gather).toHaveTextContent('Remaining supply0 timberA fixed amount');
+    expect(gather).toHaveTextContent('Expected next hour~0 timber');
+    expect(mapPlot(3)).toHaveAttribute('aria-label', 'Southeast forest · Supply and yield unavailable');
+    await click(button('4h'));
+    expect(gather).toHaveTextContent('Up to 0 timber4 hours of work');
+    expect(gather).not.toHaveTextContent('About 40 timber');
+    await click(mapPlot(3));
+    expect(gather.querySelector('[aria-label="Supply on the selected plot"]')).toBeNull();
+    expect(gather).toHaveTextContent('Supply and yield are unavailable for this plot.');
+  });
+
+  it('does not extrapolate a next-hour estimate into a longer queued gather or promise a fill time', async () => {
+    const state = surveyed();
+    state.jobs = [gathering({end_at: '2026-12-10T14:00:00Z', start_at: '2026-12-10T12:00:00Z'})];
+    state.viewer!.storage = {capacity: 100, used: 65};
+    state.plots[0].gathering!.timber.estimated_hour_yield = 2;
+    state.plots[1].gathering!.timber.estimated_hour_yield = 3;
+    await render(state);
+    const gather = card('Gather resources');
+    await click(button('4h'));
+    expect(gather).toHaveTextContent('Expected next hour~3 timberIf you started now');
+    expect(gather).toHaveTextContent('Queued work, food and other activity can change the result.');
+    expect(gather).toHaveTextContent('Up to 40 timber4 hours of work');
+    expect(gather).toHaveTextContent('Estimated room after queued work: 15 more timber, at the usual gathering rate.');
+    expect(gather).toHaveTextContent('Gathering stops when your pack fills. Limited supply can make it take longer.');
+    expect(gather).not.toHaveTextContent('About 12 timber');
+    expect(gather).not.toHaveTextContent('Stops after about');
+    expect(button('Queue gathering')).toBeEnabled();
+  });
+
+  it('offers only what the country’s land holds, and only the plots that hold it', async () => {
+    await render(settled());
+    const gather = card('Gather resources');
+    // Timber is the first resource the country has, so the form opens on it with its richest plot chosen
+    expect(option(gather, 'timber')).toBeChecked();
+    expect(option(gather, 'stone')).toBeDisabled();
+    expect(gather).toHaveTextContent('StoneNot on your land');
+    expect(gather).toHaveTextContent('2 of 3 plots have timber');
+    expect(mapChoices(gather)).toEqual(['Capital', 'Southeast forest']);
+    expect(gather).toHaveTextContent('Southeast forest');
+    await click(option(gather, 'fish'));
+    expect(gather).toHaveTextContent('1 of 3 plots has fish');
+    expect(mapChoices(gather)).toEqual(['East waters']);
+  });
+
+  it('opens on the resource a link from the build menu asked for', async () => {
+    await render(settled(), {}, '/?gather=wheat');
+    expect(option(card('Gather resources'), 'wheat')).toBeChecked();
+    // The small map marks the capital, which the other plots are named from
+    expect(mapPlot(1).closest('svg')!.querySelectorAll('circle')).toHaveLength(1);
+    // A resource the game does not have is not asked for, and the form opens as it always does
+    await render(settled(), {}, '/?gather=gold');
+    expect(option(card('Gather resources'), 'timber')).toBeChecked();
+  });
+
+  it('queues the hours picked on the plot chosen from the map, for the gatherer’s own pack and nowhere else', async () => {
+    await render(settled());
+    const gather = card('Gather resources');
+    expect(gather).toHaveTextContent('What you gather goes into your own pack.');
+    // What to gather is the only choice between places or goods: there is no place to deliver to
+    expect(gather.querySelector('input[type="radio"]:not([name="item"])')).toBeNull();
+    const hours = field(gather, 'input[name="hours"]');
+    // The amount is the player's to choose: nothing is filled in ahead of them
+    expect(hours.value).toBe('');
+    expect(gather).toHaveTextContent('10 timber an hourChoose how long to gather');
+    await click(button('4h'));
+    expect(hours.value).toBe('4');
+    expect(gather).toHaveTextContent('About 40 timber4 hours of work');
+    await click(labelled('Hours to gather: one more')!);
+    expect(hours.value).toBe('5');
+    // The second plot that holds timber, picked on the map
+    await click(mapPlot(1));
+    await submit(gather);
+    expect(action).toHaveBeenCalledWith('queue_job', {hours: 5, item: 'timber', kind: 'gather', plot_id: 1});
+    // The amount is cleared for the next job, and what was chosen stays
+    expect(hours.value).toBe('');
+    expect(option(gather, 'timber')).toBeChecked();
+  });
+
+  it('says how much the pack still takes, and how many hours of gathering that is', async () => {
+    const state = settled();
+    await render(state);
+    const gather = card('Gather resources');
+    // The line is there before any hours are chosen, so choosing them moves nothing
+    expect(gather).toHaveTextContent('Your pack has room for 95 more timber: about 9 hours.');
+    // An axe fills the pack twice as fast, and hunger half as fast again
+    state.viewer!.inventory = {axe: 1};
+    await render(state);
+    expect(gather).toHaveTextContent('Your pack has room for 95 more timber: about 4 hours.');
+    state.tribes[0].hungry = true;
+    await render(state);
+    expect(gather).toHaveTextContent('Your pack has room for 95 more timber: about 9 hours.');
+    state.viewer!.storage = {capacity: 100, used: 90};
+    await render(state);
+    expect(gather).toHaveTextContent('Your pack has room for 10 more timber: about 1 hour.');
+    state.viewer!.storage = {capacity: 100, used: 94};
+    await render(state);
+    expect(gather).toHaveTextContent('Your pack has room for 6 more timber: less than an hour.');
+  });
+
+  it('lets a gather the pack will cut short be queued, and says when it stops and what it brings', async () => {
+    const state = settled();
+    state.viewer!.storage = {capacity: 100, used: 75};
+    await render(state);
+    const gather = card('Gather resources');
+    await click(button('2h'));
+    expect(gather).toHaveTextContent('Your pack has room for 25 more timber: about 2 hours.');
+    expect(gather).toHaveTextContent('About 20 timber2 hours of work');
+    await click(button('4h'));
+    expect(gather.querySelector('[role="status"]')).toHaveTextContent(
+      'This gather will stop when your pack is full, after about 2h 30m. It will bring about 25 timber, and the rest of your queue then moves up.',
+    );
+    expect(gather).toHaveTextContent('About 25 timberStops after about 2h 30m');
+    // Stopping early is allowed: the hours are sent as they were chosen
+    expect(button('Queue gathering')).toBeEnabled();
+    await click(button('Queue gathering'));
+    expect(action).toHaveBeenCalledWith('queue_job', {hours: 4, item: 'timber', kind: 'gather', plot_id: 3});
+  });
+
+  it('does not queue a gather into a full pack, and points to where room is made', async () => {
+    const state = settled();
+    state.tribes[0].sites = {
+      ...NO_SITES,
+      warehouse: {id: 11, level: 1, plot_id: 3, status: 'ready', x: 0, y: 0},
+    };
+    state.viewer!.storage = {capacity: 100, used: 100};
+    await render(state);
+    const gather = card('Gather resources');
+    expect(gather.querySelector('[role="status"]')).toHaveTextContent(
+      'Your pack is full, so a gather would end at once. Move goods into the warehouse or the food store to make room.',
+    );
+    expect(button('Queue gathering')).toBeDisabled();
+    await click(button('1h'));
+    expect(gather).toHaveTextContent('10 timber an hourEnds at once in a full pack');
+    expect(button('Queue gathering')).toBeDisabled();
+    await submit(gather);
+    expect(action).not.toHaveBeenCalled();
+    // The pack holds timber, which the warehouse keeps, so the warehouse opens on the map beside the pack
+    await click(button('Move goods into the warehouse or the food store'));
+    expect(go).toHaveBeenCalledWith('world?plot=3&place=warehouse');
+  });
+
+  it('counts the work already queued, which fills the pack or makes room in it', async () => {
+    const state = settled();
+    state.viewer!.storage = {capacity: 100, used: 60};
+    // Two more hours of timber take 20 of the 40 spaces that are free now
+    state.jobs = [gathering({end_at: '2026-12-10T14:00:00Z', start_at: '2026-12-10T12:00:00Z'})];
+    await render(state);
+    const gather = card('Gather resources');
+    expect(gather).toHaveTextContent(
+      'After the work already queued, your pack will have room for 20 more timber: about 2 hours.',
+    );
+    await click(button('4h'));
+    expect(gather).toHaveTextContent('This gather will stop when your pack is full, after about 2h.');
+
+    // Four more hours fill the pack. A gather behind them can still be queued, as there is time to make room.
+    state.jobs = [gathering({end_at: '2026-12-10T16:00:00Z', start_at: '2026-12-10T12:00:00Z'})];
+    await render(state);
+    expect(gather.querySelector('[role="status"]')).toHaveTextContent(
+      'The work already queued will fill your pack, so this gather would end as it starts. Make room in your pack before then.',
+    );
+    expect(gather).toHaveTextContent('10 timber an hourEnds at once in a full pack');
+    expect(button('Queue gathering')).toBeEnabled();
+    await click(button('Make room in your pack'));
+    expect(go).toHaveBeenCalledWith('pack');
+
+    // Bread made from the pack's own wheat opens room in a pack that is full now: each loaf takes the place of four
+    state.viewer!.storage = {capacity: 100, used: 100};
+    state.jobs = [job({destination: 'personal', quantity: 5, source: 'personal'})];
+    await render(state);
+    await click(button('1h'));
+    expect(gather).toHaveTextContent(
+      'After the work already queued, your pack will have room for 15 more timber: about 1 hour.',
+    );
+    expect(button('Queue gathering')).toBeEnabled();
+  });
+
+  it('says what a tool and hunger do to the haul, and that raw food in a pack feeds no one', async () => {
+    const state = settled();
+    await render(state);
+    const gather = card('Gather resources');
+    expect(gather).toHaveTextContent('Carry an axe in your pack to gather twice as much.');
+    await click(option(gather, 'wheat'));
+    expect(gather).toHaveTextContent(
+      'Wheat in your pack feeds no one. Citizens eat only bread and smoked fish, and only from the food store.',
+    );
+    await click(option(gather, 'timber'));
+    state.viewer!.inventory = {axe: 1};
+    await render(state);
+    expect(gather).toHaveTextContent('20 timber an hour');
+    expect(gather).toHaveTextContent('The axe in your pack doubles what you gather.');
+    state.tribes[0].hungry = true;
+    await render(state);
+    expect(gather).toHaveTextContent('Your country is hungry, so timber comes in at half speed.');
+  });
+
+  it('cannot queue more hours than the queue has room for', async () => {
+    const state = settled();
+    state.jobs = [job({end_at: '2026-12-11T09:30:00Z'})];
+    await render(state);
+    const gather = card('Gather resources');
+    expect(gather).toHaveTextContent('up to 2 hours');
+    expect(button('4h')).toBeDisabled();
+    await type(field(gather, 'input[name="hours"]'), '3');
+    expect(gather).toHaveTextContent('Only 2 hours still fit in your queue.');
+    expect(button('Queue gathering')).toBeDisabled();
+    await submit(gather);
+    expect(action).not.toHaveBeenCalled();
+    state.jobs = [job({end_at: '2026-12-11T11:30:00Z'})];
+    await render(state);
+    expect(gather).toHaveTextContent('Your queue has no room for another hour of work.');
+    expect(button('Queue gathering')).toBeDisabled();
+  });
+
+  it('still offers land and sea when the server does not say what plots hold', async () => {
+    const state = settled();
+    state.plots = state.plots.map((plot) => ({...plot, resources: undefined}));
+    await render(state);
+    const gather = card('Gather resources');
+    expect(option(gather, 'stone')).not.toBeDisabled();
+    expect(gather).toHaveTextContent('2 plots');
+    await click(option(gather, 'fish'));
+    expect(chosenPlot(gather)).toBe('2');
+  });
+});
+
+describe('crafting', () => {
+  it('lists goods and food by where they are made, and nothing that is built on the map', async () => {
+    await render(stocked());
+    const craft = card('Craft goods and food');
+    // The catalog also has recipes for a house, a catapult and a stone wall
+    expect(offered(craft)).toEqual(['bread', 'lumber', 'smoked_fish', 'axe', 'iron_ingot']);
+    expect(field(craft, '[aria-label="Recipe to craft"]')).toHaveTextContent(
+      'What to craftBy handBread3m eachLumber2m eachSmoked fishNo materialsAt the workshopNot built yetAxeNeeds workshopAt the furnaceNot built yetIron ingotNeeds furnace',
+    );
+    // Feeding the country comes first
+    expect(option(craft, 'bread')).toBeChecked();
+  });
+
+  it('says what one of a recipe needs and what each place holds of it, and sends no place for the goods', async () => {
+    await render(stocked());
+    const craft = card('Craft goods and food');
+    const quantity = field(craft, 'input[name="quantity"]');
+    // The count comes before the material, and the line is not a choice
+    expect(craft).toHaveTextContent('Each bread needs4 wheat3m of workTake materials from');
+    expect(craft).toHaveTextContent('My pack9 wheat · enough for 2');
+    expect(craft).toHaveTextContent('Country storage50 wheat · enough for 12');
+    expect(source(craft, 'tribe')).toBeChecked();
+    expect(craft).toHaveTextContent('Takes4 wheateach, from country storage');
+    expect(craft).toHaveTextContent('up to 12');
+    expect(quantity.value).toBe('');
+    await click(button('10'));
+    // The recipe stays as it is for one, and the summary gives the whole batch
+    expect(craft).toHaveTextContent('Each bread needs4 wheat');
+    expect(craft).toHaveTextContent('Takes40 wheatfrom country storage');
+    expect(craft).toHaveTextContent('10 bread30m of work');
+    await click(source(craft, 'personal'));
+    expect(craft).toHaveTextContent('Takes40 wheatfrom your pack');
+    expect(craft).toHaveTextContent('Not enough wheat in your pack. There is enough for 2.');
+    expect(button('Queue crafting')).toBeDisabled();
+    await click(button('Max'));
+    expect(quantity.value).toBe('2');
+    expect(button('Queue crafting')).toBeEnabled();
+    // Where the materials come from is the only place to choose: the goods go back there
+    expect(craft.querySelector('input[type="radio"]:not([name="item"]):not([name="source"])')).toBeNull();
+    await submit(craft);
+    expect(action).toHaveBeenCalledWith('queue_job', {item: 'bread', kind: 'craft', quantity: 2, source: 'personal'});
+    expect(quantity.value).toBe('');
+  });
+
+  it('takes materials from the country’s stores unless only the pack holds enough, until the player chooses', async () => {
+    const state = stocked();
+    // Wheat for two loaves in the food store and for ten in the pack
+    state.tribes[0].inventory = {timber: 20, wheat: 8};
+    state.viewer!.inventory = {wheat: 40};
+    await render(state);
+    const craft = card('Craft goods and food');
+    const quantity = field(craft, 'input[name="quantity"]');
+    expect(source(craft, 'tribe')).toBeChecked();
+    await type(quantity, '2');
+    expect(source(craft, 'tribe')).toBeChecked();
+    await type(quantity, '3');
+    expect(source(craft, 'personal')).toBeChecked();
+    expect(craft).toHaveTextContent('My pack40 wheat · enough for 10');
+    expect(craft).toHaveTextContent('Country storage8 wheat · enough for 2');
+    expect(craft).toHaveTextContent('Takes12 wheatfrom your packGoes toyour pack');
+    expect(button('Queue crafting')).toBeEnabled();
+    // Lumber is made from timber, which only the country has
+    await click(option(craft, 'lumber'));
+    expect(source(craft, 'tribe')).toBeChecked();
+    await click(option(craft, 'bread'));
+    expect(source(craft, 'personal')).toBeChecked();
+    await type(quantity, '2');
+    expect(source(craft, 'tribe')).toBeChecked();
+
+    // Once the player has chosen, the amount no longer moves the choice
+    await click(source(craft, 'personal'));
+    await type(quantity, '1');
+    expect(source(craft, 'personal')).toBeChecked();
+    await submit(craft);
+    expect(action).toHaveBeenCalledWith('queue_job', {item: 'bread', kind: 'craft', quantity: 1, source: 'personal'});
+  });
+
+  it('says where the goods go back to, and the room there now and when the batch is made', async () => {
+    const state = stocked();
+    await render(state);
+    const craft = card('Craft goods and food');
+    // Four wheat become one loaf, so each loaf opens three spaces in the food store
+    expect(craft).toHaveTextContent('Goes tothe food store50 free now · each one made frees 3 spaces');
+    await click(button('1'));
+    expect(craft).toHaveTextContent('Goes tothe food store50 free now · 53 free when it is made');
+    await click(button('10'));
+    expect(craft).toHaveTextContent('Goes tothe food store50 free now · 80 free when all 10 are made');
+    expect(craft).toHaveTextContent(
+      'Each one arrives as it is finished and takes the place of its materials, so it always fits.',
+    );
+    // A full store still takes what is made from the goods it holds
+    state.tribes[0].storage!.food = {capacity: 50, used: 50};
+    await render(state);
+    expect(craft).toHaveTextContent('Goes tothe food storeFull now · 30 free when all 10 are made');
+    expect(button('Queue crafting')).toBeEnabled();
+    // Lumber is kept in the warehouse, where two timber become one
+    await click(option(craft, 'lumber'));
+    expect(craft).toHaveTextContent('Goes tothe warehouse80 free now · 90 free when all 10 are made');
+    // From the pack, the bread comes back to the pack
+    await click(option(craft, 'bread'));
+    await click(source(craft, 'personal'));
+    await click(button('Max'));
+    expect(craft).toHaveTextContent('Goes toyour pack91 free now · 97 free when all 2 are made');
+  });
+
+  it('says that meals made in a pack do not feed the country until they are in the food store', async () => {
+    const state = stocked();
+    state.viewer!.inventory = {timber: 4, wheat: 9};
+    await render(state);
+    const craft = card('Craft goods and food');
+    expect(craft).not.toHaveTextContent('These meals');
+    await click(source(craft, 'personal'));
+    expect(craft).toHaveTextContent(
+      'These meals go to your pack. They will not feed the country until you put them in the food store.',
+    );
+    // It is said, and the bread can still be made
+    await click(button('1'));
+    expect(button('Queue crafting')).toBeEnabled();
+    // Lumber feeds no one wherever it is kept
+    await click(option(craft, 'lumber'));
+    expect(craft).toHaveTextContent('Goes toyour pack');
+    expect(craft).not.toHaveTextContent('These meals');
+  });
+
+  it('needs the country’s furnace finished, and points to the build menu when there is none', async () => {
+    const state = stocked();
+    state.tribes[0].inventory = {coal: 5, iron_ore: 10};
+    state.tribes[0].sites = NO_SITES;
+    await render(state);
+    const craft = card('Craft goods and food');
+    await click(option(craft, 'iron_ingot'));
+    expect(craft).toHaveTextContent('At the furnaceNot built yetIron ingotNeeds furnace');
+    expect(craft).toHaveTextContent(
+      'Needs a finished furnace, and your country has none. Build one from the World tab’s build menu.',
+    );
+    expect(button('Queue crafting')).toBeDisabled();
+    await click(button('Build one from the World tab’s build menu'));
+    expect(go).toHaveBeenCalledWith('world');
+
+    state.tribes[0].sites = {...NO_SITES, furnace: site('constructing')};
+    await render(state);
+    expect(craft).toHaveTextContent('At the furnaceBeing builtIron ingotNeeds furnace');
+    expect(craft).toHaveTextContent('Needs a finished furnace. Your country’s furnace is still being built.');
+    expect(button('Queue crafting')).toBeDisabled();
+    await submit(craft);
+    expect(action).not.toHaveBeenCalled();
+
+    // An upgrade does not stop the work there. The job names no plot: the country has one furnace.
+    state.tribes[0].sites = {...NO_SITES, furnace: site('upgrading')};
+    await render(state);
+    expect(craft).toHaveTextContent('At the furnaceIron ingot3m each');
+    expect(craft).toHaveTextContent('Worked at your country’s furnace. Each one arrives as it is finished');
+    await click(button('5'));
+    await submit(craft);
+    expect(action).toHaveBeenCalledWith('queue_job', {item: 'iron_ingot', kind: 'craft', quantity: 5, source: 'tribe'});
+  });
+
+  it('smelts faster at a furnace of a higher level, and says how much faster', async () => {
+    const state = stocked();
+    state.catalog.faster_by_level = ['furnace'];
+    state.tribes[0].inventory = {coal: 5, iron_ore: 10};
+    state.tribes[0].sites = {...NO_SITES, furnace: site()};
+    await render(state);
+    const craft = card('Craft goods and food');
+    await click(option(craft, 'iron_ingot'));
+    expect(craft).toHaveTextContent('Iron ingot3m each');
+    expect(craft).toHaveTextContent('Worked at your country’s furnace. Upgrading it makes this faster.');
+
+    state.tribes[0].sites = {...NO_SITES, furnace: {...site(), level: 2}};
+    await render(state);
+    expect(craft).toHaveTextContent('Iron ingot1m 30s each');
+    expect(craft).toHaveTextContent('Worked at your country’s level 2 furnace, twice as fast as at level 1.');
+    await click(button('5'));
+    // Five ingots of a minute and a half each
+    expect(craft).toHaveTextContent('8m of work');
+  });
+
+  it('opens on the good a link from the build menu asked for', async () => {
+    await render(stocked(), {}, '/?craft=lumber');
+    expect(option(card('Craft goods and food'), 'lumber')).toBeChecked();
+    // A weapon is built on the map, so asking for one here opens the form as it always does
+    await render(stocked(), {}, '/?craft=catapult');
+    expect(option(card('Craft goods and food'), 'bread')).toBeChecked();
+  });
+
+  it('lists only one building’s goods when the map opens the form from the workshop', async () => {
+    const state = stocked();
+    state.tribes[0].inventory = {iron_ingot: 4, lumber: 6};
+    state.tribes[0].sites = {...NO_SITES, workshop: site()};
+    await renderCraft(state, 'workshop');
+    const craft = card('Made at the workshop');
+    expect(craft).toHaveTextContent(
+      'Goods worked at your country’s workshop. Any number of citizens can work there at once.',
+    );
+    expect(offered(craft)).toEqual(['axe']);
+    // One place needs no heading over its goods
+    expect(field(craft, '[aria-label="Recipe to craft"]')).toHaveTextContent('What to craftAxe30m each');
+    // A recipe of two materials joins them, each count before its material
+    expect(craft).toHaveTextContent('Each axe needs2 iron ingot+2 lumber30m of work');
+    expect(craft).toHaveTextContent('Country storage4 iron ingot, 6 lumber · enough for 2');
+    expect(craft).toHaveTextContent('Takes2 iron ingot+2 lumbereach, from country storage');
+    expect(craft).toHaveTextContent('Goes tothe warehouse80 free now · each one made frees 3 spaces');
+    await click(button('Max'));
+    await submit(craft);
+    expect(action).toHaveBeenCalledWith('queue_job', {item: 'axe', kind: 'craft', quantity: 2, source: 'tribe'});
+
+    // A building that makes no goods has no form to show
+    await renderCraft(testState(), 'workshop');
+    expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe('who can queue work', () => {
+  it('says why the forms are closed and keeps the queue in view', async () => {
+    const state = testState();
+    state.tournament.status = 'finished';
+    state.jobs = [job()];
+    await render(state, {canPlay: false});
+    expect(container).toHaveTextContent('This tournament is over. Work can no longer be queued.');
+    expect(container).toHaveTextContent('Crafting now');
+    expect(button('Cancel')).toBeUndefined();
+    expect(container.querySelector('form')).toBeNull();
+  });
+
+  it('sends a player without a country to the countries', async () => {
+    await render(testState(), {canPlay: false, tribe: undefined});
+    expect(container).toHaveTextContent('Join a country to gather, craft and build.');
+    expect(container).not.toHaveTextContent('Work queue');
+    await click(button('View countries'));
+    expect(go).toHaveBeenCalledWith('rosters');
+  });
+
+  it('points to the world map for the buildings that produce on their own', async () => {
+    const state = testState();
+    state.plots[0].buildings = ['farm', 'house', 'house'];
+    await render(state);
+    expect(card('Work that runs on its own')).toHaveTextContent(
+      'Each holds what it makes and stops when it is full, until someone collects it into the warehouse or the food store. Collect on the world map, or from the warehouse and the food store.',
+    );
+    expect(card('Work that runs on its own')).not.toHaveTextContent('House');
+    await click(button('Open world map'));
+    expect(go).toHaveBeenCalledWith('world');
+  });
 });

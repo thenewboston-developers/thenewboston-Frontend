@@ -1,0 +1,13 @@
+{
+  "tool": "Built-in image_gen",
+  "assets": [
+    {
+      "file": "countries-playground-v1.png",
+      "prompt": "Use case: stylized-concept. Asset type: 16:9 landscape cover illustration for a small tournament card in a professional strategy-game web app called Tribes. Primary request: a simple, beautiful thumbnail for a countries-and-economy tournament. A single compact isometric green island with an extremely simplified wooden settlement, one sturdy little watchtower, two or three chunky trees and a small golden wheat patch, surrounded by broad calm teal water. One clear central silhouette, just 4–5 large visual elements, generous clean breathing room. Style: polished editorial game illustration with sculpted paper-cut / matte clay forms, flat color blocks, very gentle depth and soft shadows, crisp simple contours. Palette inspired by the existing game UI: deep forest green, warm ivory, muted teal, ochre accents. Full bleed landscape composition, readable at 300x169 and 160x90, all focal content inside the middle 70 percent for safe card cropping. Friendly and strategic, refined rather than childish. No text, no lettering, no logo, no border, no shields, no detailed textures, no tiny props, no armies, no elaborate scenery. Produce exactly one image."
+    },
+    {
+      "file": "election-preview-v1.png",
+      "prompt": "Use case: stylized-concept. Asset type: 16:9 landscape cover illustration for a small tournament card in a professional strategy-game web app called Tribes. Primary request: a simple, beautiful thumbnail for a country leadership election tournament, matching a tasteful isometric islands-and-settlements game art family. A single large warm-ivory ballot box on a low dark-teal square plinth, with one oversized golden ballot bearing a simple dark-teal checkmark visibly sliding into its slot. Two broad abstract green country land shapes sit behind it, suggesting nations coming together without literal borders or flags. Only 3–4 major shapes; clear instantly recognizable silhouette, ample breathing room. Style: polished editorial game illustration with sculpted paper-cut / matte clay forms, flat color blocks, very gentle depth and soft shadows, crisp simple contours. Palette inspired by existing game UI: deep teal and forest green background, warm ivory and ochre focal accents. Full bleed landscape composition, central focal content inside middle 70 percent, readable at 300x169 and 160x90. Professional, optimistic and calm. No words, lettering, numbers, logo, borders, shields, human hands, faces, intricate patterns or small decorative clutter. Produce exactly one image."
+    }
+  ]
+}

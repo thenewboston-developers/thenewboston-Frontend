@@ -9,6 +9,7 @@ import {
   fadeUp,
   flicker,
   fonts,
+  land,
   palette,
   pop,
   pulse,
@@ -520,32 +521,6 @@ export const CountdownValue = styled.span`
   }
 `;
 
-export const Emblem = styled.span<{$size: number}>`
-  align-items: center;
-  display: inline-flex;
-  filter: drop-shadow(0 2px 3px rgba(13, 31, 26, 0.28));
-  flex-shrink: 0;
-  height: ${({$size}) => ($size * 54) / 48}px;
-  justify-content: center;
-  position: relative;
-  width: ${({$size}) => $size}px;
-
-  svg {
-    inset: 0;
-    position: absolute;
-  }
-
-  span {
-    font-weight: 800;
-    line-height: 1;
-    margin-top: -6%;
-    max-width: 86%;
-    overflow: hidden;
-    position: relative;
-    white-space: nowrap;
-  }
-`;
-
 export const EmblemImage = styled.span<{$color: string; $size: number}>`
   align-items: center;
   display: inline-flex;
@@ -756,6 +731,34 @@ export const Fieldset = styled.fieldset<{$inline?: boolean}>`
 
   @media (max-width: 480px) {
     grid-template-columns: minmax(0, 1fr);
+  }
+`;
+
+// A country's flag at a fixed 3:2 ratio. The inset line keeps mostly white flags visible on white cards.
+export const Flag = styled.span<{$size: number}>`
+  border-radius: ${({$size}) => Math.max(2, Math.round($size / 14))}px;
+  box-shadow: 0 1px 2px rgba(13, 31, 26, 0.2);
+  display: inline-flex;
+  flex-shrink: 0;
+  height: ${({$size}) => Math.round(($size * 2) / 3)}px;
+  overflow: hidden;
+  position: relative;
+  vertical-align: middle;
+  width: ${({$size}) => $size}px;
+
+  svg {
+    display: block;
+    height: 100%;
+    width: 100%;
+  }
+
+  &::after {
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px rgba(13, 31, 26, 0.16);
+    content: '';
+    inset: 0;
+    pointer-events: none;
+    position: absolute;
   }
 `;
 
@@ -1006,17 +1009,24 @@ export const HeroStats = styled.div`
   }
 `;
 
+// Set as running text, so a long tournament name wraps like a sentence instead of taking a line to itself
 export const HeroStatus = styled.p`
-  align-items: center;
   color: ${palette.goldBright};
-  display: flex;
-  flex-wrap: wrap;
   font-size: 12px;
   font-weight: 700;
-  gap: 8px;
   letter-spacing: 0.14em;
+  line-height: 1.6;
   margin: 0 0 10px;
   text-transform: uppercase;
+
+  > span[aria-hidden] {
+    margin: 0 8px;
+  }
+
+  > span:not([aria-hidden]) {
+    margin-right: 9px;
+    vertical-align: 0.12em;
+  }
 `;
 
 export const HeroTagline = styled.p`
@@ -1046,15 +1056,32 @@ export const HeroTimer = styled.div`
   }
 `;
 
-export const HeroTitle = styled.h1`
+// The name of the player's country, or of the tournament for someone without one. Names differ a lot in length, so
+// the longer ones are set smaller. The flag is sized by the text beside it.
+export const HeroTitle = styled.h1<{$size?: 'large' | 'medium' | 'small'}>`
+  align-items: center;
   color: ${palette.white};
+  display: flex;
   font-family: ${fonts.display};
-  font-size: clamp(52px, 6.4vw, 84px);
+  font-size: ${({$size = 'large'}) => {
+    if ($size === 'small') return 'clamp(24px, 2.8vw, 34px)';
+    return $size === 'medium' ? 'clamp(30px, 3.6vw, 46px)' : 'clamp(40px, 5vw, 64px)';
+  }};
   font-weight: 600;
-  letter-spacing: -0.035em;
-  line-height: 0.95;
+  gap: 0.28em;
+  letter-spacing: -0.03em;
+  line-height: 1.04;
   margin: 0;
+  min-height: 1.04em;
+  overflow-wrap: anywhere;
   text-shadow: 0 2px 30px rgba(13, 31, 26, 0.55);
+  text-wrap: balance;
+
+  ${Flag} {
+    border-radius: 0.07em;
+    height: 0.64em;
+    width: 0.96em;
+  }
 `;
 
 export const HeroTop = styled.div`
@@ -1063,30 +1090,6 @@ export const HeroTop = styled.div`
   flex-wrap: wrap;
   gap: 10px;
   justify-content: space-between;
-`;
-
-export const HeroTribe = styled.span`
-  align-items: center;
-  backdrop-filter: blur(8px);
-  background: rgba(13, 31, 26, 0.55);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 12px;
-  color: ${palette.white};
-  display: inline-flex;
-  font-size: 15px;
-  font-weight: 700;
-  gap: 10px;
-  min-height: 48px;
-  padding: 5px 16px 5px 10px;
-
-  small {
-    color: rgba(255, 255, 255, 0.62);
-    display: block;
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-  }
 `;
 
 export const Hint = styled.p<{$dark?: boolean}>`
@@ -1100,7 +1103,8 @@ export const IconControl = styled.span`
   display: block;
   position: relative;
 
-  > svg {
+  > svg,
+  > span {
     left: 10px;
     pointer-events: none;
     position: absolute;
@@ -1167,6 +1171,161 @@ export const Loading = styled.div`
   padding: 56px 20px;
 `;
 
+// Every section but the overview opens with this one line instead of the tall landscape, so the section's own work
+// starts near the top of the screen
+export const Masthead = styled.header`
+  align-items: center;
+  animation: ${fadeIn} 0.3s ease both;
+  background: linear-gradient(100deg, ${palette.forest} 0%, ${palette.pine} 46%, ${palette.ink} 100%);
+  border-radius: 16px;
+  box-shadow: 0 14px 30px -18px rgba(13, 31, 26, 0.7);
+  color: ${palette.white};
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 28px;
+  justify-content: space-between;
+  min-height: 64px;
+  padding: 10px 22px 10px 10px;
+
+  @media (max-width: 900px) {
+    gap: 10px;
+    /* Tall enough for both rows from the start, so the numbers arriving do not push the page down */
+    min-height: 120px;
+    padding: 10px 14px 12px 8px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+`;
+
+export const MastheadBack = styled(Link)`
+  align-items: center;
+  border-radius: 10px;
+  color: rgba(255, 255, 255, 0.72);
+  display: inline-flex;
+  flex-shrink: 0;
+  height: 40px;
+  justify-content: center;
+  margin-right: -4px;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+  width: 36px;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: ${palette.white};
+  }
+
+  &:focus-visible {
+    box-shadow: ${shadows.focus};
+    outline: none;
+  }
+`;
+
+export const MastheadIdentity = styled.div`
+  align-items: center;
+  display: flex;
+  flex: 1 1 0;
+  gap: 12px;
+  min-width: 190px;
+
+  > div {
+    min-width: 0;
+  }
+
+  @media (max-width: 900px) {
+    flex-basis: 100%;
+  }
+`;
+
+export const MastheadNote = styled.p`
+  color: rgba(255, 255, 255, 0.68);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  margin: 2px 0 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+`;
+
+export const MastheadStat = styled.div`
+  min-width: 0;
+  text-align: right;
+
+  span {
+    color: rgba(255, 255, 255, 0.6);
+    display: block;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  strong {
+    color: ${palette.white};
+    display: block;
+    font-feature-settings: 'tnum';
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.35;
+    white-space: nowrap;
+  }
+
+  small {
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0;
+  }
+
+  @media (max-width: 900px) {
+    text-align: left;
+
+    strong {
+      font-size: 15px;
+    }
+  }
+`;
+
+export const MastheadStats = styled.div`
+  align-items: center;
+  display: flex;
+  gap: 8px 28px;
+  margin-left: auto;
+
+  @media (max-width: 900px) {
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    display: grid;
+    flex: 1 1 100%;
+    gap: 10px;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    margin-left: 0;
+    padding: 10px 0 0 6px;
+  }
+`;
+
+export const MastheadTitle = styled.h1`
+  color: ${palette.white};
+  font-family: ${fonts.display};
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+  margin: 0;
+  min-height: 1.2em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+`;
+
 export const Meta = styled.div`
   align-items: center;
   color: ${palette.faint};
@@ -1186,11 +1345,13 @@ export const Muted = styled.p<{$dark?: boolean}>`
 `;
 
 export const Nav = styled.nav`
+  align-items: stretch;
   backdrop-filter: blur(14px);
   background: rgba(251, 249, 243, 0.86);
   border: 1px solid ${palette.line};
   border-radius: 16px;
   box-shadow: ${shadows.card};
+  display: flex;
   position: sticky;
   top: 8px;
   z-index: 20;
@@ -1281,6 +1442,7 @@ export const NavItem = styled.button<{$active: boolean; $plain?: boolean}>`
 export const NavScroller = styled.div<{$fadeLeft: boolean; $fadeRight: boolean}>`
   border-radius: 15px;
   display: flex;
+  flex: 1 1 auto;
   gap: 2px;
   mask-image: linear-gradient(
     90deg,
@@ -1289,6 +1451,7 @@ export const NavScroller = styled.div<{$fadeLeft: boolean; $fadeRight: boolean}>
     #000 calc(100% - 44px),
     ${({$fadeRight}) => ($fadeRight ? 'transparent' : '#000')} 100%
   );
+  min-width: 0;
   overflow-x: auto;
   padding: 6px;
   position: relative;
@@ -1301,7 +1464,7 @@ export const NavScroller = styled.div<{$fadeLeft: boolean; $fadeRight: boolean}>
 
 export const Notice = styled.div<{$quiet?: boolean}>`
   align-items: center;
-  animation: ${pop} 0.35s ${easing.spring} both;
+  animation: ${land} 0.35s ${easing.spring} both;
   background: ${({$quiet}) => ($quiet ? palette.paper : palette.emberWash)};
   border: 1px solid ${({$quiet}) => ($quiet ? palette.line : '#f0cabf')};
   border-radius: 14px;
@@ -1333,7 +1496,7 @@ export const Notice = styled.div<{$quiet?: boolean}>`
   }
 
   @media (prefers-reduced-motion: reduce) {
-    animation: ${fadeIn} 0.2s ease both;
+    animation: none;
   }
 `;
 
@@ -1387,6 +1550,12 @@ export const Notices = styled.div`
   @media (max-width: ${breakpoints.mobile}) {
     bottom: 84px;
   }
+
+  /* A task that has taken over the screen keeps its own summary and buttons along the bottom, so messages move up */
+  body:has([data-tribes-dialog]) & {
+    bottom: auto;
+    top: calc(12px + env(safe-area-inset-top));
+  }
 `;
 
 export const Pair = styled.div`
@@ -1401,11 +1570,17 @@ export const Panel = styled.div`
   flex-direction: column;
   gap: 18px;
   min-width: 0;
-  scroll-margin-top: 78px;
 
   @media (prefers-reduced-motion: reduce) {
     animation: none;
   }
+`;
+
+// Holds the section still while the section itself slides in, so a section opened with the navigation pinned lines up
+// right below it: the navigation's offset, its height and the gap between the two
+export const PanelFrame = styled.div`
+  min-width: 0;
+  scroll-margin-top: 76px;
 `;
 
 export const PanelTitle = styled.div`
@@ -1627,7 +1802,8 @@ export const Segment = styled.label`
     cursor: not-allowed;
   }
 
-  span {
+  /* Only the option's own face: an avatar or flag inside it keeps its shape */
+  > span {
     align-items: center;
     border-radius: 8px;
     color: ${palette.muted};
@@ -1682,7 +1858,7 @@ export const Segmented = styled.div<{$adaptive?: boolean; $dark?: boolean}>`
           display: none !important;
         }
 
-        label span {
+        label > span {
           padding-left: 4px;
           padding-right: 4px;
         }
@@ -1692,7 +1868,7 @@ export const Segmented = styled.div<{$adaptive?: boolean; $dark?: boolean}>`
   ${({$dark}) =>
     $dark &&
     css`
-      label span {
+      label > span {
         color: rgba(255, 255, 255, 0.72);
       }
 
@@ -1700,6 +1876,50 @@ export const Segmented = styled.div<{$adaptive?: boolean; $dark?: boolean}>`
         color: ${palette.white};
       }
     `}
+`;
+
+// The switch for the game's sounds. It stands at the end of the section navigation, so it is in reach from every
+// section, and on a narrow screen it is the speaker alone.
+export const SoundToggle = styled.button`
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-left: 1px solid ${palette.line};
+  border-radius: 0 15px 15px 0;
+  color: ${palette.muted};
+  cursor: pointer;
+  display: inline-flex;
+  flex-shrink: 0;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  gap: 7px;
+  justify-content: center;
+  min-width: 44px;
+  padding: 10px 14px;
+  transition: color 0.2s ease;
+  white-space: nowrap;
+
+  &[aria-pressed='true'] {
+    color: ${palette.forest};
+  }
+
+  &:hover {
+    color: ${palette.ink};
+  }
+
+  &:focus-visible {
+    box-shadow: ${shadows.focus};
+    outline: none;
+  }
+
+  @media (max-width: ${breakpoints.mobile}) {
+    padding: 10px;
+
+    span {
+      display: none;
+    }
+  }
 `;
 
 export const Spinner = styled.span`
@@ -1911,9 +2131,105 @@ export const TeaserArt = styled.div`
   }
 `;
 
+// What the part of a bar under the pointer stands for (see useBarTip). It is placed against the window from the code,
+// so the card that holds the bar cannot cut it off.
+export const Tip = styled.div`
+  animation: ${fadeIn} 0.12s ease-out;
+  background: rgba(13, 31, 26, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.6);
+  color: ${palette.sand};
+  font: 500 12px/1.45 ${fonts.ui};
+  left: 0;
+  max-width: min(300px, calc(100vw - 16px));
+  padding: 9px 12px 10px;
+  pointer-events: none;
+  position: fixed;
+  top: 0;
+  width: max-content;
+  z-index: 1000;
+
+  &::after {
+    background: inherit;
+    border: inherit;
+    border-left: 0;
+    border-top: 0;
+    bottom: -5px;
+    content: '';
+    height: 8px;
+    left: var(--arrow, 50%);
+    margin-left: -4px;
+    position: absolute;
+    transform: rotate(45deg);
+    width: 8px;
+  }
+
+  &[data-side='below']::after {
+    bottom: auto;
+    top: -5px;
+    transform: rotate(225deg);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+`;
+
+export const TipLabel = styled.p<{$color?: string}>`
+  align-items: center;
+  color: ${({$color}) => $color ?? palette.mint};
+  display: flex;
+  font-size: 10.5px;
+  font-weight: 750;
+  gap: 6px;
+  letter-spacing: 0.08em;
+  margin: 0 0 4px;
+  text-transform: uppercase;
+`;
+
+export const TipLine = styled.p`
+  font-feature-settings: 'tnum';
+  margin: 0;
+`;
+
+// A short list in a tip, each row a name on the left and its count on the right
+export const TipList = styled.ul`
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  display: grid;
+  font-feature-settings: 'tnum';
+  gap: 3px;
+  list-style: none;
+  margin: 7px 0 0;
+  padding: 7px 0 0;
+
+  li {
+    align-items: center;
+    display: flex;
+    gap: 7px;
+  }
+
+  b {
+    color: ${palette.white};
+    font-weight: 650;
+    margin-left: auto;
+    padding-left: 18px;
+  }
+`;
+
+export const TipTitle = styled.p`
+  align-items: center;
+  color: ${palette.white};
+  display: flex;
+  font-size: 13.5px;
+  font-weight: 650;
+  gap: 7px;
+  margin: 0 0 2px;
+`;
+
 export const Toast = styled.div`
   align-items: center;
-  animation: ${pop} 0.35s ${easing.spring} both;
+  animation: ${land} 0.35s ${easing.spring} both;
   background: ${palette.ink};
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 14px;
@@ -1931,6 +2247,6 @@ export const Toast = styled.div`
   }
 
   @media (prefers-reduced-motion: reduce) {
-    animation: ${fadeIn} 0.2s ease both;
+    animation: none;
   }
 `;

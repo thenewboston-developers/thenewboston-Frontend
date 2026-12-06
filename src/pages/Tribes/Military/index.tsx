@@ -1,428 +1,491 @@
-import {useMemo, useState} from 'react';
-import {Crosshair, Lock, Radar, Shield, Swords, Target, TriangleAlert} from 'lucide-react';
+// The country's weapons and defenses, and what they mean for the final battle. The page opens on the three sums that
+// count: the attack, the defense and what other countries could send, with the one thing still to do. Under them the
+// world map stands beside the list of the country's weapons. It marks every plot one of them stands on and every plot
+// from which another country's weapon could reach the country, and shows the range and the target of the weapon that
+// is open, whose orders are under the map. Below that the open weapon's plot is on show. Every citizen sees all of
+// this. Only the elected leader gives the orders: a weapon is aimed with one press, and moved by picking it up and
+// putting it down on a tile of any of the country's plots, the way buildings are placed on the World page. Weapons
+// and defenses are built on the World page, on the tile they will stand on.
 
-import {TribesPanelProps, TribesUnit} from 'types/tribes';
+import {useEffect, useMemo, useRef, useState} from 'react';
+import {useLocation} from 'react-router-dom';
+import {Hammer, RefreshCw, Swords} from 'lucide-react';
 
-import ItemIcon from '../art/ItemIcon';
-import {
-  AccountField,
-  ActionForm,
-  count,
-  distance,
-  label,
-  memberAvatar,
-  memberName,
-  NumberField,
-  PlotField,
-  plotName,
-  tribeLabel,
-  tribeName,
-} from '../common';
-import Emblem from '../components/Emblem';
+import {Tribe, TribesPanelProps, TribesUnit} from 'types/tribes';
+
+import {count, label, marketLink, memberName, plural} from '../common';
 import EmptyState from '../components/EmptyState';
-import PlayerAvatar from '../components/PlayerAvatar';
-import WorldMap from '../WorldMap';
+import {SEA_ITEMS} from '../IsoMap/placement';
+import {prefersReducedMotion} from '../IsoMap/support';
+import {Cell} from '../mapGeometry';
+import {useAlert} from '../notices';
+import {placeName, plotSpot} from '../places';
+import PlotMap, {PlotSelection} from '../PlotMap';
+import {suggestSpot} from '../PlotMap/model';
+import {usePlotDetail} from '../PlotMap/usePlotDetail';
+import * as S from '../Styles';
+import PlotStage, {revealStage} from '../World/PlotStage';
+import WorldMap, {MapRange, MapWeapon} from '../WorldMap';
 
-import * as S from './Styles';
+import Catalog from './Catalog';
+import Defenses from './Defenses';
+import {Carrying, moveOutlook, WeaponCard, Weapons} from './Details';
+import {aimed, sitesUnderWay, suits, weaponMarks, weaponsOf, withoutUnit, withUnit} from './model';
+import Readiness from './Readiness';
+import * as M from './Styles';
+import Threats from './Threats';
 
-const Unit = ({
-  focused,
-  onFocus,
-  unit,
-  ...props
-}: TribesPanelProps & {focused: boolean; onFocus: (unit: TribesUnit | null) => void; unit: TribesUnit}) => {
-  const [location, setLocation] = useState(unit.plot_id);
-  const [recipient, setRecipient] = useState('');
-  const {act, busy, canPlay, state, tribe} = props;
-  const origin = state.plots.find((entry) => entry.id === location);
-  const owned = state.plots.filter((plot) => plot.tribe_id === tribe?.id);
-  const recipientTribe = state.tribes.find((team) => team.members.some((member) => member.id === Number(recipient)));
-  const spec = state.catalog.units[unit.item];
-  const targets =
-    spec && origin
-      ? state.tribes.filter(
-          (team) =>
-            team.id !== unit.tribe_id &&
-            state.plots.some((plot) => plot.tribe_id === team.id && distance(plot, origin) <= spec.range),
-        )
-      : [];
-  const controls = unit.controller_id === state.viewer?.id;
-  const controller = memberName(state, unit.controller_id);
-  const owner = state.tribes.find((team) => team.id === unit.tribe_id);
-  const placed = state.plots.find((entry) => entry.id === unit.plot_id);
-  const target = state.tribes.find((team) => team.id === unit.target_id);
-  return (
-    <S.Unit $focused={focused}>
-      <S.UnitHead>
-        <span>
-          <ItemIcon item={unit.item} size={44} />
-        </span>
-        <div>
-          <h2>
-            {count(unit.quantity)} {label(unit.item)}
-          </h2>
-          <S.Badge $tone={spec ? 'ember' : 'sky'}>
-            {spec
-              ? `${count(spec.damage * unit.quantity)} DAMAGE`
-              : `${count((state.catalog.defenses[unit.item] ?? 0) * unit.quantity)} DEFENSE`}
-          </S.Badge>
-        </div>
-        {owner && owner.id !== tribe?.id && (
-          <Emblem color={owner.color} emblem={owner.emblem} image={owner.emblem_image} size={30} />
-        )}
-      </S.UnitHead>
-      <S.Row>
-        <span>Controller</span>
-        <S.RowMain style={{flex: 'none'}}>
-          <S.AvatarLink aria-hidden="true" tabIndex={-1} to={`/profile/${unit.controller_id}`}>
-            <PlayerAvatar avatar={memberAvatar(state, unit.controller_id)} name={controller} size={22} />
-          </S.AvatarLink>
-          <S.ProfileLink to={`/profile/${unit.controller_id}`}>
-            <strong>{controller}</strong>
-          </S.ProfileLink>
-        </S.RowMain>
-      </S.Row>
-      <S.Row>
-        <span>Stationed</span>
-        <strong>
-          {placed ? plotName(placed) : `Plot #${unit.plot_id}`}
-          {spec ? ` · range ${spec.range}` : ''}
-        </strong>
-      </S.Row>
-      {spec ? (
-        <S.Row>
-          <span>Target</span>
-          {unit.target_id === undefined && (
-            <S.Badge $tone="neutral">
-              <Lock size={11} /> Classified
-            </S.Badge>
-          )}
-          {unit.target_id !== undefined &&
-            (target ? (
-              <S.RowMain style={{flex: 'none'}}>
-                <Emblem color={target.color} emblem={target.emblem} image={target.emblem_image} size={22} />
-                <strong>{target.name}</strong>
-              </S.RowMain>
-            ) : (
-              <strong>{tribeName(state, unit.target_id)}</strong>
-            ))}
-        </S.Row>
-      ) : (
-        <S.Row>
-          <span>Role</span>
-          <strong>Shared tribal defense</strong>
-        </S.Row>
-      )}
-      {spec && (
-        <S.Button
-          $block
-          $secondary
-          $size="small"
-          aria-pressed={focused}
-          onClick={() => onFocus(focused ? null : unit)}
-          style={{marginTop: 12}}
-        >
-          <Radar size={14} /> {focused ? 'Hide reach' : 'Show reach on the map'}
-        </S.Button>
-      )}
-      {controls && canPlay && (
-        <>
-          <ActionForm
-            act={act}
-            action="deploy"
-            disabled={busy}
-            fixed={{unit_id: unit.id, plot_id: location}}
-            icon={<Crosshair size={15} />}
-            submit="Save deployment"
-          >
-            <S.InlineFields>
-              <S.Field>
-                Placement
-                <select onChange={(event) => setLocation(Number(event.target.value))} value={location}>
-                  {owned.map((plot) => (
-                    <option key={plot.id} value={plot.id}>
-                      {label(plot.terrain)} ({plot.x + 1}, {plot.y + 1})
-                    </option>
-                  ))}
-                </select>
-              </S.Field>
-              {spec ? (
-                <S.Field>
-                  Secret target
-                  <select
-                    defaultValue={
-                      unit.target_id && targets.some((entry) => entry.id === unit.target_id) ? unit.target_id : ''
-                    }
-                    key={location}
-                    name="target_id"
-                  >
-                    <option value="">No target</option>
-                    {targets.map((team) => (
-                      <option key={team.id} value={team.id}>
-                        {tribeLabel(team)}
-                      </option>
-                    ))}
-                  </select>
-                </S.Field>
-              ) : (
-                <input name="target_id" type="hidden" value="" />
+const NONE: never[] = [];
+// The height the section bar takes at the top of the screen, which nothing brought into view may slip under
+const BAR = 88;
+
+const Military = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) => {
+  // A weapon opened from a link, such as from its card on the World page. Without one, the first in the list is open.
+  const location = useLocation();
+  const linked = Number(new URLSearchParams(location.search).get('weapon')) || null;
+  // The weapon whose choice of target should come into view with the focus on it, after Choose target was pressed.
+  // `press` tells two presses for the same weapon apart.
+  const [aiming, setAiming] = useState<{id: number; press: number} | null>(null);
+  // Where the weapon in hand is pinned on the plot: where a finger put it, or where an order on its way moves it
+  const [anchor, setAnchor] = useState<Cell | null>(null);
+  // The weapon the leader picked up and has yet to put down
+  const [inHand, setInHand] = useState<number | null>(null);
+  // The plot the leader opened for the weapon in hand. Without one, the plot it stands on is open.
+  const [plotId, setPlotId] = useState<number | null>(null);
+  const [selected, setSelected] = useState<number | null>(linked);
+  // An order to move is on its way to the server
+  const [sending, setSending] = useState(false);
+  const {catalog} = state;
+  const alert = useAlert();
+  // The keyboard picked a weapon up while its plot was yet to be read, so the plot map takes the focus once it is
+  const keyPick = useRef(false);
+  const leader = !!tribe && tribe.leader_id === state.viewer?.id;
+  // Only the elected leader of a country in play moves and aims its weapons
+  const commanding = leader && canPlay;
+  // The world map with the open weapon's orders under it
+  const deck = useRef<HTMLDivElement>(null);
+  const mapStage = useRef<HTMLDivElement>(null);
+  const marks: MapWeapon[] = useMemo(() => (tribe ? weaponMarks(state, tribe) : NONE), [state, tribe]);
+  // The open weapon's orders, under the world map
+  const orders = useRef<HTMLDivElement>(null);
+  // A finger picked the weapon in hand, so it is pinned to a spot, and the pin outlasts an order the server refuses
+  const pinned = useRef(false);
+  const plotCard = useRef<HTMLDivElement>(null);
+  const plots = useMemo(() => state.plots.filter((entry) => entry.tribe_id === tribe?.id), [state.plots, tribe?.id]);
+  // The leader opened another plot on the world map, so its card should come into view
+  const reveal = useRef(false);
+  // What is still being built, the weapons apart from the defenses
+  const sites = useMemo(() => sitesUnderWay(state, tribe), [state, tribe]);
+  const defenseSites = useMemo(() => sites.filter((job) => !catalog.units[job.item]), [catalog.units, sites]);
+  const weaponSites = useMemo(() => sites.filter((job) => !!catalog.units[job.item]), [catalog.units, sites]);
+  const weapons = useMemo(() => weaponsOf(state, tribe), [state, tribe]);
+  // One weapon is always open while the country has any, so its plot and its card never come and go
+  const chosen = weapons.find((unit) => unit.id === selected) ?? weapons[0];
+  // A weapon listed for sale stays where it stands
+  const held = commanding ? weapons.find((unit) => unit.id === inHand && unit.listing_id == null) : undefined;
+  const openId = held ? (plotId ?? held.plot_id) : chosen?.plot_id;
+  const plot = plots.find((entry) => entry.id === openId);
+  const {detail, error, loading, reload, setDetail} = usePlotDetail({plotId: plot?.id ?? null, state});
+  // The open plot's detail. Until it arrives, the plot map keeps showing the plot that was open before, faded.
+  const shown = detail && detail.plot.id === plot?.id ? detail : null;
+  // What the plot map draws: the open plot, without the weapon in hand if it was picked up from there
+  const lifted = held && held.plot_id === shown?.plot.id ? held.id : null;
+  const ground = useMemo(() => (shown && lifted !== null ? withoutUnit(shown, lifted) : shown), [lifted, shown]);
+  // What is being moved on the plot map
+  const carried = shown ? held : undefined;
+  // The world map shows how far the weapon in hand would reach from the open plot, or how far the selected one reaches
+  // from where it stands
+  const reaching = held ?? chosen;
+  const reachFrom = plot?.id;
+  const reachRadius = reaching ? catalog.units[reaching.item]?.range : undefined;
+  const ranges: MapRange[] = useMemo(
+    () => (reachFrom !== undefined && reachRadius !== undefined ? [{plotId: reachFrom, radius: reachRadius}] : NONE),
+    [reachFrom, reachRadius],
+  );
+  const stale = !!detail && !shown;
+  // The country the weapon is aimed at. For one in hand, the map marks it only where it would still be in range.
+  let target: number | null = null;
+  if (held) target = held.target_id ?? null;
+  else if (chosen && aimed(chosen)) target = chosen.target_id ?? null;
+  const targets = useMemo(() => (target ? [target] : NONE), [target]);
+
+  // Aims a weapon at a country, or at none, and keeps it open
+  const handleAim = (unit: TribesUnit, country: Tribe | null) => {
+    setSelected(unit.id);
+    act('deploy', {target_id: country?.id ?? null, unit_id: unit.id});
+  };
+
+  // A finger pinned the weapon in hand to a spot, or dragged it to another
+  const handleAnchor = (cell: Cell) => {
+    pinned.current = true;
+    setAnchor(cell);
+  };
+
+  // Opens a weapon that reaches several countries and brings its choice of target into view, with the focus on it
+  const handleChoose = (unit: TribesUnit) => {
+    handleSelectUnit(unit);
+    setAiming((current) => ({id: unit.id, press: (current?.press ?? 0) + 1}));
+  };
+
+  // Move puts a weapon in hand, on the plot it stands on; Move on the one in hand puts it back. A mouse then carries
+  // it over the plot map and the keyboard moves it with the arrow keys.
+  const handlePickUp = (unit: TribesUnit, input: string) => {
+    if (unit.id === held?.id) {
+      handleStopPlacing();
+      return;
+    }
+    // A map about to show another plot is out of reach until that plot is read, so the keyboard is handed the map then
+    keyPick.current = input === 'key' && unit.plot_id !== shown?.plot.id;
+    pinned.current = input === 'touch';
+    setAnchor(null);
+    setInHand(unit.id);
+    setPlotId(null);
+    setSelected(unit.id);
+    revealStage(mapStage.current, keyPick.current ? 'mouse' : input);
+  };
+
+  // Sends the order to move the weapon in hand. It names no target: the server keeps the aim while the target is
+  // still in range from the new plot, and clears it otherwise. The weapon stays where it was put while the order is
+  // on its way, and stands there the moment the server accepts it.
+  const handlePlace = async (cell: Cell) => {
+    if (!carried || !plot || busy || sending) return;
+    const unit = carried;
+    setAnchor(cell);
+    setSending(true);
+    const success = await act('deploy', {plot_id: plot.id, tile_x: cell.x, tile_y: cell.y, unit_id: unit.id});
+    setSending(false);
+    // A refused order leaves a finger's pin where it was, and hands a mouse its weapon back. One picked up from this
+    // plot goes back to where it stood.
+    if (!success && pinned.current) return;
+    setAnchor(null);
+    if (!success) return;
+    pinned.current = false;
+    setDetail((current) => (current?.plot.id === plot.id ? withUnit(current, unit, cell) : current));
+    setInHand(null);
+    setPlotId(null);
+    setSelected(unit.id);
+  };
+
+  // A weapon picked on the plot map is opened. Anything else there is left to the World page.
+  const handleSelectOnPlot = (selection: PlotSelection) => {
+    if (selection.kind === 'entity' && weapons.some((unit) => unit.id === selection.id)) setSelected(selection.id);
+  };
+
+  // A plot picked on the world map. With a weapon in hand, the leader opens one of the country's plots to put it down
+  // on. Otherwise a plot that holds one of the country's weapons opens that weapon.
+  const handleSelectPlot = (id: number) => {
+    const picked = plots.find((entry) => entry.id === id);
+    if (!held) {
+      const standing = chosen?.plot_id === id ? chosen : weapons.find((unit) => unit.plot_id === id);
+      if (standing) setSelected(standing.id);
+      return;
+    }
+    const name = label(held.item).toLowerCase();
+    if (!picked) {
+      alert(`The ${name} can only stand on one of your own country’s plots.`);
+      return;
+    }
+    if (!suits(picked, held.item)) {
+      alert(
+        SEA_ITEMS.includes(held.item) ? `A ${name} stands on a sea plot.` : `A ${name} stands on land, not on the sea.`,
+      );
+      return;
+    }
+    if (id === plot?.id) return;
+    reveal.current = true;
+    setAnchor(null);
+    setPlotId(id);
+  };
+
+  const handleSelectUnit = (unit: TribesUnit) => {
+    handleStopPlacing();
+    setSelected(unit.id);
+  };
+
+  const handleStopPlacing = () => {
+    keyPick.current = false;
+    pinned.current = false;
+    setAnchor(null);
+    setInHand(null);
+    setPlotId(null);
+  };
+
+  // Brings a weapon's orders into view and hands them back. Orders already on the screen stay where they are. The
+  // world map comes with them where both fit on the screen, as it shows the range the orders are about.
+  const revealOrders = (id: number) => {
+    const card = orders.current?.querySelector<HTMLElement>(`[data-unit-card="${id}"]`);
+    if (!card) return null;
+    const behavior = prefersReducedMotion() ? 'auto' : 'smooth';
+    const {bottom, top} = card.getBoundingClientRect();
+    const start = deck.current?.getBoundingClientRect().top ?? top;
+    if (top >= BAR && bottom <= window.innerHeight) return card;
+    if (deck.current && bottom - start <= window.innerHeight - BAR) {
+      deck.current.scrollIntoView?.({behavior, block: 'start'});
+    } else card.scrollIntoView?.({behavior, block: 'center'});
+    return card;
+  };
+
+  // After Choose target: the weapon's card is in view, and the first country it can be aimed at has the focus
+  useEffect(() => {
+    if (!aiming) return;
+    const card = revealOrders(aiming.id);
+    card?.querySelector<HTMLElement>('[role="group"] button[aria-pressed="false"]')?.focus({preventScroll: true});
+  }, [aiming]);
+
+  // Escape puts the weapon in hand back from anywhere on the page, as it does on the plot map
+  useEffect(() => {
+    if (!held) return undefined;
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') handleStopPlacing();
+    };
+    document.addEventListener('keydown', handleKey);
+    return () => document.removeEventListener('keydown', handleKey);
+  }, [held]);
+
+  // A weapon picked up with the keyboard before its plot was read: the plot is on the map now, which takes the focus
+  useEffect(() => {
+    if (!carried || !keyPick.current) return;
+    keyPick.current = false;
+    mapStage.current?.querySelector<HTMLElement>('[role="application"]')?.focus({preventScroll: true});
+  }, [carried]);
+
+  // A weapon picked up from the open plot stays pinned where it stood until it is carried elsewhere, so it never
+  // vanishes from the map. On another plot a finger has no pointer to carry it with, so it is pinned to a free spot,
+  // ready to be dragged and put down.
+  useEffect(() => {
+    if (!carried || !ground || anchor || sending) return;
+    if (lifted !== null) setAnchor({x: carried.x, y: carried.y});
+    else if (pinned.current) {
+      setAnchor(suggestSpot({catalog, detail: ground, item: carried.item, size: carried.size}));
+    }
+  }, [anchor, carried, catalog, ground, lifted, sending]);
+
+  // A plot opened from the world map for the weapon in hand comes into view when it lies far down the page
+  useEffect(() => {
+    const card = plotCard.current;
+    if (!reveal.current || !card) return;
+    reveal.current = false;
+    if (card.getBoundingClientRect().top > window.innerHeight * 0.7) {
+      card.scrollIntoView?.({behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start'});
+    }
+  }, [plot?.id]);
+
+  // A link names a weapon: it is opened, and its orders come into view, as they sit below the world map
+  useEffect(() => {
+    if (!linked) return undefined;
+    setInHand(null);
+    setPlotId(null);
+    setSelected(linked);
+    // After the page has put its own top in view, which it does when a section opens
+    const frame = window.requestAnimationFrame(() => revealOrders(linked));
+    return () => window.cancelAnimationFrame(frame);
+  }, [linked]);
+
+  // The world map beside the list of the country's weapons, with the orders of the open weapon under the map. A
+  // country without weapons sees the map and what to do about it. Someone without a country sees the map alone.
+  const renderDeck = () => {
+    const worldMap = (
+      <WorldMap
+        countries={false}
+        // The map opens on the open weapon's plot and follows it, as everything a weapon reaches lies within a few
+        // plots of it. A country without weapons sees its capital and what lies around it.
+        focusId={plot?.id ?? tribe?.capital_id}
+        onSelect={handleSelectPlot}
+        ranges={ranges}
+        selectedId={plot?.id}
+        state={state}
+        targets={targets}
+        tribe={tribe}
+        weapons={marks}
+      />
+    );
+    if (!tribe) return <S.Card>{worldMap}</S.Card>;
+    const building = canPlay && !!go;
+    const fighting = weapons.filter(aimed).length;
+    return (
+      <S.Card>
+        <M.Deck ref={deck}>
+          <M.DeckMap>{worldMap}</M.DeckMap>
+          <M.DeckList>
+            <M.DeckHead>
+              <h2>Weapons</h2>
+              {building && weapons.length + weaponSites.length > 0 && (
+                <S.Button $secondary $size="small" onClick={() => go('world?build=weapons')} type="button">
+                  <Hammer size={14} /> Build a weapon
+                </S.Button>
               )}
-            </S.InlineFields>
-            {spec && !targets.length && <S.Hint>No enemy territory is in range from this plot.</S.Hint>}
-          </ActionForm>
-          <S.Disclosure>
-            <summary>Sell units on the marketplace</summary>
-            <S.Hint style={{marginTop: 10}}>
-              Listed units are removed from your arsenal and have their targets cleared. A buyer receives control.
-            </S.Hint>
-            <ActionForm
-              act={act}
-              action="create_listing"
-              disabled={busy}
-              fixed={{kind: 'sell', item: unit.item, unit_id: unit.id}}
-              secondary
-              submit="List military for sale"
-            >
-              <S.InlineFields>
-                <NumberField label="Units to sell" max={unit.quantity} name="quantity" />
-                <NumberField label="TNB per unit" name="price" />
-              </S.InlineFields>
-              <AccountField label="Receive sale proceeds into" mode="tnb" initial="personal" />
-            </ActionForm>
-          </S.Disclosure>
-          <S.Disclosure>
-            <summary>Transfer this batch</summary>
-            <S.Hint style={{margin: '10px 0 12px'}}>
-              The recipient controls this entire batch. Its existing target is cleared.
-            </S.Hint>
-            <S.Field>
-              New controller
-              <select onChange={(event) => setRecipient(event.target.value)} value={recipient}>
-                <option value="">Choose a player</option>
-                {state.tribes.map((team) => (
-                  <optgroup key={team.id} label={team.name}>
-                    {team.members
-                      .filter((member) => member.id !== state.viewer?.id)
-                      .map((member) => (
-                        <option key={member.id} value={member.id}>
-                          {member.username}
-                        </option>
-                      ))}
-                  </optgroup>
-                ))}
-              </select>
-            </S.Field>
-            {recipient && (
-              <S.Hint style={{marginTop: 8}}>
-                <S.ProfileLink to={`/profile/${recipient}`}>
-                  View {memberName(state, Number(recipient))}'s profile
-                </S.ProfileLink>
-              </S.Hint>
+            </M.DeckHead>
+            {(weapons.length > 0 || !commanding) && <S.Hint>{renderOrders(tribe)}</S.Hint>}
+            {weapons.length + weaponSites.length > 0 ? (
+              <Weapons
+                busy={busy}
+                now={now}
+                onAim={commanding ? handleAim : undefined}
+                onChoose={commanding ? handleChoose : undefined}
+                onMove={commanding ? handlePickUp : undefined}
+                onSelect={handleSelectUnit}
+                selectedId={(held ?? chosen)?.id ?? null}
+                sites={weaponSites}
+                state={state}
+                weapons={weapons}
+              />
+            ) : (
+              <>
+                <EmptyState scene="range" title="No weapons yet">
+                  Any citizen can build one on the country&apos;s land. It counts once the leader aims it at a country
+                  in its range.
+                </EmptyState>
+                {building && (
+                  <S.Button $block onClick={() => go('world?build=weapons')} type="button">
+                    <Hammer size={16} /> Build a weapon
+                  </S.Button>
+                )}
+              </>
             )}
-            <ActionForm
-              act={act}
-              action="transfer_unit"
-              disabled={busy || !recipient}
-              fixed={{unit_id: unit.id, recipient_user_id: Number(recipient)}}
-              key={recipient}
-              secondary
-              submit="Transfer military batch"
-            >
-              <PlotField plots={state.plots.filter((plot) => plot.tribe_id === recipientTribe?.id)} />
-            </ActionForm>
-          </S.Disclosure>
-        </>
-      )}
-      {!controls && unit.tribe_id === tribe?.id && (
-        <S.Hint style={{marginTop: 12}}>Only the controlling player can change this deployment.</S.Hint>
-      )}
-    </S.Unit>
-  );
-};
+            {weapons.length > 0 && (
+              <M.DeckSum>
+                {fighting === weapons.length
+                  ? `All ${count(weapons.length)} fight.`
+                  : `${count(fighting)} of ${plural(weapons.length, 'weapon')} ${fighting === 1 ? 'fights' : 'fight'}.`}{' '}
+                Open one to see its range and its target on the map.
+              </M.DeckSum>
+            )}
+          </M.DeckList>
+          {chosen && plot && (
+            <M.DeckOrders ref={orders}>
+              {held ? (
+                <Carrying onCancel={handleStopPlacing} plot={plot} state={state} unit={held} />
+              ) : (
+                <WeaponCard
+                  busy={busy}
+                  key={chosen.id}
+                  onAim={commanding ? handleAim : undefined}
+                  onMove={commanding ? handlePickUp : undefined}
+                  onSell={commanding && go ? () => go(marketLink(state, tribe)) : undefined}
+                  state={state}
+                  unit={chosen}
+                />
+              )}
+            </M.DeckOrders>
+          )}
+        </M.Deck>
+      </S.Card>
+    );
+  };
 
-const Military = (props: TribesPanelProps) => {
-  const [focus, setFocus] = useState<TribesUnit | null>(null);
-  const [scope, setScope] = useState('tribe');
-  const {canPlay, state, tribe} = props;
-  const mine = state.units.filter((unit) => unit.tribe_id === tribe?.id);
-  const units = state.units.filter((unit) => scope === 'world' || unit.tribe_id === tribe?.id);
-  const jobs = state.jobs.filter(
-    (job) =>
-      ['working', 'queued'].includes(job.status) &&
-      (state.catalog.units[job.item] || state.catalog.defenses[job.item]) &&
-      (scope === 'world' || job.tribe_id === tribe?.id),
-  );
-  const attack = mine.reduce((total, unit) => total + (state.catalog.units[unit.item]?.damage ?? 0) * unit.quantity, 0);
-  const defense = mine.reduce((total, unit) => total + (state.catalog.defenses[unit.item] ?? 0) * unit.quantity, 0);
-  const threat = state.units
-    .filter((unit) => unit.tribe_id !== tribe?.id && unit.valid_target_ids.includes(tribe?.id ?? -1))
-    .reduce((total, unit) => total + (state.catalog.units[unit.item]?.damage ?? 0) * unit.quantity, 0);
-  const weapons = mine.filter((unit) => state.catalog.units[unit.item]);
-  const idle = weapons.filter((unit) => !unit.target_id).length;
-  let aim = weapons.length ? 'Every weapon is aimed' : 'No weapons yet';
-  if (idle) aim = 'They sit out the final battle';
-  const focused = focus ? state.units.find((unit) => unit.id === focus.id) : undefined;
-  const focusPlot = focused?.plot_id;
-  const focusReach = focused ? (state.catalog.units[focused.item]?.range ?? 0) : 0;
-  const ranges = useMemo(
-    () => (focusPlot !== undefined ? [{plotId: focusPlot, radius: focusReach}] : undefined),
-    [focusPlot, focusReach],
-  );
-  return (
-    <S.Stack>
-      <S.Card $dark>
+  // What the plot map says about the open plot while the weapon in hand is carried over it
+  const renderMoveNote = (unit: TribesUnit) => {
+    if (!plot) return undefined;
+    const {aim, reach} = moveOutlook(state, plot, unit);
+    return aim ? `${reach} ${aim}` : reach;
+  };
+
+  // Who gives the orders, for the leader and for everyone else
+  const renderOrders = (country: Tribe) => {
+    if (commanding) return 'Open a weapon to aim it, move it or sell it.';
+    if (leader) return 'Weapons are moved and aimed only while the tournament runs.';
+    if (country.leader_id === null) {
+      return 'Only the leader moves, aims and sells weapons, and your country has no leader yet.';
+    }
+    return `Only the leader, ${memberName(state, country.leader_id)}, moves, aims and sells weapons.`;
+  };
+
+  // The plot of the open weapon, or the one the leader opened for the weapon in hand
+  const renderPlot = () => {
+    if (!tribe || !chosen || !plot) return null;
+    const name = label((held ?? chosen).item).toLowerCase();
+    return (
+      <S.Card ref={plotCard} style={{scrollMarginTop: BAR}}>
         <S.PanelTitle>
           <div>
-            <S.Eyebrow $light>
-              <Swords size={14} /> Prepare for the great war
-            </S.Eyebrow>
-            <h2>Your army. Your decisions.</h2>
+            <S.Eyebrow>Plot {plotSpot(plot)}</S.Eyebrow>
+            <h2>{placeName(state, plot)}</h2>
           </div>
-          <S.FieldGroup aria-label="Intelligence" role="radiogroup" style={{color: '#a9bfb1', minWidth: 230}}>
-            Intelligence
-            <S.Segmented $dark>
-              <S.Segment>
-                <input
-                  checked={scope === 'tribe'}
-                  name="military-scope"
-                  onChange={() => setScope('tribe')}
-                  type="radio"
-                  value="tribe"
-                />
-                <span>Our arsenal</span>
-              </S.Segment>
-              <S.Segment>
-                <input
-                  checked={scope === 'world'}
-                  name="military-scope"
-                  onChange={() => setScope('world')}
-                  type="radio"
-                  value="world"
-                />
-                <span>Every tribe</span>
-              </S.Segment>
-            </S.Segmented>
-          </S.FieldGroup>
         </S.PanelTitle>
-        <S.Muted $dark>
-          Armies and production are public. Targets are private to your tribe until battle. Only each batch's controller
-          can change its target. Unassigned units do not attack.
-        </S.Muted>
-        <S.Forces>
-          <S.Force $tone="ember">
-            <span>
-              <Swords size={13} /> Our attack
-            </span>
-            <strong>{count(attack)}</strong>
-          </S.Force>
-          <S.Force $tone="sky">
-            <span>
-              <Shield size={13} /> Our defense
-            </span>
-            <strong>{count(defense)}</strong>
-          </S.Force>
-          <S.Force $tone="gold">
-            <span>
-              <Target size={13} /> Enemy damage in reach
-            </span>
-            <strong>{count(threat)}</strong>
-          </S.Force>
-          {tribe && (
-            <S.Force $tone={idle ? 'ember' : 'sky'} $urgent={!!idle}>
-              <span>
-                <TriangleAlert size={13} /> {idle === 1 ? 'Batch' : 'Batches'} with no target
-              </span>
-              <strong>{count(idle)}</strong>
-              <small>{aim}</small>
-            </S.Force>
-          )}
-        </S.Forces>
-        <S.Actions>
-          {Object.entries(state.catalog.units).map(([item, spec]) => (
-            <S.Reference key={item}>
-              <ItemIcon item={item} size={26} />
-              <span>
-                {label(item)}
-                <small>
-                  {spec.damage} damage · range {spec.range}
-                </small>
-              </span>
-            </S.Reference>
-          ))}
-          {Object.entries(state.catalog.defenses).map(([item, absorbs]) => (
-            <S.Reference key={item}>
-              <ItemIcon item={item} size={26} />
-              <span>
-                {label(item)}
-                <small>absorbs {absorbs}</small>
-              </span>
-            </S.Reference>
-          ))}
-        </S.Actions>
+        <S.Hint>{renderPlotNote(name)}</S.Hint>
+        {loading && !detail && <S.Hint role="status">Opening plot…</S.Hint>}
+        {error && !detail && (
+          <S.Error role="alert">
+            {error}
+            <S.Button onClick={reload}>
+              <RefreshCw size={14} /> Retry
+            </S.Button>
+          </S.Error>
+        )}
+        {detail && (
+          <PlotStage
+            error={error}
+            loading={loading}
+            name={placeName(state, plot)}
+            onRetry={reload}
+            stageRef={mapStage}
+            stale={stale}
+          >
+            <PlotMap
+              anchor={stale ? null : anchor}
+              busy={sending}
+              detail={ground ?? detail}
+              ground={false}
+              now={now}
+              onAnchor={stale ? undefined : handleAnchor}
+              onBuild={stale ? undefined : handlePlace}
+              onCancel={stale ? undefined : handleStopPlacing}
+              onSelect={stale ? undefined : handleSelectOnPlot}
+              owner={tribe}
+              placing={carried ? {item: carried.item, note: renderMoveNote(carried), verb: 'place'} : null}
+              selection={!stale && !held && chosen.plot_id === plot.id ? {id: chosen.id, kind: 'entity'} : null}
+              state={state}
+            />
+          </PlotStage>
+        )}
       </S.Card>
-      <S.Grid>
-        <S.Stack>
-          <S.Cards $min={300}>
-            {units.map((unit) => (
-              <Unit
-                {...props}
-                focused={focused?.id === unit.id}
-                key={`${unit.id}:${unit.plot_id}:${unit.target_id}`}
-                onFocus={setFocus}
-                unit={unit}
-              />
-            ))}
-          </S.Cards>
-          {!units.length && (
-            <EmptyState scene="range" title="No army yet">
-              Your story is still being written. Manufacture units in Production to prepare for battle.
-            </EmptyState>
-          )}
-        </S.Stack>
-        <S.Stack>
-          {!!state.plots.length && (
-            <S.Card $dark $flush>
-              <div style={{padding: '18px 20px 12px'}}>
-                <S.Eyebrow $light>
-                  <Radar size={14} /> War table
-                </S.Eyebrow>
-                <h2>{focused ? `Reach of ${label(focused.item)}` : 'Where everyone stands'}</h2>
-                <S.Hint $dark>
-                  {focused
-                    ? 'Any tribe with land inside the marked area can be targeted from this position.'
-                    : 'Red badges are attack power, blue badges are defense. Pick a weapon to see what it can reach.'}
-                </S.Hint>
-              </div>
-              <div style={{padding: '0 10px 10px'}}>
-                <WorldMap compact ranges={ranges} selectedId={focused?.plot_id} state={state} tribe={tribe} />
-              </div>
-            </S.Card>
-          )}
-          <S.Card>
-            <h2>Military in production</h2>
-            {!jobs.length && <S.Muted>No soldiers, weapons or defenses are being made.</S.Muted>}
-            {jobs.map((job) => (
-              <S.Row key={job.id}>
-                <S.RowMain>
-                  <ItemIcon item={job.item} size={32} />
-                  <div>
-                    <strong>
-                      {count(job.quantity - job.completed)} {label(job.item)}
-                    </strong>
-                    <small>
-                      {tribeName(state, job.tribe_id)} ·{' '}
-                      <S.ProfileLink to={`/profile/${job.user_id}`}>{memberName(state, job.user_id)}</S.ProfileLink>
-                    </small>
-                  </div>
-                </S.RowMain>
-                <S.Badge $tone={job.status === 'working' ? 'gold' : 'neutral'}>{label(job.status)}</S.Badge>
-              </S.Row>
-            ))}
-          </S.Card>
-        </S.Stack>
-      </S.Grid>
+    );
+  };
+
+  // What the plot map is for, for the leader with or without a weapon in hand and for everyone else
+  const renderPlotNote = (name: string) => {
+    if (held) {
+      return `Choose a tile for the ${name}, or open another of your plots on the world map and put it down there.`;
+    }
+    if (commanding) {
+      return `Where the ${name} stands. Move picks it up, to be put down on another tile here or on any of your plots.`;
+    }
+    return `Where the ${name} stands.`;
+  };
+
+  return (
+    <S.Stack>
+      <S.Card>
+        <S.Eyebrow>
+          <Swords size={14} /> Country arsenal
+        </S.Eyebrow>
+        <h2>Build together. The leader aims.</h2>
+        <M.Lead>
+          Weapons and defenses are built where they stand, by any citizen, and belong to the country. A weapon fights
+          only while the leader has it aimed at a country in its range.
+        </M.Lead>
+        {tribe && (
+          <Readiness
+            busy={busy}
+            commanding={commanding}
+            onAim={handleAim}
+            onChoose={handleChoose}
+            onMove={handlePickUp}
+            state={state}
+            tribe={tribe}
+          />
+        )}
+      </S.Card>
+      {renderDeck()}
+      {renderPlot()}
+      {tribe && (
+        <S.Grid $even>
+          <Threats state={state} tribe={tribe} />
+          <Defenses canPlay={canPlay} go={go} now={now} sites={defenseSites} state={state} tribe={tribe} />
+        </S.Grid>
+      )}
+      <Catalog canPlay={canPlay} go={go} state={state} tribe={tribe} />
     </S.Stack>
   );
 };
-
 export default Military;

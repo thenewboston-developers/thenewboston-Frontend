@@ -15,6 +15,8 @@ it.each(GAMEPLAY_GAMES)('recognizes the canonical %s game route', (game) => {
 });
 
 it('recognizes real Tribes sections without treating arbitrary URLs as games', () => {
+  expect(getGameplayContext('/tribes/tournaments/12/work')).toEqual({game: 'tribes', section: 'game'});
+  // An address from before Work and My pack were renamed still opens the game
   expect(getGameplayContext('/tribes/tournaments/12/production')).toEqual({game: 'tribes', section: 'game'});
   expect(getGameplayContext('/checkers/matches/9')).toEqual({game: 'checkers', section: 'match'});
   expect(getGameplayContext('/tribes/tournaments/12/private-text')).toBeNull();
@@ -24,7 +26,7 @@ it('recognizes real Tribes sections without treating arbitrary URLs as games', (
 
 it('allows only fixed properties and values, discarding financial and user-controlled data', () => {
   captureGameplayEvent('game_action_requested', 'tribes', {
-    action: 'queue',
+    action: 'queue_job',
     amount: 200,
     message: 'private message',
     request_id: 'secret receipt',
@@ -36,7 +38,7 @@ it('allows only fixed properties and values, discarding financial and user-contr
   expect(captureAnalyticsEvent).toHaveBeenCalledWith('game_action_requested', {
     game: 'tribes',
     activity_type: 'player',
-    action: 'queue',
+    action: 'queue_job',
     elapsed_ms: 13,
   });
 });

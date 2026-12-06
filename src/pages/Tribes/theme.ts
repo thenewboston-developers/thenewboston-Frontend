@@ -37,7 +37,7 @@ export const palette = {
   white: '#ffffff',
 };
 
-// Shared illustration colors (icons, hero and map sprites)
+// Shared illustration colors (item icons and the illustrated scenes)
 export const art = {
   woodDark: '#6b4226',
   wood: '#8a5a34',
@@ -120,6 +120,22 @@ export const flicker = keyframes`
 
   65% {
     transform: scale(1.05, 0.95);
+  }
+`;
+
+// How a message that floats over the page arrives. It is never faded in: a half-faded message lets the page behind it
+// show through its words.
+export const land = keyframes`
+  0% {
+    transform: translateY(12px) scale(0.96);
+  }
+
+  60% {
+    transform: translateY(0) scale(1.02);
+  }
+
+  100% {
+    transform: translateY(0) scale(1);
   }
 `;
 

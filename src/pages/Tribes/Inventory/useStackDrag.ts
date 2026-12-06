@@ -8,13 +8,13 @@ import {
   useState,
 } from 'react';
 
-import {Stack} from './Shelves';
-import {Place} from './Styles';
+import {Side, Stack} from './model';
 
+// How far the pointer travels before a press counts as carrying the stack instead of picking it
 const THRESHOLD = 7;
 
-// Carrying a whole stack from one store to the other with a mouse or a pen. A finger keeps scrolling the page and
-// taps a good to pick it instead.
+// Carrying a stack from the pack to the country's storage, or back, with a mouse or a pen. A finger keeps scrolling the
+// page and taps a stack to pick it instead. Each side of the page marks itself with a data-side attribute.
 export const useStackDrag = ({
   area,
   enabled,
@@ -24,10 +24,10 @@ export const useStackDrag = ({
   area: RefObject<HTMLElement | null>;
   enabled: boolean;
   ghost: RefObject<HTMLElement | null>;
-  onDrop: (stack: Stack, place: Place) => void;
+  onDrop: (stack: Stack) => void;
 }) => {
   const [carried, setCarried] = useState<Stack | null>(null);
-  const [over, setOver] = useState<Place | null>(null);
+  const [over, setOver] = useState<Side | null>(null);
   const cleanup = useRef<(() => void) | null>(null);
   const latest = useRef({enabled, onDrop});
   const pointer = useRef({x: 0, y: 0});
@@ -48,7 +48,7 @@ export const useStackDrag = ({
       if (!latest.current.enabled || event.pointerType === 'touch' || event.button !== 0) return;
       const start = {x: event.clientX, y: event.clientY};
       let active = false;
-      let hovered: Place | null = null;
+      let hovered: Side | null = null;
 
       const handleMove = (move: PointerEvent) => {
         if (!active) {
@@ -58,11 +58,11 @@ export const useStackDrag = ({
         }
         pointer.current = {x: move.clientX, y: move.clientY};
         follow();
-        const store = document
+        const side = document
           .elementFromPoint(move.clientX, move.clientY)
-          ?.closest('[data-store]')
-          ?.getAttribute('data-store') as Place | null | undefined;
-        const next = store && store !== stack.place ? store : null;
+          ?.closest('[data-side]')
+          ?.getAttribute('data-side') as Side | null | undefined;
+        const next = side && side !== stack.side ? side : null;
         if (next !== hovered) {
           hovered = next;
           setOver(next);
@@ -79,14 +79,14 @@ export const useStackDrag = ({
       function handleEnd(end: PointerEvent) {
         handleStop();
         if (!active) return;
-        // The click that follows a drag must not also pick the good
+        // The click that follows a drag must not also pick the stack
         released.current = true;
         window.setTimeout(() => {
           released.current = false;
         }, 0);
         setCarried(null);
         setOver(null);
-        if (end.type === 'pointerup' && hovered && latest.current.enabled) latest.current.onDrop(stack, hovered);
+        if (end.type === 'pointerup' && hovered && latest.current.enabled) latest.current.onDrop(stack);
       }
 
       cleanup.current?.();

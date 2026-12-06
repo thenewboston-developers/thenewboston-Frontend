@@ -12,6 +12,9 @@ import * as S from './Styles';
 export type EmojiPickerDisplayMode = 'inline' | 'textarea' | 'toolbar';
 
 interface EmojiPickerProps {
+  // What the picker must leave in view, such as the form being written in. The picker then opens under it, or over
+  // it where there is no room underneath. Without it the picker is placed by its button alone.
+  anchorRef?: RefObject<HTMLElement | null>;
   disabled?: boolean;
   displayMode?: EmojiPickerDisplayMode;
   field: string;
@@ -24,6 +27,7 @@ interface EmojiPickerProps {
 const dropDownRoot = document.getElementById('dropdown-root') as HTMLElement;
 
 const EmojiPicker: SFC<EmojiPickerProps> = ({
+  anchorRef,
   className,
   disabled = false,
   displayMode = 'inline',
@@ -54,20 +58,22 @@ const EmojiPicker: SFC<EmojiPickerProps> = ({
       }
 
       const buttonRect = button.getBoundingClientRect();
+      const anchorRect = anchorRef?.current?.getBoundingClientRect() ?? buttonRect;
       const pickerRect = picker.getBoundingClientRect();
       const viewportHeight = window.innerHeight;
       const viewportWidth = window.innerWidth;
       const viewportOffset = 8;
 
-      const preferredTop = buttonRect.bottom + viewportOffset;
+      const preferredTop = anchorRect.bottom + viewportOffset;
       const fitsBelow = preferredTop + pickerRect.height <= viewportHeight;
       // A toolbar sits under the text it belongs to, so a picker that opened above it would hide what is being
       // written. Without room below, that picker opens beside its button instead, at the bottom of the window.
-      const opensBeside = displayMode === 'toolbar' && !fitsBelow;
+      // A picker that was told what to leave in view opens over that instead.
+      const opensBeside = displayMode === 'toolbar' && !fitsBelow && !anchorRef;
 
       let top = preferredTop;
       if (opensBeside) top = Math.max(viewportOffset, viewportHeight - pickerRect.height - viewportOffset);
-      else if (!fitsBelow) top = Math.max(viewportOffset, buttonRect.top - pickerRect.height - viewportOffset);
+      else if (!fitsBelow) top = Math.max(viewportOffset, anchorRect.top - pickerRect.height - viewportOffset);
 
       let desiredLeft = buttonRect.left;
       if (displayMode === 'inline') desiredLeft = buttonRect.right + 50 - pickerRect.width;
@@ -94,7 +100,7 @@ const EmojiPicker: SFC<EmojiPickerProps> = ({
       window.removeEventListener('resize', updateEmojiPickerPosition);
       window.removeEventListener('scroll', updateEmojiPickerPosition, true);
     };
-  }, [displayMode, isOpenEmojiPicker]);
+  }, [anchorRef, displayMode, isOpenEmojiPicker]);
 
   useEffect(() => {
     if (!isOpenEmojiPicker) return;

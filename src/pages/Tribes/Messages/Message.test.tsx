@@ -41,6 +41,7 @@ test.each([
         <Message
           busy={false}
           canChange
+          canPin
           change={jest.fn()}
           editing={false}
           emoji={['👍']}
@@ -49,6 +50,7 @@ test.each([
           names={new Map()}
           onEdit={jest.fn()}
           onMenu={onMenu}
+          onView={jest.fn()}
           taggable={[]}
           tribe={null}
           viewerId={7}

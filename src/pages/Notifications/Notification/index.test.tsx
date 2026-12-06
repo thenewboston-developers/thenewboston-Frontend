@@ -227,15 +227,15 @@ describe('tagged in a Tribes conversation', () => {
     tournament_title: 'Midnight Skirmish',
   };
 
-  it('quotes the message, names the tournament and opens the message in the tribe chat', async () => {
+  it('quotes the message, names the tournament and opens the message in the country chat', async () => {
     await render(buildNotification(payload));
 
-    expect(container).toHaveTextContent('demo_maya mentioned you in your tribe’s chat');
+    expect(container).toHaveTextContent('demo_maya mentioned you in your country’s chat');
     expect(container).toHaveTextContent('Can you build the furnace, @bucky?');
     expect(findByText('@bucky').tagName).toBe('SPAN');
     expect(Array.from(container.querySelectorAll('li')).map((item) => item.textContent)).toEqual([
       'Tribes · Midnight Skirmish',
-      'Night Owls tribe chat',
+      'Night Owls country chat',
     ]);
     expect(query('a[aria-labelledby]')).toHaveAttribute('href', '/tribes/tournaments/2/home?message=110');
   });
@@ -243,10 +243,356 @@ describe('tagged in a Tribes conversation', () => {
   it('says which tribes a letter is between', async () => {
     await render(buildNotification({...payload, to_tribe: {id: 2, name: 'Frost Foxes'}}));
 
-    expect(container).toHaveTextContent('demo_maya mentioned you in a letter between tribes');
+    expect(container).toHaveTextContent('demo_maya mentioned you in a letter between countries');
     expect(Array.from(container.querySelectorAll('li')).map((item) => item.textContent)).toEqual([
       'Tribes · Midnight Skirmish',
       'Night Owls to Frost Foxes',
     ]);
+  });
+});
+
+describe('news from a country tournament', () => {
+  const HOUR = 60 * 60 * 1000;
+  const tribe = {country_code: 'US', id: 1, name: 'United States'};
+  const base = {tournament_id: 2, tournament_title: 'Winter War', tribe};
+
+  const details = () => Array.from(container.querySelectorAll('li')).map((item) => item.textContent);
+  const flags = () => container.querySelectorAll('[title="Flag of United States"]').length;
+  const link = () => query('a[aria-labelledby]');
+  // What the link that covers the card is called: what happened, then the step it leads to
+  const linkName = () =>
+    link()
+      .getAttribute('aria-labelledby')!
+      .split(' ')
+      .map((id) => document.getElementById(id)!.textContent)
+      .join(' | ');
+  const show = (payload: object) => render(buildNotification({...base, ...payload}));
+
+  describe('requests to join', () => {
+    const application = {
+      applicant: commenter,
+      application_id: 5,
+      notification_type: NotificationType.TRIBES_APPLICATION_RECEIVED,
+      status: 'pending',
+    };
+    const invitation = {
+      application_id: 6,
+      inviter: commenter,
+      notification_type: NotificationType.TRIBES_INVITATION_RECEIVED,
+      payer: 'inviter',
+      status: 'pending',
+    };
+
+    it('asks a leader to review an application at the town hall', async () => {
+      await show(application);
+
+      expect(linkName()).toBe('demo_maya applied to join United States | Review');
+      // The game opens the country's town hall from this address, or the Countries page where none stands
+      expect(link()).toHaveAttribute('href', '/tribes/tournaments/2/town-hall');
+      expect(details()).toEqual(['Tribes · Winter War']);
+      // The applicant opens the card, so the flag goes with the name of the country
+      expect(flags()).toBe(1);
+      expect(findByText('demo_maya')).toHaveAttribute('href', '/profile/3');
+    });
+
+    it('says how an application ended once it no longer waits', async () => {
+      await show({...application, status: 'accepted'});
+      expect(linkName()).toBe('demo_maya applied to join United States | Approved');
+
+      await show({...application, status: 'rejected'});
+      expect(linkName()).toBe('demo_maya applied to join United States | Declined');
+
+      await show({...application, status: 'withdrawn'});
+      expect(linkName()).toBe('demo_maya applied to join United States | Withdrawn');
+      expect(container).not.toHaveTextContent('Review');
+    });
+
+    it('tells the applicant the answer and where to go next', async () => {
+      const answer = {
+        application_id: 5,
+        leader: commenter,
+        notification_type: NotificationType.TRIBES_APPLICATION_ANSWERED,
+        status: 'accepted',
+      };
+      await show(answer);
+      expect(linkName()).toBe('demo_maya approved your application to join United States | Open');
+      expect(container).toHaveTextContent('You are a citizen now.');
+      expect(link()).toHaveAttribute('href', '/tribes/tournaments/2/home');
+
+      await show({...answer, status: 'rejected'});
+      expect(linkName()).toBe('demo_maya declined your application to join United States | See countries');
+      expect(container).toHaveTextContent('You can apply to another country.');
+      expect(link()).toHaveAttribute('href', '/tribes/tournaments/2/rosters');
+    });
+
+    it('says who pays the fee of an invitation that waits for an answer', async () => {
+      await show(invitation);
+      expect(linkName()).toBe('demo_maya invited you to join United States | Answer');
+      expect(container).toHaveTextContent('Free for you: demo_maya pays the joining fee.');
+
+      await show({...invitation, payer: 'tribe'});
+      expect(container).toHaveTextContent('Free for you: United States pays the joining fee from its treasury.');
+
+      await show({...invitation, status: 'declined'});
+      expect(linkName()).toBe('demo_maya invited you to join United States | Declined');
+      expect(container).not.toHaveTextContent('joining fee');
+    });
+
+    it('tells a leader how their invitation was answered', async () => {
+      const answer = {
+        application_id: 6,
+        invitee: commenter,
+        notification_type: NotificationType.TRIBES_INVITATION_ANSWERED,
+        status: 'accepted',
+      };
+      await show(answer);
+      expect(linkName()).toBe('demo_maya accepted your invitation and joined United States | Open');
+
+      await show({...answer, status: 'declined'});
+      expect(linkName()).toBe('demo_maya declined your invitation to join United States | See countries');
+    });
+
+    it('tells a removed citizen who removed them', async () => {
+      await show({leader: commenter, notification_type: NotificationType.TRIBES_MEMBER_REMOVED});
+
+      expect(linkName()).toBe('demo_maya removed you from United States | See countries');
+      expect(container).toHaveTextContent('You can apply to another country or accept an invitation.');
+    });
+  });
+
+  describe('work', () => {
+    const reminder = {
+      finished_by: null,
+      last_job: {item: 'wheat', kind: 'gather', quantity: 40},
+      notification_type: NotificationType.TRIBES_QUEUE_EMPTY,
+    };
+
+    it('sends a player with an empty queue to the Work tab', async () => {
+      await show(reminder);
+
+      expect(linkName()).toBe('Your work queue is empty | Queue work');
+      expect(container).toHaveTextContent('Your last job, gathering wheat, has finished.');
+      expect(link()).toHaveAttribute('href', '/tribes/tournaments/2/work');
+      // Nobody did it, so the flag of the country opens the card and is not repeated in the text
+      expect(flags()).toBe(1);
+      expect(query('a[href^="/profile"]')).toBeNull();
+    });
+
+    it('tells a gatherer what they brought in before their pack filled up', async () => {
+      const stopped = {
+        gathers: [{expected: 20, gathered: 10, item: 'timber'}],
+        notification_type: NotificationType.TRIBES_GATHER_STOPPED,
+        queue_empty: false,
+      };
+      await show(stopped);
+
+      expect(linkName()).toBe('Your pack is full, so your gathering stopped | Open your pack');
+      expect(container).toHaveTextContent(
+        'You gathered 10 of 20 timber. Move goods into the warehouse or the food store to make room.',
+      );
+      expect(container).not.toHaveTextContent('Your work queue is now empty.');
+      // Room is made in the pack on the My pack page
+      expect(link()).toHaveAttribute('href', '/tribes/tournaments/2/pack');
+
+      // Gathers that were waiting behind it found the pack full, and the stop emptied the queue
+      await show({
+        ...stopped,
+        gathers: [...stopped.gathers, {expected: 40, gathered: 0, item: 'iron_ore'}],
+        queue_empty: true,
+      });
+      expect(container).toHaveTextContent(
+        'You gathered 10 of 20 timber and no iron ore. Move goods into the warehouse or the food store to make room. Your work queue is now empty.',
+      );
+    });
+
+    it('names the job in the words of the game', async () => {
+      await show({...reminder, last_job: {item: 'bread', kind: 'craft', quantity: 20}});
+      expect(container).toHaveTextContent('Your last job, making 20 bread, has finished.');
+
+      await show({...reminder, last_job: {item: 'quarry_building', kind: 'build', quantity: 1}});
+      expect(container).toHaveTextContent('Your last job, building the quarry, has finished.');
+
+      await show({...reminder, last_job: {item: 'plot', kind: 'settle', quantity: 1}});
+      expect(container).toHaveTextContent('Your last job, settling a plot, has finished.');
+
+      await show({...reminder, last_job: {item: 'thing', kind: 'something_new', quantity: 1}});
+      expect(container).toHaveTextContent('Your last job has finished.');
+    });
+
+    it('credits the citizen who paid to finish the work', async () => {
+      await show({...reminder, finished_by: commenter, last_job: {item: 'stone_wall', kind: 'build', quantity: 1}});
+
+      expect(container).toHaveTextContent('demo_maya paid to finish your last job, building the stone wall.');
+    });
+
+    it('stops asking once work is queued again', async () => {
+      await show({...reminder, done: true});
+
+      expect(linkName()).toBe('Your work queue ran empty | Work queued');
+      expect(container).not.toHaveTextContent('Queue work');
+    });
+  });
+
+  describe('elections', () => {
+    const call = {
+      closes_at: new Date(Date.now() + 3 * HOUR + 60000).toISOString(),
+      election_id: 2,
+      notification_type: NotificationType.TRIBES_ELECTION_OPENED,
+    };
+    const result = {
+      election_id: 2,
+      notification_type: NotificationType.TRIBES_ELECTION_CLOSED,
+      outcome: 'most_votes',
+      winner: {id: 3, username: 'demo_maya'},
+    };
+
+    it('calls a citizen to vote and says how long there is', async () => {
+      await show(call);
+
+      expect(linkName()).toBe('United States is electing its leader | Vote');
+      expect(container).toHaveTextContent('Voting closes in 3 hours.');
+      expect(details()).toEqual(['Tribes · Winter War', 'Election 2']);
+      expect(link()).toHaveAttribute('href', '/tribes/tournaments/2/town-hall');
+    });
+
+    it('counts the time left in the unit that says it', async () => {
+      await show({...call, closes_at: new Date(Date.now() + 25 * 60000).toISOString()});
+      expect(container).toHaveTextContent('Voting closes in 25 minutes.');
+
+      await show({...call, closes_at: new Date(Date.now() + 20000).toISOString()});
+      expect(container).toHaveTextContent('Voting closes in 1 minute.');
+
+      await show({...call, closes_at: new Date(Date.now() + 72 * HOUR).toISOString()});
+      expect(container).toHaveTextContent('Voting closes in 3 days.');
+    });
+
+    it('remembers that the citizen voted and that the vote can still change', async () => {
+      await show({...call, done: true});
+
+      expect(linkName()).toBe('United States is electing its leader | You votedChange vote');
+      expect(container).toHaveTextContent('You can change your vote until voting closes in 3 hours.');
+    });
+
+    it('no longer asks for a vote once voting has closed', async () => {
+      await show({...call, closes_at: new Date(Date.now() - 60000).toISOString()});
+
+      expect(linkName()).toBe('United States has elected its leader | See the result');
+      expect(container).toHaveTextContent('Voting has closed.');
+    });
+
+    it('names the leader who was elected', async () => {
+      await show(result);
+
+      expect(linkName()).toBe('demo_maya was elected leader of United States | See the result');
+      expect(query('a[href="/profile/3"]')).toHaveTextContent('demo_maya');
+      expect(container).toHaveTextContent('Every ballot is now public.');
+      expect(details()).toEqual(['Tribes · Winter War', 'Election 2']);
+    });
+
+    it('tells the winner it is them and explains a result the votes did not decide', async () => {
+      await show({...result, outcome: 'tie', winner: {id: SELF_ID, username: 'bucky'}});
+      expect(linkName()).toBe('You were elected leader of United States | See the result');
+      expect(container).toHaveTextContent('The vote was tied and a draw decided it. Every ballot is now public.');
+
+      await show({...result, outcome: 'no_votes'});
+      expect(container).toHaveTextContent('Nobody voted, so the leader was picked at random from the citizens.');
+
+      await show({...result, winner: {id: 9, username: null}});
+      expect(linkName()).toBe('United States has a new leader | See the result');
+    });
+  });
+
+  describe('food', () => {
+    it('warns how long the meals of the country last', async () => {
+      await show({hours: 9, meals: 14, notification_type: NotificationType.TRIBES_FOOD_LOW});
+      expect(linkName()).toBe('United States has less than a day of meals | Make food');
+      expect(container).toHaveTextContent('14 meals left, enough for about 9 hours.');
+      expect(link()).toHaveAttribute('href', '/tribes/tournaments/2/work');
+
+      await show({hours: 0, meals: 1, notification_type: NotificationType.TRIBES_FOOD_LOW});
+      expect(container).toHaveTextContent('1 meal left, enough for less than an hour.');
+    });
+
+    it('says what hunger costs', async () => {
+      await show({notification_type: NotificationType.TRIBES_COUNTRY_HUNGRY});
+
+      expect(linkName()).toBe('United States is hungry | Make food');
+      expect(container).toHaveTextContent('Harvesting is at half speed until its citizens eat.');
+      expect(link()).toHaveAttribute('href', '/tribes/tournaments/2/work');
+    });
+  });
+
+  describe('the final battle', () => {
+    const finished = {
+      countries: 4,
+      level: 1,
+      notification_type: NotificationType.TRIBES_TOURNAMENT_FINISHED,
+      rank: 2,
+      score: 1240,
+    };
+
+    it('sends citizens to the Military tab while the battle is still ahead', async () => {
+      await show({
+        ends_at: new Date(Date.now() + 22 * HOUR).toISOString(),
+        notification_type: NotificationType.TRIBES_BATTLE_SOON,
+      });
+
+      expect(linkName()).toBe('The final battle is 22 hours away | Prepare');
+      expect(container).toHaveTextContent('Production stops when it begins. Deploy your weapons before then.');
+      expect(link()).toHaveAttribute('href', '/tribes/tournaments/2/military');
+    });
+
+    it('leads to the report once the battle has begun', async () => {
+      await show({
+        ends_at: new Date(Date.now() - 60000).toISOString(),
+        notification_type: NotificationType.TRIBES_BATTLE_SOON,
+      });
+
+      expect(linkName()).toBe('The final battle has begun | See the report');
+      expect(link()).toHaveAttribute('href', '/tribes/tournaments/2/home');
+    });
+
+    it('says where the country finished', async () => {
+      await show(finished);
+
+      expect(linkName()).toBe('United States finished 2nd in the Great War | See the report');
+      expect(details()).toEqual(['Tribes · Winter War', 'Place 2 of 4', 'Score 1,240']);
+      expect(link()).toHaveAttribute('href', '/tribes/tournaments/2/home');
+    });
+
+    it('names the awards a citizen won with the result', async () => {
+      await show({...finished, awards: ['gatherer']});
+      expect(container).toHaveTextContent('You won Top gatherer.');
+
+      // An award a newer server gives is left out until this page has a name for it
+      await show({...finished, awards: ['gatherer', 'trader', 'diplomat', 'defender']});
+      expect(container).toHaveTextContent('You won Top gatherer, Top trader and Top defender.');
+
+      await show(finished);
+      expect(container).not.toHaveTextContent('You won');
+    });
+
+    it('tells a win from a shared place', async () => {
+      await show({...finished, rank: 1});
+      expect(linkName()).toBe('United States won the Great War | See the report');
+
+      await show({...finished, level: 2, rank: 1});
+      expect(linkName()).toBe('United States shares first place in the Great War | See the report');
+
+      await show({...finished, level: 2, rank: 3});
+      expect(linkName()).toBe('United States tied for 3rd place in the Great War | See the report');
+    });
+  });
+
+  it('marks the notification as read when its action is followed', async () => {
+    await show({
+      applicant: commenter,
+      application_id: 5,
+      notification_type: NotificationType.TRIBES_APPLICATION_RECEIVED,
+      status: 'pending',
+    });
+
+    await act(async () => link().click());
+    expect(dispatch).toHaveBeenCalledWith({id: 99, type: 'updateNotification'});
   });
 });

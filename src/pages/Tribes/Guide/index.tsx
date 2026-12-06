@@ -1,298 +1,952 @@
-import {ArrowRight, BookOpen, ChevronDown, Clock, ListOrdered} from 'lucide-react';
+// The player handbook: how a country works and eats, where its goods are kept, who its citizens are and how the
+// final battle is prepared. It is shown inside a tournament and on the public guide page.
 
-import battleArt from 'assets/tribes-guide/battle.webp';
-import cooperationArt from 'assets/tribes-guide/cooperation.webp';
-import economyArt from 'assets/tribes-guide/economy.webp';
-import landArt from 'assets/tribes-guide/land.webp';
-import tribeArt from 'assets/tribes-guide/tribe.webp';
-import workerArt from 'assets/tribes-guide/worker.webp';
+import {ReactNode, useState} from 'react';
+import {
+  ArrowDown,
+  ArrowRight,
+  Check,
+  ChevronDown,
+  Clock3,
+  Crown,
+  Eye,
+  Hand,
+  House,
+  LockKeyhole,
+  MapPin,
+  Shield,
+  Sprout,
+  Swords,
+  UserRound,
+  Users,
+  Vote,
+  Warehouse,
+} from 'lucide-react';
+
+import battleArt from 'assets/tribes-guide/battle-preparation-v1.webp';
+import harvestArt from 'assets/tribes-guide/harvest-and-store.svg';
+import countryCover from 'assets/tribes-tournaments/countries-playground-v1.webp';
 import {TribesState} from 'types/tribes';
-import {captureGameplayEvent} from 'utils/gameplayAnalytics';
 
 import ItemIcon from '../art/ItemIcon';
-import {duration, kindName, label} from '../common';
+import {count, duration, isPlaced, isTown, label} from '../common';
+import {footprintSize, footprintText} from '../PlotMap/model';
 
-import * as S from './Styles';
+import {FieldGuide} from './Styles';
 
-const CHAPTERS: {art: string; category: string; summary: string; text: string[]; title: string}[] = [
-  {
-    art: tribeArt,
-    category: 'Your people',
-    summary: 'Start with a team. Build something together. Every member has an equal hand in your tribe’s economy.',
-    text: [
-      'The organizer enrolls players and assigns tribes before each tournament starts. You can join multiple tournaments, with one tribe in each. Every member has equal economic permissions within their tribe.',
-    ],
-    title: 'Meet your tribe.',
-  },
-  {
-    art: workerArt,
-    category: 'Gather & build',
-    summary:
-      'Queue up to 24 hours of work. Turn raw resources into the tools, buildings, and supplies your tribe needs.',
-    text: [
-      'You do one thing at a time and can queue up to 24 hours of gathering, crafting, construction, or settlement, which carries on while you are away. Gather from owned land, refine materials, and make tools to gather faster. A tribe has two facilities, a furnace and a workshop: one of each serves every member wherever it stands, so a tribe builds each only once. A tool in the warehouse works for every member too. Completed work is kept when you cancel a job. Everyone in your tribe can see your current job and full ordered queue, including quantities and estimated finish times.',
-      'Build the furnace first, then the workshop. The furnace smelts iron ore and coal into iron ingots, and everything the workshop makes (the axe and pickaxe, soldiers and siege weapons) is made of ingots. Both are built from timber and stone: gather them on a forest and a quarry, or buy them on the marketplace. Production shows what each costs and what your tribe still lacks.',
-    ],
-    title: 'Your work carries on.',
-  },
-  {
-    art: economyArt,
-    category: 'Trade & treasury',
-    summary:
-      'Settle land and trade with app TNB. Your treasury is shared: every member can spend or withdraw its coins.',
-    text: [
-      "TNB is the app’s virtual play currency, taken from your thenewboston wallet. Deposit coins in your tribe's treasury to settle land, or trade from your wallet or the treasury. Every member can spend or withdraw what is in the treasury. Organizer grants and playtest payments, if offered, are separate from the game’s economy.",
-      'Opening market stock is finite. Player sell orders reserve goods and buy orders reserve TNB. Cancel an unfilled order to return its escrow. Market purchases share one allowance per resource across your entire tribe, including personal wallets and the treasury. Allowances refill gradually and accumulate up to a cap. Buy orders use allowance when filled, not when posted. Check the market for your tribe’s current limits.',
-    ],
-    title: 'A shared economy.',
-  },
-  {
-    art: landArt,
-    category: 'Explore & expand',
-    summary: 'Grow your territory, uncover resources, and upgrade the land that powers your next move.',
-    text: [
-      'Each tribe starts with a comparable set of shared plots covering essential resources. Every teammate can build or gather on any plot the tribe owns. Settle plots next to your owned territory, including diagonals: reserve TNB from the treasury and lumber, stone and bread from the warehouse, then complete a timed settlement job in your worker queue. Only one unfinished claim is allowed per tribe. Reserved land is not owned or usable and cannot support further expansion until settlement finishes. Cancel the job to release the plot and refund all reserved costs. Different plots supply timber, iron ore, coal, wheat, hides, or stone. Most plots can take one land upgrade (a lumber camp, mine, farm, or quarry building) that adds +10 an hour to gathering on that plot. Weapons must be placed on owned land; range uses the greatest horizontal or vertical tile distance.',
-    ],
-    title: 'Land creates opportunity.',
-  },
-  {
-    art: cooperationArt,
-    category: 'Better together',
-    summary: 'Share supplies, organize work, and plan in private. A coordinated tribe can make every resource count.',
-    text: [
-      'Goods you gather and craft go into your pack, which only you can use, or into the warehouse, which every member can use. Move them between the two in Inventory, hand them to a teammate, or send them to another tribe.',
-      'Say what the tribe needs and agree on who does what in the private tribe chat on the Overview. The activity record, also on the Overview, shows every move a member makes. Other tribes can exchange letters with your whole team. Type @ and a name to tag a teammate, or in a letter a member of either tribe: they get a notification that opens the message. Anyone in a conversation can react to a message, and its author can edit or delete it until the tournament ends: an edit is marked, and a deleted message leaves an empty entry behind. Alliances and promises are informal. Military production and placement are public; attack targets remain secret to your tribe.',
-    ],
-    title: 'Cooperation is your advantage.',
-  },
-  {
-    art: battleArt,
-    category: 'The final moment',
-    summary:
-      'Prepare your defenses. Choose your targets. At the cutoff, every ready unit with a valid target strikes at once.',
-    text: [
-      "Only a unit's controller can set its target. Choose an enemy with land in range; unassigned units do not attack. At the cutoff all economic actions stop and every completed unit with a valid target attacks simultaneously. Defenses absorb incoming damage proportionally. Net effective damage decides the winner, with shared ranks for ties.",
-    ],
-    title: 'One simultaneous battle.',
-  },
+const CHAPTERS = [
+  ['work', 'Work & food'],
+  ['space', 'Land & storage'],
+  ['citizens', 'Citizens'],
+  ['battle', 'Final battle'],
+  ['reference', 'Reference'],
 ];
 
-// The order worth building in, for a player who has not seen a tournament yet
-const OPENING: [string, string, string][] = [
-  [
-    'furnace',
-    'The furnace',
-    'It smelts iron ore and coal into iron ingots. Every tool, soldier and siege weapon is made of ingots. It costs stone and timber.',
-  ],
-  [
-    'workshop',
-    'The workshop',
-    'It turns ingots into tools, soldiers and siege weapons. Until a furnace stands it has nothing to work with.',
-  ],
-  [
-    'pickaxe',
-    'An axe and a pickaxe',
-    'One of each in the warehouse adds +5 an hour for every member who gathers with it.',
-  ],
-  [
-    'lumber_camp',
-    'Land upgrades',
-    'A lumber camp, mine, farm or quarry adds +10 an hour on its plot. Start with the plots you gather on most.',
-  ],
-  [
-    'infantry',
-    'An army and defenses',
-    'Only what stands at the cutoff counts in the final battle. Everything before this is how a tribe gets it faster.',
-  ],
-];
+const ChapterHeading = ({children, number, title}: {children: ReactNode; number: string; title: string}) => (
+  <header className="chapter-heading">
+    <span className="chapter-number">{number}</span>
+    <div>
+      <h2>{title}</h2>
+      <p>{children}</p>
+    </div>
+  </header>
+);
 
-const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => (
-  <S.Stack>
-    <S.Card $dark>
-      <S.Intro>
-        <S.Eyebrow $light>
-          <BookOpen size={14} /> How to play
-        </S.Eyebrow>
-        <h2>Your tribe. Your world. One battle.</h2>
-        <S.Muted $dark style={{marginBottom: 0}}>
-          Build an economy with your assigned tribe using app TNB, and decide in secret who your weapons will strike
-          when the tournament ends.
-        </S.Muted>
-      </S.Intro>
-    </S.Card>
-    <S.Card>
-      <S.Eyebrow>
-        <ListOrdered size={14} /> Where to start
-      </S.Eyebrow>
-      <h2>What to build first</h2>
-      <S.Muted>
-        A new tribe shares a balanced set of starting plots, with the resources needed to get going. This order gets it
-        to an army fastest, and Production marks how far your own tribe has come.
-      </S.Muted>
-      <S.Opening>
-        {OPENING.map(([icon, title, text], index) => (
-          <li key={title}>
-            <span>{index + 1}</span>
-            <ItemIcon item={icon} size={34} />
-            <div>
-              <strong>{title}</strong>
-              {text}
-            </div>
-          </li>
+const Detail = ({children, title}: {children: ReactNode; title: string}) => (
+  <details className="guide-detail">
+    <summary>
+      {title}
+      <ChevronDown aria-hidden size={18} />
+    </summary>
+    <div className="detail-content">{children}</div>
+  </details>
+);
+
+// Where a recipe is carried out: goods are made by hand or at the furnace or workshop, and whatever stands on a tile
+// is built on that tile
+const madeWhere = (catalog: TribesState['catalog'], item: string) => {
+  const {facility} = catalog.recipes[item];
+  const building = facility ? label(facility).toLowerCase() : '';
+  if (!isPlaced(catalog, item)) return facility ? `At the ${building}` : 'By hand';
+  return facility ? `On its own tiles, needs a finished ${building}` : 'On its own tiles';
+};
+
+const PlotDiagram = () => (
+  <div className="plot-canvas">
+    <span className="plot-size">16 × 16 tiles</span>
+    <svg
+      aria-label="Example 16 by 16 plot: a two by two house, a three by three farm, and a mine beside mineral tiles. Empty tiles remain available."
+      className="plot-diagram"
+      role="img"
+      viewBox="0 0 224 224"
+    >
+      <rect fill="#f1eddf" height="224" rx="16" width="224" />
+      {Array.from({length: 256}, (_, index) => {
+        const x = index % 16;
+        const y = Math.floor(index / 16);
+        const mineral = x >= 10 && x <= 13 && y >= 2 && y <= 6;
+        const woodland = x < 5 && y > 10;
+        let fill = '#d5ddbc';
+        if (mineral) fill = '#a3aaa2';
+        if (woodland) fill = '#719477';
+        return <rect fill={fill} height="10" key={index} rx="1.5" width="10" x={17 + x * 12} y={17 + y * 12} />;
+      })}
+      <g fill="#e1b354" stroke="#8b6527" strokeWidth="1.5">
+        <rect height="22" rx="3" width="22" x="41" y="65" />
+        <path d="m45 75 7-6 7 6v8H45Z" fill="#fff8df" stroke="none" />
+      </g>
+      <g fill="#5d8869" stroke="#2d5b42" strokeWidth="1.5">
+        <rect height="34" rx="3" width="34" x="89" y="113" />
+        <path d="M97 119v22m8-22v22m8-22v22" stroke="#c8dea7" strokeWidth="3" />
+      </g>
+      <g fill="#687a80" stroke="#314b54" strokeWidth="1.5">
+        <rect height="22" rx="3" width="22" x="125" y="53" />
+        <path d="m131 70 5-10 5 10" fill="none" stroke="#eef0df" strokeWidth="2" />
+      </g>
+      <rect
+        fill="none"
+        height="22"
+        rx="3"
+        stroke="#a7772d"
+        strokeDasharray="3 2"
+        strokeWidth="1.5"
+        width="22"
+        x="65"
+        y="161"
+      />
+    </svg>
+  </div>
+);
+
+const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
+  const [citizens, setCitizens] = useState(8);
+  const [storage, setStorage] = useState<'personal' | 'country'>('personal');
+  const dailyFood = catalog?.food_per_member_day ?? 3;
+  const fishRecipe = catalog?.recipes.smoked_fish ?? {inputs: {fish: 4}, seconds: 180, facility: null};
+  const foodRoom = catalog?.store_room?.food_store ?? 500;
+  const immigration = catalog?.immigration_per_member ?? 20;
+  const levels = catalog?.max_building_level ?? 5;
+  const mealRecipe = catalog?.recipes.bread ?? {inputs: {wheat: 4}, seconds: 180, facility: null};
+  const meals = citizens * dailyFood;
+  const packLevelRoom = catalog?.pack_level_room ?? 50;
+  // A game whose rules have no pack levels says nothing about them
+  const packLevels = catalog ? (catalog.max_pack_level ?? 1) : 5;
+  const packPrice = Object.entries(catalog?.pack_upgrade ?? {leather: 10})
+    .map(([item, amount]) => `${count(amount)} ${label(item).toLowerCase()}`)
+    .join(' and ');
+  const packRoom = catalog?.pack_capacity ?? 100;
+  const recipes = catalog ? Object.entries(catalog.recipes).filter(([item]) => !isTown(catalog, item)) : [];
+  const recipeSeconds = mealRecipe.seconds;
+  const warehouseRoom = catalog?.store_room?.warehouse ?? 1000;
+  const storageCapacity = storage === 'personal' ? packRoom : warehouseRoom;
+  const wheat = mealRecipe.inputs.wheat ?? 4;
+
+  return (
+    <FieldGuide>
+      <section aria-labelledby="guide-intro" className="guide-hero">
+        <div className="hero-copy">
+          <span className="eyebrow light">
+            <Sprout aria-hidden size={14} /> A field guide to Tribes
+          </span>
+          <h2 id="guide-intro">
+            Build a country
+            <br /> <em>together.</em>
+          </h2>
+          <p>One citizen. A shared country. A world worth building.</p>
+          <p className="hero-description">
+            Gather, feed, build and trade. Elect a leader. Bring everything you have learned to one final battle.
+          </p>
+          <a className="hero-link" href="#guide-start">
+            Start with four simple moves <ArrowDown aria-hidden size={16} />
+          </a>
+        </div>
+        <div className="hero-art">
+          <img alt="Illustrated island country with houses, trees, a watchtower and wheat fields" src={countryCover} />
+          <span className="art-caption">
+            <MapPin aria-hidden size={13} /> Different lands. Shared possibilities.
+          </span>
+        </div>
+      </section>
+      <nav aria-label="Guide chapters" className="chapter-nav">
+        <span>Inside the guide</span>
+        {CHAPTERS.map(([id, title], index) => (
+          <a href={`#guide-${id}`} key={id}>
+            <small>0{index + 1}</small>
+            {title}
+          </a>
         ))}
-      </S.Opening>
-    </S.Card>
-    <S.ChapterGrid aria-label="The six foundations of Tribes">
-      {CHAPTERS.map((chapter, index) => (
-        <S.Chapter aria-labelledby={`tribes-chapter-${index}`} key={chapter.title}>
-          <S.ChapterArt>
-            <img
-              alt=""
-              decoding="async"
-              height={640}
-              loading={index < 3 ? 'eager' : 'lazy'}
-              src={chapter.art}
-              width={960}
-            />
-            <S.ChapterNumber aria-hidden="true">{String(index + 1).padStart(2, '0')}</S.ChapterNumber>
-          </S.ChapterArt>
-          <S.ChapterBody>
-            <S.ChapterCategory>{chapter.category}</S.ChapterCategory>
-            <h3 id={`tribes-chapter-${index}`}>{chapter.title}</h3>
-            <S.ChapterSummary>{chapter.summary}</S.ChapterSummary>
-            <S.ChapterRules
-              onToggle={(event) =>
-                captureGameplayEvent(event.currentTarget.open ? 'game_help_opened' : 'game_help_closed', 'tribes', {
-                  help_topic: 'rules',
-                })
-              }
-            >
-              <summary>
-                <span>
-                  Read the rules<span className="sr-only">: {chapter.title}</span>
-                </span>
-                <ChevronDown aria-hidden="true" size={16} />
-              </summary>
+      </nav>
+      <section aria-labelledby="guide-start-title" className="quick-start" id="guide-start">
+        <div className="section-label">
+          <span className="eyebrow">Start here</span>
+          <h2 id="guide-start-title">Your first four moves</h2>
+          <p>You do not need an army to be useful.</p>
+        </div>
+        <ol className="first-steps">
+          <li>
+            <span className="step-number">01</span>
+            <Vote aria-hidden size={25} />
+            <h3>Meet your country</h3>
+            <p>Check your citizens, food and houses. Vote for a leader before kickoff.</p>
+          </li>
+          <li>
+            <span className="step-number">02</span>
+            <ItemIcon item="timber" size={30} />
+            <h3>Gather something</h3>
+            <p>
+              Open the Work tab. Choose one of your country’s plots, a resource and a few hours. It all goes into your
+              pack.
+            </p>
+          </li>
+          <li>
+            <span className="step-number">03</span>
+            <ItemIcon item="bread" size={30} />
+            <h3>Keep meals coming</h3>
+            <p>Craft wheat into bread or fish into smoked fish. Meals feed your country only from its food store.</p>
+          </li>
+          <li>
+            <span className="step-number">04</span>
+            <ItemIcon item="farm" size={32} />
+            <h3>Build, then collect</h3>
+            <p>Place a production building on the map. Come back to collect what it makes into the country’s stores.</p>
+          </li>
+        </ol>
+      </section>
+      <section className="guide-chapter" id="guide-work">
+        <ChapterHeading number="01" title="Make things. Keep everyone fed.">
+          Your work queue and your country’s buildings work alongside each other.
+        </ChapterHeading>
+        <div className="two-column">
+          <article className="diagram-card harvest-card">
+            <span className="eyebrow">Three ways to grow</span>
+            <h3>
+              From a helping hand
+              <br />
+              to a working landscape.
+            </h3>
+            <div aria-label="Hand gathering, carried tools, and autonomous buildings" className="harvest-flow">
               <div>
-                {chapter.text.map((paragraph) => (
-                  <p key={paragraph}>{paragraph}</p>
+                <span className="icon-disc">
+                  <Hand aria-hidden size={30} />
+                </span>
+                <strong>Gather by hand</strong>
+                <small>Your time, your queue</small>
+              </div>
+              <ArrowRight aria-hidden className="flow-arrow" size={18} />
+              <div>
+                <span className="icon-disc">
+                  <ItemIcon item="axe" size={44} />
+                </span>
+                <strong>Carry a tool</strong>
+                <small>Double the matching gathering rate</small>
+              </div>
+              <ArrowRight aria-hidden className="flow-arrow" size={18} />
+              <div>
+                <span className="icon-disc">
+                  <ItemIcon item="lumber_camp" size={48} />
+                </span>
+                <strong>Build production</strong>
+                <small>Runs on its own</small>
+              </div>
+            </div>
+            <img
+              alt="A wheat field, a farm building and a food store with sacks of grain, a barrel of fish and loaves of bread"
+              className="harvest-art"
+              loading="lazy"
+              src={harvestArt}
+            />
+            <div className="diagram-note">
+              <Clock3 aria-hidden size={17} />
+              <p>
+                Queue up to {(catalog?.queue_seconds ?? 86400) / 3600} hours. One personal job at a time; many buildings
+                can produce together.
+              </p>
+            </div>
+            <Detail title="Gathering and crafting">
+              <ul>
+                <li>
+                  An axe doubles timber gathering. A pickaxe doubles stone, iron ore and coal gathering. Keep the tool
+                  in your pack; stored or listed tools do not help.
+                </li>
+                <li>
+                  Everything you gather goes into your own pack as it is gathered. The gather form shows how many hours
+                  fit in the room your pack has left.
+                </li>
+                <li>
+                  A gather stops when your pack is full. It keeps what it gathered, your next job moves up, and a
+                  notification tells you how much came in. Nothing spills into the country’s stores and nothing is lost.
+                </li>
+                <li>
+                  Lumber, leather, stone blocks, bread and smoked fish are made by hand, with no building. Iron ingots
+                  are made at the furnace, and axes and pickaxes at the workshop. A country has at most one furnace and
+                  one workshop, and any number of citizens can work there at once.
+                </li>
+                <li>
+                  Each level of the furnace and of the workshop makes the work that needs it faster: half the time at
+                  level 2 and a fifth at level 5. The furnace smelts ingots faster, and the workshop makes tools and
+                  lets its weapons and the fortress be built faster. Work keeps the pace it was queued at, so an upgrade
+                  speeds up what is queued after it is done.
+                </li>
+                <li>
+                  You choose where the materials come from: your pack or the country’s stores. The finished goods always
+                  go back to that same place, so an axe made from the country’s materials is the country’s.
+                </li>
+              </ul>
+            </Detail>
+            <Detail title="Queues and production buildings">
+              <ul>
+                <li>
+                  Reorder work that has not started. Cancel your own work to keep what is already made and get the
+                  unused materials back where they came from. The work behind it moves up, as it does when construction
+                  is finished early for TNB.
+                </li>
+                <li>
+                  Anything built on the map can be finished at once with TNB: a building, an upgrade, a defense or a
+                  weapon. Finish now is on its card on the plot map and on its job in the work queue, and any citizen of
+                  the country can pay.
+                </li>
+                <li>
+                  Finishing at once costs 1 TNB for each minute until the work would be done on its own, so work that
+                  still waits in its builder’s queue pays for that wait too. Moved ahead of the waiting work it costs
+                  less. The price is broken down, and you choose the wallet or treasury that pays, before anything is
+                  charged.
+                </li>
+                <li>Gathering, crafting and land claims cannot be finished early.</li>
+                <li>
+                  A production building keeps what it makes, up to 100 for each of its levels, and stops when it is
+                  full. Its goods stay there until a citizen collects them.
+                </li>
+                <li>
+                  Collecting moves what fits into the warehouse, or into the food store from a farm or a dock. The rest
+                  stays in the building. The warehouse and the food store each offer Collect from all buildings, which
+                  empties the fullest first.
+                </li>
+                <li>Upgrading a production building makes it work faster and hold more.</li>
+              </ul>
+            </Detail>
+          </article>
+          <article className="diagram-card food-card">
+            <span className="eyebrow">The everyday essential</span>
+            <h3>
+              Raw food is the beginning.
+              <br />
+              Meals keep everyone going.
+            </h3>
+            <div className="meal-recipe">
+              <div>
+                <ItemIcon item="wheat" size={52} />
+                <strong>{wheat} wheat</strong>
+              </div>
+              <div className="recipe-arrow">
+                <span>{duration(recipeSeconds)}</span>
+                <ArrowRight aria-hidden size={27} />
+              </div>
+              <div>
+                <ItemIcon item="bread" size={52} />
+                <strong>1 bread</strong>
+              </div>
+            </div>
+            <p className="small-copy">
+              Or {fishRecipe.inputs.fish ?? 4} fish → 1 smoked fish in {duration(fishRecipe.seconds)}. Both are made by
+              hand.
+            </p>
+            <div className="food-calculator">
+              <div className="calculator-label">
+                <label htmlFor="guide-food-citizens">Citizens to feed</label>
+                <strong>
+                  {citizens}
+                  <Users aria-hidden size={16} />
+                </strong>
+              </div>
+              <input
+                id="guide-food-citizens"
+                max={24}
+                min={1}
+                onChange={(event) => setCitizens(Number(event.target.value))}
+                type="range"
+                value={citizens}
+              />
+              <div aria-live="polite" className="calculator-result">
+                <span>
+                  <strong>{count(meals)}</strong> meals / day
+                </span>
+                <small>{count(meals * wheat)} wheat to make them</small>
+              </div>
+              <p>
+                {dailyFood} meals per citizen each day, eaten hourly from the food store. Meals in a pack feed no one.
+              </p>
+              <p className="calculator-time">
+                One worker needs {duration(meals * recipeSeconds)} to craft that much bread. This is an example, not
+                your country’s current food supply.
+              </p>
+            </div>
+            <div className="warning-note">
+              <Sprout aria-hidden size={18} />
+              <p>Hungry? Non-food harvesting drops to half. Wheat and fish stay at full speed so you can recover.</p>
+            </div>
+          </article>
+        </div>
+      </section>
+      <section className="guide-chapter" id="guide-space">
+        <ChapterHeading number="02" title="Give everything a place.">
+          Tile space holds your buildings. Storage space holds what you make.
+        </ChapterHeading>
+        <div className="two-column">
+          <article className="diagram-card land-card">
+            <span className="eyebrow">The world, one plot closer</span>
+            <h3>One plot. 256 possibilities.</h3>
+            <div className="plot-composition">
+              <PlotDiagram />
+              <ul className="plot-legend">
+                <li>
+                  <i className="legend-house" />
+                  <strong>House</strong>
+                  <small>2 × 2 · home for one citizen</small>
+                </li>
+                <li>
+                  <i className="legend-farm" />
+                  <strong>Farm</strong>
+                  <small>3 × 3 · harvests wheat</small>
+                </li>
+                <li>
+                  <i className="legend-mine" />
+                  <strong>Mine</strong>
+                  <small>Build near mineral tiles</small>
+                </li>
+                <li>
+                  <i className="legend-free" />
+                  <strong>Open space</strong>
+                  <small>Room for your next idea</small>
+                </li>
+              </ul>
+            </div>
+            <p className="small-copy">
+              Illustrative layout. Choose visible terrain; discover a location’s yield after the building finishes.
+            </p>
+            <div className="town-note">
+              <ItemIcon item="treasury" size={40} />
+              <p>
+                <strong>Your town stands on the capital.</strong> A house for each starting citizen, the warehouse, the
+                food store, the treasury, the shipping depot, the marketplace and the town hall are there from kickoff.
+                Click any of the six on the map to open it. Goods are stored at the warehouse and the food store, TNB is
+                kept at the treasury, and goods leave for another country from the shipping depot. Everyone trades at
+                the marketplace, and the country votes and decides who joins at the town hall.
+              </p>
+            </div>
+            <Detail title="Placement, resources and expansion">
+              <ul>
+                <li>
+                  Every plot has 16 × 16 tiles. Footprints must fit and cannot overlap anything that is built or being
+                  built: buildings, weapons and defenses alike.
+                </li>
+                <li>
+                  A plot holds one amount of each resource in its ground. Everyone gathering a resource on the plot and
+                  every building making it there take from that same amount.
+                </li>
+                <li>
+                  A production building stands wholly on the ground that holds its resource: an oil well on an oil
+                  field, a quarry on rock, a lumber camp in forest.
+                </li>
+                <li>
+                  Stone, iron ore, coal and oil are a fixed amount: what is taken does not come back. Upgrading a mine
+                  takes it out faster; it does not add any. Timber, wheat, hides and fish grow back.
+                </li>
+                <li>
+                  Docks and war galleys need sea. Houses need land and cannot cover mineral veins. Buildings and
+                  defenses never move. The leader can demolish most of them, with no refund, but never a house, the
+                  warehouse, the food store, the treasury or the shipping depot.
+                </li>
+                <li>
+                  Claim adjacent land or sea when you need resources, space or weapon range. Claims cost country TNB,
+                  materials and time. Land is never captured, and the capital never changes.
+                </li>
+              </ul>
+            </Detail>
+          </article>
+          <article className="diagram-card storage-card">
+            <span className="eyebrow">Available is not the same as empty</span>
+            <h3>
+              A place for every item.
+              <br />
+              Even the ones you promised.
+            </h3>
+            <div aria-label="Storage example" className="storage-tabs" role="group">
+              <button aria-pressed={storage === 'personal'} onClick={() => setStorage('personal')} type="button">
+                Personal pack
+              </button>
+              <button aria-pressed={storage === 'country'} onClick={() => setStorage('country')} type="button">
+                Country stores
+              </button>
+            </div>
+            <div aria-live="polite" className="storage-example">
+              <div className="storage-title">
+                <ItemIcon item={storage === 'personal' ? 'pack' : 'warehouse'} size={40} />
+                <div>
+                  <strong>{storage === 'personal' ? 'Your pack' : 'Country warehouse'}</strong>
+                  <span>Illustrative capacity</span>
+                </div>
+                <b>
+                  {count(Math.round(storageCapacity * 0.92))} <small>/ {count(storageCapacity)}</small>
+                </b>
+              </div>
+              <div
+                aria-label="56 percent available items, 24 percent reserved for work, 12 percent listed for sale, 8 percent free"
+                className="storage-meter"
+                role="img"
+              >
+                <span className="meter-available" />
+                <span className="meter-reserved" />
+                <span className="meter-listed" />
+                <span className="meter-free" />
+              </div>
+              <div className="storage-key">
+                <span>
+                  <i className="meter-available" />
+                  Available {count(Math.round(storageCapacity * 0.56))}
+                </span>
+                <span>
+                  <i className="meter-reserved" />
+                  In queued work {count(Math.round(storageCapacity * 0.24))}
+                </span>
+                <span>
+                  <i className="meter-listed" />
+                  Listed for sale {count(Math.round(storageCapacity * 0.12))}
+                </span>
+                <span>
+                  <i className="meter-free" />
+                  Free {count(Math.round(storageCapacity * 0.08))}
+                </span>
+              </div>
+            </div>
+            <div className="diagram-note">
+              <LockKeyhole aria-hidden size={17} />
+              <p>Reserved ingredients and sell listings still occupy their original storage. TNB never takes space.</p>
+            </div>
+            <div className="food-store-note">
+              <ItemIcon item="food_store" size={40} />
+              <p>
+                <strong>Food has its own building.</strong> Wheat, fish, bread and smoked fish are kept in the food
+                store. Citizens eat only bread and smoked fish, and only from there.
+              </p>
+            </div>
+            <Detail title="Capacity, ownership and shared trust">
+              <ul>
+                <li>
+                  Your pack holds {count(packRoom)} items{packLevels > 1 && ' at level 1'} and is yours. The warehouse
+                  and the food store are the country’s. Goods move between a pack and a store only when a citizen moves
+                  them, and every move is recorded.
+                </li>
+                {packLevels > 1 && (
+                  <li>
+                    You can make your pack bigger, up to level {packLevels}. Each level adds {count(packLevelRoom)}{' '}
+                    items and is paid for at once, from your pack or from the warehouse: {packPrice} for each level the
+                    pack already has. Upgrade it on the pack itself, under My pack or wherever the warehouse or the food
+                    store is open on the map. A bigger pack stays yours if you change countries.
+                  </li>
+                )}
+                <li>
+                  A country has one warehouse, one food store, one treasury and one shipping depot. None can be built
+                  again or demolished. The warehouse and the food store grow by upgrading, up to level {levels}, and
+                  keep working while they are upgraded.
+                </li>
+                <li>
+                  The warehouse holds {count(warehouseRoom)} items for each level: raw materials, refined goods and
+                  tools. The food store holds {count(foodRoom)} for each level. At level 1 it holds at least{' '}
+                  {catalog?.food_room_per_founder ?? 15} for each citizen the country started with. There is no other
+                  country storage.
+                </li>
+                <li>
+                  Nothing is ever lost or passed on for lack of room. A gather into a full pack stops. A full building
+                  stops. Crafted goods take the place of their materials. Collecting takes only what fits. Buying,
+                  sending and moving goods are refused when the receiving pack or store has no room.
+                </li>
+                <li>
+                  Bread or smoked fish made from food in your pack comes back to your pack. Move it to the food store
+                  before it can feed anyone.
+                </li>
+                <li>
+                  Personal trades use your pack and wallet. Country trades use the country’s stores and treasury. Any
+                  citizen can trade country goods or withdraw country goods and TNB; every action is recorded.
+                </li>
+                <li>
+                  Only you cancel your personal listings. Any citizen can cancel country goods listings. The leader
+                  manages country weapon listings.
+                </li>
+              </ul>
+            </Detail>
+          </article>
+        </div>
+      </section>
+      <section className="guide-chapter" id="guide-citizens">
+        <ChapterHeading number="03" title="A country is its citizens.">
+          More hands help you grow. Houses, food and trust keep everyone together.
+        </ChapterHeading>
+        <div className="citizen-board">
+          <div className="election-story">
+            <span className="eyebrow">Your voice, your leader</span>
+            <h3>
+              Private while voting.
+              <br />
+              Public when it counts.
+            </h3>
+            <ol className="election-timeline">
+              <li>
+                <span>
+                  <Vote aria-hidden size={21} />
+                </span>
+                <div>
+                  <strong>Cast a private vote</strong>
+                  <p>Choose a current citizen. The first election closes at kickoff.</p>
+                </div>
+              </li>
+              <li>
+                <span>
+                  <LockKeyhole aria-hidden size={20} />
+                </span>
+                <div>
+                  <strong>Change your mind</strong>
+                  <p>Update your vote until close. Nobody sees the running totals.</p>
+                </div>
+              </li>
+              <li>
+                <span>
+                  <Eye aria-hidden size={21} />
+                </span>
+                <div>
+                  <strong>Reveal & elect</strong>
+                  <p>Ballots become public. The elected leader takes the reins.</p>
+                </div>
+              </li>
+            </ol>
+          </div>
+          <div className="citizen-facts">
+            <article>
+              <span className="fact-icon">
+                <House aria-hidden size={24} />
+              </span>
+              <span className="eyebrow">Make room first</span>
+              <h3>
+                One house.
+                <br /> One citizen.
+              </h3>
+              <div aria-label="One house holds one citizen" className="house-citizen" role="img">
+                <House aria-hidden size={22} />
+                <span aria-hidden>=</span>
+                <UserRound aria-hidden size={22} />
+              </div>
+              <p>
+                Every country starts with a house for each citizen, in the town on its capital. A new citizen is
+                accepted only while a house stands free, so build one first. More citizens also need more meals.
+              </p>
+            </article>
+            <article>
+              <span className="fact-icon">
+                <Crown aria-hidden size={24} />
+              </span>
+              <span className="eyebrow">The joining fee</span>
+              <div className="immigration-formula">
+                <strong>{immigration}</strong>
+                <span>
+                  × population
+                  <br />
+                  of the receiving country
+                </span>
+              </div>
+              <p>
+                A country of 5 costs <strong>{5 * immigration} TNB</strong> to join. An applicant pays it or asks the
+                treasury to. An invited player never pays: the treasury or the inviting leader does.
+              </p>
+            </article>
+          </div>
+        </div>
+        <div className="two-column compact-details">
+          <Detail title="Leader powers and election rules">
+            <ul>
+              <li>
+                The organizer assigns starting citizens to real countries for free. Starting countries have a house for
+                each of those citizens and three days of meals for them in the food store.
+              </li>
+              <li>
+                Later elections follow the tournament schedule. Only current citizens’ votes for current citizens count
+                at close.
+              </li>
+              <li>
+                Ties choose randomly among tied candidates. With no votes, a current citizen is selected at random.
+              </li>
+              <li>
+                Leaders invite and remove citizens, demolish buildings and defenses, and move, aim and sell weapons. Any
+                citizen can build. No removals during voting; a leader waits for a successor before moving.
+              </li>
+            </ul>
+          </Detail>
+          <Detail title="Joining, moving and leaving">
+            <ul>
+              <li>
+                Apply to another country while staying in yours, or accept an invitation. Only one request to join can
+                be pending.
+              </li>
+              <li>
+                A free house and the payment are checked together at acceptance. If either fails, you stay where you are
+                and your work remains untouched.
+              </li>
+              <li>
+                A successful move or removal settles work so far, then cancels the remainder. Unused country
+                reservations return; unused personal reservations are lost.
+              </li>
+              <li>
+                Your wallet, pack and personal listings stay yours. Buildings, weapons, defenses, stored production and
+                country listings stay with the old country.
+              </li>
+            </ul>
+          </Detail>
+        </div>
+      </section>
+      <section className="guide-chapter" id="guide-battle">
+        <ChapterHeading number="04" title="One battle. Every decision counts.">
+          Any citizen can build a weapon or a defense. The leader decides whom each weapon targets.
+        </ChapterHeading>
+        <div className="battle-board">
+          <div className="battle-intro">
+            <span className="eyebrow light">
+              <Swords aria-hidden size={14} /> The final reckoning
+            </span>
+            <h3>
+              Build it where it stands.
+              <br />
+              <em>Choose your target.</em>
+            </h3>
+            <p>
+              All attacks resolve together when the tournament ends. Prepared attacks resolve automatically; you do not
+              need to be online.
+            </p>
+            <img
+              alt="A catapult and defensive stone walls prepared for battle"
+              className="battle-art"
+              loading="lazy"
+              src={battleArt}
+            />
+            <div className="battle-path">
+              <span>
+                <ItemIcon item="scorpion" size={38} />
+                Citizens build on the map
+              </span>
+              <ArrowRight aria-hidden size={17} />
+              <span>
+                <Crown aria-hidden size={27} />
+                Leader aims
+              </span>
+            </div>
+          </div>
+          <div className="battle-example">
+            <span className="eyebrow">An illustrative battle</span>
+            <div className="damage-equation">
+              <span>
+                <strong>80</strong>raw attack
+              </span>
+              <b>−</b>
+              <span>
+                <Shield aria-hidden size={18} />
+                <strong>30</strong>enemy defense
+              </span>
+              <b>=</b>
+              <span className="effective-damage">
+                <strong>50</strong>damage dealt
+              </span>
+            </div>
+            <div className="score-equation">
+              <span>
+                <strong>50</strong>dealt
+              </span>
+              <b>−</b>
+              <span>
+                <strong>20</strong>received
+              </span>
+              <b>=</b>
+              <span>
+                <strong>+30</strong>final score
+              </span>
+            </div>
+            <p>
+              Defense is one number for the whole country. Higher net damage earns a higher rank. Equal scores share a
+              rank.
+            </p>
+          </div>
+        </div>
+        <div className="battle-checklist">
+          <span>
+            <Check aria-hidden size={17} />
+            Weapon finished
+          </span>
+          <span>
+            <Check aria-hidden size={17} />
+            Aimed at an enemy country
+          </span>
+          <span>
+            <Check aria-hidden size={17} />
+            Target in range
+          </span>
+          <span>
+            <Check aria-hidden size={17} />
+            Not listed for sale
+          </span>
+        </div>
+        <div className="two-column compact-details">
+          <Detail title="Building, aiming and selling">
+            <ul>
+              <li>
+                Weapons and defenses are built where they stand. Open the build menu on the World tab, pick one from
+                Weapons or Defense and place it on a tile. While you place a weapon, the map shows its range and the
+                countries it would reach.
+              </li>
+              <li>
+                Any citizen can build one, with materials from their pack or the country’s stores. It belongs to the
+                country. Cancelling returns the materials. Like a building, it can be finished at once with TNB while it
+                is being built.
+              </li>
+              <li>
+                Battering rams and scorpions need no workshop. Advanced weapons need the country’s finished workshop but
+                are still built on their own tiles; fire throwers, bombards and war galleys also use oil.
+              </li>
+              <li>
+                Only the leader moves, aims or sells a weapon. It aims at one enemy country within range. Moving it out
+                of range clears its target, and a weapon with no target does not fight.
+              </li>
+              <li>
+                A weapon listed for sale stays where it stands, has no target and does not fight until it is sold or the
+                listing is cancelled. The buyer places it on their own land.
+              </li>
+              <li>
+                A defense never moves and cannot be sold; the leader can demolish it. It adds to one defense number for
+                the whole country, which counts the same wherever the defense stands.
+              </li>
+            </ul>
+          </Detail>
+          <Detail title="Range, damage and settlement">
+            <ul>
+              <li>
+                Range counts whole plots across land and sea, including diagonals. Only war galleys stand on sea.
+                Targets remain private until the battle.
+              </li>
+              <li>
+                Defense reduces incoming damage proportionally across attackers. Rank measures effective damage dealt
+                minus effective damage received.
+              </li>
+              <li>
+                The results also name the tournament’s top citizens across all countries: top gatherer, crafter,
+                builder, trader, settler, armorer and defender. Their figures stay private until the battle, and equal
+                figures share an award.
+              </li>
+              <li>
+                Remaining treasury is split among current citizens regardless of rank. Unfilled buy orders are refunded
+                to their source before that split.
+              </li>
+              <li>
+                Land, opening-market purchases, immigration and speed-ups fund shared computer-game win rewards.
+                Tournament goods expire at the end.
+              </li>
+            </ul>
+          </Detail>
+        </div>
+      </section>
+      <section className="guide-chapter reference-shelf" id="guide-reference">
+        <ChapterHeading number="05" title="The reference shelf.">
+          Look up a recipe or compare weapons when you need the details.
+        </ChapterHeading>
+        <Detail title={`Recipes${catalog ? ` · ${recipes.length} things to make` : ''}`}>
+          {catalog ? (
+            <div aria-label="Recipe reference" className="table-scroll" role="region" tabIndex={0}>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Make</th>
+                    <th>Ingredients</th>
+                    <th>Time</th>
+                    <th>Where</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {recipes.map(([item, recipe]) => (
+                    <tr key={item}>
+                      <td>
+                        <span className="table-item">
+                          <ItemIcon item={item} size={28} />
+                          {label(item)}
+                        </span>
+                      </td>
+                      <td>
+                        {Object.entries(recipe.inputs)
+                          .map(([good, amount]) => `${count(amount)} ${label(good).toLowerCase()}`)
+                          .join(' + ')}
+                      </td>
+                      <td>{duration(recipe.seconds)}</td>
+                      <td>{madeWhere(catalog, item)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p>The live recipe catalog appears here when it finishes loading.</p>
+          )}
+        </Detail>
+        <Detail title="Weapons & defenses">
+          {catalog ? (
+            <>
+              <div aria-label="Weapon reference" className="table-scroll" role="region" tabIndex={0}>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Weapon</th>
+                      <th>Damage</th>
+                      <th>Range</th>
+                      <th>Footprint</th>
+                      <th>Time</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {Object.entries(catalog.units).map(([item, unit]) => (
+                      <tr key={item}>
+                        <td>
+                          <span className="table-item">
+                            <ItemIcon item={item} size={30} />
+                            {label(item)}
+                          </span>
+                        </td>
+                        <td>{unit.damage}</td>
+                        <td>{unit.range} plots</td>
+                        <td>
+                          {unit.size} × {unit.size}
+                          {unit.sea ? ' · sea' : ''}
+                        </td>
+                        <td>{duration(catalog.recipes[item]?.seconds ?? 0)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="defense-list">
+                {Object.entries(catalog.defenses).map(([item, defense]) => (
+                  <div key={item}>
+                    <ItemIcon item={item} size={36} />
+                    <strong>{label(item)}</strong>
+                    <span>{defense} defense</span>
+                    <span>{footprintText(footprintSize(catalog, item))}</span>
+                  </div>
                 ))}
               </div>
-            </S.ChapterRules>
-          </S.ChapterBody>
-        </S.Chapter>
-      ))}
-    </S.ChapterGrid>
-    <S.Banner $tone="gold">
-      <ItemIcon item="tnb" size={36} />
-      <div>
-        <strong style={{display: 'block', fontSize: 15, marginBottom: 2}}>
-          Resources reset. Reputation does not. The next story awaits.
-        </strong>
-        Each tournament has its own land, goods, buildings, and military units. You may play in several at once. App TNB
-        balances persist. Unspent treasury is divided equally among the locked roster, with leftover whole coins
-        assigned by member ID. Unfilled buy orders return their escrow. Spent coins are not refunded. Rankings, battle
-        reports, and your contributions remain in history.
-      </div>
-    </S.Banner>
-    {catalog?.balance && (
-      <S.Card>
-        <S.Eyebrow>This tournament’s balance</S.Eyebrow>
-        <h2>Starting land and expansion</h2>
-        <S.Muted>
-          Each tribe starts with {catalog.balance.starting_territory.map(label).join(', ')}. These plots are shared by
-          everyone in the tribe.
-        </S.Muted>
-        <S.Muted>
-          Each additional plot takes {duration(catalog.balance.settlement_seconds)} of worker time and costs{' '}
-          {Object.entries(catalog.balance.land_costs)
-            .map(([item, amount]) => `${amount} ${item === 'tnb' ? 'TNB' : label(item).toLowerCase()}`)
-            .join(', ')}
-          . Only one unfinished claim is allowed per tribe.
-        </S.Muted>
-      </S.Card>
-    )}
-    {catalog && (
-      <>
-        <S.Card>
-          <S.Eyebrow>The codex</S.Eyebrow>
-          <h2>Land and what it yields</h2>
-          <S.Muted>
-            You gather about {catalog.gather_rate} an hour, more with experience, the right tool and an upgrade on the
-            plot. Up to {catalog.gather_capacity} players can gather on a plot at once.
-          </S.Muted>
-          <S.Cards $min={210}>
-            {Object.entries(catalog.land).map(([terrain, land]) => (
-              <S.Land key={terrain}>
-                <ItemIcon item={terrain} size={40} />
-                <div>
-                  <strong>{label(terrain)}</strong>
-                  <small>
-                    Yields {label(land.resource).toLowerCase()} · {catalog.balance?.land_costs.tnb ?? land.price} TNB +
-                    materials to settle
-                  </small>
-                </div>
-                <ItemIcon item={land.resource} size={30} />
-              </S.Land>
-            ))}
-          </S.Cards>
-        </S.Card>
-        <S.Card>
-          <S.Eyebrow>The codex</S.Eyebrow>
-          <h2>Everything you can make</h2>
-          <S.TableScroll>
-            <S.Table>
-              <thead>
-                <tr>
-                  <th>Item</th>
-                  <th>Recipe</th>
-                  <th>Time</th>
-                  <th>Needs</th>
-                  <th>In battle</th>
-                </tr>
-              </thead>
-              <tbody>
-                {Object.entries(catalog.recipes).map(([item, recipe]) => (
-                  <tr key={item}>
-                    <td>
-                      <S.RowMain>
-                        <ItemIcon item={item} size={32} />
-                        <div>
-                          <strong style={{whiteSpace: 'nowrap'}}>{label(item)}</strong>
-                          <small style={{color: '#8d978f', fontSize: 11.5}}>{kindName(catalog, item)}</small>
-                        </div>
-                      </S.RowMain>
-                    </td>
-                    <td>
-                      <S.Chain>
-                        {Object.entries(recipe.inputs).map(([input, quantity]) => (
-                          <S.Chip key={input}>
-                            <ItemIcon item={input} size={20} />
-                            {quantity} {label(input)}
-                          </S.Chip>
-                        ))}
-                        <ArrowRight size={14} />
-                      </S.Chain>
-                    </td>
-                    <td style={{whiteSpace: 'nowrap'}}>
-                      <Clock size={12} style={{verticalAlign: '-1px'}} /> {duration(recipe.seconds)}
-                    </td>
-                    <td>{recipe.facility ? label(recipe.facility) : '—'}</td>
-                    <td style={{whiteSpace: 'nowrap'}}>
-                      {catalog.units[item] &&
-                        `${catalog.units[item].damage} damage · range ${catalog.units[item].range}`}
-                      {catalog.defenses[item] && `Absorbs ${catalog.defenses[item]}`}
-                      {!catalog.units[item] && !catalog.defenses[item] && '—'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </S.Table>
-          </S.TableScroll>
-        </S.Card>
-      </>
-    )}
-  </S.Stack>
-);
+              <p className="defense-rule">Defense counts for the whole country, wherever it stands.</p>
+            </>
+          ) : (
+            <p>The live weapon catalog appears here when it finishes loading.</p>
+          )}
+        </Detail>
+        <footer className="guide-footer">
+          <Warehouse aria-hidden size={18} />
+          <p>Start small. Keep your country fed. Make one useful thing, then make the next.</p>
+        </footer>
+      </section>
+    </FieldGuide>
+  );
+};
 
 export default Guide;

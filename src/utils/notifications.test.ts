@@ -56,6 +56,29 @@ describe('getNotificationPath', () => {
     );
   });
 
+  it('opens the section of a tournament where the player can act on the news', () => {
+    const tribes = (type: NotificationType, details: object = {}) =>
+      path({notification_type: type, tournament_id: 2, ...details})!.replace('/tribes/tournaments/2/', '');
+    const soon = new Date(Date.now() + 3600000).toISOString();
+    const past = new Date(Date.now() - 3600000).toISOString();
+
+    expect(tribes(NotificationType.TRIBES_APPLICATION_RECEIVED)).toBe('town-hall');
+    expect(tribes(NotificationType.TRIBES_APPLICATION_ANSWERED, {status: 'accepted'})).toBe('home');
+    expect(tribes(NotificationType.TRIBES_APPLICATION_ANSWERED, {status: 'rejected'})).toBe('rosters');
+    expect(tribes(NotificationType.TRIBES_INVITATION_RECEIVED)).toBe('rosters');
+    expect(tribes(NotificationType.TRIBES_INVITATION_ANSWERED)).toBe('town-hall');
+    expect(tribes(NotificationType.TRIBES_MEMBER_REMOVED)).toBe('rosters');
+    expect(tribes(NotificationType.TRIBES_ELECTION_OPENED)).toBe('town-hall');
+    expect(tribes(NotificationType.TRIBES_ELECTION_CLOSED)).toBe('town-hall');
+    expect(tribes(NotificationType.TRIBES_QUEUE_EMPTY)).toBe('work');
+    expect(tribes(NotificationType.TRIBES_FOOD_LOW)).toBe('work');
+    expect(tribes(NotificationType.TRIBES_COUNTRY_HUNGRY)).toBe('work');
+    expect(tribes(NotificationType.TRIBES_GATHER_STOPPED)).toBe('pack');
+    expect(tribes(NotificationType.TRIBES_BATTLE_SOON, {ends_at: soon})).toBe('military');
+    expect(tribes(NotificationType.TRIBES_BATTLE_SOON, {ends_at: past})).toBe('home');
+    expect(tribes(NotificationType.TRIBES_TOURNAMENT_FINISHED)).toBe('home');
+  });
+
   it('opens the orders of a filled exchange order and nothing for unknown types', () => {
     expect(path({notification_type: NotificationType.EXCHANGE_ORDER_FILLED})).toBe('/exchange/orders');
     expect(path({notification_type: 'SOMETHING_NEW'})).toBeNull();
