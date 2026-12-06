@@ -1052,6 +1052,26 @@ describe('crafting', () => {
     expect(action).toHaveBeenCalledWith('queue_job', {item: 'iron_ingot', kind: 'craft', quantity: 5, source: 'tribe'});
   });
 
+  it('smelts faster at a furnace of a higher level, and says how much faster', async () => {
+    const state = stocked();
+    state.catalog.faster_by_level = ['furnace'];
+    state.tribes[0].inventory = {coal: 5, iron_ore: 10};
+    state.tribes[0].sites = {...NO_SITES, furnace: site()};
+    await render(state);
+    const craft = card('Craft goods and food');
+    await click(option(craft, 'iron_ingot'));
+    expect(craft).toHaveTextContent('Iron ingot3m each');
+    expect(craft).toHaveTextContent('Worked at your country’s furnace. Upgrading it makes this faster.');
+
+    state.tribes[0].sites = {...NO_SITES, furnace: {...site(), level: 2}};
+    await render(state);
+    expect(craft).toHaveTextContent('Iron ingot1m 30s each');
+    expect(craft).toHaveTextContent('Worked at your country’s level 2 furnace, twice as fast as at level 1.');
+    await click(button('5'));
+    // Five ingots of a minute and a half each
+    expect(craft).toHaveTextContent('8m of work');
+  });
+
   it('opens on the good a link from the build menu asked for', async () => {
     await render(stocked(), {}, '/?craft=lumber');
     expect(option(card('Craft goods and food'), 'lumber')).toBeChecked();

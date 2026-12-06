@@ -1,12 +1,13 @@
 // What one more level of a building is worth, for the card that offers the upgrade: the numbers it raises, from what
 // they are now to what they would be, and the main one at every level, for the ladder that shows how far the building
 // can still go. A production building makes and holds more at each level, in step with its level: level 3 makes three
-// times what level 1 does. The warehouse and the food store hold more. A level of the furnace or the workshop changes
-// nothing they do, so they have nothing to show.
+// times what level 1 does. The furnace smelts faster in the same step, and the warehouse and the food store hold more.
+// A level of the workshop changes nothing it does, so it has nothing to show.
 
 import {Tribe, TribesBuilding, TribesInventory, TribesState} from 'types/tribes';
 
 import {isStore, label} from '../common';
+import {pluralName} from '../Inventory/model';
 
 type Catalog = TribesState['catalog'];
 
@@ -30,6 +31,9 @@ export interface UpgradePitch {
   headline: string | null;
   // The first gain at every level, from the first to the top one, for the ladder. Empty without gains.
   ladder: number[];
+  // At a building whose level sets its pace: what it makes, how long one takes now and at the next level, and the verb
+  // for its work
+  pace?: {item: string; next: number; now: number; verb: string};
 }
 
 // "12", "12.5": goods an hour are worked out to a tenth, spaces are whole
@@ -77,6 +81,30 @@ export const upgradePitch = (catalog: Catalog, building: TribesBuilding, tribe?:
       gains,
       headline: level === 1 ? `Makes twice as much ${name}` : `Makes ${Math.round(100 / level)}% more ${name}`,
       ladder: levels(max, (step) => (rate > 0 ? rate : holds) * step),
+    };
+  }
+  // A building whose level sets its pace, as the furnace, does its work in its level's share of the recipe's time
+  const made = catalog.faster_by_level?.includes(building.item)
+    ? Object.keys(catalog.recipes).find((item) => catalog.recipes[item].facility === building.item)
+    : undefined;
+  if (made && level > 0) {
+    const each = (step: number) => Math.ceil(catalog.recipes[made].seconds / step);
+    const hourly = (step: number) => 3600 / each(step);
+    const verb = building.item === 'furnace' ? 'Smelts' : 'Works';
+    return {
+      fill: null,
+      gains: [
+        {
+          delta: 'percent',
+          kind: 'rate',
+          label: `${label(pluralName(catalog, made))} an hour`,
+          next: hourly(level + 1),
+          now: hourly(level),
+        },
+      ],
+      headline: level === 1 ? `${verb} twice as fast` : `${verb} ${Math.round(100 / level)}% faster`,
+      ladder: levels(max, hourly),
+      pace: {item: made, next: each(level + 1), now: each(level), verb},
     };
   }
   const room = isStore(building.item) ? tribe?.storage?.[building.item === 'food_store' ? 'food' : 'materials'] : null;

@@ -337,7 +337,36 @@ describe('the upgrade offer', () => {
     expect(offer()).toHaveTextContent('Level 2 of 5 now, with 3 upgrades left.');
   });
 
+  test('offers a furnace by how much faster it smelts', async () => {
+    const state = farmState();
+    state.catalog.buildings.furnace = {resource: null, size: 2};
+    state.catalog.faster_by_level = ['furnace'];
+    state.catalog.recipes.furnace = {inputs: {timber: 20}, seconds: 3600, facility: null};
+    state.catalog.recipes.iron_ingot = {inputs: {coal: 1, iron_ore: 2}, seconds: 180, facility: 'furnace'};
+    const furnace = (level: number) => standing({capacity: 0, item: 'furnace', level, rate: 0, stored: undefined});
+    await render(state, furnace(2));
+    expect(offer()).toHaveTextContent('Smelts 50% faster');
+    expect(offer()).toHaveTextContent(
+      'Each iron ingot takes 1m of work instead of 1m 30s, for every citizen working here.',
+    );
+    expect(offer()).toHaveTextContent('Iron ingots an hour40 to 60+50%');
+    expect(offer()!.querySelector('[role="img"]')).toHaveAttribute(
+      'aria-label',
+      'Level 2 of 5. Iron ingots an hour at each level: 20, 40, 60, 80 and 100.',
+    );
+    expect(button('Upgrade to level 3')).toBeEnabled();
+
+    await render(state, furnace(1));
+    expect(offer()).toHaveTextContent('Smelts twice as fast');
+    expect(offer()).toHaveTextContent('Each iron ingot takes 1m 30s of work instead of 3m');
+
+    await render(state, furnace(5));
+    expect(offer()).toHaveTextContent('Fully upgraded');
+    expect(offer()).toHaveTextContent('Smelts 5 times as fast as it did at level 1.');
+  });
+
   test('says plainly when a level changes nothing, and offers nothing for a house or to anyone else', async () => {
+    // A server that does not say which buildings work faster by level
     const state = farmState();
     state.catalog.buildings.furnace = {resource: null, size: 2};
     state.catalog.recipes.furnace = {inputs: {timber: 20}, seconds: 3600, facility: null};

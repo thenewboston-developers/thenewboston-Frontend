@@ -16,6 +16,7 @@ import * as U from '../components/Upgrade/Styles';
 import {goodsName, pluralName} from '../Inventory/model';
 import {workOn} from '../PlotMap/model';
 import * as S from '../Styles';
+import {itemSpan} from '../Workers/model';
 
 import {listWords, schedule, workBlocker} from './Build';
 import {fetchFor, gainText, upgradeCost, upgradePitch} from './upgradePitch';
@@ -112,6 +113,7 @@ const UpgradeOffer = ({
 
   const renderLead = () => {
     if (top) {
+      if (pitch.pace) return `${pitch.pace.verb} ${count(max)} times as fast as it did at level 1.`;
       if (main?.kind === 'rate') return `Makes ${count(max)} times what it made at level 1.`;
       if (main) return `Level ${count(max)} of ${count(max)}, with room for ${gainText(main, main.now)}.`;
       return `Level ${count(max)} of ${count(max)}, as high as a building goes.`;
@@ -122,6 +124,11 @@ const UpgradeOffer = ({
       return `Ready in ${duration(Math.max(0, Date.parse(job.end_at) - now) / 1000)}. Here is what it brings.`;
     }
     if (!pitch.headline) return `A higher level does not change what the ${name} makes.`;
+    // Work at the building goes faster for every citizen there, so the time one item takes says it best
+    if (pitch.pace) {
+      const {item, next: then, now: before} = pitch.pace;
+      return `Each ${goodsName(item)} takes ${itemSpan(then)} of work instead of ${itemSpan(before)}, for every citizen working here.`;
+    }
     // What a level makes is clearer by the day than by the hour
     if (main?.kind === 'rate') {
       const resource = catalog.buildings[building.item]?.resource ?? '';

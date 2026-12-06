@@ -282,6 +282,10 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                   one workshop, and any number of citizens can work there at once.
                 </li>
                 <li>
+                  Each level of the furnace smelts faster: an ingot takes half the time at level 2 and a fifth at level
+                  5. Work keeps the pace it was queued at, so an upgrade speeds up what is queued after it is done.
+                </li>
+                <li>
                   You choose where the materials come from: your pack or the country’s stores. The finished goods always
                   go back to that same place, so an axe made from the country’s materials is the country’s.
                 </li>

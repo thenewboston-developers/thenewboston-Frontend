@@ -14,13 +14,16 @@ import {
   craftGroups,
   craftLimit,
   craftRoom,
+  craftSeconds,
   defaultSource,
   facilityReady,
   facilitySite,
   ingredients,
   isMeal,
+  itemSpan,
   madeAt,
   MAX_CRAFT,
+  paceLevel,
   span,
   storeName,
   workQueue,
@@ -55,6 +58,7 @@ const Craft = ({act, busy, canPlay, facility, go, now, state, tribe}: TribesPane
 
   const amount = Number(quantity) || 0;
   const queue = workQueue(state, now);
+  const seconds = craftSeconds(state.catalog, tribe, chosen);
   // Until the player chooses, the country's stores supply the materials, unless only the pack holds enough of them
   const source = picked ?? defaultSource(state, tribe, chosen, amount);
   const limit = craftLimit(state, tribe, chosen, source, queue);
@@ -131,7 +135,7 @@ const Craft = ({act, busy, canPlay, facility, go, now, state, tribe}: TribesPane
     return (
       <S.Note>
         <Info color={palette.faint} size={14} />
-        {recipe.facility ? `Worked at your country’s ${label(recipe.facility).toLowerCase()}. ` : ''}
+        {renderPlace()}
         Each one arrives as it is finished and takes the place of its materials, so it always fits.
       </S.Note>
     );
@@ -146,7 +150,7 @@ const Craft = ({act, busy, canPlay, facility, go, now, state, tribe}: TribesPane
     );
     const renderDetail = () => {
       if (locked) return `Needs ${label(entryRecipe.facility!).toLowerCase()}`;
-      return stocked ? `${span(entryRecipe.seconds)} each` : 'No materials';
+      return stocked ? `${itemSpan(craftSeconds(state.catalog, tribe, entry))} each` : 'No materials';
     };
     return (
       <S.Option $locked={locked} $off={locked || !stocked} key={entry}>
@@ -163,6 +167,17 @@ const Craft = ({act, busy, canPlay, facility, go, now, state, tribe}: TribesPane
         </span>
       </S.Option>
     );
+  };
+
+  // Where the work is done. At a building whose level sets its pace, as the furnace, it also says how fast that is.
+  const renderPlace = () => {
+    if (!recipe.facility) return '';
+    const place = label(recipe.facility).toLowerCase();
+    const level = paceLevel(state.catalog, tribe, recipe.facility);
+    if (!state.catalog.faster_by_level?.includes(recipe.facility)) return `Worked at your country’s ${place}. `;
+    if (level === 1) return `Worked at your country’s ${place}. Upgrading it makes this faster. `;
+    const times = level === 2 ? 'twice' : `${count(level)} times`;
+    return `Worked at your country’s level ${count(level)} ${place}, ${times} as fast as at level 1. `;
   };
 
   // The room where the goods go: now, and what the batch leaves there. Until an amount is chosen it says what each
@@ -214,7 +229,7 @@ const Craft = ({act, busy, canPlay, facility, go, now, state, tribe}: TribesPane
         <S.Step>
           <S.StepLabel>
             {amount > 1 ? `Uses for ${count(amount)}` : 'Uses for each one'}
-            <span>{span(recipe.seconds)} each</span>
+            <span>{itemSpan(seconds)} each</span>
           </S.StepLabel>
           <S.Ingredients>
             {parts.map((entry) => (
@@ -272,10 +287,7 @@ const Craft = ({act, busy, canPlay, facility, go, now, state, tribe}: TribesPane
               <strong>{amount ? `${count(amount)} ${name}` : label(chosen)}</strong>
               <small>
                 {amount
-                  ? `${span(recipe.seconds * amount)} of work · ready ${clock(
-                      queue.endsAt + recipe.seconds * amount * 1000,
-                      now,
-                    )}`
+                  ? `${span(seconds * amount)} of work · ready ${clock(queue.endsAt + seconds * amount * 1000, now)}`
                   : 'Choose how many to craft'}
               </small>
             </div>

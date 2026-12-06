@@ -232,7 +232,7 @@ export const craftLimit = (
     MAX_CRAFT,
     ...ingredients(state, tribe, item, source, 1).map((entry) => Math.floor(entry.have / entry.each)),
   );
-  const time = Math.min(MAX_CRAFT, Math.floor(queue.freeSeconds / recipe.seconds));
+  const time = Math.min(MAX_CRAFT, Math.floor(queue.freeSeconds / craftSeconds(state.catalog, tribe, item)));
   return {materials, most: Math.max(0, Math.min(materials, time)), time};
 };
 
@@ -270,6 +270,14 @@ export const craftRoom = (
 
 // Where a craft takes its materials from until the player chooses. Goods are made for the whole country, so its
 // stores come first. The player's own pack takes their place when it alone holds enough for the amount being made.
+// How long one of a recipe takes. At a building whose level sets its pace, as the furnace, it takes the recipe's time
+// divided by the building's level: a level 2 furnace smelts an ingot in half the time.
+export const craftSeconds = (catalog: Catalog, tribe: Tribe | undefined, item: string) => {
+  const recipe = catalog.recipes[item];
+  if (!recipe) return 0;
+  return Math.ceil(recipe.seconds / paceLevel(catalog, tribe, recipe.facility));
+};
+
 export const defaultSource = (
   state: TribesState,
   tribe: Tribe | undefined,
@@ -292,6 +300,10 @@ export const facilityReady = (tribe: Tribe | undefined, facility: string | null)
   const site = facilitySite(tribe, facility);
   return !!site && site.status !== 'constructing';
 };
+
+// The level that sets how fast work at a facility goes: the facility's own when its level speeds it up, otherwise 1
+export const paceLevel = (catalog: Catalog, tribe: Tribe | undefined, facility: string | null) =>
+  facility && catalog.faster_by_level?.includes(facility) ? Math.max(1, facilitySite(tribe, facility)?.level ?? 1) : 1;
 
 // Every resource that can be gathered by hand, in the catalog's order
 export const gatherItems = (catalog: Catalog) => unique(Object.values(catalog.land).map((entry) => entry.resource));
@@ -369,6 +381,14 @@ export const span = (seconds: number) => {
   const minutes = Math.max(0, Math.ceil(seconds / 60));
   if (minutes < 60) return `${minutes}m`;
   return minutes % 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${minutes / 60}h`;
+};
+
+// "3m", "1m 30s", "36s": how long one item takes, to the second, since a faster furnace works in parts of a minute
+export const itemSpan = (seconds: number) => {
+  const minutes = Math.floor(seconds / 60);
+  const rest = Math.round(seconds % 60);
+  if (!rest) return span(seconds);
+  return minutes ? `${minutes}m ${rest}s` : `${rest}s`;
 };
 
 // What a job has made so far, or will make, in a few words. Buildings, weapons, defenses and land have nothing to

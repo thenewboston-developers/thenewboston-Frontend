@@ -10,6 +10,7 @@ import {
   craftItems,
   craftLimit,
   craftRoom,
+  craftSeconds,
   defaultSource,
   facilityReady,
   facilitySite,
@@ -17,6 +18,7 @@ import {
   gatherRate,
   haul,
   isMeal,
+  itemSpan,
   jobFacts,
   jobOutput,
   jobPlot,
@@ -447,6 +449,24 @@ describe('crafting', () => {
       most: 2,
       time: 2,
     });
+  });
+
+  it('goes faster at a furnace of a higher level, and leaves other work at its own pace', () => {
+    const state = workshops();
+    state.catalog.faster_by_level = ['furnace'];
+    const country = state.tribes[0];
+    country.inventory = {coal: 50, iron_ore: 100};
+    country.sites = {...NO_SITES, furnace: {...site(), level: 3}};
+    expect(craftSeconds(state.catalog, country, 'iron_ingot')).toBe(60);
+    expect(craftSeconds(state.catalog, country, 'axe')).toBe(1800);
+    expect(craftSeconds(state.catalog, country, 'bread')).toBe(180);
+    // A queue with six minutes left has time for six ingots of a minute each
+    state.jobs = [job({end_at: '2026-12-11T11:54:00Z'})];
+    expect(craftLimit(state, country, 'iron_ingot', 'tribe', workQueue(state, NOW)).time).toBe(6);
+    // A server that does not say which buildings speed up keeps every recipe at its own time
+    delete state.catalog.faster_by_level;
+    expect(craftSeconds(state.catalog, country, 'iron_ingot')).toBe(180);
+    expect([180, 90, 60, 45, 36].map(itemSpan)).toEqual(['3m', '1m 30s', '1m', '45s', '36s']);
   });
 
   it('takes its materials from the country’s stores unless only the pack holds enough', () => {

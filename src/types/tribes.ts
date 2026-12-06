@@ -125,6 +125,8 @@ export interface TribesJob {
   quantity: number;
   completed: number;
   expected_amount?: number;
+  // How long each item of a craft takes: the pace of the furnace when the work was queued, or the recipe's time
+  seconds_each?: number;
   // Set on a gather that ended early because the gatherer's pack had no room. It keeps what it gathered, counts as
   // completed and does not resume.
   stopped?: 'pack_full';
@@ -272,6 +274,8 @@ export interface TribesState {
     buildings: Record<string, {resource: string | null; size: number}>;
     // The buildings iron ingots and tools are made at. A country has at most one of each.
     facilities?: string[];
+    // The buildings whose level sets how fast the work there goes: one of level 2 takes half the recipe's time
+    faster_by_level?: string[];
     // The buildings every country has one of on its capital from kickoff. They cannot be built or demolished.
     town?: string[];
     // The town buildings that have a single level, so they are never upgraded
