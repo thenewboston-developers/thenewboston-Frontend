@@ -728,6 +728,37 @@ test('read acknowledgments clear the count without locking game actions or resur
   expect(api.state?.diplomacy_unread?.[0].unread_count).toBe(1);
 });
 
+test('reading the country chat clears its count, which a stale snapshot does not bring back', async () => {
+  const unread = {first_unread_id: 18, latest_message_id: 20, unread_count: 3};
+  getState.mockResolvedValue({...chatSnapshot(), chat_unread: unread});
+  await render();
+  markRead.mockResolvedValueOnce({
+    chat_unread: {first_unread_id: null, latest_message_id: 20, unread_count: 0},
+    diplomacy_unread: [{tribe_id: 5, unread_count: 2, latest_message_id: 20}],
+  });
+  await act(async () => {
+    await api.markMessagesRead(4, 20);
+  });
+  expect(markRead).toHaveBeenCalledWith(1, 4, 20);
+  expect(api.state?.chat_unread?.unread_count).toBe(0);
+  // The letters were not read
+  expect(api.state?.diplomacy_unread?.[0].unread_count).toBe(2);
+
+  await act(async () => {
+    await api.refresh();
+  });
+  expect(api.state?.chat_unread).toEqual({first_unread_id: null, latest_message_id: 20, unread_count: 0});
+
+  getState.mockResolvedValue({
+    ...chatSnapshot(),
+    chat_unread: {first_unread_id: 21, latest_message_id: 21, unread_count: 1},
+  });
+  await act(async () => {
+    await api.refresh();
+  });
+  expect(api.state?.chat_unread?.unread_count).toBe(1);
+});
+
 test('a late read acknowledgment keeps newer incoming messages and ignores a different tournament', async () => {
   getState.mockResolvedValue(chatSnapshot());
   await render();

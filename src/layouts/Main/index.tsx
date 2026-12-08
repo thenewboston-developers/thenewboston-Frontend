@@ -12,6 +12,7 @@ import {isUnauthorizedError} from 'utils/errors';
 import {displayErrorToast} from 'utils/toasts';
 
 import BottomNav from './BottomNav';
+import ChatBubbles from './ChatBubbles';
 import FloatingCreatePostButton from './FloatingCreatePostButton';
 import LeftNav from './LeftNav';
 import MainArea from './MainArea';
@@ -56,6 +57,7 @@ const Main: SFC = ({className}) => {
       </S.MainArea>
       {isMobile && <BottomNav />}
       {shouldShowFloatingButton && <FloatingCreatePostButton />}
+      {isAuthenticated && <ChatBubbles />}
     </S.Container>
   );
 };

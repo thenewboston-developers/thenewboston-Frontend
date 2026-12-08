@@ -31,6 +31,7 @@ import {TribesAction, TribesEmblemUpload, TribesPanelProps, TribesState} from 't
 import {analyticsArea, analyticsTarget} from 'utils/analyticsAttributes';
 import {getAuthenticationPath} from 'utils/authentication';
 import {captureGameplayEvent} from 'utils/gameplayAnalytics';
+import {onTribesMessage} from 'utils/tribesChat';
 
 import HeroScene, {HeroPhase} from './art/HeroScene';
 import ItemIcon from './art/ItemIcon';
@@ -116,6 +117,8 @@ const TOWN_HALL = 'town-hall';
 const SLOW = 900;
 // News the game brings by itself is heard a moment after the sound of the action that brought it
 const NEWS_DELAY = 220;
+// Messages that arrive together are read in one go
+const MESSAGE_READ_DELAY = 250;
 // The landscape only changes with the tournament's phase, not with the clock
 const Scene = memo(HeroScene);
 
@@ -176,6 +179,7 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
   // Where the market is entered: a marketplace on the map, or the market's own section in a game without one
   const marketPath = state ? marketLink(state, tribe) : null;
   const unreadLetters = state?.diplomacy_unread?.reduce((total, entry) => total + entry.unread_count, 0) ?? 0;
+  const unreadChat = state?.chat_unread?.unread_count ?? 0;
   const status = state?.tournament.status;
   const startsAt = state ? new Date(state.tournament.starts_at).getTime() : 0;
   const endsAt = state ? new Date(state.tournament.ends_at).getTime() : 0;
@@ -332,6 +336,21 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
     return () => window.clearTimeout(timer);
   }, [toast]);
 
+  // A message in this tournament is read as soon as the site hears of it, rather than at the next regular reading, so
+  // the conversation keeps up with the people in it
+  useEffect(() => {
+    let timer: number | undefined;
+    const stop = onTribesMessage((id) => {
+      if (id !== tournamentId) return;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => refresh(), MESSAGE_READ_DELAY);
+    });
+    return () => {
+      stop();
+      window.clearTimeout(timer);
+    };
+  }, [refresh, tournamentId]);
+
   // The player's own work finishing and a message arriving are heard wherever they are in the game. Every reading
   // becomes the one the next is compared with, heard or not, so nothing old is ever played back.
   useEffect(() => {
@@ -383,7 +402,7 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
     if (scroller && item && scroller.scrollWidth > scroller.clientWidth) {
       scroller.scrollTo?.({behavior: 'smooth', left: item.offsetLeft - (scroller.clientWidth - item.offsetWidth) / 2});
     }
-  }, [current, handleMeasure, requests, sections.length, unreadLetters]);
+  }, [current, handleMeasure, requests, sections.length, unreadChat, unreadLetters]);
 
   // Labels change width when the window resizes or the interface font finishes loading
   useEffect(() => {
@@ -437,12 +456,15 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
 
   // What waits for the player in a section, counted on its tab
   const renderCount = (id: string) => {
+    // The conversations are on the overview
+    const chat = id === 'home' ? unreadChat : 0;
     const letters = id === 'home' ? unreadLetters : 0;
     const waiting = id === requestsTab ? requests : 0;
     // The ballot is counted with the requests: both are at the town hall
     const ballot = id === requestsTab && voteNeeded ? 1 : 0;
-    if (!letters && !waiting && !ballot) return null;
+    if (!chat && !letters && !waiting && !ballot) return null;
     const label = [
+      chat ? `${plural(chat, 'unread message')} in your country’s chat` : '',
       letters ? `${letters} unread diplomacy messages` : '',
       waiting ? `${plural(waiting, 'request')} to join waiting for your answer` : '',
       ballot ? 'your vote in the election is needed' : '',
@@ -451,7 +473,7 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
       .join(', ');
     return (
       <UnreadBadge aria-label={label} role="status">
-        {letters + waiting + ballot}
+        {chat + letters + waiting + ballot}
       </UnreadBadge>
     );
   };

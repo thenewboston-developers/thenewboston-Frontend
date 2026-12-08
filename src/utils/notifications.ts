@@ -17,6 +17,14 @@ const MATCH_PATHS: {[type: string]: string} = {
 const getTribesPath = (tournamentId: number, section: string) => `/tribes/tournaments/${tournamentId}/${section}`;
 
 /**
+ * Returns the address that opens a Tribes conversation at what the player has not read in it: the tournament
+ * overview, brought down to its messages, with the conversation open. `fromTribeId` is the country that writes in it,
+ * the player's own for their country's chat. With `reply`, the box to answer in is ready to type in.
+ */
+export const getTribesConversationPath = (tournamentId: number, fromTribeId: number, reply = false) =>
+  `${getTribesPath(tournamentId, 'messages')}?conversation=${fromTribeId}${reply ? '&reply=1' : ''}`;
+
+/**
  * Returns the path a notification opens: the comment on its post, the match, the profile and so on.
  */
 export const getNotificationPath = (payload: NotificationPayload): string | null => {
@@ -71,6 +79,8 @@ export const getNotificationPath = (payload: NotificationPayload): string | null
       return getTribesPath(payload.tournament_id, 'pack');
     case NotificationType.TRIBES_MENTION:
       return `${getTribesPath(payload.tournament_id, 'home')}?message=${payload.message_id}`;
+    case NotificationType.TRIBES_NEW_MESSAGES:
+      return getTribesConversationPath(payload.tournament_id, payload.from_tribe.id);
     case NotificationType.TRIBES_TOURNAMENT_FINISHED:
       return getTribesPath(payload.tournament_id, 'home');
     default:

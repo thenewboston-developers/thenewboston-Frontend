@@ -261,8 +261,30 @@ export const Chat = styled.div`
 `;
 
 // The pinned section navigation covers the top of the page, so a jump to the messages stops just below it
-export const ChatCard = styled(UCard)`
+// A ring that lights up around the messages when a notification led the player to them, and then fades
+const arrived = keyframes`
+  0%,
+  35% {
+    box-shadow:
+      0 0 0 3px rgba(230, 170, 60, 0.7),
+      ${shadows.card};
+  }
+
+  100% {
+    box-shadow:
+      0 0 0 3px rgba(230, 170, 60, 0),
+      ${shadows.card};
+  }
+`;
+
+export const ChatCard = styled(UCard)<{$arrived?: boolean}>`
   scroll-margin-top: 78px;
+
+  ${({$arrived}) =>
+    $arrived &&
+    css`
+      animation: ${arrived} 2.2s ${easing.out};
+    `}
 `;
 
 export const ChatHead = styled.div`
@@ -1046,6 +1068,63 @@ export const ThreadLines = styled.div`
   flex-direction: column;
   gap: 10px;
   padding: 22px 16px 16px;
+`;
+
+// Brings a reader who scrolled up back to the latest message, and says how many they have not read
+export const JumpToLatest = styled.button<{$hasNew: boolean}>`
+  align-items: center;
+  animation: ${fadeUp} 0.22s ${easing.out} both;
+  background: ${({$hasNew}) => ($hasNew ? palette.emberDeep : palette.forest)};
+  border: 0;
+  border-radius: 999px;
+  bottom: 12px;
+  box-shadow: ${shadows.lifted};
+  color: ${palette.white};
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  gap: 6px;
+  left: 50%;
+  padding: 7px 14px 7px 12px;
+  position: absolute;
+  transition: background 0.15s ease;
+  translate: -50% 0;
+  white-space: nowrap;
+  z-index: 2;
+
+  &:hover {
+    background: ${({$hasNew}) => ($hasNew ? palette.ember : palette.moss)};
+  }
+
+  &:focus-visible {
+    box-shadow: ${shadows.focus};
+    outline: none;
+  }
+`;
+
+// Where the messages the player had not read yet begin, when they opened the conversation
+export const NewLine = styled.div`
+  align-items: center;
+  animation: ${fadeIn} 0.3s ${easing.out} both;
+  color: ${palette.emberDeep};
+  display: flex;
+  font-size: 11px;
+  font-weight: 800;
+  gap: 10px;
+  letter-spacing: 0.06em;
+  scroll-margin-top: 12px;
+  text-transform: uppercase;
+
+  &::before,
+  &::after {
+    background: ${palette.ember};
+    content: '';
+    flex: 1;
+    height: 1px;
+    opacity: 0.45;
+  }
 `;
 
 export const ThreadPane = styled.div`

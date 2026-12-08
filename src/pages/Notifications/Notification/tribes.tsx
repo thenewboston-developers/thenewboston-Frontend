@@ -7,6 +7,7 @@ import {
   mdiCrown,
   mdiEmail,
   mdiFoodOff,
+  mdiForum,
   mdiHammer,
   mdiPackageVariantClosed,
   mdiPassport,
@@ -20,10 +21,12 @@ import Flag from 'pages/Tribes/components/Flag';
 import {awardTitle} from 'pages/Tribes/History/awardKinds';
 import {
   TribesGatherStoppedPayload,
+  TribesNewMessagesPayload,
   TribesNotificationPayload,
   TribesQueueEmptyPayload,
   TribesRequestStatus,
 } from 'types/notifications';
+import {splitMentions} from 'utils/strings';
 
 import * as S from './Styles';
 import {NotificationOutcome, NotificationView} from './types';
@@ -31,6 +34,8 @@ import {NotificationOutcome, NotificationView} from './types';
 type Country = TribesNotificationPayload['tribe'];
 
 interface Moment {
+  // Whether the player has seen the notification, or read what it is about
+  isRead?: boolean;
   now: number;
   selfId: number | null;
 }
@@ -130,6 +135,30 @@ const renderCountry = (country: Country, hasFlag: boolean) => (
 
 const renderNote = (note: ReactNode) => <S.Secondary>{note}</S.Secondary>;
 
+// The latest of the messages a notification is about, in a speech bubble. A message of pictures alone says how many.
+const renderMessage = ({image_count, message_preview}: TribesNewMessagesPayload) => {
+  if (!message_preview)
+    return image_count
+      ? renderNote(`Sent ${image_count === 1 ? 'a picture' : getPlural(image_count, 'picture')}`)
+      : null;
+
+  return (
+    <S.CommentBubble>
+      <S.CommentText>
+        {splitMentions(message_preview).map((part, index) =>
+          part.isMention ? <S.Mention key={index}>{part.text}</S.Mention> : part.text,
+        )}
+      </S.CommentText>
+    </S.CommentBubble>
+  );
+};
+
+// Who wrote the messages besides the one whose picture opens the card: "and eve", "and 2 others"
+const getOthers = ({author_count, authors}: TribesNewMessagesPayload) => {
+  if (author_count === 2 && authors[1]) return `and ${authors[1].username} `;
+  return author_count > 1 ? `and ${getPlural(author_count - 1, 'other')} ` : '';
+};
+
 // Stands where the avatar is when nobody did it: the game itself speaks for the country
 const renderPlate = (country: Country) => (
   <S.FlagPlate>
@@ -141,7 +170,10 @@ const renderPlate = (country: Country) => (
  * Returns how a notification about a country tournament reads. One that asks for something names the step as its
  * action for as long as the step can be taken, and says how it ended afterwards.
  */
-export const getTribesView = (payload: TribesNotificationPayload, {now, selfId}: Moment): NotificationView | null => {
+export const getTribesView = (
+  payload: TribesNotificationPayload,
+  {isRead = false, now, selfId}: Moment,
+): NotificationView | null => {
   // Somebody did it: their picture opens the card and the flag goes with the name of the country
   const country = renderCountry(payload.tribe, true);
   // The game says it: the flag opens the card
@@ -315,6 +347,31 @@ export const getTribesView = (payload: TribesNotificationPayload, {now, selfId}:
         details: getDetails(payload),
         summary: <>removed you from {country}</>,
       };
+    case NotificationType.TRIBES_NEW_MESSAGES: {
+      const {from_tribe, tribe, unread_count} = payload;
+      const isChat = from_tribe.id === tribe.id;
+      const count = unread_count === 1 ? 'a' : unread_count.toLocaleString();
+
+      return {
+        action: isRead
+          ? {text: 'Open conversation'}
+          : {isPrimary: true, text: unread_count > 1 ? `Read ${unread_count.toLocaleString()}` : 'Read and reply'},
+        actor: payload.author,
+        badge: {icon: isChat ? mdiForum : mdiEmail, kind: 'tribes'},
+        body: renderMessage(payload),
+        details: getDetails(payload, [isChat ? `${tribe.name} chat` : `Letters from ${from_tribe.name}`]),
+        summary: isChat ? (
+          <>
+            {getOthers(payload)}sent {count} {unread_count === 1 ? 'message' : 'messages'} in your country’s chat
+          </>
+        ) : (
+          <>
+            {getOthers(payload)}sent {count} {unread_count === 1 ? 'letter' : 'letters'} to your country from{' '}
+            {renderCountry(from_tribe, true)}
+          </>
+        ),
+      };
+    }
     case NotificationType.TRIBES_QUEUE_EMPTY: {
       const {done, finished_by, last_job} = payload;
       const job = getJobText(last_job);

@@ -2,6 +2,7 @@ import axios from 'axios';
 
 import {
   TribesActionData,
+  TribesChatUnread,
   TribesDiplomacyUnread,
   TribesInviteCandidate,
   TribesMessageImage,
@@ -133,7 +134,7 @@ export const markTribesMessagesRead = async (
   tournamentId: number,
   tribeId: number,
   messageId: number,
-): Promise<{diplomacy_unread: TribesDiplomacyUnread[]}> => {
+): Promise<{chat_unread?: TribesChatUnread | null; diplomacy_unread: TribesDiplomacyUnread[]}> => {
   const response = await axios.post(
     `${BASE_URL}/messages/read`,
     {tournament_id: tournamentId, tribe_id: tribeId, message_id: messageId},
