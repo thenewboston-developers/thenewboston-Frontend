@@ -14,6 +14,12 @@ let root: Root;
 const now = new Date('2026-11-27T15:00:00Z').getTime();
 const stateFor = (userId = 7, tournamentId = 1, tribeId = 1) =>
   ({
+    catalog: {
+      buildings: {quarry: {resource: 'stone', size: 2}},
+      defenses: {barricade: 6},
+      items: ['iron_ingot', 'timber', 'wheat'],
+      units: {catapult: {damage: 10, range: 3, size: 1, sea: false}},
+    },
     tournament: {id: tournamentId},
     viewer: {id: userId, tribe_id: tribeId},
     activity: Array.from({length: 200}, (_, index) => ({
@@ -24,7 +30,7 @@ const stateFor = (userId = 7, tournamentId = 1, tribeId = 1) =>
       text: `Action ${400 - index}`,
       created_at: '2026-11-26T12:00:00Z',
     })),
-  }) as TribesState;
+  }) as unknown as TribesState;
 const render = async (state: TribesState) =>
   act(async () =>
     root.render(
@@ -194,6 +200,7 @@ it('shows what each citizen is doing now and narrows the record to a citizen or 
       {...job, end_at: '2026-11-27T16:30:00Z', id: 1, item: 'timber', kind: 'gather', start_at: '2026-11-27T12:30:00Z'},
       {...job, end_at: '2026-11-27T17:00:00Z', id: 2, item: 'lumber', kind: 'craft', start_at: '2026-11-27T16:30:00Z'},
     ].map((work) => ({...work, status: 'working', user_id: 7})),
+    catalog: {buildings: {}, defenses: {}, items: ['bread', 'lumber', 'timber'], units: {}},
     tournament: {id: 1, status: 'active'},
     tribes: [
       {
@@ -219,10 +226,18 @@ it('shows what each citizen is doing now and narrows the record to a citizen or 
   const [maya, alex] = Array.from(container.querySelectorAll('[role="group"] button'));
   expect(maya).toHaveTextContent('maya (you)Gather timber · 1h 30m left · 1 queued');
   expect(alex).toHaveTextContent('alexNothing queued');
-  expect(Array.from(container.querySelectorAll('h3')).map((heading) => heading.textContent)).toEqual([
-    'Today',
-    'Yesterday',
-  ]);
+  expect(Array.from(container.querySelectorAll('h3 > span:first-child')).map((heading) => heading.textContent)).toEqual(
+    ['Today', 'Yesterday'],
+  );
+  // A day's heading adds up what the country brought in that day. Moving goods brings nothing in.
+  expect(container.querySelector('[aria-label="Brought in today"]')).toHaveTextContent('Brought in2');
+  expect(container.querySelector('[aria-label="Brought in today"] svg')).toHaveAttribute('aria-label', 'Bread');
+  expect(container.querySelector('[aria-label="Brought in yesterday"]')).toBeNull();
+  // Goods an entry names carry their picture, and every player's entry carries a mark for what it did
+  expect(container.querySelectorAll('article p svg')).toHaveLength(3);
+  expect(
+    Array.from(container.querySelectorAll('article [role="img"]')).map((mark) => mark.getAttribute('aria-label')),
+  ).toEqual(['Crafted', 'Moved', 'Queued', 'Land']);
   // A player's name comes once, in front of what they did. News nobody caused has no name at all.
   expect(shown()).toEqual([
     'alex crafted 2 bread.',

@@ -318,8 +318,9 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 </li>
                 <li>
                   Collecting moves what fits into the warehouse, or into the food store from a farm or a dock. The rest
-                  stays in the building. The warehouse and the food store each offer Collect from all buildings, which
-                  empties the fullest first.
+                  stays in the building. While goods wait, Collect at the top of every page shows what waits and
+                  collects from every building at once, the fullest first. The warehouse and the food store also collect
+                  from the buildings that feed them.
                 </li>
                 <li>Upgrading a production building makes it work faster and hold more.</li>
               </ul>

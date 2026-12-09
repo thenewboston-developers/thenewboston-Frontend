@@ -144,7 +144,9 @@ test('the guide explains who owns what and that nothing is lost for lack of room
   expect(work).toHaveTextContent('Everything you gather goes into your own pack');
   expect(work).toHaveTextContent('A gather stops when your pack is full');
   expect(work).toHaveTextContent('The finished goods always go back to that same place');
-  expect(work).toHaveTextContent('Collect from all buildings');
+  expect(work).toHaveTextContent(
+    'Collect at the top of every page shows what waits and collects from every building at once',
+  );
   expect(work).toHaveTextContent('eaten hourly from the food store. Meals in a pack feed no one');
   expect(work.querySelector('img.harvest-art')).toHaveAttribute(
     'alt',

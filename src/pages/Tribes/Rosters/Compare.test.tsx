@@ -1,0 +1,83 @@
+import {act} from 'react';
+import {createRoot, Root} from 'react-dom/client';
+
+import {Tribe, TribesState} from 'types/tribes';
+
+import Compare from './Compare';
+
+(globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
+let container: HTMLDivElement;
+let root: Root;
+
+const country = (id: number, name: string, members: number, shelter: number, hungry = false) => ({
+  country_code: name.slice(0, 2).toUpperCase(),
+  hungry,
+  id,
+  members: Array.from({length: members}, (_, index) => ({id: id * 100 + index, username: `p${id}${index}`})),
+  name,
+  shelter,
+});
+const state = {
+  battle: null,
+  catalog: {
+    buildings: {farm: {}, house: {}, quarry: {}},
+    defenses: {stone_wall: 20},
+    town: [],
+    units: {catapult: {damage: 10}},
+  },
+  plots: [
+    {buildings: ['farm', 'quarry', 'house'], id: 1, tribe_id: 1},
+    {buildings: [], id: 2, tribe_id: 1},
+    {buildings: ['farm'], id: 3, tribe_id: 2},
+    {buildings: [], id: 4, tribe_id: 3},
+  ],
+  tribes: [country(1, 'Canada', 2, 3), country(2, 'Brazil', 3, 3, true), country(3, 'Kenya', 1, 2)],
+  units: [
+    {id: 1, item: 'catapult', quantity: 1, tribe_id: 1},
+    {id: 2, item: 'catapult', quantity: 1, tribe_id: 2},
+    {id: 3, item: 'catapult', quantity: 1, tribe_id: 2},
+    {id: 4, item: 'stone_wall', quantity: 1, tribe_id: 1},
+  ],
+} as unknown as TribesState;
+const names = () => Array.from(container.querySelectorAll('tbody th strong')).map((cell) => cell.textContent);
+
+beforeEach(() => {
+  container = document.createElement('div');
+  document.body.appendChild(container);
+  root = createRoot(container);
+});
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+});
+
+it('shows where the player’s country stands and sorts the countries by any measure', async () => {
+  await act(async () => root.render(<Compare state={state} tribe={state.tribes[0] as Tribe} />));
+  expect(container).toHaveTextContent('Where Canada stands among 3 countries.');
+  expect(
+    Array.from(container.querySelectorAll('[aria-label="Where Canada stands"] > span')).map((tile) => tile.textContent),
+  ).toEqual(['2ndAttack', '1stDefense', '1stLand', '1stBuildings', '2ndCitizens']);
+  // Sorted by attack at first, the player's own country marked, and a hungry country flagged
+  expect(names()).toEqual(['Brazil', 'Canada', 'Kenya']);
+  expect(container.querySelector('tbody tr:nth-child(2)')).toHaveTextContent('Your country');
+  expect(container.querySelector('tbody tr:nth-child(1)')).toHaveTextContent('Hungry');
+  expect(container.querySelector('tbody tr:nth-child(2)')).toHaveTextContent('2 of 31 free house');
+  const sort = (name: string) =>
+    Array.from(container.querySelectorAll('thead button')).find((button) => button.textContent === name)!;
+  await act(async () => (sort('Land') as HTMLButtonElement).click());
+  expect(sort('Land')).toHaveAttribute('aria-pressed', 'true');
+  expect(sort('Land').closest('th')).toHaveAttribute('aria-sort', 'descending');
+  expect(names()).toEqual(['Canada', 'Brazil', 'Kenya']);
+});
+
+it('says nobody has anything yet rather than giving everyone first place', async () => {
+  const empty = {...state, plots: [], units: []} as unknown as TribesState;
+  await act(async () => root.render(<Compare state={empty} tribe={empty.tribes[2] as Tribe} />));
+  expect(
+    Array.from(container.querySelectorAll('[aria-label="Where Kenya stands"] > span')).map((tile) => tile.textContent),
+  ).toEqual(['No one yetAttack', 'No one yetDefense', 'No one yetLand', 'No one yetBuildings', '3rdCitizens']);
+  // Someone without a country sees the table alone
+  await act(async () => root.render(<Compare state={empty} />));
+  expect(container.querySelector('[aria-label^="Where"]')).toBeNull();
+  expect(container).toHaveTextContent('A country with a free house can take a new citizen.');
+});

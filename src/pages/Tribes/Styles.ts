@@ -14,6 +14,7 @@ import {
   pop,
   pulse,
   shadows,
+  shimmer,
   spin,
   stagger,
   stripes,
@@ -1471,11 +1472,11 @@ export const NavScroller = styled.div<{$fadeLeft: boolean; $fadeRight: boolean}>
   }
 `;
 
-export const Notice = styled.div<{$quiet?: boolean}>`
+export const Notice = styled.div`
   align-items: center;
   animation: ${land} 0.35s ${easing.spring} both;
-  background: ${({$quiet}) => ($quiet ? palette.paper : palette.emberWash)};
-  border: 1px solid ${({$quiet}) => ($quiet ? palette.line : '#f0cabf')};
+  background: ${palette.emberWash};
+  border: 1px solid #f0cabf;
   border-radius: 14px;
   box-shadow:
     0 2px 6px rgba(13, 31, 26, 0.12),
@@ -1491,7 +1492,7 @@ export const Notice = styled.div<{$quiet?: boolean}>`
   padding: 12px 12px 12px 14px;
 
   > svg {
-    color: ${({$quiet}) => ($quiet ? palette.moss : palette.emberDeep)};
+    color: ${palette.emberDeep};
     flex-shrink: 0;
   }
 
@@ -1939,6 +1940,51 @@ export const Spinner = styled.span`
 
   @media (prefers-reduced-motion: reduce) {
     animation-duration: 2.4s;
+  }
+`;
+
+// Said while a move is on its way and its answer is slow to come: one line, the spinner beside the words, in the same
+// dark slip as the answer that replaces it. A light runs along its foot until the answer comes.
+export const Pending = styled.div`
+  align-items: center;
+  animation: ${land} 0.35s ${easing.spring} both;
+  background: ${palette.ink};
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  box-shadow: 0 20px 50px -12px rgba(13, 31, 26, 0.6);
+  color: ${palette.white};
+  display: inline-flex;
+  font-size: 13.5px;
+  font-weight: 600;
+  gap: 10px;
+  line-height: 1.3;
+  overflow: hidden;
+  padding: 12px 18px 12px 14px;
+  position: relative;
+  white-space: nowrap;
+
+  > ${Spinner} {
+    color: ${palette.goldBright};
+  }
+
+  &::after {
+    animation: ${shimmer} 1.6s linear infinite;
+    background: linear-gradient(90deg, transparent 0%, rgba(244, 196, 84, 0.85) 50%, transparent 100%) 0 0 / 200% 100%;
+    bottom: 0;
+    content: '';
+    height: 2px;
+    left: 0;
+    position: absolute;
+    right: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+
+    &::after {
+      animation: none;
+      opacity: 0.5;
+    }
   }
 `;
 

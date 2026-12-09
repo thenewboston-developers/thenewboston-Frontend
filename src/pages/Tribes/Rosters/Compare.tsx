@@ -1,0 +1,134 @@
+// Every country side by side: how big and how strong each is, and where the player's own country stands among them.
+// It answers what a player looks for on the Countries page: who leads, who is close, and which country to join.
+
+import {useId, useState} from 'react';
+import {ArrowDown, Trophy, Utensils} from 'lucide-react';
+
+import {Tribe, TribesState} from 'types/tribes';
+
+import {count, plural} from '../common';
+import Flag from '../components/Flag';
+import {ordinal} from '../History/awardKinds';
+
+import {compareCountries, CountryRow, Measure, measuresFor, rankIn, sortRows} from './standings';
+import * as S from './Styles';
+
+const Compare = ({state, tribe}: {state: TribesState; tribe?: Tribe}) => {
+  const rows = compareCountries(state);
+  const measures = measuresFor(rows);
+  const [sortBy, setSortBy] = useState<Measure>(measures[0].key === 'score' ? 'score' : 'attack');
+  const heading = useId();
+  const own = rows.find((row) => row.country.id === tribe?.id);
+  const sorted = sortRows(rows, sortBy);
+  const tops = Object.fromEntries(measures.map(({key}) => [key, Math.max(0, ...rows.map((row) => row[key] ?? 0))]));
+
+  // Where the player's own country stands in each measure, as places: "1st of 5"
+  const renderStanding = (row: CountryRow) => (
+    <S.Placings aria-label={`Where ${row.country.name} stands`}>
+      {measures.map(({key, name}) => {
+        const value = row[key] ?? 0;
+        const place = rankIn(rows, row, key);
+        const level = rows.some((other) => other !== row && (other[key] ?? 0) === value);
+        // Nothing yet is no place at all, even when every country is level at nothing
+        let text = `${level ? 'joint ' : ''}${ordinal(place)}`;
+        if (value === 0) text = rows.some((other) => (other[key] ?? 0) > 0) ? 'None yet' : 'No one yet';
+        return (
+          <S.Placing $first={place === 1 && value > 0} $none={value === 0} key={key}>
+            <strong>{text}</strong>
+            <span>{name}</span>
+          </S.Placing>
+        );
+      })}
+    </S.Placings>
+  );
+
+  const renderValue = (row: CountryRow, key: Measure) => {
+    const value = row[key] ?? 0;
+    const top = tops[key];
+    return (
+      <S.CompareValue $top={value > 0 && value === top}>
+        <span>
+          {count(value)}
+          {key === 'citizens' && <small> of {count(row.country.shelter)}</small>}
+        </span>
+        <S.CompareBar aria-hidden>
+          <span style={{width: `${top > 0 ? Math.max(value > 0 ? 4 : 0, (value / top) * 100) : 0}%`}} />
+        </S.CompareBar>
+        {key === 'citizens' && row.free > 0 && <small>{plural(row.free, 'free house')}</small>}
+      </S.CompareValue>
+    );
+  };
+
+  return (
+    <S.Card aria-labelledby={heading}>
+      <S.Eyebrow>
+        <Trophy aria-hidden size={14} /> Standings
+      </S.Eyebrow>
+      <h2 id={heading}>How the countries compare</h2>
+      <S.Muted>
+        {own
+          ? `Where ${own.country.name} stands among ${count(rows.length)} countries. Sort by any column.`
+          : 'Every country’s strength and size. A country with a free house can take a new citizen.'}
+      </S.Muted>
+      {own && renderStanding(own)}
+      <S.CompareScroll>
+        <S.CompareTable>
+          <thead>
+            <tr>
+              <th scope="col">Country</th>
+              {measures.map(({key, name, note}) => (
+                <th aria-sort={sortBy === key ? 'descending' : undefined} key={key} scope="col">
+                  <S.SortButton aria-pressed={sortBy === key} onClick={() => setSortBy(key)} title={note} type="button">
+                    {name}
+                    {sortBy === key && <ArrowDown aria-hidden size={12} />}
+                  </S.SortButton>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {sorted.map((row) => {
+              const mine = row === own;
+              return (
+                <S.CompareRow $mine={mine} key={row.country.id}>
+                  <th scope="row">
+                    <S.CompareCountry>
+                      <S.Rank
+                        $place={rankIn(rows, row, sortBy)}
+                        aria-label={`${ordinal(rankIn(rows, row, sortBy))} place`}
+                      >
+                        {rankIn(rows, row, sortBy)}
+                      </S.Rank>
+                      <Flag code={row.country.country_code} name={row.country.name} size={28} />
+                      <span>
+                        <strong>{row.country.name}</strong>
+                        {(mine || row.country.hungry) && (
+                          <small>
+                            {mine && <S.Badge $tone="gold">Your country</S.Badge>}
+                            {row.country.hungry && (
+                              <S.Badge $tone="ember" title="Its food store has no meals. Its citizens gather slowly.">
+                                <Utensils aria-hidden size={11} /> Hungry
+                              </S.Badge>
+                            )}
+                          </small>
+                        )}
+                      </span>
+                    </S.CompareCountry>
+                  </th>
+                  {measures.map(({key}) => (
+                    <td key={key}>{renderValue(row, key)}</td>
+                  ))}
+                </S.CompareRow>
+              );
+            })}
+          </tbody>
+        </S.CompareTable>
+      </S.CompareScroll>
+      <S.Hint>
+        Attack counts every finished weapon, aimed or not. Treasuries and stores are private, so they are not compared.
+      </S.Hint>
+    </S.Card>
+  );
+};
+
+export default Compare;
