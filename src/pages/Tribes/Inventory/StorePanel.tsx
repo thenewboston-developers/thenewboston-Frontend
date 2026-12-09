@@ -32,6 +32,7 @@ const StorePanel = ({act, busy, canPlay, go, now, state, store, tribe}: TribesPa
         onMarket={go ? () => go(marketLink(state, tribe)) : undefined}
         onOpen={go ? (name, query) => go(siteLink(tribe, name, query)) : undefined}
         only={store}
+        screen="world"
         state={state}
         stores={stores}
         tribe={tribe}

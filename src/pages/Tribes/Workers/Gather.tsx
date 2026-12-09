@@ -9,6 +9,7 @@ import {packStep} from '../Inventory/model';
 import {placeName, placeNames} from '../places';
 import {palette} from '../theme';
 import useBarTip, {BarPointer} from '../useBarTip';
+import useBlockerTracking from '../useBlockerTracking';
 
 import Amount from './Amount';
 import {
@@ -78,13 +79,28 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
   );
   const upperBound = gathering && !gathering.renewable ? Math.min(potential, gathering.remaining) : potential;
 
+  const remedy = useBlockerTracking({
+    action: 'queue_job',
+    conditions: {pack_full: full, queue_full: most < 1 || amount > most, permission_denied: !canPlay},
+    screen: 'work',
+    scope: `${state.viewer?.id}:${chosen}:${plot?.id}`,
+    tournamentId: state.tournament.id,
+    workKind: 'gather',
+  });
+
   const describePlot = (entry: (typeof places)[number]) =>
     `${placeName(state, entry)}${entry.id === recommended?.id ? ' · Best estimate' : ''} · ${gatheringDescription(entry, chosen)}`;
 
   // Room is made in a pack at the country's store that takes its goods, which opens on the map
   const renderRoomLink = (text: string) =>
     go ? (
-      <S.TextButton onClick={() => go(packStep(state, tribe).section)} type="button">
+      <S.TextButton
+        onClick={() => {
+          remedy('pack_full', 'open_storage');
+          go(packStep(state, tribe).section);
+        }}
+        type="button"
+      >
         {text}
       </S.TextButton>
     ) : (

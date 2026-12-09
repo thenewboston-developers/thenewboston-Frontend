@@ -3,6 +3,8 @@ import {Hammer, Map} from 'lucide-react';
 import autonomousProduction from 'assets/tribes-guide/autonomous-production.webp';
 import {TribesPanelProps} from 'types/tribes';
 
+import useBlockerTracking from '../useBlockerTracking';
+
 import Craft from './Craft';
 import Gather from './Gather';
 import Queue from './Queue';
@@ -24,8 +26,21 @@ const closedReason = ({canPlay, now, state, tribe}: TribesPanelProps) => {
 // The Work tab: the viewer's own work queue, the two forms that fill it by hand, and a pointer to the buildings
 // that produce without anyone working them
 const Workers = (props: TribesPanelProps) => {
-  const {canPlay, go, state, tribe} = props;
+  const {canPlay, go, now, state, tribe} = props;
   const closed = closedReason(props);
+  const remedy = useBlockerTracking({
+    action: 'queue_job',
+    conditions: {permission_denied: !canPlay && (!state.viewer || !tribe)},
+    screen: 'work',
+    scope: state.viewer?.id,
+    tournamentId: state.tournament.id,
+    visible: state.tournament.status !== 'finished' && now < Date.parse(state.tournament.ends_at),
+  });
+
+  const handleCountries = () => {
+    remedy('permission_denied', 'join_country');
+    go?.('rosters');
+  };
 
   return (
     <S.Stack>
@@ -33,7 +48,7 @@ const Workers = (props: TribesPanelProps) => {
         <S.Banner $tone="neutral" role="status">
           <div>{closed}</div>
           {!tribe && state.viewer && (
-            <S.Button $size="small" onClick={() => go?.('rosters')} type="button">
+            <S.Button $size="small" onClick={handleCountries} type="button">
               View countries
             </S.Button>
           )}

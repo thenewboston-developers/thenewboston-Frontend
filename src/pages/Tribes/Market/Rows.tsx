@@ -13,6 +13,7 @@ import PlayerAvatar from '../components/PlayerAvatar';
 import {SEA_ITEMS} from '../IsoMap/placement';
 import {suits} from '../Military/model';
 import {usePickInput} from '../PlotMap/usePickInput';
+import useBlockerTracking from '../useBlockerTracking';
 
 import {holdings, isOwn, isWeapon, party, PLACES, playerName, weaponFacts} from './market';
 import * as S from './Styles';
@@ -91,10 +92,22 @@ interface OfferProps {
   onPlace: (listing: TribesListing, input: string) => void;
   state: TribesState;
   tribe?: Tribe;
+  visible?: boolean;
 }
 
 // A listing someone else offers or asks for, with what this player can do about it
-export const Offer = ({account, amount, canPlay, leader, listing, onAmount, onPlace, state, tribe}: OfferProps) => {
+export const Offer = ({
+  account,
+  amount,
+  canPlay,
+  leader,
+  listing,
+  onAmount,
+  onPlace,
+  state,
+  tribe,
+  visible = true,
+}: OfferProps) => {
   const held = holdings(state, tribe, account)[listing.item] ?? 0;
   const name = label(listing.item).toLowerCase();
   const pickInput = usePickInput();
@@ -102,6 +115,18 @@ export const Offer = ({account, amount, canPlay, leader, listing, onAmount, onPl
   const selling = listing.kind === 'buy';
   const weapon = isWeapon(state, listing.item);
   const who = party(state, listing).name;
+  const own = isOwn(state, tribe, listing);
+  useBlockerTracking({
+    action: weapon ? 'fill_listing' : 'fill_listings',
+    conditions: {
+      insufficient_materials: selling && !held,
+      permission_denied: weapon && !leader,
+    },
+    scope: `${state.viewer?.id}:${listing.id}`,
+    screen: 'market',
+    tournamentId: state.tournament.id,
+    visible: visible && canPlay && !own,
+  });
   let mode: S.RowMode = selling ? 'supply' : 'trade';
   if (!canPlay) mode = 'view';
 
@@ -193,15 +218,34 @@ interface ManagedProps {
   onConfirm: (listing: TribesListing | null) => void;
   state: TribesState;
   tribe?: Tribe;
+  visible?: boolean;
 }
 
 // One of the player's own listings or their country's, with what cancelling it gives back
-export const Managed = ({canCancel, closed, confirming, listing, onCancel, onConfirm, state, tribe}: ManagedProps) => {
+export const Managed = ({
+  canCancel,
+  closed,
+  confirming,
+  listing,
+  onCancel,
+  onConfirm,
+  state,
+  tribe,
+  visible = true,
+}: ManagedProps) => {
   const keep = useRef<HTMLButtonElement>(null);
   const buying = listing.kind === 'buy';
   const country = state.tribes.find((entry) => entry.id === listing.tribe_id);
   const name = label(listing.item).toLowerCase();
   const personal = listing.account === 'personal';
+  useBlockerTracking({
+    action: 'cancel_listing',
+    conditions: {permission_denied: !canCancel},
+    scope: `${state.viewer?.id}:${listing.id}`,
+    screen: 'market',
+    tournamentId: state.tournament.id,
+    visible: visible && !closed,
+  });
   const weapon = isWeapon(state, listing.item);
   let returned = `${count(listing.quantity)} ${name} go back to ${PLACES.goods[listing.account]}.`;
   if (buying)

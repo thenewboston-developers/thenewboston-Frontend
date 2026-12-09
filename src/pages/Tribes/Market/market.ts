@@ -133,6 +133,7 @@ export const describeGoods = (lines: OrderLine[]) => {
 };
 
 export interface OrderCheck {
+  blockerReason?: 'insufficient_materials' | 'pack_full';
   // The reason the order cannot be sent yet, in words the player can act on
   problem: string;
   // TNB the paying account lacks, which another account might cover
@@ -173,6 +174,7 @@ export const checkOrder = (
       const name = label(item).toLowerCase();
       return {
         ...result,
+        blockerReason: 'insufficient_materials',
         problem: held[item]
           ? `${account === 'personal' ? 'Your pack' : 'Country storage'} holds only ${count(held[item])} ${name}.`
           : `There is no ${name} in ${PLACES.goods[account]}.`,
@@ -203,6 +205,7 @@ export const checkOrder = (
     const room = availableRoom(state, tribe, account, item);
     return {
       ...result,
+      ...(store === 'pack' ? {blockerReason: 'pack_full' as const} : {}),
       problem: room
         ? `${STORES[store]} has room for ${count(room)} more ${room === 1 ? 'good' : 'goods'}; this order brings ${count(quantity)}.`
         : `${STORES[store]} is full.`,

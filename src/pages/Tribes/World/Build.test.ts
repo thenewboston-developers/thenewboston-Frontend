@@ -2,7 +2,7 @@ import {TribesJob} from 'types/tribes';
 
 import {testState} from '../testState';
 
-import {buildChoices, buildGroup, buildProblem, shelfNote} from './Build';
+import {buildBlockerConditions, buildChoices, buildGroup, buildProblem, shelfNote} from './Build';
 
 const NOW = Date.parse('2026-12-10T12:00:00Z');
 const NO_SITES = {
@@ -221,4 +221,16 @@ describe('a plot whose ground has no place for a building', () => {
     expect(check('farm', {})?.kind).toBe('materials');
     expect(check('sawmill', ground)?.kind).toBe('materials');
   });
+});
+
+it('does not call hidden material shortages resolved when the queue becomes full', () => {
+  const state = testState();
+  const now = Date.parse(state.server_time);
+  const context = {choices: ['house'], now, source: 'tribe' as const, state};
+  expect(buildBlockerConditions(context).insufficient_materials).toBe(true);
+  state.catalog.queue_seconds = 1;
+  expect(buildBlockerConditions(context)).toMatchObject({queue_full: true});
+  expect(buildBlockerConditions(context).insufficient_materials).toBeUndefined();
+  state.tribes[0].inventory = {timber: 20, stone: 20};
+  expect(buildBlockerConditions(context).insufficient_materials).toBe(false);
 });

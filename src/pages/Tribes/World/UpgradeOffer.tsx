@@ -16,6 +16,7 @@ import * as U from '../components/Upgrade/Styles';
 import {goodsName, pluralName} from '../Inventory/model';
 import {workOn} from '../PlotMap/model';
 import * as S from '../Styles';
+import useBlockerTracking from '../useBlockerTracking';
 import {itemSpan} from '../Workers/model';
 
 import {listWords, schedule, workBlocker} from './Build';
@@ -78,8 +79,30 @@ const UpgradeOffer = ({
       : main && `${main.label} at each level: ${listWords(pitch.ladder.map((value) => gainText(main, value)))}.`;
   const ladderLabel = `Level ${level} of ${max}.${ladderWords ? ` ${ladderWords}` : ''}`;
 
+  const queueObservable = problem === 'queue' || finish - now <= catalog.queue_seconds * 1000;
+  const remedy = useBlockerTracking({
+    action: 'queue_job',
+    conditions: {
+      ...(queueObservable ? {queue_full: problem === 'queue'} : {}),
+      ...(!problem ? {insufficient_materials: short} : {}),
+    },
+    screen: 'world',
+    scope: `${state.viewer?.id}:${building.id}`,
+    tournamentId: state.tournament.id,
+    visible: offered,
+    workKind: 'upgrade',
+  });
+
+  const handleSource = (nextSource: TribesAccount) => {
+    remedy('insufficient_materials', 'switch_material_source');
+    onSource(nextSource);
+  };
+
   const handleFetch = () => {
-    if (fetch) go?.(`work?${fetch.how}=${fetch.good}`);
+    if (fetch) {
+      remedy('insufficient_materials', fetch.how === 'gather' ? 'gather_materials' : 'craft_materials');
+      go?.(`work?${fetch.how}=${fetch.good}`);
+    }
   };
 
   const handleUpgrade = async () => {
@@ -168,7 +191,7 @@ const UpgradeOffer = ({
       {blocker && (covers || (fetch && go) || (problem === 'queue' && go)) && (
         <U.NoteActions>
           {covers && (
-            <S.Button $secondary $size="small" onClick={() => onSource(OTHER[source])} type="button">
+            <S.Button $secondary $size="small" onClick={() => handleSource(OTHER[source])} type="button">
               Use {PLACES[OTHER[source]]}
             </S.Button>
           )}
@@ -178,7 +201,15 @@ const UpgradeOffer = ({
             </S.Button>
           )}
           {problem === 'queue' && go && (
-            <S.Button $secondary $size="small" onClick={() => go('work')} type="button">
+            <S.Button
+              $secondary
+              $size="small"
+              onClick={() => {
+                remedy('queue_full', 'open_queue');
+                go('work');
+              }}
+              type="button"
+            >
               View your queue
             </S.Button>
           )}
@@ -225,7 +256,7 @@ const UpgradeOffer = ({
                 label="Pay with materials from"
                 mode="goods"
                 name={`upgrade-source-${building.id}`}
-                onChange={onSource}
+                onChange={handleSource}
                 value={source}
               />
             </U.PaySource>

@@ -2,6 +2,7 @@ import {act} from 'react';
 import {createRoot, Root} from 'react-dom/client';
 
 import {TribesPanelProps, TribesState, TribesStore} from 'types/tribes';
+import {captureAnalyticsEvent} from 'utils/analytics';
 
 import {NoticeContext} from '../notices';
 import {testState} from '../testState';
@@ -126,6 +127,7 @@ const render = async (store: TribesStore, overrides: Partial<TribesPanelProps> =
 };
 
 beforeEach(() => {
+  jest.mocked(captureAnalyticsEvent).mockClear();
   alert = jest.fn();
   container = document.createElement('div');
   document.body.appendChild(container);
@@ -393,6 +395,54 @@ describe('upgrading the pack', () => {
     expect(props.act).not.toHaveBeenCalled();
     await click(buttonWith(container, 'Craft leather'));
     expect(props.go).toHaveBeenCalledWith('work?craft=leather');
+  });
+
+  test('tracks a visible material blocker once and resolves it only when the upgrade becomes affordable', async () => {
+    const state = levelled(4, 9);
+    state.catalog.recipes.leather = {inputs: {animal_hide: 2}, seconds: 120, facility: null};
+    await render('warehouse', {state});
+    await render('warehouse', {state: {...state}, busy: true});
+    await render('warehouse', {state: {...state}});
+    const events = () =>
+      jest
+        .mocked(captureAnalyticsEvent)
+        .mock.calls.filter(
+          ([event, properties]) => event.startsWith('game_blocker_') && properties?.action === 'upgrade_pack',
+        );
+    expect(events()).toEqual([
+      [
+        'game_blocker_presented',
+        expect.objectContaining({
+          action: 'upgrade_pack',
+          reason: 'insufficient_materials',
+          screen: 'world',
+          tournament_id: state.tournament.id,
+        }),
+      ],
+    ]);
+    await click(buttonWith(container, 'Craft leather'));
+    await click(buttonWith(container, 'Craft leather'));
+    expect(events().map(([event]) => event)).toEqual(['game_blocker_presented', 'game_blocker_remedy_clicked']);
+    expect(events()[1][1]).toEqual(expect.objectContaining({remedy: 'craft_materials'}));
+
+    await render('warehouse', {state: levelled(10, 9)});
+    expect(upgrade().disabled).toBe(false);
+    expect(events().map(([event]) => event)).toEqual([
+      'game_blocker_presented',
+      'game_blocker_remedy_clicked',
+      'game_blocker_resolved',
+    ]);
+
+    await render('warehouse', {state: levelled(4, 9)});
+    const closed = levelled(4, 9);
+    closed.tournament.status = 'finished';
+    await render('warehouse', {canPlay: false, state: closed});
+    expect(events().map(([event]) => event)).toEqual([
+      'game_blocker_presented',
+      'game_blocker_remedy_clicked',
+      'game_blocker_resolved',
+      'game_blocker_presented',
+    ]);
   });
 
   test('waits while another action is on its way', async () => {
@@ -789,6 +839,66 @@ describe('moving goods between the pack and the store', () => {
       source: 'tribe',
     });
     expect(status(form)).toBe('Took 3 timber into your pack.');
+  });
+
+  test('tracks a disabled move into a full pack without a submit and distinguishes closing from clearing it', async () => {
+    const state = townState();
+    state.viewer!.storage.used = state.viewer!.storage.capacity;
+    await render('warehouse', {state});
+    await click(stack('country:timber')!);
+    const events = () =>
+      jest
+        .mocked(captureAnalyticsEvent)
+        .mock.calls.filter(
+          ([event, properties]) => event.startsWith('game_blocker_') && properties?.action === 'transfer_items',
+        );
+    expect(submitButton(panelForm()).disabled).toBe(true);
+    expect(events()).toEqual([
+      [
+        'game_blocker_presented',
+        expect.objectContaining({
+          action: 'transfer_items',
+          reason: 'pack_full',
+          screen: 'world',
+          tournament_id: state.tournament.id,
+        }),
+      ],
+    ]);
+    await render('warehouse', {state: {...state}, busy: true});
+    expect(events()).toHaveLength(1);
+    await click(buttonWith(panel()!, 'Buy or sell at the marketplace'));
+    expect(events()[1][1]).toEqual(expect.objectContaining({reason: 'pack_full', remedy: 'open_market'}));
+    await click(panel()!.querySelector<HTMLButtonElement>('[aria-label="Close"]')!);
+    expect(events().some(([event]) => event === 'game_blocker_resolved')).toBe(false);
+
+    await click(stack('country:timber')!);
+    const cleared = townState();
+    await render('warehouse', {state: cleared});
+    expect(submitButton(panelForm()).disabled).toBe(false);
+    expect(events().map(([event]) => event)).toEqual([
+      'game_blocker_presented',
+      'game_blocker_remedy_clicked',
+      'game_blocker_presented',
+      'game_blocker_resolved',
+    ]);
+  });
+
+  test('does not resolve pack capacity when unavailable goods hide it', async () => {
+    const state = listedState();
+    state.viewer!.storage = {capacity: 100, used: 100};
+    await render('warehouse', {state});
+    await click(stack('country:timber')!);
+    const events = () =>
+      jest
+        .mocked(captureAnalyticsEvent)
+        .mock.calls.filter(
+          ([event, properties]) => event.startsWith('game_blocker_') && properties?.action === 'transfer_items',
+        );
+    state.tribes[0].inventory = {...state.tribes[0].inventory, timber: 0};
+    await render('warehouse', {state: {...state}});
+    expect(status(panelForm())).toContain('has no timber free to move');
+    expect(events().some(([event]) => event === 'game_blocker_resolved')).toBe(false);
+    expect(events().map(([, properties]) => properties?.reason)).toEqual(['pack_full', 'insufficient_materials']);
   });
 
   test('explains a full pack', async () => {

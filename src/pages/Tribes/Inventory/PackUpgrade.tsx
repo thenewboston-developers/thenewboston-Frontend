@@ -7,6 +7,7 @@ import ItemIcon from '../art/ItemIcon';
 import {count} from '../common';
 import {UpgradeGains, UpgradeLadder} from '../components/Upgrade';
 import * as U from '../components/Upgrade/Styles';
+import useBlockerTracking from '../useBlockerTracking';
 import {listWords} from '../World/Build';
 
 import {costStore, costText, PackLevel, packLevelText, packOffer, pluralName} from './model';
@@ -23,6 +24,7 @@ const PackUpgrade = ({
   closed,
   onCraft,
   pack,
+  screen,
   state,
   tribe,
 }: {
@@ -32,6 +34,7 @@ const PackUpgrade = ({
   // Opens the Work tab on crafting a good, as the leather a pack is paid in
   onCraft?: (item: string) => void;
   pack: PackLevel;
+  screen: 'pack' | 'world';
   state: TribesState;
   tribe?: Tribe;
 }) => {
@@ -47,6 +50,21 @@ const PackUpgrade = ({
   const ladder = Array.from({length: pack.max}, (_, index) => first + pack.each * index);
   const craftable = pack.cost.find(([item]) => state.catalog.recipes[item])?.[0];
   const ladderLabel = `Level ${pack.level} of ${pack.max}. Spaces at each level: ${listWords(ladder.map(count))}.`;
+
+  const trackRemedy = useBlockerTracking({
+    action: 'upgrade_pack',
+    conditions: {insufficient_materials: !offer.source},
+    screen,
+    scope: `${state.viewer?.id}:${pack.level}`,
+    tournamentId: state.tournament.id,
+    visible: !top && !closed,
+  });
+
+  const handleCraft = () => {
+    if (!craftable) return;
+    trackRemedy('insufficient_materials', 'craft_materials');
+    onCraft?.(craftable);
+  };
 
   // The level is named so that a second press, or a page that is a level behind, never buys the level after it
   const handleUpgrade = () => {
@@ -132,7 +150,7 @@ const PackUpgrade = ({
         </span>
         {!offer.source && craftable && onCraft && (
           <U.NoteActions>
-            <S.Button $secondary $size="small" onClick={() => onCraft(craftable)} type="button">
+            <S.Button $secondary $size="small" onClick={handleCraft} type="button">
               Craft {pluralName(state.catalog, craftable)}
             </S.Button>
           </U.NoteActions>

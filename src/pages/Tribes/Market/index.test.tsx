@@ -4,11 +4,13 @@ import {MemoryRouter} from 'react-router-dom';
 
 import {getTribesPlot} from 'api/tribes';
 import {TribesBuilding, TribesPanelProps, TribesPlotDetail, TribesState, TribesUnit} from 'types/tribes';
+import {captureAnalyticsEvent} from 'utils/analytics';
 
 import {testState} from '../testState';
 
 import Market from './index';
 
+jest.mock('utils/analytics', () => ({captureAnalyticsEvent: jest.fn()}));
 jest.mock('api/tribes', () => ({getTribesPlot: jest.fn()}));
 jest.mock('../useTribes', () => ({errorMessage: () => 'Could not load plot.'}));
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
@@ -118,6 +120,7 @@ const render = async (props: Partial<TribesPanelProps> = {}) =>
   });
 
 beforeEach(() => {
+  jest.mocked(captureAnalyticsEvent).mockClear();
   action.mockReset().mockResolvedValue(true);
   buildings = {};
   go.mockReset();
@@ -777,4 +780,81 @@ test('sends an empty market’s visitors to a buy order', async () => {
   await click(button('Place a buy order'));
   expect(radio('kind', 'buy').checked).toBe(true);
   expect(document.activeElement).toBe(createField('item'));
+});
+
+test('tracks the disabled pack-full order once, its remedy, then resolution before a successful action', async () => {
+  state.viewer!.storage = {used: 100, capacity: 100};
+  await render();
+  await change(quantity(21), '2');
+  expect(button('Buy')).toBeDisabled();
+  const properties = {
+    action: 'fill_listings',
+    game: 'tribes',
+    reason: 'pack_full',
+    screen: 'market',
+    tournament_id: state.tournament.id,
+  };
+  expect(captureAnalyticsEvent).toHaveBeenCalledWith('game_blocker_presented', expect.objectContaining(properties));
+  await render();
+  await render();
+  expect(
+    jest.mocked(captureAnalyticsEvent).mock.calls.filter(([event]) => event === 'game_blocker_presented'),
+  ).toHaveLength(1);
+  await click(radio('market-account', 'tribe'));
+  expect(captureAnalyticsEvent).toHaveBeenCalledWith(
+    'game_blocker_remedy_clicked',
+    expect.objectContaining({...properties, remedy: 'switch_material_source'}),
+  );
+  expect(captureAnalyticsEvent).toHaveBeenCalledWith('game_blocker_resolved', expect.objectContaining(properties));
+  expect(button('Buy')).not.toBeDisabled();
+  await submitOrder();
+  expect(action).toHaveBeenCalledWith('fill_listings', {account: 'tribe', orders: [{listing_id: 21, quantity: 2}]});
+});
+
+test('leaving or clearing a blocked market order never reports resolution', async () => {
+  state.viewer!.storage = {used: 100, capacity: 100};
+  await render();
+  await change(quantity(21), '2');
+  await click(button('Clear'));
+  expect(captureAnalyticsEvent).not.toHaveBeenCalledWith('game_blocker_resolved', expect.anything());
+  await change(quantity(21), '2');
+  await click(radio('market-view', 'mine'));
+  expect(captureAnalyticsEvent).not.toHaveBeenCalledWith('game_blocker_resolved', expect.anything());
+});
+
+test('a visible listing materials shortage resolves when polling shows the items arrived', async () => {
+  await render();
+  await openForm('Create a listing');
+  await change(createField('quantity'), '8');
+  const properties = {
+    action: 'create_listing',
+    reason: 'insufficient_materials',
+    screen: 'market',
+    tournament_id: state.tournament.id,
+  };
+  expect(captureAnalyticsEvent).toHaveBeenCalledWith('game_blocker_presented', expect.objectContaining(properties));
+  state.viewer!.inventory.timber = 10;
+  await render();
+  expect(captureAnalyticsEvent).toHaveBeenCalledWith('game_blocker_resolved', expect.objectContaining(properties));
+});
+
+test('a higher priority market warning does not resolve a full pack', async () => {
+  state.viewer!.storage = {used: 100, capacity: 100};
+  await render();
+  await change(quantity(21), '2');
+  state.viewer!.wallet_balance = 0;
+  await render();
+  expect(container).toHaveTextContent('This order costs 6 TNB more');
+  expect(captureAnalyticsEvent).not.toHaveBeenCalledWith('game_blocker_resolved', expect.anything());
+  state.viewer!.wallet_balance = 100;
+  await render();
+  expect(
+    jest.mocked(captureAnalyticsEvent).mock.calls.filter(([event]) => event === 'game_blocker_presented'),
+  ).toHaveLength(1);
+  state.viewer!.storage.used = 0;
+  await render();
+  expect(captureAnalyticsEvent).toHaveBeenCalledWith(
+    'game_blocker_resolved',
+    expect.objectContaining({reason: 'pack_full'}),
+  );
 });
