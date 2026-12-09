@@ -25,12 +25,15 @@ const tabStops = (container: HTMLElement) =>
 
 const Dialog = ({
   children,
+  compact,
   labelledBy,
   onDismiss,
   onEscape,
   returnTo,
 }: {
   children: ReactNode;
+  // A form-sized dialog in the middle of the screen, rather than one that takes most of it
+  compact?: boolean;
   // The id of the dialog's title
   labelledBy: string;
   // A press on the dimmed page around the dialog
@@ -101,6 +104,7 @@ const Dialog = ({
 
   return createPortal(
     <S.Overlay
+      $compact={compact}
       data-tribes-dialog=""
       onClick={handleClick}
       onPointerDown={(event) => {
@@ -108,6 +112,7 @@ const Dialog = ({
       }}
     >
       <S.Dialog
+        $compact={compact}
         aria-labelledby={labelledBy}
         aria-modal="true"
         onKeyDown={handleKeyDown}
