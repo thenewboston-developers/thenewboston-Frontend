@@ -499,21 +499,11 @@ const Queue = ({act, busy, canPlay, go, now, overview, state, tribe}: TribesPane
           </S.Eyebrow>
           <h2>Work queue</h2>
         </div>
-        <S.QueueSide>
-          <S.QueueFigure>
-            <strong>{span(jobs.length ? queue.bookedSeconds : queue.freeSeconds)}</strong>
-            <span>
-              {jobs.length
-                ? `queued · ${span(queue.freeSeconds)} more fits`
-                : `free in ${mate ? 'their' : 'your'} queue`}
-            </span>
-          </S.QueueFigure>
-          {overview && canPlay && go && (
-            <S.Button $secondary $size="small" onClick={() => go('work')} type="button">
-              Queue work <ArrowRight size={14} />
-            </S.Button>
-          )}
-        </S.QueueSide>
+        {overview && canPlay && go && (
+          <S.Button $secondary $size="small" onClick={() => go('work')} type="button">
+            Queue work <ArrowRight size={14} />
+          </S.Button>
+        )}
       </S.QueueHead>
       {mates.length > 0 && (
         <S.Whos aria-label="Whose queue to show" role="group">
