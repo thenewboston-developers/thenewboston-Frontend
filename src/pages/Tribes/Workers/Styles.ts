@@ -1093,6 +1093,8 @@ export const RateMark = styled.i<{$tone: 'boost' | 'slow'}>`
   padding: 0 6px 0 5px;
 `;
 
+// Stands above the card's hidden radio button, which covers the whole card, so the pointer finds the marks and their
+// tips. A click on a mark still picks the resource, as the marks are inside the card's label.
 export const RateMarks = styled.span`
   && {
     background: none;
@@ -1105,6 +1107,7 @@ export const RateMarks = styled.span`
     position: absolute;
     right: 5px;
     top: 5px;
+    z-index: 2;
   }
 `;
 

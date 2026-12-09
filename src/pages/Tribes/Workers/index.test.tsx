@@ -1005,6 +1005,10 @@ describe('gathering', () => {
     expect(tip()).toHaveTextContent(
       '2× with your axeTimber comes in at 20 an hour instead of 10.It stays doubled while the axe is in your pack. Gathering does not use it up.',
     );
+    // The mark sits over the card's radio button, and a click on it still picks the resource
+    await click(option(gather, 'wheat'));
+    await click(boost);
+    expect(option(gather, 'timber')).toBeChecked();
     state.tribes[0].hungry = true;
     await render(state);
     expect(gather).toHaveTextContent('½Half speed while your country is hungry');
