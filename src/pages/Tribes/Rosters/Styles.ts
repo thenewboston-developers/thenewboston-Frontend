@@ -1,3 +1,5 @@
+import {Link} from 'react-router-dom';
+import {ChevronRight} from 'lucide-react';
 import styled, {css} from 'styled-components';
 
 import UModal from 'components/Modal';
@@ -535,6 +537,140 @@ export const Chosen = styled.div<{$blocked?: boolean}>`
   }
 `;
 
+// One citizen on a country's card: a row that opens their profile
+export const Citizen = styled(Link)`
+  align-items: center;
+  border-radius: 10px;
+  color: ${palette.text};
+  display: flex;
+  gap: 10px;
+  margin: 0 -8px;
+  min-height: 40px;
+  padding: 5px 8px;
+  text-decoration: none;
+  transition: background 0.15s ease;
+
+  &:hover {
+    background: ${palette.sand};
+  }
+
+  &:focus-visible {
+    box-shadow: ${shadows.focus};
+    outline: none;
+  }
+`;
+
+// Says the row opens somewhere, and only shows on the row being pointed at
+export const CitizenGo = styled(ChevronRight)`
+  color: ${palette.faint};
+  flex-shrink: 0;
+  margin-right: -4px;
+  opacity: 0;
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ${easing.out};
+
+  ${Citizen}:hover &,
+  ${Citizen}:focus-visible & {
+    opacity: 1;
+    transform: translateX(2px);
+  }
+
+  @media (hover: none) {
+    opacity: 1;
+  }
+`;
+
+export const CitizenLeader = styled.span`
+  align-items: center;
+  color: ${palette.goldDeep};
+  display: inline-flex;
+  gap: 3px;
+`;
+
+export const CitizenName = styled.span`
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  font-size: 13.5px;
+  font-weight: 650;
+  line-height: 1.25;
+  min-width: 0;
+
+  > span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+`;
+
+// Under the name: the leader, and the viewer's own row
+export const CitizenRole = styled.small`
+  align-items: center;
+  color: ${palette.muted};
+  display: flex;
+  font-size: 11px;
+  font-weight: 600;
+  gap: 3px;
+`;
+
+// What the citizen holds in TNB, with the coin
+export const CitizenTnb = styled.span`
+  align-items: center;
+  color: ${palette.text};
+  display: inline-flex;
+  flex-shrink: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  gap: 5px;
+
+  img {
+    border-radius: 50%;
+    height: 14px;
+    width: 14px;
+  }
+`;
+
+// On a country's card the list is set off from the facts above it by a line. The town hall's card is the list.
+export const Citizens = styled.div<{$framed: boolean}>`
+  border-top: ${({$framed}) => ($framed ? `1px solid ${palette.lineSoft}` : 'none')};
+  margin-top: ${({$framed}) => ($framed ? '14px' : '8px')};
+  padding-top: ${({$framed}) => ($framed ? '10px' : 0)};
+
+  ul {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  li {
+    align-items: center;
+    display: flex;
+    gap: 8px;
+  }
+
+  li > a {
+    flex: 1;
+    min-width: 0;
+  }
+`;
+
+// Names the two columns once, above the rows
+export const CitizensHead = styled.div`
+  color: ${palette.faint};
+  display: flex;
+  font: 700 10.5px/1 ${fonts.ui};
+  justify-content: space-between;
+  letter-spacing: 0.08em;
+  margin-bottom: 6px;
+  padding-right: 19px;
+  text-transform: uppercase;
+`;
+
 export const CountryHead = styled.div`
   align-items: center;
   display: flex;
@@ -856,39 +992,6 @@ export const Mark = styled.span`
   svg {
     opacity: 0;
   }
-`;
-
-export const MemberChip = styled.li`
-  align-items: center;
-  background: ${palette.paper};
-  border: 1px solid ${palette.lineSoft};
-  border-radius: 999px;
-  display: inline-flex;
-  font-size: 12.5px;
-  font-weight: 600;
-  gap: 6px;
-  max-width: 100%;
-  padding: 3px 10px 3px 3px;
-
-  > span:last-child {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  svg {
-    color: ${palette.goldDeep};
-    flex-shrink: 0;
-  }
-`;
-
-export const MemberChips = styled.ul`
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  list-style: none;
-  margin: 12px 0 0;
-  padding: 0;
 `;
 
 // A line under a control that is always there, so a warning swaps its words instead of pushing the form down
@@ -2043,7 +2146,7 @@ export const OtherCountry = styled(UCard)`
     grid-row: 2;
   }
 
-  > ${MemberChips} {
+  > ${Citizens} {
     grid-row: 3;
   }
 

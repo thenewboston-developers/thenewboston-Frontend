@@ -132,6 +132,45 @@ test('a link from the overview brings the invite card into view, ready for a nam
   expect(field()).toHaveFocus();
 });
 
+// Each citizen of the town hall's list, as [profile address, what the row says]
+const citizens = () =>
+  Array.from(container.querySelectorAll('[aria-label="Citizens of United States"] > li'), (row) => {
+    const link = row.querySelector('a')!;
+    return [link.getAttribute('href'), link.textContent];
+  });
+
+test('puts each citizen on a row that opens their profile, with the TNB they hold now', async () => {
+  state.tribes[0].members = [
+    {id: 2, username: 'alex', wallet_balance: 1250},
+    {id: 4, username: 'noor', wallet_balance: 0},
+    {id: 1, username: 'maya', wallet_balance: 40},
+  ];
+  await render();
+  // The leader leads, marked, and the viewer is told which row is theirs; the avatar shows each initial
+  expect(citizens()).toEqual([
+    ['/profile/1', 'mmayaLeader · You40 TNB'],
+    ['/profile/2', 'aalex1,250 TNB'],
+    ['/profile/4', 'nnoor0 TNB'],
+  ]);
+  // The leader's button to remove a citizen sits beside the row, never inside the link to the profile
+  const rows = container.querySelectorAll('[aria-label="Citizens of United States"] > li');
+  expect(rows[1]).toContainElement(removeButton('alex'));
+  expect(rows[1].querySelector('a')).not.toContainElement(removeButton('alex'));
+  expect(rows[0].querySelector('button')).toBeNull();
+});
+
+test('leaves the TNB column out when the server does not say what citizens hold', async () => {
+  await render();
+  expect(citizens()).toEqual([
+    ['/profile/1', 'mmayaLeader · You'],
+    ['/profile/2', 'aalex'],
+    ['/profile/4', 'nnoor'],
+  ]);
+  expect(container.querySelector('[aria-label="Citizens of United States"]')!.parentElement).not.toHaveTextContent(
+    'TNB',
+  );
+});
+
 test('a removal is put to the leader with what stops, returns and is lost before anyone is removed', async () => {
   await render();
   await click(removeButton('alex'));

@@ -571,7 +571,8 @@ test('opens the application form for one country at a time and closes it once th
   state.viewer!.id = 99;
   state.viewer!.tribe_id = null;
   await render('rosters');
-  expect(terms('United States')).toEqual(['Leader', 'Houses', 'Fee to join']);
+  // The leader is marked in the list of citizens, so the summary leaves them out
+  expect(terms('United States')).toEqual(['Houses', 'Fee to join']);
   expect(apply('United States')).toHaveTextContent('Apply to join');
   expect(container.querySelector('form')).toBeNull();
   await act(async () => apply('United States').click());
@@ -1701,13 +1702,19 @@ test('says when a production building is full, and what a collection left behind
   });
   await render('world');
   await act(async () => container.querySelector<HTMLButtonElement>('button[data-building-id="11"]')!.click());
-  expect(container).toHaveTextContent('40 / 100 stored · 10 / hour');
+  // What it holds is a bar, with how fast it fills and when it will be full beside the amount
+  const stock = () => container.querySelector('[role="meter"][aria-label="Wheat stored"]');
+  expect(stock()).toHaveAttribute('aria-valuetext', '40 of 100 wheat');
+  expect(stock()).toHaveAttribute('aria-valuenow', '40');
+  expect(container).toHaveTextContent('40 / 100 wheat10 an hour · full in about 6h');
   expect(container).toHaveTextContent(
     'It keeps what it makes until a citizen collects it into the food store, and stops when it is full.',
   );
+  expect(button('Collect what fits')).toBeEnabled();
   await act(async () => button('Close').click());
   await act(async () => container.querySelector<HTMLButtonElement>('button[data-building-id="13"]')!.click());
-  expect(container).toHaveTextContent('100 / 100 stored · 10 / hour');
+  expect(stock()).toHaveAttribute('aria-valuetext', '100 of 100 wheat');
+  expect(container).toHaveTextContent('100 / 100 wheatStopped · 10 an hour again once collected');
   expect(container).toHaveTextContent(
     'Full, so it has stopped. It starts again once its wheat is collected into the food store.',
   );

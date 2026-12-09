@@ -1,9 +1,10 @@
 import {KeyboardEvent, useEffect, useRef, useState} from 'react';
-import {ArrowUp, X, Zap} from 'lucide-react';
+import {ArrowUp, X} from 'lucide-react';
 
 import {Tribe, TribesAccount, TribesAction, TribesJob, TribesState} from 'types/tribes';
 
 import {AccountField, count, memberName} from '../common';
+import TnbButton from '../components/TnbButton';
 
 import {cheaperFinish, clock, finishQuote, jobTitle, span, WorkQueue} from './model';
 import * as S from './Styles';
@@ -166,10 +167,9 @@ const Finish = ({
           <S.Button $secondary $size="small" onClick={onClose} type="button">
             Not now
           </S.Button>
-          <S.Button $size="small" $variant="accent" disabled={busy || short > 0} onClick={handlePay} type="button">
-            <Zap size={14} />
-            Pay {count(quote.total)} TNB
-          </S.Button>
+          <TnbButton disabled={busy || short > 0} joiner=" " onClick={handlePay} price={quote.total} size="small">
+            Pay
+          </TnbButton>
         </S.FinishFoot>
       </S.FinishPay>
       {renderNote()}

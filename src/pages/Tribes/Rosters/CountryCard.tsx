@@ -2,9 +2,11 @@
 // and how its last election went. The Countries page shows one for every country, and a country's town hall shows
 // its own to a visitor. A player who may apply gets the button for it at the bottom.
 
+import {ReactNode} from 'react';
 import {ChevronDown, Crown} from 'lucide-react';
 
-import {Tribe, TribesAction, TribesState} from 'types/tribes';
+import tnbLogo from 'assets/tnb-logo.svg';
+import {Tribe, TribesAction, TribesMember, TribesState} from 'types/tribes';
 
 import {count, memberAvatar, memberName} from '../common';
 import Flag from '../components/Flag';
@@ -37,6 +39,72 @@ export const LeaderName = ({country, state}: {country: Tribe; state: TribesState
   ) : (
     <span>Not elected yet</span>
   );
+
+// A country's citizens, one to a row, each a link to their profile with the TNB they hold. The leader leads, marked.
+// What each holds comes with the game's state, so a server that does not send it leaves the column out. `renderAction`
+// puts a button beside a row, outside its link, as the town hall does to remove a citizen. A card that names its citizens
+// in its own heading leaves out `title`.
+export const Citizens = ({
+  country,
+  renderAction,
+  state,
+  title = 'Citizens',
+}: {
+  country: Tribe;
+  renderAction?: (member: TribesMember) => ReactNode;
+  state: TribesState;
+  title?: string | null;
+}) => {
+  const members = roster(country);
+  const held = members.some((member) => member.wallet_balance !== undefined);
+  return (
+    <S.Citizens $framed={!!title}>
+      {(title || held) && (
+        <S.CitizensHead aria-hidden>
+          <span>{title}</span>
+          {held && <span>TNB</span>}
+        </S.CitizensHead>
+      )}
+      <ul aria-label={`Citizens of ${country.name}`}>
+        {members.map((member) => {
+          const leader = member.id === country.leader_id;
+          const you = member.id === state.viewer?.id;
+          return (
+            <li key={member.id}>
+              <S.Citizen title={`${member.username}’s profile`} to={`/profile/${member.id}`}>
+                <PlayerAvatar avatar={member.avatar} name={member.username} size={28} />
+                <S.CitizenName>
+                  <span>{member.username}</span>
+                  {(leader || you) && (
+                    <S.CitizenRole>
+                      {leader && (
+                        <S.CitizenLeader>
+                          <Crown aria-hidden size={11} />
+                          Leader
+                        </S.CitizenLeader>
+                      )}
+                      {leader && you && ' · '}
+                      {you && 'You'}
+                    </S.CitizenRole>
+                  )}
+                </S.CitizenName>
+                {member.wallet_balance !== undefined && (
+                  <S.CitizenTnb>
+                    <img alt="" draggable={false} src={tnbLogo} />
+                    {count(member.wallet_balance)}
+                    <span className="sr-only"> TNB</span>
+                  </S.CitizenTnb>
+                )}
+                <S.CitizenGo aria-hidden size={15} />
+              </S.Citizen>
+              {renderAction?.(member)}
+            </li>
+          );
+        })}
+      </ul>
+    </S.Citizens>
+  );
+};
 
 const CountryCard = ({
   act,
@@ -74,14 +142,6 @@ const CountryCard = ({
         </div>
       </S.CountryTitle>
       <S.Summary>
-        {!!country.leader_id && (
-          <>
-            <dt>Leader</dt>
-            <dd>
-              <LeaderName country={country} state={state} />
-            </dd>
-          </>
-        )}
         <dt>Houses</dt>
         <dd>
           {country.members.length} of {count(country.shelter)} taken · {freeHouses(country)} free
@@ -89,20 +149,7 @@ const CountryCard = ({
         <dt>Fee to join</dt>
         <dd>{count(joinFee(state, country))} TNB</dd>
       </S.Summary>
-      {!!country.members.length && (
-        <S.MemberChips aria-label={`Citizens of ${country.name}`}>
-          {roster(country).map((member) => (
-            <S.MemberChip key={member.id}>
-              <PlayerAvatar avatar={member.avatar} name={member.username} size={22} />
-              {member.id === country.leader_id && <Crown aria-hidden size={12} />}
-              <span>
-                {member.username}
-                {member.id === country.leader_id && <span className="sr-only"> (leader)</span>}
-              </span>
-            </S.MemberChip>
-          ))}
-        </S.MemberChips>
-      )}
+      {!!country.members.length && <Citizens country={country} state={state} />}
       {latest && (
         <S.Disclosure>
           <summary>
