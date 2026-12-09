@@ -2,16 +2,23 @@ import styled from 'styled-components';
 
 import {easing, palette, reducedMotion, shadows} from '../theme';
 
+import {Deed as DeedName} from './describe';
+
 export * from '../Styles';
 
 export const Day = styled.h3`
+  align-items: center;
   background: ${palette.white};
   color: ${palette.faint};
+  display: flex;
+  flex-wrap: wrap;
   font-size: 11px;
   font-weight: 750;
+  gap: 6px 12px;
+  justify-content: space-between;
   letter-spacing: 0.1em;
   margin: 0;
-  padding: 12px 0 6px;
+  padding: 14px 0 8px;
   position: sticky;
   text-transform: uppercase;
   top: 0;
@@ -20,6 +27,43 @@ export const Day = styled.h3`
   &:first-child {
     padding-top: 2px;
   }
+`;
+
+// The color of each mark, by what the entry did: green for what the land gave, gold for what was made or paid, blue
+// for what moved, red for what was lost or aimed at someone
+const DEED_COLORS: Record<DeedName, string> = {
+  build: palette.moss,
+  cancel: palette.faint,
+  collect: palette.sky,
+  craft: palette.goldDeep,
+  gather: palette.leaf,
+  land: palette.forest,
+  loss: palette.ember,
+  move: palette.sky,
+  news: palette.goldDeep,
+  pay: palette.gold,
+  people: palette.forest,
+  queue: palette.muted,
+  remove: palette.emberDeep,
+  talk: palette.muted,
+  trade: palette.goldDeep,
+  upgrade: palette.moss,
+  weapon: palette.emberDeep,
+};
+
+export const Deed = styled.span<{$deed: DeedName}>`
+  align-items: center;
+  background: ${({$deed}) => DEED_COLORS[$deed]};
+  border: 2px solid ${palette.white};
+  border-radius: 50%;
+  bottom: -4px;
+  color: ${palette.white};
+  display: flex;
+  height: 19px;
+  justify-content: center;
+  position: absolute;
+  right: -5px;
+  width: 19px;
 `;
 
 export const Entry = styled.article`
@@ -38,10 +82,11 @@ export const Entry = styled.article`
   p {
     color: ${palette.muted};
     flex: 1;
+    line-height: 1.75;
     margin: 0;
     min-width: 0;
     overflow-wrap: anywhere;
-    padding-top: 3px;
+    padding-top: 2px;
   }
 
   strong {
@@ -53,7 +98,7 @@ export const Entry = styled.article`
     flex-shrink: 0;
     font-feature-settings: 'tnum';
     font-size: 11.5px;
-    padding-top: 5px;
+    padding-top: 7px;
     white-space: nowrap;
   }
 `;
@@ -109,6 +154,60 @@ export const Filters = styled.div`
   margin: 0 0 12px;
 `;
 
+// Goods an entry names, drawn with their picture so a glance down the record shows what came and went
+export const Good = styled.span`
+  align-items: center;
+  background: ${palette.sand};
+  border: 1px solid ${palette.lineSoft};
+  border-radius: 999px;
+  display: inline-flex;
+  gap: 4px;
+  line-height: 1.3;
+  margin: 0 1px;
+  padding: 1px 8px 1px 3px;
+  vertical-align: 1px;
+  white-space: nowrap;
+
+  strong {
+    font-weight: 700;
+  }
+`;
+
+export const Haul = styled.span`
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  letter-spacing: 0;
+  text-transform: none;
+`;
+
+export const HaulGood = styled.span`
+  align-items: center;
+  background: ${palette.paper};
+  border: 1px solid ${palette.line};
+  border-radius: 999px;
+  color: ${palette.text};
+  display: inline-flex;
+  font-feature-settings: 'tnum';
+  font-size: 12px;
+  font-weight: 700;
+  gap: 4px;
+  padding: 2px 8px 2px 4px;
+`;
+
+export const HaulLabel = styled.span`
+  color: ${palette.faint};
+  font-size: 11px;
+  font-weight: 650;
+`;
+
+export const HaulMore = styled.span`
+  color: ${palette.faint};
+  font-size: 11.5px;
+  font-weight: 650;
+`;
+
 export const Mate = styled.button`
   align-items: center;
   background: ${palette.paper};
@@ -127,13 +226,6 @@ export const Mate = styled.button`
     border-color 0.15s ease,
     box-shadow 0.15s ease,
     transform 0.2s ${easing.out};
-
-  > span:last-child {
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-    min-width: 0;
-  }
 
   strong {
     font-size: 13.5px;
@@ -166,6 +258,39 @@ export const Mate = styled.button`
   }
 
   ${reducedMotion}
+`;
+
+export const MateBar = styled.span`
+  background: ${palette.dune};
+  border-radius: 999px;
+  display: block;
+  height: 4px;
+  margin-top: 5px;
+  overflow: hidden;
+
+  span {
+    background: ${palette.leaf};
+    border-radius: inherit;
+    display: block;
+    height: 100%;
+    transition: width 1s linear;
+  }
+`;
+
+export const MateItem = styled.span<{$idle: boolean}>`
+  align-self: center;
+  display: flex;
+  flex-shrink: 0;
+  margin-left: auto;
+  opacity: ${({$idle}) => ($idle ? 0.45 : 1)};
+`;
+
+export const MateText = styled.span`
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
 `;
 
 export const Quiet = styled.p`

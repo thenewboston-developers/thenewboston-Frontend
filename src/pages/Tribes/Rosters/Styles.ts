@@ -535,6 +535,145 @@ export const Chosen = styled.div<{$blocked?: boolean}>`
   }
 `;
 
+export const CompareBar = styled.span`
+  background: ${palette.lineSoft};
+  border-radius: 999px;
+  display: block;
+  height: 5px;
+  margin-top: 5px;
+  overflow: hidden;
+  width: 100%;
+
+  span {
+    background: ${palette.leaf};
+    border-radius: inherit;
+    display: block;
+    height: 100%;
+    transition: width 0.5s ${easing.out};
+  }
+`;
+
+export const CompareCountry = styled.span`
+  align-items: center;
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+
+  > span:last-child {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  strong {
+    color: ${palette.text};
+    font-size: 14px;
+    font-weight: 750;
+    white-space: nowrap;
+  }
+
+  small {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  small > span {
+    font-size: 10px;
+    padding: 3px 7px;
+  }
+`;
+
+export const CompareRow = styled.tr<{$mine: boolean}>`
+  background: ${({$mine}) => ($mine ? palette.goldWash : 'transparent')};
+
+  > td,
+  > th {
+    border-top: 1px solid ${palette.lineSoft};
+    padding: 10px 10px;
+    text-align: left;
+    vertical-align: middle;
+  }
+
+  /* The country stays in view while the numbers scroll sideways on a narrow screen */
+  > th {
+    background: ${({$mine}) => ($mine ? palette.goldWash : palette.white)};
+    border-radius: ${({$mine}) => ($mine ? '12px 0 0 12px' : 0)};
+    left: 0;
+    padding-left: 8px;
+    position: sticky;
+    z-index: 1;
+  }
+
+  > td:last-child {
+    border-radius: ${({$mine}) => ($mine ? '0 12px 12px 0' : 0)};
+  }
+`;
+
+export const CompareScroll = styled.div`
+  margin: 14px 0 10px;
+  overflow-x: auto;
+  padding-top: 3px;
+`;
+
+export const CompareTable = styled.table`
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+  min-width: 640px;
+  width: 100%;
+
+  thead th {
+    color: ${palette.faint};
+    font-size: 11px;
+    font-weight: 750;
+    letter-spacing: 0.08em;
+    padding: 0 10px 8px;
+    text-align: left;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  thead th:first-child {
+    background: ${palette.white};
+    left: 0;
+    padding-left: 42px;
+    position: sticky;
+    z-index: 1;
+  }
+`;
+
+export const CompareValue = styled.span<{$top: boolean}>`
+  display: flex;
+  flex-direction: column;
+  min-width: 70px;
+
+  > span:first-child {
+    color: ${({$top}) => ($top ? palette.goldDeep : palette.text)};
+    font-feature-settings: 'tnum';
+    font-size: 14px;
+    font-weight: 750;
+  }
+
+  > span:first-child small {
+    color: ${palette.faint};
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  > small {
+    color: ${palette.moss};
+    font-size: 11.5px;
+    font-weight: 650;
+    margin-top: 4px;
+  }
+
+  ${CompareBar} span {
+    background: ${({$top}) => ($top ? palette.gold : palette.leaf)};
+  }
+`;
+
 export const CountryHead = styled.div`
   align-items: center;
   display: flex;
@@ -986,6 +1125,62 @@ export const Options = styled.div`
     margin: 0;
     padding: 9px 10px;
   }
+`;
+
+export const Placing = styled.span<{$first: boolean; $none: boolean}>`
+  background: ${({$first}) => ($first ? palette.goldWash : palette.paper)};
+  border: 1px solid ${({$first}) => ($first ? palette.gold : palette.line)};
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+
+  strong {
+    color: ${({$first, $none}) => {
+      if ($none) return palette.faint;
+      return $first ? palette.goldDeep : palette.text;
+    }};
+    font-family: ${fonts.display};
+    font-size: ${({$none}) => ($none ? '16px' : '20px')};
+    font-weight: 700;
+    line-height: 24px;
+    white-space: nowrap;
+  }
+
+  span {
+    color: ${palette.muted};
+    font-size: 12px;
+    font-weight: 650;
+  }
+`;
+
+export const Placings = styled.div`
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  margin: 14px 0 4px;
+`;
+
+// The first place is gold and the next two are shaded. The rest are plain numbers.
+const rankBackground = (place: number) => {
+  if (place === 1) return palette.gold;
+  return place <= 3 ? palette.dune : 'transparent';
+};
+
+export const Rank = styled.span<{$place: number}>`
+  align-items: center;
+  background: ${({$place}) => rankBackground($place)};
+  border-radius: 50%;
+  color: ${({$place}) => ($place === 1 ? palette.white : palette.muted)};
+  display: inline-flex;
+  font-feature-settings: 'tnum';
+  font-size: 12px;
+  flex-shrink: 0;
+  font-weight: 800;
+  height: 24px;
+  justify-content: center;
+  width: 24px;
 `;
 
 export const Receipt = styled.p<{$tone: ReceiptTone}>`
@@ -1617,6 +1812,35 @@ export const SharedElection = styled.div`
 `;
 
 // The viewer's election beside the citizen list on wide screens, above it on narrow ones
+export const SortButton = styled.button`
+  align-items: center;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  color: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  gap: 4px;
+  letter-spacing: inherit;
+  margin: -3px -5px;
+  padding: 3px 5px;
+  text-transform: inherit;
+
+  &:hover {
+    color: ${palette.text};
+  }
+
+  &:focus-visible {
+    box-shadow: ${shadows.focus};
+    outline: none;
+  }
+
+  &[aria-pressed='true'] {
+    color: ${palette.forest};
+  }
+`;
+
 export const Split = styled.div`
   align-items: start;
   display: grid;

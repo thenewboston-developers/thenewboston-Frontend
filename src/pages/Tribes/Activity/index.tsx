@@ -1,21 +1,65 @@
 import {Fragment, useEffect, useMemo, useRef, useState} from 'react';
-import {ScrollText} from 'lucide-react';
+import {
+  Anvil,
+  ArrowDownToLine,
+  ArrowLeftRight,
+  CircleArrowUp,
+  CircleX,
+  Coins,
+  Flag,
+  Hammer,
+  Handshake,
+  ListPlus,
+  LucideIcon,
+  MessageSquare,
+  Pickaxe,
+  ScrollText,
+  Star,
+  Swords,
+  Trash2,
+  TriangleAlert,
+  Users,
+} from 'lucide-react';
 
 import {getTribesActivity} from 'api/tribes';
 import {TribesJob, TribesPanelProps, TribesState} from 'types/tribes';
 import {isCancellationError} from 'utils/errors';
 
-import {date, duration, label, time} from '../common';
+import ItemIcon, {ITEM_ICON_KEYS} from '../art/ItemIcon';
+import {count, date, duration, label, time} from '../common';
 import EmptyState from '../components/EmptyState';
 import PlayerAvatar from '../components/PlayerAvatar';
 import {useAlert} from '../notices';
+import {jobFraction} from '../PlotMap/model';
 
-import {describe, Topic} from './describe';
+import {Deed, describe, haul, parts, Topic, vocabulary} from './describe';
 import * as S from './Styles';
 
 const jobDoing = (job: TribesJob) => `${label(job.kind)} ${label(job.item).toLowerCase()}`;
 
 const DAY = 86400000;
+// The mark beside each entry, for what it did: its picture and what it is called for a screen reader
+const DEEDS: Record<Deed, {icon: LucideIcon; name: string}> = {
+  build: {icon: Hammer, name: 'Building'},
+  cancel: {icon: CircleX, name: 'Stopped'},
+  collect: {icon: ArrowDownToLine, name: 'Collected'},
+  craft: {icon: Anvil, name: 'Crafted'},
+  gather: {icon: Pickaxe, name: 'Gathered'},
+  land: {icon: Flag, name: 'Land'},
+  loss: {icon: TriangleAlert, name: 'Lost'},
+  move: {icon: ArrowLeftRight, name: 'Moved'},
+  news: {icon: Star, name: 'News'},
+  pay: {icon: Coins, name: 'Paid'},
+  people: {icon: Users, name: 'Citizens'},
+  queue: {icon: ListPlus, name: 'Queued'},
+  remove: {icon: Trash2, name: 'Removed'},
+  talk: {icon: MessageSquare, name: 'Message'},
+  trade: {icon: Handshake, name: 'Trade'},
+  upgrade: {icon: CircleArrowUp, name: 'Upgrade'},
+  weapon: {icon: Swords, name: 'Weapons'},
+};
+// The most goods a day's heading lists of what the country brought in
+const HAUL_SHOWN = 6;
 const TOPICS: [Topic, string][] = [
   ['work', 'Work'],
   ['stores', 'Goods & TNB'],
@@ -43,11 +87,21 @@ const occupation = (jobs: TribesJob[], userId: number, now: number) => {
   const later = open.filter((job) => job !== current && new Date(job.end_at).getTime() > now);
   if (current) {
     const left = duration((new Date(current.end_at).getTime() - now) / 1000);
-    return {busy: true, text: `${jobDoing(current)} · ${left} left${later.length ? ` · ${later.length} queued` : ''}`};
+    return {
+      busy: true,
+      fraction: jobFraction(current, now),
+      item: current.item,
+      text: `${jobDoing(current)} · ${left} left${later.length ? ` · ${later.length} queued` : ''}`,
+    };
   }
   if (later.length)
-    return {busy: false, text: `Starts ${jobDoing(later[0]).toLowerCase()} at ${time(later[0].start_at)}`};
-  return {busy: false, text: 'Nothing queued'};
+    return {
+      busy: false,
+      fraction: null,
+      item: later[0].item,
+      text: `Starts ${jobDoing(later[0]).toLowerCase()} at ${time(later[0].start_at)}`,
+    };
+  return {busy: false, fraction: null, item: null, text: 'Nothing queued'};
 };
 
 const Activity = ({now, state}: Pick<TribesPanelProps, 'now' | 'state'>) => {
@@ -74,6 +128,18 @@ const Activity = ({now, state}: Pick<TribesPanelProps, 'now' | 'state'>) => {
         .map((entry) => ({entry, line: describe(entry)})),
     [activityStartId, older, state],
   );
+  // Everything the record has a picture for, by the words entries use for it
+  const words = useMemo(() => {
+    const drawn = new Set(ITEM_ICON_KEYS);
+    const {catalog} = state;
+    const names = [
+      ...catalog.items,
+      ...Object.keys(catalog.buildings),
+      ...Object.keys(catalog.units),
+      ...Object.keys(catalog.defenses),
+    ];
+    return vocabulary(Array.from(new Set(names)).filter((item) => drawn.has(item)));
+  }, [state]);
   const initialBefore = lines.length >= 200 ? lines[lines.length - 1].entry.id : null;
   const before = older ? older.before : initialBefore;
   const canLoad = before !== null && before > activityStartId;
@@ -121,6 +187,33 @@ const Activity = ({now, state}: Pick<TribesPanelProps, 'now' | 'state'>) => {
     }
   };
 
+  // The heading over a day, with what the country brought in that day by gathering, crafting and collecting, as far as
+  // the entries shown tell it
+  const renderDay = (day: string) => {
+    const goods = haul(
+      shown.filter(({entry}) => dayName(entry.created_at, now) === day),
+      words,
+    );
+    const rest = goods.length - HAUL_SHOWN;
+    return (
+      <S.Day>
+        <span>{day}</span>
+        {!!goods.length && (
+          <S.Haul aria-label={`Brought in ${day.toLowerCase()}`}>
+            <S.HaulLabel>Brought in</S.HaulLabel>
+            {goods.slice(0, HAUL_SHOWN).map(({item, quantity}) => (
+              <S.HaulGood key={item} title={`${count(quantity)} ${label(item).toLowerCase()}`}>
+                <ItemIcon item={item} size={16} title={label(item)} />
+                {count(quantity)}
+              </S.HaulGood>
+            ))}
+            {rest > 0 && <S.HaulMore>+{rest} more</S.HaulMore>}
+          </S.Haul>
+        )}
+      </S.Day>
+    );
+  };
+
   return (
     <S.Card id="activity">
       <S.Eyebrow>
@@ -151,10 +244,20 @@ const Activity = ({now, state}: Pick<TribesPanelProps, 'now' | 'state'>) => {
                     <PlayerAvatar avatar={member.avatar} name={member.username} size={34} />
                     {doing && <S.Status $busy={doing.busy} />}
                   </S.Who>
-                  <span>
+                  <S.MateText>
                     <strong>{self ? `${member.username} (you)` : member.username}</strong>
                     {doing && <small>{doing.text}</small>}
-                  </span>
+                    {doing?.fraction != null && (
+                      <S.MateBar aria-hidden>
+                        <span style={{width: `${Math.round(doing.fraction * 100)}%`}} />
+                      </S.MateBar>
+                    )}
+                  </S.MateText>
+                  {doing?.item && ITEM_ICON_KEYS.includes(doing.item) && (
+                    <S.MateItem $idle={!doing.busy}>
+                      <ItemIcon item={doing.item} size={26} />
+                    </S.MateItem>
+                  )}
                 </S.Mate>
               );
             })}
@@ -183,19 +286,29 @@ const Activity = ({now, state}: Pick<TribesPanelProps, 'now' | 'state'>) => {
         <S.Feed>
           {shown.map(({entry, line}, index) => {
             const day = dayName(entry.created_at, now);
+            const first = index === 0 || day !== dayName(shown[index - 1].entry.created_at, now);
+            const mark = DEEDS[line.deed];
+            const Mark = mark.icon;
             return (
               <Fragment key={entry.id}>
-                {(index === 0 || day !== dayName(shown[index - 1].entry.created_at, now)) && <S.Day>{day}</S.Day>}
+                {first && renderDay(day)}
                 <S.Entry>
-                  {entry.user_id ? (
-                    <S.AvatarLink aria-hidden="true" tabIndex={-1} to={`/profile/${entry.user_id}`}>
-                      <PlayerAvatar avatar={entry.avatar} name={entry.username} size={28} />
-                    </S.AvatarLink>
-                  ) : (
-                    <S.Avatar $color="#9a6a17" $size={28} aria-hidden>
-                      ★
-                    </S.Avatar>
-                  )}
+                  <S.Who>
+                    {entry.user_id ? (
+                      <S.AvatarLink aria-hidden="true" tabIndex={-1} to={`/profile/${entry.user_id}`}>
+                        <PlayerAvatar avatar={entry.avatar} name={entry.username} size={32} />
+                      </S.AvatarLink>
+                    ) : (
+                      <S.Avatar $color="#9a6a17" $size={32} aria-hidden>
+                        ★
+                      </S.Avatar>
+                    )}
+                    {!!entry.user_id && (
+                      <S.Deed $deed={line.deed} aria-label={mark.name} role="img" title={mark.name}>
+                        <Mark aria-hidden size={10} strokeWidth={2.6} />
+                      </S.Deed>
+                    )}
+                  </S.Who>
                   {/* What a player did follows their name. News nobody caused is a sentence of its own. */}
                   <p>
                     {!!entry.user_id && (
@@ -205,7 +318,16 @@ const Activity = ({now, state}: Pick<TribesPanelProps, 'now' | 'state'>) => {
                         </S.ProfileLink>{' '}
                       </>
                     )}
-                    {line.text}
+                    {parts(line.text, words).map((part, at) =>
+                      typeof part === 'string' ? (
+                        <Fragment key={at}>{part}</Fragment>
+                      ) : (
+                        <S.Good key={at}>
+                          <ItemIcon item={part.item} size={18} />
+                          <strong>{part.words}</strong>
+                        </S.Good>
+                      ),
+                    )}
                   </p>
                   <time dateTime={entry.created_at} title={date(entry.created_at)}>
                     {time(entry.created_at)}

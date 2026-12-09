@@ -44,6 +44,7 @@ import SoundToggle from './components/SoundToggle';
 import {UnreadBadge} from './Messages/Styles';
 import {electionPhase, electionSchedule} from './Rosters/elections';
 import Activity from './Activity';
+import Collect from './Collect';
 import {date, day, hallLink, marketLink, plural} from './common';
 import Dashboard from './Dashboard';
 import Guide from './Guide';
@@ -700,6 +701,10 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
               </S.NavItem>
             ))}
           </S.NavScroller>
+          {/* Goods waiting in production buildings can be collected from any page */}
+          {state && tribe && active && (
+            <Collect act={handleAct} busy={busy} go={handleGo} state={state} tribe={tribe} />
+          )}
           {state?.viewer && <SoundToggle onToggle={toggleSound} soundEnabled={soundEnabled} />}
         </S.Nav>
         {unreadLetters > 0 && (
@@ -805,12 +810,12 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
           </S.Notice>
         ))}
         {slow && working && (
-          <S.Notice $quiet aria-live="polite">
+          <S.Pending aria-live="polite" role="status">
             <S.Spinner aria-hidden>
-              <LoaderCircle size={17} />
+              <LoaderCircle size={16} />
             </S.Spinner>
-            <div>Sending your move…</div>
-          </S.Notice>
+            Sending your move…
+          </S.Pending>
         )}
         {toast && (
           <S.Toast key={toast.id} role="status">

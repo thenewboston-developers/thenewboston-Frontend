@@ -11,6 +11,7 @@ import ItemIcon from '../art/ItemIcon';
 import {count, date, hallLink, plural} from '../common';
 import Flag from '../components/Flag';
 
+import Compare from './Compare';
 import CountryCard, {LeaderName} from './CountryCard';
 import {ElectionStatus, ElectionWhen} from './ElectionCard';
 import {electionPhase, electionSchedule, sharedSchedule} from './elections';
@@ -223,6 +224,8 @@ const Rosters = (props: TribesPanelProps) => {
       {!tribe && renderWithoutCountry()}
       {tribe && (hall ? renderOwnCountry(tribe) : <Government {...props} tribe={tribe} />)}
       {tribe && renderRequests()}
+      {/* Before kickoff nothing is built, so there is nothing to compare yet */}
+      {state.tournament.status !== 'upcoming' && state.tribes.length > 1 && <Compare state={state} tribe={tribe} />}
       {!!others.length && (
         <section aria-labelledby={countriesHeading}>
           <S.GroupTitle>
