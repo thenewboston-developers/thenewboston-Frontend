@@ -39,6 +39,8 @@ const EVENTS = [
   'game_section_viewed',
   'game_help_viewed',
   'game_blocker_presented',
+  'game_blocker_resolved',
+  'game_blocker_remedy_clicked',
 ] as const;
 export type GameplayEvent = (typeof EVENTS)[number];
 
@@ -62,6 +64,8 @@ const STRINGS = {
     'queue_job',
     'move_job',
     'collect_building',
+    'collect_all',
+    'upgrade_pack',
     'demolish_building',
     'speed_up',
     'vote',
@@ -123,6 +127,9 @@ const STRINGS = {
     'finished',
     'cutoff_passed',
     'queue_full',
+    'pack_full',
+    'insufficient_materials',
+    'missing_facility',
     'animation_in_progress',
     'none',
   ],
@@ -142,6 +149,21 @@ const STRINGS = {
     'history',
     'messages',
   ],
+  screen: ['home', 'guide', 'rosters', 'world', 'work', 'pack', 'market', 'military', 'history', 'messages'],
+  remedy: [
+    'open_storage',
+    'open_queue',
+    'gather_materials',
+    'craft_materials',
+    'build_facility',
+    'switch_material_source',
+    'upgrade_pack',
+    'upgrade_storage',
+    'open_market',
+    'sign_in',
+    'join_country',
+  ],
+  work_kind: ['gather', 'craft', 'build', 'upgrade', 'claim'],
   help_topic: ['rules', 'paytable', 'guide'],
   phase: ['upcoming', 'active', 'finished', 'cutoff_passed'],
   viewer_role: ['guest', 'spectator', 'unassigned', 'member'],
@@ -149,9 +171,10 @@ const STRINGS = {
   queue_state: ['empty', 'queued', 'working', 'full'],
 } as const;
 type StringProperty = keyof typeof STRINGS;
-type NumberProperty = 'elapsed_ms' | 'status' | 'queued_count' | 'working_count' | 'completed_count';
+type NumberProperty = 'tournament_id' | 'elapsed_ms' | 'status' | 'queued_count' | 'working_count' | 'completed_count';
 export type GameplayProperties = Partial<Record<StringProperty, string> & Record<NumberProperty, number>>;
 const NUMBER_PROPERTIES: NumberProperty[] = [
+  'tournament_id',
   'elapsed_ms',
   'status',
   'queued_count',
@@ -167,6 +190,7 @@ export const captureGameplayEvent = (event: GameplayEvent, game: GameplayGame, p
       activityType = 'navigation';
     else if (
       [
+        'game_blocker_remedy_clicked',
         'game_action_requested',
         'game_action_retried',
         'game_action_blocked',
@@ -188,7 +212,8 @@ export const captureGameplayEvent = (event: GameplayEvent, game: GameplayGame, p
         NUMBER_PROPERTIES.includes(key as NumberProperty) &&
         typeof value === 'number' &&
         Number.isFinite(value) &&
-        value >= 0
+        value >= 0 &&
+        (key !== 'tournament_id' || (Number.isSafeInteger(value) && value > 0))
       )
         safe[key] = Math.round(value);
     });

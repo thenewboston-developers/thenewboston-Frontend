@@ -255,6 +255,8 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
       }
       captureGameplayEvent(retry ? 'game_action_retried' : 'game_action_requested', 'tribes', {
         action: String(payload.action),
+        tournament_id: tournamentId,
+        screen: window.location.pathname.split('/')[4] || 'home',
       });
       try {
         const snapshot = await performTribesAction(payload);

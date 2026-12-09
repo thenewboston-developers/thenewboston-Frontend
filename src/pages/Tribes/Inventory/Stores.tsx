@@ -130,6 +130,7 @@ const Stores = ({
   onMarket,
   onOpen,
   only,
+  screen = 'pack',
   state,
   stores,
   tribe,
@@ -147,6 +148,7 @@ const Stores = ({
   onOpen?: (name: TribesSiteName, query?: string) => void;
   // The store the pack stands beside, or the pack on its own
   only: TribesStore | 'pack';
+  screen?: 'pack' | 'world';
   state: TribesState;
   stores: Record<Place, StoreSummary | null>;
   tribe?: Tribe;
@@ -486,6 +488,7 @@ const Stores = ({
               closed={closed}
               onCraft={onCraft}
               pack={pack}
+              screen={screen}
               state={state}
               tribe={tribe}
             />
@@ -636,6 +639,7 @@ const Stores = ({
           onOpen={alone && onOpen ? onOpen : undefined}
           onSend={onOpen && tribe?.sites?.shipping_depot ? handleSend : undefined}
           panel={panel}
+          screen={screen}
           stack={picked}
           state={state}
           tribe={tribe}

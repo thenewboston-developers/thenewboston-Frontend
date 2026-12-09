@@ -6,6 +6,7 @@ import {TribesAccount, TribesPanelProps} from 'types/tribes';
 import ItemIcon from '../art/ItemIcon';
 import {ActionForm, count, label, plural} from '../common';
 import {palette} from '../theme';
+import useBlockerTracking from '../useBlockerTracking';
 
 import Amount from './Amount';
 import {
@@ -40,7 +41,13 @@ const PLACES: TribesAccount[] = ['personal', 'tribe'];
 // trying it. The materials come from the player's own pack or from the country's stores, and what is made goes back
 // to the same place, where it takes the place of what it used. Given a facility, the form lists only what is made
 // there: the map opens it from the country's furnace and from its workshop.
-const Craft = ({act, busy, canPlay, facility, go, now, state, tribe}: TribesPanelProps & {facility?: string}) => {
+const Craft = (props: TribesPanelProps & {facility?: string}) => {
+  const {facility, state} = props;
+  if (!craftGroups(state.catalog, facility).some((group) => group.items.length)) return null;
+  return <CraftForm {...props} />;
+};
+
+const CraftForm = ({act, busy, canPlay, facility, go, now, state, tribe}: TribesPanelProps & {facility?: string}) => {
   const groups = craftGroups(state.catalog, facility);
   const items = groups.flatMap((group) => group.items);
   // A link from the build menu can ask for the material it is short of
@@ -53,9 +60,6 @@ const Craft = ({act, busy, canPlay, facility, go, now, state, tribe}: TribesPane
   const first = items.find((entry) => isMeal(state.catalog, entry)) ?? items[0];
   const chosen = item && items.includes(item) ? item : first;
   const recipe = state.catalog.recipes[chosen];
-
-  // A facility that makes no goods has no recipes to show
-  if (!recipe) return null;
 
   const amount = Number(quantity) || 0;
   const queue = workQueue(state, now);
@@ -70,6 +74,19 @@ const Craft = ({act, busy, canPlay, facility, go, now, state, tribe}: TribesPane
   const short = parts.filter((entry) => entry.short);
   const sourceName = source === 'personal' ? 'your pack' : 'country storage';
   const blocked = !ready || (amount > 0 && (short.length > 0 || amount > limit.time));
+  const remedy = useBlockerTracking({
+    action: 'queue_job',
+    conditions: {
+      permission_denied: !canPlay,
+      missing_facility: !ready,
+      ...(ready ? {insufficient_materials: short.length > 0} : {}),
+      ...(ready && !short.length ? {queue_full: limit.time < 1 || amount > limit.time} : {}),
+    },
+    screen: facility ? 'world' : 'work',
+    scope: `${state.viewer?.id}:${chosen}`,
+    tournamentId: state.tournament.id,
+    workKind: 'craft',
+  });
   // How many each place's materials make, and whether that falls short of what is asked
   const enough = (place: TribesAccount) => craftLimit(state, tribe, chosen, place, queue).materials;
   const goods = (place: TribesAccount) =>
@@ -109,7 +126,13 @@ const Craft = ({act, busy, canPlay, facility, go, now, state, tribe}: TribesPane
             <span>
               Needs a finished {place}, and your country has none.{' '}
               {go ? (
-                <S.TextButton onClick={() => go('world')} type="button">
+                <S.TextButton
+                  onClick={() => {
+                    remedy('missing_facility', 'build_facility');
+                    go('world');
+                  }}
+                  type="button"
+                >
                   Build one from the World tab’s build menu
                 </S.TextButton>
               ) : (
@@ -255,7 +278,10 @@ const Craft = ({act, busy, canPlay, facility, go, now, state, tribe}: TribesPane
           label="Take materials from"
           name="source"
           notes={{personal: renderHolds('personal'), tribe: renderHolds('tribe')}}
-          onChange={setPicked}
+          onChange={(next) => {
+            remedy('insufficient_materials', 'switch_material_source');
+            setPicked(next);
+          }}
           short={{
             personal: enough('personal') < Math.max(1, amount),
             tribe: enough('tribe') < Math.max(1, amount),

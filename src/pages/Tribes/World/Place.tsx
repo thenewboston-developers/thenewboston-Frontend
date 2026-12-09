@@ -26,9 +26,10 @@ import {usePickInput} from '../PlotMap/usePickInput';
 import Government from '../Rosters/Government';
 import Visit from '../Rosters/Visit';
 import * as S from '../Styles';
+import useBlockerTracking from '../useBlockerTracking';
 import Craft from '../Workers/Craft';
 
-import {buildProblem} from './Build';
+import {buildBlockerConditions, buildProblem} from './Build';
 import * as W from './Styles';
 
 type Catalog = TribesState['catalog'];
@@ -99,6 +100,17 @@ const Place = ({
   const pickInput = usePickInput();
   const section = useRef<HTMLElement>(null);
   const unlocks = unlockedBy(catalog, item);
+
+  const unlocked = unlocks.filter((entry) => choices.includes(entry));
+  useBlockerTracking({
+    action: 'queue_job',
+    conditions: buildBlockerConditions({choices: unlocked, now, source, state}),
+    screen: 'world',
+    scope: `${state.viewer?.id}:${building.id}:${unlocked.join(',')}`,
+    tournamentId: state.tournament.id,
+    visible: !isTown(catalog, item) && unlocks.length > 0,
+    workKind: 'build',
+  });
 
   const handleHold = (event: MouseEvent<HTMLButtonElement>, entry: string, blocked: boolean) => {
     if (!blocked) onHold(entry, pickInput.inputOf(event));

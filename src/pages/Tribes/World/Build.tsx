@@ -17,6 +17,7 @@ import {footprintLabel, footprintSize} from '../PlotMap/model';
 import {usePickInput} from '../PlotMap/usePickInput';
 import * as S from '../Styles';
 import useBarTip, {BarPointer} from '../useBarTip';
+import useBlockerTracking, {BlockerReason} from '../useBlockerTracking';
 import {recipeSeconds} from '../Workers/model';
 
 import * as W from './Styles';
@@ -188,6 +189,41 @@ export const buildProblem = ({
   return missing.length ? {kind: 'materials', text: `Short of ${listWords(missing)}.`} : null;
 };
 
+// A hidden lower-priority reason is unknown, not cleared. Only explicit underlying clearance resolves it.
+export const buildBlockerConditions = ({
+  choices,
+  ground,
+  now,
+  source,
+  state,
+}: {
+  choices: string[];
+  ground?: Record<string, string>;
+  now: number;
+  source: TribesAccount;
+  state: TribesState;
+}): Partial<Record<BlockerReason, boolean>> => {
+  const eligible = choices.filter((item) => state.catalog.recipes[item]);
+  const shown = eligible.map((item) => buildProblem({ground, item, now, source, state})?.kind);
+  const stock = stockOf(state, source);
+  const materialsClear = eligible.every((item) =>
+    Object.entries(state.catalog.recipes[item].inputs).every(([good, amount]) => (stock?.[good] ?? 0) >= amount),
+  );
+  const facilityClear = eligible.every((item) => {
+    const {facility} = state.catalog.recipes[item];
+    return !facility || hasFacility(state, facility);
+  });
+  const queueClear = eligible.every((item) => {
+    const seconds = recipeSeconds(state.catalog, countryOf(state), item);
+    return schedule(state, now, seconds).finish - now <= state.catalog.queue_seconds * 1000;
+  });
+  const conditions: Partial<Record<BlockerReason, boolean>> = {};
+  if (shown.includes('materials') || materialsClear) conditions.insufficient_materials = shown.includes('materials');
+  if (shown.includes('facility') || facilityClear) conditions.missing_facility = shown.includes('facility');
+  if (shown.includes('queue') || queueClear) conditions.queue_full = shown.includes('queue');
+  return conditions;
+};
+
 // The same, as the words alone
 export const buildBlocker = (args: {
   ground?: Record<string, string>;
@@ -331,9 +367,28 @@ const Build = ({
     choices.some((entry) => catalog.recipes[entry]?.inputs[good] !== undefined),
   );
 
+  const remedy = useBlockerTracking({
+    action: 'queue_job',
+    conditions: buildBlockerConditions({choices, ground, now, source, state}),
+    screen: 'world',
+    scope: `${state.viewer?.id}:${choices.join(',')}:${Object.keys(ground ?? {})
+      .sort()
+      .join(',')}`,
+    tournamentId: state.tournament.id,
+    workKind: 'build',
+  });
+
+  const handleSource = (next: TribesAccount) => {
+    remedy('insufficient_materials', 'switch_material_source');
+    onSource(next);
+  };
+
   // Opens Work with the form that gets the missing material
   const handleFetch = () => {
-    if (note.fetch) go?.(`work?${note.fetch.how}=${note.fetch.good}`);
+    if (note.fetch) {
+      remedy('insufficient_materials', note.fetch.how === 'gather' ? 'gather_materials' : 'craft_materials');
+      go?.(`work?${note.fetch.how}=${note.fetch.good}`);
+    }
   };
 
   const handlePick = (event: MouseEvent<HTMLButtonElement>, entry: string, blocked: boolean) => {
@@ -450,7 +505,7 @@ const Build = ({
           </S.Hint>
         </div>
         <W.MenuSource>
-          <AccountField label="Materials from" mode="goods" name="source" onChange={onSource} value={source} />
+          <AccountField label="Materials from" mode="goods" name="source" onChange={handleSource} value={source} />
         </W.MenuSource>
       </W.MenuHead>
       <W.Stock aria-label={`In ${PLACES[source].toLowerCase()}`} role="group">
@@ -469,7 +524,7 @@ const Build = ({
         </W.ShelfText>
         <W.ShelfActions>
           {note.other && (
-            <S.Button $secondary $size="small" onClick={() => onSource(OTHER[source])} type="button">
+            <S.Button $secondary $size="small" onClick={() => handleSource(OTHER[source])} type="button">
               Use {PLACES[OTHER[source]].toLowerCase()}
             </S.Button>
           )}
@@ -479,7 +534,15 @@ const Build = ({
             </S.Button>
           )}
           {note.kind === 'queue' && go && (
-            <S.Button $secondary $size="small" onClick={() => go('work')} type="button">
+            <S.Button
+              $secondary
+              $size="small"
+              onClick={() => {
+                remedy('queue_full', 'open_queue');
+                go('work');
+              }}
+              type="button"
+            >
               View your queue
             </S.Button>
           )}

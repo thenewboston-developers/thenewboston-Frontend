@@ -3,6 +3,7 @@ import {createRoot, Root} from 'react-dom/client';
 import {MemoryRouter} from 'react-router-dom';
 
 import {TribesAccount, TribesJob, TribesPanelProps, TribesSite, TribesState} from 'types/tribes';
+import {captureGameplayEvent} from 'utils/gameplayAnalytics';
 
 import {testState} from '../testState';
 
@@ -1308,4 +1309,64 @@ describe('who can queue work', () => {
     await click(button('Open world map'));
     expect(go).toHaveBeenCalledWith('world');
   });
+});
+
+it('tracks disabled gathering before submit, once per episode, and resolves only when pack space returns', async () => {
+  const state = testState();
+  state.viewer!.storage = {capacity: 5, used: 5};
+  await render(state);
+  const blockers = (event: string) =>
+    (captureGameplayEvent as jest.Mock).mock.calls.filter(
+      ([name, , properties]) => name === event && properties.reason === 'pack_full',
+    );
+  expect(button('Queue gathering')).toBeDisabled();
+  expect(blockers('game_blocker_presented')).toHaveLength(1);
+  expect(blockers('game_blocker_presented')[0][2]).toMatchObject({
+    action: 'queue_job',
+    screen: 'work',
+    tournament_id: 1,
+    work_kind: 'gather',
+  });
+  await render({...state, jobs: [...state.jobs]});
+  expect(blockers('game_blocker_presented')).toHaveLength(1);
+  await click(button('Move goods into the warehouse or the food store'));
+  expect(blockers('game_blocker_remedy_clicked')[0][2]).toMatchObject({remedy: 'open_storage'});
+  expect(blockers('game_blocker_resolved')).toHaveLength(0);
+  state.viewer!.storage = {capacity: 100, used: 5};
+  await render(state);
+  expect(blockers('game_blocker_resolved')).toHaveLength(1);
+});
+
+it('tracks the visible join-country gate and remedy, resolves on joining, and never resolves on closing play', async () => {
+  const state = testState();
+  const events = () =>
+    (captureGameplayEvent as jest.Mock).mock.calls.filter(
+      ([name, , properties]) => name.startsWith('game_blocker_') && properties.reason === 'permission_denied',
+    );
+  await render(state, {canPlay: false, tribe: undefined});
+  await render({...state}, {busy: true, canPlay: false, tribe: undefined});
+  expect(events()).toHaveLength(1);
+  expect(events()[0]).toEqual([
+    'game_blocker_presented',
+    'tribes',
+    {
+      action: 'queue_job',
+      reason: 'permission_denied',
+      screen: 'work',
+      tournament_id: state.tournament.id,
+    },
+  ]);
+  await click(button('View countries'));
+  await click(button('View countries'));
+  expect(events().map(([name]) => name)).toEqual(['game_blocker_presented', 'game_blocker_remedy_clicked']);
+  expect(events()[1][2]).toMatchObject({remedy: 'join_country'});
+  await render(state);
+  expect(events().map(([name]) => name)).toEqual([
+    'game_blocker_presented',
+    'game_blocker_remedy_clicked',
+    'game_blocker_resolved',
+  ]);
+  await render(state, {canPlay: false, tribe: undefined});
+  await render({...state, tournament: {...state.tournament, status: 'finished'}}, {canPlay: false, tribe: undefined});
+  expect(events().filter(([name]) => name === 'game_blocker_resolved')).toHaveLength(1);
 });

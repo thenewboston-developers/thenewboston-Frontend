@@ -17,6 +17,7 @@ import {Tribe, TribesState, TribesStore} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
 import {count, label, plural, wholeNumber} from '../common';
+import useBlockerTracking from '../useBlockerTracking';
 
 import About from './About';
 import {Good, goodsName, listText, ownMove, PLACE_NAMES, Stack, stackCounts} from './model';
@@ -61,6 +62,7 @@ const MovePanel = ({
   onOpen,
   onSend,
   panel,
+  screen,
   stack,
   state,
   tribe,
@@ -79,6 +81,7 @@ const MovePanel = ({
   onOpen?: (store: TribesStore) => void;
   onSend?: (stack: Stack) => void;
   panel: RefObject<HTMLDivElement | null>;
+  screen: 'pack' | 'world';
   stack: Stack;
   state: TribesState;
   tribe?: Tribe;
@@ -140,6 +143,29 @@ const MovePanel = ({
   const submitText = toPack
     ? `Take ${whole ? 'all ' : ''}${what} into my pack`
     : `Store ${whole ? 'all ' : ''}${what} in the ${storeName}`;
+
+  let materialsBlocked: boolean | undefined = false;
+  if (available === 0) materialsBlocked = true;
+  else if (typed > available) materialsBlocked = room > 0 ? true : undefined;
+  let packBlocked: boolean | undefined = false;
+  if (toPack && room === 0) packBlocked = available > 0 ? true : undefined;
+  const trackRemedy = useBlockerTracking({
+    action: 'transfer_items',
+    conditions: {
+      insufficient_materials: materialsBlocked,
+      pack_full: packBlocked,
+    },
+    screen,
+    scope: `${state.viewer?.id}:${stack.side}:${item}`,
+    tournamentId: state.tournament.id,
+    visible: placed && !closed && !empty && !onOpen && !result,
+  });
+
+  const handleMarket = () => {
+    trackRemedy('pack_full', 'open_market');
+    trackRemedy('insufficient_materials', 'open_market');
+    onMarket?.();
+  };
 
   // The player goes on from the stack they picked straight to what moves it. The panel is hidden until it has its
   // place, and nothing hidden can take the focus.
@@ -301,7 +327,7 @@ const MovePanel = ({
           </S.TextButton>
         )}
         {onMarket && (
-          <S.TextButton onClick={onMarket} type="button">
+          <S.TextButton onClick={handleMarket} type="button">
             <Store aria-hidden size={14} />
             Buy or sell at the marketplace
           </S.TextButton>

@@ -11,6 +11,7 @@ import ItemIcon from '../art/ItemIcon';
 import {AccountField, ActionForm, count, label, NumberField, wholeNumber} from '../common';
 import {strength} from '../Military/model';
 import {placeName} from '../places';
+import useBlockerTracking from '../useBlockerTracking';
 
 import Dialog from './WeaponPurchase/Dialog';
 import * as D from './WeaponPurchase/Styles';
@@ -176,6 +177,19 @@ export const CreateListing = ({
   const open = state.listings.filter((listing) => listing.quantity > 0 && listing.user_id === state.viewer?.id).length;
   const store = account === 'personal' ? 'Your pack' : 'Country storage';
   const total = Number(price) * Number(quantity);
+  let materialsBlocked: boolean | undefined = false;
+  if (selling && (!held[item] || Number(quantity) > held[item]))
+    materialsBlocked = open < LISTING_LIMIT ? true : undefined;
+  const blockerRemedy = useBlockerTracking({
+    action: 'create_listing',
+    conditions: {
+      insufficient_materials: materialsBlocked,
+      permission_denied: !canPlay,
+    },
+    scope: `${state.viewer?.id}:${kind}:${item}`,
+    screen: 'market',
+    tournamentId: state.tournament.id,
+  });
 
   let problem = '';
   if (open >= LISTING_LIMIT)
@@ -298,7 +312,10 @@ export const CreateListing = ({
         <AccountField
           label={selling ? 'Sell from' : 'Pay from'}
           mode={selling ? 'goods' : 'tnb'}
-          onChange={onAccount}
+          onChange={(next) => {
+            blockerRemedy('insufficient_materials', 'switch_material_source');
+            onAccount(next);
+          }}
           value={account}
         />
         <S.Total>

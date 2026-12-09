@@ -27,6 +27,7 @@ import EmptyState from '../components/EmptyState';
 import Flag from '../components/Flag';
 import PlayerAvatar from '../components/PlayerAvatar';
 import {canCancelListing} from '../economy';
+import useBlockerTracking from '../useBlockerTracking';
 
 import {CreateListing, ListingKind, ListingPrompt, WeaponListing} from './Create';
 import {
@@ -122,6 +123,26 @@ const Market = (props: TribesPanelProps) => {
   // The other account is offered only when it can take the whole order: pay for it and store every good
   const canSwitch = !!check.short && !!tribe && !checkOrder(state, tribe, other, lines).problem;
   const goods = lines.reduce((sum, line) => sum + line.quantity, 0);
+  const otherBlocker = check.problem ? undefined : false;
+  const blockerRemedy = useBlockerTracking({
+    action: 'fill_listings',
+    conditions: {
+      insufficient_materials: check.blockerReason === 'insufficient_materials' ? true : otherBlocker,
+      pack_full: check.blockerReason === 'pack_full' ? true : otherBlocker,
+    },
+    scope: `${state.viewer?.id}:${view}`,
+    screen: 'market',
+    tournamentId: state.tournament.id,
+    visible: trading && lines.length > 0 && !creating && !purchase,
+  });
+  const permissionRemedy = useBlockerTracking({
+    action: 'fill_listings',
+    conditions: {permission_denied: !canPlay},
+    scope: state.viewer?.id,
+    screen: 'market',
+    tournamentId: state.tournament.id,
+    visible: !closed && view !== 'mine' && !creating && !purchase,
+  });
 
   // Only the leader of a country in play buys weapons. A purchase left open when that ends is put away, so it does not
   // come back by itself later.
@@ -135,6 +156,13 @@ const Market = (props: TribesPanelProps) => {
     const timer = window.setTimeout(() => setReceipt(null), RECEIPT_TIME);
     return () => window.clearTimeout(timer);
   }, [receipt]);
+
+  const handleAccount = (next: TribesAccount) => {
+    if (next === account) return;
+    blockerRemedy('pack_full', 'switch_material_source');
+    blockerRemedy('insufficient_materials', 'switch_material_source');
+    setAccount(next);
+  };
 
   const handleAmount = (listing: TribesListing, text: string) => {
     // A request takes no more than the player holds, an offer no more than it has left
@@ -284,7 +312,7 @@ const Market = (props: TribesPanelProps) => {
           <TriangleAlert aria-hidden size={14} />
           <span>{check.problem}</span>
           {canSwitch && (
-            <button onClick={() => setAccount(other)} type="button">
+            <button onClick={() => handleAccount(other)} type="button">
               Pay from {PLACES.tnb[other]}
             </button>
           )}
@@ -328,7 +356,15 @@ const Market = (props: TribesPanelProps) => {
             Join a country to buy and sell. Your personal listings stay on the market and still pay your wallet.
           </div>
           {go && (
-            <S.Button $secondary $size="small" onClick={() => go('rosters')} type="button">
+            <S.Button
+              $secondary
+              $size="small"
+              onClick={() => {
+                permissionRemedy('permission_denied', 'join_country');
+                go('rosters');
+              }}
+              type="button"
+            >
               Find a country
             </S.Button>
           )}
@@ -389,6 +425,7 @@ const Market = (props: TribesPanelProps) => {
             onConfirm={(value) => setConfirming(value?.id ?? null)}
             state={state}
             tribe={tribe}
+            visible={!creating && !purchase}
           />
         ) : (
           <Offer
@@ -402,6 +439,7 @@ const Market = (props: TribesPanelProps) => {
             onPlace={handlePlace}
             state={state}
             tribe={tribe}
+            visible={!creating && !purchase}
           />
         ),
       )}
@@ -449,7 +487,7 @@ const Market = (props: TribesPanelProps) => {
               <input
                 checked={account === 'personal'}
                 name="market-account"
-                onChange={() => setAccount('personal')}
+                onChange={() => handleAccount('personal')}
                 type="radio"
                 value="personal"
               />
@@ -466,7 +504,7 @@ const Market = (props: TribesPanelProps) => {
               <input
                 checked={account === 'tribe'}
                 name="market-account"
-                onChange={() => setAccount('tribe')}
+                onChange={() => handleAccount('tribe')}
                 type="radio"
                 value="tribe"
               />

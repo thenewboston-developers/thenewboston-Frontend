@@ -24,6 +24,7 @@ import PlotMap, {PlotSelection} from '../PlotMap';
 import {footprintSize, groundProblems, suggestSpot, terrainAt} from '../PlotMap/model';
 import {usePlotDetail} from '../PlotMap/usePlotDetail';
 import * as S from '../Styles';
+import useBlockerTracking from '../useBlockerTracking';
 import WorldMap, {MapRange} from '../WorldMap';
 import {capitalOf} from '../WorldMap/terrain';
 
@@ -166,6 +167,26 @@ const World = ({act, busy, canPlay, go, now, state, tribe, uploadEmblem}: Tribes
   const opened = inside && opensPlace(catalog, inside, own) ? inside : null;
   // The marketplace and the town hall are whole pages, which open below the plot's card instead of inside it
   const page = !!opened && isPage(opened.item);
+  const claimSchedule = schedule(state, now, plot?.settlement_seconds ?? 0);
+  const claimMaterialsShort = Object.entries(plot?.claim_costs ?? {}).some(
+    ([good, quantity]) => (tribe?.inventory?.[good] ?? 0) < quantity,
+  );
+  const claimTreasuryReady = !!plot && (tribe?.treasury ?? 0) >= plot.price;
+  let claimMaterialsBlocked: boolean | undefined = false;
+  if (claimMaterialsShort) claimMaterialsBlocked = claimTreasuryReady && !claimSchedule.problem ? true : undefined;
+  let claimQueueBlocked: boolean | undefined = false;
+  if (claimSchedule.finish - now > catalog.queue_seconds * 1000)
+    claimQueueBlocked = claimTreasuryReady && claimSchedule.problem === 'queue' ? true : undefined;
+  useBlockerTracking({
+    action: 'purchase_land',
+    // An earlier check can hide a later blocker without proving that it cleared.
+    conditions: {insufficient_materials: claimMaterialsBlocked, queue_full: claimQueueBlocked},
+    screen: 'world',
+    scope: `${state.viewer?.id}:${plot?.id}`,
+    tournamentId: state.tournament.id,
+    visible: !!shown && !inside && adjacent && canPlay && !plot?.claim,
+    workKind: 'claim',
+  });
   // A weapon in hand shows on the world map how far it would reach from this plot and which countries lie within
   // that. A selected weapon shows its reach and its target.
   const held = item ? catalog.units[item] : undefined;

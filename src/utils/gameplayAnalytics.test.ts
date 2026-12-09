@@ -68,3 +68,35 @@ it('does not let malformed metadata or capture failures break gameplay', () => {
   });
   expect(() => captureGameplayEvent('game_ready', 'tribes')).not.toThrow();
 });
+
+it('allows bounded blocker context and remedy identifiers but rejects arbitrary messages and payloads', () => {
+  captureGameplayEvent('game_blocker_remedy_clicked', 'tribes', {
+    action: 'queue_job',
+    screen: 'world',
+    tournament_id: 12,
+    reason: 'insufficient_materials',
+    remedy: 'gather_materials',
+    message: 'private failure',
+    payload: {item: 'private value'},
+  } as any);
+  expect(captureAnalyticsEvent).toHaveBeenLastCalledWith('game_blocker_remedy_clicked', {
+    activity_type: 'player',
+    game: 'tribes',
+    action: 'queue_job',
+    screen: 'world',
+    tournament_id: 12,
+    reason: 'insufficient_materials',
+    remedy: 'gather_materials',
+  });
+  captureGameplayEvent('game_blocker_resolved', 'tribes', {
+    action: 'private action',
+    screen: 'private screen',
+    tournament_id: Infinity,
+    reason: 'private reason',
+    remedy: 'private remedy',
+  });
+  expect(captureAnalyticsEvent).toHaveBeenLastCalledWith('game_blocker_resolved', {
+    activity_type: 'observation',
+    game: 'tribes',
+  });
+});

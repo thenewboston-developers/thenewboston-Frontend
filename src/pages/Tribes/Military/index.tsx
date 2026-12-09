@@ -24,6 +24,7 @@ import PlotMap, {PlotSelection} from '../PlotMap';
 import {suggestSpot} from '../PlotMap/model';
 import {usePlotDetail} from '../PlotMap/usePlotDetail';
 import * as S from '../Styles';
+import useBlockerTracking from '../useBlockerTracking';
 import PlotStage, {revealStage} from '../World/PlotStage';
 import WorldMap, {MapRange, MapWeapon} from '../WorldMap';
 
@@ -62,6 +63,14 @@ const Military = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps)
   const leader = !!tribe && tribe.leader_id === state.viewer?.id;
   // Only the elected leader of a country in play moves and aims its weapons
   const commanding = leader && canPlay;
+  useBlockerTracking({
+    action: 'deploy',
+    conditions: {permission_denied: !leader},
+    screen: 'military',
+    scope: `${state.viewer?.id}:${tribe?.id}`,
+    tournamentId: state.tournament.id,
+    visible: !!tribe,
+  });
   // The world map with the open weapon's orders under it
   const deck = useRef<HTMLDivElement>(null);
   const mapStage = useRef<HTMLDivElement>(null);
