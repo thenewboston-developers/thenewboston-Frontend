@@ -23,8 +23,8 @@ const TICKS = [0.25, 0.5, 0.75, 1];
 
 const sentence = (text: string) => text.replace(/^./, (char) => char.toUpperCase());
 
-// The queue's length as a bar, where each job takes the share its time does. Pointing at a part of the bar says what
-// is queued then.
+// The queue's length as a bar, where each job takes the share its time does, with how much is queued and how much
+// more fits written above it. Pointing at a part of the bar says what is queued then.
 const Timeline = ({
   mate,
   now,
@@ -104,6 +104,20 @@ const Timeline = ({
       aria-label={`${span(queue.bookedSeconds)} of work queued. ${span(queue.freeSeconds)} more fits.`}
       role="img"
     >
+      <S.TimelineSummary>
+        {jobs.length ? (
+          <>
+            <span>
+              <strong>{span(queue.bookedSeconds)}</strong> queued
+            </span>
+            <span>{span(queue.freeSeconds)} more fits</span>
+          </>
+        ) : (
+          <span>
+            <strong>{span(queue.freeSeconds)}</strong> free in {mate ? 'their' : 'your'} queue
+          </span>
+        )}
+      </S.TimelineSummary>
       <S.TimelineTrack {...tip.bar}>
         {jobs.map((job) => {
           const start = Math.max(now, Date.parse(job.start_at));

@@ -271,8 +271,11 @@ describe('the work queue', () => {
     state.jobs = [job({completed: 1}), gathering({...waiting, end_at: '2026-12-10T15:00:00Z', id: 2, item: 'wheat'})];
     await render(state);
     const queue = card('Work queue');
-    expect(queue).toHaveTextContent('3hqueued · 21h more fits');
-    expect(queue.querySelector('[role="img"]')).toHaveAttribute('aria-label', '3h of work queued. 21h more fits.');
+    const timeline = queue.querySelector('[role="img"]')!;
+    // The totals are written right above the bar they describe, not beside the card's title
+    expect(timeline.firstElementChild).toHaveTextContent('3h queued21h more fits');
+    expect(queue.querySelector('h2')!.parentElement!.parentElement).not.toHaveTextContent('queued');
+    expect(timeline).toHaveAttribute('aria-label', '3h of work queued. 21h more fits.');
     // Bread made by hand is tied to no plot, and it goes back to where its wheat came from
     expect(queue).toHaveTextContent('Crafting nowBreadGoes back to the food store');
     expect(queue.querySelector('[role="timer"]')).toHaveAttribute('aria-label', '1h 0m 0s left');
@@ -338,7 +341,8 @@ describe('the work queue', () => {
 
   it('says how much more fits where the timeline is empty', async () => {
     await render();
-    const track = card('Work queue').querySelector('[role="img"]')!.firstElementChild!;
+    // The bar itself, under the totals written above it
+    const track = card('Work queue').querySelector('[role="img"]')!.children[1];
     await point(track);
     expect(tip()).toHaveTextContent('Nothing queued');
     expect(tip()).toHaveTextContent('Free now · 24h of work fits');
@@ -697,7 +701,7 @@ describe('the work queue', () => {
     });
     expect(container).toHaveTextContent('Nothing in your queue');
     expect(container).toHaveTextContent('Gather or craft on the Work tab, or build on the world map.');
-    expect(container).toHaveTextContent('24hfree in your queue');
+    expect(container.querySelector('[role="img"]')!.firstElementChild).toHaveTextContent('24h free in your queue');
     await click(button('Queue work'));
     expect(go).toHaveBeenCalledWith('work');
   });

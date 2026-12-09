@@ -1283,32 +1283,13 @@ export const Places = styled.div`
   }
 `;
 
-export const QueueFigure = styled.div`
-  text-align: right;
-
-  strong {
-    color: ${palette.text};
-    display: block;
-    font-feature-settings: 'tnum';
-    font-size: 22px;
-    font-weight: 750;
-    letter-spacing: -0.03em;
-    line-height: 1.15;
-  }
-
-  span {
-    color: ${palette.muted};
-    font-size: 12px;
-    font-weight: 600;
-  }
-`;
-
 export const QueueHead = styled.div`
   align-items: flex-end;
   display: flex;
   flex-wrap: wrap;
   gap: 8px 16px;
   justify-content: space-between;
+  margin-bottom: 14px;
 
   h2 {
     margin: 0;
@@ -1321,14 +1302,6 @@ export const QueueHead = styled.div`
 
 export const QueueHint = styled(UHint)`
   margin-top: 14px;
-`;
-
-export const QueueSide = styled.div`
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  justify-content: flex-end;
 `;
 
 export const Quick = styled.div`
@@ -1622,6 +1595,29 @@ export const TimelineSegment = styled.span<{$kind: Kind; $running: boolean}>`
   }
 
   ${still};
+`;
+
+// What the bar holds, in words: the work queued at its start, and the room left at its end
+export const TimelineSummary = styled.div`
+  align-items: baseline;
+  color: ${palette.muted};
+  display: flex;
+  flex-wrap: wrap;
+  font-feature-settings: 'tnum';
+  font-size: 12.5px;
+  font-weight: 600;
+  gap: 2px 12px;
+  justify-content: space-between;
+  margin-bottom: 8px;
+
+  strong {
+    color: ${palette.text};
+    font-size: 20px;
+    font-weight: 750;
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+    margin-right: 2px;
+  }
 `;
 
 export const TimelineTicks = styled.div`
