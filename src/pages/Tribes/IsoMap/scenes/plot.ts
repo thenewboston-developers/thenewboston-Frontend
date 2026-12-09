@@ -30,7 +30,7 @@ import {instanceModel, InstanceSet} from '../engine/instances';
 import {disposeObject, IsoEngine} from '../engine/IsoEngine';
 import {animatePivots, collectPivots} from '../engine/motion';
 import {grainTexture, waterNormalTexture} from '../engine/textures';
-import {linksOf, Piece} from '../links';
+import {joins, linksOf, Piece} from '../links';
 import {modelFor} from '../models';
 import {bakedGroup, BakedModel, bakeModel} from '../models/bake';
 import {beam, chunk, group} from '../models/kit';
@@ -63,6 +63,24 @@ const PROBLEM_COLORS: Record<GhostProblem, string> = {
 // pixels, so when the map is zoomed out it reaches further than 0.03 tiles, to stay at least a pixel and a half wide
 // on screen.
 const FRAME_EDGE: FrameEdge = {color: palette.ink, opacity: 0.85, pixels: 1.5, width: 0.03};
+
+// Everything on the plot stands back this far from the edges of its footprint, so a strip of the plot's own ground
+// shows around it and neighbours never crowd each other. Walls and barricades fill their tile: they carry on into the
+// next piece of their kind across the edge.
+const MARGIN = 0.2;
+
+const roomFor = (piece: {item: string; size: number}) =>
+  joins(piece) ? 1 : Math.max(0.5, (piece.size - 2 * MARGIN) / piece.size);
+
+// `parts`, drawn across a footprint `size` tiles wide, shrunk by `scale` about the footprint's middle
+const standBack = (size: number, scale: number, ...parts: Object3D[]) => {
+  const lot = new Group();
+  lot.add(...parts);
+  const inset = (size * (1 - scale)) / 2;
+  lot.position.set(inset, 0, inset);
+  lot.scale.setScalar(scale);
+  return lot;
+};
 
 const tileKey = (x: number, y: number) => y * SIZE + x;
 
@@ -396,7 +414,9 @@ export class PlotScene {
     if (!this.ghost || this.ghost.key !== key) {
       this.clearGhost();
       const model = bakeModel(modelFor(ghost.item)({color: ghost.color, level: 1, links, seed: 1, size: ghost.size}));
-      const body = bakedGroup(model);
+      const scale = roomFor(ghost);
+      const body = new Group();
+      body.add(standBack(ghost.size, scale, bakedGroup(model)));
       const material = new MeshStandardMaterial({
         depthWrite: true,
         flatShading: true,
@@ -412,7 +432,7 @@ export class PlotScene {
         mesh.renderOrder = 4;
       });
       this.objects.add(body);
-      this.ghost = {body, height: model.height, key, material};
+      this.ghost = {body, height: model.height * scale, key, material};
     }
     this.ghost.material.color.set(ghost.valid ? '#d4f2cf' : '#f6c0b4');
     this.ghost.body.position.set(ghost.x, 0, ghost.y);
@@ -477,7 +497,11 @@ export class PlotScene {
     );
     const object = new Group();
     const body = bakedGroup(model);
-    object.add(body);
+    const scale = roomFor(entity);
+    // Clipping planes cut in world space, so the cut follows the height the building has once shrunk
+    const height = model.height * scale;
+    const lot = standBack(entity.size, scale, body);
+    object.add(lot);
     object.position.set(entity.x, 0, entity.y);
     object.userData.entityId = entity.id;
     let planes: Placed['planes'] = null;
@@ -517,12 +541,12 @@ export class PlotScene {
         mesh.castShadow = false;
         mesh.receiveShadow = false;
       });
-      object.add(sketch, scaffold(entity.size, model.height, false));
+      lot.add(sketch, scaffold(entity.size, model.height, false));
     } else if (entity.status === 'upgrading') {
-      object.add(scaffold(entity.size, model.height, true));
+      lot.add(scaffold(entity.size, model.height, true));
     }
     this.objects.add(object);
-    return {entity, height: model.height, key: entityKey(entity, links), object, pivots: collectPivots(body), planes};
+    return {entity, height, key: entityKey(entity, links), object, pivots: collectPivots(body), planes};
   }
 
   // The selected or hovered outline covers a whole building when the tile is part of one
