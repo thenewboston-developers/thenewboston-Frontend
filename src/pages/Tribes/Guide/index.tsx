@@ -24,8 +24,8 @@ import {
 } from 'lucide-react';
 
 import battleArt from 'assets/tribes-guide/battle-preparation.webp';
-import harvestArt from 'assets/tribes-guide/harvest-and-store.svg';
-import countryCover from 'assets/tribes-tournaments/countries-playground-v1.webp';
+import countryCover from 'assets/tribes-guide/country-settlement.webp';
+import harvestArt from 'assets/tribes-guide/harvest-and-store.webp';
 import {TribesState} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
@@ -161,7 +161,10 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
           </a>
         </div>
         <div className="hero-art">
-          <img alt="Illustrated island country with houses, trees, a watchtower and wheat fields" src={countryCover} />
+          <img
+            alt="A timber settlement with cottages, a watchtower and golden wheat fields in a pine-covered mountain valley"
+            src={countryCover}
+          />
           <span className="art-caption">
             <MapPin aria-hidden size={13} /> Different lands. Shared possibilities.
           </span>
