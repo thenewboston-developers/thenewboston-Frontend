@@ -156,7 +156,7 @@ export const FieldGuide = styled.article`
     height: 100%;
     inset: 0;
     object-fit: cover;
-    object-position: 57% center;
+    object-position: 85% center;
     position: absolute;
     width: 100%;
   }
