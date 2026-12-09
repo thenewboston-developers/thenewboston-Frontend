@@ -23,7 +23,7 @@ import {
   Warehouse,
 } from 'lucide-react';
 
-import battleArt from 'assets/tribes-guide/battle-preparation-v1.webp';
+import battleArt from 'assets/tribes-guide/battle-preparation.webp';
 import harvestArt from 'assets/tribes-guide/harvest-and-store.svg';
 import countryCover from 'assets/tribes-tournaments/countries-playground-v1.webp';
 import {TribesState} from 'types/tribes';
@@ -721,10 +721,13 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
               need to be online.
             </p>
             <img
-              alt="A catapult and defensive stone walls prepared for battle"
+              alt="A timber catapult and a fortified stone wall stand ready in a forest clearing"
               className="battle-art"
+              decoding="async"
+              height={400}
               loading="lazy"
               src={battleArt}
+              width={1040}
             />
             <div className="battle-path">
               <span>

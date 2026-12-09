@@ -212,7 +212,7 @@ const Games: SFC = ({className}) => (
           >
             <S.Artwork>
               <S.Cover
-                alt="A fortified timber settlement with golden banners, pine forests, and sunlit alpine mountains"
+                alt="A timber great hall behind an open palisade gate with a golden banner in a forested mountain valley"
                 height={600}
                 src={tribesThumbnail}
                 width={900}

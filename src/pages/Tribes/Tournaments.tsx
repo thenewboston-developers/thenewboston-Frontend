@@ -3,6 +3,7 @@ import {useSelector} from 'react-redux';
 import {Link} from 'react-router-dom';
 import {ArrowLeft, ArrowRight, BookOpen, Check, Clock, LogIn, RefreshCw, Users} from 'lucide-react';
 
+import worldsCollideCover from 'assets/tribes-tournaments/worlds-collide.webp';
 import {PATH_AUTHENTICATION} from 'constants/paths';
 import {getSelf} from 'selectors/state';
 import {TribesTournament} from 'types/tribes';
@@ -87,7 +88,9 @@ const Tournaments = () => {
     <S.TournamentCard $flush as="article" key={entry.id}>
       <S.CoverFrame>
         <S.CoverLink aria-label={`View ${entry.title}`} to={`/tribes/tournaments/${entry.id}/home`}>
-          <TournamentCover src={entry.cover_image} />
+          <TournamentCover
+            src={entry.id === 4 && entry.title === 'Worlds Collide' ? worldsCollideCover : entry.cover_image}
+          />
         </S.CoverLink>
         <S.CoverBadges>
           <S.CoverPill>
