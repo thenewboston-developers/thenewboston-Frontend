@@ -10,6 +10,7 @@ import {
   TribesRemovalCheck,
   TribesState,
   TribesTournament,
+  TribesTradesPage,
   TribesTransferCheck,
 } from 'types/tribes';
 import {authorizationHeaders} from 'utils/authentication';
@@ -111,6 +112,19 @@ export const getTribesActivity = async (
   const response = await axios.get(`${BASE_URL}/activity`, {
     ...authorizationHeaders(),
     params: {tournament_id: tournamentId, before},
+    signal,
+  });
+  return response.data;
+};
+
+// The public log of a tournament's market, newest trade first. Anyone may read it, signed in or not.
+export const getTribesTrades = async (
+  tournamentId: number,
+  before?: number,
+  signal?: AbortSignal,
+): Promise<TribesTradesPage> => {
+  const response = await axios.get(`${BASE_URL}/trades`, {
+    params: {tournament_id: tournamentId, ...(before === undefined ? {} : {before})},
     signal,
   });
   return response.data;

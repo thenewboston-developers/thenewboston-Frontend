@@ -26,6 +26,14 @@ export const plural = (value: number, noun: string) => `${count(value)} ${noun}$
 export const date = (value: string) => new Date(value).toLocaleString([], {dateStyle: 'medium', timeStyle: 'short'});
 export const time = (value: string) => new Date(value).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
 export const day = (value: string) => new Date(value).toLocaleDateString([], {day: 'numeric', month: 'short'});
+const midnight = (value: number | string) => new Date(value).setHours(0, 0, 0, 0);
+// The heading over one day of a log: "Today", "Yesterday", or the date
+export const dayName = (value: string, now: number) => {
+  const days = Math.round((midnight(now) - midnight(value)) / 86400000);
+  if (days === 0) return 'Today';
+  if (days === 1) return 'Yesterday';
+  return new Date(value).toLocaleDateString([], {day: 'numeric', month: 'short', weekday: 'short'});
+};
 export const duration = (seconds: number, showSeconds = false) => {
   if (showSeconds) {
     const total = Math.max(0, Math.ceil(seconds));

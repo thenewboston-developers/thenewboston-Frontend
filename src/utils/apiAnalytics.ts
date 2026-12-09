@@ -24,6 +24,7 @@ const API_OPERATIONS: Record<string, string> = {
   'GET /tribes/tournaments': 'tribes_tournaments_load',
   'GET /tribes/state': 'tribes_state_load',
   'GET /tribes/activity': 'tribes_activity_load',
+  'GET /tribes/trades': 'tribes_trades_load',
   'GET /tribes/messages': 'tribes_messages_load',
   'POST /tribes/actions': 'tribes_action',
   'POST /tribes/emblem': 'tribes_emblem_upload',

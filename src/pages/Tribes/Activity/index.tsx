@@ -26,7 +26,7 @@ import {TribesJob, TribesPanelProps, TribesState} from 'types/tribes';
 import {isCancellationError} from 'utils/errors';
 
 import ItemIcon, {ITEM_ICON_KEYS} from '../art/ItemIcon';
-import {count, date, duration, label, time} from '../common';
+import {count, date, dayName, duration, label, time} from '../common';
 import EmptyState from '../components/EmptyState';
 import PlayerAvatar from '../components/PlayerAvatar';
 import {useAlert} from '../notices';
@@ -37,7 +37,6 @@ import * as S from './Styles';
 
 const jobDoing = (job: TribesJob) => `${label(job.kind)} ${label(job.item).toLowerCase()}`;
 
-const DAY = 86400000;
 // The mark beside each entry, for what it did: its picture and what it is called for a screen reader
 const DEEDS: Record<Deed, {icon: LucideIcon; name: string}> = {
   build: {icon: Hammer, name: 'Building'},
@@ -67,16 +66,6 @@ const TOPICS: [Topic, string][] = [
   ['land', 'Land & army'],
   ['tribe', 'Country'],
 ];
-
-const midnight = (value: number | string) => new Date(value).setHours(0, 0, 0, 0);
-
-// The heading over one day of the record
-const dayName = (value: string, now: number) => {
-  const days = Math.round((midnight(now) - midnight(value)) / DAY);
-  if (days === 0) return 'Today';
-  if (days === 1) return 'Yesterday';
-  return new Date(value).toLocaleDateString([], {day: 'numeric', month: 'short', weekday: 'short'});
-};
 
 // What a teammate has in hand right now, from the tribe's own jobs
 const occupation = (jobs: TribesJob[], userId: number, now: number) => {

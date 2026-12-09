@@ -11,7 +11,8 @@ import {placeName} from '../places';
 
 export type Category = 'all' | 'food' | 'raw' | 'refined' | 'tools' | 'weapons';
 export type Sort = 'available' | 'item' | 'newest' | 'price-high' | 'price-low';
-export type View = 'mine' | 'sale' | 'wanted';
+// The listing tabs, and the log of trades already made
+export type View = 'log' | 'mine' | 'sale' | 'wanted';
 
 export interface OrderLine {
   listing: TribesListing;

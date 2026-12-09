@@ -2,8 +2,16 @@ import {act} from 'react';
 import {createRoot, Root} from 'react-dom/client';
 import {MemoryRouter} from 'react-router-dom';
 
-import {getTribesPlot} from 'api/tribes';
-import {TribesBuilding, TribesPanelProps, TribesPlotDetail, TribesState, TribesUnit} from 'types/tribes';
+import {getTribesPlot, getTribesTrades} from 'api/tribes';
+import {
+  TribesBuilding,
+  TribesPanelProps,
+  TribesPlotDetail,
+  TribesState,
+  TribesTrade,
+  TribesTradesPage,
+  TribesUnit,
+} from 'types/tribes';
 import {captureAnalyticsEvent} from 'utils/analytics';
 
 import {testState} from '../testState';
@@ -11,7 +19,7 @@ import {testState} from '../testState';
 import Market from './index';
 
 jest.mock('utils/analytics', () => ({captureAnalyticsEvent: jest.fn()}));
-jest.mock('api/tribes', () => ({getTribesPlot: jest.fn()}));
+jest.mock('api/tribes', () => ({getTribesPlot: jest.fn(), getTribesTrades: jest.fn()}));
 jest.mock('../useTribes', () => ({errorMessage: () => 'Could not load plot.'}));
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -58,6 +66,28 @@ const rows = (title: string) =>
       ?.querySelectorAll('li') ?? [],
   );
 const search = () => container.querySelector<HTMLInputElement>('input[type="search"]')!;
+// A trade in the market's log: by default sam of India bought wheat from the opening market, as many as its ID
+const trade = (id: number, fields: Partial<TribesTrade> = {}): TribesTrade => ({
+  buyer: {account: 'personal', avatar: null, tribe_id: 2, user_id: 3, username: 'sam'},
+  created_at: state.server_time,
+  id,
+  item: 'wheat',
+  price: 1,
+  quantity: id,
+  seller: null,
+  total: id,
+  ...fields,
+});
+const tradePage = (results: TribesTrade[], fields: Partial<TribesTradesPage> = {}): TribesTradesPage => ({
+  count: results.length,
+  next_before: null,
+  results,
+  volume: results.reduce((sum, entry) => sum + entry.total, 0),
+  ...fields,
+});
+const tradeRows = () => Array.from(container.querySelectorAll('[aria-label="Trade log"] li'));
+// What a row of the log says, with its spaces evened out
+const says = (row: Element) => row.textContent!.replace(/\s+/g, ' ');
 const submit = async (form: HTMLFormElement | null) =>
   act(async () => {
     form!.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
@@ -135,6 +165,8 @@ beforeEach(() => {
       tiles: Array.from({length: 256}, (_, index) => ({terrain: 'grass', x: index % 16, y: Math.floor(index / 16)})),
     }),
   );
+  jest.mocked(getTribesTrades).mockReset();
+  jest.mocked(getTribesTrades).mockResolvedValue(tradePage([]));
   // maya leads the United States and holds 5 timber; sam lives in India
   state.listings = [
     {id: 11, kind: 'sell', item: 'wheat', quantity: 50, price: 1, user_id: null, tribe_id: null, account: 'tribe'},
@@ -857,4 +889,87 @@ test('a higher priority market warning does not resolve a full pack', async () =
     'game_blocker_resolved',
     expect.objectContaining({reason: 'pack_full'}),
   );
+});
+
+test('shows every trade in a public log: who bought how many of what, from whom and for how much', async () => {
+  const yesterday = new Date(Date.parse(state.server_time) - 86400000).toISOString();
+  jest.mocked(getTribesTrades).mockResolvedValue(
+    tradePage([
+      trade(9, {
+        buyer: {account: 'tribe', avatar: null, tribe_id: 1, user_id: 2, username: 'alex'},
+        item: 'bread',
+        price: 4,
+        quantity: 6,
+        seller: {account: 'tribe', avatar: null, tribe_id: 2, user_id: null, username: null},
+        total: 24,
+      }),
+      trade(8, {
+        item: 'timber',
+        price: 3,
+        quantity: 5,
+        seller: {account: 'personal', avatar: null, tribe_id: 1, user_id: 1, username: 'maya'},
+        total: 15,
+      }),
+      trade(7, {created_at: yesterday}),
+    ]),
+  );
+  await render({canPlay: false, state: {...state, viewer: null}, tribe: undefined});
+  expect(getTribesTrades).toHaveBeenCalledWith(state.tournament.id, undefined, expect.any(AbortSignal));
+  expect(radio('market-view', 'log').closest('label')).toHaveTextContent('Trades3');
+  await click(radio('market-view', 'log'));
+  expect(container.querySelector('input[type="search"]')).toBeNull();
+  expect(container.querySelector('form')).toBeNull();
+  expect(container).toHaveTextContent('3 trades · 46 TNB changed hands');
+  const days = Array.from(container.querySelectorAll('[aria-label="Trade log"] h3'));
+  expect(days.map((day) => day.textContent)).toEqual(['Today', 'Yesterday']);
+  const [bread, timber, wheat] = tradeRows();
+  expect(bread).toHaveTextContent('6 bread');
+  expect(bread).toHaveTextContent('4 TNB each');
+  expect(says(bread)).toMatch(/Buyer.*United States · by alex.*Seller.*India.*24 TNB/);
+  expect(bread).not.toHaveTextContent('India · by');
+  expect(says(timber)).toMatch(/Buyer.*sam · India.*Seller.*maya · United States.*15 TNB/);
+  expect(timber.querySelector('a[href="/profile/1"]')).not.toBeNull();
+  expect(says(wheat)).toMatch(/Seller.*Opening market/);
+});
+
+test('reads the newest trades again when a listing changes, and older trades when asked', async () => {
+  jest.mocked(getTribesTrades).mockResolvedValueOnce(tradePage([trade(8)], {count: 2, next_before: 8, volume: 13}));
+  await render();
+  await click(radio('market-view', 'log'));
+  expect(tradeRows()).toHaveLength(1);
+  jest.mocked(getTribesTrades).mockResolvedValueOnce(tradePage([trade(5)], {count: 2, volume: 13}));
+  await click(button('Show older trades'));
+  expect(getTribesTrades).toHaveBeenLastCalledWith(state.tournament.id, 8, expect.any(AbortSignal));
+  expect(tradeRows().map((row) => row.querySelector('strong')?.textContent)).toEqual(['8 wheat', '5 wheat']);
+  expect(button('Show older trades')).toBeUndefined();
+  // Someone buys elsewhere: the snapshot shows a listing with less left, and the newest page is laid over the log
+  jest
+    .mocked(getTribesTrades)
+    .mockResolvedValueOnce(tradePage([trade(12), trade(8)], {count: 3, next_before: 8, volume: 25}));
+  state = {...state, listings: state.listings.map((entry) => (entry.id === 11 ? {...entry, quantity: 38} : entry))};
+  await render();
+  expect(getTribesTrades).toHaveBeenCalledTimes(3);
+  expect(tradeRows().map((row) => row.querySelector('strong')?.textContent)).toEqual([
+    '12 wheat',
+    '8 wheat',
+    '5 wheat',
+  ]);
+  expect(radio('market-view', 'log').closest('label')).toHaveTextContent('Trades3');
+  expect(container).toHaveTextContent('3 trades · 25 TNB changed hands');
+  expect(button('Show older trades')).toBeUndefined();
+  // A snapshot with the same listings asks for nothing
+  state = {...state};
+  await render();
+  expect(getTribesTrades).toHaveBeenCalledTimes(3);
+});
+
+test('says when the trade log could not be read, and reads it again when asked', async () => {
+  jest.mocked(getTribesTrades).mockRejectedValueOnce(new Error('offline'));
+  await render();
+  await click(radio('market-view', 'log'));
+  expect(container).toHaveTextContent('The trade log could not be loaded.');
+  await click(button('Try again'));
+  expect(getTribesTrades).toHaveBeenCalledTimes(2);
+  expect(container).toHaveTextContent('No trades yet');
+  expect(radio('market-view', 'log').closest('label')).toHaveTextContent('Trades0');
 });

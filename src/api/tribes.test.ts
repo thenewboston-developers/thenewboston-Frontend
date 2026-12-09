@@ -10,6 +10,7 @@ import {
   getTribesPlot,
   getTribesState,
   getTribesTournaments,
+  getTribesTrades,
   markTribesMessagesRead,
   performTribesAction,
   uploadTribeEmblem,
@@ -49,6 +50,22 @@ test('game reads and private pagination always carry the selected tournament ID'
     expect.stringMatching(/\/tribes\/messages$/),
     expect.objectContaining({params: {tournament_id: 10, before: 23}, signal}),
   );
+});
+
+test('the public trade log is read without signing in, from the newest trade or before a given one', async () => {
+  const {signal} = new AbortController();
+  const page = {count: 0, next_before: null, results: [], volume: 0};
+  jest.mocked(axios.get).mockResolvedValueOnce({data: page});
+  expect(await getTribesTrades(4, undefined, signal)).toEqual(page);
+  expect(axios.get).toHaveBeenLastCalledWith(expect.stringMatching(/\/tribes\/trades$/), {
+    params: {tournament_id: 4},
+    signal,
+  });
+  await getTribesTrades(4, 120);
+  expect(axios.get).toHaveBeenLastCalledWith(expect.stringMatching(/\/tribes\/trades$/), {
+    params: {before: 120, tournament_id: 4},
+    signal: undefined,
+  });
 });
 
 test('a search for someone to invite names the tournament and what was typed', async () => {
