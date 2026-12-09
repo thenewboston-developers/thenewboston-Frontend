@@ -1,20 +1,13 @@
 # Tribes Games thumbnail
 
-`src/assets/tribes-thumbnail.webp` is the 900 × 600 Games list artwork: a fortified timber settlement with golden banners, pine forests, and sunlit alpine mountains. The upper-left mountains and sky leave room for the existing card badge. The palette and architecture follow the Tribes hero scene and shared theme.
+`src/assets/tribes-thumbnail.webp` is the 900 × 600 Games list artwork: a realistic timber great hall behind an open palisade gate and a golden banner, set in a forested mountain valley. One strong architectural focal point keeps the settlement recognizable at card size while natural materials and atmospheric lighting match the game.
 
 Created with the built-in image generation tool at 1536 × 1024, then exported with `cwebp -q 86 -m 6 -resize 900 600`. The original PNG is kept outside the repository; the previous SVG illustration is retained.
 
 ## Generation prompt
 
 ```text
-Use case: stylized-concept
-Asset type: premium Tribes strategy game thumbnail for the thenewboston games gallery, landscape 3:2, 1536 by 1024 pixels.
-Primary request: Create an exceptionally beautiful cinematic miniature world depicting a fortified timber settlement in a lush alpine valley. Visually polished handcrafted 3D diorama with tactile wood, stone, grass and fabric, sophisticated game key art that remains readable at only 220 pixels wide.
-Subject: one strong central timber great hall with steep warm cedar roofs, a stout wooden palisade and open gate, a taller wooden watchtower, simple golden ochre and muted red cloth banners. A winding ochre path leads from the foreground through the gate. A little wheat field and stacked cut logs hint at building an economy. Grouped evergreen pines frame the settlement, with layered blue-green snow-tipped mountains behind. No characters needed.
-Composition/framing: slightly elevated three-quarter view of a compact coherent settlement, comfortably within the center and lower two-thirds of the frame, not an aerial map. Strong large silhouette, clear inviting gate as focal point. Broad calm misty sky and distant mountains across the upper 25 percent so an existing dark UI badge in the upper left will remain readable and not cover buildings or flags. Full-bleed scene, immersive environment, no visible base, no frame.
-Lighting/mood: warm dawn sunlight from upper right, soft gold rim light across roofs and pine trees, a little valley mist, welcoming yet epic, crisp focal detail with subtle atmospheric depth.
-Color palette: deep forest and pine #11302a #17443a, moss #2c6b55, leaf #4f9a6d, warm timber #8a5a34 #b27a48, parchment #efe6d2, honey gold #e6aa3c #f6c865, restrained red #d9573b, blue-green mountains. Rich luminous green world rather than gloomy darkness.
-Constraints: no words, letters, game title, logos, watermarks, coins, modern objects, giant castles, fantasy creatures, people, interface elements, border or frame. Carefully composed premium miniature game photography, not flat vector art.
+Use case: stylized-concept. Create a mature realistic medieval strategy-game card illustration for Tribes. Landscape 3:2. The visual mood is premium grounded historical PC strategy game environment art: weathered timber, natural stone, authentic cedar roofing, rich pine forest greens, soft golden evening light and atmospheric blue-green distant mountains. Simplify the COMPOSITION, not the realism or the materials. Show ONE recognizable timber fortified great hall and one open palisade gateway with a large golden cloth pennant, a few trees at the sides and a quiet field. Buildings grounded naturally in the earth. A clear silhouette and inviting entrance; close enough to read at 220 pixels wide. Architecture is plausible, realistic proportions and subtle weathering. Painterly realism, beautiful controlled cinematic lighting, detailed at focal point but broad calm background, like refined Age of Empires game key art. Eye-level slightly elevated three-quarter camera, NOT isometric, no cutout or floating platform. Main subject around middle and lower 70%, upper-left calm dark forest/mountain atmosphere reserved for UI badge. Limited scene, no crowd, no tiny villages, no overbusy epic panoramas. NO toy aesthetic, NO clay, NO plastic, NO tabletop miniature, NO cute cartoon, NO glossy molded rounded forms. No text, lettering, game title, logos, watermark, border. Exactly one image.
 ```
 
 ## TNB branding

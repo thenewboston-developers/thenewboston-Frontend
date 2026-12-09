@@ -149,14 +149,74 @@ export const AmountButton = styled.button`
   ${still};
 `;
 
+export const BuildingsAction = styled.div`
+  margin-top: 18px;
+`;
+
 export const BuildingsCard = styled.div`
   align-items: center;
   display: grid;
-  gap: 16px 24px;
-  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 24px;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+`;
 
-  @media (max-width: 640px) {
-    grid-template-columns: minmax(0, 1fr);
+export const BuildingsSteps = styled.ol`
+  color: ${palette.text};
+  counter-reset: production-step;
+  display: grid;
+  font-size: 12px;
+  font-weight: 650;
+  gap: 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  line-height: 1.4;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  text-align: center;
+
+  li {
+    counter-increment: production-step;
+    min-width: 0;
+  }
+
+  li::before {
+    align-items: center;
+    background: ${palette.forest};
+    border-radius: 50%;
+    color: ${palette.white};
+    content: counter(production-step);
+    display: flex;
+    height: 24px;
+    justify-content: center;
+    margin: 0 auto 7px;
+    width: 24px;
+  }
+`;
+
+export const BuildingsVisual = styled.figure`
+  background: ${palette.paper};
+  border: 1px solid ${palette.lineSoft};
+  border-radius: 16px;
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+
+  img {
+    display: block;
+    height: auto;
+    width: 100%;
+  }
+
+  figcaption {
+    padding: 16px;
+  }
+
+  p {
+    color: ${palette.muted};
+    font-size: 12px;
+    line-height: 1.5;
+    margin: 14px 0 0;
+    text-align: center;
   }
 `;
 

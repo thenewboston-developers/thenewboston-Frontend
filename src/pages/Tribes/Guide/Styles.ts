@@ -992,6 +992,7 @@ export const FieldGuide = styled.article`
     aspect-ratio: 2.6;
     border-radius: 9px;
     display: block;
+    height: auto;
     margin-top: 19px;
     object-fit: cover;
     width: 100%;
