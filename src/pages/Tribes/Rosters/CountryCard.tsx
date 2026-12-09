@@ -65,7 +65,7 @@ const CountryCard = ({
   // The schedule is the same in every country, so a card shows only what differs between countries
   const {latest, ordered} = electionSchedule(country.elections);
   return (
-    <S.Card $accent={country.color}>
+    <S.OtherCountry $accent={country.color}>
       <S.CountryTitle>
         <Flag code={country.country_code} name={country.name} size={48} />
         <div>
@@ -125,7 +125,7 @@ const CountryCard = ({
           state={state}
         />
       )}
-    </S.Card>
+    </S.OtherCountry>
   );
 };
 

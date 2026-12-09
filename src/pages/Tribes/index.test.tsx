@@ -567,31 +567,28 @@ test('shows the shared election schedule once and the setup rule once above the 
   expect(countries()).not.toHaveTextContent(/Voting open|Not elected yet/);
 });
 
-test('opens the fee choice for one country at a time and closes it once the application is sent', async () => {
+test('opens the application form for one country at a time and closes it once the application is sent', async () => {
   state.viewer!.id = 99;
   state.viewer!.tribe_id = null;
   await render('rosters');
   expect(terms('United States')).toEqual(['Leader', 'Houses', 'Fee to join']);
   expect(apply('United States')).toHaveTextContent('Apply to join');
-  expect(container.querySelector('[name="payer"]')).toBeNull();
+  expect(container.querySelector('form')).toBeNull();
   await act(async () => apply('United States').click());
   expect(apply('United States')).toHaveAttribute('aria-expanded', 'true');
   await act(async () => apply('India').click());
   expect(apply('United States')).toHaveAttribute('aria-expanded', 'false');
   expect(apply('India')).toHaveAttribute('aria-expanded', 'true');
-  const payers = container.querySelectorAll<HTMLSelectElement>('[name="payer"]');
-  expect(payers).toHaveLength(1);
-  expect(document.getElementById(apply('India').getAttribute('aria-controls')!)).toContainElement(payers[0]);
-  expect(Array.from(payers[0].options).map((option) => option.textContent)).toEqual([
-    'My wallet · 1,000 TNB',
-    'India’s treasury',
-  ]);
-  expect(container).toHaveTextContent('Who pays the 20 TNB fee?');
-  await change(payers[0], 'tribe');
+  const forms = container.querySelectorAll('form');
+  expect(forms).toHaveLength(1);
+  expect(document.getElementById(apply('India').getAttribute('aria-controls')!)).toContainElement(forms[0]);
+  // Whoever applies pays, so the form says what it costs and offers nobody else to pay
+  expect(forms[0]).toHaveTextContent('Fee, paid from your wallet20 TNB');
+  expect(container.querySelector('[name="payer"]')).toBeNull();
   await submit('Send application');
   // The fee on screen travels with the application, so the applicant is never charged more without agreeing again
-  expect(action).toHaveBeenCalledWith('apply_join', {max_fee: 20, tribe_id: 2, payer: 'tribe'});
-  expect(container.querySelector('[name="payer"]')).toBeNull();
+  expect(action).toHaveBeenCalledWith('apply_join', {max_fee: 20, tribe_id: 2});
+  expect(container.querySelector('form')).toBeNull();
   expect(apply('India')).toHaveAttribute('aria-expanded', 'false');
 });
 

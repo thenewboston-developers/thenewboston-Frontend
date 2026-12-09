@@ -26,7 +26,7 @@ const RECEIPT: Record<ReceiptTone, {color: string; icon: string}> = {
   warning: {color: palette.goldDeep, icon: palette.gold},
 };
 
-// A country card's apply button and the fee choice it opens
+// A country card's apply button and the form it opens
 export const Apply = styled.div`
   display: grid;
   gap: 8px;
@@ -58,12 +58,21 @@ export const ApplyForm = styled.div`
   }
 `;
 
-// Every note the payer choice can show, stacked in one cell: the slot is as tall as the longest at any width
-export const ApplyHints = styled.div`
-  display: grid;
+// What joining costs, said on one line above what the player agrees to
+export const ApplyFee = styled.p`
+  align-items: baseline;
+  color: ${palette.muted};
+  display: flex;
+  font-size: 13px;
+  gap: 12px;
+  justify-content: space-between;
+  margin: 0;
 
-  > * {
-    grid-area: 1 / 1;
+  > strong {
+    color: ${palette.text};
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
   }
 `;
 
@@ -2010,5 +2019,39 @@ export const Winner = styled.div`
     font-size: 13px;
     line-height: 1.5;
     margin: 4px 0 0;
+  }
+`;
+
+// Another country's card. Its parts share rows with the cards beside it, so the Apply buttons sit level even when one
+// country has fewer citizens to list, and opening one card's form or results never moves another card's button.
+export const OtherCountry = styled(UCard)`
+  display: grid;
+  grid-row: span 5;
+  grid-template-rows: subgrid;
+  row-gap: 0;
+
+  > * {
+    align-self: start;
+    min-width: 0;
+  }
+
+  > ${CountryTitle} {
+    grid-row: 1;
+  }
+
+  > ${Summary} {
+    grid-row: 2;
+  }
+
+  > ${MemberChips} {
+    grid-row: 3;
+  }
+
+  > ${Disclosure} {
+    grid-row: 4;
+  }
+
+  > ${Apply} {
+    grid-row: 5;
   }
 `;

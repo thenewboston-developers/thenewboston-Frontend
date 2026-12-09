@@ -15,9 +15,8 @@ export interface RequestNote {
 export interface RequestView {
   // The receiving country, pictured on a request that is about the viewer themselves
   country?: Tribe;
-  // The viewer completes it: an invited player accepts, a leader approves an application. `data` travels with the
-  // answer when it changes who pays.
-  answer: null | {action: 'accept_invite' | 'approve_join'; blocked: boolean; data?: {payer: 'tribe'}; text: string};
+  // The viewer completes it: an invited player accepts, a leader approves an application
+  answer: null | {action: 'accept_invite' | 'approve_join'; blocked: boolean; text: string};
   // The viewer pays, the fee rose above what they agreed to, and somebody else is waiting on them
   confirm: boolean;
   detail: string;
@@ -84,28 +83,25 @@ export const payerNote = (payer: InvitePayer, fee: number, state: TribesState, c
 // "Canada’s treasury", but "United States’ treasury"
 export const owner = (name: string) => (name.endsWith('s') ? `${name}’` : `${name}’s`);
 
-// What a player is shown before they ask to join a country: what it costs, who can pay, and what happens next
+// What a player is shown before they ask to join a country: what it costs and what happens next. Whoever applies
+// pays the fee from their own wallet.
 export interface ApplyPlan {
   fee: number;
   // TNB in the player's own wallet
   held: number;
   note: string;
-  payer: 'personal' | 'tribe';
-  // Their wallet does not cover the fee, so only the country can be asked to pay
+  // Their wallet does not cover the fee, so they cannot apply yet
   short: boolean;
 }
 
-export const applyPlan = (state: TribesState, country: Tribe, choice: ApplyPlan['payer']): ApplyPlan => {
+export const applyPlan = (state: TribesState, country: Tribe): ApplyPlan => {
   const fee = joinFee(state, country);
   const held = state.viewer?.wallet_balance ?? 0;
   const short = held < fee;
-  const payer = short ? 'tribe' : choice;
-  let note = `Charged only if the leader approves. If the fee rises above ${count(fee)} TNB first, you are asked to agree again.`;
-  if (short)
-    note = `Joining costs ${count(fee)} TNB and you have ${count(held)}. You can ask ${country.name} to pay: its leader decides.`;
-  else if (payer === 'tribe')
-    note = `You are not charged. The leader decides whether ${owner(country.name)} treasury pays your fee.`;
-  return {fee, held, note, payer, short};
+  const note = short
+    ? `Joining costs ${count(fee)} TNB and your wallet holds ${count(held)} TNB. Add TNB to your wallet to apply.`
+    : `Your wallet holds ${count(held)} TNB. You are charged only if the leader approves. If the fee rises above ${count(fee)} TNB first, you are asked to agree again.`;
+  return {fee, held, note, short};
 };
 
 // What a move does to what the player has, said where they decide to move
@@ -134,11 +130,10 @@ export const requestView = (state: TribesState, application: TribesApplication):
   const mine = application.user_id === viewer?.id;
   const leading = !!country && country.leader_id === viewer?.id;
   const inviting = application.inviter_id === viewer?.id;
-  // An applicant who chose their own wallet and can no longer cover the fee. The leader hears it here, not from an
-  // approval that fails, and can have the treasury pay instead.
+  // An applicant whose wallet no longer covers the fee. The leader hears it here, not from an approval that fails.
   const unpaid = leading && !invitation && application.payer === 'personal' && application.can_pay === false;
-  const payer = unpaid ? 'tribe' : application.payer;
-  const payerId = feePayerId({...application, payer}, country);
+  const {payer} = application;
+  const payerId = feePayerId(application, country);
   const paying = payerId !== null && payerId === viewer?.id;
   const answering = invitation ? mine : leading;
   const inviter = application.inviter_id ? memberName(state, application.inviter_id) : 'the leader';
@@ -149,7 +144,7 @@ export const requestView = (state: TribesState, application: TribesApplication):
 
   let payerName = `${owner(application.username)} wallet`;
   if (application.payer === 'tribe') payerName = `${owner(place)} treasury`;
-  else if (paying && !unpaid) payerName = 'your wallet';
+  else if (paying) payerName = 'your wallet';
   else if (application.payer === 'inviter') payerName = `${owner(inviter)} wallet`;
 
   let title = `${application.username} wants to join ${place}`;
@@ -158,11 +153,13 @@ export const requestView = (state: TribesState, application: TribesApplication):
 
   const notes: RequestNote[] = [];
   let blocked = false;
-  if (unpaid)
+  if (unpaid) {
+    blocked = true;
     notes.push({
-      text: `${owner(application.username)} wallet no longer covers the fee. The treasury can pay it instead.`,
+      text: `${owner(application.username)} wallet no longer covers the fee. You can approve once they add TNB.`,
       tone: 'warn',
     });
+  }
   if (risen && (answering || paying)) {
     if (answering && paying)
       notes.push({
@@ -212,13 +209,6 @@ export const requestView = (state: TribesState, application: TribesApplication):
   if (answering) {
     const pays = paying && payer !== 'tribe' ? ` and pay ${count(fee)} TNB` : '';
     if (invitation) answer = {action: 'accept_invite', blocked, text: `Accept${pays}`};
-    else if (unpaid)
-      answer = {
-        action: 'approve_join',
-        blocked,
-        data: {payer: 'tribe'},
-        text: `Pay ${count(fee)} TNB from the treasury`,
-      };
     else answer = {action: 'approve_join', blocked, text: 'Approve'};
   }
 

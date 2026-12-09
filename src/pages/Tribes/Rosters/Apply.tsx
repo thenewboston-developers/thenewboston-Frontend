@@ -1,17 +1,15 @@
-import {useId, useState} from 'react';
+import {useId} from 'react';
 import {ChevronDown, Info, TriangleAlert} from 'lucide-react';
 
 import {Tribe, TribesAction, TribesState} from 'types/tribes';
 
 import {ActionForm, count} from '../common';
 
-import {ApplyPlan, applyPlan, movingNote, owner} from './membership';
+import {applyPlan, movingNote} from './membership';
 import * as S from './Styles';
 
-const PAYERS: ApplyPlan['payer'][] = ['personal', 'tribe'];
-
-// A country card's apply button. It opens what joining costs, who pays, and what the player agrees to. A wallet that
-// does not cover the fee is said here, to the player, instead of to the leader when their approval fails.
+// A country card's apply button. It opens what joining costs and what the player agrees to. The player always pays
+// from their own wallet, so a wallet that does not cover the fee is said here, before anything is sent.
 const Apply = ({
   act,
   busy,
@@ -32,10 +30,9 @@ const Apply = ({
   onToggle: () => void;
   state: TribesState;
 }) => {
-  const [choice, setChoice] = useState<ApplyPlan['payer']>('personal');
   const form = useId();
   const full = country.members.length >= country.shelter;
-  const plan = applyPlan(state, country, choice);
+  const plan = applyPlan(state, country);
   return (
     <S.Apply>
       <S.Button
@@ -61,38 +58,19 @@ const Apply = ({
             fixed={{max_fee: plan.fee, tribe_id: country.id}}
             onSuccess={onSent}
             submit="Send application"
+            submitDisabled={plan.short}
           >
-            <S.Field>
-              Who pays the {count(plan.fee)} TNB fee?
-              <select
-                name="payer"
-                onChange={(event) => setChoice(event.target.value as ApplyPlan['payer'])}
-                value={plan.payer}
-              >
-                <option disabled={plan.short} value="personal">
-                  My wallet · {count(plan.held)} TNB
-                </option>
-                <option value="tribe">{owner(country.name)} treasury</option>
-              </select>
-            </S.Field>
+            <S.ApplyFee>
+              <span>Fee, paid from your wallet</span>
+              <strong>{count(plan.fee)} TNB</strong>
+            </S.ApplyFee>
             {plan.short ? (
               <S.RequestNote>
                 <TriangleAlert aria-hidden size={14} />
                 <span>{plan.note}</span>
               </S.RequestNote>
             ) : (
-              // Both answers hold the same place, so choosing who pays never moves the button below
-              <S.ApplyHints>
-                {PAYERS.map((payer) => (
-                  <S.Hint
-                    aria-hidden={payer !== plan.payer}
-                    key={payer}
-                    style={{visibility: payer === plan.payer ? undefined : 'hidden'}}
-                  >
-                    {applyPlan(state, country, payer).note}
-                  </S.Hint>
-                ))}
-              </S.ApplyHints>
+              <S.Hint>{plan.note}</S.Hint>
             )}
             {from && (
               <S.ApplyNote>
