@@ -28,6 +28,16 @@ const RECEIPT: Record<ReceiptTone, {color: string; icon: string}> = {
   warning: {color: palette.goldDeep, icon: palette.gold},
 };
 
+// Standings: the country that leads a measure is green and carries a trophy, every other country is plain gray.
+// Gold stays out of the table because it reads as a warning next to green.
+const STANDING = {
+  lead: palette.leaf,
+  leadInk: '#2a6248',
+  leadLine: palette.mint,
+  leadWash: '#e8f2e6',
+  rest: '#a8a293',
+};
+
 // A country card's apply button and the form it opens
 export const Apply = styled.div`
   display: grid;
@@ -681,7 +691,7 @@ export const CompareBar = styled.span`
   width: 100%;
 
   span {
-    background: ${palette.leaf};
+    background: ${STANDING.rest};
     border-radius: inherit;
     display: block;
     height: 100%;
@@ -722,7 +732,7 @@ export const CompareCountry = styled.span`
 `;
 
 export const CompareRow = styled.tr<{$mine: boolean}>`
-  background: ${({$mine}) => ($mine ? palette.goldWash : 'transparent')};
+  background: ${({$mine}) => ($mine ? palette.sand : 'transparent')};
 
   > td,
   > th {
@@ -734,7 +744,7 @@ export const CompareRow = styled.tr<{$mine: boolean}>`
 
   /* The country stays in view while the numbers scroll sideways on a narrow screen */
   > th {
-    background: ${({$mine}) => ($mine ? palette.goldWash : palette.white)};
+    background: ${({$mine}) => ($mine ? palette.sand : palette.white)};
     border-radius: ${({$mine}) => ($mine ? '12px 0 0 12px' : 0)};
     left: 0;
     padding-left: 8px;
@@ -786,7 +796,7 @@ export const CompareValue = styled.span<{$top: boolean}>`
   min-width: 70px;
 
   > span:first-child {
-    color: ${({$top}) => ($top ? palette.goldDeep : palette.text)};
+    color: ${palette.text};
     font-feature-settings: 'tnum';
     font-size: 14px;
     font-weight: 750;
@@ -806,7 +816,19 @@ export const CompareValue = styled.span<{$top: boolean}>`
   }
 
   ${CompareBar} span {
-    background: ${({$top}) => ($top ? palette.gold : palette.leaf)};
+    background: ${({$top}) => ($top ? STANDING.lead : STANDING.rest)};
+  }
+`;
+
+// The trophy beside the number that leads its column
+export const Lead = styled.span`
+  color: ${STANDING.leadInk};
+  display: inline-block;
+  margin-left: 5px;
+  vertical-align: -1px;
+
+  svg {
+    display: block;
   }
 `;
 
@@ -1231,8 +1253,8 @@ export const Options = styled.div`
 `;
 
 export const Placing = styled.span<{$first: boolean; $none: boolean}>`
-  background: ${({$first}) => ($first ? palette.goldWash : palette.paper)};
-  border: 1px solid ${({$first}) => ($first ? palette.gold : palette.line)};
+  background: ${({$first}) => ($first ? STANDING.leadWash : palette.paper)};
+  border: 1px solid ${({$first}) => ($first ? STANDING.leadLine : palette.line)};
   border-radius: 12px;
   display: flex;
   flex-direction: column;
@@ -1240,11 +1262,14 @@ export const Placing = styled.span<{$first: boolean; $none: boolean}>`
   padding: 10px 12px;
 
   strong {
+    align-items: center;
     color: ${({$first, $none}) => {
       if ($none) return palette.faint;
-      return $first ? palette.goldDeep : palette.text;
+      return $first ? STANDING.leadInk : palette.text;
     }};
+    display: flex;
     font-family: ${fonts.display};
+    gap: 6px;
     font-size: ${({$none}) => ($none ? '16px' : '20px')};
     font-weight: 700;
     line-height: 24px;
@@ -1258,6 +1283,20 @@ export const Placing = styled.span<{$first: boolean; $none: boolean}>`
   }
 `;
 
+// Marks the player's own row in the standings without a color that could read as a rank or a warning
+export const YourCountry = styled.span`
+  align-items: center;
+  background: ${palette.forest};
+  border: 1px solid ${palette.forest};
+  border-radius: 999px;
+  color: ${palette.white};
+  display: inline-flex;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  white-space: nowrap;
+`;
+
 export const Placings = styled.div`
   display: grid;
   gap: 8px;
@@ -1265,9 +1304,9 @@ export const Placings = styled.div`
   margin: 14px 0 4px;
 `;
 
-// The first place is gold and the next two are shaded. The rest are plain numbers.
+// The first place is green and the next two are shaded. The rest are plain numbers.
 const rankBackground = (place: number) => {
-  if (place === 1) return palette.gold;
+  if (place === 1) return STANDING.leadInk;
   return place <= 3 ? palette.dune : 'transparent';
 };
 

@@ -32,9 +32,13 @@ const Compare = ({state, tribe}: {state: TribesState; tribe?: Tribe}) => {
         // Nothing yet is no place at all, even when every country is level at nothing
         let text = `${level ? 'joint ' : ''}${ordinal(place)}`;
         if (value === 0) text = rows.some((other) => (other[key] ?? 0) > 0) ? 'None yet' : 'No one yet';
+        const first = place === 1 && value > 0;
         return (
-          <S.Placing $first={place === 1 && value > 0} $none={value === 0} key={key}>
-            <strong>{text}</strong>
+          <S.Placing $first={first} $none={value === 0} key={key}>
+            <strong>
+              {first && <Trophy aria-hidden size={16} />}
+              {text}
+            </strong>
             <span>{name}</span>
           </S.Placing>
         );
@@ -45,11 +49,17 @@ const Compare = ({state, tribe}: {state: TribesState; tribe?: Tribe}) => {
   const renderValue = (row: CountryRow, key: Measure) => {
     const value = row[key] ?? 0;
     const top = tops[key];
+    const leads = value > 0 && value === top;
     return (
-      <S.CompareValue $top={value > 0 && value === top}>
+      <S.CompareValue $top={leads}>
         <span>
           {count(value)}
           {key === 'citizens' && <small> of {count(row.country.shelter)}</small>}
+          {leads && (
+            <S.Lead aria-label="The most of any country" role="img" title="The most of any country">
+              <Trophy aria-hidden size={12} />
+            </S.Lead>
+          )}
         </span>
         <S.CompareBar aria-hidden>
           <span style={{width: `${top > 0 ? Math.max(value > 0 ? 4 : 0, (value / top) * 100) : 0}%`}} />
@@ -104,7 +114,7 @@ const Compare = ({state, tribe}: {state: TribesState; tribe?: Tribe}) => {
                         <strong>{row.country.name}</strong>
                         {(mine || row.country.hungry) && (
                           <small>
-                            {mine && <S.Badge $tone="gold">Your country</S.Badge>}
+                            {mine && <S.YourCountry>Your country</S.YourCountry>}
                             {row.country.hungry && (
                               <S.Badge $tone="ember" title="Its food store has no meals. Its citizens gather slowly.">
                                 <Utensils aria-hidden size={11} /> Hungry

@@ -62,6 +62,14 @@ it('shows where the player’s country stands and sorts the countries by any mea
   expect(container.querySelector('tbody tr:nth-child(2)')).toHaveTextContent('Your country');
   expect(container.querySelector('tbody tr:nth-child(1)')).toHaveTextContent('Hungry');
   expect(container.querySelector('tbody tr:nth-child(2)')).toHaveTextContent('2 of 31 free house');
+  // The leader of each column carries a trophy, so first place does not rest on color alone
+  const columns = Array.from(container.querySelectorAll('thead th')).map((cell) => cell.textContent);
+  const leads = (row: number) =>
+    Array.from(container.querySelectorAll(`tbody tr:nth-child(${row}) > td`))
+      .map((cell, index) => (cell.querySelector('[aria-label="The most of any country"]') ? columns[index + 1] : null))
+      .filter(Boolean);
+  expect([leads(1), leads(2), leads(3)]).toEqual([['Attack', 'Citizens'], ['Defense', 'Land', 'Buildings'], []]);
+  expect(container.querySelectorAll('[aria-label="Where Canada stands"] svg')).toHaveLength(3);
   const sort = (name: string) =>
     Array.from(container.querySelectorAll('thead button')).find((button) => button.textContent === name)!;
   await act(async () => (sort('Land') as HTMLButtonElement).click());
