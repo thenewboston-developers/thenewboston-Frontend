@@ -467,7 +467,7 @@ export const Countdown = styled.div`
 `;
 
 export const CountdownLabel = styled.span`
-  color: rgba(255, 255, 255, 0.62);
+  color: rgba(255, 255, 255, 0.84);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -477,7 +477,7 @@ export const CountdownLabel = styled.span`
 export const CountdownUnit = styled.div`
   align-items: center;
   backdrop-filter: blur(8px);
-  background: rgba(13, 31, 26, 0.55);
+  background: rgba(13, 31, 26, 0.78);
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 14px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
@@ -794,7 +794,7 @@ export const Hero = styled.header`
 
   @media (max-width: ${breakpoints.mobile}) {
     border-radius: 20px;
-    min-height: 520px;
+    min-height: 600px;
   }
 `;
 
@@ -873,7 +873,7 @@ export const HeroFooter = styled.div`
 
 export const HeroGhost = styled.button`
   align-items: center;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(13, 31, 26, 0.7);
   border: 1px solid rgba(255, 255, 255, 0.22);
   border-radius: 12px;
   color: ${palette.white};
@@ -890,7 +890,7 @@ export const HeroGhost = styled.button`
     transform 0.12s ease;
 
   &:hover {
-    background: rgba(255, 255, 255, 0.16);
+    background: rgba(13, 31, 26, 0.9);
     transform: translateY(-1px);
   }
 
@@ -902,8 +902,9 @@ export const HeroGhost = styled.button`
 
 export const HeroLink = styled(Link)`
   align-items: center;
+  background: rgba(13, 31, 26, 0.7);
   border-radius: 999px;
-  color: rgba(255, 255, 255, 0.82);
+  color: rgba(255, 255, 255, 0.94);
   display: inline-flex;
   font-size: 13px;
   font-weight: 600;
@@ -915,7 +916,7 @@ export const HeroLink = styled(Link)`
     color 0.15s ease;
 
   &:hover {
-    background: rgba(255, 255, 255, 0.1);
+    background: rgba(13, 31, 26, 0.9);
     color: ${palette.white};
   }
 
@@ -927,23 +928,29 @@ export const HeroLink = styled(Link)`
 
 export const HeroScrim = styled.div`
   background:
-    linear-gradient(90deg, rgba(13, 31, 26, 0.88) 0%, rgba(13, 31, 26, 0.6) 34%, rgba(13, 31, 26, 0) 68%),
-    linear-gradient(0deg, rgba(13, 31, 26, 0.55) 0%, rgba(13, 31, 26, 0) 38%);
+    linear-gradient(90deg, rgba(13, 31, 26, 0.9) 0%, rgba(13, 31, 26, 0.8) 32%, rgba(13, 31, 26, 0) 72%),
+    linear-gradient(0deg, rgba(13, 31, 26, 0.8) 0%, rgba(13, 31, 26, 0) 42%);
   inset: 0;
   pointer-events: none;
   position: absolute;
   z-index: 1;
 
+  @media (max-width: ${breakpoints.tablet}) {
+    background:
+      linear-gradient(90deg, rgba(13, 31, 26, 0.9) 0%, rgba(13, 31, 26, 0.7) 70%, rgba(13, 31, 26, 0.2) 100%),
+      linear-gradient(0deg, rgba(13, 31, 26, 0.8) 0%, rgba(13, 31, 26, 0) 42%);
+  }
+
   @media (max-width: ${breakpoints.mobile}) {
     background:
-      linear-gradient(180deg, rgba(13, 31, 26, 0.9) 0%, rgba(13, 31, 26, 0.55) 42%, rgba(13, 31, 26, 0) 66%),
-      linear-gradient(0deg, rgba(13, 31, 26, 0.75) 0%, rgba(13, 31, 26, 0) 30%);
+      linear-gradient(180deg, rgba(13, 31, 26, 0.94) 0%, rgba(13, 31, 26, 0.78) 36%, rgba(13, 31, 26, 0.08) 65%),
+      linear-gradient(0deg, rgba(13, 31, 26, 0.94) 0%, rgba(13, 31, 26, 0.65) 22%, rgba(13, 31, 26, 0) 45%);
   }
 `;
 
 export const HeroStat = styled.div`
   backdrop-filter: blur(8px);
-  background: rgba(13, 31, 26, 0.55);
+  background: rgba(13, 31, 26, 0.78);
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 14px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
@@ -951,7 +958,7 @@ export const HeroStat = styled.div`
   padding: 10px 14px;
 
   span {
-    color: rgba(255, 255, 255, 0.62);
+    color: rgba(255, 255, 255, 0.84);
     display: block;
     font-size: 10px;
     font-weight: 700;
@@ -970,7 +977,7 @@ export const HeroStat = styled.div`
   }
 
   small {
-    color: rgba(255, 255, 255, 0.7);
+    color: rgba(255, 255, 255, 0.84);
     font-size: 11.5px;
     font-weight: 600;
     margin-left: 6px;
@@ -981,6 +988,8 @@ export const HeroStat = styled.div`
     padding: 8px 10px;
 
     span {
+      font-size: 9px;
+      letter-spacing: 0.06em;
       overflow: hidden;
       text-overflow: ellipsis;
     }
@@ -1048,7 +1057,7 @@ export const HeroTimer = styled.div`
   gap: 8px;
 
   > span {
-    color: rgba(255, 255, 255, 0.72);
+    color: rgba(255, 255, 255, 0.9);
     font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.14em;
