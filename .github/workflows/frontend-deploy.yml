@@ -50,11 +50,14 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ secrets.AWS_REGION }}
 
-      # 5. Sync build output to S3
+      # 5. Sync build output to S3. The hashed assets go first, so the new index.html never names a file that is not
+      # there yet, and the old ones stay: a tab opened before this deploy still loads them when it opens another page.
       - name: Deploy build to S3
         run: |
+          aws s3 sync build/static s3://${{ secrets.S3_BUCKET_NAME }}/static
           aws s3 sync build/ s3://${{ secrets.S3_BUCKET_NAME }} \
-            --delete
+            --delete \
+            --exclude 'static/*'
 
       # 6. Invalidate CloudFront to serve fresh assets
       - name: Invalidate CloudFront cache
@@ -67,3 +70,15 @@ jobs:
           aws cloudfront wait invalidation-completed \
             --distribution-id "${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }}" \
             --id "$invalidation_id"
+
+      # 7. Delete the old hashed assets that no deploy has uploaded for a week
+      - name: Remove old assets from S3
+        run: |
+          aws s3api list-objects-v2 \
+            --bucket "${{ secrets.S3_BUCKET_NAME }}" \
+            --prefix static/ \
+            --output json > "$RUNNER_TEMP/static-objects.json"
+          python3 .github/scripts/stale_static_assets.py "$RUNNER_TEMP/static-objects.json" build 7 |
+            while read -r batch; do
+              aws s3api delete-objects --bucket "${{ secrets.S3_BUCKET_NAME }}" --delete "$batch" > /dev/null
+            done
