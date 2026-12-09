@@ -4,14 +4,21 @@ import * as Sentry from '@sentry/react';
 
 import {hideTokens} from 'utils/sentry';
 
+/**
+ * Only the live site reports. A production build opened anywhere else, such as a local check of a build on 127.0.0.1,
+ * would otherwise file its errors as production issues.
+ */
+export const reportsErrors = (nodeEnv: string | undefined, hostname: string) =>
+  nodeEnv === 'production' && hostname === 'thenewboston.net';
+
 export const sentryOptions: Sentry.BrowserOptions = {
   dsn: 'https://c48af4261d1993547a24e785a6bbf566@o455400.ingest.us.sentry.io/4507120966959104',
 
   // Environment - this helps filter issues in Sentry
   environment: process.env.NODE_ENV,
 
-  // Only enable error reporting in production
-  enabled: process.env.NODE_ENV === 'production',
+  // Only enable error reporting on the production site
+  enabled: reportsErrors(process.env.NODE_ENV, window.location.hostname),
 
   // Adds request headers and IP for users, for more info visit:
   // https://docs.sentry.io/platforms/javascript/guides/react/configuration/options/#sendDefaultPii
