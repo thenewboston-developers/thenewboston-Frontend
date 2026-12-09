@@ -136,7 +136,7 @@ const Tournaments = () => {
       <S.Content>
         <S.Hero>
           <HeroScene phase="upcoming" />
-          <S.HeroScrim />
+          <S.HeroScrim $landscape />
           <S.HeroBody>
             <S.HeroTop>
               <S.HeroLink to="/games">
