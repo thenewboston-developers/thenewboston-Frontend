@@ -174,6 +174,35 @@ export interface TribesListing {
   account: TribesAccount;
   unit_id?: number;
 }
+// One side of a filled listing in the public trade log. `account` says whose goods and TNB moved: the player's own
+// (`personal`) or their country's (`tribe`). A country's side names the citizen who filled or listed it when that is
+// known; trades made before the log existed do not name the citizen behind a country's own listing.
+export interface TribesTradeSide {
+  account: TribesAccount;
+  avatar: string | null;
+  tribe_id: number | null;
+  user_id: number | null;
+  username: string | null;
+}
+export interface TribesTrade {
+  buyer: TribesTradeSide | null;
+  created_at: string;
+  id: number;
+  item: string;
+  // TNB for each one, and for all of them
+  price: number;
+  quantity: number;
+  // Null when the goods came from the opening market
+  seller: TribesTradeSide | null;
+  total: number;
+}
+export interface TribesTradesPage {
+  // Trades in the whole tournament and the TNB they moved
+  count: number;
+  next_before: number | null;
+  results: TribesTrade[];
+  volume: number;
+}
 export interface TribesReaction {
   emoji: string;
   user_ids: number[];

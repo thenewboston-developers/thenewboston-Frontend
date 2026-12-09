@@ -1,6 +1,6 @@
-// The Marketplace: every open listing on one sheet, with an order that fills many goods listings at once. Beside it,
-// the case for posting a listing of one's own, whose forms open in dialogs, and the market's rules. A leader also
-// places and buys a weapon in a dialog of its own.
+// The Marketplace: every open listing on one sheet, with an order that fills many goods listings at once, and the public
+// log of every trade made. Beside it, the case for posting a listing of one's own, whose forms open in dialogs, and the
+// market's rules. A leader also places and buys a weapon in a dialog of its own.
 
 import {FormEvent, ReactNode, useEffect, useRef, useState} from 'react';
 import {
@@ -49,6 +49,8 @@ import {
 } from './market';
 import {Managed, Offer} from './Rows';
 import * as S from './Styles';
+import TradeLog from './TradeLog';
+import useTradeLog from './useTradeLog';
 import WeaponPurchase from './WeaponPurchase';
 
 // How long the line about a finished trade stays in the order bar
@@ -58,6 +60,7 @@ const VIEWS: {id: View; text: string}[] = [
   {id: 'sale', text: 'For sale'},
   {id: 'wanted', text: 'Wanted'},
   {id: 'mine', text: 'My listings'},
+  {id: 'log', text: 'Trades'},
 ];
 
 interface Section {
@@ -89,11 +92,14 @@ const Market = (props: TribesPanelProps) => {
   const closed = state.tournament.status !== 'active' || now >= new Date(state.tournament.ends_at).getTime();
   const items = state.catalog.market_items ?? state.catalog.trade_items;
   const leader = !!tribe && tribe.leader_id === state.viewer?.id;
+  const logging = view === 'log';
   const selling = view === 'wanted';
-  const trading = canPlay && view !== 'mine';
+  const trading = canPlay && (view === 'sale' || view === 'wanted');
+  const trades = useTradeLog(state);
 
   const open = state.listings.filter((listing) => listing.quantity > 0);
   const groups: Record<View, TribesListing[]> = {
+    log: [],
     mine: open.filter((listing) => isManaged(state, tribe, listing)),
     sale: open.filter((listing) => listing.kind === 'sell'),
     wanted: open.filter((listing) => listing.kind === 'buy'),
@@ -141,7 +147,7 @@ const Market = (props: TribesPanelProps) => {
     scope: state.viewer?.id,
     screen: 'market',
     tournamentId: state.tournament.id,
-    visible: !closed && view !== 'mine' && !creating && !purchase,
+    visible: !closed && (view === 'sale' || view === 'wanted') && !creating && !purchase,
   });
 
   // Only the leader of a country in play buys weapons. A purchase left open when that ends is put away, so it does not
@@ -589,87 +595,100 @@ const Market = (props: TribesPanelProps) => {
                   />
                   <span>
                     {text}
-                    <S.TabCount>{count(groups[id].length)}</S.TabCount>
+                    {id !== 'log' && <S.TabCount>{count(groups[id].length)}</S.TabCount>}
+                    {id === 'log' && trades.count !== null && <S.TabCount>{count(trades.count)}</S.TabCount>}
                   </span>
                 </S.Segment>
               ))}
             </S.Views>
           </S.FieldGroup>
           {renderTrading()}
-          <S.Toolbar>
-            <S.Search>
-              <Search aria-hidden size={16} />
-              <input
-                aria-label="Search the market"
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder={`Search goods, ${selling ? 'buyers' : 'sellers'} or countries`}
-                type="search"
-                value={query}
-              />
-              {query && (
-                <button aria-label="Clear the search" onClick={() => setQuery('')} type="button">
-                  <X size={15} />
-                </button>
-              )}
-            </S.Search>
-            <S.Sort>
-              Sort
-              <select aria-label="Sort listings" onChange={(event) => setSort(event.target.value as Sort)} value={sort}>
-                {SORTS.map(({id, text}) => (
-                  <option key={id} value={id}>
-                    {text}
-                  </option>
-                ))}
-              </select>
-            </S.Sort>
-          </S.Toolbar>
-          <S.Chips aria-label="Category" role="radiogroup">
-            {CATEGORIES.map(({id, text}) => (
-              <S.Chip key={id}>
-                <input
-                  checked={category === id}
-                  name="market-category"
-                  onChange={() => setCategory(id)}
-                  type="radio"
-                  value={id}
-                />
-                <span>{text}</span>
-              </S.Chip>
-            ))}
-          </S.Chips>
-        </S.Head>
-        <form noValidate onSubmit={handleSubmit}>
-          <fieldset disabled={busy}>
-            <S.List>
-              {shown.length ? (
-                <>
-                  {renderTitles()}
-                  {sections()
-                    .filter((section) => section.listings.length)
-                    .map((section) => (
-                      <S.Section aria-labelledby={`market-${section.id}`} key={section.id}>
-                        <S.SectionHead>
-                          <h3 id={`market-${section.id}`}>
-                            {section.id === 'opening' && <Globe aria-hidden size={14} />}
-                            {section.flag && (
-                              <Flag code={section.flag.code} decorative name={section.flag.name} size={18} />
-                            )}
-                            {section.title}
-                            <small>{count(section.listings.length)}</small>
-                          </h3>
-                          {section.note && <p>{section.note}</p>}
-                        </S.SectionHead>
-                        {renderRows(section.listings)}
-                      </S.Section>
+          {!logging && (
+            <>
+              <S.Toolbar>
+                <S.Search>
+                  <Search aria-hidden size={16} />
+                  <input
+                    aria-label="Search the market"
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder={`Search goods, ${selling ? 'buyers' : 'sellers'} or countries`}
+                    type="search"
+                    value={query}
+                  />
+                  {query && (
+                    <button aria-label="Clear the search" onClick={() => setQuery('')} type="button">
+                      <X size={15} />
+                    </button>
+                  )}
+                </S.Search>
+                <S.Sort>
+                  Sort
+                  <select
+                    aria-label="Sort listings"
+                    onChange={(event) => setSort(event.target.value as Sort)}
+                    value={sort}
+                  >
+                    {SORTS.map(({id, text}) => (
+                      <option key={id} value={id}>
+                        {text}
+                      </option>
                     ))}
-                </>
-              ) : (
-                <S.Empty>{renderEmpty()}</S.Empty>
-              )}
-            </S.List>
-            {renderOrderBar()}
-          </fieldset>
-        </form>
+                  </select>
+                </S.Sort>
+              </S.Toolbar>
+              <S.Chips aria-label="Category" role="radiogroup">
+                {CATEGORIES.map(({id, text}) => (
+                  <S.Chip key={id}>
+                    <input
+                      checked={category === id}
+                      name="market-category"
+                      onChange={() => setCategory(id)}
+                      type="radio"
+                      value={id}
+                    />
+                    <span>{text}</span>
+                  </S.Chip>
+                ))}
+              </S.Chips>
+            </>
+          )}
+        </S.Head>
+        {logging ? (
+          <TradeLog log={trades} now={now} state={state} />
+        ) : (
+          <form noValidate onSubmit={handleSubmit}>
+            <fieldset disabled={busy}>
+              <S.List>
+                {shown.length ? (
+                  <>
+                    {renderTitles()}
+                    {sections()
+                      .filter((section) => section.listings.length)
+                      .map((section) => (
+                        <S.Section aria-labelledby={`market-${section.id}`} key={section.id}>
+                          <S.SectionHead>
+                            <h3 id={`market-${section.id}`}>
+                              {section.id === 'opening' && <Globe aria-hidden size={14} />}
+                              {section.flag && (
+                                <Flag code={section.flag.code} decorative name={section.flag.name} size={18} />
+                              )}
+                              {section.title}
+                              <small>{count(section.listings.length)}</small>
+                            </h3>
+                            {section.note && <p>{section.note}</p>}
+                          </S.SectionHead>
+                          {renderRows(section.listings)}
+                        </S.Section>
+                      ))}
+                  </>
+                ) : (
+                  <S.Empty>{renderEmpty()}</S.Empty>
+                )}
+              </S.List>
+              {renderOrderBar()}
+            </fieldset>
+          </form>
+        )}
       </S.Sheet>
       <S.Stack>
         {canPlay && (

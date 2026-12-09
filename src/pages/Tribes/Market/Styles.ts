@@ -5,7 +5,7 @@ import {easing, fadeIn, fonts, palette, shadows, stagger} from '../theme';
 
 export * from '../Styles';
 
-export type RowMode = 'manage' | 'supply' | 'trade' | 'view';
+export type RowMode = 'log' | 'manage' | 'supply' | 'trade' | 'view';
 
 // A listing row and the row of column titles share one grid, so every number sits under its title. The item's name and
 // its seller stack on the left, and every number, the quantity field and the button share the middle of the row, so
@@ -13,7 +13,17 @@ export type RowMode = 'manage' | 'supply' | 'trade' | 'view';
 // follows its name. Below 560px of sheet width the cells fold into short lines beside the quantity field, and the
 // seller takes the full last line. A listing of one's own keeps the item's whole line and puts the cancel button
 // beneath its price.
+//
+// A trade in the log reads across: the goods and their price each, the buyer, the seller, then the total and the time.
+// On a narrow sheet the buyer and the seller each take a line of their own under the goods.
 const LAYOUTS: Record<RowMode, {narrow: [string, string]; wide: [string, string]}> = {
+  log: {
+    narrow: [`'icon name total' 'icon each time' 'icon buyer buyer' 'icon seller seller'`, '38px minmax(0, 1fr) auto'],
+    wide: [
+      `'icon name buyer seller total' 'icon each buyer seller time'`,
+      '40px minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1.1fr) 92px',
+    ],
+  },
   manage: {
     narrow: [
       `'icon name name price' 'icon stock held action' 'icon seller seller action'`,
@@ -535,6 +545,62 @@ export const Listing = styled.li<{$mode: RowMode; $selected?: boolean}>`
   @media (prefers-reduced-motion: reduce) {
     transition: none;
   }
+`;
+
+// Under the last trade shown: the way to older ones
+export const LogFoot = styled.div`
+  border-top: 1px solid ${palette.lineSoft};
+  display: flex;
+  justify-content: center;
+  padding: 14px 22px 18px;
+
+  @container market (max-width: 560px) {
+    padding: 12px 16px 14px;
+  }
+`;
+
+// Over the log: how many trades the tournament has had and the TNB they moved
+export const LogSummary = styled.div`
+  align-items: baseline;
+  border-bottom: 1px solid ${palette.line};
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  justify-content: space-between;
+  padding: 12px 22px;
+
+  p {
+    color: ${palette.muted};
+    font-size: 13px;
+    margin: 0;
+  }
+
+  strong {
+    ${numbers};
+    color: ${palette.text};
+    font-weight: 750;
+  }
+
+  small {
+    color: ${palette.faint};
+    font-size: 12px;
+  }
+
+  @container market (max-width: 560px) {
+    padding: 10px 16px;
+  }
+`;
+
+// While the log is first read, or when it could not be
+export const LogWait = styled.div`
+  align-items: center;
+  color: ${palette.muted};
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 13px;
+  gap: 10px;
+  justify-content: center;
+  padding: 32px 22px;
 `;
 
 export const Name = styled.div`
@@ -1060,6 +1126,32 @@ export const Sheet = styled.section`
   }
 `;
 
+// "Buyer" or "Seller" before a side of a trade. A wide sheet says it in its column titles, so there it is only read
+// out by a screen reader.
+export const SideLabel = styled.span`
+  clip: rect(0 0 0 0);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+
+  @container market (max-width: 560px) {
+    clip: auto;
+    color: ${palette.faint};
+    flex-shrink: 0;
+    font-size: 11px;
+    font-weight: 700;
+    height: auto;
+    letter-spacing: 0.06em;
+    line-height: 1.65;
+    overflow: visible;
+    position: static;
+    text-transform: uppercase;
+    width: 48px;
+  }
+`;
+
 export const Sort = styled.label`
   align-items: center;
   color: ${palette.muted};
@@ -1185,6 +1277,78 @@ export const Total = styled.div`
     font-size: 15px;
     font-weight: 700;
   }
+`;
+
+// The price of each one, under the goods
+export const TradeEach = styled.div`
+  ${numbers};
+  align-self: start;
+  color: ${palette.muted};
+  font-size: 12px;
+  grid-area: each;
+  line-height: 1.45;
+  white-space: nowrap;
+`;
+
+// The buyer or the seller of a trade: a player, a country, or the opening market
+export const TradeSide = styled.div<{$area: 'buyer' | 'seller'}>`
+  align-items: flex-start;
+  align-self: center;
+  color: ${palette.muted};
+  display: flex;
+  font-size: 12.5px;
+  font-weight: 500;
+  gap: 6px;
+  grid-area: ${({$area}) => $area};
+  line-height: 1.45;
+  min-width: 0;
+  position: relative;
+
+  a,
+  strong {
+    color: ${palette.text};
+    font-weight: 650;
+  }
+
+  @container market (max-width: 560px) {
+    align-self: start;
+    margin-top: 4px;
+  }
+`;
+
+export const TradeTime = styled.div`
+  ${numbers};
+  align-self: start;
+  color: ${palette.faint};
+  font-size: 12px;
+  grid-area: time;
+  line-height: 1.45;
+  text-align: right;
+  white-space: nowrap;
+`;
+
+export const TradeTitles = styled(ColumnTitles)`
+  span {
+    text-align: left;
+  }
+
+  span:first-child {
+    grid-column: icon-start / buyer-start;
+  }
+
+  span:last-child {
+    text-align: right;
+  }
+`;
+
+export const TradeTotal = styled.div`
+  ${numbers};
+  align-self: end;
+  font-size: 13.5px;
+  font-weight: 700;
+  grid-area: total;
+  text-align: right;
+  white-space: nowrap;
 `;
 
 export const Trading = styled.div`
