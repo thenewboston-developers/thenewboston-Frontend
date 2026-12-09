@@ -1,5 +1,6 @@
-// The Marketplace: every open listing on one sheet, with an order that fills many goods listings at once, the forms
-// that create listings beside it, and the dialog in which a leader places and buys a weapon.
+// The Marketplace: every open listing on one sheet, with an order that fills many goods listings at once. Beside it,
+// the case for posting a listing of one's own, whose forms open in dialogs, and the market's rules. A leader also
+// places and buys a weapon in a dialog of its own.
 
 import {FormEvent, ReactNode, useEffect, useRef, useState} from 'react';
 import {
@@ -27,7 +28,7 @@ import Flag from '../components/Flag';
 import PlayerAvatar from '../components/PlayerAvatar';
 import {canCancelListing} from '../economy';
 
-import {CreateListing, ListingKind, WeaponListing} from './Create';
+import {CreateListing, ListingKind, ListingPrompt, WeaponListing} from './Create';
 import {
   CATEGORIES,
   Category,
@@ -71,6 +72,8 @@ const Market = (props: TribesPanelProps) => {
   const [amounts, setAmounts] = useState<Record<number, string>>({});
   const [category, setCategory] = useState<Category>('all');
   const [confirming, setConfirming] = useState<number | null>(null);
+  // The listing form open over the page, if any
+  const [creating, setCreating] = useState<'goods' | 'weapon' | null>(null);
   const [kind, setKind] = useState<ListingKind>('sell');
   // The weapon the leader is buying, with what picked it: 'key', 'mouse', 'pen' or 'touch'
   const [purchase, setPurchase] = useState<{input: string; listing: TribesListing} | null>(null);
@@ -79,7 +82,7 @@ const Market = (props: TribesPanelProps) => {
   const [sort, setSort] = useState<Sort>('item');
   const [submitting, setSubmitting] = useState(false);
   const [view, setView] = useState<View>('sale');
-  const create = useRef<HTMLElement>(null);
+  const prompt = useRef<HTMLButtonElement>(null);
   const sheet = useRef<HTMLElement>(null);
   const {act, busy, canPlay, go, now, state, tribe} = props;
   const closed = state.tournament.status !== 'active' || now >= new Date(state.tournament.ends_at).getTime();
@@ -156,11 +159,7 @@ const Market = (props: TribesPanelProps) => {
 
   const handleCreate = (next?: ListingKind) => {
     if (next) setKind(next);
-    const card = create.current;
-    if (!card) return;
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    card.scrollIntoView?.({behavior: reduced ? 'auto' : 'smooth', block: 'start'});
-    card.querySelector<HTMLElement>('select[name="item"]')?.focus({preventScroll: true});
+    setCreating('goods');
   };
 
   const handlePlace = (listing: TribesListing, input: string) => setPurchase({input, listing});
@@ -636,16 +635,13 @@ const Market = (props: TribesPanelProps) => {
       </S.Sheet>
       <S.Stack>
         {canPlay && (
-          <CreateListing
-            {...props}
-            account={account}
-            anchor={create}
-            kind={kind}
-            onAccount={setAccount}
-            onKind={setKind}
+          <ListingPrompt
+            buttonRef={prompt}
+            leader={leader}
+            onCreate={() => handleCreate()}
+            onWeapon={() => setCreating('weapon')}
           />
         )}
-        {canPlay && leader && <WeaponListing {...props} />}
         <S.Card aria-labelledby="market-rules-title">
           <S.Eyebrow>
             <Handshake size={14} /> Fair trade
@@ -697,6 +693,20 @@ const Market = (props: TribesPanelProps) => {
           </S.Notes>
         </S.Card>
       </S.Stack>
+      {canPlay && creating === 'goods' && (
+        <CreateListing
+          {...props}
+          account={account}
+          kind={kind}
+          onAccount={setAccount}
+          onClose={() => setCreating(null)}
+          onKind={setKind}
+          returnTo={() => prompt.current}
+        />
+      )}
+      {canPlay && leader && creating === 'weapon' && (
+        <WeaponListing {...props} onClose={() => setCreating(null)} returnTo={() => prompt.current} />
+      )}
       {purchase && tribe && leader && canPlay && (
         <WeaponPurchase
           act={act}

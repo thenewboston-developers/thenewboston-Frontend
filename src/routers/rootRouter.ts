@@ -2,6 +2,7 @@ import {DEPLOYMENT_TIMESTAMP} from 'constants/localStorage';
 import {NotificationType, SocketDataType} from 'enums';
 import {getTradePriceChartData} from 'selectors/state';
 import {store} from 'store';
+import {hideChatBubble, hideChatBubblesOf, showChatBubble, updateChatBubble} from 'store/chatBubbles';
 import {setComment} from 'store/comments';
 import {upsertChallenge, upsertMatch} from 'store/connectFive';
 import {setExchangeOrder} from 'store/exchangeOrders';
@@ -11,12 +12,65 @@ import {updateOrderBookOrder} from 'store/orderBook';
 import {processTrade} from 'store/tradePriceChartData';
 import {setTrade} from 'store/trades';
 import {setWallet} from 'store/wallets';
-import {AppDispatch, RootState} from 'types';
+import {AppDispatch, Notification, RootState} from 'types';
 import {FrontendDeployment} from 'types/frontendDeployment';
+import {announceTribesMessage, getConversationKey, isReadingConversation} from 'utils/tribesChat';
+
+// A notification the page has not seen before is news only if it is this recent. One that is older was rewritten,
+// such as by an edit to the message it shows.
+const NEWS_AGE = 10 * 60 * 1000;
+
+/**
+ * Pops up a message from a Tribes conversation over the page, and tells an open game to read it. Nothing pops up for
+ * a conversation the player is reading already. Returns whether they are, in which case the count of unread
+ * notifications is left alone: reading the message marks its notification read again a moment later, and the badge
+ * would only flicker.
+ */
+const handleTribesMessage = (dispatch: AppDispatch, notification: Notification, previous?: Notification) => {
+  const {id, is_read, payload} = notification;
+  const isNews = previous
+    ? previous.created_date !== notification.created_date
+    : !is_read && Date.now() - new Date(notification.created_date).getTime() < NEWS_AGE;
+
+  if (payload.notification_type === NotificationType.TRIBES_NEW_MESSAGES) {
+    const key = getConversationKey(payload.tournament_id, payload.tribe.id, payload.from_tribe.id);
+    if (is_read) {
+      dispatch(hideChatBubble(key));
+      return false;
+    }
+    if (!isNews) {
+      dispatch(updateChatBubble({key, payload}));
+      return false;
+    }
+    announceTribesMessage(payload.tournament_id);
+    if (isReadingConversation(key)) return true;
+    dispatch(showChatBubble({key, notificationId: id, payload, shownAt: Date.now()}));
+    return false;
+  }
+
+  if (payload.notification_type === NotificationType.TRIBES_MENTION && !is_read && isNews) {
+    announceTribesMessage(payload.tournament_id);
+    const {from_tribe, to_tribe, tournament_id} = payload;
+    // The player may be a citizen of either country of a letter
+    const isReading =
+      from_tribe.id !== null &&
+      to_tribe.id !== null &&
+      (isReadingConversation(getConversationKey(tournament_id, to_tribe.id, from_tribe.id)) ||
+        isReadingConversation(getConversationKey(tournament_id, from_tribe.id, to_tribe.id)));
+    if (!isReading) {
+      dispatch(showChatBubble({key: `mention:${id}`, notificationId: id, payload, shownAt: Date.now()}));
+    }
+  }
+
+  return false;
+};
 
 const handleCreateNotification = (dispatch: AppDispatch, socketData: any) => {
   const {notification, total_unread_count} = socketData;
+  const {notifications} = store.getState() as RootState;
+  const previous: Notification | undefined = notifications?.notifications?.[notification?.id];
   dispatch(setNotification(notification));
+  const isReading = notification?.payload ? handleTribesMessage(dispatch, notification, previous) : false;
 
   if (
     notification?.payload?.comment &&
@@ -36,7 +90,7 @@ const handleCreateNotification = (dispatch: AppDispatch, socketData: any) => {
     }
   }
 
-  if (total_unread_count !== undefined) {
+  if (total_unread_count !== undefined && !isReading) {
     dispatch(setTotalUnreadCount(total_unread_count));
   }
 };
@@ -57,6 +111,7 @@ const handleCreateTrade = (dispatch: AppDispatch, socketData: any) => {
 const handleDeleteNotification = (dispatch: AppDispatch, socketData: any) => {
   const {notification_id, total_unread_count} = socketData;
   dispatch(unsetNotification(notification_id));
+  dispatch(hideChatBubblesOf(notification_id));
 
   if (total_unread_count !== undefined) {
     dispatch(setTotalUnreadCount(total_unread_count));

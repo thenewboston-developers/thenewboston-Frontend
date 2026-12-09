@@ -3,7 +3,6 @@ import {KeyboardEvent, useRef} from 'react';
 import {TribesPlot} from 'types/tribes';
 
 import {count, label, plotName, plural} from '../common';
-import {palette} from '../theme';
 import useBarTip, {BarPointer} from '../useBarTip';
 
 import * as S from './Styles';
@@ -20,8 +19,8 @@ const STEPS: Record<string, [number, number]> = {
 };
 
 // The country's plots drawn where they lie on the world map, which is where a plot to gather on is chosen. Plots that
-// hold the chosen resource are shaded by how much of it they hold, darkest where there is most, and can be picked with
-// a click. Pointing at a plot says what it holds. The capital carries a dot, which is what the other plots are named
+// hold the chosen resource are shaded in its color by how much of it they hold, darkest where there is most, and can
+// be picked with a click. Pointing at a plot says what it holds. The capital carries a dot, which is what the other plots are named
 // from. For a keyboard the map is a group of radio buttons: the arrow keys move to the nearest plot that can be picked
 // that way, and each plot reads out the same figures the tip shows.
 const PlotPicker = ({
@@ -61,7 +60,6 @@ const PlotPicker = ({
   const columns = Math.max(...plots.map((plot) => plot.x)) - left + 1;
   const rows = Math.max(...plots.map((plot) => plot.y)) - top + 1;
   const cell = Math.min(CELL, HEIGHT / rows);
-  const water = item === 'fish' ? 'sea' : 'land';
   const name = label(item).toLowerCase();
   const picked = plots.find((plot) => plot.id === chosen);
 
@@ -69,8 +67,7 @@ const PlotPicker = ({
     const sea = plot.terrain === 'sea';
     if (!open.includes(plot.id)) return S.PLOT_EMPTY[sea ? 'sea' : 'land'];
     const shade = shades?.[plot.id];
-    if (shade) return S.SUPPLY_COLORS[water][shade - 1];
-    return sea ? palette.sky : palette.leaf;
+    return S.supplyColors(item)[(shade ?? 3) - 1];
   };
 
   // Only the chosen plot takes the keyboard's focus with Tab. The arrow keys move between the others.

@@ -1,8 +1,9 @@
-// The two forms that put something on the market: goods at a price of one's own, from the pack or from the country's
-// stores, and one of the country's weapons, which only the leader sells.
+// What puts something on the market: goods at a price of one's own, from the pack or from the country's stores, and
+// one of the country's weapons, which only the leader sells. The market keeps a short case for doing so beside its
+// list, and each form opens in a dialog from there, so the market itself stays a list to shop from.
 
-import {Ref, useState} from 'react';
-import {Hammer, Swords, Tag} from 'lucide-react';
+import {ReactNode, Ref, useEffect, useRef, useState} from 'react';
+import {Coins, Hammer, PackageOpen, Plus, Swords, Tag, Undo2, X} from 'lucide-react';
 
 import {TribesAccount, TribesPanelProps, TribesUnit} from 'types/tribes';
 
@@ -11,6 +12,8 @@ import {AccountField, ActionForm, count, label, NumberField, wholeNumber} from '
 import {strength} from '../Military/model';
 import {placeName} from '../places';
 
+import Dialog from './WeaponPurchase/Dialog';
+import * as D from './WeaponPurchase/Styles';
 import {funds, holdings, PLACES, priceGuide} from './market';
 import * as S from './Styles';
 
@@ -19,24 +22,143 @@ export type ListingKind = 'buy' | 'sell';
 // The server allows this many open listings per player
 const LISTING_LIMIT = 50;
 
-interface CreateProps extends TribesPanelProps {
+interface DialogProps {
+  onClose: () => void;
+  // Where the focus goes afterwards when the button that opened the dialog has left the page
+  returnTo?: () => HTMLElement | null;
+}
+
+interface CreateProps extends TribesPanelProps, DialogProps {
   account: TribesAccount;
-  anchor: Ref<HTMLElement>;
   kind: ListingKind;
   onAccount: (account: TribesAccount) => void;
   onKind: (kind: ListingKind) => void;
 }
 
+// A form of the market's, over the page. It opens with the focus on what is filled in first, and closes on Escape,
+// on a press outside it or on its close button, except while its order is being sent.
+const ListingDialog = ({
+  busy,
+  children,
+  first,
+  icon,
+  lead,
+  onClose,
+  returnTo,
+  title,
+  titleId,
+}: DialogProps & {
+  busy: boolean;
+  children: ReactNode;
+  // What takes the focus when the dialog opens
+  first: string;
+  icon: ReactNode;
+  lead: string;
+  title: string;
+  titleId: string;
+}) => {
+  const body = useRef<HTMLDivElement>(null);
+
+  // This runs after the dialog has noted the button that opened it, so the focus can still go back there afterwards
+  useEffect(() => {
+    body.current?.querySelector<HTMLElement>(first)?.focus({preventScroll: true});
+  }, [first]);
+
+  const handleClose = () => {
+    if (!busy) onClose();
+  };
+
+  return (
+    <Dialog compact labelledBy={titleId} onDismiss={handleClose} onEscape={handleClose} returnTo={returnTo}>
+      <D.Head>
+        <S.ListingMark aria-hidden>{icon}</S.ListingMark>
+        <D.HeadText>
+          <h2 id={titleId}>{title}</h2>
+          <D.Facts>{lead}</D.Facts>
+        </D.HeadText>
+        <D.Close aria-label="Close" disabled={busy} onClick={handleClose} type="button">
+          <X aria-hidden size={20} />
+        </D.Close>
+      </D.Head>
+      <S.ListingBody ref={body}>{children}</S.ListingBody>
+    </Dialog>
+  );
+};
+
+// Beside the market, while trading is open: why a player would post a listing of their own rather than take the
+// offers already there, and the way into the forms that do it
+export const ListingPrompt = ({
+  buttonRef,
+  leader,
+  onCreate,
+  onWeapon,
+}: {
+  buttonRef: Ref<HTMLButtonElement>;
+  leader: boolean;
+  onCreate: () => void;
+  onWeapon: () => void;
+}) => (
+  <S.Card aria-labelledby="market-prompt-title">
+    <S.Eyebrow>
+      <Tag size={14} /> Name your price
+    </S.Eyebrow>
+    <h2 id="market-prompt-title">Trade on your own terms</h2>
+    <S.Muted>
+      No offer at the price you want? Post your own. Every country’s marketplace shows it, and other players fill it
+      while you get on with your day.
+    </S.Muted>
+    <S.Reasons>
+      <li>
+        <span aria-hidden>
+          <Coins size={15} />
+        </span>
+        <span>
+          <strong>Sell what you have spare</strong> for the TNB you ask.
+        </span>
+      </li>
+      <li>
+        <span aria-hidden>
+          <PackageOpen size={15} />
+        </span>
+        <span>
+          <strong>Ask for what you need.</strong> Set TNB aside, and the goods come to you as players sell into it.
+        </span>
+      </li>
+      <li>
+        <span aria-hidden>
+          <Undo2 size={15} />
+        </span>
+        <span>
+          <strong>Change your mind?</strong> Cancel it and get back whatever has not sold.
+        </span>
+      </li>
+    </S.Reasons>
+    <S.PromptActions>
+      <S.Button $block onClick={onCreate} ref={buttonRef} type="button">
+        <Plus aria-hidden size={16} />
+        Create a listing
+      </S.Button>
+      {leader && (
+        <S.Button $block $secondary onClick={onWeapon} type="button">
+          <Swords aria-hidden size={15} />
+          Sell a weapon
+        </S.Button>
+      )}
+    </S.PromptActions>
+  </S.Card>
+);
+
 // Naming a price of one's own: goods offered for sale, or TNB set aside for goods someone else will supply
 export const CreateListing = ({
   account,
   act,
-  anchor,
   busy,
   canPlay,
   kind,
   onAccount,
+  onClose,
   onKind,
+  returnTo,
   state,
   tribe,
 }: CreateProps) => {
@@ -64,11 +186,6 @@ export const CreateListing = ({
   else if (!selling && total > available)
     problem = `This needs ${count(total - available)} TNB more than ${PLACES.tnb[account]} holds.`;
 
-  const handlePlaced = () => {
-    setPrice('');
-    setQuantity('');
-  };
-
   const renderNote = () => {
     // Before anything is typed, a blocker reads as guidance rather than as a mistake
     if (problem && !quantity && !price && open < LISTING_LIMIT) return <S.Hint>{problem}</S.Hint>;
@@ -88,20 +205,21 @@ export const CreateListing = ({
   };
 
   return (
-    <S.Card aria-labelledby="market-create-title" ref={anchor}>
-      <S.Eyebrow>
-        <Tag size={14} /> Name your price
-      </S.Eyebrow>
-      <h2 id="market-create-title">Create a listing</h2>
-      <S.Muted>
-        Offer goods at your price, or set TNB aside and ask the world for what you need. Players fill your listing at
-        the price you name.
-      </S.Muted>
+    <ListingDialog
+      busy={busy}
+      first='select[name="item"]'
+      icon={<Tag size={20} />}
+      lead="Offer goods at your price, or set TNB aside for what you need. Players fill it at the price you name."
+      onClose={onClose}
+      returnTo={returnTo}
+      title="Create a listing"
+      titleId="market-create-title"
+    >
       <ActionForm
         act={act}
         action="create_listing"
         disabled={busy || !canPlay}
-        onSuccess={handlePlaced}
+        onSuccess={onClose}
         resetOnSuccess={false}
         submit={selling ? 'List for sale' : 'Place buy order'}
         submitDisabled={!!problem}
@@ -189,13 +307,22 @@ export const CreateListing = ({
         </S.Total>
         {renderNote()}
       </ActionForm>
-    </S.Card>
+    </ListingDialog>
   );
 };
 
 // Only the elected leader lists the country's finished weapons, one at a time. A weapon is sold from where it
 // stands, so each is named by its plot and tile and by what it is aimed at, which also tells two of a kind apart.
-export const WeaponListing = ({act, busy, canPlay, go, state, tribe}: TribesPanelProps) => {
+export const WeaponListing = ({
+  act,
+  busy,
+  canPlay,
+  go,
+  onClose,
+  returnTo,
+  state,
+  tribe,
+}: TribesPanelProps & DialogProps) => {
   const [unit, setUnit] = useState('');
   const {catalog} = state;
   const order = Object.keys(catalog.units);
@@ -222,12 +349,22 @@ export const WeaponListing = ({act, busy, canPlay, go, state, tribe}: TribesPane
     }`;
   };
 
+  const handleBuild = () => {
+    onClose();
+    go?.('world?build=weapons');
+  };
+
   return (
-    <S.Card aria-labelledby="market-weapon-title">
-      <S.Eyebrow>
-        <Swords size={14} /> Leader only
-      </S.Eyebrow>
-      <h2 id="market-weapon-title">Sell a weapon</h2>
+    <ListingDialog
+      busy={busy}
+      first={weapons.length ? 'select[name="unit_id"]' : 'button'}
+      icon={<Swords size={20} />}
+      lead="Only the leader sells the country’s weapons, one at a time."
+      onClose={onClose}
+      returnTo={returnTo}
+      title="Sell a weapon"
+      titleId="market-weapon-title"
+    >
       <S.Muted>
         A listed weapon stays where it stands. It loses its target and does not fight until it is bought or you cancel
         the listing. The leader who buys it places it on their own country’s land.
@@ -238,7 +375,7 @@ export const WeaponListing = ({act, busy, canPlay, go, state, tribe}: TribesPane
           action="create_listing"
           disabled={busy || !canPlay}
           fixed={{account: 'tribe', kind: 'sell', quantity: 1}}
-          onSuccess={() => setUnit('')}
+          onSuccess={onClose}
           submit="List weapon"
           transform={(data) => ({...data, item: weapons.find((entry) => entry.id === data.unit_id)?.item ?? ''})}
         >
@@ -268,13 +405,13 @@ export const WeaponListing = ({act, busy, canPlay, go, state, tribe}: TribesPane
           </S.Hint>
           {go && (
             <S.Actions style={{marginTop: 12}}>
-              <S.Button $secondary $size="small" onClick={() => go('world?build=weapons')} type="button">
+              <S.Button $secondary $size="small" onClick={handleBuild} type="button">
                 <Hammer aria-hidden size={14} /> Build a weapon in World
               </S.Button>
             </S.Actions>
           )}
         </>
       )}
-    </S.Card>
+    </ListingDialog>
   );
 };

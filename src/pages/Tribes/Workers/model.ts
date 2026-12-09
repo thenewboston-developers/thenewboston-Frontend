@@ -218,6 +218,26 @@ export const workQueue = (state: TribesState, now: number, userId = state.viewer
   };
 };
 
+// A list with one entry taken from where it is and put back at another place
+export const moved = <T>(entries: T[], from: number, to: number) => {
+  const next = [...entries];
+  next.splice(to, 0, ...next.splice(from, 1));
+  return next;
+};
+
+// When each waiting job starts once the queue is put in a new order. As on the server, the work that has not started
+// runs back to back behind the job being done, each keeping its length.
+export const startTimes = (queue: WorkQueue, order: TribesJob[], now: number) => {
+  let cursor = Math.max(now, ...(queue.current ? [Date.parse(queue.current.end_at)] : []));
+  return Object.fromEntries(
+    order.map((job) => {
+      const start = cursor;
+      cursor += jobSeconds(job) * 1000;
+      return [job.id, start];
+    }),
+  ) as Record<number, number>;
+};
+
 // How many of a recipe one job can make: what the chosen store's materials allow, and what still fits in the queue
 export const craftLimit = (
   state: TribesState,
@@ -360,10 +380,12 @@ export const jobPlot = (state: TribesState, job: TribesJob) =>
 // Where the viewer's job happens and where what it makes ends up. A country has one furnace and one workshop, so work
 // there is placed by the building and not by its plot. Gathered goods go to the gatherer's pack, and crafted goods go
 // back to where their materials came from.
-export const jobFacts = (state: TribesState, job: TribesJob) => {
+// Where a job is done and where its goods go. Another citizen's pack is theirs, not the viewer's.
+export const jobFacts = (state: TribesState, job: TribesJob, own = true) => {
   const facility = job.facility_id === undefined ? null : state.catalog.recipes[job.item]?.facility;
   const plot = jobPlot(state, job);
-  const store = job.destination && storeName(storeFor(state.catalog, job.destination, job.item));
+  const kept = job.destination ? storeFor(state.catalog, job.destination, job.item) : null;
+  const store = kept === 'pack' && !own ? 'their pack' : kept && storeName(kept);
   let where = plot && job.kind !== 'settle' ? `On ${placeName(state, plot)}` : null;
   if (facility) where = madeAt(facility);
   return [where, store ? `${job.kind === 'gather' ? 'Goes to' : 'Goes back to'} ${store}` : null].filter(

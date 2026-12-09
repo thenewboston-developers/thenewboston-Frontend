@@ -185,7 +185,7 @@ const GameFund = () => {
         <ContributionModal
           close={() => setContributionIsOpen(false)}
           onSuccess={handleContributionSuccess}
-          rewardAmount={fund?.reward_amount ?? 10}
+          rewardAmount={fund?.reward_amount ?? 100}
         />
       )}
     </S.Card>

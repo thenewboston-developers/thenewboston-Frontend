@@ -44,8 +44,9 @@ const change = async (element: Element | null, value: string) =>
 const click = async (element: Element | null | undefined) => act(async () => (element as HTMLElement).click());
 const labelled = (label: string) => container.querySelector(`[aria-label="${label}"]`);
 const quantity = (id: number) => container.querySelector<HTMLInputElement>(`[name="quantity-${id}"]`);
+// The listing forms open in dialogs drawn over the whole page, so their radios are found on the page
 const radio = (name: string, value: string) =>
-  container.querySelector<HTMLInputElement>(`[name="${name}"][value="${value}"]`)!;
+  document.querySelector<HTMLInputElement>(`[name="${name}"][value="${value}"]`)!;
 // The rows of a list section, found by the start of its heading
 const rows = (title: string) =>
   Array.from(
@@ -59,11 +60,13 @@ const submit = async (form: HTMLFormElement | null) =>
   act(async () => {
     form!.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
   });
-// The market's own order form comes first; the forms for new listings sit beside it
+// The market's own order form is the only one on the page; the forms for new listings open in dialogs
 const submitOrder = async () => submit(container.querySelector('form'));
-const card = (title: string) => container.querySelector(`[aria-labelledby="${title}"]`)!;
+// A card beside the market, or a dialog over the page, found by its title
+const card = (title: string) => document.querySelector(`[aria-labelledby="${title}"]`)!;
 const createField = (name: string) => card('market-create-title').querySelector<HTMLInputElement>(`[name="${name}"]`)!;
-// The dialog a weapon is bought in. It is drawn over the whole page, outside the market's own element.
+// A dialog: the one a weapon is bought in, or a listing form. It is drawn over the whole page, outside the market's
+// own element.
 const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
 const dialogButton = (text: string) =>
   Array.from(dialog()?.querySelectorAll('button') ?? []).find((entry) => entry.textContent?.trim() === text);
@@ -75,6 +78,12 @@ const placeAndBuy = (who: string, item: string, price: number) =>
 // Opens the dialog for a listing the way a browser does: the listing's button has the focus when it is pressed
 const open = async (who: string, item: string, price: number) => {
   const opener = placeAndBuy(who, item, price)!;
+  await act(async () => opener.focus());
+  await click(opener);
+};
+// Opens a listing form the way a browser does: its button has the focus when it is pressed
+const openForm = async (text: string) => {
+  const opener = button(text)!;
   await act(async () => opener.focus());
   await click(opener);
 };
@@ -540,8 +549,43 @@ test('closes trading while the final battle is fought', async () => {
   expect(button('Buy')).toBeUndefined();
 });
 
+test('keeps the listing form out of the way, saying why to list, until it is asked for', async () => {
+  await render();
+  expect(document.querySelector('[name="kind"]')).toBeNull();
+  const prompt = card('market-prompt-title');
+  expect(prompt).toHaveTextContent('Trade on your own terms');
+  expect(prompt).toHaveTextContent('Sell what you have spare for the TNB you ask.');
+  expect(prompt).toHaveTextContent('Ask for what you need.');
+  expect(prompt).toHaveTextContent('Cancel it and get back whatever has not sold.');
+
+  // It opens on what is chosen first, with nothing filled in, and Escape puts it away
+  await openForm('Create a listing');
+  expect(dialog()).toHaveAttribute('aria-labelledby', 'market-create-title');
+  expect(createField('item')).toHaveFocus();
+  expect(createField('quantity').value).toBe('');
+  expect(createField('price').value).toBe('');
+  await press(createField('item'), ['Escape']);
+  expect(dialog()).toBeNull();
+  expect(button('Create a listing')).toHaveFocus();
+
+  // Its close button, and a press on the dimmed page around it
+  await openForm('Create a listing');
+  await click(dialog()!.querySelector('[aria-label="Close"]'));
+  expect(dialog()).toBeNull();
+  await openForm('New listing');
+  const overlay = document.querySelector('[data-tribes-dialog]')!;
+  await act(async () => {
+    overlay.dispatchEvent(new MouseEvent('pointerdown', {bubbles: true}));
+  });
+  await click(overlay);
+  expect(dialog()).toBeNull();
+  expect(button('New listing')).toHaveFocus();
+  expect(action).not.toHaveBeenCalled();
+});
+
 test('creates a sell listing from the pack, refusing more than the pack holds', async () => {
   await render();
+  await openForm('Create a listing');
   const create = card('market-create-title');
   expect(createField('item').value).toBe('timber');
   expect(create).toHaveTextContent('Lowest offer 3 TNB');
@@ -549,31 +593,37 @@ test('creates a sell listing from the pack, refusing more than the pack holds', 
   await change(createField('quantity'), '6');
   await change(createField('price'), '3');
   expect(create).toHaveTextContent('Your pack holds only 5 timber.');
-  expect(button('List for sale')).toBeDisabled();
+  expect(dialogButton('List for sale')).toBeDisabled();
   await change(createField('quantity'), '4');
   expect(create).toHaveTextContent('You receive when it sells12 TNB');
-  expect(button('List for sale')).toBeEnabled();
+  expect(dialogButton('List for sale')).toBeEnabled();
+  // A refused listing keeps the form open as it was
+  action.mockResolvedValueOnce(false);
   await submit(create.querySelector('form'));
-  expect(action).toHaveBeenCalledWith('create_listing', {
+  expect(dialog()).not.toBeNull();
+  expect(createField('quantity').value).toBe('4');
+  await submit(create.querySelector('form'));
+  expect(action).toHaveBeenLastCalledWith('create_listing', {
     account: 'personal',
     item: 'timber',
     kind: 'sell',
     price: 3,
     quantity: 4,
   });
-  expect(createField('quantity').value).toBe('');
-  expect(createField('price').value).toBe('');
+  expect(dialog()).toBeNull();
+  expect(button('Create a listing')).toHaveFocus();
 });
 
 test('places a buy order with its TNB set aside, saying when the account is short', async () => {
   await render();
+  await openForm('Create a listing');
   const create = card('market-create-title');
   await click(radio('kind', 'buy'));
   await change(createField('item'), 'bread');
   await change(createField('quantity'), '300');
   await change(createField('price'), '4');
   expect(create).toHaveTextContent('This needs 200 TNB more than your wallet holds.');
-  expect(button('Place buy order')).toBeDisabled();
+  expect(dialogButton('Place buy order')).toBeDisabled();
   await change(createField('quantity'), '10');
   expect(create).toHaveTextContent('Set aside now40 TNB');
   await submit(create.querySelector('form'));
@@ -606,23 +656,28 @@ test('sends a leader with no weapon to sell to the build menu', async () => {
   // A defense is never sold
   state.units = [unit(13, {item: 'stone_wall', size: 1})];
   await render();
+  await openForm('Sell a weapon');
   const weapons = card('market-weapon-title');
   expect(weapons).toHaveTextContent(
     'Your country has no finished weapon to sell. Weapons are built on your land, from the build menu in World.',
   );
   expect(weapons.querySelector('[name="unit_id"]')).toBeNull();
-  await click(button('Build a weapon in World'));
+  expect(dialogButton('Build a weapon in World')).toHaveFocus();
+  await click(dialogButton('Build a weapon in World'));
   expect(go).toHaveBeenLastCalledWith('world?build=weapons');
+  expect(dialog()).toBeNull();
 });
 
 test('lets the leader list one of the country’s weapons from where it stands', async () => {
   state.units = [unit(9, {x: 2})];
   await render();
+  await openForm('Sell a weapon');
   const weapons = card('market-weapon-title');
   expect(weapons).toHaveTextContent(
     'A listed weapon stays where it stands. It loses its target and does not fight until it is bought or you cancel the listing.',
   );
   const select = weapons.querySelector<HTMLSelectElement>('[name="unit_id"]')!;
+  expect(select).toHaveFocus();
   expect(Array.from(select.options, (option) => option.textContent)).toEqual([
     'Choose a weapon',
     'Catapult · Capital, tile 3, 3, no target',
@@ -638,6 +693,7 @@ test('lets the leader list one of the country’s weapons from where it stands',
     quantity: 1,
     unit_id: 9,
   });
+  expect(dialog()).toBeNull();
 });
 
 test('tells the country’s weapons of one kind apart by where they stand and what they are aimed at', async () => {
@@ -654,6 +710,7 @@ test('tells the country’s weapons of one kind apart by where they stand and wh
     unit(11),
   ];
   await render();
+  await openForm('Sell a weapon');
   const weapons = card('market-weapon-title');
   const select = weapons.querySelector<HTMLSelectElement>('[name="unit_id"]')!;
   // Plot by plot, and no defenses
@@ -673,6 +730,7 @@ test('tells the country’s weapons of one kind apart by where they stand and wh
 test('says so when every weapon of the country is listed already', async () => {
   state.units = [unit(10, {listing_id: 50})];
   await render();
+  await openForm('Sell a weapon');
   const weapons = card('market-weapon-title');
   expect(weapons).toHaveTextContent('Every finished weapon of your country is listed already.');
   expect(weapons.querySelector('[name="unit_id"]')).toBeNull();

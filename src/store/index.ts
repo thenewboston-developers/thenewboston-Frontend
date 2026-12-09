@@ -19,6 +19,7 @@ import authenticationReducer from 'store/authentication';
 import authPromptReducer from 'store/authPrompt';
 import backgammonReducer from 'store/backgammon';
 import battleshipReducer from 'store/battleship';
+import chatBubblesReducer from 'store/chatBubbles';
 import checkersReducer from 'store/checkers';
 import commentsReducer from 'store/comments';
 import connectFiveReducer from 'store/connectFive';
@@ -52,6 +53,7 @@ const rootReducer = combineReducers({
   authentication: authenticationReducer,
   backgammon: backgammonReducer,
   battleship: battleshipReducer,
+  chatBubbles: chatBubblesReducer,
   checkers: checkersReducer,
   comments: commentsReducer,
   connectFive: connectFiveReducer,
@@ -92,6 +94,8 @@ const persistConfig = {
     'authPrompt',
     'backgammon',
     'battleship',
+    // A bubble is news of the moment, not worth showing again after a reload
+    'chatBubbles',
     'checkers',
     'dotsAndBoxes',
     'frontendDeployments',

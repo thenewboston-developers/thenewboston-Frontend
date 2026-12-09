@@ -9,6 +9,7 @@ import {testState} from '../testState';
 import Craft from './Craft';
 import Workers, {WorkerQueue} from './index';
 import {clock} from './model';
+import {supplyColors} from './Styles';
 
 jest.mock('utils/gameplayAnalytics', () => ({captureGameplayEvent: jest.fn()}));
 
@@ -58,6 +59,35 @@ const point = async (element: Element, kind: 'mousemove' | 'mouseout' = 'mousemo
   act(async () => {
     element.dispatchEvent(new MouseEvent(kind, {bubbles: true, relatedTarget: document.body}));
   });
+// A pointer pressed, moved or let go over an element. The test DOM has no PointerEvent, so a mouse event carries what
+// a pointer event would.
+const pointer = async (element: Element, kind: 'pointerdown' | 'pointermove' | 'pointerup', clientY: number) =>
+  act(async () => {
+    const event = new MouseEvent(kind, {bubbles: true, button: 0, cancelable: true, clientY});
+    Object.defineProperties(event, {isPrimary: {value: true}, pointerId: {value: 1}});
+    element.dispatchEvent(event);
+  });
+// Gives each waiting job a height of 60 and stacks them from the top of their list, as a browser would lay them out
+const stack = (list: Element) =>
+  Array.from(list.children).forEach((row, index) =>
+    jest.spyOn(row, 'getBoundingClientRect').mockReturnValue({
+      bottom: index * 60 + 60,
+      height: 60,
+      left: 0,
+      right: 300,
+      toJSON: () => ({}),
+      top: index * 60,
+      width: 300,
+      x: 0,
+      y: index * 60,
+    }),
+  );
+// A color as the page's styles report it back
+const painted = (color: string) => {
+  const swatch = document.createElement('i');
+  swatch.style.background = color;
+  return swatch.style.background;
+};
 // The tip that floats over the page while the mouse is on the timeline
 const tip = () => document.body.querySelector(':scope > [aria-hidden]');
 // A plot drawn on the gathering form's map of the country, found by its id
@@ -383,6 +413,97 @@ describe('the work queue', () => {
     expect(action).toHaveBeenCalledWith('move_job', {before_job_id: 2, job_id: 3});
     await click(labelled('Move bread later')!);
     expect(action).toHaveBeenCalledWith('move_job', {before_job_id: null, job_id: 2});
+  });
+
+  it('reorders waiting work by dragging it by its handle, and says the new order before letting go', async () => {
+    const state = testState();
+    state.jobs = [
+      gathering(),
+      job({...waiting, end_at: '2026-12-10T14:00:00Z', id: 2}),
+      job({...waiting, end_at: '2026-12-10T14:30:00Z', id: 3, item: 'lumber', start_at: '2026-12-10T14:00:00Z'}),
+      job({...waiting, end_at: '2026-12-10T15:00:00Z', id: 4, item: 'stone_block', start_at: '2026-12-10T14:30:00Z'}),
+    ];
+    await render(state);
+    expect(container).toHaveTextContent('Up next drag a handle or use the arrows to reorder');
+    const list = field(container, 'ol[aria-label="Up next"]');
+    stack(list);
+    const grip = labelled('Reorder Bread, place 1 of 3. Drag, or press the up and down arrow keys.')!;
+    await pointer(grip, 'pointerdown', 30);
+    // Held past the middles of both jobs below it, the bread goes last, and starts after them
+    await pointer(grip, 'pointermove', 160);
+    expect(grip).toHaveAttribute(
+      'aria-label',
+      'Reorder Bread, place 3 of 3. Drag, or press the up and down arrow keys.',
+    );
+    expect(list.children[0]).toHaveTextContent(`Starts ${clock(Date.parse('2026-12-10T14:00:00Z'), NOW)}`);
+    expect(list.children[1]).toHaveTextContent(`Starts ${clock(Date.parse('2026-12-10T13:00:00Z'), NOW)}`);
+    expect(action).not.toHaveBeenCalled();
+    await pointer(grip, 'pointerup', 160);
+    expect(action).toHaveBeenCalledWith('move_job', {before_job_id: null, job_id: 2});
+  });
+
+  it('moves waiting work with the arrow keys on its handle, and says where it went', async () => {
+    const state = testState();
+    state.jobs = [
+      gathering(),
+      job({...waiting, id: 2}),
+      job({...waiting, end_at: '2026-12-10T14:00:00Z', id: 3, item: 'lumber', start_at: '2026-12-10T13:30:00Z'}),
+    ];
+    await render(state);
+    await press(labelled('Reorder Lumber, place 2 of 2. Drag, or press the up and down arrow keys.')!, 'ArrowUp');
+    expect(action).toHaveBeenCalledWith('move_job', {before_job_id: 2, job_id: 3});
+    expect(field(container, '[aria-live="polite"]')).toHaveTextContent('Lumber moved to place 1 of 2.');
+  });
+
+  it('shows a fellow citizen’s queue when their name is chosen, with nothing in it to change', async () => {
+    const state = testState();
+    state.jobs = [
+      job(),
+      gathering({id: 5, user_id: 2}),
+      job({...waiting, end_at: '2026-12-10T14:00:00Z', id: 6, item: 'lumber', user_id: 2}),
+    ];
+    await render(state);
+    const queue = card('Work queue');
+    const whose = field(queue, '[aria-label="Whose queue to show"]');
+    // Each name says how long that citizen's work runs
+    expect(whose).toHaveTextContent('You1h');
+    expect(whose).toHaveTextContent('alex2h');
+    expect(labelled('Your queue, 1h of work')).toHaveAttribute('aria-pressed', 'true');
+    expect(queue).not.toHaveTextContent('Timber');
+    await click(labelled('alex’s queue, 2h of work')!);
+    expect(labelled('alex’s queue, 2h of work')).toHaveAttribute('aria-pressed', 'true');
+    expect(queue).toHaveTextContent('alex’s workWork queue');
+    expect(queue).toHaveTextContent('Gathering nowTimberOn Capital · Goes to their pack');
+    expect(queue).toHaveTextContent('Lumber');
+    expect(queue).not.toHaveTextContent('Bread');
+    expect(queue).not.toHaveTextContent('Cancelling keeps what was already made');
+    expect(queue.querySelector('[data-control]')).toBeNull();
+    expect(Array.from(queue.querySelectorAll('button')).map((entry) => entry.textContent)).not.toContain('Cancel');
+    await click(labelled('Your queue, 1h of work')!);
+    expect(queue).toHaveTextContent('Your workWork queue');
+    expect(queue).toHaveTextContent('Bread');
+  });
+
+  it('names nobody else on the overview, where the queue is the player’s own', async () => {
+    const state = testState();
+    state.jobs = [job(), gathering({id: 5, user_id: 2})];
+    await act(async () => {
+      root.render(
+        <MemoryRouter>
+          <WorkerQueue
+            act={action}
+            busy={false}
+            canPlay
+            go={go}
+            now={NOW}
+            overview
+            state={state}
+            tribe={state.tribes[0]}
+          />
+        </MemoryRouter>,
+      );
+    });
+    expect(labelled('Whose queue to show')).toBeNull();
   });
 
   it('shows what finishing a building at once costs before anything is paid, and pays from the chosen place', async () => {
@@ -867,6 +988,51 @@ describe('gathering', () => {
     state.tribes[0].hungry = true;
     await render(state);
     expect(gather).toHaveTextContent('Your country is hungry, so timber comes in at half speed.');
+  });
+
+  it('marks what a tool doubles or hunger halves, says what the marks mean, and explains each when pointed at', async () => {
+    const state = settled();
+    await render(state);
+    const gather = card('Gather resources');
+    expect(gather.querySelector('[data-part^="boost"]')).toBeNull();
+    expect(gather).not.toHaveTextContent('Doubled by');
+    state.viewer!.inventory = {axe: 1};
+    await render(state);
+    const boost = field(gather, '[data-part="boost timber"]');
+    expect(boost).toHaveTextContent('2×, doubled by the axe in your pack');
+    expect(gather).toHaveTextContent('2×Doubled by the axe in your pack');
+    await point(boost);
+    expect(tip()).toHaveTextContent(
+      '2× with your axeTimber comes in at 20 an hour instead of 10.It stays doubled while the axe is in your pack. Gathering does not use it up.',
+    );
+    // The mark sits over the card's radio button, and a click on it still picks the resource
+    await click(option(gather, 'wheat'));
+    await click(boost);
+    expect(option(gather, 'timber')).toBeChecked();
+    state.tribes[0].hungry = true;
+    await render(state);
+    expect(gather).toHaveTextContent('½Half speed while your country is hungry');
+    // Wheat and fish are not slowed, so they carry no mark
+    expect(gather.querySelector('[data-part="slow wheat"]')).toBeNull();
+    await point(field(gather, '[data-part="boost timber"]'));
+    expect(tip()).toHaveTextContent('Hunger halves it for now, to 10 an hour.');
+    await point(field(gather, '[data-part="slow timber"]'));
+    expect(tip()).toHaveTextContent('Half speed while hungryTimber comes in at 10 an hour instead of 20.');
+  });
+
+  it('shades the map in the color of the resource chosen', async () => {
+    await render(settled());
+    const gather = card('Gather resources');
+    const scale = () =>
+      Array.from(gather.querySelectorAll<HTMLElement>('p[aria-hidden] > span > span > i')).map(
+        (swatch) => swatch.style.background,
+      );
+    expect(scale()).toEqual(supplyColors('timber').map(painted));
+    await click(option(gather, 'wheat'));
+    expect(scale()).toEqual(supplyColors('wheat').map(painted));
+    expect(supplyColors('wheat')).not.toEqual(supplyColors('timber'));
+    await click(option(gather, 'fish'));
+    expect(scale()).toEqual(supplyColors('fish').map(painted));
   });
 
   it('cannot queue more hours than the queue has room for', async () => {

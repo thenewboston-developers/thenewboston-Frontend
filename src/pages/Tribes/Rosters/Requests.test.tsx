@@ -124,14 +124,13 @@ test('nothing can be answered once the tournament is over', async () => {
   expect(button('Decline')).toBeDisabled();
 });
 
-test('a leader pays from the treasury for an applicant whose wallet no longer covers the fee', async () => {
+test('a leader cannot approve an applicant whose wallet no longer covers the fee', async () => {
   state.applications = [
     invitation({can_pay: false, id: 7, inviter_id: null, kind: 'application', payer: 'personal', username: 'nova'}),
   ];
   await render();
-  expect(container).toHaveTextContent('nova’s wallet no longer covers the fee. The treasury can pay it instead.');
-  expect(button('Approve')).toBeUndefined();
-  await act(async () => button('Pay 40 TNB from the treasury').click());
-  expect(action).toHaveBeenLastCalledWith('approve_join', {application_id: 7, max_fee: 40, payer: 'tribe'});
+  expect(container).toHaveTextContent('nova’s wallet no longer covers the fee. You can approve once they add TNB.');
+  expect(container).not.toHaveTextContent('from the treasury');
+  expect(button('Approve')).toBeDisabled();
   expect(button('Decline')).not.toBeDisabled();
 });

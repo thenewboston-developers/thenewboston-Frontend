@@ -58,7 +58,7 @@ const Requests = ({
             <S.Button
               aria-label={`${view.answer.text}: ${view.title}`}
               disabled={locked || view.answer.blocked}
-              onClick={() => act(view.answer!.action, {...data, ...view.answer!.data})}
+              onClick={() => act(view.answer!.action, data)}
             >
               {view.answer.text}
             </S.Button>

@@ -25,7 +25,18 @@ const sentence = (text: string) => text.replace(/^./, (char) => char.toUpperCase
 
 // The queue's length as a bar, where each job takes the share its time does. Pointing at a part of the bar says what
 // is queued then.
-const Timeline = ({now, queue, state}: {now: number; queue: WorkQueue; state: TribesState}) => {
+const Timeline = ({
+  mate,
+  now,
+  queue,
+  state,
+}: {
+  // The citizen whose queue this is, when it is not the viewer's
+  mate?: string;
+  now: number;
+  queue: WorkQueue;
+  state: TribesState;
+}) => {
   const tip = useBarTip();
   const {current, jobs} = queue;
   const length = state.catalog.queue_seconds;
@@ -46,7 +57,7 @@ const Timeline = ({now, queue, state}: {now: number; queue: WorkQueue; state: Tr
       <>
         <S.TipTitle>Nothing queued</S.TipTitle>
         <S.TipLine>{when}</S.TipLine>
-        {until && <S.TipLine>New work goes after your last job</S.TipLine>}
+        {until && <S.TipLine>New work goes after {mate ? `${mate}’s` : 'your'} last job</S.TipLine>}
       </>
     );
   };
@@ -55,7 +66,7 @@ const Timeline = ({now, queue, state}: {now: number; queue: WorkQueue; state: Tr
     const running = job === current;
     const start = Date.parse(job.start_at);
     const end = Date.parse(job.end_at);
-    const facts = jobFacts(state, job);
+    const facts = jobFacts(state, job, !mate);
     const output = jobOutput(job, running);
     const words = KIND_WORDS[job.kind];
     return (

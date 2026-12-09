@@ -477,6 +477,35 @@ export const List = styled.div`
   min-width: 0;
 `;
 
+// A listing form in its dialog: room to breathe around the fields, and a scroll of its own on a short screen
+export const ListingBody = styled.div`
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 18px 22px 22px;
+
+  > form:first-child {
+    margin-top: 0;
+  }
+
+  @media (max-width: 560px) {
+    padding: 14px 16px 18px;
+  }
+`;
+
+// The mark at the head of a listing dialog
+export const ListingMark = styled.span`
+  align-items: center;
+  background: ${palette.goldWash};
+  border-radius: 12px;
+  color: ${palette.goldDeep};
+  display: flex;
+  flex-shrink: 0;
+  height: 40px;
+  justify-content: center;
+  width: 40px;
+`;
+
 export const Listing = styled.li<{$mode: RowMode; $selected?: boolean}>`
   ${grid};
   align-content: center;
@@ -764,6 +793,16 @@ export const PriceGuide = styled.p`
   }
 `;
 
+// The way into the listing forms, under the case for posting one
+export const PromptActions = styled.div`
+  display: grid;
+  gap: 8px;
+
+  > button {
+    min-height: 42px;
+  }
+`;
+
 export const Quiet = styled.span`
   color: ${palette.faint};
   font-size: 12px;
@@ -773,6 +812,42 @@ export const Quiet = styled.span`
 
   @container market (max-width: 560px) {
     max-width: 96px;
+  }
+`;
+
+// Why a player would post a listing of their own, one short line each
+export const Reasons = styled.ul`
+  display: grid;
+  gap: 10px;
+  list-style: none;
+  margin: 0 0 18px;
+  padding: 0;
+
+  li {
+    align-items: start;
+    color: ${palette.muted};
+    display: grid;
+    font-size: 13px;
+    gap: 10px;
+    grid-template-columns: 28px minmax(0, 1fr);
+    line-height: 1.5;
+  }
+
+  li > span:first-child {
+    align-items: center;
+    background: ${palette.sand};
+    border-radius: 8px;
+    color: ${palette.moss};
+    display: flex;
+    height: 28px;
+    justify-content: center;
+    margin-top: -3px;
+    width: 28px;
+  }
+
+  strong {
+    color: ${palette.text};
+    font-weight: 650;
   }
 `;
 

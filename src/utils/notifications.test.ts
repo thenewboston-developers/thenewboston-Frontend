@@ -1,6 +1,6 @@
 import {NotificationType} from 'enums';
 import {NotificationPayload} from 'types/notifications';
-import {getNotificationPath} from 'utils/notifications';
+import {getNotificationPath, getTribesConversationPath} from 'utils/notifications';
 import {getPostDetailPath} from 'utils/urls';
 
 const user = {avatar: null, id: 7, username: 'demo_maya'};
@@ -54,6 +54,15 @@ describe('getNotificationPath', () => {
     expect(path({message_id: 110, notification_type: NotificationType.TRIBES_MENTION, tournament_id: 2})).toBe(
       '/tribes/tournaments/2/home?message=110',
     );
+  });
+
+  it('opens the tournament at the conversation that has new messages', () => {
+    const newMessages = (fromTribeId: number) =>
+      path({from_tribe: {id: fromTribeId}, notification_type: NotificationType.TRIBES_NEW_MESSAGES, tournament_id: 2});
+
+    expect(newMessages(1)).toBe('/tribes/tournaments/2/messages?conversation=1');
+    expect(newMessages(5)).toBe('/tribes/tournaments/2/messages?conversation=5');
+    expect(getTribesConversationPath(2, 5, true)).toBe('/tribes/tournaments/2/messages?conversation=5&reply=1');
   });
 
   it('opens the section of a tournament where the player can act on the news', () => {

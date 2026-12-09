@@ -8,6 +8,7 @@ import {ActionForm, count, label, ownedPlots, plural} from '../common';
 import {packStep} from '../Inventory/model';
 import {placeName, placeNames} from '../places';
 import {palette} from '../theme';
+import useBarTip, {BarPointer} from '../useBarTip';
 
 import Amount from './Amount';
 import {
@@ -54,8 +55,10 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
   const recommended = places[0]?.gathering?.[chosen] ? places[0] : undefined;
   // How much of the resource each plot holds, for the map
   const shades = known ? supplyShades(plots, chosen) : null;
-  const shaded = S.SUPPLY_COLORS[chosen === 'fish' ? 'sea' : 'land'];
+  const shaded = S.supplyColors(chosen);
   const queue = workQueue(state, now);
+  // Says what a resource's 2× or ½ mark means, for the one pointed at
+  const tip = useBarTip({anchor: 'part'});
   const most = maxHours(queue);
   const rate = gatherRate(state, tribe, chosen);
   const room = packRoom(state, tribe, now);
@@ -169,18 +172,92 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
           <small>
             {found ? `${estimated ? 'Up to ' : ''}${count(entryRate.perHour)} an hour` : 'Not on your land'}
           </small>
-          {found && entryRate.halved && (
-            <S.OptionMark $tone="slow" title="Half speed while your country is hungry">
-              ½
-            </S.OptionMark>
-          )}
-          {found && !entryRate.halved && entryRate.boosted && (
-            <S.OptionMark $tone="boost" title={`Doubled by the ${entryRate.tool} in your pack`}>
-              2×
-            </S.OptionMark>
+          {found && (entryRate.boosted || entryRate.halved) && (
+            <S.RateMarks>
+              {entryRate.boosted && entryRate.tool && (
+                <S.RateMark $tone="boost" data-part={`boost ${entry}`}>
+                  <ItemIcon item={entryRate.tool} size={12} />
+                  2×
+                  <S.VisuallyHidden>, doubled by the {entryRate.tool} in your pack</S.VisuallyHidden>
+                </S.RateMark>
+              )}
+              {entryRate.halved && (
+                <S.RateMark $tone="slow" data-part={`slow ${entry}`}>
+                  ½<S.VisuallyHidden>, half speed while your country is hungry</S.VisuallyHidden>
+                </S.RateMark>
+              )}
+            </S.RateMarks>
           )}
         </span>
       </S.Option>
+    );
+  };
+
+  // What the marks on the resources mean, said once under them so nobody has to point at one to find out. The marks
+  // depend on the pack and on hunger, never on what is chosen in the form, so the line does not come and go while the
+  // form is filled in.
+  const renderRateKey = () => {
+    const shown = items
+      .filter((entry) => plotsFor(plots, entry).length > 0)
+      .map((entry) => gatherRate(state, tribe, entry));
+    const tools = Array.from(new Set(shown.filter((entry) => entry.boosted && entry.tool).map((entry) => entry.tool!)));
+    const slowed = shown.some((entry) => entry.halved);
+    if (!tools.length && !slowed) return null;
+    return (
+      <S.RateKey>
+        {!!tools.length && (
+          <span>
+            <S.RateMark $tone="boost" aria-hidden>
+              2×
+            </S.RateMark>
+            Doubled by the {tools.join(' and the ')} in your pack
+          </span>
+        )}
+        {slowed && (
+          <span>
+            <S.RateMark $tone="slow" aria-hidden>
+              ½
+            </S.RateMark>
+            Half speed while your country is hungry
+          </span>
+        )}
+      </S.RateKey>
+    );
+  };
+
+  // The numbers behind a mark: what it does to the rate, and what keeps it so. Each mark speaks of its own effect, so
+  // a tool and hunger together do not read as nothing changing.
+  const renderRateTip = ({part = ''}: BarPointer) => {
+    const [kind, entry] = part.split(' ');
+    const {boosted, halved, tool} = gatherRate(state, tribe, entry);
+    const usual = state.catalog.gather_rate;
+    const resource = label(entry);
+    if (kind === 'boost' && tool)
+      return (
+        <>
+          <S.TipTitle>
+            <ItemIcon item={tool} size={18} />
+            2× with your {tool}
+          </S.TipTitle>
+          <S.TipLine>
+            {resource} comes in at {count(usual * 2)} an hour instead of {count(usual)}.
+          </S.TipLine>
+          <S.TipLine>It stays doubled while the {tool} is in your pack. Gathering does not use it up.</S.TipLine>
+          {halved && <S.TipLine>Hunger halves it for now, to {count(usual)} an hour.</S.TipLine>}
+        </>
+      );
+    const fed = usual * (boosted ? 2 : 1);
+    return (
+      <>
+        <S.TipTitle>Half speed while hungry</S.TipTitle>
+        <S.TipLine>
+          {resource} comes in at {count(fed / 2)} an hour instead of {count(fed)}.
+        </S.TipLine>
+        <S.TipLine>
+          Your citizens are hungry: the food store ran short of {mealNames(state.catalog)}. Wheat and fish are not
+          slowed, and full speed comes back once everyone is fed.
+        </S.TipLine>
+      </>
     );
   };
 
@@ -291,7 +368,7 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
           </span>
         ) : (
           <span>
-            <i style={{background: chosen === 'fish' ? palette.sky : palette.leaf}} />
+            <i style={{background: shaded[2]}} />
             {known ? `Has ${name}` : 'Can be chosen'}
           </span>
         )}
@@ -403,7 +480,9 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
       >
         <S.Step aria-label="Resource to gather" role="radiogroup">
           <S.StepLabel>What to gather</S.StepLabel>
-          <S.Options>{items.map(renderOption)}</S.Options>
+          <S.Options {...tip.bar}>{items.map(renderOption)}</S.Options>
+          {renderRateKey()}
+          {tip.renderTip(renderRateTip)}
         </S.Step>
         {renderWhere()}
         <S.Step>

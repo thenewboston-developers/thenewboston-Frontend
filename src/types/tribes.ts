@@ -255,12 +255,20 @@ export interface TribesAward {
   // The reader's own figure and place. Null for a reader who is a citizen of no country.
   you: {rank: number | null; value: number} | null;
 }
-export interface TribesDiplomacyUnread {
-  tribe_id: number;
-  unread_count: number;
+// What the player has not read in their country's chat. `latest_message_id` is the newest message somebody else
+// wrote in it, and `first_unread_id` the first one the player has not read, null with nothing unread.
+export interface TribesChatUnread {
+  first_unread_id?: number | null;
   latest_message_id: number;
+  unread_count: number;
+}
+// The same for the letters one other country sent the player's country
+export interface TribesDiplomacyUnread extends TribesChatUnread {
+  tribe_id: number;
 }
 export interface TribesState {
+  // Left out by a server that does not count the country chat, null for a player without a country
+  chat_unread?: TribesChatUnread | null;
   diplomacy_unread?: TribesDiplomacyUnread[];
   tournament: TribesTournament;
   server_time: string;

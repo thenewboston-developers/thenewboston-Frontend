@@ -584,6 +584,67 @@ describe('news from a country tournament', () => {
     });
   });
 
+  describe('new messages', () => {
+    const eve = {avatar: null, id: 4, username: 'eve'};
+    const messages = {
+      author: commenter,
+      author_count: 1,
+      authors: [commenter],
+      first_unread_id: 40,
+      from_tribe: tribe,
+      image_count: 0,
+      message_id: 41,
+      message_preview: 'Meet at the quarry, @bucky',
+      notification_type: NotificationType.TRIBES_NEW_MESSAGES,
+      unread_count: 3,
+    };
+    const canada = {country_code: 'CA', id: 2, name: 'Canada'};
+
+    it('quotes the latest message and opens the country chat at the first one unread', async () => {
+      await show(messages);
+
+      expect(linkName()).toBe('demo_maya sent 3 messages in your country’s chat | Read 3');
+      expect(link()).toHaveAttribute('href', '/tribes/tournaments/2/messages?conversation=1');
+      expect(container).toHaveTextContent('Meet at the quarry, @bucky');
+      expect(findByText('@bucky').tagName).toBe('SPAN');
+      expect(details()).toEqual(['Tribes · Winter War', 'United States chat']);
+    });
+
+    it('names everyone who wrote', async () => {
+      await show({...messages, author_count: 2, authors: [commenter, eve]});
+      expect(linkName()).toBe('demo_maya and eve sent 3 messages in your country’s chat | Read 3');
+
+      await show({...messages, author_count: 4, authors: [commenter, eve]});
+      expect(linkName()).toBe('demo_maya and 3 others sent 3 messages in your country’s chat | Read 3');
+    });
+
+    it('asks for a reply to a single message', async () => {
+      await show({...messages, unread_count: 1});
+
+      expect(linkName()).toBe('demo_maya sent a message in your country’s chat | Read and reply');
+    });
+
+    it('opens the letters from another country', async () => {
+      await show({...messages, from_tribe: canada});
+
+      expect(linkName()).toBe('demo_maya sent 3 letters to your country from Canada | Read 3');
+      expect(link()).toHaveAttribute('href', '/tribes/tournaments/2/messages?conversation=2');
+      expect(details()).toEqual(['Tribes · Winter War', 'Letters from Canada']);
+    });
+
+    it('tells pictures without words', async () => {
+      await show({...messages, image_count: 2, message_preview: ''});
+
+      expect(container).toHaveTextContent('Sent 2 pictures');
+    });
+
+    it('still opens the conversation once it was read', async () => {
+      await render(buildNotification({...base, ...messages}, {is_read: true}));
+
+      expect(linkName()).toBe('demo_maya sent 3 messages in your country’s chat | Open conversation');
+    });
+  });
+
   it('marks the notification as read when its action is followed', async () => {
     await show({
       applicant: commenter,

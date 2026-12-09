@@ -251,6 +251,24 @@ export interface TribesInvitationReceivedPayload extends TribesNoticePayload {
   status: TribesRequestStatus;
 }
 
+// What a citizen has not read yet in one conversation: their country's chat (`from_tribe` is then their own country,
+// `tribe`) or the letters another country sent theirs. There is one per conversation. A new message rewrites it, marks
+// it unread and brings it back to the top, and reading the conversation marks it read.
+export interface TribesNewMessagesPayload extends TribesNoticePayload {
+  author: TribesPerson;
+  author_count: number;
+  // Who wrote what is unread, the latest first, at most three
+  authors: TribesPerson[];
+  first_unread_id: number;
+  from_tribe: {country_code: string; id: number; name: string};
+  // Pictures in the latest message, which may have no words
+  image_count: number;
+  message_id: number;
+  message_preview: string;
+  notification_type: NotificationType.TRIBES_NEW_MESSAGES;
+  unread_count: number;
+}
+
 export interface TribesMemberRemovedPayload extends TribesNoticePayload {
   leader: TribesPerson;
   notification_type: NotificationType.TRIBES_MEMBER_REMOVED;
@@ -288,6 +306,7 @@ export type TribesNotificationPayload =
   | TribesInvitationAnsweredPayload
   | TribesInvitationReceivedPayload
   | TribesMemberRemovedPayload
+  | TribesNewMessagesPayload
   | TribesQueueEmptyPayload
   | TribesTournamentFinishedPayload;
 

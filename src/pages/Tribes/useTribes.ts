@@ -181,6 +181,13 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
       });
       setState((current) => {
         if (!current) return current;
+        // The country's own chat: its count is the one the answer carries for it
+        if (tribeId === current.viewer?.tribe_id) {
+          const chat = result.chat_unread;
+          if (!chat || (current.chat_unread && current.chat_unread.latest_message_id > chat.latest_message_id))
+            return current;
+          return {...current, chat_unread: chat};
+        }
         const updated = result.diplomacy_unread.find((entry) => entry.tribe_id === tribeId);
         if (!updated) return current;
         const previous = current.diplomacy_unread?.find((entry) => entry.tribe_id === tribeId);
@@ -494,12 +501,17 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
     } else {
       optimistic.current = null;
     }
+    // A conversation read up to its latest message has nothing unread, whatever an earlier reading of the game said
+    const isRead = (tribeId: number | null | undefined, latestId: number) =>
+      tribeId != null && readMessages.scope === messageScope && latestId <= (readMessages.cursors[tribeId] ?? 0);
     const diplomacy = state.diplomacy_unread?.map((entry) =>
-      readMessages.scope === messageScope && entry.latest_message_id <= (readMessages.cursors[entry.tribe_id] ?? 0)
-        ? {...entry, unread_count: 0}
-        : entry,
+      isRead(entry.tribe_id, entry.latest_message_id) ? {...entry, first_unread_id: null, unread_count: 0} : entry,
     );
-    return {...state, messages, diplomacy_unread: diplomacy};
+    const chat =
+      state.chat_unread && isRead(viewer?.tribe_id, state.chat_unread.latest_message_id)
+        ? {...state.chat_unread, first_unread_id: null, unread_count: 0}
+        : state.chat_unread;
+    return {...state, chat_unread: chat, diplomacy_unread: diplomacy, messages};
   }, [accountMatches, busy, messageScope, pending, readMessages, scope, state, unconfirmed]);
 
   return {

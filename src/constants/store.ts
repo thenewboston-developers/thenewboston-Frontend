@@ -1,6 +1,7 @@
 export const ASSET_PAIRS = 'assetPairs';
 export const AUTHENTICATION = 'authentication';
 export const AUTH_PROMPT = 'authPrompt';
+export const CHAT_BUBBLES = 'chatBubbles';
 export const COMMENTS = 'comments';
 export const CONNECT_FIVE = 'connectFive';
 export const CURRENCIES = 'currencies';

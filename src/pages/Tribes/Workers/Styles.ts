@@ -397,6 +397,42 @@ export const Head = styled.header`
   }
 `;
 
+// The handle a job is dragged by. It is as tall as a finger needs and takes the arrow keys too.
+export const Grip = styled.button<{$held: boolean}>`
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  color: ${({$held}) => ($held ? palette.moss : palette.faint)};
+  cursor: ${({$held}) => ($held ? 'grabbing' : 'grab')};
+  display: inline-flex;
+  flex-shrink: 0;
+  height: 44px;
+  justify-content: center;
+  margin: -6px -4px -6px -6px;
+  padding: 0;
+  touch-action: none;
+  user-select: none;
+  width: 28px;
+
+  &:hover:enabled {
+    background: ${palette.sand};
+    color: ${palette.moss};
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+
+  &:focus-visible {
+    box-shadow: ${shadows.focus};
+    outline: none;
+  }
+`;
+
 export const IconButton = styled.button`
   align-items: center;
   background: ${palette.white};
@@ -497,13 +533,22 @@ export const PlotCapital = styled.circle`
   stroke-width: 0.07;
 `;
 
-// How much of a resource a plot holds, from least to most: one hue that darkens, green on land and blue for fish.
-// Lightness falls by an even step from shade to shade, and the lightest keeps 2:1 against the map's paper so it never
-// reads as a plot without the resource.
-export const SUPPLY_COLORS = {
-  land: ['#7dbe8f', '#56a66f', '#358b53', '#276c3f', '#1a4e2c'],
-  sea: ['#70b5e2', '#429cd0', '#1680b5', '#0f638d', '#084868'],
+// How much of a resource a plot holds, from least to most: one hue that darkens, in the resource's own color so the map
+// reads as what is being gathered. Lightness falls by an even step from shade to shade, and the lightest keeps 2:1
+// against the map's paper so it never reads as a plot without the resource.
+export const SUPPLY_COLORS: Record<string, string[]> = {
+  animal_hide: ['#c9a174', '#ad8257', '#8f6640', '#704d2f', '#523721'],
+  coal: ['#8f95a2', '#6e7483', '#525866', '#383d49', '#1f222a'],
+  fish: ['#70b5e2', '#429cd0', '#1680b5', '#0f638d', '#084868'],
+  iron_ore: ['#d08a76', '#b9684f', '#9a4d36', '#783927', '#56271a'],
+  oil: ['#9d90b8', '#7e7099', '#63567c', '#483e5d', '#2f2840'],
+  stone: ['#a8a39a', '#8c877e', '#706b63', '#55514a', '#3b3833'],
+  timber: ['#7dbe8f', '#56a66f', '#358b53', '#276c3f', '#1a4e2c'],
+  wheat: ['#e0aa2e', '#d48a1c', '#bd6d14', '#995311', '#713b0d'],
 };
+
+// A resource the scales above leave out is drawn green, as every resource once was
+export const supplyColors = (item: string) => SUPPLY_COLORS[item] ?? SUPPLY_COLORS.timber;
 
 // Plots without the resource, which cannot be picked
 export const PLOT_EMPTY = {land: '#ebe5d6', sea: '#e3edf1'};
@@ -626,16 +671,38 @@ export const PlotRecommendation = styled.div`
   }
 `;
 
-export const Next = styled.li`
+// A job waiting its turn. One held by its handle lifts off the list and follows the pointer, and the jobs it passes
+// slide out of its way.
+export const Next = styled.li<{$lifted?: boolean; $sliding?: boolean}>`
   align-items: center;
+  background: ${palette.white};
   border-top: 1px solid ${palette.lineSoft};
   display: flex;
   flex-wrap: wrap;
   gap: 10px 12px;
   padding: 12px 0;
+  position: relative;
+  transition: ${({$sliding}) => ($sliding ? `transform 0.18s ${easing.out}` : 'none')};
 
   &:last-child {
     padding-bottom: 2px;
+  }
+
+  ${({$lifted}) =>
+    $lifted &&
+    css`
+      border-radius: 12px;
+      border-top-color: transparent;
+      box-shadow: ${shadows.lifted};
+      margin: 0 -8px;
+      padding-left: 8px;
+      padding-right: 8px;
+      transition: none;
+      z-index: 2;
+    `}
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
   }
 `;
 
@@ -680,10 +747,12 @@ export const NextBody = styled.div`
   }
 `;
 
-export const NextList = styled.ol`
+export const NextList = styled.ol<{$dragging?: boolean}>`
+  -webkit-user-select: ${({$dragging}) => ($dragging ? 'none' : 'auto')};
   list-style: none;
   margin: 0;
   padding: 0;
+  user-select: ${({$dragging}) => ($dragging ? 'none' : 'auto')};
 `;
 
 export const NextOrder = styled.span`
@@ -1000,6 +1069,67 @@ export const OptionMark = styled.i<{$tone: 'boost' | 'lock' | 'slow'}>`
   position: absolute;
   right: 6px;
   top: 6px;
+`;
+
+// What speeds up or slows down gathering a resource, in the corner of its card: the tool in the pack that doubles it,
+// or hunger that halves it. Pointing at one says why, in figures.
+export const RateMark = styled.i<{$tone: 'boost' | 'slow'}>`
+  align-items: center;
+  background: ${({$tone}) => ($tone === 'boost' ? palette.goldBright : '#fbe9e2')};
+  border: 1px solid ${({$tone}) => ($tone === 'boost' ? '#c98f25' : '#e7b7a6')};
+  border-radius: 999px;
+  color: ${({$tone}) => ($tone === 'boost' ? '#2b1e05' : palette.emberDeep)};
+  cursor: help;
+  display: inline-flex;
+  flex: none;
+  font-size: 10.5px;
+  font-style: normal;
+  font-weight: 800;
+  gap: 3px;
+  height: 20px;
+  justify-content: center;
+  line-height: 1;
+  min-width: 20px;
+  padding: 0 6px 0 5px;
+`;
+
+// Stands above the card's hidden radio button, which covers the whole card, so the pointer finds the marks and their
+// tips. A click on a mark still picks the resource, as the marks are inside the card's label.
+export const RateMarks = styled.span`
+  && {
+    background: none;
+    border: 0;
+    display: flex;
+    flex-direction: row;
+    gap: 3px;
+    height: auto;
+    padding: 0;
+    position: absolute;
+    right: 5px;
+    top: 5px;
+    z-index: 2;
+  }
+`;
+
+// Says what the marks on the resource cards mean, under them
+export const RateKey = styled.p`
+  color: ${palette.muted};
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 12px;
+  gap: 4px 14px;
+  line-height: 1.4;
+  margin: 8px 0 0;
+
+  > span {
+    align-items: center;
+    display: inline-flex;
+    gap: 6px;
+  }
+
+  ${RateMark} {
+    cursor: default;
+  }
 `;
 
 export const Options = styled.div`
@@ -1468,4 +1598,78 @@ export const VisuallyHidden = styled.span`
   position: absolute;
   white-space: nowrap;
   width: 1px;
+`;
+
+// The citizen whose queue is shown, among the others of the country
+export const WhoAvatar = styled.span`
+  display: inline-flex;
+  flex-shrink: 0;
+  position: relative;
+`;
+
+export const WhoButton = styled.button`
+  align-items: center;
+  background: ${palette.paper};
+  border: 1px solid ${palette.line};
+  border-radius: 999px;
+  color: ${palette.text};
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  gap: 7px;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 4px 12px 4px 5px;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+
+  strong {
+    font-size: 13px;
+    font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  small {
+    color: ${palette.muted};
+    font-feature-settings: 'tnum';
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  &:hover {
+    border-color: #cfc6ae;
+  }
+
+  &:focus-visible {
+    box-shadow: ${shadows.focus};
+    outline: none;
+  }
+
+  &[aria-pressed='true'] {
+    background: ${palette.goldWash};
+    border-color: ${palette.gold};
+    box-shadow: 0 0 0 1px ${palette.gold};
+  }
+`;
+
+export const WhoStatus = styled.i<{$busy: boolean}>`
+  background: ${({$busy}) => ($busy ? palette.leaf : palette.dune)};
+  border: 2px solid ${palette.paper};
+  border-radius: 50%;
+  bottom: -2px;
+  height: 10px;
+  position: absolute;
+  right: -2px;
+  width: 10px;
+`;
+
+export const Whos = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 14px;
 `;

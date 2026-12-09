@@ -6,6 +6,8 @@ import {easing, fadeIn, fonts, palette, shadows} from '../../theme';
 
 // Below this width the two maps sit one under the other and the dialog fills the screen
 const NARROW = '860px';
+// A compact dialog fills the screen only on a phone
+const COMPACT_NARROW = '560px';
 
 const rise = keyframes`
   from {
@@ -107,7 +109,7 @@ export const Column = styled.section`
   }
 `;
 
-export const Dialog = styled.div`
+export const Dialog = styled.div<{$compact?: boolean}>`
   animation: ${rise} 0.24s ${easing.out} both;
   background: ${palette.paper};
   border-radius: 20px;
@@ -119,9 +121,9 @@ export const Dialog = styled.div`
   max-height: 100%;
   outline: none;
   overflow: hidden;
-  width: min(1120px, 100%);
+  width: ${({$compact}) => ($compact ? 'min(480px, 100%)' : 'min(1120px, 100%)')};
 
-  @media (max-width: ${NARROW}) {
+  @media (max-width: ${({$compact}) => ($compact ? COMPACT_NARROW : NARROW)}) {
     border-radius: 0;
     height: 100%;
     width: 100%;
@@ -179,7 +181,7 @@ export const HeadText = styled.div`
 `;
 
 // The dimmed page behind the dialog. It sits over everything on the page and under the game's floating messages.
-export const Overlay = styled.div`
+export const Overlay = styled.div<{$compact?: boolean}>`
   align-items: center;
   animation: ${fadeIn} 0.2s ease-out both;
   backdrop-filter: blur(3px);
@@ -191,7 +193,7 @@ export const Overlay = styled.div`
   position: fixed;
   z-index: 50;
 
-  @media (max-width: ${NARROW}) {
+  @media (max-width: ${({$compact}) => ($compact ? COMPACT_NARROW : NARROW)}) {
     padding: 0;
   }
 
