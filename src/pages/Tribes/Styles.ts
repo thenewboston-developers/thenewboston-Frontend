@@ -927,7 +927,7 @@ export const HeroLink = styled(Link)`
   }
 `;
 
-export const HeroScrim = styled.div`
+export const HeroScrim = styled.div<{$landscape?: boolean}>`
   background:
     linear-gradient(90deg, rgba(13, 31, 26, 0.9) 0%, rgba(13, 31, 26, 0.8) 32%, rgba(13, 31, 26, 0) 72%),
     linear-gradient(0deg, rgba(13, 31, 26, 0.8) 0%, rgba(13, 31, 26, 0) 42%);
@@ -943,9 +943,11 @@ export const HeroScrim = styled.div`
   }
 
   @media (max-width: ${breakpoints.mobile}) {
-    background:
-      linear-gradient(180deg, rgba(13, 31, 26, 0.94) 0%, rgba(13, 31, 26, 0.78) 36%, rgba(13, 31, 26, 0.08) 65%),
-      linear-gradient(0deg, rgba(13, 31, 26, 0.94) 0%, rgba(13, 31, 26, 0.65) 22%, rgba(13, 31, 26, 0) 45%);
+    background: ${({$landscape}) =>
+      $landscape
+        ? 'linear-gradient(180deg, #0d1f1a 20%, #0d1f1ae6 40%, #0d1f1a33 64%, #0d1f1a00 80%)'
+        : `linear-gradient(180deg, rgba(13, 31, 26, 0.94) 0%, rgba(13, 31, 26, 0.78) 36%, rgba(13, 31, 26, 0.08) 65%),
+           linear-gradient(0deg, rgba(13, 31, 26, 0.94) 0%, rgba(13, 31, 26, 0.65) 22%, rgba(13, 31, 26, 0) 45%)`};
   }
 `;
 
