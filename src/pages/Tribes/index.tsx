@@ -32,7 +32,8 @@ import {analyticsArea, analyticsTarget} from 'utils/analyticsAttributes';
 import {getAuthenticationPath} from 'utils/authentication';
 import {captureGameplayEvent} from 'utils/gameplayAnalytics';
 
-import HeroScene, {HeroPhase} from './art/HeroScene';
+import CountryHero from './art/CountryHero';
+import {HeroPhase} from './art/HeroScene';
 import ItemIcon from './art/ItemIcon';
 import AnimatedNumber from './components/AnimatedNumber';
 import Countdown from './components/Countdown';
@@ -116,8 +117,8 @@ const TOWN_HALL = 'town-hall';
 const SLOW = 900;
 // News the game brings by itself is heard a moment after the sound of the action that brought it
 const NEWS_DELAY = 220;
-// The landscape only changes with the tournament's phase, not with the clock
-const Scene = memo(HeroScene);
+// The landscape changes with country membership or tournament phase, not with the clock.
+const Scene = memo(CountryHero);
 
 const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?: string}) => {
   const [alerts, setAlerts] = useState<{id: number; text: string}[]>([]);
@@ -531,7 +532,7 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
           />
         ) : (
           <S.Hero>
-            <Scene phase={phase} />
+            <Scene countryCode={tribe?.country_code} phase={phase} />
             <S.HeroScrim />
             <S.HeroBody>
               <S.HeroTop>
