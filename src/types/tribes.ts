@@ -24,6 +24,8 @@ export interface TribesMember {
   id: number;
   username: string;
   avatar?: string | null;
+  // The TNB they hold now, as their profile shows it
+  wallet_balance?: number;
 }
 export interface Tribe {
   id: number;

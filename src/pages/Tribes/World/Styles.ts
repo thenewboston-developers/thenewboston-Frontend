@@ -2,7 +2,7 @@ import styled, {css} from 'styled-components';
 
 import {breakpoints} from 'styles';
 
-import {easing, fadeIn, fonts, palette, shadows} from '../theme';
+import {easing, fadeIn, fonts, palette, shadows, stripes} from '../theme';
 
 // The space between two cards on a shelf
 const SHELF_GAP = 10;
@@ -122,6 +122,158 @@ export const EntityMain = styled.span`
   }
 `;
 
+// How full a building is: what it holds over a bar, with the button that empties it. Gold as it nears the top, red when
+// it is full.
+const GAUGE_TONES: Record<GaugeTone, {fill: string; text: string; wash: string}> = {
+  full: {fill: `linear-gradient(90deg, #e9765c 0%, ${palette.ember} 100%)`, text: palette.emberDeep, wash: '#fdf3ef'},
+  high: {
+    fill: `linear-gradient(90deg, ${palette.goldBright} 0%, ${palette.gold} 100%)`,
+    text: palette.goldDeep,
+    wash: '#fefaf0',
+  },
+  normal: {fill: `linear-gradient(90deg, #6fb586 0%, ${palette.leaf} 100%)`, text: palette.muted, wash: palette.paper},
+};
+
+type GaugeTone = 'full' | 'high' | 'normal';
+
+export const Gauge = styled.div<{$tone: GaugeTone}>`
+  background: ${({$tone}) => GAUGE_TONES[$tone].wash};
+  border: 1px solid ${({$tone}) => ($tone === 'full' ? '#f3cdc2' : palette.line)};
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 12px 0 4px;
+  padding: 12px 14px 12px 12px;
+`;
+
+// Beside the amount while there is room, under it on a narrow card
+export const GaugeAction = styled.div`
+  flex-shrink: 0;
+  margin-left: auto;
+`;
+
+export const GaugeAmount = styled.p`
+  color: ${palette.text};
+  font: 500 14px/1.2 ${fonts.ui};
+  margin: 0;
+
+  strong {
+    font-size: 22px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 750;
+    letter-spacing: -0.02em;
+  }
+
+  span {
+    color: ${palette.muted};
+    font-variant-numeric: tabular-nums;
+  }
+`;
+
+export const GaugeFigures = styled.div`
+  display: flex;
+  flex: 1 1 160px;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+`;
+
+export const GaugeFill = styled.span<{$filling: boolean; $tone: GaugeTone}>`
+  background: ${({$tone}) => GAUGE_TONES[$tone].fill};
+  border-radius: inherit;
+  display: block;
+  height: 100%;
+  min-width: 6px;
+  position: relative;
+  transition: width 0.8s ${easing.out};
+
+  ${({$filling}) =>
+    $filling &&
+    css`
+      &::after {
+        animation: ${stripes} 1.2s linear infinite;
+        background-image: linear-gradient(
+          45deg,
+          rgba(255, 255, 255, 0.24) 25%,
+          transparent 25%,
+          transparent 50%,
+          rgba(255, 255, 255, 0.24) 50%,
+          rgba(255, 255, 255, 0.24) 75%,
+          transparent 75%
+        );
+        background-size: 28px 28px;
+        border-radius: inherit;
+        content: '';
+        inset: 0;
+        position: absolute;
+      }
+    `}
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+
+    &::after {
+      animation: none;
+    }
+  }
+`;
+
+export const GaugeIcon = styled.span`
+  align-items: center;
+  background: ${palette.white};
+  border: 1px solid ${palette.lineSoft};
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(28, 43, 37, 0.06);
+  display: inline-flex;
+  flex-shrink: 0;
+  height: 44px;
+  justify-content: center;
+  width: 44px;
+`;
+
+export const GaugeNote = styled.p<{$tone: GaugeTone}>`
+  align-items: flex-start;
+  color: ${({$tone}) => ($tone === 'full' ? palette.emberDeep : palette.muted)};
+  display: flex;
+  font-size: 12.5px;
+  font-weight: ${({$tone}) => ($tone === 'full' ? 600 : 500)};
+  gap: 6px;
+  line-height: 1.5;
+  margin: 0;
+
+  svg {
+    flex-shrink: 0;
+    margin-top: 3px;
+  }
+`;
+
+export const GaugePace = styled.span<{$tone: GaugeTone}>`
+  color: ${({$tone}) => GAUGE_TONES[$tone].text};
+  font-size: 12.5px;
+  font-weight: ${({$tone}) => ($tone === 'normal' ? 500 : 650)};
+`;
+
+export const GaugeTop = styled.div`
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+`;
+
+// The bar, with a faint mark at each quarter
+export const GaugeTrack = styled.div`
+  background:
+    linear-gradient(90deg, transparent calc(25% - 1px), rgba(28, 43, 37, 0.08) 25%, transparent calc(25% + 1px)),
+    linear-gradient(90deg, transparent calc(50% - 1px), rgba(28, 43, 37, 0.08) 50%, transparent calc(50% + 1px)),
+    linear-gradient(90deg, transparent calc(75% - 1px), rgba(28, 43, 37, 0.08) 75%, transparent calc(75% + 1px)),
+    #ebe4d2;
+  border-radius: 999px;
+  box-shadow: inset 0 1px 2px rgba(28, 43, 37, 0.12);
+  height: 12px;
+  overflow: hidden;
+`;
+
 // The card of the building that is open under the plot map. A building with no place of its own has only this card,
 // kept to a width its lines read well at.
 export const Inside = styled.div<{$alone: boolean}>`
@@ -237,11 +389,16 @@ export const Opening = styled.div`
 `;
 
 // One thing the build menu offers. Every card is the same size whatever it says, so nothing moves when a reason comes
-// or goes. A card that cannot be built is dimmed and says why; the one in hand is ringed in gold.
+// or goes. A card that can be built stands up off the page, white and shadowed, with a green check in its corner. One
+// that cannot lies flat on it: no fill, a dashed edge, its picture and name grayed, a lock in its corner and its
+// reason in red. The one in hand is ringed in gold.
 export const Option = styled.button<{$blocked: boolean}>`
-  background: ${palette.paper};
+  background: ${palette.white};
   border: 1px solid ${palette.line};
   border-radius: 14px;
+  box-shadow:
+    0 1px 2px rgba(28, 43, 37, 0.06),
+    0 6px 14px -10px rgba(28, 43, 37, 0.3);
   color: ${palette.text};
   cursor: ${({$blocked}) => ($blocked ? 'not-allowed' : 'pointer')};
   display: flex;
@@ -250,6 +407,7 @@ export const Option = styled.button<{$blocked: boolean}>`
   gap: 8px;
   min-width: 0;
   padding: 10px 11px 11px;
+  position: relative;
   text-align: left;
   transition:
     background 0.15s ${easing.out},
@@ -260,23 +418,39 @@ export const Option = styled.button<{$blocked: boolean}>`
   ${({$blocked}) =>
     $blocked
       ? css`
-          background: ${palette.sand};
+          background: transparent;
+          border: 1px dashed #d6cbb0;
+          box-shadow: none;
 
-          svg {
-            filter: grayscale(0.85);
-            opacity: 0.6;
+          ${OptionTop} > svg {
+            filter: grayscale(1);
+            opacity: 0.45;
           }
 
-          strong,
-          small {
+          ${OptionName} strong,
+          ${OptionName} small {
             color: ${palette.faint};
+          }
+
+          ${OptionNote} {
+            color: ${palette.faint};
+          }
+
+          ${Cost} {
+            background: transparent;
+            box-shadow: inset 0 0 0 1px ${palette.lineSoft};
+          }
+
+          ${Cost} svg {
+            filter: grayscale(0.6);
+            opacity: 0.7;
           }
         `
       : css`
           &:hover {
             border-color: ${palette.gold};
-            box-shadow: ${shadows.card};
-            transform: translateY(-1px);
+            box-shadow: ${shadows.lifted};
+            transform: translateY(-2px);
           }
 
           &:active {
@@ -286,7 +460,7 @@ export const Option = styled.button<{$blocked: boolean}>`
 
   &[aria-pressed='true'] {
     background: ${palette.goldWash};
-    border-color: ${palette.gold};
+    border: 1px solid ${palette.gold};
     box-shadow: ${shadows.glow};
   }
 
@@ -298,6 +472,21 @@ export const Option = styled.button<{$blocked: boolean}>`
   @media (prefers-reduced-motion: reduce) {
     transition: none;
   }
+`;
+
+// The corner of a card: a green check on one that can be built, a lock on one that cannot
+export const OptionMark = styled.span<{$ready: boolean}>`
+  align-items: center;
+  background: ${({$ready}) => ($ready ? '#e3f1e3' : palette.sand)};
+  border-radius: 50%;
+  color: ${({$ready}) => ($ready ? palette.moss : palette.faint)};
+  display: inline-flex;
+  height: 20px;
+  justify-content: center;
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  width: 20px;
 `;
 
 export const OptionName = styled.span`
@@ -337,11 +526,13 @@ export const OptionProblem = styled.span`
   font-weight: 600;
 `;
 
+// Clear of the mark in the card's corner
 export const OptionTop = styled.span`
   align-items: center;
   display: flex;
   gap: 9px;
   min-width: 0;
+  padding-right: 20px;
 `;
 
 // What an action would bring, or why it cannot be taken yet. Room for two lines is kept even while it is empty, so a

@@ -5,14 +5,15 @@
 // is paid until it is confirmed there.
 
 import {KeyboardEvent, useEffect, useId, useRef, useState} from 'react';
-import {CircleAlert, Crosshair, Hammer, Lock, Shield, X, Zap} from 'lucide-react';
+import {CircleAlert, Crosshair, Hammer, Lock, PackageOpen, Shield, X} from 'lucide-react';
 
 import {Tribe, TribesAccount, TribesBuilding, TribesPanelProps, TribesPlot, TribesState} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
 import {count, duration, hasLevels, isFacility, isTown, label, memberName, storeOf} from '../common';
 import Flag from '../components/Flag';
-import {goodsName} from '../Inventory/model';
+import TnbButton from '../components/TnbButton';
+import {goodsName, pluralName} from '../Inventory/model';
 import {VEIN_TERRAINS} from '../IsoMap/placement';
 import {Cell} from '../mapGeometry';
 import {entityKind, footprintLabel, jobFraction, workOn} from '../PlotMap/model';
@@ -20,6 +21,7 @@ import * as S from '../Styles';
 import Finish from '../Workers/Finish';
 import {canSpeedUp, speedUpPrice, workQueue} from '../Workers/model';
 
+import StockMeter from './StockMeter';
 import * as W from './Styles';
 import UpgradeOffer from './UpgradeOffer';
 
@@ -46,6 +48,9 @@ const statusText = (catalog: Catalog, building: TribesBuilding) => {
   if (building.status === 'upgrading') return `Upgrading to level ${building.level + 1}`;
   return hasLevels(catalog, building.item) ? `Level ${building.level}` : 'Ready';
 };
+
+// A production rate to one decimal place: 12.93 an hour reads as 12.9
+const rate = (value: number) => count(Math.round(value * 10) / 10);
 
 // How much the country's warehouse or food store holds of what it has room for
 const storeRoom = (tribe: Tribe | undefined, item: string) => {
@@ -126,9 +131,12 @@ export const EntityCard = ({
   const finishing = finishable && pricedJob === job?.id;
   const finishButton = useRef<HTMLButtonElement>(null);
   const collectable = !!makes && building.status !== 'constructing';
-  // The row of buttons is left out when it would be empty, so whatever ends the card ends it flush
-  const actionable =
-    own && canPlay && (collectable || (!!weapon && !!unit && !!go) || finishable || cancellable || demolishable);
+  // The store what it makes is collected into, and how much room that store has left
+  const store = makes ? storeOf(catalog, makes) : null;
+  const storeSpace = store && own ? storeRoom(tribe, store) : null;
+  // The row of buttons is left out when it would be empty, so whatever ends the card ends it flush. Collecting has its
+  // own place, beside what the building holds.
+  const actionable = own && canPlay && ((!!weapon && !!unit && !!go) || finishable || cancellable || demolishable);
   const fraction = job ? jobFraction(job, now) : null;
   const keepButton = useRef<HTMLButtonElement>(null);
   const name = label(building.item).toLowerCase();
@@ -203,6 +211,56 @@ export const EntityCard = ({
     if (confirming) keepButton.current?.focus();
   }, [confirming]);
 
+  // What a production building holds of what it makes, how fast that rises and when it fills, with the button that
+  // collects it into the country's store
+  const renderProduce = (resource: string) => {
+    const stored = building.stored ?? 0;
+    const storeName = label(store ?? storeOf(catalog, resource)).toLowerCase();
+    const free = storeSpace ? Math.max(0, storeSpace.capacity - storeSpace.used) : null;
+    const left = building.capacity - stored;
+    let pace = `${rate(building.rate)} an hour`;
+    if (full) pace = `Stopped · ${rate(building.rate)} an hour again once collected`;
+    else if (building.rate > 0 && building.status === 'ready')
+      pace += ` · full in about ${duration((left / building.rate) * 3600)}`;
+    return (
+      <StockMeter
+        action={
+          canPlay && (
+            <S.Button disabled={busy || stored < 1 || free === 0} onClick={handleCollect} type="button">
+              <PackageOpen aria-hidden size={16} /> Collect what fits
+            </S.Button>
+          )
+        }
+        filling={building.rate > 0 && !full}
+        icon={resource}
+        label={`${label(resource)} stored`}
+        max={building.capacity}
+        note={
+          full ? (
+            <>
+              <CircleAlert aria-hidden size={13} />
+              <span>
+                Full, so it has stopped. It starts again once its {label(resource).toLowerCase()} is collected into the{' '}
+                {storeName}.
+              </span>
+            </>
+          ) : (
+            <span>
+              It keeps what it makes until a citizen collects it into the {storeName}, and stops when it is full.
+              {free !== null &&
+                (free > 0
+                  ? ` The ${storeName} has room for ${count(free)} more.`
+                  : ` The ${storeName} is full, so nothing can be collected until it has room.`)}
+            </span>
+          )
+        }
+        of={pluralName(catalog, resource)}
+        pace={pace}
+        value={stored}
+      />
+    );
+  };
+
   // Another country's aim stays secret during the tournament: the server leaves the target out rather than sending none
   const renderTarget = () => {
     if (unit?.target_id === undefined)
@@ -262,28 +320,17 @@ export const EntityCard = ({
         </S.Hint>
       )}
       {cancellable && <S.Hint>Cancelling returns its materials to where they came from.</S.Hint>}
-      {(building.rate > 0 || (own && makes && building.status !== 'constructing')) && (
-        <p>
-          {own ? `${count(building.stored)} / ${count(building.capacity)} stored · ` : ''}
-          {count(building.rate)} / hour
-        </p>
-      )}
-      {own && makes && building.status !== 'constructing' && (
-        <S.Hint>
-          {full ? (
-            <>
-              <CircleAlert size={12} /> Full, so it has stopped. It starts again once its {label(makes).toLowerCase()}{' '}
-              is collected into the {label(storeOf(catalog, makes)).toLowerCase()}.
-            </>
-          ) : (
-            `It keeps what it makes until a citizen collects it into the ${label(storeOf(catalog, makes)).toLowerCase()}, and stops when it is full.`
-          )}
-        </S.Hint>
-      )}
+      {collectable && own && makes && renderProduce(makes)}
+      {!own && building.rate > 0 && <p>{rate(building.rate)} an hour</p>}
       {room && (
-        <p>
-          {count(room.used)} / {count(room.capacity)} spaces used
-        </p>
+        <StockMeter
+          icon={building.item}
+          label={`${label(building.item)} space`}
+          max={room.capacity}
+          of="spaces used"
+          pace={`${count(Math.max(0, room.capacity - room.used))} free`}
+          value={room.used}
+        />
       )}
       {own && building.item === 'treasury' && <p>{count(tribe?.treasury)} TNB</p>}
       {crafts.length > 0 && (
@@ -351,27 +398,21 @@ export const EntityCard = ({
       )}
       {actionable && (
         <S.Actions>
-          {collectable && (
-            <S.Button disabled={busy || (building.stored ?? 0) <= 0} onClick={handleCollect}>
-              Collect what fits
-            </S.Button>
-          )}
           {weapon && unit && go && (
             <S.Button $secondary onClick={() => go(`military?weapon=${unit.id}`)}>
               {leader && !listed ? 'Aim or move in Military' : 'See it in Military'}
             </S.Button>
           )}
           {finishable && job && (
-            <S.Button
-              $secondary={finishing}
-              $variant={finishing ? undefined : 'accent'}
+            <TnbButton
               aria-expanded={finishing}
               onClick={() => setPricedJob(finishing ? null : job.id)}
+              price={speedUpPrice(job, now)}
               ref={finishButton}
               title="See what the price covers before you pay"
             >
-              <Zap size={16} /> Finish now · {count(speedUpPrice(job, now))} TNB
-            </S.Button>
+              Finish now
+            </TnbButton>
           )}
           {cancellable && (
             <S.Button $secondary disabled={busy} onClick={handleCancelWork}>

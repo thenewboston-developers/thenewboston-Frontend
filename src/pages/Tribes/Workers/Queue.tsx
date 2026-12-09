@@ -1,13 +1,14 @@
 import {KeyboardEvent, PointerEvent, useLayoutEffect, useRef, useState} from 'react';
-import {ArrowDown, ArrowRight, ArrowUp, GripVertical, Timer, TriangleAlert, Users, Zap} from 'lucide-react';
+import {ArrowDown, ArrowRight, ArrowUp, GripVertical, Timer, TriangleAlert, Users} from 'lucide-react';
 
 import {TribesAccount, TribesJob, TribesMember, TribesPanelProps} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
-import {count, duration} from '../common';
+import {duration} from '../common';
 import EmptyState from '../components/EmptyState';
 import PlayerAvatar from '../components/PlayerAvatar';
 import Progress from '../components/Progress';
+import TnbButton from '../components/TnbButton';
 import {packStep} from '../Inventory/model';
 import {easing} from '../theme';
 
@@ -276,18 +277,15 @@ const Queue = ({act, busy, canPlay, go, now, overview, state, tribe}: TribesPane
           </>
         )}
         {canSpeedUp(job) && (
-          <S.Button
-            $secondary={finishing === job.id}
-            $size="small"
-            $variant={finishing === job.id ? undefined : 'accent'}
+          <TnbButton
             aria-expanded={finishing === job.id}
             onClick={() => handleFinish(job)}
+            price={speedUpPrice(job, now)}
+            size="small"
             title="See what the price covers before you pay"
-            type="button"
           >
-            <Zap size={14} />
-            Finish now · {count(speedUpPrice(job, now))} TNB
-          </S.Button>
+            Finish now
+          </TnbButton>
         )}
         <S.Button $secondary $size="small" disabled={busy} onClick={() => handleConfirm(job)} type="button">
           Cancel

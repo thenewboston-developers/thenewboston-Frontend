@@ -3,15 +3,15 @@
 // a game that ended before they were founded, so the Countries page shows the same thing then.
 
 import {useLocation} from 'react-router-dom';
-import {Crown, Home, Info, LoaderCircle, Users} from 'lucide-react';
+import {Home, Info, LoaderCircle, Users} from 'lucide-react';
 
-import {Tribe, TribesPanelProps} from 'types/tribes';
+import {Tribe, TribesMember, TribesPanelProps} from 'types/tribes';
 
-import {count, Player, plural} from '../common';
+import {count, plural} from '../common';
 import EmblemPicker, {PickedEmblem} from '../components/EmblemPicker';
 import Flag from '../components/Flag';
 
-import {LeaderName, roster} from './CountryCard';
+import {Citizens, LeaderName} from './CountryCard';
 import Election from './ElectionCard';
 import {electionPhase, electionSchedule} from './elections';
 import Invite from './Invite';
@@ -69,42 +69,7 @@ const Government = ({act, busy, now, state, tribe, uploadEmblem}: TribesPanelPro
           <Info aria-hidden size={12} style={{verticalAlign: '-2px'}} /> Removals are paused while voting is open.
         </S.Hint>
       )}
-      {roster(tribe).map((member) => (
-        <S.Row key={member.id}>
-          <Player
-            avatar={member.avatar}
-            id={member.id}
-            name={member.username}
-            note={member.id === state.viewer?.id ? 'You' : undefined}
-          />
-          <S.Actions>
-            {member.id === tribe.leader_id && (
-              <S.Badge $tone="gold">
-                <Crown aria-hidden size={12} />
-                Leader
-              </S.Badge>
-            )}
-            {leader && member.id !== tribe.leader_id && active && (
-              <S.Button
-                $size="small"
-                $variant="danger"
-                aria-busy={removing.checking === member.id}
-                aria-haspopup="dialog"
-                aria-label={`Remove ${member.username}`}
-                disabled={busy || voting || removing.checking !== null}
-                onClick={() => removing.begin(member)}
-              >
-                <S.RemovalLabel $busy={removing.checking === member.id}>Remove</S.RemovalLabel>
-                {removing.checking === member.id && (
-                  <S.RemovalWaiting aria-hidden>
-                    <LoaderCircle size={14} />
-                  </S.RemovalWaiting>
-                )}
-              </S.Button>
-            )}
-          </S.Actions>
-        </S.Row>
-      ))}
+      <Citizens country={tribe} renderAction={renderRemove} state={state} title={null} />
     </S.Card>
   );
 
@@ -155,6 +120,29 @@ const Government = ({act, busy, now, state, tribe, uploadEmblem}: TribesPanelPro
       )}
     </S.Card>
   );
+
+  // The leader removes any other citizen while the tournament runs, never during a vote
+  const renderRemove = (member: TribesMember) =>
+    leader &&
+    member.id !== tribe.leader_id &&
+    active && (
+      <S.Button
+        $size="small"
+        $variant="danger"
+        aria-busy={removing.checking === member.id}
+        aria-haspopup="dialog"
+        aria-label={`Remove ${member.username}`}
+        disabled={busy || voting || removing.checking !== null}
+        onClick={() => removing.begin(member)}
+      >
+        <S.RemovalLabel $busy={removing.checking === member.id}>Remove</S.RemovalLabel>
+        {removing.checking === member.id && (
+          <S.RemovalWaiting aria-hidden>
+            <LoaderCircle size={14} />
+          </S.RemovalWaiting>
+        )}
+      </S.Button>
+    );
 
   // The leader invites and answers. Everyone else sees only what is open, as the leader who sent an invitation does
   // after another citizen is elected.

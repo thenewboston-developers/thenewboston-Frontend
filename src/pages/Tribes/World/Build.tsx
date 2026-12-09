@@ -4,7 +4,7 @@
 // short of timber, is said once above the cards, with the button that helps.
 
 import {MouseEvent, useEffect, useId, useMemo} from 'react';
-import {CircleCheck, TriangleAlert} from 'lucide-react';
+import {Check, CircleCheck, Lock, TriangleAlert} from 'lucide-react';
 
 import {TribesAccount, TribesInventory, TribesSiteName, TribesState} from 'types/tribes';
 
@@ -392,6 +392,9 @@ const Build = ({
           onClick={(event) => handlePick(event, entry, !!problem)}
           type="button"
         >
+          <W.OptionMark $ready={!problem} aria-hidden>
+            {problem ? <Lock size={11} strokeWidth={2.5} /> : <Check size={12} strokeWidth={3} />}
+          </W.OptionMark>
           <W.OptionTop>
             <ItemIcon item={entry} size={34} />
             <W.OptionName>
