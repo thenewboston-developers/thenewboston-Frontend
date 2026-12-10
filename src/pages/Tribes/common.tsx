@@ -21,6 +21,9 @@ import * as S from './Styles';
 export const label = (value: string) =>
   value === 'quarry_building' ? 'Quarry' : value.replace(/_/g, ' ').replace(/^./, (char) => char.toUpperCase());
 export const count = (value: number | null | undefined) => (value ?? 0).toLocaleString();
+// Whole units, as goods are counted everywhere else. The server keeps what is in the ground, and what a gather is
+// expected to bring, to a fraction of a unit; what is left of a unit is not shown.
+export const whole = (value: number | null | undefined) => count(Math.floor((value ?? 0) + 1e-6));
 // "1 tribe" but "2 tribes": counts are shown all over the game and a lone item reads wrong in the plural
 export const plural = (value: number, noun: string) => `${count(value)} ${noun}${value === 1 ? '' : 's'}`;
 export const date = (value: string) => new Date(value).toLocaleString([], {dateStyle: 'medium', timeStyle: 'short'});
@@ -61,8 +64,10 @@ export const tribeName = (state: TribesState, id: number | null | undefined) =>
   state.tribes.find((tribe) => tribe.id === id)?.name ?? 'Unassigned';
 export const memberName = (state: TribesState, id: number) =>
   state.tribes.flatMap((tribe) => tribe.members).find((member) => member.id === id)?.username ?? `Player ${id}`;
+// A citizen's own picture. The viewer's comes with the viewer, so it is found for a player with no country too.
 export const memberAvatar = (state: TribesState, id: number) =>
-  state.tribes.flatMap((tribe) => tribe.members).find((member) => member.id === id)?.avatar;
+  state.tribes.flatMap((tribe) => tribe.members).find((member) => member.id === id)?.avatar ??
+  (state.viewer?.id === id ? state.viewer.avatar : undefined);
 // Plain text places such as menus cannot show a picture, so only the older emoji emblems are written out there
 export const tribeLabel = (tribe: Tribe) => (tribe.emblem_image ? tribe.name : `${tribe.emblem} ${tribe.name}`);
 export const sum = (inventory: Record<string, number> | null | undefined) =>
@@ -135,6 +140,28 @@ export const isPlaced = (catalog: TribesState['catalog'], item: string) =>
 // The country store that keeps a good: food goes to the food store and everything else to the warehouse
 export const storeOf = (catalog: TribesState['catalog'], item: string): TribesStore =>
   catalog.food_items.includes(item) ? 'food_store' : 'warehouse';
+
+// "The warehouse", to start a sentence with a place
+export const sentenceStart = (text: string) => text.replace(/^./, (char) => char.toUpperCase());
+
+// The country building, or buildings, that keep the listed goods, as a sentence names them after "the": "warehouse",
+// "food store", or "warehouse and food store" for a mix of food and other goods
+export const storesOf = (catalog: TribesState['catalog'], items: string[]) => {
+  const food = items.map((item) => storeOf(catalog, item) === 'food_store');
+  if (food.length && food.every(Boolean)) return 'food store';
+  return food.some(Boolean) ? 'warehouse and food store' : 'warehouse';
+};
+
+// Where goods are kept, as a sentence names it: "your pack", or the country's "the warehouse" or "the food store"
+export const goodsPlace = (catalog: TribesState['catalog'], account: TribesAccount, items: string | string[]) =>
+  account === 'personal' ? 'your pack' : `the ${storesOf(catalog, [items].flat())}`;
+
+// The country's side of a choice between places for goods: the building that keeps them, named and pictured. The
+// player's own side is always their pack.
+export const countryStore = (catalog: TribesState['catalog'], items: string[]) => {
+  const name = storesOf(catalog, items);
+  return {icon: name === 'food store' ? 'food_store' : 'warehouse', text: sentenceStart(name)};
+};
 
 export const kindName = (catalog: TribesState['catalog'], item: string) => label(itemKind(catalog, item));
 
@@ -268,15 +295,16 @@ export const NumberField = ({
 );
 
 // The places things are kept, named and pictured the same way everywhere: goods sit in a player's own pack or in the
-// country's stores (its warehouse and its food store), and TNB sits in a player's own wallet or the country's
-// treasury.
+// country's warehouse, and TNB sits in a player's own wallet or the country's treasury. The country keeps food in its
+// food store instead, so a choice that is about food names that with `countryStore`.
 export const ACCOUNTS = {
-  goods: {personal: {icon: 'pack', text: 'My pack'}, tribe: {icon: 'warehouse', text: 'Country storage'}},
+  goods: {personal: {icon: 'pack', text: 'My pack'}, tribe: {icon: 'warehouse', text: 'Warehouse'}},
   tnb: {personal: {icon: 'tnb', text: 'My wallet'}, tribe: {icon: 'treasury', text: 'Treasury'}},
 };
 
 // Every economic action names the place it uses. The player's own is always on the left, the tribe's on the right.
 export const AccountField = ({
+  country,
   initial = 'tribe',
   label: text,
   mode,
@@ -284,6 +312,8 @@ export const AccountField = ({
   onChange,
   value,
 }: {
+  // The country's place when it is not the usual one: the food store, for a choice that is about food
+  country?: {icon: string; text: string};
   initial?: TribesAccount;
   label: string;
   mode: keyof typeof ACCOUNTS;
@@ -305,8 +335,8 @@ export const AccountField = ({
             value={account}
           />
           <span>
-            <ItemIcon item={ACCOUNTS[mode][account].icon} size={18} />
-            {ACCOUNTS[mode][account].text}
+            <ItemIcon item={(account === 'tribe' && country ? country : ACCOUNTS[mode][account]).icon} size={18} />
+            {(account === 'tribe' && country ? country : ACCOUNTS[mode][account]).text}
           </span>
         </S.Segment>
       ))}

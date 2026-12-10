@@ -4,7 +4,7 @@ import {Clock, Info, Lock, TriangleAlert} from 'lucide-react';
 import {TribesAccount, TribesPanelProps} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
-import {ActionForm, count, label, plural} from '../common';
+import {ActionForm, count, countryStore, goodsPlace, label, plural} from '../common';
 import {palette} from '../theme';
 import useBlockerTracking from '../useBlockerTracking';
 
@@ -38,9 +38,9 @@ const PLACES: TribesAccount[] = ['personal', 'tribe'];
 
 // Crafting goods and food from materials. The chosen recipe says what one of it needs, and each place the materials
 // can come from says how much of them it holds and how many that makes, so a player sees what can be made before
-// trying it. The materials come from the player's own pack or from the country's stores, and what is made goes back
-// to the same place, where it takes the place of what it used. Given a facility, the form lists only what is made
-// there: the map opens it from the country's furnace and from its workshop.
+// trying it. The materials come from the player's own pack or from the country's warehouse (its food store for food),
+// and what is made goes back to the same place, where it takes the place of what it used. Given a facility, the form
+// lists only what is made there: the map opens it from the country's furnace and from its workshop.
 const Craft = (props: TribesPanelProps & {facility?: string}) => {
   const {facility, state} = props;
   if (!craftGroups(state.catalog, facility).some((group) => group.items.length)) return null;
@@ -64,7 +64,7 @@ const CraftForm = ({act, busy, canPlay, facility, go, now, state, tribe}: Tribes
   const amount = Number(quantity) || 0;
   const queue = workQueue(state, now);
   const seconds = recipeSeconds(state.catalog, tribe, chosen);
-  // Until the player chooses, the country's stores supply the materials, unless only the pack holds enough of them
+  // Until the player chooses, the country supplies the materials, unless only the pack holds enough of them
   const source = picked ?? defaultSource(state, tribe, chosen, amount);
   const limit = craftLimit(state, tribe, chosen, source, queue);
   const name = label(chosen).toLowerCase();
@@ -72,7 +72,9 @@ const CraftForm = ({act, busy, canPlay, facility, go, now, state, tribe}: Tribes
   const ready = facilityReady(tribe, recipe.facility);
   const room = craftRoom(state, tribe, chosen, source, amount);
   const short = parts.filter((entry) => entry.short);
-  const sourceName = source === 'personal' ? 'your pack' : 'country storage';
+  // Wheat and fish are kept in the food store, and the materials of everything else in the warehouse
+  const materials = Object.keys(recipe.inputs);
+  const sourceName = goodsPlace(state.catalog, source, materials);
   const blocked = !ready || (amount > 0 && (short.length > 0 || amount > limit.time));
   const remedy = useBlockerTracking({
     action: 'queue_job',
@@ -148,8 +150,7 @@ const CraftForm = ({act, busy, canPlay, facility, go, now, state, tribe}: Tribes
       return (
         <S.Note $tone="alert" role="status">
           <TriangleAlert size={14} />
-          Not enough {short.map((entry) => label(entry.item).toLowerCase()).join(' or ')} in{' '}
-          {source === 'personal' ? 'your pack' : 'country storage'}
+          Not enough {short.map((entry) => label(entry.item).toLowerCase()).join(' or ')} in {sourceName}
           {amount > 1 && limit.materials > 0 ? `. There is enough for ${count(limit.materials)}.` : '.'}
         </S.Note>
       );
@@ -275,6 +276,7 @@ const CraftForm = ({act, busy, canPlay, facility, go, now, state, tribe}: Tribes
           </S.Recipe>
         </S.Step>
         <PlaceField
+          country={countryStore(state.catalog, materials)}
           label="Take materials from"
           name="source"
           notes={{personal: renderHolds('personal'), tribe: renderHolds('tribe')}}

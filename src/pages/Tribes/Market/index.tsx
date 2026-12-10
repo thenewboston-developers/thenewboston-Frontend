@@ -22,7 +22,7 @@ import {TribesAccount, TribesListing, TribesOrderLine, TribesPanelProps} from 't
 import {captureGameplayEvent} from 'utils/gameplayAnalytics';
 
 import ItemIcon from '../art/ItemIcon';
-import {count, plural, wholeNumber} from '../common';
+import {count, goodsPlace, plural, wholeNumber} from '../common';
 import EmptyState from '../components/EmptyState';
 import Flag from '../components/Flag';
 import PlayerAvatar from '../components/PlayerAvatar';
@@ -221,7 +221,12 @@ const Market = (props: TribesPanelProps) => {
     if (!success) return;
     const ids = new Set(orders.map((line) => line.listing_id));
     setAmounts((value) => Object.fromEntries(Object.entries(value).filter(([id]) => !ids.has(Number(id)))));
-    let text = `Bought ${describeGoods(sent)} for ${count(check.total)} TNB. They are in ${PLACES.goods[account]}.`;
+    const kept = goodsPlace(
+      state.catalog,
+      account,
+      sent.map(({listing}) => listing.item),
+    );
+    let text = `Bought ${describeGoods(sent)} for ${count(check.total)} TNB. They are in ${kept}.`;
     if (selling) text = `Sold ${describeGoods(sent)} for ${count(check.total)} TNB, paid into ${PLACES.tnb[account]}.`;
     setReceipt({id: Date.now(), text});
   };
@@ -342,9 +347,14 @@ const Market = (props: TribesPanelProps) => {
           <span>{receipt.text}</span>
         </S.OrderNote>
       );
-    if (selling)
-      return <S.OrderNote>{`From ${PLACES.goods[account]} · TNB is paid into ${PLACES.tnb[account]}`}</S.OrderNote>;
-    return <S.OrderNote>{`Paid from ${PLACES.tnb[account]} · goods go into ${PLACES.goods[account]}`}</S.OrderNote>;
+    // Food is kept in the country's food store and everything else in its warehouse
+    const place = goodsPlace(
+      state.catalog,
+      account,
+      lines.map(({listing}) => listing.item),
+    );
+    if (selling) return <S.OrderNote>{`From ${place} · TNB is paid into ${PLACES.tnb[account]}`}</S.OrderNote>;
+    return <S.OrderNote>{`Paid from ${PLACES.tnb[account]} · goods go into ${place}`}</S.OrderNote>;
   };
 
   const renderNotice = () => {

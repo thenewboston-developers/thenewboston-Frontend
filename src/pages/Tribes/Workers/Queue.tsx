@@ -360,7 +360,7 @@ const Queue = ({act, busy, canPlay, go, now, overview, state, tribe}: TribesPane
             </S.Grip>
           )}
           <S.NextOrder aria-hidden>{place + 1}</S.NextOrder>
-          <ItemIcon item={jobIcon(job)} size={32} />
+          <ItemIcon item={jobIcon(state, job)} size={32} />
           <div>
             <strong>
               {title}
@@ -383,7 +383,7 @@ const Queue = ({act, busy, canPlay, go, now, overview, state, tribe}: TribesPane
     return (
       <S.Now $kind={job.kind}>
         <S.NowIcon $kind={job.kind}>
-          <ItemIcon item={jobIcon(job)} size={40} />
+          <ItemIcon item={jobIcon(state, job)} size={40} />
         </S.NowIcon>
         <S.NowBody>
           <S.NowLabel $kind={job.kind}>
@@ -455,7 +455,7 @@ const Queue = ({act, busy, canPlay, go, now, overview, state, tribe}: TribesPane
         type="button"
       >
         <S.WhoAvatar>
-          <PlayerAvatar avatar={member?.avatar} name={name} size={24} />
+          <PlayerAvatar avatar={member ? member.avatar : state.viewer?.avatar} name={name} size={24} />
           <S.WhoStatus $busy={!!theirs.current} />
         </S.WhoAvatar>
         <strong>{member ? name : 'You'}</strong>

@@ -7,7 +7,7 @@ import {Globe, MapPin} from 'lucide-react';
 import {Tribe, TribesAccount, TribesListing, TribesState} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
-import {count, label, memberAvatar, ownedPlots} from '../common';
+import {count, goodsPlace, label, memberAvatar, ownedPlots} from '../common';
 import Flag from '../components/Flag';
 import PlayerAvatar from '../components/PlayerAvatar';
 import {SEA_ITEMS} from '../IsoMap/placement';
@@ -137,7 +137,7 @@ export const Offer = ({
     if (weapon && !leader) return 'Your leader buys weapons';
     if (weapon && !ownedPlots(state, tribe).some((plot) => suits(plot, listing.item)))
       return `No ${SEA_ITEMS.includes(listing.item) ? 'sea' : 'land'} plot to place it`;
-    if (selling && !held) return `None in ${PLACES.goods[account]}`;
+    if (selling && !held) return `None in ${goodsPlace(state.catalog, account, listing.item)}`;
     return null;
   };
 
@@ -247,7 +247,7 @@ export const Managed = ({
     visible: visible && !closed,
   });
   const weapon = isWeapon(state, listing.item);
-  let returned = `${count(listing.quantity)} ${name} go back to ${PLACES.goods[listing.account]}.`;
+  let returned = `${count(listing.quantity)} ${name} go back to ${goodsPlace(state.catalog, listing.account, listing.item)}.`;
   if (buying)
     returned = `The ${count(listing.quantity * listing.price)} TNB set aside returns to ${PLACES.tnb[listing.account]}.`;
   if (weapon) returned = `The ${name} stays where it stands. It has no target, so it fights again once it is aimed.`;
@@ -263,7 +263,7 @@ export const Managed = ({
       return (
         <S.Seller>
           <S.SellerText>
-            <S.SellerPart>{buying ? `Paid from ${PLACES.tnb.personal}` : `From ${PLACES.goods.personal}`}</S.SellerPart>
+            <S.SellerPart>{buying ? `Paid from ${PLACES.tnb.personal}` : 'From your pack'}</S.SellerPart>
           </S.SellerText>
         </S.Seller>
       );

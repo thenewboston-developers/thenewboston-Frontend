@@ -171,7 +171,7 @@ test('stops a sale of goods the seller does not hold, across every line of the s
     'There is no bread in your pack.',
   );
   expect(checkOrder(state, tribe, 'tribe', [line(9, {id: 1, item: 'bread', kind: 'buy', quantity: 9})]).problem).toBe(
-    'Country storage holds only 8 bread.',
+    'The food store holds only 8 bread.',
   );
   expect(checkOrder(state, tribe, 'tribe', [line(8, {id: 1, item: 'bread', kind: 'buy', quantity: 9})])).toEqual({
     problem: '',

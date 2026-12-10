@@ -1,5 +1,6 @@
 import {TribesGathering, TribesJob, TribesSite} from 'types/tribes';
 
+import {ITEM_ICON_KEYS} from '../art/ItemIcon';
 import {testState} from '../testState';
 
 import {
@@ -19,6 +20,7 @@ import {
   isMeal,
   itemSpan,
   jobFacts,
+  jobIcon,
   jobOutput,
   jobPlot,
   jobTitle,
@@ -587,6 +589,16 @@ describe('jobs in words', () => {
     expect(jobTitle(state, job())).toBe('Bread');
     expect(jobPlot(state, job())).toBeUndefined();
     expect(jobPlot(state, job({item: 'farm', kind: 'build', plot_id: 1}))?.id).toBe(1);
+  });
+
+  it('pictures a claim by its plot: open water for the sea and a field for land', () => {
+    const state = testState();
+    expect(jobIcon(state, job({item: 'land', kind: 'settle', plot_id: 2}))).toBe('sea');
+    expect(jobIcon(state, job({item: 'land', kind: 'settle', plot_id: 1}))).toBe('plains');
+    // A plot the viewer is not shown yet is drawn as land
+    expect(jobIcon(state, job({item: 'land', kind: 'settle', plot_id: 99}))).toBe('plains');
+    expect(jobIcon(state, job())).toBe('bread');
+    expect(ITEM_ICON_KEYS).toContain('sea');
   });
 
   it('names the stores as a sentence does', () => {

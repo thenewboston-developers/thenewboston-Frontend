@@ -1133,7 +1133,7 @@ test('keeps the building in hand while Shift is held, until the materials for an
   expect(menuCard('House')).toHaveAttribute('aria-pressed', 'false');
   expect(menuCard('House')).toHaveAttribute('aria-disabled', 'true');
   expect(menuNote()).toHaveTextContent(
-    'The house needs 20 timber and 20 stone. Country storage has no timber and no stone.',
+    'The house needs 20 timber and 20 stone. The warehouse has no timber and no stone.',
   );
   expect(map('Plot map: choose')).toBeNull();
 });
@@ -1259,15 +1259,15 @@ test('says on a card why it cannot be built yet, and why an upgrade cannot be qu
   state.catalog.recipes.farm = {inputs: {timber: 15}, seconds: 1800, facility: null};
   servePlots({1: [farm]});
   await render('world');
-  // Country storage holds the timber for a house but no stone, and the card says so
-  expect(container.querySelector('[aria-label="In country storage"]')).toHaveTextContent('Timber20');
+  // The warehouse holds the timber for a house but no stone, and the card says so
+  expect(container.querySelector('[aria-label="In the warehouse"]')).toHaveTextContent('Timber20');
   expect(menuCard('House')).toHaveAttribute(
     'aria-label',
     'House: 2 by 2 tiles, 1h 0m, costs 20 timber and 20 stone. Short of 20 stone.',
   );
   expect(menuCard('House')).toHaveAttribute('aria-disabled', 'true');
   // The shortfall is said once, above the cards, with the way to end it. The card keeps to what a house is for.
-  expect(menuNote()).toHaveTextContent('The house needs 20 timber and 20 stone. Country storage has no stone.');
+  expect(menuNote()).toHaveTextContent('The house needs 20 timber and 20 stone. The warehouse has no stone.');
   expect(menuCard('House')).toHaveTextContent('A home for one more citizen.');
   expect(menuCard('House')).not.toHaveTextContent('Short of');
   // Such a card puts nothing in hand
@@ -1285,15 +1285,15 @@ test('says on a card why it cannot be built yet, and why an upgrade cannot be qu
   expect(upgradeOffer()).toHaveTextContent('Wheat an hour10 to 15+50%');
   expect(upgradeOffer()).toHaveTextContent('Holds until collected100 to 150+50');
   // It costs the farm's recipe once for each level it has, and says what the chosen store holds of each good
-  expect(upgradeCosts()).toHaveTextContent('Costs30 timber20 in storage2h 0m of work');
-  expect(container).toHaveTextContent('Country storage is short of 10 timber.');
+  expect(upgradeCosts()).toHaveTextContent('Costs30 timber20 in the warehouse2h 0m of work');
+  expect(container).toHaveTextContent('The warehouse is short of 10 timber.');
   expect(button('Upgrade to level 3')).toBeDisabled();
   // The viewer's queue is now too full for more work. The server refuses that before it looks at the materials, so
   // that is the reason given, although the stone and the timber are still short.
   state = {...state, jobs: [fullQueue]};
   await render('world');
   expect(container).toHaveTextContent('Your queue is too full: the upgrade would end over 24 hours from now.');
-  expect(container).not.toHaveTextContent('Country storage is short of');
+  expect(container).not.toHaveTextContent('short of');
   expect(button('Upgrade to level 3')).toBeDisabled();
   // The build menu, back once the farm is closed, gives the same reason
   await act(async () => button('Close').click());
@@ -1315,7 +1315,7 @@ test('says on a card why it cannot be built yet, and why an upgrade cannot be qu
 });
 
 test('names the material a cost on a build card stands for, and what the store holds of it, under the mouse', async () => {
-  // Country storage holds the timber for a house but no stone, so the card is dimmed and its pictures are grey
+  // The warehouse holds the timber for a house but no stone, so the card is dimmed and its pictures are grey
   await render('world');
   const cost = (good: string) => menuCard('House').querySelector(`[data-part="house ${good}"]`)!;
   // Moves the mouse onto an element, or off it. React tells a leave from the mouse going out to somewhere else.
@@ -1328,9 +1328,9 @@ test('names the material a cost on a build card stands for, and what the store h
   expect(menuCard('House')).toHaveAttribute('aria-disabled', 'true');
   expect(tip()).toBeNull();
   await point(cost('stone'));
-  expect(tip()).toHaveTextContent('StoneCosts 20 · Country storage has 0');
+  expect(tip()).toHaveTextContent('StoneCosts 20 · The warehouse has 0');
   await point(cost('timber'));
-  expect(tip()).toHaveTextContent('TimberCosts 20 · Country storage has 20');
+  expect(tip()).toHaveTextContent('TimberCosts 20 · The warehouse has 20');
   // The rest of the card has no tip, and neither has the page once the mouse leaves the cards
   await point(menuCard('House').querySelector('strong')!);
   expect(tip()).toBeNull();
@@ -1401,7 +1401,7 @@ test('counts stone blocks and iron ingots in the plural in what building costs a
   );
   expect(named('Stone wall')).toBe('Stone wall: 1 tile, 30m, costs 10 stone blocks. Short of 1 stone block.');
   expect(menuNote()).toHaveTextContent(
-    'Country storage is short of timber, stone, stone blocks and iron ingots for 3 of the 4 here.',
+    'The warehouse is short of timber, stone, stone blocks and iron ingots for 3 of the 4 here.',
   );
 });
 
@@ -1414,13 +1414,13 @@ test('counts stone blocks and iron ingots in the plural in what an upgrade or a 
   await render('world?plot=2');
   // Bulk goods read as they always have, and a single counted good reads in the singular
   expect(container).toHaveTextContent(
-    'Costs 30 TNB from the treasury plus 20 stone, 2 stone blocks and 1 iron ingot from country storage, set aside ' +
+    'Costs 30 TNB from the treasury plus 20 stone, 2 stone blocks and 1 iron ingot from the warehouse, set aside ' +
       'until the claim completes.',
   );
   await pick('World map', ['ArrowLeft']);
   await act(async () => entity('Farm').click());
   expect(upgradeCosts()).toHaveTextContent(
-    'Costs20 timber20 in storage10 iron ingots0 in storage1 stone block0 in storage1h 0m of work',
+    'Costs20 timber20 in the warehouse10 iron ingots0 in the warehouse1 stone block0 in the warehouse1h 0m of work',
   );
 });
 
@@ -1429,17 +1429,17 @@ test('shows what claiming a neighbouring plot costs, why it cannot be claimed an
   servePlots();
   await render('world?plot=2');
   expect(container).toHaveTextContent(
-    'Costs 30 TNB from the treasury plus 20 lumber, 20 stone and 10 bread from country storage, set aside until ' +
+    'Costs 30 TNB from the treasury plus 20 lumber, 20 stone and 10 bread from the warehouse and food store, set aside until ' +
       'the claim completes. Settling takes 2h 0m of your work queue.',
   );
   expect(container).toHaveTextContent('Treasury: 200 TNB · Lumber: 0 of 20 · Stone: 0 of 20 · Bread: 8 of 10');
-  expect(container).toHaveTextContent('Country storage is short of 20 lumber, 20 stone and 2 bread.');
+  expect(container).toHaveTextContent('The warehouse and food store are short of 20 lumber, 20 stone and 2 bread.');
   expect(button('Claim this plot')).toBeDisabled();
   // Settling that does not fit the viewer's work queue is named first, as the server checks it before the materials
   state = {...state, jobs: [fullQueue]};
   await render('world?plot=2');
   expect(container).toHaveTextContent('Your queue is too full: the claim would end over 24 hours from now.');
-  expect(container).not.toHaveTextContent('Country storage is short of');
+  expect(container).not.toHaveTextContent('short of');
   expect(button('Claim this plot')).toBeDisabled();
   state = {...state, jobs: [], plots: [state.plots[0], {...state.plots[1], claim_costs: {}, price: 300}]};
   await render('world?plot=2');

@@ -4,7 +4,7 @@
 
 import {TribesPlotDetail, TribesState, TribesSupply} from 'types/tribes';
 
-import {count, label} from '../common';
+import {count, label, whole} from '../common';
 import {PLOT_TILES} from '../IsoMap/placement';
 import {Rect} from '../IsoMap/scenes/types';
 
@@ -89,7 +89,7 @@ export const emptyIn = ({draw, regrowth, remaining}: Pick<TribesSupply, 'draw' |
   remaining >= 1 && draw > regrowth ? (remaining / (draw - regrowth)) * 3600 : null;
 
 // Whole units, as goods are counted everywhere else. What is left of a unit is not shown.
-export const amount = (value: number) => count(Math.floor(value + 1e-6));
+export const amount = whole;
 
 // A rate an hour. Slow ones keep a decimal, so slow growth does not read as none.
 export const hourly = (value: number) =>

@@ -44,6 +44,10 @@ const PLUM_DARK = '#632a58';
 const ROCK = '#5f6c74';
 const ROCK_DARK = '#48545c';
 const ROCK_LIGHT = '#7d8b92';
+// Open sea, in the tones it has on the world map
+const SEA = '#2f7d93';
+const SEA_DEEP = '#24697f';
+const SEA_LIGHT = '#4a9ab0';
 // The warehouse's blue shingles, in the tones they have on the map
 const SHINGLE = '#587d95';
 const SHINGLE_DARK = '#3d5c73';
@@ -645,6 +649,31 @@ const ART: Record<string, ReactNode> = {
       <path d="M21 7.5V15" stroke={art.cloth} strokeWidth="1.3" />
       <rect fill={art.stoneLight} height="7.5" rx="1" width="10" x="16" y="14.5" />
       <rect fill={art.stoneBright} height="2.4" rx="1" width="10" x="16" y="14.5" />
+    </>
+  ),
+  // A plot of open sea: three swells, one behind the other, on the footprint the plains have
+  sea: (
+    <>
+      <path
+        d="M3 37.5C3.5 27 8 19.5 8 19.5q4-5 8 0t8 0t8 0t8 0C40 19.5 44.5 27 45 37.5 39 42 9 42 3 37.5z"
+        fill={SEA_DEEP}
+      />
+      <path
+        d="M4.5 37.5C5 32 7 28.5 8 27.5q4-4.6 8 0t8 0t8 0t8 0C41 28.5 43 32 43.5 37.5 38 41 10 41 4.5 37.5z"
+        fill={SEA}
+      />
+      <path
+        d="M7 37.8C7.4 36 8 35.2 8 34.6q4-4 8 0t8 0t8 0t8 0C40 35.2 40.6 36 41 37.8 36 40.3 12 40.3 7 37.8z"
+        fill={SEA_LIGHT}
+      />
+      <path
+        d="M8 27.5q4-4.6 8 0t8 0t8 0t8 0M8 34.6q4-4 8 0t8 0t8 0t8 0"
+        fill="none"
+        opacity="0.8"
+        stroke={palette.skyWash}
+        strokeLinecap="round"
+        strokeWidth="1.4"
+      />
     </>
   ),
   shipping_depot: (

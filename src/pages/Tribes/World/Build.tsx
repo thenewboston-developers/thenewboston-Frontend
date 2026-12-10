@@ -9,7 +9,7 @@ import {Check, CircleCheck, Lock, TriangleAlert} from 'lucide-react';
 import {TribesAccount, TribesInventory, TribesSiteName, TribesState} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
-import {AccountField, count, duration, isFacility, isTown, label, plural} from '../common';
+import {AccountField, count, duration, goodsPlace, isFacility, isTown, label, plural, sentenceStart} from '../common';
 import {goodsName, pluralName} from '../Inventory/model';
 import {SEA_ITEMS} from '../IsoMap/placement';
 import {prefersReducedMotion} from '../IsoMap/support';
@@ -57,7 +57,8 @@ const GROUP_NAMES: Record<BuildGroup, string> = {
 
 const OTHER: Record<TribesAccount, TribesAccount> = {personal: 'tribe', tribe: 'personal'};
 
-const PLACES: Record<TribesAccount, string> = {personal: 'Your pack', tribe: 'Country storage'};
+// Everything in the build menu is built from materials, which the country keeps in its warehouse
+const PLACES: Record<TribesAccount, string> = {personal: 'Your pack', tribe: 'The warehouse'};
 
 // What the buildings that draw nothing from the ground are for
 const PURPOSES: Record<string, string> = {
@@ -92,7 +93,7 @@ export const buildChoices = (catalog: Catalog, terrain: string | undefined) =>
 // The viewer's country, which holds the stores the menu builds from and the furnace and workshop it has
 const countryOf = (state: TribesState) => state.tribes.find((entry) => entry.id === state.viewer?.tribe_id);
 
-// The goods in the place a job takes its materials from: the viewer's own pack or their country's storage. Goods set
+// The goods in the place a job takes its materials from: the viewer's own pack or their country's warehouse. Goods set
 // aside for queued work have already left them.
 const stockOf = (state: TribesState, source: TribesAccount) =>
   source === 'personal' ? state.viewer?.inventory : countryOf(state)?.inventory;
@@ -153,8 +154,16 @@ export const workBlocker = ({
     const hours = Math.round(state.catalog.queue_seconds / 3600);
     return `Your queue is too full: the ${what} would end over ${hours} hours from now.`;
   }
-  const missing = shortfall(needs, stockOf(state, source));
-  return missing.length ? `${PLACES[source]} is short of ${listWords(missing)}.` : null;
+  const stock = stockOf(state, source);
+  const missing = shortfall(needs, stock);
+  if (!missing.length) return null;
+  // A claim costs bread as well as materials, and the country keeps food in its food store
+  const place = goodsPlace(
+    state.catalog,
+    source,
+    Object.keys(needs).filter((good) => needs[good] > (stock?.[good] ?? 0)),
+  );
+  return `${sentenceStart(place)} ${place.includes(' and ') ? 'are' : 'is'} short of ${listWords(missing)}.`;
 };
 
 // Why something in the build menu cannot be built right now: ground the open plot does not have, then in the order

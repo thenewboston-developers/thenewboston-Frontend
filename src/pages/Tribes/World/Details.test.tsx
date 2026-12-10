@@ -270,7 +270,7 @@ describe('the upgrade offer', () => {
       'Level 2 of 5. Wheat an hour at each level: 15, 30, 45, 60 and 75.',
     );
     // The recipe once for each level the farm has, and an hour of work for each
-    expect(costs()).toHaveTextContent('Costs40 timber40 in storage2h 0m of work');
+    expect(costs()).toHaveTextContent('Costs40 timber40 in the warehouse2h 0m of work');
     expect(offer()).toHaveTextContent('Joins your work queue, done around');
     await click(button('Upgrade to level 3')!);
     expect(action).toHaveBeenCalledWith('queue_job', {building_id: 21, kind: 'upgrade', plot_id: 1, source: 'tribe'});
@@ -282,8 +282,8 @@ describe('the upgrade offer', () => {
     state.catalog.land.forest = {price: 30, resource: 'timber'};
     state.tribes[0].inventory = {timber: 25};
     await render(state, standing(), {go, onSource});
-    expect(costs()).toHaveTextContent('40 timber25 in storage');
-    expect(offer()).toHaveTextContent('Country storage is short of 15 timber.');
+    expect(costs()).toHaveTextContent('40 timber25 in the warehouse');
+    expect(offer()).toHaveTextContent('The warehouse is short of 15 timber.');
     expect(button('Upgrade to level 3')).toBeDisabled();
     // The pack holds only 5 timber, so it is no way out
     expect(button('Use your pack')).toBeUndefined();
