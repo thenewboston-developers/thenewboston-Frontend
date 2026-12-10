@@ -156,6 +156,24 @@ export const FLAGS: Record<string, FlagDrawing> = {
     ),
   },
   DE: {name: 'Germany', draw: () => bands(['#000000', '#dd0000', '#ffce00'])},
+  EG: {
+    name: 'Egypt',
+    draw: () => (
+      <>
+        {bands(['#ce1126', '#ffffff', '#000000'])}
+        {/* The gold Eagle of Saladin, with wing feathers, shield and scroll simplified for small flags. */}
+        <g fill="#c09300" stroke="#c09300" strokeLinejoin="round" strokeWidth={4}>
+          <path d="M439 253 421 236 392 230 396 337 425 319 438 326 450 344 462 326 475 319 504 337 508 230 479 236 461 253Z" />
+          <path d="M441 266 441 236 429 229 430 218 444 221 456 218 465 230 458 244 462 267Z" />
+          <path d="M441 326 431 360 450 353 469 360 459 326Z" />
+          <path d="M420 363 450 368 480 363 477 380 450 385 423 380Z" />
+        </g>
+        <path d="M405 246 408 321M416 252 420 312M495 246 492 321M484 252 480 312" stroke="#ffffff" strokeWidth={4} />
+        <path d="M435 263H465V302Q465 321 450 332Q435 321 435 302Z" fill="#ffffff" stroke="#c09300" strokeWidth={4} />
+        <path d="M442 267V310M458 267V310" stroke="#c09300" strokeWidth={4} />
+      </>
+    ),
+  },
   GB: {
     name: 'United Kingdom',
     draw: (id) => (
@@ -169,6 +187,17 @@ export const FLAGS: Record<string, FlagDrawing> = {
         <path d="M30 0v40M0 20h60" stroke="#ffffff" strokeWidth={13.33} />
         <path d="M30 0v40M0 20h60" stroke="#c8102e" strokeWidth={8} />
       </g>
+    ),
+  },
+  IL: {
+    name: 'Israel',
+    draw: () => (
+      <>
+        <rect fill="#ffffff" height={HEIGHT} width={WIDTH} />
+        <rect fill="#0038b8" height={93.75} width={WIDTH} y={56.25} />
+        <rect fill="#0038b8" height={93.75} width={WIDTH} y={450} />
+        <path d="M450 180 554 360H346ZM450 420 346 240H554Z" fill="none" stroke="#0038b8" strokeWidth={20} />
+      </>
     ),
   },
   IN: {
@@ -203,6 +232,17 @@ export const FLAGS: Record<string, FlagDrawing> = {
       </>
     ),
   },
+  PS: {
+    name: 'Palestine',
+    draw: () => (
+      <>
+        {bands(['#000000', '#ffffff', '#009639'])}
+        <path d="M0 0 300 300 0 600Z" fill="#ed2e38" />
+      </>
+    ),
+  },
+  RU: {name: 'Russia', draw: () => bands(['#ffffff', '#0039a6', '#d52b1e'])},
+  UA: {name: 'Ukraine', draw: () => bands(['#0057b7', '#ffd700'])},
   US: {
     name: 'United States',
     draw: () => (

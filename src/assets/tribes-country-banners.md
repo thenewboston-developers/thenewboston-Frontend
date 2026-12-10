@@ -1,6 +1,6 @@
 # Tribes country banners
 
-The tournament overview uses the player's tournament `country_code` to choose a homeland scene. All ten playable countries have distinct artwork; guests, unsupported countries, and failed image downloads retain the original phase-aware landscape.
+The tournament overview uses the player's tournament `country_code` to choose a homeland scene. All fifteen playable countries have distinct artwork; guests, unsupported countries, and failed image downloads retain the original phase-aware landscape.
 
 Generated with the built-in imagegen tool. Scenes share a miniature strategy-game style, with national landscapes, architecture and cloth colors. Country names and the precise SVG flag stay in the UI, never baked into the artwork.
 
@@ -10,7 +10,7 @@ Generated with the built-in imagegen tool. Scenes share a miniature strategy-gam
 - `public/tribes/country-banners/{code}-mobile.webp`: 840 × 960 portrait crop around the settlement.
 - WebP quality 84, method 6. The browser requests only its selected country and viewport variant via `<picture>`; phones at 768px or below use the mobile crop.
 - `CountryHero.tsx` uses `PUBLIC_URL`, eager loading and high fetch priority for this above-the-fold image. Country changes reset any failed download.
-- Desktop art is approximately 177–262 KiB per country, mobile 131–183 KiB. No runtime generation, API changes, or background jobs are needed.
+- Desktop art is approximately 177–272 KiB per country, mobile 131–183 KiB. No runtime generation, API changes, or background jobs are needed.
 - The CSS scrim and dark controls preserve text contrast; the mobile banner reserves extra room for artwork and wraps its footer.
 
 ## Prompt set and export recipes
@@ -250,4 +250,114 @@ Use case: precise-object-edit
 Edit target: the supplied Venezuela strategy-game panorama.
 Change ONLY the cloth decorations. The long hanging swallowtail banners on the fortress currently have blue/yellow/red vertical panels, which can resemble another country. Replace every hanging banner with solid rich golden yellow cloth with a narrow royal-blue and red trim at its lower forked edge, never three vertical stripes. On the flags flying from towers, retain the yellow top band, blue middle band, red bottom band; add a subtle arc of eight small white stars to the blue middle band on the largest flying flag, consistent with Venezuela.
 Preserve the entire environment, composition, framing, beautiful tepui mountains, waterfall, river, settlement, architecture, lighting, textures, dark left copy space, image dimensions and color grading exactly. No text, UI, watermark or new objects.
+```
+
+### Egypt (EG)
+
+Generated with the built-in imagegen tool on December 10, 2026. Source: `exec-7c07819e-1bb3-4bf7-8adf-b759f8470876.png` (2172 × 724), retained outside the repository.
+
+```text
+Use case: stylized-concept.
+Asset type: country-specific Tribes strategy game hero banner, ultrawide 3:1 panorama, 2400x800 pixels.
+Primary request: Create a beautiful welcoming homeland scene matching a cohesive premium miniature strategy-game artwork collection.
+Style: sophisticated stylized 3D miniature environment, tactile crafted stone, timber and woven fabric, richly detailed but clear silhouettes, coherent settlement scale, cinematic game key art. Full-bleed environment with no visible base.
+Composition: Put the focal historic settlement between 58% and 85% of image width, around 72% horizontally, fully within the central vertical band. LEFT 40% is darker, calm atmospheric landscape with low detail, leaving clear room for white UI title and controls. Main settlement must remain readable in a narrow portrait crop centered at 72%. Natural wide establishing view, not a flat map.
+Lighting: warm golden dawn, soft light, luminous landscape, gentle atmospheric depth, welcoming and optimistic.
+Constraints: no text, letters, logos, watermark, frame, UI, modern technology, people, weapons, violence, political borders or caricatures. Use only small single-color cloth pennants as game decoration, never exact national flags. One continuous coherent landscape.
+Scene/backdrop: Egypt: a beautiful historic sandstone river village beside the broad turquoise Nile, elegant timber boats with simple white lateen sails, palms and lush cultivated banks meeting warm golden desert, distant pyramids in atmospheric haze. A welcoming sandstone gate and courtyard settlement with flat roofs and carved stone details on the right-center riverbank. Red, white, black and gold single-color cloth pennants. Peaceful warm golden dawn and rich contrasting green riverbanks.
+```
+
+Mechanical exports, with no artwork redrawn:
+
+```bash
+cwebp -q 84 -m 6 -resize 1920 640 SOURCE -o eg.webp
+cwebp -q 84 -m 6 -crop 1296 0 634 724 -resize 840 960 SOURCE -o eg-mobile.webp
+```
+
+### Israel (IL)
+
+Generated with the built-in imagegen tool on December 10, 2026. Source: `exec-b6d07cde-7e61-4be0-8d3d-06f168c702ca.png` (2172 × 724), retained outside the repository.
+
+```text
+Use case: stylized-concept.
+Asset type: country-specific Tribes strategy game hero banner, ultrawide 3:1 panorama, 2400x800 pixels.
+Primary request: Create a beautiful welcoming homeland scene matching a cohesive premium miniature strategy-game artwork collection.
+Style: sophisticated stylized 3D miniature environment, tactile crafted stone, timber and woven fabric, richly detailed but clear silhouettes, coherent settlement scale, cinematic game key art. Full-bleed environment with no visible base.
+Composition: Put the focal historic settlement between 58% and 85% of image width, around 72% horizontally, fully within the central vertical band. LEFT 40% is darker, calm atmospheric landscape with low detail, leaving clear room for white UI title and controls. Main settlement must remain readable in a narrow portrait crop centered at 72%. Natural wide establishing view, not a flat map.
+Lighting: warm golden dawn, soft light, luminous landscape, gentle atmospheric depth, welcoming and optimistic.
+Constraints: no text, letters, logos, watermark, frame, UI, modern technology, people, weapons, violence, political borders or caricatures. Use only small single-color cloth pennants as game decoration, never exact national flags. One continuous coherent landscape.
+Scene/backdrop: Israel: a welcoming historic pale limestone town beside a tranquil Mediterranean blue bay, warm stone courtyard homes, graceful arches, terraced gardens, olive and citrus trees, cypress silhouettes, an old hilltop stone watchtower. Blue and white single-color cloth pennants. Rich golden dawn and luminous blue water, respectful grounded architecture without religious monuments or disputed sites.
+```
+
+Mechanical exports, with no artwork redrawn:
+
+```bash
+cwebp -q 84 -m 6 -resize 1920 640 SOURCE -o il.webp
+cwebp -q 84 -m 6 -crop 1432 0 634 724 -resize 840 960 SOURCE -o il-mobile.webp
+```
+
+### Palestine (PS)
+
+Generated with the built-in imagegen tool on December 10, 2026. Source: `exec-79592226-3595-418d-982b-886733965e05.png` (2172 × 724), retained outside the repository.
+
+```text
+Use case: stylized-concept.
+Asset type: country-specific Tribes strategy game hero banner, ultrawide 3:1 panorama, 2400x800 pixels.
+Primary request: Create a beautiful welcoming homeland scene matching a cohesive premium miniature strategy-game artwork collection.
+Style: sophisticated stylized 3D miniature environment, tactile crafted stone, timber and woven fabric, richly detailed but clear silhouettes, coherent settlement scale, cinematic game key art. Full-bleed environment with no visible base.
+Composition: Put the focal historic settlement between 58% and 85% of image width, around 72% horizontally, fully within the central vertical band. LEFT 40% is darker, calm atmospheric landscape with low detail, leaving clear room for white UI title and controls. Main settlement must remain readable in a narrow portrait crop centered at 72%. Natural wide establishing view, not a flat map.
+Lighting: warm golden dawn, soft light, luminous landscape, gentle atmospheric depth, welcoming and optimistic.
+Constraints: no text, letters, logos, watermark, frame, UI, modern technology, people, weapons, violence, political borders or caricatures. Use only small single-color cloth pennants as game decoration, never exact national flags. One continuous coherent landscape.
+Scene/backdrop: Palestine: a beautiful historic Palestinian limestone hillside village among ancient terraced olive groves, fig trees and flowering almond trees, stone archways and a small welcoming market courtyard, warm pale sandstone houses, a traditional square stone watchtower. A green valley and soft layered hills. Restrained green, white, red and black single-color cloth pennants. Peaceful welcoming cultivated landscape, without modern barriers, disputed sites, war imagery or religious monuments.
+```
+
+Mechanical exports, with no artwork redrawn:
+
+```bash
+cwebp -q 84 -m 6 -resize 1920 640 SOURCE -o ps.webp
+cwebp -q 84 -m 6 -crop 1408 0 634 724 -resize 840 960 SOURCE -o ps-mobile.webp
+```
+
+### Russia (RU)
+
+Generated with the built-in imagegen tool on December 10, 2026. Source: `exec-ea02be2f-ec11-4993-ab35-a77d04b06f87.png` (2172 × 724), retained outside the repository.
+
+```text
+Use case: stylized-concept.
+Asset type: country-specific Tribes strategy game hero banner, ultrawide 3:1 panorama, 2400x800 pixels.
+Primary request: Create a beautiful welcoming homeland scene matching a cohesive premium miniature strategy-game artwork collection.
+Style: sophisticated stylized 3D miniature environment, tactile crafted stone, timber and woven fabric, richly detailed but clear silhouettes, coherent settlement scale, cinematic game key art. Full-bleed environment with no visible base.
+Composition: Put the focal historic settlement between 58% and 85% of image width, around 72% horizontally, fully within the central vertical band. LEFT 40% is darker, calm atmospheric landscape with low detail, leaving clear room for white UI title and controls. Main settlement must remain readable in a narrow portrait crop centered at 72%. Natural wide establishing view, not a flat map.
+Lighting: warm golden dawn, soft light, luminous landscape, gentle atmospheric depth, welcoming and optimistic.
+Constraints: no text, letters, logos, watermark, frame, UI, modern technology, people, weapons, violence, political borders or caricatures. Use only small single-color cloth pennants as game decoration, never exact national flags. One continuous coherent landscape.
+Scene/backdrop: Russia: a beautiful Russian wooden fortress-village beside a broad tranquil river amid white-barked birch groves and dark pine forest, carved timber houses, steep tent-roof watchtowers, distant small onion-domed historic structures, soft rolling hills in mist. White, deep blue and warm red single-color cloth pennants decorate the timber settlement. A richly green summertime landscape; no snow-covered war imagery.
+```
+
+Mechanical exports, with no artwork redrawn:
+
+```bash
+cwebp -q 84 -m 6 -resize 1920 640 SOURCE -o ru.webp
+cwebp -q 84 -m 6 -crop 1376 0 634 724 -resize 840 960 SOURCE -o ru-mobile.webp
+```
+
+### Ukraine (UA)
+
+Generated with the built-in imagegen tool on December 10, 2026. Source: `exec-23ff8a67-ad11-4baf-97d7-371bfb3e2549.png` (2172 × 724), retained outside the repository.
+
+```text
+Use case: stylized-concept.
+Asset type: country-specific Tribes strategy game hero banner, ultrawide 3:1 panorama, 2400x800 pixels.
+Primary request: Create a beautiful welcoming homeland scene matching a cohesive premium miniature strategy-game artwork collection.
+Style: sophisticated stylized 3D miniature environment, tactile crafted stone, timber and woven fabric, richly detailed but clear silhouettes, coherent settlement scale, cinematic game key art. Full-bleed environment with no visible base.
+Composition: Put the focal historic settlement between 58% and 85% of image width, around 72% horizontally, fully within the central vertical band. LEFT 40% is darker, calm atmospheric landscape with low detail, leaving clear room for white UI title and controls. Main settlement must remain readable in a narrow portrait crop centered at 72%. Natural wide establishing view, not a flat map.
+Lighting: warm golden dawn, soft light, luminous landscape, gentle atmospheric depth, welcoming and optimistic.
+Constraints: no text, letters, logos, watermark, frame, UI, modern technology, people, weapons, violence, political borders or caricatures. Use only small single-color cloth pennants as game decoration, never exact national flags. One continuous coherent landscape.
+Scene/backdrop: Ukraine: lush rolling countryside with ripe golden wheat fields, small sunflower patches and a winding blue river, a welcoming historic timber-and-stone village with whitewashed houses and thatched roofs enclosed by a crafted wooden palisade, a tall traditional wooden tower on the right-center rise. Blue and golden yellow single-color cloth pennants. Peaceful rich farmland and distant gentle hills; no warfare or damage.
+```
+
+Mechanical exports, with no artwork redrawn:
+
+```bash
+cwebp -q 84 -m 6 -resize 1920 640 SOURCE -o ua.webp
+cwebp -q 84 -m 6 -crop 1344 0 634 724 -resize 840 960 SOURCE -o ua-mobile.webp
 ```
