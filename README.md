@@ -125,3 +125,5 @@ The existing Redux identity, tournament routes, chat, country activity and durab
 Land, immigration, opening-market and speed-up revenue funds computer-game rewards at settlement. This frontend must ship with the matching backend and workers only after the documented Tribes cutover. It does not understand obsolete gameplay state. No production deployment is part of local development.
 
 Run `CI=true npm test -- --watchAll=false --runInBand --testPathPattern=Tribes` for country UI, placement, market permission, receipt recovery and private chat coverage. Also run `npm run typecheck`, `npm run lint:fix`, `npm run prettier` and `npm run build`.
+
+<!-- Tribes v3: placeholder for upcoming frontend changes. -->
