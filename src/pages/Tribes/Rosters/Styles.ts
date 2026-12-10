@@ -1066,6 +1066,62 @@ export const GroupTitle = styled.div`
   }
 `;
 
+// Who leads now and who would lead if the vote passes, side by side with an arrow between them
+export const Handover = styled.div`
+  align-items: stretch;
+  display: grid;
+  gap: 10px 14px;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+
+  > svg {
+    align-self: center;
+    color: ${palette.faint};
+  }
+
+  @media (max-width: ${breakpoints.mini}) {
+    grid-template-columns: minmax(0, 1fr);
+
+    > svg {
+      justify-self: center;
+      transform: rotate(90deg);
+    }
+  }
+`;
+
+export const HandoverPerson = styled.div<{$proposed?: boolean}>`
+  align-items: center;
+  background: ${({$proposed}) => ($proposed ? '#f2f8ef' : palette.paper)};
+  border: 1px solid ${({$proposed}) => ($proposed ? '#cfe2cb' : palette.line)};
+  border-radius: 14px;
+  display: flex;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px 14px;
+
+  > div {
+    min-width: 0;
+  }
+
+  small {
+    color: ${({$proposed}) => ($proposed ? '#2a6248' : palette.muted)};
+    display: block;
+    font-size: 10.5px;
+    font-weight: 750;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  strong {
+    color: ${palette.text};
+    display: block;
+    font-size: 16px;
+    font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+`;
+
 export const Invite = styled.form`
   display: grid;
   gap: 16px;
@@ -2082,7 +2138,7 @@ export const Summary = styled.dl`
   }
 `;
 
-export const Tag = styled.span<{$tone?: 'gold' | 'green' | 'neutral'}>`
+export const Tag = styled.span<{$tone?: 'ember' | 'gold' | 'green' | 'neutral'}>`
   align-items: center;
   border-radius: 999px;
   display: inline-flex;
@@ -2096,6 +2152,10 @@ export const Tag = styled.span<{$tone?: 'gold' | 'green' | 'neutral'}>`
 
   ${({$tone = 'neutral'}) =>
     ({
+      ember: css`
+        background: ${palette.emberWash};
+        color: ${palette.emberDeep};
+      `,
       gold: css`
         background: ${palette.goldWash};
         color: ${palette.goldDeep};
@@ -2196,6 +2256,111 @@ export const Visit = styled.div`
 `;
 
 // One of the three things a vote takes, with where the viewer is among them
+// One of the three numbers under the meter: for, not voted, against
+export const VoteCount = styled.div<{$tone: 'against' | 'for' | 'waiting'}>`
+  min-width: 0;
+
+  dt {
+    align-items: center;
+    color: ${palette.muted};
+    display: inline-flex;
+    font-size: 10.5px;
+    font-weight: 750;
+    gap: 6px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  dt::before {
+    background: ${({$tone}) => ({against: palette.ember, for: palette.leaf, waiting: '#d8d0bb'})[$tone]};
+    border-radius: 50%;
+    content: '';
+    height: 8px;
+    width: 8px;
+  }
+
+  dd {
+    color: ${palette.text};
+    font-feature-settings: 'tnum';
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+    margin: 2px 0 0;
+  }
+
+  dd small {
+    color: ${palette.muted};
+    display: block;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0;
+    line-height: 1.4;
+  }
+`;
+
+export const VoteCounts = styled.dl`
+  display: grid;
+  gap: 8px 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 10px 0 0;
+
+  > div:nth-child(2) {
+    text-align: center;
+  }
+
+  > div:nth-child(3) {
+    text-align: right;
+  }
+`;
+
+// How a vote to replace the leader stands. Votes for it fill from the left and votes against it from the right, and
+// the line in the middle is half the country: for has to cross it, against only has to reach it.
+export const VoteMeter = styled.div<{$against: number; $for: number}>`
+  padding: 5px 0;
+  position: relative;
+
+  > div {
+    background: #ece6d6;
+    border-radius: 999px;
+    display: flex;
+    height: 12px;
+    justify-content: space-between;
+    overflow: hidden;
+  }
+
+  > div::before {
+    background: ${palette.leaf};
+    content: '';
+    transition: width 0.3s ${easing.out};
+    width: ${({$for}) => $for}%;
+  }
+
+  > div::after {
+    background: ${palette.ember};
+    content: '';
+    transition: width 0.3s ${easing.out};
+    width: ${({$against}) => $against}%;
+  }
+
+  > span {
+    background: ${palette.text};
+    border-radius: 1px;
+    bottom: 0;
+    left: calc(50% - 1px);
+    position: absolute;
+    top: 0;
+    width: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    > div::before,
+    > div::after {
+      transition: none;
+    }
+  }
+`;
+
 export const VoteStep = styled.li<{$state: 'done' | 'next' | 'now'}>`
   align-items: flex-start;
   background: ${palette.paper};

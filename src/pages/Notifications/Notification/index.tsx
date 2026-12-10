@@ -237,6 +237,8 @@ const Notification: SFC<NotificationProps> = ({className, notification}) => {
       case NotificationType.TRIBES_INVITATION_RECEIVED:
       case NotificationType.TRIBES_MEMBER_REMOVED:
       case NotificationType.TRIBES_NEW_MESSAGES:
+      case NotificationType.TRIBES_OVERTHROW_CLOSED:
+      case NotificationType.TRIBES_OVERTHROW_OPENED:
       case NotificationType.TRIBES_QUEUE_EMPTY:
       case NotificationType.TRIBES_TOURNAMENT_FINISHED:
         return getTribesView(payload, {isRead: is_read, now: Date.now(), selfId: self.id});

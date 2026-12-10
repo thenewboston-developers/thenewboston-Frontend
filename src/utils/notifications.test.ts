@@ -79,6 +79,8 @@ describe('getNotificationPath', () => {
     expect(tribes(NotificationType.TRIBES_MEMBER_REMOVED)).toBe('rosters');
     expect(tribes(NotificationType.TRIBES_ELECTION_OPENED)).toBe('town-hall');
     expect(tribes(NotificationType.TRIBES_ELECTION_CLOSED)).toBe('town-hall');
+    expect(tribes(NotificationType.TRIBES_OVERTHROW_OPENED)).toBe('town-hall');
+    expect(tribes(NotificationType.TRIBES_OVERTHROW_CLOSED)).toBe('town-hall');
     expect(tribes(NotificationType.TRIBES_QUEUE_EMPTY)).toBe('work');
     expect(tribes(NotificationType.TRIBES_FOOD_LOW)).toBe('work');
     expect(tribes(NotificationType.TRIBES_COUNTRY_HUNGRY)).toBe('work');

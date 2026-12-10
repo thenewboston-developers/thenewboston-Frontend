@@ -1,6 +1,7 @@
-// What a country's town hall holds for its own citizens: the election, the country's card, its citizens, and for the
-// leader the card that invites a player beside the requests to join. No town hall stands before kickoff, and none in
-// a game that ended before they were founded, so the Countries page shows the same thing then.
+// What a country's town hall holds for its own citizens: the election, the vote that replaces a leader between
+// elections, the country's card, its citizens, and for the leader the card that invites a player beside the requests
+// to join. No town hall stands before kickoff, and none in a game that ended before they were founded, so the
+// Countries page shows the same thing then.
 
 import {useLocation} from 'react-router-dom';
 import {Home, Info, LoaderCircle, Users} from 'lucide-react';
@@ -16,6 +17,8 @@ import Election from './ElectionCard';
 import {electionPhase, electionSchedule} from './elections';
 import Invite from './Invite';
 import {joinFee} from './membership';
+import {overthrowVotes} from './overthrow';
+import Overthrow from './OverthrowCard';
 import RemovalDialog from './RemovalDialog';
 import Requests from './Requests';
 import * as S from './Styles';
@@ -34,6 +37,8 @@ const Government = ({act, busy, now, state, tribe, uploadEmblem}: TribesPanelPro
   const leader = tribe.leader_id === state.viewer?.id;
   const phase = election ? electionPhase(election, now) : null;
   const removing = useRemoval(state, tribe);
+  // The citizens are voting on whether another citizen should lead
+  const replacing = !!overthrowVotes(tribe).open;
   // Voting is open, or its ballots are being counted
   const electing = phase === 'open' || phase === 'counting';
   const voting = phase === 'open';
@@ -64,9 +69,12 @@ const Government = ({act, busy, now, state, tribe, uploadEmblem}: TribesPanelPro
           {tribe.members.length} / {plural(tribe.shelter, 'house')}
         </S.Badge>
       </S.PanelTitle>
-      {leader && active && voting && (
+      {leader && active && (voting || replacing) && (
         <S.Hint>
-          <Info aria-hidden size={12} style={{verticalAlign: '-2px'}} /> Removals are paused while voting is open.
+          <Info aria-hidden size={12} style={{verticalAlign: '-2px'}} />{' '}
+          {voting
+            ? 'Removals are paused while voting is open.'
+            : 'Removals are paused while the citizens vote on the leader.'}
         </S.Hint>
       )}
       <Citizens country={tribe} renderAction={renderRemove} state={state} title={null} />
@@ -74,6 +82,8 @@ const Government = ({act, busy, now, state, tribe, uploadEmblem}: TribesPanelPro
   );
 
   const renderElection = () => <Election act={act} busy={busy} country={tribe} now={now} state={state} />;
+
+  const renderOverthrow = () => <Overthrow act={act} busy={busy} country={tribe} now={now} state={state} />;
 
   const renderProfile = () => (
     <S.Card $accent={tribe.color}>
@@ -110,7 +120,7 @@ const Government = ({act, busy, now, state, tribe, uploadEmblem}: TribesPanelPro
       </S.Facts>
       {leader && (
         <S.Hint style={{marginTop: 14}}>
-          You lead {tribe.name}. You cannot leave or move to another country until another citizen is elected.
+          You lead {tribe.name}. You cannot leave or move to another country until another citizen leads it.
         </S.Hint>
       )}
       {leader && uploadEmblem && active && (
@@ -121,7 +131,7 @@ const Government = ({act, busy, now, state, tribe, uploadEmblem}: TribesPanelPro
     </S.Card>
   );
 
-  // The leader removes any other citizen while the tournament runs, never during a vote
+  // The leader removes any other citizen while the tournament runs, never during an election or a vote on the leader
   const renderRemove = (member: TribesMember) =>
     leader &&
     member.id !== tribe.leader_id &&
@@ -132,7 +142,7 @@ const Government = ({act, busy, now, state, tribe, uploadEmblem}: TribesPanelPro
         aria-busy={removing.checking === member.id}
         aria-haspopup="dialog"
         aria-label={`Remove ${member.username}`}
-        disabled={busy || voting || removing.checking !== null}
+        disabled={busy || voting || replacing || removing.checking !== null}
         onClick={() => removing.begin(member)}
       >
         <S.RemovalLabel $busy={removing.checking === member.id}>Remove</S.RemovalLabel>
@@ -164,12 +174,17 @@ const Government = ({act, busy, now, state, tribe, uploadEmblem}: TribesPanelPro
     );
 
   // While the country votes, the ballot is the one thing to do here, so it leads. The country's own card and its
-  // citizens follow. Once the result is in, the country leads again and the result sits beside its citizens.
+  // citizens follow. Once the result is in, the country leads again and the result sits beside its citizens. An open
+  // vote on the leader leads the same way, and between votes its card sits under the election's.
   return (
     <S.Stack>
+      {replacing && renderOverthrow()}
       {electing ? renderElection() : renderProfile()}
       <S.Split>
-        {electing ? renderProfile() : renderElection()}
+        <S.Stack>
+          {electing ? renderProfile() : renderElection()}
+          {!replacing && renderOverthrow()}
+        </S.Stack>
         {renderCitizens()}
       </S.Split>
       {renderRequests()}

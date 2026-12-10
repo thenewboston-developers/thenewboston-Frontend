@@ -16,6 +16,7 @@ import {
   LucideIcon,
   Map as MapIcon,
   RefreshCw,
+  Scale,
   Store,
   Swords,
   TriangleAlert,
@@ -43,6 +44,7 @@ import Masthead from './components/Masthead';
 import SoundToggle from './components/SoundToggle';
 import {UnreadBadge} from './Messages/Styles';
 import {electionPhase, electionSchedule} from './Rosters/elections';
+import {overthrowVoteNeeded} from './Rosters/overthrow';
 import Activity from './Activity';
 import Collect from './Collect';
 import {date, day, hallLink, marketLink, plural} from './common';
@@ -208,6 +210,8 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
     !!ownElection &&
     electionPhase(ownElection, now) === 'open' &&
     !tribe.members.some((member) => member.id === ownElection.my_vote);
+  // The viewer's country is voting on whether to replace its leader and the viewer has not said for or against
+  const leaderVoteNeeded = overthrowVoteNeeded(tribe, now);
   // The overview opens with the tall landscape. Every other section opens with one line, so its work starts near the
   // top of the screen.
   const slim = current !== 'home';
@@ -316,6 +320,14 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
     },
     [uploadEmblem],
   );
+
+  // The vote on the leader is at the town hall, or on the Countries page in a game that has none
+  const handleLeaderVote = () => {
+    if (tribe?.sites?.town_hall) handleGo(hallLink(tribe));
+    else if (selected === 'rosters')
+      document.getElementById('replace-leader')?.scrollIntoView?.({behavior: 'smooth', block: 'start'});
+    else handleGo('rosters');
+  };
 
   // The ballot is at the town hall. Before kickoff none stands, and the ballot is on the Countries page, which is the
   // overview while countries form.
@@ -462,20 +474,22 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
     const chat = id === 'home' ? unreadChat : 0;
     const letters = id === 'home' ? unreadLetters : 0;
     const waiting = id === requestsTab ? requests : 0;
-    // The ballot is counted with the requests: both are at the town hall
+    // The ballot is counted with the requests: both are at the town hall, as the vote on the leader is
     const ballot = id === requestsTab && voteNeeded ? 1 : 0;
-    if (!chat && !letters && !waiting && !ballot) return null;
+    const leaderVote = id === requestsTab && leaderVoteNeeded ? 1 : 0;
+    if (!chat && !letters && !waiting && !ballot && !leaderVote) return null;
     const label = [
       chat ? `${plural(chat, 'unread message')} in your country’s chat` : '',
       letters ? `${letters} unread diplomacy messages` : '',
       waiting ? `${plural(waiting, 'request')} to join waiting for your answer` : '',
       ballot ? 'your vote in the election is needed' : '',
+      leaderVote ? 'your vote on replacing the leader is needed' : '',
     ]
       .filter(Boolean)
       .join(', ');
     return (
       <UnreadBadge aria-label={label} role="status">
-        {chat + letters + waiting + ballot}
+        {chat + letters + waiting + ballot + leaderVote}
       </UnreadBadge>
     );
   };
@@ -595,6 +609,11 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
                   {voteNeeded && (
                     <S.Button $size="large" $variant="accent" onClick={handleVote} type="button">
                       <Vote size={18} /> Vote for your leader
+                    </S.Button>
+                  )}
+                  {leaderVoteNeeded && (
+                    <S.Button $size="large" $variant="accent" onClick={handleLeaderVote} type="button">
+                      <Scale size={18} /> Vote on your leader
                     </S.Button>
                   )}
                   {!self.id && (

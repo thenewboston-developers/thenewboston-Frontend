@@ -449,16 +449,19 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
     return () => window.clearInterval(timer);
   }, []);
 
-  // The server counts an election on its first read after voting closes. Reading a second after the close, rather
-  // than at the next regular read, shows the result and the new leader straight away.
+  // The server counts an election on its first read after voting closes, and ends a vote on the leader on its first
+  // read after that vote's time runs out. Reading a second after the close, rather than at the next regular read,
+  // shows the result and the new leader straight away.
   useEffect(() => {
     if (!state) return undefined;
     const current = Date.now() + offset.current;
     const next = Math.min(
       ...(state.tribes ?? [])
-        .flatMap((tribe) => tribe.elections ?? [])
-        .filter((election) => !election.closed)
-        .map((election) => Date.parse(election.closes_at))
+        .flatMap((tribe) => [
+          ...(tribe.elections ?? []).filter((election) => !election.closed),
+          ...(tribe.overthrows ?? []).filter((vote) => vote.status === 'open'),
+        ])
+        .map((vote) => Date.parse(vote.closes_at))
         .filter((closes) => closes > current),
     );
     if (!(next - current < POLL)) return undefined;
