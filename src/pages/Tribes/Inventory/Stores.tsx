@@ -117,8 +117,7 @@ const SHINGLES = shingles();
 // stores, as when the warehouse or the food store is opened on the map, that store is drawn too: a stack is picked to
 // open its move panel, carried across with a mouse, or sent across whole with the arrow that shows on it, and goods
 // that move fly to where they went. The store also says what level it has reached and collects what waits in the
-// buildings that feed it. On its own, as the My pack page shows it, the pack stands beside the way to the country's
-// buildings on the map, and a stack leads to the building that takes it.
+// buildings that feed it. The inventory page shows both stores together, with links to the country's buildings.
 const Stores = ({
   act,
   busy,
@@ -130,7 +129,7 @@ const Stores = ({
   onMarket,
   onOpen,
   only,
-  screen = 'pack',
+  screen = 'inventory',
   state,
   stores,
   tribe,
@@ -146,9 +145,9 @@ const Stores = ({
   onMarket?: () => void;
   // Opens one of the country's own buildings on the map. `query` adds what it should open with.
   onOpen?: (name: TribesSiteName, query?: string) => void;
-  // The store the pack stands beside, or the pack on its own
-  only: TribesStore | 'pack';
-  screen?: 'pack' | 'world';
+  // One store, both stores on the inventory page, or the pack on its own
+  only: TribesStore | 'all' | 'pack';
+  screen?: 'inventory' | 'world';
   state: TribesState;
   stores: Record<Place, StoreSummary | null>;
   tribe?: Tribe;
@@ -158,7 +157,7 @@ const Stores = ({
   const [flights, setFlights] = useState<Flight[]>([]);
   const [picked, setPicked] = useState<Stack | null>(null);
   const alert = useAlert();
-  const alone = only === 'pack';
+  const alone = only === 'pack' || !tribe;
   const area = useRef<HTMLDivElement>(null);
   const byItem = useMemo(() => new Map(goods.map((good) => [good.item, good])), [goods]);
   const ghost = useRef<HTMLSpanElement>(null);
@@ -174,7 +173,7 @@ const Stores = ({
   // The outline the shingles are cut to. A page can show more than one roof, so each names its own.
   const roofId = `${id.replace(/[^\w-]/g, '')}-roof`;
   const sequence = useRef(0);
-  const shown: TribesStore[] = alone ? [] : [only];
+  const shown = (['warehouse', 'food_store'] as const).filter((store) => only === 'all' || only === store);
   const timers = useRef<number[]>([]);
 
   const destinationOf = (stack: Stack) => {
@@ -432,7 +431,8 @@ const Stores = ({
       );
     return (
       <>
-        Pick a stack to move it between your pack and the {PLACE_NAMES[only].toLowerCase()}
+        Pick a stack to move it between your pack and the{' '}
+        {only === 'all' ? 'warehouse or food store' : PLACE_NAMES[only].toLowerCase()}
         <S.MouseOnly>, or drag it across</S.MouseOnly>.
       </>
     );
@@ -607,7 +607,7 @@ const Stores = ({
   return (
     <S.Stage $carrying={!!drag.carried} onKeyDown={handleKeyDown} ref={area}>
       <S.StageHead>
-        {alone && <h2 id="pack-title">Your pack</h2>}
+        {screen === 'inventory' && <h2 id="inventory-title">Your inventory</h2>}
         <S.Muted>{renderGuide()}</S.Muted>
         {closed && (
           <S.Closed>
@@ -616,14 +616,17 @@ const Stores = ({
           </S.Closed>
         )}
       </S.StageHead>
-      <S.Places $alone={alone}>
+      <S.Places $all={only === 'all' && !alone} $alone={alone}>
         {renderPack()}
         {alone ? (
           <Town days={days} onFind={onFind} onOpen={onOpen} stores={stores} tribe={tribe} />
         ) : (
-          <S.Country data-side="country">{shown.map(renderCountryStore)}</S.Country>
+          <S.Country $all={only === 'all'} data-side="country">
+            {shown.map(renderCountryStore)}
+          </S.Country>
         )}
       </S.Places>
+      {only === 'all' && !alone && <Town days={days} onFind={onFind} onOpen={onOpen} stores={stores} tribe={tribe} />}
       {picked && pickedGood && (
         <MovePanel
           aboutOpen={aboutOpen}

@@ -391,8 +391,8 @@ describe('news from a country tournament', () => {
         'You gathered 10 of 20 timber. Move goods into the warehouse or the food store to make room.',
       );
       expect(container).not.toHaveTextContent('Your work queue is now empty.');
-      // Room is made in the pack on the My pack page
-      expect(link()).toHaveAttribute('href', '/tribes/tournaments/2/pack');
+      // Room is made in the pack on the Inventory page
+      expect(link()).toHaveAttribute('href', '/tribes/tournaments/2/inventory');
 
       // Gathers that were waiting behind it found the pack full, and the stop emptied the queue
       await show({

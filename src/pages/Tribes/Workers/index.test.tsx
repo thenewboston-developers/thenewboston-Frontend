@@ -377,9 +377,9 @@ describe('the work queue', () => {
     // The gather is over, so it is not listed with the work still to do
     expect(queue).not.toHaveTextContent('Gathering now');
     expect(queue.querySelector('[aria-label="Up next"]')).toBeNull();
-    // Before the server says where the country's stores stand, room is made from the My pack page
+    // Before the server says where the country's stores stand, room is made from the Inventory page
     await click(button('Make room in your pack'));
-    expect(go).toHaveBeenCalledWith('pack');
+    expect(go).toHaveBeenCalledWith('inventory');
 
     // It stays in view under an empty queue, and offers nothing to someone who cannot play
     state.jobs = [stopped];
@@ -1032,7 +1032,7 @@ describe('gathering', () => {
     expect(gather).toHaveTextContent('10 timber an hourEnds at once in a full pack');
     expect(button('Queue gathering')).toBeEnabled();
     await click(button('Make room in your pack'));
-    expect(go).toHaveBeenCalledWith('pack');
+    expect(go).toHaveBeenCalledWith('inventory');
 
     // Bread made from the pack's own wheat opens room in a pack that is full now: each loaf takes the place of four
     state.viewer!.storage = {capacity: 100, used: 100};

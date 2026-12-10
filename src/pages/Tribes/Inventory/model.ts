@@ -391,7 +391,7 @@ export const packStep = (state: TribesState, tribe?: Tribe) => {
   const store: TribesStore = held.food_store > held.warehouse ? 'food_store' : 'warehouse';
   return held[store] && tribe?.sites?.[store]
     ? {section: siteLink(tribe, store), text: `Open the ${PLACE_NAMES[store].toLowerCase()}`}
-    : {section: 'pack', text: 'Open your pack'};
+    : {section: 'inventory', text: 'Open inventory'};
 };
 
 // The level of the country's warehouse or food store, and what its levels hold. All of a store's room comes from its
@@ -412,7 +412,7 @@ export const storeLevel = (state: TribesState, tribe: Tribe | undefined, store: 
   };
 };
 
-// "Level 2 of 5. Each level holds 1,000 spaces."
+// "Level 2 of 5. Each level holds 10,000 spaces."
 export const levelText = ({each, first, level, max, upgrading}: StoreLevel) => {
   const reached = `Level ${count(level)} of ${count(max)}${upgrading ? ', being upgraded' : ''}.`;
   return first > each

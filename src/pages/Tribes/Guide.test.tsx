@@ -47,6 +47,8 @@ test('the guide offers an accessible food example while the live catalog is unav
   expect(slider).toHaveAttribute('min', '1');
   expect(slider).toHaveAttribute('max', '24');
   expect(slider.value).toBe('8');
+  expect(container).toHaveTextContent('The warehouse holds 10,000 items for each level');
+  expect(container).toHaveTextContent('The food store holds 5,000 for each level');
   expect(food.querySelector('[aria-live="polite"]')).toHaveTextContent('24 meals / day');
   expect(food).toHaveTextContent('96 wheat to make them');
   expect(food).toHaveTextContent('One worker needs 1h 12m to craft that much bread');
@@ -108,9 +110,9 @@ test('storage controls switch illustrative ownership and capacity with readable 
   expect(pack).toHaveAttribute('aria-pressed', 'false');
   expect(country).toHaveAttribute('aria-pressed', 'true');
   expect(storage).toHaveTextContent('Warehouse');
-  expect(storage).toHaveTextContent('920 / 1,000');
+  expect(storage).toHaveTextContent('9,200 / 10,000');
   expect(Array.from(storage.querySelectorAll('span')).map((item) => item.textContent?.trim())).toEqual(
-    expect.arrayContaining(['Available 560', 'In queued work 240', 'Listed for sale 120', 'Free 80']),
+    expect.arrayContaining(['Available 5,600', 'In queued work 2,400', 'Listed for sale 1,200', 'Free 800']),
   );
 
   await act(async () => pack.click());

@@ -10,6 +10,7 @@ import {count, plural} from '../common';
 import Flag from '../components/Flag';
 import {ordinal} from '../History/awardKinds';
 
+import CapitalLink from './CapitalLink';
 import {compareCountries, CountryRow, Measure, measuresFor, rankIn, sortRows} from './standings';
 import * as S from './Styles';
 
@@ -111,7 +112,11 @@ const Compare = ({state, tribe}: {state: TribesState; tribe?: Tribe}) => {
                       </S.Rank>
                       <Flag code={row.country.country_code} name={row.country.name} size={28} />
                       <span>
-                        <strong>{row.country.name}</strong>
+                        <strong>
+                          <CapitalLink country={row.country} state={state}>
+                            {row.country.name}
+                          </CapitalLink>
+                        </strong>
                         {(mine || row.country.hungry) && (
                           <small>
                             {mine && <S.YourCountry>Your country</S.YourCountry>}

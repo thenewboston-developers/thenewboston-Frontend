@@ -278,7 +278,7 @@ test('links the work queue on the overview to the Work tab, where work is queued
   expect(button('Queue work')).toBeUndefined();
 });
 
-test('opens Work and My pack for an address from when they were called Production and Inventory', async () => {
+test('opens Work and Inventory for legacy addresses, preserving query parameters', async () => {
   // The address the page ends up at, as the address bar shows it
   let address = '';
   const Address = () => {
@@ -309,10 +309,14 @@ test('opens Work and My pack for an address from when they were called Productio
   expect(tab()).toBe('Work');
   expect(container.querySelector<HTMLInputElement>('input[name="item"][value="bread"]')).toBeChecked();
 
+  await open('pack?item=timber');
+  expect(address).toBe('/tribes/tournaments/1/inventory?item=timber');
+  expect(tab()).toBe('Inventory');
+  expect(container.querySelector('[data-side="pack"]')).not.toBeNull();
+
   await open('inventory');
-  expect(address).toBe('/tribes/tournaments/1/pack');
-  expect(tab()).toBe('My pack');
-  expect(container.querySelector('#pack-title')).toHaveTextContent('Your pack');
+  expect(address).toBe('/tribes/tournaments/1/inventory');
+  expect(tab()).toBe('Inventory');
 });
 
 test('titles the overview with the country over the landscape, and opens every other section with one line', async () => {
@@ -414,7 +418,7 @@ test('holds the pinned navigation still when the section changes, and starts at 
     expect(scrolled).toEqual([]);
 
     // With the header in view and the same kind of header on both sections, nothing moves
-    await act(async () => button('My pack').click());
+    await act(async () => button('Inventory').click());
     expect(scrolled).toEqual([]);
 
     // Pinned: the next section starts right below the navigation, on the overview too
@@ -1709,7 +1713,7 @@ test('opens one of the country’s buildings for a link from another page, with 
   serveTown();
   state.tribes[0].inventory = {bread: 8, stone: 20, timber: 20};
   state.viewer!.inventory = {timber: 5};
-  // The My pack page's way to the warehouse
+  // The Inventory page's way to the warehouse
   await render('world?plot=1&place=warehouse');
   expect(place('Warehouse')!.querySelector('[data-store="warehouse"]')).not.toBeNull();
   expect(menuCards()).toHaveLength(0);

@@ -81,7 +81,7 @@ const World = ({act, busy, canPlay, go, now, state, tribe, uploadEmblem}: Tribes
   // A group of the build menu a link asked for, as the Military page asks for the weapons, or 'any' for the menu
   // itself, as the overview asks
   const asked = params.get('build') as BuildGroup | 'any' | null;
-  // A building a link asked to open under the plot map: one of the country's own, as the My pack page asks for the
+  // A building a link asked to open under the plot map: one of the country's own, as the Inventory page asks for the
   // warehouse, or the marketplace or town hall of the plot the link names
   const askedPlace = params.get('place') as TribesSiteName | null;
   // The goods a link hands to the shipping depot to start with, and where they are taken from

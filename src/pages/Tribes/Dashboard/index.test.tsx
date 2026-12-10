@@ -221,13 +221,13 @@ test('shows the room left in the warehouse, the food store and the pack, with th
     'A full pack stops your gathering. A full warehouse or food store takes nothing more from buildings or packs.',
   );
 
-  // A country store is opened where it stands on the map, and the pack on the My pack page
+  // A country store is opened where it stands on the map, and the pack on the Inventory page
   await act(async () => buttonWith('Open the warehouse').click());
   expect(go).toHaveBeenLastCalledWith('world?plot=1&place=warehouse');
   await act(async () => buttonWith('Open the food store').click());
   expect(go).toHaveBeenLastCalledWith('world?plot=1&place=food_store');
   await act(async () => buttonWith('Open your pack').click());
-  expect(go).toHaveBeenLastCalledWith('pack');
+  expect(go).toHaveBeenLastCalledWith('inventory');
 });
 
 test('says the level each country store has reached', async () => {

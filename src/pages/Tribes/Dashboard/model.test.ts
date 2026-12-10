@@ -486,7 +486,7 @@ describe('briefing', () => {
     const state = settled();
     state.viewer!.storage = {capacity: 100, used: 100};
     expect(brief(state).items[0]).toEqual({
-      action: {section: 'pack', text: 'Open your pack'},
+      action: {section: 'inventory', text: 'Open inventory'},
       detail: 'A gather into a full pack ends at once. Move goods to the warehouse or food store, or use them.',
       headline: 'Your pack is full.',
       key: 'pack',
@@ -512,7 +512,7 @@ describe('briefing', () => {
     state.viewer!.storage = {capacity: 100, used: 100};
     state.jobs.push(stoppedGather());
     expect(brief(state).items[0]).toEqual({
-      action: {section: 'pack', text: 'Open your pack'},
+      action: {section: 'inventory', text: 'Open inventory'},
       detail: 'It brought in 10 of 40. Move goods to the warehouse or food store, or use them.',
       headline: 'Your pack is full and your timber gather stopped.',
       key: 'pack',

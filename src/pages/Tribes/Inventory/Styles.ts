@@ -386,11 +386,19 @@ export const ComposerGrid = styled.div`
   }
 `;
 
-// The country's side of the page: its warehouse above its food store
-export const Country = styled.div`
+// Country stores stack on smaller screens and sit beside the pack when all three fit.
+export const Country = styled.div<{$all?: boolean}>`
   display: grid;
   gap: 46px;
   min-width: 0;
+
+  ${({$all}) =>
+    $all &&
+    css`
+      @container inventory (min-width: 1080px) {
+        display: contents;
+      }
+    `}
 `;
 
 export const Delta = styled.span<{$gain: boolean}>`
@@ -1130,7 +1138,7 @@ export const PlaceRoom = styled.p`
 // player's own place does everywhere in the game, and the country's warehouse and food store on the right.
 // The pack beside a country store, or beside the way to the country's buildings when it stands on its own. On its
 // own the pack keeps the width it has beside a store, and the rest of the row is for the card next to it.
-export const Places = styled.div<{$alone?: boolean}>`
+export const Places = styled.div<{$all?: boolean; $alone?: boolean}>`
   align-items: start;
   display: grid;
   gap: ${({$alone}) => ($alone ? '26px 22px' : '50px 22px')};
@@ -1141,6 +1149,14 @@ export const Places = styled.div<{$alone?: boolean}>`
     grid-template-columns: ${({$alone}) =>
       $alone ? 'minmax(0, 480px) minmax(0, 1fr)' : 'minmax(0, 5fr) minmax(0, 7fr)'};
   }
+
+  ${({$all}) =>
+    $all &&
+    css`
+      @container inventory (min-width: 1080px) {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    `}
 `;
 
 // Sends the whole stack across in one click. It shows when the pointer is on the stack, so a finger never meets it.

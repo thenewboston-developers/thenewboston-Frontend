@@ -20,6 +20,7 @@ let root: Root;
 let state: TribesState;
 const action = jest.fn();
 const alert = jest.fn();
+const go = jest.fn();
 
 const job = (changes: Partial<TribesJob> = {}): TribesJob => ({
   id: 5,
@@ -83,6 +84,7 @@ const render = async (address = '/') =>
             act={action}
             busy={false}
             canPlay
+            go={go}
             now={Date.parse(state.server_time)}
             state={state}
             tribe={state.tribes[0]}
@@ -95,6 +97,7 @@ const render = async (address = '/') =>
 beforeEach(() => {
   action.mockReset().mockResolvedValue(true);
   alert.mockReset();
+  go.mockReset();
   jest.mocked(checkTribesRemoval).mockReset().mockResolvedValue(answer());
   state = testState();
   state.tribes[0].members.push({id: 4, username: 'noor'});
@@ -350,4 +353,58 @@ test('the question stays open while the removal is sent, and closes even when it
   await act(async () => finish(false));
   expect(dialog()).toBeNull();
   expect(action).toHaveBeenCalledTimes(1);
+});
+
+test('keeps teammates and their TNB on the countries page after the town hall is founded', async () => {
+  state.tribes[0].sites = {town_hall: {id: 10, level: 1, plot_id: 1, status: 'standing', x: 0, y: 0}};
+  state.tribes[0].members = [
+    {id: 2, username: 'alex', wallet_balance: 1250},
+    {id: 4, username: 'noor', wallet_balance: 0},
+    {id: 1, username: 'maya', wallet_balance: 40},
+  ];
+  await render();
+  expect(container).toHaveTextContent('Teammates');
+  expect(citizens()).toEqual([
+    ['/profile/1', 'mmayaLeader · You40 TNB'],
+    ['/profile/2', 'aalex1,250 TNB'],
+    ['/profile/4', 'nnoor0 TNB'],
+  ]);
+  // Country management still opens at the town hall, while the roster remains visible here.
+  expect(removeButton('alex')).toBeNull();
+  const hall = Array.from(container.querySelectorAll('button')).find((button) =>
+    button.textContent?.includes('Open the town hall'),
+  )!;
+  await click(hall);
+  expect(go).toHaveBeenCalledWith('world?plot=1&place=town_hall');
+});
+
+test('offers the competitor’s named capital from its country card and the standings', async () => {
+  state.tournament.id = 5;
+  state.tribes[1].capital_id = 5;
+  state.plots.push(
+    {id: 3, x: 2, y: 0, terrain: 'land', tribe_id: 2, country_code: 'IN', price: 0, buildings: []},
+    {id: 4, x: 3, y: 0, terrain: 'land', tribe_id: 2, country_code: 'IN', price: 0, buildings: []},
+    {id: 5, x: 4, y: 0, terrain: 'land', tribe_id: 2, country_code: 'IN', price: 0, buildings: ['town_hall']},
+  );
+  await render();
+  const links = container.querySelectorAll('a[aria-label="Visit India’s capital"]');
+  expect(links).toHaveLength(2);
+  links.forEach((link) => expect(link).toHaveAttribute('href', '/tribes/tournaments/5/world?plot=5'));
+  expect(Array.from(links).map((link) => link.textContent?.trim())).toEqual(['India', 'Visit capital']);
+});
+
+test('omits capital links while the map is closed before kickoff', async () => {
+  state.tournament.status = 'upcoming';
+  state.tribes[1].capital_id = 3;
+  state.plots.push({id: 3, x: 2, y: 0, terrain: 'land', tribe_id: 2, price: 0, buildings: []});
+  await render();
+  expect(container.querySelector('a[aria-label$="capital"]')).toBeNull();
+  expect(container).toHaveTextContent('India');
+});
+
+test('omits a competitor’s capital link when it has no plot to visit', async () => {
+  state.tribes[1].capital_id = 99;
+  await render();
+  expect(container.querySelector('a[aria-label="Visit India’s capital"]')).toBeNull();
+  expect(container).toHaveTextContent('India');
 });

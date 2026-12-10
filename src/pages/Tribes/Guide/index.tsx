@@ -123,7 +123,7 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
   const [storage, setStorage] = useState<'personal' | 'country'>('personal');
   const dailyFood = catalog?.food_per_member_day ?? 3;
   const fishRecipe = catalog?.recipes.smoked_fish ?? {inputs: {fish: 4}, seconds: 180, facility: null};
-  const foodRoom = catalog?.store_room?.food_store ?? 500;
+  const foodRoom = catalog?.store_room?.food_store ?? 5000;
   const immigration = catalog?.immigration_per_member ?? 20;
   const levels = catalog?.max_building_level ?? 5;
   const mealRecipe = catalog?.recipes.bread ?? {inputs: {wheat: 4}, seconds: 180, facility: null};
@@ -137,7 +137,7 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
   const packRoom = catalog?.pack_capacity ?? 100;
   const recipes = catalog ? Object.entries(catalog.recipes).filter(([item]) => !isTown(catalog, item)) : [];
   const recipeSeconds = mealRecipe.seconds;
-  const warehouseRoom = catalog?.store_room?.warehouse ?? 1000;
+  const warehouseRoom = catalog?.store_room?.warehouse ?? 10000;
   const storageCapacity = storage === 'personal' ? packRoom : warehouseRoom;
   const wheat = mealRecipe.inputs.wheat ?? 4;
 
@@ -549,8 +549,8 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                   <li>
                     You can make your pack bigger, up to level {packLevels}. Each level adds {count(packLevelRoom)}{' '}
                     items and is paid for at once, from your pack or from the warehouse: {packPrice} for each level the
-                    pack already has. Upgrade it on the pack itself, under My pack or wherever the warehouse or the food
-                    store is open on the map. A bigger pack stays yours if you change countries.
+                    pack already has. Upgrade it on the pack itself, under Inventory or wherever the warehouse or the
+                    food store is open on the map. A bigger pack stays yours if you change countries.
                   </li>
                 )}
                 <li>
