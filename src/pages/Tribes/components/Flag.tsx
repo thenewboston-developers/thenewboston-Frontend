@@ -18,6 +18,12 @@ const star = (x: number, y: number, radius: number, angle = -90) =>
     'L',
   )}Z`;
 
+// Australia's Commonwealth Star and the four large Southern Cross stars have seven points.
+const sevenPointStar = (x: number, y: number, radius: number) =>
+  `M${Array.from({length: 14}, (_, index) =>
+    point(x, y, index % 2 ? (radius * 4) / 9 : radius, -90 + (index * 180) / 7),
+  ).join('L')}Z`;
+
 // A star with one point aimed at (toX, toY)
 const aimedStar = (x: number, y: number, radius: number, toX: number, toY: number) =>
   star(x, y, radius, (Math.atan2(toY - y, toX - x) * 180) / Math.PI);
@@ -103,6 +109,28 @@ export interface FlagDrawing {
 
 // Keyed by the country_code the server sends. Adding a country to the game only needs its entry here.
 export const FLAGS: Record<string, FlagDrawing> = {
+  AU: {
+    name: 'Australia',
+    draw: (id) => (
+      <>
+        <rect fill="#012169" height={HEIGHT} width={WIDTH} />
+        <svg height={300} viewBox="0 0 900 600" width={450}>
+          {FLAGS.GB.draw(id)}
+        </svg>
+        <path
+          d={[
+            sevenPointStar(225, 450, 90),
+            sevenPointStar(675, 100, 43),
+            sevenPointStar(562.5, 262.5, 43),
+            sevenPointStar(787.5, 225, 43),
+            sevenPointStar(675, 500, 43),
+            star(731.25, 337.5, 25),
+          ].join('')}
+          fill="#ffffff"
+        />
+      </>
+    ),
+  },
   BR: {
     name: 'Brazil',
     draw: (id) => (
@@ -134,6 +162,27 @@ export const FLAGS: Record<string, FlagDrawing> = {
         <rect fill="#d52b1e" height={HEIGHT} width={150} />
         <rect fill="#d52b1e" height={HEIGHT} width={150} x={750} />
         <path d={MAPLE_LEAF} fill="#d52b1e" transform="translate(456 300) scale(0.25)" />
+      </>
+    ),
+  },
+  CD: {
+    name: 'Democratic Republic of the Congo',
+    draw: () => (
+      <>
+        <rect fill="#007fff" height={HEIGHT} width={WIDTH} />
+        <path d="M-90 660 990-60" stroke="#f7d618" strokeWidth={180} />
+        <path d="M-90 660 990-60" stroke="#ce1021" strokeWidth={120} />
+        <path d={star(150, 135, 90)} fill="#f7d618" />
+      </>
+    ),
+  },
+  CL: {
+    name: 'Chile',
+    draw: () => (
+      <>
+        {bands(['#ffffff', '#d52b1e'])}
+        <rect fill="#0039a6" height={300} width={300} />
+        <path d={star(150, 150, 75)} fill="#ffffff" />
       </>
     ),
   },
@@ -189,6 +238,7 @@ export const FLAGS: Record<string, FlagDrawing> = {
       </g>
     ),
   },
+  GN: {name: 'Guinea', draw: () => bands(['#ce1126', '#fcd116', '#009460'], true)},
   IL: {
     name: 'Israel',
     draw: () => (
@@ -208,6 +258,44 @@ export const FLAGS: Record<string, FlagDrawing> = {
         <circle cx={450} cy={300} fill="none" r={70} stroke="#000080" strokeWidth={10} />
         <circle cx={450} cy={300} fill="#000080" r={13} />
         <path d={CHAKRA_SPOKES} stroke="#000080" strokeWidth={4} />
+      </>
+    ),
+  },
+  KZ: {
+    name: 'Kazakhstan',
+    draw: () => (
+      <>
+        <rect fill="#00afca" height={HEIGHT} width={WIDTH} />
+        {/* The gold national ornament and steppe eagle are simplified at flag-icon scale. */}
+        <g fill="none" stroke="#ffec2d" strokeWidth={6}>
+          {Array.from({length: 9}, (_, index) => (
+            <path
+              d="M0-28V28M0-12C-32-40-36 4-14-2C-6-4-8-16-18-13M0-12C32-40 36 4 14-2C6-4 8-16 18-13M0 12C-32 40-36-4-14 2C-6 4-8 16-18 13M0 12C32 40 36-4 14 2C6 4 8 16 18 13"
+              key={index}
+              transform={`translate(70 ${60 + index * 60})`}
+            />
+          ))}
+        </g>
+        <g fill="#ffec2d">
+          <circle cx={475} cy={250} r={65} />
+          <path
+            d={Array.from(
+              {length: 32},
+              (_, index) =>
+                `M${point(475, 250, 77, index * 11.25 - 3)}L${point(475, 250, 104, index * 11.25)}L${point(475, 250, 77, index * 11.25 + 3)}Z`,
+            ).join('')}
+          />
+          <path d="M303 327C344 360 384 374 435 373L456 365 465 349 478 347 486 353 475 360 487 374C537 376 583 360 625 327L607 359 585 367 594 370 572 388 550 390 557 396 532 408 503 406 507 413 477 429 449 417 430 417 414 408 391 402 373 390 353 378 337 359Z" />
+        </g>
+      </>
+    ),
+  },
+  NE: {
+    name: 'Niger',
+    draw: () => (
+      <>
+        {bands(['#e05206', '#ffffff', '#0db02b'])}
+        <circle cx={450} cy={300} fill="#e05206" r={80} />
       </>
     ),
   },

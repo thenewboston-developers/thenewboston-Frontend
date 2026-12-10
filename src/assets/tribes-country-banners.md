@@ -1,6 +1,6 @@
 # Tribes country banners
 
-The tournament overview uses the player's tournament `country_code` to choose a homeland scene. All fifteen playable countries have distinct artwork; guests, unsupported countries, and failed image downloads retain the original phase-aware landscape.
+The tournament overview uses the player's tournament `country_code` to choose a homeland scene. All twenty-one playable countries have distinct artwork; guests, unsupported countries, and failed image downloads retain the original phase-aware landscape.
 
 Generated with the built-in imagegen tool. Scenes share a miniature strategy-game style, with national landscapes, architecture and cloth colors. Country names and the precise SVG flag stay in the UI, never baked into the artwork.
 
@@ -10,7 +10,7 @@ Generated with the built-in imagegen tool. Scenes share a miniature strategy-gam
 - `public/tribes/country-banners/{code}-mobile.webp`: 840 × 960 portrait crop around the settlement.
 - WebP quality 84, method 6. The browser requests only its selected country and viewport variant via `<picture>`; phones at 768px or below use the mobile crop.
 - `CountryHero.tsx` uses `PUBLIC_URL`, eager loading and high fetch priority for this above-the-fold image. Country changes reset any failed download.
-- Desktop art is approximately 177–272 KiB per country, mobile 131–183 KiB. No runtime generation, API changes, or background jobs are needed.
+- Desktop art is approximately 177–281 KiB per country, mobile 119–188 KiB. No runtime generation, API changes, or background jobs are needed.
 - The CSS scrim and dark controls preserve text contrast; the mobile banner reserves extra room for artwork and wraps its footer.
 
 ## Prompt set and export recipes
@@ -360,4 +360,136 @@ Mechanical exports, with no artwork redrawn:
 ```bash
 cwebp -q 84 -m 6 -resize 1920 640 SOURCE -o ua.webp
 cwebp -q 84 -m 6 -crop 1344 0 634 724 -resize 840 960 SOURCE -o ua-mobile.webp
+```
+
+### Australia (AU)
+
+Generated with the built-in imagegen tool on December 10, 2026. Source: `exec-f2160013-1b10-42d5-8352-feba244d8ee2.png` (2172 × 724), retained outside the repository.
+
+```text
+Use case: stylized-concept.
+Asset type: country-specific Tribes strategy game hero banner, ultrawide 3:1 panorama, 2400x800 pixels.
+Primary request: Create a beautiful welcoming homeland scene matching a cohesive premium miniature strategy-game artwork collection.
+Style: sophisticated stylized 3D miniature environment, tactile crafted stone, timber and woven fabric, richly detailed but clear silhouettes, coherent settlement scale, cinematic game key art. Full-bleed environment with no visible base.
+Composition: Put the focal historic settlement between 58% and 85% of image width, around 72% horizontally, fully within the central vertical band. LEFT 40% is darker, calm atmospheric landscape with low detail, leaving clear room for white UI title and controls. Main settlement must remain readable in a narrow portrait crop centered at 72%. Natural wide establishing view, not a flat map.
+Lighting: warm golden dawn, soft light, luminous landscape, gentle atmospheric depth, welcoming and optimistic.
+Constraints: no text, letters, logos, watermark, frame, UI, modern technology, people, weapons, violence, political borders or caricatures. Use only small single-color cloth pennants as game decoration, never exact national flags. One continuous coherent landscape.
+Scene/backdrop: Australia: a beautiful warm sandstone-and-timber frontier village with welcoming verandas, a finely crafted stone gateway and low watchtower, beside a tranquil waterhole in a lush eucalyptus grove. Distant majestic ochre sandstone escarpments and Australian bushland under a luminous blue dawn sky. Restrained deep blue, white and warm red single-color cloth pennants. Unique Australian natural scenery, with no imitation of sacred Indigenous motifs or specific sacred sites.
+```
+
+Mechanical exports, with no artwork redrawn:
+
+```bash
+cwebp -q 84 -m 6 -resize 1920 640 SOURCE -o au.webp
+cwebp -q 84 -m 6 -crop 1140 0 634 724 -resize 840 960 SOURCE -o au-mobile.webp
+```
+
+### Democratic Republic of the Congo (CD)
+
+Generated with the built-in imagegen tool on December 10, 2026. Source: `exec-538cffb9-f8eb-44fd-8587-94855bf6620a.png` (2172 × 724), retained outside the repository.
+
+```text
+Use case: stylized-concept.
+Asset type: country-specific Tribes strategy game hero banner, ultrawide 3:1 panorama, 2400x800 pixels.
+Primary request: Create a beautiful welcoming homeland scene matching a cohesive premium miniature strategy-game artwork collection.
+Style: sophisticated stylized 3D miniature environment, tactile crafted stone, timber and woven fabric, richly detailed but clear silhouettes, coherent settlement scale, cinematic game key art. Full-bleed environment with no visible base.
+Composition: Put the focal historic settlement between 58% and 85% of image width, around 72% horizontally, fully within the central vertical band. LEFT 40% is darker, calm atmospheric landscape with low detail, leaving clear room for white UI title and controls. Main settlement must remain readable in a narrow portrait crop centered at 72%. Natural wide establishing view, not a flat map.
+Lighting: warm golden dawn, soft light, luminous landscape, gentle atmospheric depth, welcoming and optimistic.
+Constraints: no text, letters, logos, watermark, frame, UI, modern technology, people, weapons, violence, political borders or caricatures. Use only small single-color cloth pennants as game decoration, never exact national flags. One continuous coherent landscape.
+Scene/backdrop: Democratic Republic of the Congo: lush emerald Congo Basin rainforest embracing a broad calm river, soaring tropical trees and distant misty forested hills. On the right-center riverbank a beautiful welcoming settlement of finely crafted timber, warm earth masonry, woven screens and handsome thatched roofs, raised wooden walkways, a broad carved timber gateway and elegant observation tower. Small sky-blue, golden yellow and warm red single-color cloth pennants. Sophisticated central African-inspired craftsmanship, prosperous and peaceful, no stereotypes or primitive caricatures.
+```
+
+Mechanical exports, with no artwork redrawn:
+
+```bash
+cwebp -q 84 -m 6 -resize 1920 640 SOURCE -o cd.webp
+cwebp -q 84 -m 6 -crop 1392 0 634 724 -resize 840 960 SOURCE -o cd-mobile.webp
+```
+
+### Chile (CL)
+
+Generated with the built-in imagegen tool on December 10, 2026. Source: `exec-6a3a3cdc-49bf-4e07-84e5-20cacacfbbb7.png` (2172 × 724), retained outside the repository.
+
+```text
+Use case: stylized-concept.
+Asset type: country-specific Tribes strategy game hero banner, ultrawide 3:1 panorama, 2400x800 pixels.
+Primary request: Create a beautiful welcoming homeland scene matching a cohesive premium miniature strategy-game artwork collection.
+Style: sophisticated stylized 3D miniature environment, tactile crafted stone, timber and woven fabric, richly detailed but clear silhouettes, coherent settlement scale, cinematic game key art. Full-bleed environment with no visible base.
+Composition: Put the focal historic settlement between 58% and 85% of image width, around 72% horizontally, fully within the central vertical band. LEFT 40% is darker, calm atmospheric landscape with low detail, leaving clear room for white UI title and controls. Main settlement must remain readable in a narrow portrait crop centered at 72%. Natural wide establishing view, not a flat map.
+Lighting: warm golden dawn, soft light, luminous landscape, gentle atmospheric depth, welcoming and optimistic.
+Constraints: no text, letters, logos, watermark, frame, UI, modern technology, people, weapons, violence, political borders or caricatures. Use only small single-color cloth pennants as game decoration, never exact national flags. One continuous coherent landscape.
+Scene/backdrop: Chile: a dramatic blue Pacific bay and tall snow-touched Andean mountains, forested slopes with distinctive umbrella-shaped araucaria trees, a beautiful welcoming historic timber-and-stone hill town with red tile roofs, terraced gardens and a small stone gatehouse on the right-center hillside. Deep blue, white and warm red single-color cloth pennants. Luminous natural coastal and mountain scenery, tactile historic village craftsmanship and rich green foreground.
+```
+
+Mechanical exports, with no artwork redrawn:
+
+```bash
+cwebp -q 84 -m 6 -resize 1920 640 SOURCE -o cl.webp
+cwebp -q 84 -m 6 -crop 1476 0 634 724 -resize 840 960 SOURCE -o cl-mobile.webp
+```
+
+### Guinea (GN)
+
+Generated with the built-in imagegen tool on December 10, 2026. Source: `exec-e5e42203-a42b-4153-9af3-2b84274f712b.png` (2172 × 724), retained outside the repository.
+
+```text
+Use case: stylized-concept.
+Asset type: country-specific Tribes strategy game hero banner, ultrawide 3:1 panorama, 2400x800 pixels.
+Primary request: Create a beautiful welcoming homeland scene matching a cohesive premium miniature strategy-game artwork collection.
+Style: sophisticated stylized 3D miniature environment, tactile crafted stone, timber and woven fabric, richly detailed but clear silhouettes, coherent settlement scale, cinematic game key art. Full-bleed environment with no visible base.
+Composition: Put the focal historic settlement between 58% and 85% of image width, around 72% horizontally, fully within the central vertical band. LEFT 40% is darker, calm atmospheric landscape with low detail, leaving clear room for white UI title and controls. Main settlement must remain readable in a narrow portrait crop centered at 72%. Natural wide establishing view, not a flat map.
+Lighting: warm golden dawn, soft light, luminous landscape, gentle atmospheric depth, welcoming and optimistic.
+Constraints: no text, letters, logos, watermark, frame, UI, modern technology, people, weapons, violence, political borders or caricatures. Use only small single-color cloth pennants as game decoration, never exact national flags. One continuous coherent landscape.
+Scene/backdrop: Guinea: the lush highland beauty of Fouta Djallon, emerald rolling uplands, broad stepped waterfalls dropping into a clear river valley, rounded rocky cliffs and rich tropical foliage. A welcoming hilltop village of warm stone and richly carved timber with graceful thatched roofs, garden courtyards and a handsome gateway on the right-center rise. Red, golden yellow and green single-color cloth pennants. Sophisticated West African-inspired architecture, thriving cultivated landscape and bright natural beauty, no stereotypes.
+```
+
+Mechanical exports, with no artwork redrawn:
+
+```bash
+cwebp -q 84 -m 6 -resize 1920 640 SOURCE -o gn.webp
+cwebp -q 84 -m 6 -crop 1424 0 634 724 -resize 840 960 SOURCE -o gn-mobile.webp
+```
+
+### Kazakhstan (KZ)
+
+Generated with the built-in imagegen tool on December 10, 2026. Source: `exec-a848363b-edca-4df6-8b20-7274df230edb.png` (2172 × 724), retained outside the repository.
+
+```text
+Use case: stylized-concept.
+Asset type: country-specific Tribes strategy game hero banner, ultrawide 3:1 panorama, 2400x800 pixels.
+Primary request: Create a beautiful welcoming homeland scene matching a cohesive premium miniature strategy-game artwork collection.
+Style: sophisticated stylized 3D miniature environment, tactile crafted stone, timber and woven fabric, richly detailed but clear silhouettes, coherent settlement scale, cinematic game key art. Full-bleed environment with no visible base.
+Composition: Put the focal historic settlement between 58% and 85% of image width, around 72% horizontally, fully within the central vertical band. LEFT 40% is darker, calm atmospheric landscape with low detail, leaving clear room for white UI title and controls. Main settlement must remain readable in a narrow portrait crop centered at 72%. Natural wide establishing view, not a flat map.
+Lighting: warm golden dawn, soft light, luminous landscape, gentle atmospheric depth, welcoming and optimistic.
+Constraints: no text, letters, logos, watermark, frame, UI, modern technology, people, weapons, violence, political borders or caricatures. Use only small single-color cloth pennants as game decoration, never exact national flags. One continuous coherent landscape.
+Scene/backdrop: Kazakhstan: the immense golden-green Central Asian steppe opening toward magnificent distant snow-capped mountains, a clear winding river and scattered poplar groves. On the right-center rise, a welcoming historic Silk Road caravanserai settlement with honey-colored brick walls, a handsome arched gateway, turquoise tiled domes and carved timber balconies, a few beautifully crafted cream felt pavilion tents among gardens. Sky-blue and golden yellow single-color cloth pennants. Proud, spacious, peaceful landscape and refined traditional craftsmanship, no modern city.
+```
+
+Mechanical exports, with no artwork redrawn:
+
+```bash
+cwebp -q 84 -m 6 -resize 1920 640 SOURCE -o kz.webp
+cwebp -q 84 -m 6 -crop 1328 0 634 724 -resize 840 960 SOURCE -o kz-mobile.webp
+```
+
+### Niger (NE)
+
+Generated with the built-in imagegen tool on December 10, 2026. Source: `exec-82197b82-d6d4-4e21-9b78-cd464d709773.png` (2172 × 724), retained outside the repository.
+
+```text
+Use case: stylized-concept.
+Asset type: country-specific Tribes strategy game hero banner, ultrawide 3:1 panorama, 2400x800 pixels.
+Primary request: Create a beautiful welcoming homeland scene matching a cohesive premium miniature strategy-game artwork collection.
+Style: sophisticated stylized 3D miniature environment, tactile crafted stone, timber and woven fabric, richly detailed but clear silhouettes, coherent settlement scale, cinematic game key art. Full-bleed environment with no visible base.
+Composition: Put the focal historic settlement between 58% and 85% of image width, around 72% horizontally, fully within the central vertical band. LEFT 40% is darker, calm atmospheric landscape with low detail, leaving clear room for white UI title and controls. Main settlement must remain readable in a narrow portrait crop centered at 72%. Natural wide establishing view, not a flat map.
+Lighting: warm golden dawn, soft light, luminous landscape, gentle atmospheric depth, welcoming and optimistic.
+Constraints: no text, letters, logos, watermark, frame, UI, modern technology, people, weapons, violence, political borders or caricatures. Use only small single-color cloth pennants as game decoration, never exact national flags. One continuous coherent landscape.
+Scene/backdrop: Niger: a beautiful historic Sahelian earthen town inspired by Agadez, with finely crafted warm ochre adobe walls, sculpted geometric doorways, wooden beam details, an elegant tapered earthen tower and welcoming shaded courtyards. On the right-center oasis edge, palms and green cultivated gardens meet sweeping golden Saharan dunes and distant rocky desert mountains. Orange, white and green single-color cloth pennants. Sophisticated West African desert architecture, warm morning light, tranquil prosperity and natural grandeur, no stereotypes.
+```
+
+Mechanical exports, with no artwork redrawn:
+
+```bash
+cwebp -q 84 -m 6 -resize 1920 640 SOURCE -o ne.webp
+cwebp -q 84 -m 6 -crop 1240 0 634 724 -resize 840 960 SOURCE -o ne-mobile.webp
 ```

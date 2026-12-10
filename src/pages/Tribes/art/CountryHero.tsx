@@ -7,14 +7,20 @@ import HeroScene, {HeroPhase} from './HeroScene';
 
 // Keep in step with the playable countries in the backend's tribes/countries.py.
 export const COUNTRY_BANNER_CODES = [
+  'AU',
   'BR',
   'CA',
+  'CD',
+  'CL',
   'CN',
   'DE',
   'EG',
   'GB',
+  'GN',
   'IL',
   'IN',
+  'KZ',
+  'NE',
   'NG',
   'PH',
   'PS',

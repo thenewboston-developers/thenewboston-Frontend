@@ -9,14 +9,20 @@ let container: HTMLDivElement;
 let root: Root;
 
 const SUPPORTED = {
+  AU: 'Australia',
   BR: 'Brazil',
   CA: 'Canada',
+  CD: 'Democratic Republic of the Congo',
+  CL: 'Chile',
   CN: 'China',
   DE: 'Germany',
   EG: 'Egypt',
   GB: 'United Kingdom',
+  GN: 'Guinea',
   IL: 'Israel',
   IN: 'India',
+  KZ: 'Kazakhstan',
+  NE: 'Niger',
   NG: 'Nigeria',
   PH: 'Philippines',
   PS: 'Palestine',
@@ -57,12 +63,12 @@ test('draws and names a flag for every country in the game', async () => {
   });
 });
 
-test('keeps clip paths unique when the same flag appears twice', async () => {
+test.each(['AU', 'GB'])('keeps clip paths unique when %s appears twice', async (code) => {
   await act(async () =>
     root.render(
       <>
-        <Flag code="GB" />
-        <Flag code="GB" />
+        <Flag code={code} />
+        <Flag code={code} />
       </>,
     ),
   );
