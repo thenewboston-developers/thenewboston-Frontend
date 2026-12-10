@@ -211,7 +211,10 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
             <span className="step-number">04</span>
             <ItemIcon item="farm" size={32} />
             <h3>Build, then collect</h3>
-            <p>Place a production building on the map. Come back to collect what it makes into the country’s stores.</p>
+            <p>
+              Place a production building on the map. Come back to collect what it makes into the warehouse or the food
+              store.
+            </p>
           </li>
         </ol>
       </section>
@@ -277,7 +280,8 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 </li>
                 <li>
                   A gather stops when your pack is full. It keeps what it gathered, your next job moves up, and a
-                  notification tells you how much came in. Nothing spills into the country’s stores and nothing is lost.
+                  notification tells you how much came in. Nothing spills into the warehouse or the food store and
+                  nothing is lost.
                 </li>
                 <li>
                   Lumber, leather, stone blocks, bread and smoked fish are made by hand, with no building. Iron ingots
@@ -291,8 +295,9 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                   speeds up what is queued after it is done.
                 </li>
                 <li>
-                  You choose where the materials come from: your pack or the country’s stores. The finished goods always
-                  go back to that same place, so an axe made from the country’s materials is the country’s.
+                  You choose where the materials come from: your pack or the warehouse, or the food store for wheat and
+                  fish. The finished goods always go back to that same place, so an axe made from the country’s
+                  materials is the country’s.
                 </li>
               </ul>
             </Detail>
@@ -479,14 +484,14 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 Personal pack
               </button>
               <button aria-pressed={storage === 'country'} onClick={() => setStorage('country')} type="button">
-                Country stores
+                Warehouse
               </button>
             </div>
             <div aria-live="polite" className="storage-example">
               <div className="storage-title">
                 <ItemIcon item={storage === 'personal' ? 'pack' : 'warehouse'} size={40} />
                 <div>
-                  <strong>{storage === 'personal' ? 'Your pack' : 'Country warehouse'}</strong>
+                  <strong>{storage === 'personal' ? 'Your pack' : 'Warehouse'}</strong>
                   <span>Illustrative capacity</span>
                 </div>
                 <b>
@@ -556,8 +561,8 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 <li>
                   The warehouse holds {count(warehouseRoom)} items for each level: raw materials, refined goods and
                   tools. The food store holds {count(foodRoom)} for each level. At level 1 it holds at least{' '}
-                  {catalog?.food_room_per_founder ?? 15} for each citizen the country started with. There is no other
-                  country storage.
+                  {catalog?.food_room_per_founder ?? 15} for each citizen the country started with. A country keeps its
+                  goods nowhere else.
                 </li>
                 <li>
                   Nothing is ever lost or passed on for lack of room. A gather into a full pack stops. A full building
@@ -569,8 +574,9 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                   before it can feed anyone.
                 </li>
                 <li>
-                  Personal trades use your pack and wallet. Country trades use the country’s stores and treasury. Any
-                  citizen can trade country goods or withdraw country goods and TNB; every action is recorded.
+                  Personal trades use your pack and wallet. Country trades use the warehouse, the food store and the
+                  treasury. Any citizen can trade country goods or withdraw country goods and TNB; every action is
+                  recorded.
                 </li>
                 <li>
                   Only you cancel your personal listings. Any citizen can cancel country goods listings. The leader
@@ -811,9 +817,9 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 countries it would reach.
               </li>
               <li>
-                Any citizen can build one, with materials from their pack or the country’s stores. It belongs to the
-                country. Cancelling returns the materials. Like a building, it can be finished at once with TNB while it
-                is being built.
+                Any citizen can build one, with materials from their pack or the warehouse. It belongs to the country.
+                Cancelling returns the materials. Like a building, it can be finished at once with TNB while it is being
+                built.
               </li>
               <li>
                 Battering rams and scorpions need no workshop. Advanced weapons need the country’s finished workshop but

@@ -108,8 +108,8 @@ const Collect = ({
             </S.Close>
           </S.PanelHead>
           <S.Explain>
-            Production buildings make goods by themselves and keep them until a citizen collects them into the country’s
-            stores. A full building stops making more until it is collected from.
+            Production buildings make goods by themselves and keep them until a citizen collects them into the warehouse
+            or the food store. A full building stops making more until it is collected from.
           </S.Explain>
           <S.Goods>
             {ready.goods.map((good) => (
@@ -143,7 +143,7 @@ const Collect = ({
             </S.Button>
             {go && (
               <S.Button $secondary onClick={handleStores} type="button">
-                See the stores
+                Warehouse and food store
               </S.Button>
             )}
           </S.PanelActions>

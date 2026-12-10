@@ -135,7 +135,8 @@ const Compare = ({state, tribe}: {state: TribesState; tribe?: Tribe}) => {
         </S.CompareTable>
       </S.CompareScroll>
       <S.Hint>
-        Attack counts every finished weapon, aimed or not. Treasuries and stores are private, so they are not compared.
+        Attack counts every finished weapon, aimed or not. Treasuries, warehouses and food stores are private, so they
+        are not compared.
       </S.Hint>
     </S.Card>
   );

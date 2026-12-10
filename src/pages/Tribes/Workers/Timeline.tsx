@@ -76,7 +76,7 @@ const Timeline = ({
           {running ? `${words.doing} now` : `${words.todo} · starts in ${span((start - now) / 1000)}`}
         </S.TipLabel>
         <S.TipTitle>
-          <ItemIcon item={jobIcon(job)} size={22} />
+          <ItemIcon item={jobIcon(state, job)} size={22} />
           {jobTitle(state, job)}
         </S.TipTitle>
         <S.TipLine>

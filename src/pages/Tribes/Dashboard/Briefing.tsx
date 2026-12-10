@@ -101,7 +101,8 @@ const Briefing = ({canPlay, go, now, state, tribe}: TribesPanelProps) => {
           {state.viewer ? `, ${state.viewer.username}` : ''}.
         </h2>
         <S.BriefIntro>
-          You now share this country’s land, storage and treasury with its other citizens. Three good first steps:
+          You now share this country’s land, warehouse, food store and treasury with its other citizens. Three good
+          first steps:
         </S.BriefIntro>
         <S.Brief>{welcome.steps.map(renderStep)}</S.Brief>
       </S.Card>

@@ -4,7 +4,7 @@ import {CircleCheck, Info, TriangleAlert} from 'lucide-react';
 import {TribesPanelProps} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
-import {ActionForm, count, label, ownedPlots, plural} from '../common';
+import {ActionForm, count, label, ownedPlots, plural, whole} from '../common';
 import {packStep} from '../Inventory/model';
 import {placeName, placeNames} from '../places';
 import {palette} from '../theme';
@@ -435,7 +435,7 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
             <div>
               <dt>Remaining supply</dt>
               <dd>
-                {count(gathering.remaining)} {name}
+                {whole(gathering.remaining)} {name}
                 <small>{gathering.renewable ? 'Grows back over time' : 'A fixed amount'}</small>
               </dd>
             </div>
@@ -449,7 +449,7 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
             <div>
               <dt>Expected next hour</dt>
               <dd>
-                ~{count(gathering.estimated_hour_yield)} {name}
+                ~{whole(gathering.estimated_hour_yield)} {name}
                 <small>If you started now</small>
               </dd>
             </div>
@@ -469,8 +469,8 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
   const renderYield = () => {
     if (gathering)
       return planned
-        ? `Up to ${count(upperBound)} ${name}`
-        : `About ${count(gathering.estimated_hour_yield)} ${name} in the next hour`;
+        ? `Up to ${whole(upperBound)} ${name}`
+        : `About ${whole(gathering.estimated_hour_yield)} ${name} in the next hour`;
     return planned ? `About ${count(plan.amount)} ${name}` : `${count(rate.perHour)} ${name} an hour`;
   };
 

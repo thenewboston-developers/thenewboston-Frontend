@@ -220,8 +220,8 @@ const Rosters = (props: TribesPanelProps) => {
       </S.Eyebrow>
       <h2>{state.viewer ? 'You are not a citizen of any country yet' : 'Countries and their leaders'}</h2>
       <S.Muted>
-        Citizens share their country’s land, storage and treasury. They elect a leader, build houses and decide who can
-        join.
+        Citizens share their country’s land, warehouse, food store and treasury. They elect a leader, build houses and
+        decide who can join.
       </S.Muted>
       {active && renderStages()}
       {renderSchedule()}

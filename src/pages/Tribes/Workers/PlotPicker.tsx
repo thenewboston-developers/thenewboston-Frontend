@@ -2,7 +2,7 @@ import {KeyboardEvent, useRef} from 'react';
 
 import {TribesPlot} from 'types/tribes';
 
-import {count, label, plotName, plural} from '../common';
+import {label, plotName, plural, whole} from '../common';
 import useBarTip, {BarPointer} from '../useBarTip';
 
 import * as S from './Styles';
@@ -117,14 +117,14 @@ const PlotPicker = ({
         {gathering ? (
           <>
             <S.TipTitle>
-              {count(gathering.remaining)} {name} left
+              {whole(gathering.remaining)} {name} left
             </S.TipTitle>
             <S.TipLine>{gathering.renewable ? 'Grows back over time' : 'A fixed amount'}</S.TipLine>
             <S.TipLine>
               {plural(gathering.workers, 'other worker')} · {plural(gathering.buildings, 'building')}
             </S.TipLine>
             <S.TipLine>
-              About {count(gathering.estimated_hour_yield)} {name} in the next hour
+              About {whole(gathering.estimated_hour_yield)} {name} in the next hour
             </S.TipLine>
           </>
         ) : (

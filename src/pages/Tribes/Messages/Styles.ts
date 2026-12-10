@@ -2,6 +2,7 @@ import {Link} from 'react-router-dom';
 import styled, {css, keyframes} from 'styled-components';
 
 import UEmojiPicker from 'components/EmojiPicker';
+import ULinkify from 'components/Linkify';
 
 import {Card as UCard, ProfileLink as UProfileLink} from '../Styles';
 import {easing, fadeIn, fadeUp, fonts, palette, pop, shadows, spin} from '../theme';
@@ -681,6 +682,28 @@ export const Mention = styled(Link)<{$me: boolean; $own: boolean}>`
   }
 `;
 
+// The web addresses in a message, as links. They are underlined, since on a bubble of either color the color alone
+// would not set them apart from the words or from a tagged name.
+export const Links = styled(ULinkify)<{$own: boolean}>`
+  && {
+    border-radius: 3px;
+    color: ${({$own}) => ($own ? palette.white : palette.moss)};
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  &&:hover {
+    color: ${({$own}) => ($own ? palette.lineSoft : palette.forest)};
+    text-decoration-thickness: 2px;
+  }
+
+  &&:focus-visible {
+    box-shadow: ${shadows.focus};
+    outline: none;
+  }
+`;
+
 // The people who can be tagged, offered while a name is typed after an @. It is pinned to the window beside the
 // field, so it covers the page instead of pushing it.
 export const MentionList = styled.div`
@@ -1172,6 +1195,25 @@ export const ToolButton = styled.button<{$danger?: boolean}>`
 
 // Sits on the top edge of a message. It shows while the pointer is over the message, while one of its buttons has
 // the keyboard focus, and after a tap on the message, which is the only way to reach it on a touch screen.
+// The player of a video a message links to. It has the shape of the player from the start, so the conversation does
+// not move when the video loads.
+export const Video = styled.div`
+  aspect-ratio: 16 / 9;
+  background: ${palette.ink};
+  border-radius: 10px;
+  margin: 5px 0 4px;
+  max-width: 100%;
+  overflow: hidden;
+  width: 380px;
+
+  iframe {
+    border: 0;
+    display: block;
+    height: 100%;
+    width: 100%;
+  }
+`;
+
 export const Toolbar = styled.div<{$kept: boolean}>`
   background: ${palette.white};
   border: 1px solid ${palette.line};

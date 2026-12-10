@@ -22,9 +22,9 @@ import {itemSpan} from '../Workers/model';
 import {listWords, schedule, workBlocker} from './Build';
 import {fetchFor, gainText, upgradeCost, UpgradeGain, upgradePitch} from './upgradePitch';
 
-const HELD: Record<TribesAccount, string> = {personal: 'in your pack', tribe: 'in storage'};
+const HELD: Record<TribesAccount, string> = {personal: 'in your pack', tribe: 'in the warehouse'};
 const OTHER: Record<TribesAccount, TribesAccount> = {personal: 'tribe', tribe: 'personal'};
-const PLACES: Record<TribesAccount, string> = {personal: 'your pack', tribe: 'country storage'};
+const PLACES: Record<TribesAccount, string> = {personal: 'your pack', tribe: 'the warehouse'};
 
 const UpgradeOffer = ({
   act,
