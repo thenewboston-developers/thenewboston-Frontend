@@ -146,6 +146,12 @@ const Supply = ({
           </>
         ))}
       </G.Bar>
+      {supply.chance_based && (
+        <G.Fact>
+          Uranium is found by chance: 5% base per hour by hand, 10–30% at a mine. Each empty hour adds 1 percentage
+          point until a find.
+        </G.Fact>
+      )}
       <G.Facts>
         <G.Fact title={supply.renewable ? undefined : 'What is taken out of the ground does not come back.'}>
           {supply.renewable ? <Sprout aria-hidden size={13} /> : <Mountain aria-hidden size={13} />}

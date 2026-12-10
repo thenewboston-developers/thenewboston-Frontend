@@ -1,3 +1,4 @@
+export type TribesWeaponCategory = 'ground' | 'artillery' | 'sea' | 'air' | 'missile';
 export type TribesAccount = 'personal' | 'tribe';
 export type TribesInventory = Record<string, number>;
 // One line of a market order: how many to take from a listing, and where a bought weapon will stand
@@ -27,7 +28,17 @@ export interface TribesMember {
   // The TNB they hold now, as their profile shows it
   wallet_balance?: number;
 }
+export interface TribesResearch {
+  school: {id: number; plot_id: number; level: number; status: string} | null;
+  job: TribesJob | null;
+  available: string[];
+  requirements: Record<string, {level: number; ingredients_known: boolean; missing_prerequisites: string[]}>;
+  next_upgrade: {level: number; inputs: TribesInventory; seconds: number} | null;
+}
 export interface Tribe {
+  uranium_finds?: number;
+  known_recipes?: string[];
+  research?: TribesResearch;
   id: number;
   name: string;
   emblem: string;
@@ -69,7 +80,19 @@ export type TribesSiteName =
   | 'town_hall'
   | 'treasury'
   | 'warehouse'
-  | 'workshop';
+  | 'workshop'
+  | 'school'
+  | 'factory'
+  | 'powder_mill'
+  | 'shipyard'
+  | 'smelter'
+  | 'refinery'
+  | 'chemical_plant'
+  | 'airfield'
+  | 'electronics_plant'
+  | 'missile_works'
+  | 'uranium_mill'
+  | 'enrichment_plant';
 // The country stores goods are collected into: food goes to the food store and everything else to the warehouse
 export type TribesStore = 'food_store' | 'warehouse';
 export interface TribesSite {
@@ -92,7 +115,14 @@ export interface TribesOutput {
   capacity: number;
 }
 // What a plot holds of this resource, for a citizen deciding where to gather. Private to citizens of its country.
-export interface TribesGathering {
+export interface TribesChance {
+  chance_based?: boolean;
+  chance_per_hour?: number;
+  base_chance_per_hour?: number;
+  empty_hours?: number;
+  expected_hours?: number;
+}
+export interface TribesGathering extends TribesChance {
   remaining: number;
   renewable: boolean;
   // Other citizens and production buildings currently drawing on the plot's same supply.
@@ -117,11 +147,12 @@ export interface TribesPlot {
   settlement_seconds?: number;
   claim?: null | {id: number; tribe_id: number; user_id: number; start_at: string; end_at: string};
 }
-export interface TribesJob {
+export interface TribesJob extends TribesChance {
+  planned_duration_seconds?: number;
   id: number;
   user_id: number;
   tribe_id: number;
-  kind: 'gather' | 'craft' | 'build' | 'settle' | 'upgrade' | 'repair' | 'rearm';
+  kind: 'gather' | 'craft' | 'build' | 'settle' | 'upgrade' | 'repair' | 'rearm' | 'research';
   item: string;
   // The building, defense or weapon a construction or upgrade works on
   building_id?: number;
@@ -261,6 +292,8 @@ export interface TribesHealth {
   rearm?: {inputs: TribesInventory; seconds: number} | null;
 }
 export interface TribesAttackForecast {
+  nuclear?: boolean;
+  targets?: {id: number; item: string; health: number; damage: number; remaining: number}[];
   target_id: number;
   target_plot_id: number;
   target_tribe_id: number;
@@ -350,12 +383,36 @@ export interface TribesState {
   server_time: string;
   catalog: {
     land: Record<string, {resource: string; price: number}>;
-    recipes: Record<string, {inputs: TribesInventory; seconds: number; facility: string | null}>;
-    units: Record<string, {damage: number; range: number; size: number; sea: boolean}>;
+    recipes: Record<
+      string,
+      {inputs: TribesInventory; seconds: number; facility: string | null; research_level?: number}
+    >;
+    units: Record<
+      string,
+      {
+        damage: number;
+        range: number;
+        size: number;
+        sea: boolean;
+        category?: TribesWeaponCategory;
+        fire?: boolean;
+        nuclear?: boolean;
+        unlimited_range?: boolean;
+      }
+    >;
+    defense_categories?: Record<string, TribesWeaponCategory[]>;
+    burns?: string[];
+    fallout_shelters?: string[];
+    resource_research_levels?: Record<string, number>;
+    research_levels?: string[];
+    research_seconds?: number[];
     defenses: Record<string, number>;
     // Tiles along each side of a defense's footprint. A defense missing from it covers 2 × 2.
     defense_sizes?: Record<string, number>;
-    buildings: Record<string, {resource: string | null; size: number}>;
+    buildings: Record<
+      string,
+      {resource: string | null; size: number; max_level?: number; upgrades_from?: string; coast_only?: boolean}
+    >;
     // The buildings iron ingots and tools are made at. A country has at most one of each.
     facilities?: string[];
     // The buildings whose level sets how fast the work there goes: one of level 2 takes half the recipe's time
@@ -387,7 +444,7 @@ export interface TribesState {
     currency: string;
     gather_rate: number;
     // The tournament's own settings. `overthrow_seconds` is how long a vote to replace a leader stays open.
-    balance?: {overthrow_seconds?: number};
+    balance?: {overthrow_seconds?: number; research_seconds?: number[]; school_costs?: Record<string, TribesInventory>};
     // The emoji a player can put on a chat message
     reactions?: string[];
     // The most pictures one chat message can show. A server that leaves it out takes no pictures.
@@ -433,6 +490,15 @@ export interface TribesState {
     // What the entry is about; 'tribe' is the country itself
     topic?: 'land' | 'market' | 'stores' | 'tribe' | 'work';
     created_at: string;
+  }[];
+  nuclear_projects?: {
+    id: number;
+    tribe_id: number;
+    item: string;
+    plot_id: number | null;
+    start_at: string;
+    end_at: string;
+    status: string;
   }[];
   attacks?: TribesFlight[];
   standings?: TribesStanding[];
@@ -584,7 +650,7 @@ export interface TribesInviteCandidate {
   eligible: boolean;
   reason: string | null;
 }
-export interface TribesBuilding extends TribesHealth {
+export interface TribesBuilding extends TribesHealth, TribesChance {
   id: number;
   item: string;
   x: number;
@@ -600,7 +666,7 @@ export interface TribesBuilding extends TribesHealth {
 }
 // What a plot's ground holds of one resource. A plot holds one amount of each resource found on it, which every
 // gatherer on the plot and every production building on that resource's ground draws on.
-export interface TribesSupply {
+export interface TribesSupply extends TribesChance {
   resource: string;
   remaining: number;
   // What the ground began with, which is also the most it can hold

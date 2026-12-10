@@ -38,7 +38,11 @@ export const countriesInRange = (state: TribesState, plot: Cell, item: string, o
   return state.tribes.filter(
     (country) =>
       country.id !== ownId &&
-      state.plots.some((entry) => entry.tribe_id === country.id && distance(plot, entry) <= range),
+      state.plots.some(
+        (entry) =>
+          entry.tribe_id === country.id &&
+          (state.catalog.units[item]?.unlimited_range || distance(plot, entry) <= range),
+      ),
   );
 };
 
@@ -84,7 +88,17 @@ export const homeReach = (state: TribesState, tribe: Tribe): Record<string, Trib
       const afloat = SEA_ITEMS.includes(item);
       if (!(afloat ? sea : land).length) return [];
       const near = afloat ? fromSea : fromLand;
-      return [[item, state.tribes.filter((country) => (near.get(country.id) ?? Infinity) <= weapon.range)]];
+      return [
+        [
+          item,
+          state.tribes.filter(
+            (country) =>
+              country.id !== tribe.id &&
+              near.has(country.id) &&
+              (weapon.unlimited_range || (near.get(country.id) ?? Infinity) <= weapon.range),
+          ),
+        ],
+      ];
     }),
   );
 };
@@ -105,7 +119,9 @@ export const sitesUnderWay = (state: TribesState, tribe?: Tribe): TribesJob[] =>
 // What a weapon does, in the few words a card or a market listing has room for
 export const strength = (catalog: Catalog, item: string) => {
   const weapon = catalog.units[item];
-  return weapon ? `${count(weapon.damage)} damage, range ${plural(weapon.range, 'plot')}` : '';
+  return weapon
+    ? `${count(weapon.damage)} damage, range ${weapon.unlimited_range ? 'anywhere' : plural(weapon.range, 'plot')}`
+    : '';
 };
 
 // Whether a plot's ground can hold a weapon: sea for war galleys, land for every other
@@ -133,7 +149,7 @@ export const threats = (state: TribesState, tribe: Tribe): Threat[] => {
       unit.armed === false
     )
       return;
-    if (!own.some((plot) => distance(origin, plot) <= weapon.range)) return;
+    if (!own.some((plot) => weapon.unlimited_range || distance(origin, plot) <= weapon.range)) return;
     const threat = found.get(country.id) ?? {country, damage: 0, plotIds: [], weapons: 0};
     threat.damage += weapon.damage * unit.quantity;
     threat.weapons += unit.quantity;

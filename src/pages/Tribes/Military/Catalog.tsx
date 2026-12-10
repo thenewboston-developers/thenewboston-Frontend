@@ -8,9 +8,11 @@ import {Hammer} from 'lucide-react';
 import {Tribe, TribesPanelProps, TribesSiteName, TribesState} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
+import Category from '../Combat/Category';
 import {count, duration, label, plural} from '../common';
 import Flag from '../components/Flag';
 import {SEA_ITEMS} from '../IsoMap/placement';
+import {researchLabel} from '../Research/model';
 import * as S from '../Styles';
 import {recipeSeconds} from '../Workers/model';
 
@@ -37,7 +39,7 @@ const Catalog = ({
       return facility ? [facility] : [];
     });
     return Array.from(new Set(needed)).filter((facility) => {
-      const site = sites[facility as TribesSiteName];
+      const site = sites[facility as TribesSiteName] ?? (facility === 'workshop' ? sites.factory : null);
       return !site || site.status === 'constructing';
     });
   }, [catalog, tribe?.sites]);
@@ -62,7 +64,11 @@ const Catalog = ({
   const renderNeeds = (item: string) => {
     const facility = catalog.recipes[item]?.facility;
     if (!facility) return null;
-    return <M.Needs $missing={lacking.includes(facility)}>Needs a {label(facility).toLowerCase()}</M.Needs>;
+    return (
+      <M.Needs $missing={lacking.includes(facility)}>
+        Needs {/^[aeiou]/i.test(facility) ? 'an' : 'a'} {label(facility).toLowerCase()}
+      </M.Needs>
+    );
   };
 
   const renderReach = (item: string) => {
@@ -128,6 +134,12 @@ const Catalog = ({
                     <ItemIcon item={item} size={30} />
                     <span>
                       <strong>{label(item)}</strong>
+                      <Category catalog={catalog} item={item} />
+                      <small>
+                        {catalog.recipes[item]?.research_level !== undefined
+                          ? researchLabel(catalog, tribe, item)
+                          : null}
+                      </small>
                       {renderNeeds(item)}
                     </span>
                   </M.CatalogName>
@@ -136,7 +148,7 @@ const Catalog = ({
                   <M.Figure>{count(stats.damage)}</M.Figure>
                 </td>
                 <td>
-                  <M.Whole>{plural(stats.range, 'plot')}</M.Whole>
+                  <M.Whole>{stats.unlimited_range ? 'Anywhere' : plural(stats.range, 'plot')}</M.Whole>
                 </td>
                 {reach && <td>{renderReach(item)}</td>}
                 <td>{renderCost(item)}</td>
@@ -172,6 +184,12 @@ const Catalog = ({
                     <ItemIcon item={item} size={30} />
                     <span>
                       <strong>{label(item)}</strong>
+                      <Category catalog={catalog} item={item} />
+                      <small>
+                        {catalog.recipes[item]?.research_level !== undefined
+                          ? researchLabel(catalog, tribe, item)
+                          : null}
+                      </small>
                       {renderNeeds(item)}
                     </span>
                   </M.CatalogName>

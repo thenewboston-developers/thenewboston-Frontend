@@ -1,5 +1,6 @@
 import {TribesPanelProps} from 'types/tribes';
 
+import Research from '../Research';
 import useBlockerTracking from '../useBlockerTracking';
 
 import Buildings from './Buildings';
@@ -52,6 +53,7 @@ const Workers = (props: TribesPanelProps) => {
         </S.Banner>
       )}
       {tribe && <Queue {...props} />}
+      {tribe && <Research {...props} />}
       {canPlay && (
         <S.Composer>
           <Gather {...props} />

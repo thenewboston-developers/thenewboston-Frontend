@@ -18,6 +18,7 @@ import {suggestSpot} from '../PlotMap/model';
 import {usePlotDetail} from '../PlotMap/usePlotDetail';
 import * as S from '../Styles';
 import useBlockerTracking from '../useBlockerTracking';
+import {clock} from '../Workers/model';
 import PlotStage, {revealStage} from '../World/PlotStage';
 import WorldMap, {MapRange, MapWeapon} from '../WorldMap';
 
@@ -96,7 +97,11 @@ const Military = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps)
   // from where it stands
   const reaching = held ?? chosen;
   const reachFrom = plot?.id;
-  const reachRadius = reaching ? catalog.units[reaching.item]?.range : undefined;
+  const reachingWeapon = reaching ? catalog.units[reaching.item] : undefined;
+  const reachRadius =
+    reachingWeapon?.unlimited_range && plot
+      ? Math.max(0, ...state.plots.map((entry) => Math.max(Math.abs(entry.x - plot.x), Math.abs(entry.y - plot.y))))
+      : reachingWeapon?.range;
   const ranges: MapRange[] = useMemo(
     () => (reachFrom !== undefined && reachRadius !== undefined ? [{plotId: reachFrom, radius: reachRadius}] : NONE),
     [reachFrom, reachRadius],
@@ -435,6 +440,21 @@ const Military = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps)
           sees the exact forecast before launching. Attacks take two hours per plot.
         </M.Lead>
       </S.Card>
+      {!!state.nuclear_projects?.length && (
+        <S.Card aria-label="Public nuclear projects">
+          <h2>Nuclear projects</h2>
+          <S.Hint>Every country can see these projects in progress.</S.Hint>
+          {state.nuclear_projects.map((project) => (
+            <S.Row key={project.id}>
+              <span>
+                {state.tribes.find((country) => country.id === project.tribe_id)?.name ?? 'Country'}:{' '}
+                {label(project.item)}
+              </span>
+              <span>Ready {clock(Date.parse(project.end_at), now)}</span>
+            </S.Row>
+          ))}
+        </S.Card>
+      )}
       <Flights go={go} now={now} state={state} tribe={tribe} />
       {renderDeck()}
       {chosen && tribe && (chosen.repair || chosen.rearm || chosen.recovery_job_id) && (

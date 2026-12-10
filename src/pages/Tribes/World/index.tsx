@@ -148,10 +148,18 @@ const World = ({act, busy, canPlay, go, now, state, tribe, uploadEmblem}: Tribes
   const shown = detail && detail.plot.id === plotId ? detail : null;
   // Why the open plot has no place for some of the menu: a building that draws a resource from the ground needs free
   // ground that holds it
-  const ground = useMemo(
-    () => (shown ? groundProblems(catalog, shown, choices) : undefined),
-    [catalog, choices, shown],
-  );
+  const ground = useMemo(() => {
+    if (!shown) return undefined;
+    const problems = groundProblems(catalog, shown, choices);
+    const coastal = state.plots.some(
+      (entry) =>
+        entry.terrain === 'sea' && Math.max(Math.abs(entry.x - shown.plot.x), Math.abs(entry.y - shown.plot.y)) === 1,
+    );
+    choices.forEach((entry) => {
+      if (catalog.buildings[entry]?.coast_only && !coastal) problems[entry] = 'Needs a coastal land plot.';
+    });
+    return problems;
+  }, [catalog, choices, shown, state.plots]);
   // What is being placed on the plot map
   const item = building && shown && inHand && choices.includes(inHand) ? inHand : null;
   // Why the building in hand can no longer be built, as after the last of a material went into the one before it, or
@@ -194,8 +202,22 @@ const World = ({act, busy, canPlay, go, now, state, tribe, uploadEmblem}: Tribes
   const held = item ? catalog.units[item] : undefined;
   const weapon = held ?? (selected && catalog.units[selected.item]);
   const ranges: MapRange[] = useMemo(
-    () => (weapon && plotId !== null ? [{plotId, radius: weapon.range}] : NONE),
-    [plotId, weapon],
+    () =>
+      weapon && plotId !== null
+        ? [
+            {
+              plotId,
+              radius:
+                weapon.unlimited_range && plot
+                  ? Math.max(
+                      0,
+                      ...state.plots.map((entry) => Math.max(Math.abs(entry.x - plot.x), Math.abs(entry.y - plot.y))),
+                    )
+                  : weapon.range,
+            },
+          ]
+        : NONE,
+    [plot, plotId, state.plots, weapon],
   );
   const reach = useMemo(
     () => (held && item && plot && tribe ? countriesInRange(state, plot, item, tribe.id) : NONE),

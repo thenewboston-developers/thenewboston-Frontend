@@ -183,6 +183,21 @@ describe('what the build menu says once above its cards', () => {
     });
   });
 
+  it('reports material, facility, and research requirements together until the recipe is known', () => {
+    const state = country();
+    state.catalog.recipes.catapult.research_level = 1;
+    state.tribes[0].known_recipes = [];
+    expect(note(state)).toMatchObject({
+      fetch: {good: 'lumber', how: 'craft'},
+      kind: 'materials',
+      text: 'The catapult needs 20 lumber. The warehouse has 10 lumber. 1 option requires a finished workshop. 1 option requires research at your school.',
+    });
+    state.tribes[0].known_recipes = ['catapult'];
+    expect(note(state).text).toBe(
+      'The catapult needs 20 lumber. The warehouse has 10 lumber. 1 option requires a finished workshop.',
+    );
+  });
+
   it('reports a missing workshop even when all materials are available', () => {
     const state = country();
     state.tribes[0].inventory!.lumber = 40;

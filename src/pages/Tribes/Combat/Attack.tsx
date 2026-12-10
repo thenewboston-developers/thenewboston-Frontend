@@ -22,7 +22,7 @@ export const weaponsInRange = (state: TribesState, plot: TribesPlot) =>
       unit.listing_id == null &&
       unit.health !== 0 &&
       unit.armed !== false &&
-      distance(origin, plot) <= weapon.range
+      (weapon.unlimited_range || distance(origin, plot) <= weapon.range)
     );
   });
 

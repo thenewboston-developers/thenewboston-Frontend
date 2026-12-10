@@ -29,8 +29,10 @@ import harvestArt from 'assets/tribes-guide/harvest-and-store.webp';
 import {TribesState} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
+import Category from '../Combat/Category';
 import {count, duration, isPlaced, isTown, label} from '../common';
 import {footprintSize, footprintText} from '../PlotMap/model';
+import {researchLevel} from '../Research/model';
 
 import {FieldGuide} from './Styles';
 
@@ -301,6 +303,47 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 </li>
               </ul>
             </Detail>
+            <Detail title="Research and new resources">
+              <ul>
+                <li>
+                  Build one permanent school for your country. It has three levels, then becomes a university with three
+                  more. Any citizen can queue research from Work or the school.
+                </li>
+                <li>
+                  One research can be queued or running for the country at a time. Learn the recipe’s crafted
+                  ingredients first and reach the school level shown on its card. Research uses one prototype’s
+                  ingredients and your work queue; it cannot be finished early with TNB.
+                </li>
+                <li>
+                  Base research times are 1, 2 and 4 hours at School 1–3, then 6, 8 and 12 hours at University 1–3.
+                  Tournament settings may change the pace. Completed research is public and the whole country keeps that
+                  recipe for the tournament.
+                </li>
+                <li>
+                  Upgrade the workshop into a factory for modern goods and vehicles. Aircraft need an airfield, later
+                  ships a coastal shipyard, and missiles the missile works. Recipe cards name the facility they need.
+                </li>
+                <li>
+                  Flint and clay are widespread. Scarce minerals occur only in their listed geographic regions,
+                  including the unclaimed land of countries omitted from the tournament. Trade or claim deposits to
+                  complete a supply chain.
+                </li>
+                <li>
+                  Eight uranium patches exist: two in Canada and one each in Germany, Russia, Ukraine, Niger, Kazakhstan
+                  and Australia. Hand gathering rolls once an hour with a 5% base chance of 1 ore, about one every 20
+                  hours before the bonus. A mine starts at 10%, adding 5 percentage points per level up to 30%.
+                </li>
+                <li>
+                  Each empty hour adds 1 percentage point to the next uranium roll. A find resets that bonus, plays a
+                  discovery sound when sounds are on, and appears in the record. The current odds are shown before
+                  gathering and on the mine.
+                </li>
+                <li>
+                  Nuclear recipes need resources originating in at least four country regions. Nuclear construction is
+                  public in Military, so every country can see it coming.
+                </li>
+              </ul>
+            </Detail>
             <Detail title="Queues and production buildings">
               <ul>
                 <li>
@@ -319,7 +362,7 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                   less. The price is broken down, and you choose the wallet or treasury that pays, before anything is
                   charged.
                 </li>
-                <li>Gathering, crafting and land claims cannot be finished early.</li>
+                <li>Gathering, crafting, research and land claims cannot be finished early.</li>
                 <li>
                   A production building keeps what it makes, up to 100 for each of its levels, and stops when it is
                   full. Its goods stay there until a citizen collects them.
@@ -837,11 +880,21 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 attacked.
               </li>
               <li>
-                A defense never moves and cannot be sold. Its health absorbs attacks on its plot, weakest defense first.
-                A barricade has 30 health and takes 40 minutes to build, a stone wall 100 health and two hours, and a
-                fortress 400 health and eight hours, before any workshop speed bonus.
+                A defense never moves and cannot be sold. It absorbs only its listed weapon categories on its plot,
+                weakest defense first. Ground is stopped by walls, Artillery by forts and bunkers, Sea by coastal
+                defenses, Air by anti-aircraft, and Missile by missile defenses. Fire bypasses wooden defenses marked
+                Burns. A barricade has 30 health and takes 40 minutes to build, a stone wall 100 health and two hours,
+                and a fortress 400 health and eight hours, before any workshop speed bonus.
               </li>
             </ul>
+          </Detail>
+          <Detail title="Nuclear attacks">
+            <p>
+              An atomic bomber is Air; a nuclear missile is Missile and can reach anywhere. Only defenses stopping that
+              category intercept it. The fallout shelter then absorbs remaining nuclear damage. Anything left hits every
+              weapon and production building on the target plot. Neighboring plots are unaffected. The forecast lists
+              each affected target.
+            </p>
           </Detail>
           <Detail title="Health, recovery and standings">
             <ul>
@@ -911,7 +964,12 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                           .join(' + ')}
                       </td>
                       <td>{duration(recipe.seconds)}</td>
-                      <td>{madeWhere(catalog, item)}</td>
+                      <td>
+                        {madeWhere(catalog, item)}
+                        {recipe.research_level ? (
+                          <small> · Research at {researchLevel(recipe.research_level, catalog)}</small>
+                        ) : null}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -943,9 +1001,10 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                             <ItemIcon item={item} size={30} />
                             {label(item)}
                           </span>
+                          <Category catalog={catalog} item={item} />
                         </td>
                         <td>{unit.damage}</td>
-                        <td>{unit.range} plots</td>
+                        <td>{unit.unlimited_range ? 'Anywhere' : `${unit.range} plots`}</td>
                         <td>
                           {unit.size} × {unit.size}
                           {unit.sea ? ' · sea' : ''}
@@ -962,6 +1021,7 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                     <ItemIcon item={item} size={36} />
                     <strong>{label(item)}</strong>
                     <span>{defense} health</span>
+                    <Category catalog={catalog} item={item} />
                     <span>{footprintText(footprintSize(catalog, item))}</span>
                   </div>
                 ))}

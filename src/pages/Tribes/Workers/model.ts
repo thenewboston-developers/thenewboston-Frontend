@@ -34,6 +34,7 @@ export const KIND_WORDS: Record<TribesJob['kind'], {doing: string; todo: string}
   gather: {doing: 'Gathering', todo: 'Gather'},
   rearm: {doing: 'Re-arming', todo: 'Re-arm'},
   repair: {doing: 'Repairing', todo: 'Repair'},
+  research: {doing: 'Researching', todo: 'Research'},
   settle: {doing: 'Claiming', todo: 'Claim'},
   upgrade: {doing: 'Upgrading', todo: 'Upgrade'},
 };
@@ -169,7 +170,11 @@ export const clock = (at: number, now: number) => {
 // tile. Given a facility, only what is made there.
 export const craftItems = (catalog: Catalog, facility?: string) =>
   Object.keys(catalog.recipes).filter(
-    (item) => !isPlaced(catalog, item) && (facility === undefined || catalog.recipes[item].facility === facility),
+    (item) =>
+      !isPlaced(catalog, item) &&
+      (facility === undefined ||
+        catalog.recipes[item].facility === facility ||
+        (facility === 'factory' && catalog.recipes[item].facility === 'workshop')),
   );
 
 // The same goods by where they are made: by hand first, then at each facility
@@ -315,7 +320,7 @@ export const defaultSource = (
 // The country's furnace or workshop, from the moment its construction is queued. A country has at most one of each,
 // and only its own citizens are told where it stands.
 export const facilitySite = (tribe: Tribe | undefined, facility: string) =>
-  tribe?.sites?.[facility as TribesSiteName] ?? null;
+  tribe?.sites?.[facility as TribesSiteName] ?? (facility === 'workshop' ? tribe?.sites?.factory : null) ?? null;
 
 // A recipe's facility counts once it is finished. One that is being upgraded keeps working.
 export const facilityReady = (tribe: Tribe | undefined, facility: string | null) => {
@@ -332,6 +337,7 @@ export const paceLevel = (catalog: Catalog, tribe: Tribe | undefined, facility: 
 export const gatherItems = (catalog: Catalog) => unique(Object.values(catalog.land).map((entry) => entry.resource));
 
 export const gatherRate = (state: TribesState, tribe: Tribe | undefined, item: string): GatherRate => {
+  if (item === 'uranium_ore') return {boosted: false, halved: false, perHour: 0.05, tool: null};
   const tool = GATHER_TOOLS[item] ?? null;
   const boosted = !!tool && (state.viewer?.inventory[tool] ?? 0) > 0;
   const halved = !!tribe?.hungry && !HUNGER_PROOF.includes(item);
@@ -388,6 +394,7 @@ export const jobIcon = (state: TribesState, job: TribesJob) => {
 // back to where their materials came from.
 // Where a job is done and where its goods go. Another citizen's pack is theirs, not the viewer's.
 export const jobFacts = (state: TribesState, job: TribesJob, own = true) => {
+  if (job.kind === 'research') return ['At the school', 'Unlocks the recipe for the whole country'];
   const facility = job.facility_id === undefined ? null : state.catalog.recipes[job.item]?.facility;
   const plot = jobPlot(state, job);
   const kept = job.destination ? storeFor(state.catalog, job.destination, job.item) : null;
@@ -400,6 +407,7 @@ export const jobFacts = (state: TribesState, job: TribesJob, own = true) => {
 };
 
 export const jobTitle = (state: TribesState, job: TribesJob) => {
+  if (job.kind === 'gather' && job.item === 'uranium_ore') return 'Search for uranium ore';
   if (job.kind !== 'settle') return label(job.item);
   const plot = jobPlot(state, job);
   return plot ? placeName(state, plot) : 'New plot';
@@ -424,6 +432,10 @@ export const itemSpan = (seconds: number) => {
 // count.
 export const jobOutput = (job: TribesJob, running: boolean) => {
   if (job.kind === 'gather') {
+    if (job.chance_based || job.item === 'uranium_ore') {
+      const hours = (job.planned_duration_seconds ?? jobSeconds(job)) / 3600;
+      return `${running ? `${count(job.completed)} found · ` : ''}${count(hours)} hours of searching · finds are by chance`;
+    }
     const expected = `about ${count(job.expected_amount ?? job.quantity)} expected`;
     return running ? `${count(job.completed)} gathered, ${expected}` : expected;
   }
@@ -509,6 +521,8 @@ export const supplyShades = (plots: TribesPlot[], item: string): Record<number, 
 export const gatheringDescription = (plot: TribesPlot, item: string) => {
   const detail = plot.gathering?.[item];
   if (!detail) return 'Supply and yield unavailable';
+  if (detail.chance_based)
+    return `${count((detail.chance_per_hour ?? 0.05) * 100)}% chance each hour · one ore on a find`;
   return `${whole(detail.remaining)} left · ${plural(detail.workers, 'other worker')} · ${plural(detail.buildings, 'building')} · ~${whole(detail.estimated_hour_yield)} next hour`;
 };
 
@@ -531,6 +545,8 @@ export const stoppedText = (job: TribesJob, now: number) => {
   const at = clock(Date.parse(job.end_at), now);
   const name = label(job.item).toLowerCase();
   if (!job.completed) return `You could not gather ${name} at ${at}: your pack was full.`;
+  if (job.chance_based || job.item === 'uranium_ore')
+    return `You found ${count(job.completed)} ${name} and stopped at ${at}: your pack was full.`;
   const expected = count(job.expected_amount ?? job.quantity);
   return `You gathered ${count(job.completed)} of about ${expected} ${name} and stopped at ${at}: your pack was full.`;
 };

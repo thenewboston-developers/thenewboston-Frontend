@@ -62,6 +62,17 @@ export const upgradePitch = (catalog: Catalog, building: TribesBuilding, tribe?:
   const {level} = building;
   const max = catalog.max_building_level;
   const resource = catalog.buildings[building.item]?.resource ?? null;
+  if (building.chance_based && level > 0) {
+    const base = (building.base_chance_per_hour ?? 0.05 + 0.05 * level) * 100;
+    return {
+      fill: null,
+      gains: [
+        {delta: 'amount', kind: 'rate', label: 'Base chance per hour (%)', now: base, next: Math.min(30, base + 5)},
+      ],
+      headline: '5 percentage points more chance each hour',
+      ladder: levels(max, (step) => 10 + 5 * (step - 1)),
+    };
+  }
   if (resource && level > 0) {
     const name = label(resource).toLowerCase();
     // What one level makes and holds. Hunger halves what every level makes alike, so the step stays in proportion.

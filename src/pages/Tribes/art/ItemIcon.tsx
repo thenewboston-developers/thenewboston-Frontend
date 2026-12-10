@@ -1468,6 +1468,123 @@ const ART: Record<string, ReactNode> = {
 
 ART.coal_mine = ART.iron_mine;
 
+const PROGRESSION_ICONS: Record<string, string[]> = {
+  iron_ore: [
+    'copper',
+    'tin',
+    'saltpeter',
+    'sulfur',
+    'bauxite',
+    'rare_earths',
+    'tantalum',
+    'beryllium',
+    'uranium_ore',
+    'flint',
+    'clay',
+    'yellowcake',
+  ],
+  iron_ingot: ['bronze', 'steel', 'aluminum', 'enriched_uranium'],
+  oil: ['latex', 'pitch', 'fuel', 'plastic', 'rubber', 'rocket_fuel'],
+  stone_block: ['brick', 'cement', 'concrete', 'neutron_reflector'],
+  coal: ['charcoal', 'gunpowder', 'explosive'],
+  crates: [
+    'rope',
+    'clay_pot',
+    'wheel',
+    'iron_shot',
+    'cannon_barrel',
+    'copper_wire',
+    'shell',
+    'bomb',
+    'barbed_wire',
+    'engine',
+    'electronics',
+    'guidance_system',
+    'jet_engine',
+    'torpedo',
+    'airframe',
+    'rocket_body',
+    'nuclear_warhead',
+  ],
+  furnace: ['powder_mill', 'smelter', 'refinery', 'chemical_plant', 'uranium_mill', 'enrichment_plant'],
+  workshop: ['factory', 'electronics_plant', 'missile_works', 'airfield'],
+  dock: ['shipyard'],
+  town_hall: ['school'],
+  iron_mine: [
+    'flint_quarry',
+    'clay_pit',
+    'copper_mine',
+    'tin_mine',
+    'saltpeter_mine',
+    'sulfur_mine',
+    'bauxite_mine',
+    'rare_earths_mine',
+    'tantalum_mine',
+    'beryllium_mine',
+    'uranium_mine',
+  ],
+  lumber_camp: ['latex_plantation'],
+  battering_ram: ['log_ram', 'siege_tower', 'powder_keg_wagon', 'armored_car', 'tank', 'main_battle_tank'],
+  catapult: [
+    'stone_thrower',
+    'fire_pot_sling',
+    'rocket_cart',
+    'cannon',
+    'mortar',
+    'howitzer',
+    'railway_gun',
+    'rocket_artillery',
+  ],
+  war_galley: ['war_canoe', 'fire_ship', 'galleon', 'ironclad', 'battleship', 'destroyer', 'submarine'],
+  barricade: ['stake_fence', 'spike_pit', 'palisade', 'trench_and_barbed_wire', 'tank_traps', 'minefield'],
+  stone_wall: ['brick_wall'],
+  fortress: [
+    'coastal_tower',
+    'star_fort',
+    'coastal_fort',
+    'concrete_bunker',
+    'coastal_battery',
+    'hardened_bunker',
+    'fallout_shelter',
+    'anti_aircraft_gun',
+    'anti_ship_missile_battery',
+    'sam_site',
+    'missile_defense',
+    'missile_shield',
+    'sea_mines',
+  ],
+};
+Object.entries(PROGRESSION_ICONS).forEach(([base, items]) =>
+  items.forEach((item) => {
+    ART[item] = ART[base] ?? ART.crates;
+  }),
+);
+const aircraft = (
+  <>
+    <path
+      d="M24 3L28 19L44 30V35L28 29L27 39L33 43H15L21 39L20 29L4 35V30L20 19Z"
+      fill={art.iron}
+      stroke={art.ironDark}
+      strokeWidth="1.5"
+    />
+    <path d="M24 8V36" stroke={art.ironLight} strokeWidth="2" />
+  </>
+);
+['biplane_bomber', 'drone', 'attack_helicopter', 'jet_bomber', 'atomic_bomber'].forEach((item) => {
+  ART[item] = aircraft;
+});
+const missile = (
+  <>
+    <path d="M10 36L16 24L27 35L15 42Z" fill={FIRE} />
+    <path d="M13 30L31 9L42 5L39 17L21 37Z" fill={art.ironLight} stroke={art.ironDark} strokeWidth="1.5" />
+    <path d="M24 18L14 18L10 27L18 27M29 28L29 38L20 42L20 34" fill={art.iron} />
+    <circle cx="32" cy="15" fill={GLASS} r="3" />
+  </>
+);
+['rocket', 'cruise_missile', 'ballistic_missile', 'nuclear_missile'].forEach((item) => {
+  ART[item] = missile;
+});
+
 export const ITEM_ICON_KEYS = Object.keys(ART);
 
 const ItemIcon = ({item, size = 24, title}: {item: string; size?: number; title?: string}) => (

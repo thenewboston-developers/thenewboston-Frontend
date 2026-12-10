@@ -11,6 +11,7 @@ import {Tribe, TribesAccount, TribesBuilding, TribesPanelProps, TribesPlot, Trib
 
 import ItemIcon from '../art/ItemIcon';
 import Attack from '../Combat/Attack';
+import Category from '../Combat/Category';
 import Health from '../Combat/Health';
 import Recovery from '../Combat/Recovery';
 import {count, duration, hasLevels, isFacility, isTown, label, memberName, storeOf} from '../common';
@@ -19,6 +20,7 @@ import {goodsName, pluralName} from '../Inventory/model';
 import {VEIN_TERRAINS} from '../IsoMap/placement';
 import {Cell} from '../mapGeometry';
 import {entityKind, footprintLabel, jobFraction, workOn} from '../PlotMap/model';
+import {knowsRecipe, researchLevel} from '../Research/model';
 import * as S from '../Styles';
 import Finish from '../Workers/Finish';
 import {canSpeedUp, speedUpPrice, workQueue} from '../Workers/model';
@@ -46,6 +48,8 @@ const TOWN_NOTES: Record<string, string> = {
 
 // Only buildings have levels, and the treasury, the shipping depot, the marketplace and the town hall have just the one
 const statusText = (catalog: Catalog, building: TribesBuilding) => {
+  if (building.item === 'school')
+    return building.status === 'ready' ? researchLevel(building.level, catalog) : label(building.status);
   if (building.status === 'constructing') return 'Under construction';
   if (building.health === 0) return 'Knocked out';
   if (building.status === 'upgrading') return `Upgrading to level ${building.level + 1}`;
@@ -120,6 +124,7 @@ export const EntityCard = ({
     canPlay &&
     leader &&
     building.item !== 'house' &&
+    building.item !== 'school' &&
     !town &&
     building.status === 'ready' &&
     !listed &&
@@ -168,6 +173,7 @@ export const EntityCard = ({
     canPlay &&
     hasLevels(catalog, building.item) &&
     building.item !== 'house' &&
+    building.item !== 'school' &&
     (upgradable || building.status === 'upgrading' || building.level >= catalog.max_building_level);
 
   // Cancelling a construction takes the site away, as a demolition takes a building. A cancelled upgrade leaves the
@@ -234,6 +240,8 @@ export const EntityCard = ({
     const left = building.capacity - stored;
     let pace = `${rate(building.rate)} an hour`;
     if (building.health === 0) pace = 'Knocked out · repair to resume production';
+    else if (building.chance_based)
+      pace = `${count((building.chance_per_hour ?? 0.1) * 100)}% chance per hour of 1 ore${full ? ' · stopped until collected' : ''}`;
     else if (full) pace = `Stopped · ${rate(building.rate)} an hour again once collected`;
     else if (building.rate > 0 && building.status === 'ready')
       pace += ` · full in about ${duration((left / building.rate) * 3600)}`;
@@ -263,6 +271,8 @@ export const EntityCard = ({
             )}
             {building.health !== 0 && !full && (
               <span>
+                {building.chance_based &&
+                  `Base odds ${count((building.base_chance_per_hour ?? 0.1) * 100)}% an hour, about one every ${count(building.expected_hours ?? 10)} hours before the bonus. Each empty hour adds 1 percentage point; a find resets it. `}
                 It keeps what it makes until a citizen collects it into the {storeName}, and stops when it is full.
                 {free !== null &&
                   (free > 0
@@ -295,6 +305,48 @@ export const EntityCard = ({
           )}
         </W.CardEnd>
       </S.Row>
+      <Category catalog={catalog} item={building.item} />
+      {building.item === 'school' && (
+        <S.Hint>
+          This school cannot be demolished. Open it to research recipes or upgrade to the next school or university
+          level.
+        </S.Hint>
+      )}
+      {own &&
+        canPlay &&
+        building.item === 'workshop' &&
+        building.status === 'ready' &&
+        knowsRecipe(catalog, tribe, 'factory') &&
+        catalog.buildings.factory && (
+          <S.Card>
+            <h3>Grow into a factory</h3>
+            <S.Hint>
+              A factory also handles workshop recipes. Upgrade costs:{' '}
+              {Object.entries(catalog.recipes.factory?.inputs ?? {})
+                .map(([item, amount]) => `${count(amount)} ${label(item).toLowerCase()}`)
+                .join(' + ')}
+              .
+            </S.Hint>
+            <S.Button
+              disabled={busy}
+              onClick={async () => {
+                if (
+                  await act('queue_job', {
+                    building_id: building.id,
+                    item: 'factory',
+                    kind: 'upgrade',
+                    plot_id: plot.id,
+                    source,
+                  })
+                )
+                  onChanged();
+              }}
+              type="button"
+            >
+              Upgrade workshop to factory
+            </S.Button>
+          </S.Card>
+        )}
       <S.Hint>
         Tile {building.x + 1}, {building.y + 1} · {footprintLabel(building.size)}
       </S.Hint>

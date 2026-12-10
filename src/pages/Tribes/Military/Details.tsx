@@ -3,6 +3,7 @@ import {Move, Store, Undo2} from 'lucide-react';
 import {TribesJob, TribesPlot, TribesState, TribesUnit} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
+import Category from '../Combat/Category';
 import Health from '../Combat/Health';
 import {count, label, memberName} from '../common';
 import {Cell} from '../mapGeometry';
@@ -94,6 +95,7 @@ export const WeaponCard = ({
         <ItemIcon item={unit.item} size={38} />
         <M.OrdersName>
           <strong>{label(unit.item)}</strong>
+          <Category catalog={state.catalog} item={unit.item} />
           <small>{placeOf(state, unit)}</small>
         </M.OrdersName>
         <S.Badge $tone="neutral">{strength(state.catalog, unit.item)}</S.Badge>

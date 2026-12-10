@@ -23,6 +23,7 @@ import {SEA_ITEMS} from '../IsoMap/placement';
 import {prefersReducedMotion} from '../IsoMap/support';
 import Market from '../Market';
 import {usePickInput} from '../PlotMap/usePickInput';
+import Research from '../Research';
 import Government from '../Rosters/Government';
 import Visit from '../Rosters/Visit';
 import * as S from '../Styles';
@@ -64,7 +65,9 @@ export const opensPlace = (catalog: Catalog, building: TribesBuilding, own: bool
 // What a facility lets the country build: the weapons and defenses whose recipes name it
 export const unlockedBy = (catalog: Catalog, facility: string) =>
   [...Object.keys(catalog.defenses), ...Object.keys(catalog.units)].filter(
-    (entry) => catalog.recipes[entry]?.facility === facility,
+    (entry) =>
+      catalog.recipes[entry]?.facility === facility ||
+      (facility === 'factory' && catalog.recipes[entry]?.facility === 'workshop'),
   );
 
 const Place = ({
@@ -132,7 +135,7 @@ const Place = ({
     const problem = problemOf(entry);
     const weapon = catalog.units[entry];
     const what = weapon
-      ? `${count(weapon.damage)} damage, reaching ${plural(weapon.range, 'plot')}`
+      ? `${count(weapon.damage)} damage, reaching ${weapon.unlimited_range ? 'anywhere' : plural(weapon.range, 'plot')}`
       : `Adds ${count(catalog.defenses[entry])} defense`;
     return (
       <W.Unlock
@@ -153,6 +156,7 @@ const Place = ({
   };
 
   const renderBody = () => {
+    if (item === 'school') return <Research {...panel} />;
     if (item === 'treasury')
       return (
         <Coins act={act} busy={busy} closed={closedReason(state, tribe, canPlay, now)} state={state} tribe={tribe} />

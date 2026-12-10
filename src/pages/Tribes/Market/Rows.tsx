@@ -7,6 +7,7 @@ import {Globe, MapPin} from 'lucide-react';
 import {Tribe, TribesAccount, TribesListing, TribesState} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
+import Category from '../Combat/Category';
 import {count, goodsPlace, label, memberAvatar, ownedPlots} from '../common';
 import Flag from '../components/Flag';
 import PlayerAvatar from '../components/PlayerAvatar';
@@ -192,6 +193,7 @@ export const Offer = ({
       </S.Icon>
       <S.Name>
         <strong>{label(listing.item)}</strong>
+        <Category catalog={state.catalog} item={listing.item} />
         {weapon && <S.Facts>{weaponFacts(state, tribe, listing)}</S.Facts>}
       </S.Name>
       {mode === 'supply' && !reason && <S.Have>You have {count(held)}</S.Have>}
@@ -317,6 +319,7 @@ export const Managed = ({
       </S.Icon>
       <S.Name>
         <strong>{label(listing.item)}</strong>
+        <Category catalog={state.catalog} item={listing.item} />
         <S.Kind $buying={buying}>{buying ? 'Buying' : 'Selling'}</S.Kind>
         {weapon && <S.Facts>{weaponFacts(state, tribe, listing)}</S.Facts>}
       </S.Name>

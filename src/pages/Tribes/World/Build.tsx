@@ -9,12 +9,14 @@ import {Check, CircleCheck, Lock, TriangleAlert} from 'lucide-react';
 import {TribesAccount, TribesInventory, TribesSiteName, TribesState} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
+import {categoryText} from '../Combat/Category';
 import {AccountField, count, duration, goodsPlace, isFacility, isTown, label, plural, sentenceStart} from '../common';
 import {goodsName, pluralName} from '../Inventory/model';
 import {SEA_ITEMS} from '../IsoMap/placement';
 import {prefersReducedMotion} from '../IsoMap/support';
 import {footprintLabel, footprintSize} from '../PlotMap/model';
 import {usePickInput} from '../PlotMap/usePickInput';
+import {knowsRecipe, researchLabel} from '../Research/model';
 import * as S from '../Styles';
 import useBarTip, {BarPointer} from '../useBarTip';
 import useBlockerTracking, {BlockerReason} from '../useBlockerTracking';
@@ -31,7 +33,7 @@ export type BuildGroup = (typeof GROUPS)[number];
 
 // Why something in the build menu cannot be built right now. `text` fits on a card.
 export interface BuildProblem {
-  kind: 'catalog' | 'end' | 'facility' | 'ground' | 'materials' | 'only' | 'queue';
+  kind: 'catalog' | 'end' | 'facility' | 'ground' | 'materials' | 'only' | 'queue' | 'research';
   text: string;
 }
 
@@ -63,6 +65,8 @@ const PLACES: Record<TribesAccount, string> = {personal: 'Your pack', tribe: 'Th
 // What the buildings that draw nothing from the ground are for
 const PURPOSES: Record<string, string> = {
   furnace: 'Where iron ingots are made.',
+  school: 'Research new recipes for the whole country. Grows into a university.',
+  factory: 'Upgrade your workshop to make modern goods and vehicles.',
   house: 'A home for one more citizen.',
   workshop: 'Where tools are made. Heavy weapons and the fortress need one.',
 };
@@ -87,7 +91,12 @@ export const buildGroup = (catalog: Catalog, item: string): BuildGroup => {
 // catalog's order within a group.
 export const buildChoices = (catalog: Catalog, terrain: string | undefined) =>
   [...Object.keys(catalog.buildings), ...Object.keys(catalog.defenses), ...Object.keys(catalog.units)]
-    .filter((entry) => !isTown(catalog, entry) && SEA_ITEMS.includes(entry) === (terrain === 'sea'))
+    .filter(
+      (entry) =>
+        !isTown(catalog, entry) &&
+        !catalog.buildings[entry]?.upgrades_from &&
+        SEA_ITEMS.includes(entry) === (terrain === 'sea'),
+    )
     .sort((first, second) => GROUPS.indexOf(buildGroup(catalog, first)) - GROUPS.indexOf(buildGroup(catalog, second)));
 
 // The viewer's country, which holds the stores the menu builds from and the furnace and workshop it has
@@ -108,7 +117,9 @@ const shortfall = (needs: TribesInventory, stock: TribesInventory | null | undef
 // The viewer's country's furnace or workshop, if it has one. A site still under construction counts as having one,
 // as a country can have only one of each, but nothing can be made at it or built with it yet.
 const facilityOf = (state: TribesState, facility: string) =>
-  countryOf(state)?.sites?.[facility as TribesSiteName] ?? null;
+  countryOf(state)?.sites?.[facility as TribesSiteName] ??
+  (facility === 'workshop' ? countryOf(state)?.sites?.factory : null) ??
+  null;
 
 // Whether the viewer's country has a finished furnace or workshop, as heavy weapons and the fortress need. One that is
 // being upgraded stays in use.
@@ -185,6 +196,8 @@ export const buildProblem = ({
 }): BuildProblem | null => {
   const recipe = state.catalog.recipes[item];
   if (!recipe) return {kind: 'catalog', text: 'Not in the catalog.'};
+  if (!knowsRecipe(state.catalog, countryOf(state), item))
+    return {kind: 'research', text: `${researchLabel(state.catalog, countryOf(state), item)}.`};
   if (ground?.[item]) return {kind: 'ground', text: ground[item]};
   if (isFacility(state.catalog, item) && facilityOf(state, item))
     return {kind: 'only', text: 'Your country has one, and can have only one.'};
@@ -284,6 +297,11 @@ export const shelfNote = ({
     const total = missingFacilities.filter((entry) => entry === facility).length;
     return `${plural(total, 'option')} ${total === 1 ? 'requires' : 'require'} a finished ${label(facility).toLowerCase()}.`;
   });
+  const researchLocked = choices.filter((item) => kindOf(item) === 'research').length;
+  if (researchLocked)
+    requirements.push(
+      `${plural(researchLocked, 'option')} ${researchLocked === 1 ? 'requires' : 'require'} research at your school.`,
+    );
   const withRequirements = (text: string) => [text, ...requirements].join(' ');
   if (late.length && late.length >= choices.filter((item) => kindOf(item) === 'materials').length) {
     const ends = late.filter((item) => kindOf(item) === 'end');
@@ -343,9 +361,10 @@ const purposeOf = (catalog: Catalog, item: string) => {
   const resource = catalog.buildings[item]?.resource;
   const weapon = catalog.units[item];
   if (resource) return `Makes ${label(resource).toLowerCase()} on its own.`;
-  if (weapon) return `${count(weapon.damage)} damage, reaching ${plural(weapon.range, 'plot')}.`;
+  if (weapon)
+    return `${count(weapon.damage)} damage, reaching ${weapon.unlimited_range ? 'anywhere' : plural(weapon.range, 'plot')}. ${categoryText(catalog, item)}`;
   if (catalog.defenses[item] !== undefined)
-    return `${count(catalog.defenses[item])} health, protecting only this plot.`;
+    return `${count(catalog.defenses[item])} health. ${categoryText(catalog, item) || 'Protecting only this plot.'}`;
   return PURPOSES[item] ?? '';
 };
 
@@ -491,6 +510,9 @@ const Build = ({
           </W.OptionTop>
           <W.OptionNote>
             {purposeOf(catalog, entry)}
+            {catalog.recipes[entry]?.research_level ? (
+              <small>{researchLabel(catalog, countryOf(state), entry)}</small>
+            ) : null}
             {own && <W.OptionProblem>{own}</W.OptionProblem>}
           </W.OptionNote>
           <W.Costs>

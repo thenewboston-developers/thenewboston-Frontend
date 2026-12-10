@@ -103,7 +103,11 @@ const WeaponPurchase = ({act, busy, go, input, listing, now, onClose, returnTo, 
     () => ({id: listing.unit_id ?? -listing.id, item, size}),
     [item, listing.id, listing.unit_id, size],
   );
-  const range = catalog.units[item]?.range;
+  const unlimitedRange = catalog.units[item]?.unlimited_range;
+  const range =
+    unlimitedRange && plot
+      ? Math.max(0, ...state.plots.map((entry) => Math.max(Math.abs(entry.x - plot.x), Math.abs(entry.y - plot.y))))
+      : catalog.units[item]?.range;
   const ranges: MapRange[] = useMemo(
     () => (range !== undefined && plot ? [{plotId: plot.id, radius: range}] : NONE),
     // The plot is a new object in every snapshot; its number says whether another one is open
@@ -477,8 +481,9 @@ const WeaponPurchase = ({act, busy, go, input, listing, now, onClose, returnTo, 
             Open one of your plots
           </h3>
           <T.Hint>
-            The ring shows how far the {name} reaches from the open plot: {plural(range ?? 0, 'plot')} over land and
-            sea. Its health and ammunition stay with it.
+            The ring shows how far the {name} reaches from the open plot:{' '}
+            {unlimitedRange ? 'anywhere' : plural(range ?? 0, 'plot')} over land and sea. Its health and ammunition stay
+            with it.
           </T.Hint>
           <WorldMap
             countries={false}
