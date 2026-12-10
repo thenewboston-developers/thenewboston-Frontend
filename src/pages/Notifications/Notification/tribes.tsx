@@ -11,6 +11,7 @@ import {
   mdiHammer,
   mdiPackageVariantClosed,
   mdiPassport,
+  mdiScaleBalance,
   mdiSwordCross,
   mdiTrophy,
   mdiVote,
@@ -134,6 +135,10 @@ const renderCountry = (country: Country, hasFlag: boolean) => (
 );
 
 const renderNote = (note: ReactNode) => <S.Secondary>{note}</S.Secondary>;
+
+// A player named in a sentence: "you" to the player themself, a link to their profile to everyone else
+const renderPlayer = ({id, username}: {id: number; username: string}, selfId: number | null) =>
+  id === selfId ? 'you' : <S.ActorLink to={`/profile/${id}`}>{username}</S.ActorLink>;
 
 // The latest of the messages a notification is about, in a speech bubble. A message of pictures alone says how many.
 const renderMessage = ({image_count, message_preview}: TribesNewMessagesPayload) => {
@@ -368,6 +373,83 @@ export const getTribesView = (
           <>
             {getOthers(payload)}sent {count} {unread_count === 1 ? 'letter' : 'letters'} to your country from{' '}
             {renderCountry(from_tribe, true)}
+          </>
+        ),
+      };
+    }
+    case NotificationType.TRIBES_OVERTHROW_CLOSED: {
+      const {against, candidate, in_favor, leader, members, status} = payload;
+      const citizens = getPlural(members, 'citizen');
+      const stays = leader.id === selfId ? 'You stay' : `${leader.username} stays`;
+
+      if (status === 'passed')
+        return {
+          action: {text: 'See the result'},
+          badge: {icon: mdiCrown, kind: 'gold'},
+          body: renderNote(
+            `The vote to replace ${leader.id === selfId ? 'you' : leader.username} passed with ${in_favor} of ${citizens} for it. ${stays} a citizen.`,
+          ),
+          details: getDetails(payload),
+          leading: renderPlate(payload.tribe),
+          summary:
+            candidate.id === selfId ? (
+              <>You now lead {place}</>
+            ) : (
+              <>
+                <S.ActorLink to={`/profile/${candidate.id}`}>{candidate.username}</S.ActorLink> now leads {place}
+              </>
+            ),
+        };
+
+      let ending = 'ended without a result';
+      let note = `${stays} leader.`;
+      if (status === 'candidate_left')
+        note = `${candidate.username} left the country before it was decided. ${stays} leader.`;
+      if (status === 'expired') {
+        ending = 'ran out of time';
+        note = `${in_favor} of ${citizens} were for making ${candidate.id === selfId ? 'you' : candidate.username} the leader. It needed ${Math.floor(members / 2) + 1}. ${stays} leader.`;
+      }
+      if (status === 'rejected') {
+        ending = 'failed';
+        note = `${against} of ${citizens} voted against making ${candidate.id === selfId ? 'you' : candidate.username} the leader. ${stays} leader.`;
+      }
+
+      return {
+        action: {text: 'See the result'},
+        badge: {icon: mdiScaleBalance, kind: 'neutral'},
+        body: renderNote(note),
+        details: getDetails(payload),
+        leading: renderPlate(payload.tribe),
+        summary: (
+          <>
+            The vote to replace {renderPlayer(leader, selfId)} as leader of {place} {ending}
+          </>
+        ),
+      };
+    }
+    case NotificationType.TRIBES_OVERTHROW_OPENED: {
+      const {candidate, done, leader, proposer} = payload;
+      const timeLeft = new Date(payload.closes_at).getTime() - now;
+      const isOpen = timeLeft > 0;
+      let note = 'Voting has ended.';
+      if (isOpen)
+        note = done
+          ? `You can change your vote until it ends, in ${getTimeLeft(timeLeft)} at the latest.`
+          : `It passes as soon as more than half of the citizens are for it. Voting ends in ${getTimeLeft(timeLeft)} at the latest.`;
+      let action = isOpen ? {isPrimary: true, text: 'Vote'} : {text: 'See the result'};
+      if (isOpen && done) action = {text: 'Change vote'};
+
+      return {
+        action,
+        actor: proposer,
+        badge: {icon: mdiScaleBalance, kind: 'tribes'},
+        body: renderNote(note),
+        details: getDetails(payload),
+        outcome: done ? {isGood: true, text: 'You voted'} : undefined,
+        summary: (
+          <>
+            called a vote to replace {renderPlayer(leader, selfId)} with {renderPlayer(candidate, selfId)} as leader of{' '}
+            {country}
           </>
         ),
       };

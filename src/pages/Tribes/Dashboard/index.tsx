@@ -8,6 +8,7 @@ import EmptyState from '../components/EmptyState';
 import Messages from '../Messages';
 import {ElectionCallout} from '../Rosters/ElectionCard';
 import {requestView} from '../Rosters/membership';
+import {OverthrowCallout} from '../Rosters/OverthrowCard';
 import {WorkerQueue} from '../Workers';
 
 import Briefing from './Briefing';
@@ -61,6 +62,7 @@ const Dashboard = (props: TribesPanelProps) => {
   return (
     <S.Overview>
       <ElectionCallout country={tribe} go={go} now={now} state={state} />
+      <OverthrowCallout country={tribe} go={go} now={now} state={state} />
       <Briefing {...props} />
       <Vitals canPlay={canPlay} go={go} now={now} state={state} tribe={tribe} />
       <Storage go={go} state={state} tribe={tribe} />

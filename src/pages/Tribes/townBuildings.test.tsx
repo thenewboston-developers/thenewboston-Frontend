@@ -293,6 +293,41 @@ describe('the town hall', () => {
     expect(place('Town hall')!.querySelector('#election')).not.toBeNull();
   });
 
+  test('holds the vote that replaces the leader, and the Countries page says it waits there', async () => {
+    withTowns();
+    state.tribes[0].overthrows = [
+      {
+        against: 0,
+        candidate_id: 2,
+        closed_at: null,
+        closes_at: '2026-12-11T00:00:00Z',
+        id: 9,
+        in_favor: 1,
+        leader_id: 1,
+        members: 2,
+        my_vote: null,
+        needed: 2,
+        opened_at: '2026-12-10T00:00:00Z',
+        proposer_id: 2,
+        status: 'open',
+        usernames: {'1': 'maya', '2': 'alex'},
+      },
+    ];
+    await render('rosters');
+    expect(tab('Countries')!.querySelector('[role="status"]')).toHaveAttribute(
+      'aria-label',
+      'your vote on replacing the leader is needed',
+    );
+    expect(container).toHaveTextContent('Vote on the leader: your vote is needed');
+    expect(container.querySelector('#replace-leader')).toBeNull();
+
+    await act(async () => button('Open the town hall').click());
+    expect(address).toBe('/tribes/tournaments/1/world?plot=1&place=town_hall');
+    expect(place('Town hall')!.querySelector('#replace-leader h2')).toHaveTextContent(
+      'Should alex replace you as leader?',
+    );
+  });
+
   test('keeps a player’s own invitation on the Countries page, beside the countries', async () => {
     withTowns();
     state.tribes[0].leader_id = 2;

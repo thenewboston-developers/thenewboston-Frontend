@@ -58,6 +58,8 @@ export const getNotificationPath = (payload: NotificationPayload): string | null
     case NotificationType.TRIBES_ELECTION_CLOSED:
     case NotificationType.TRIBES_ELECTION_OPENED:
     case NotificationType.TRIBES_INVITATION_ANSWERED:
+    case NotificationType.TRIBES_OVERTHROW_CLOSED:
+    case NotificationType.TRIBES_OVERTHROW_OPENED:
       // A country votes and answers requests to join at its town hall. The game opens it, or the Countries page
       // where none stands.
       return getTribesPath(payload.tournament_id, 'town-hall');

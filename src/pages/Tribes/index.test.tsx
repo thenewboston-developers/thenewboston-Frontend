@@ -611,7 +611,7 @@ test('says once why the viewer cannot apply, and on a card only when that countr
   state.applications = [];
   await render('rosters');
   expect(button('Apply to move here')).toBeUndefined();
-  expect(occurrences('until another citizen is elected')).toBe(1);
+  expect(occurrences('until another citizen leads it')).toBe(1);
 });
 
 test('explains a tie in another country’s published results', async () => {
@@ -775,6 +775,73 @@ describe('a citizen whose vote is needed', () => {
     expect(button('Vote for your leader')).toBeUndefined();
     expect(tab('Countries').querySelector('[role="status"]')).toBeNull();
     expect(container).not.toHaveTextContent('is electing its leader.');
+  });
+});
+
+describe('a country voting on its leader', () => {
+  const vote = {
+    against: 0,
+    candidate_id: 2,
+    closed_at: null,
+    closes_at: '2026-12-11T00:00:00Z',
+    id: 9,
+    in_favor: 1,
+    leader_id: 1,
+    members: 2,
+    my_vote: null as 'against' | 'for' | null,
+    needed: 2,
+    opened_at: '2026-12-10T00:00:00Z',
+    proposer_id: 2,
+    status: 'open' as const,
+    usernames: {'1': 'maya', '2': 'alex'},
+  };
+  const leaderVote = () => container.querySelector('#replace-leader')!;
+  const tab = (text: string) =>
+    Array.from(container.querySelectorAll('nav button')).find((entry) => entry.textContent?.startsWith(text))!;
+
+  it('asks the citizen from the masthead, the Countries tab and the overview, and takes them to the vote', async () => {
+    state.tribes[0].overthrows = [vote];
+    await render();
+    const count = tab('Countries').querySelector('[role="status"]')!;
+    expect(count).toHaveTextContent('1');
+    expect(count).toHaveAttribute('aria-label', 'your vote on replacing the leader is needed');
+    expect(container).toHaveTextContent('United States is voting on its leader.');
+    expect(container.querySelector('#replace-leader')).toBeNull();
+    await act(async () => button('Vote on your leader').click());
+    expect(leaderVote().querySelector('h2')).toHaveTextContent('Should alex replace you as leader?');
+    await act(async () => button('Vote against').click());
+    expect(action).toHaveBeenCalledWith('vote_overthrow', {choice: 'against', overthrow_id: 9});
+  });
+
+  it('leads the country page with the vote and pauses removals while it is open', async () => {
+    state.tribes[0].overthrows = [vote];
+    await render('rosters');
+    const sections = Array.from(container.querySelectorAll('section'));
+    const profile = sections.find(
+      (entry) => entry.querySelector('h2')?.previousElementSibling?.textContent === 'Your country',
+    )!;
+    expect(sections.indexOf(leaderVote() as HTMLElement)).toBeLessThan(sections.indexOf(profile));
+    expect(button('Remove')).toBeDisabled();
+    expect(container).toHaveTextContent('Removals are paused while the citizens vote on the leader.');
+  });
+
+  it('stops asking once the citizen has voted', async () => {
+    state.tribes[0].overthrows = [{...vote, my_vote: 'against'}];
+    await render();
+    expect(button('Vote on your leader')).toBeUndefined();
+    expect(tab('Countries').querySelector('[role="status"]')).toBeNull();
+    expect(container).toHaveTextContent('You voted against.');
+  });
+
+  it('offers the vote on the country page between votes', async () => {
+    state.tribes[0].overthrows = [];
+    await render('rosters');
+    expect(leaderVote().querySelector('h2')).toHaveTextContent('Hand over the leadership');
+    expect(button('Remove')).toBeEnabled();
+    await act(async () => button('Call a vote').click());
+    await choose('2');
+    await submit('Call the vote');
+    expect(action).toHaveBeenCalledWith('start_overthrow', {candidate_id: 2});
   });
 });
 

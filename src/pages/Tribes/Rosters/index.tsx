@@ -3,7 +3,7 @@
 // country's election, citizens and requests are here instead.
 
 import {useId, useState} from 'react';
-import {ArrowRight, Inbox, Info, Users, Vote} from 'lucide-react';
+import {ArrowRight, Inbox, Info, Scale, Users, Vote} from 'lucide-react';
 
 import {Tribe, TribesPanelProps} from 'types/tribes';
 
@@ -17,6 +17,7 @@ import {ElectionStatus, ElectionWhen} from './ElectionCard';
 import {electionPhase, electionSchedule, sharedSchedule} from './elections';
 import Government from './Government';
 import {applyNotice, joinFee, mayApply} from './membership';
+import {overthrowVotes} from './overthrow';
 import Requests from './Requests';
 import * as S from './Styles';
 
@@ -72,6 +73,8 @@ const Rosters = (props: TribesPanelProps) => {
     const leader = country.leader_id === state.viewer?.id;
     const voting = !!election && electionPhase(election, now) === 'open';
     const voted = voting && country.members.some((member) => member.id === election.my_vote);
+    // The citizens are voting on whether another citizen should lead
+    const replacing = overthrowVotes(country).open;
     // Players who applied to join wait for the leader's answer
     const waiting = leader
       ? pending.filter((entry) => entry.kind === 'application' && entry.tribe_id === country.id).length
@@ -91,8 +94,16 @@ const Rosters = (props: TribesPanelProps) => {
             </S.Button>
           )}
         </S.CountryHead>
-        {(voting || waiting > 0) && (
+        {(voting || !!replacing || waiting > 0) && (
           <S.Actions style={{marginTop: 14}}>
+            {replacing && (
+              <S.Badge $tone={replacing.my_vote ? 'green' : 'gold'}>
+                <Scale aria-hidden size={12} />
+                {replacing.my_vote
+                  ? `Vote on the leader: you voted ${replacing.my_vote}`
+                  : 'Vote on the leader: your vote is needed'}
+              </S.Badge>
+            )}
             {voting && (
               <S.Badge $tone={voted ? 'green' : 'gold'}>
                 <Vote aria-hidden size={12} />

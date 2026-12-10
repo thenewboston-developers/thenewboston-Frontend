@@ -276,6 +276,29 @@ export interface TribesMemberRemovedPayload extends TribesNoticePayload {
 
 // The last of the player's queued work finished. `finished_by` is the citizen who paid to finish it early, and
 // `done` is set once the player has queued work again.
+// How a vote to replace a country's leader between elections ended. `candidate` is the citizen who was proposed.
+export interface TribesOverthrowClosedPayload extends TribesNoticePayload {
+  against: number;
+  candidate: {id: number; username: string};
+  in_favor: number;
+  leader: {id: number; username: string};
+  members: number;
+  notification_type: NotificationType.TRIBES_OVERTHROW_CLOSED;
+  overthrow_id: number;
+  status: 'candidate_left' | 'expired' | 'passed' | 'rejected' | 'superseded';
+}
+
+// A call to vote on replacing a country's leader. `done` is set once the player has voted.
+export interface TribesOverthrowOpenedPayload extends TribesNoticePayload {
+  candidate: {id: number; username: string};
+  closes_at: string;
+  done?: boolean;
+  leader: {id: number; username: string};
+  notification_type: NotificationType.TRIBES_OVERTHROW_OPENED;
+  overthrow_id: number;
+  proposer: TribesPerson;
+}
+
 export interface TribesQueueEmptyPayload extends TribesNoticePayload {
   done?: boolean;
   finished_by: TribesPerson | null;
@@ -307,6 +330,8 @@ export type TribesNotificationPayload =
   | TribesInvitationReceivedPayload
   | TribesMemberRemovedPayload
   | TribesNewMessagesPayload
+  | TribesOverthrowClosedPayload
+  | TribesOverthrowOpenedPayload
   | TribesQueueEmptyPayload
   | TribesTournamentFinishedPayload;
 

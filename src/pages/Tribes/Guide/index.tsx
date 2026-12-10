@@ -681,6 +681,11 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 Leaders invite and remove citizens, demolish buildings and defenses, and move, aim and sell weapons. Any
                 citizen can build. No removals during voting; a leader waits for a successor before moving.
               </li>
+              <li>
+                Between elections, any citizen can call a vote at the town hall to replace the leader with another
+                citizen, so a leader who stopped playing does not hold the country back. It passes as soon as more than
+                half of the citizens are for it. The former leader stays a citizen.
+              </li>
             </ul>
           </Detail>
           <Detail title="Joining, moving and leaving">

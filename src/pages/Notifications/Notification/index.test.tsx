@@ -502,6 +502,99 @@ describe('news from a country tournament', () => {
     });
   });
 
+  describe('a vote to replace the leader', () => {
+    const call = {
+      candidate: {id: 7, username: 'alex'},
+      closes_at: new Date(Date.now() + 3 * HOUR + 60000).toISOString(),
+      leader: {id: 5, username: 'ot_leader'},
+      notification_type: NotificationType.TRIBES_OVERTHROW_OPENED,
+      overthrow_id: 9,
+      proposer: commenter,
+    };
+    const result = {
+      against: 1,
+      candidate: {id: 7, username: 'alex'},
+      in_favor: 3,
+      leader: {id: 5, username: 'ot_leader'},
+      members: 5,
+      notification_type: NotificationType.TRIBES_OVERTHROW_CLOSED,
+      overthrow_id: 9,
+      status: 'passed',
+    };
+
+    it('calls a citizen to vote, naming who would lead and who called it', async () => {
+      await show(call);
+
+      expect(linkName()).toBe(
+        'demo_maya called a vote to replace ot_leader with alex as leader of United States | Vote',
+      );
+      expect(query('a[href="/profile/7"]')).toHaveTextContent('alex');
+      expect(container).toHaveTextContent(
+        'It passes as soon as more than half of the citizens are for it. Voting ends in 3 hours at the latest.',
+      );
+      expect(details()).toEqual(['Tribes · Winter War']);
+      expect(link()).toHaveAttribute('href', '/tribes/tournaments/2/town-hall');
+    });
+
+    it('speaks to the leader and to the proposed citizen as you', async () => {
+      await show({...call, leader: {id: SELF_ID, username: 'bucky'}});
+      expect(linkName()).toBe('demo_maya called a vote to replace you with alex as leader of United States | Vote');
+
+      await show({...call, candidate: {id: SELF_ID, username: 'bucky'}});
+      expect(linkName()).toBe(
+        'demo_maya called a vote to replace ot_leader with you as leader of United States | Vote',
+      );
+    });
+
+    it('remembers that the citizen voted, and stops asking once the vote has ended', async () => {
+      await show({...call, done: true});
+      expect(linkName()).toContain('| You votedChange vote');
+      expect(container).toHaveTextContent('You can change your vote until it ends, in 3 hours at the latest.');
+
+      await show({...call, closes_at: new Date(Date.now() - 60000).toISOString()});
+      expect(linkName()).toContain('| See the result');
+      expect(container).toHaveTextContent('Voting has ended.');
+    });
+
+    it('names the new leader when the vote passed', async () => {
+      await show(result);
+      expect(linkName()).toBe('alex now leads United States | See the result');
+      expect(container).toHaveTextContent(
+        'The vote to replace ot_leader passed with 3 of 5 citizens for it. ot_leader stays a citizen.',
+      );
+
+      await show({...result, candidate: {id: SELF_ID, username: 'bucky'}});
+      expect(linkName()).toBe('You now lead United States | See the result');
+
+      await show({...result, leader: {id: SELF_ID, username: 'bucky'}});
+      expect(container).toHaveTextContent(
+        'The vote to replace you passed with 3 of 5 citizens for it. You stay a citizen.',
+      );
+    });
+
+    it('says how a vote that did not pass ended', async () => {
+      await show({...result, against: 3, in_favor: 2, status: 'rejected'});
+      expect(linkName()).toBe('The vote to replace ot_leader as leader of United States failed | See the result');
+      expect(container).toHaveTextContent(
+        '3 of 5 citizens voted against making alex the leader. ot_leader stays leader.',
+      );
+
+      await show({...result, in_favor: 2, status: 'expired'});
+      expect(linkName()).toBe(
+        'The vote to replace ot_leader as leader of United States ran out of time | See the result',
+      );
+      expect(container).toHaveTextContent(
+        '2 of 5 citizens were for making alex the leader. It needed 3. ot_leader stays leader.',
+      );
+
+      await show({...result, leader: {id: SELF_ID, username: 'bucky'}, status: 'candidate_left'});
+      expect(linkName()).toBe(
+        'The vote to replace you as leader of United States ended without a result | See the result',
+      );
+      expect(container).toHaveTextContent('alex left the country before it was decided. You stay leader.');
+    });
+  });
+
   describe('food', () => {
     it('warns how long the meals of the country last', async () => {
       await show({hours: 9, meals: 14, notification_type: NotificationType.TRIBES_FOOD_LOW});

@@ -43,6 +43,9 @@ export interface Tribe {
   food: number | null;
   storage: {materials: TribesCapacity; food: TribesCapacity} | null;
   elections: TribesElection[];
+  // The country's votes to replace its leader between elections: the open one and the latest that ended, oldest
+  // first. Sent only to the country's own citizens, and left out by a server that holds no such votes.
+  overthrows?: TribesOverthrow[] | null;
   members: TribesMember[];
   treasury: number | null;
   inventory: TribesInventory | null;
@@ -341,6 +344,8 @@ export interface TribesState {
     food_per_member_day: number;
     currency: string;
     gather_rate: number;
+    // The tournament's own settings. `overthrow_seconds` is how long a vote to replace a leader stays open.
+    balance?: {overthrow_seconds?: number};
     // The emoji a player can put on a chat message
     reactions?: string[];
     // The most pictures one chat message can show. A server that leaves it out takes no pictures.
@@ -362,6 +367,8 @@ export interface TribesState {
     // Goods set aside for the viewer's own queued or running work, by item
     reserved?: TribesInventory;
     storage: TribesCapacity;
+    // Until when the viewer cannot call a vote to replace the leader, after one of theirs was turned down
+    overthrow_wait_until?: string | null;
   };
   applications: TribesApplication[];
   tribes: Tribe[];
@@ -471,6 +478,41 @@ export interface TribesClosedElection extends TribesElectionTimes {
   winner_id: number | null;
 }
 export type TribesElection = TribesClosedElection | TribesOpenElection;
+export type TribesOverthrowChoice = 'against' | 'for';
+// A vote to put another citizen in the leader's place between elections. It ends the moment it is decided: more than
+// half of the citizens for it replaces the leader, and half or more against it keeps them.
+interface TribesOverthrowCount {
+  id: number;
+  // The citizen who called the vote, the leader it would replace and the citizen it would make leader
+  proposer_id: number;
+  leader_id: number;
+  candidate_id: number;
+  opened_at: string;
+  closes_at: string;
+  // Their names, and once the vote has ended every citizen's name as it was then
+  usernames: Record<string, string>;
+  // Citizens for it and against it, and how many citizens there are. Kept as they stood when the vote ended.
+  in_favor: number;
+  against: number;
+  members: number;
+  // How many citizens in favor replace the leader: more than half of them
+  needed: number;
+  // The viewer's own vote. While the vote is open nobody is sent anyone else's.
+  my_vote?: TribesOverthrowChoice | null;
+}
+export interface TribesOpenOverthrow extends TribesOverthrowCount {
+  closed_at: null;
+  status: 'open';
+}
+// `rejected`: half or more voted against it. `superseded`: a scheduled election closed first. `candidate_left`: the
+// proposed leader left the country.
+export interface TribesClosedOverthrow extends TribesOverthrowCount {
+  closed_at: string;
+  status: 'candidate_left' | 'expired' | 'passed' | 'rejected' | 'superseded';
+  // Every vote, public to the country's citizens once it has ended
+  votes: Record<string, TribesOverthrowChoice>;
+}
+export type TribesOverthrow = TribesClosedOverthrow | TribesOpenOverthrow;
 export interface TribesApplication {
   id: number;
   user_id: number;
