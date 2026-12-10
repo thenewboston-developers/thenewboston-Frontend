@@ -13,7 +13,7 @@ import {
   TribesState,
 } from 'types/tribes';
 
-import {count, date, distance, duration, label, memberName, ownedPlots} from '../common';
+import {count, date, distance, duration, label, memberName, ownedPlots, storesOf} from '../common';
 import Flag from '../components/Flag';
 import {goodsName, Selection} from '../Inventory/model';
 import {prefersReducedMotion} from '../IsoMap/support';
@@ -37,7 +37,7 @@ import * as W from './Styles';
 const NONE: never[] = [];
 
 // Why the viewer cannot claim a neighbouring plot right now, checked in the server's order: the treasury, then whether
-// settling fits before the tournament ends and within the viewer's work queue, then country storage. Null when nothing
+// settling fits before the tournament ends and within the viewer's work queue, then the warehouse. Null when nothing
 // stands in the way.
 const claimBlocker = (state: TribesState, tribe: Tribe, plot: TribesPlot, now: number) => {
   if ((tribe.treasury ?? 0) < plot.price)
@@ -412,7 +412,10 @@ const World = ({act, busy, canPlay, go, now, state, tribe, uploadEmblem}: Tribes
         <S.Muted>
           Costs {count(plot.price)} TNB from the treasury
           {costs.length > 0 &&
-            ` plus ${listWords(costs.map(([good, quantity]) => goodsName(good, quantity)))} from country storage`}
+            ` plus ${listWords(costs.map(([good, quantity]) => goodsName(good, quantity)))} from the ${storesOf(
+              state.catalog,
+              costs.map(([good]) => good),
+            )}`}
           , set aside until the claim completes.
           {seconds > 0 && ` Settling takes ${duration(seconds)} of your work queue.`}
         </S.Muted>

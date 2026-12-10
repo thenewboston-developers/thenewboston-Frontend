@@ -4,7 +4,7 @@
 
 import {Tribe, TribesAccount, TribesListing, TribesState} from 'types/tribes';
 
-import {count, label} from '../common';
+import {count, goodsPlace, label, sentenceStart} from '../common';
 import {availableRoom} from '../economy';
 import {strength} from '../Military/model';
 import {placeName} from '../places';
@@ -36,9 +36,9 @@ export const SORTS: {id: Sort; text: string}[] = [
   {id: 'newest', text: 'Newest'},
 ];
 
-// Where goods and TNB sit for each side of a trade, written the way players read them in a sentence
+// Where TNB sits for each side of a trade, written the way players read it in a sentence. Goods sit in a pack or in
+// the country building that keeps them, which `goodsPlace` names.
 export const PLACES = {
-  goods: {personal: 'your pack', tribe: 'country storage'},
   tnb: {personal: 'your wallet', tribe: 'the treasury'},
 };
 
@@ -177,8 +177,8 @@ export const checkOrder = (
         ...result,
         blockerReason: 'insufficient_materials',
         problem: held[item]
-          ? `${account === 'personal' ? 'Your pack' : 'Country storage'} holds only ${count(held[item])} ${name}.`
-          : `There is no ${name} in ${PLACES.goods[account]}.`,
+          ? `${sentenceStart(goodsPlace(state.catalog, account, item))} holds only ${count(held[item])} ${name}.`
+          : `There is no ${name} in ${goodsPlace(state.catalog, account, item)}.`,
       };
     }
     return result;

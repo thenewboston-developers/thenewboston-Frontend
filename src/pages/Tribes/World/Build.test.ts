@@ -140,12 +140,12 @@ describe('what the build menu says once above its cards', () => {
     state.tribes[0].sites = {...NO_SITES, workshop: {id: 7, level: 1, plot_id: 1, status: 'ready', x: 0, y: 0}};
     state.tribes[0].inventory!.lumber = 40;
     // The workshop the country already has is not waiting for materials
-    expect(note(state)).toEqual({kind: 'ready', text: 'Country storage has the materials for 7 of the 8 here.'});
+    expect(note(state)).toEqual({kind: 'ready', text: 'The warehouse has the materials for 7 of the 8 here.'});
   });
 
   it('leaves a weapon that waits for a workshop to its own card', () => {
     // The catapult is short of lumber too, but a workshop comes first
-    expect(note(country())).toEqual({kind: 'ready', text: 'Country storage has the materials for 7 of the 8 here.'});
+    expect(note(country())).toEqual({kind: 'ready', text: 'The warehouse has the materials for 7 of the 8 here.'});
   });
 
   it('says what every building costs and what the store holds of it, with the material to go and gather', () => {
@@ -155,12 +155,12 @@ describe('what the build menu says once above its cards', () => {
       fetch: {good: 'timber', how: 'gather'},
       kind: 'materials',
       other: undefined,
-      text: 'Every building needs 20 timber and 20 stone. Country storage has 8 timber.',
+      text: 'Every building needs 20 timber and 20 stone. The warehouse has 8 timber.',
     });
     // With neither material at all
     state.tribes[0].inventory = {lumber: 10, stone_block: 20};
     expect(note(state).text).toBe(
-      'Every building needs 20 timber and 20 stone. Country storage has no timber and no stone.',
+      'Every building needs 20 timber and 20 stone. The warehouse has no timber and no stone.',
     );
   });
 
@@ -182,7 +182,7 @@ describe('what the build menu says once above its cards', () => {
     state.tribes[0].inventory = {lumber: 10, stone: 40, stone_block: 4, timber: 40};
     expect(note(state)).toMatchObject({
       fetch: {good: 'stone_block', how: 'craft'},
-      text: 'The stone wall needs 10 stone blocks. Country storage has 4 stone blocks.',
+      text: 'The stone wall needs 10 stone blocks. The warehouse has 4 stone blocks.',
     });
   });
 

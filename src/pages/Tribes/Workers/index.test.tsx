@@ -5,6 +5,7 @@ import {MemoryRouter} from 'react-router-dom';
 import {TribesAccount, TribesJob, TribesPanelProps, TribesSite, TribesState} from 'types/tribes';
 import {captureGameplayEvent} from 'utils/gameplayAnalytics';
 
+import ItemIcon from '../art/ItemIcon';
 import {testState} from '../testState';
 
 import Craft from './Craft';
@@ -489,6 +490,53 @@ describe('the work queue', () => {
     expect(queue).toHaveTextContent('Bread');
   });
 
+  it('shows each citizen’s own picture, the viewer’s included, and their initial only without one', async () => {
+    const who = (name: string) => {
+      const mark = labelled(name)!.firstElementChild!;
+      return {letter: mark.textContent, picture: mark.querySelector('img')?.getAttribute('src') ?? null};
+    };
+    const state = testState();
+    state.viewer!.avatar = 'https://media.example/maya.png';
+    state.jobs = [job()];
+    await render(state);
+    expect(who('Your queue, 1h of work')).toEqual({letter: '', picture: 'https://media.example/maya.png'});
+    expect(who('alex’s queue, nothing queued')).toEqual({letter: 'a', picture: null});
+    const other = testState();
+    other.tribes[0].members[1].avatar = 'https://media.example/alex.png';
+    other.jobs = [job()];
+    await render(other);
+    expect(who('Your queue, 1h of work')).toEqual({letter: 'm', picture: null});
+    expect(who('alex’s queue, nothing queued')).toEqual({letter: '', picture: 'https://media.example/alex.png'});
+  });
+
+  it('draws a claim on the sea as water and a claim on land as a field', async () => {
+    const drawn = async (item: string) => {
+      const holder = document.createElement('div');
+      const icon = createRoot(holder);
+      await act(async () => icon.render(<ItemIcon item={item} />));
+      const art = holder.querySelector('svg')!.innerHTML;
+      act(() => icon.unmount());
+      return art;
+    };
+    const state = testState();
+    state.plots = [...state.plots, {...state.plots[0], id: 3, tribe_id: null, x: 0, y: 1}];
+    state.jobs = [
+      job({destination: null, item: 'land', kind: 'settle', plot_id: 2}),
+      job({...waiting, destination: null, id: 4, item: 'land', kind: 'settle', plot_id: 3}),
+    ];
+    await render(state);
+    const queue = card('Work queue');
+    const sea = await drawn('sea');
+    const plains = await drawn('plains');
+    expect(sea).not.toBe(plains);
+    // The claim under way is on the sea, and the one waiting behind it is on land
+    const now = Array.from(queue.querySelectorAll('svg[viewBox="0 0 48 48"]')).map((icon) => icon.innerHTML);
+    expect(now).toContain(sea);
+    const next = Array.from(field(queue, '[aria-label="Up next"]').querySelectorAll('svg[viewBox="0 0 48 48"]'));
+    expect(next.map((icon) => icon.innerHTML)).toEqual([plains]);
+    expect(queue).toHaveTextContent('Sea (2, 1)');
+  });
+
   it('names nobody else on the overview, where the queue is the player’s own', async () => {
     const state = testState();
     state.jobs = [job(), gathering({id: 5, user_id: 2})];
@@ -708,6 +756,27 @@ describe('the work queue', () => {
 });
 
 describe('gathering', () => {
+  it('shows supply and yield in whole units, although the server keeps them to a fraction', async () => {
+    const state = surveyed();
+    state.plots[1].gathering = {
+      timber: {buildings: 0, estimated_hour_yield: 9.874, remaining: 1702.495, renewable: true, workers: 0},
+    };
+    await render(state);
+    const gather = card('Gather resources');
+    expect(mapChoices(gather)).toContain(
+      'Southeast forest · Best estimate · 1,702 left · 0 other workers · 0 buildings · ~9 next hour',
+    );
+    const detail = field(gather, '[aria-label="Supply on the selected plot"]');
+    expect(detail).toHaveTextContent('Remaining supply1,702 timberGrows back over time');
+    expect(detail).toHaveTextContent('Expected next hour~9 timberIf you started now');
+    expect(gather).toHaveTextContent('About 9 timber in the next hour');
+    expect(gather).not.toHaveTextContent('.495');
+    expect(gather).not.toHaveTextContent('.874');
+    await point(mapPlot(3));
+    expect(tip()).toHaveTextContent('1,702 timber left');
+    expect(tip()).toHaveTextContent('About 9 timber in the next hour');
+  });
+
   it('compares supply, competing workers and buildings, and next-hour yield on the map', async () => {
     await render(surveyed());
     const gather = card('Gather resources');
@@ -1090,15 +1159,15 @@ describe('crafting', () => {
     // The count comes before the material, and the line is not a choice
     expect(craft).toHaveTextContent('Each bread needs4 wheat3m of workTake materials from');
     expect(craft).toHaveTextContent('My pack9 wheat · enough for 2');
-    expect(craft).toHaveTextContent('Country storage50 wheat · enough for 12');
+    expect(craft).toHaveTextContent('Food store50 wheat · enough for 12');
     expect(source(craft, 'tribe')).toBeChecked();
-    expect(craft).toHaveTextContent('Takes4 wheateach, from country storage');
+    expect(craft).toHaveTextContent('Takes4 wheateach, from the food store');
     expect(craft).toHaveTextContent('up to 12');
     expect(quantity.value).toBe('');
     await click(button('10'));
     // The recipe stays as it is for one, and the summary gives the whole batch
     expect(craft).toHaveTextContent('Each bread needs4 wheat');
-    expect(craft).toHaveTextContent('Takes40 wheatfrom country storage');
+    expect(craft).toHaveTextContent('Takes40 wheatfrom the food store');
     expect(craft).toHaveTextContent('10 bread30m of work');
     await click(source(craft, 'personal'));
     expect(craft).toHaveTextContent('Takes40 wheatfrom your pack');
@@ -1128,7 +1197,7 @@ describe('crafting', () => {
     await type(quantity, '3');
     expect(source(craft, 'personal')).toBeChecked();
     expect(craft).toHaveTextContent('My pack40 wheat · enough for 10');
-    expect(craft).toHaveTextContent('Country storage8 wheat · enough for 2');
+    expect(craft).toHaveTextContent('Food store8 wheat · enough for 2');
     expect(craft).toHaveTextContent('Takes12 wheatfrom your packGoes toyour pack');
     expect(button('Queue crafting')).toBeEnabled();
     // Lumber is made from timber, which only the country has
@@ -1269,8 +1338,8 @@ describe('crafting', () => {
     expect(field(craft, '[aria-label="Recipe to craft"]')).toHaveTextContent('What to craftAxe30m each');
     // A recipe of two materials joins them, each count before its material
     expect(craft).toHaveTextContent('Each axe needs2 iron ingot+2 lumber30m of work');
-    expect(craft).toHaveTextContent('Country storage4 iron ingot, 6 lumber · enough for 2');
-    expect(craft).toHaveTextContent('Takes2 iron ingot+2 lumbereach, from country storage');
+    expect(craft).toHaveTextContent('Warehouse4 iron ingot, 6 lumber · enough for 2');
+    expect(craft).toHaveTextContent('Takes2 iron ingot+2 lumbereach, from the warehouse');
     expect(craft).toHaveTextContent('Goes tothe warehouse80 free now · each one made frees 3 spaces');
     await click(button('Max'));
     await submit(craft);

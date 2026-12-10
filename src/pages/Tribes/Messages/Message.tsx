@@ -3,6 +3,7 @@ import {Pencil, Pin, PinOff, SmilePlus, Trash2} from 'lucide-react';
 
 import {TribesActionData, TribesMessage, TribesMessageImage} from 'types/tribes';
 import {splitMentions} from 'utils/strings';
+import {extractYouTubeVideoId} from 'utils/youtube';
 
 import {date} from '../common';
 import PlayerAvatar from '../components/PlayerAvatar';
@@ -159,6 +160,8 @@ const Message = ({
   const pinned = !deleted && !!message.pinned;
   const reactions = message.reactions ?? [];
   const tagged = message.mentions ?? [];
+  // The first YouTube video the words link to is shown as a player under them, as a post shows it
+  const videoId = deleted ? null : extractYouTubeVideoId(message.text);
   // Whether the message tags the viewer
   const forViewer = !deleted && viewerId !== undefined && tagged.some((mention) => mention.id === viewerId);
   const canEdit = canChange && own && !deleted && !message.delivery_status;
@@ -336,7 +339,7 @@ const Message = ({
   };
 
   // The names the server recorded as tagged stand out and lead to that player; any other @ is plain text
-  const renderWords = () => {
+  const renderMentions = () => {
     if (!tagged.length) return message.text;
     const ids = new Map(tagged.map((mention) => [mention.username.toLowerCase(), mention.id]));
     return splitMentions(
@@ -353,6 +356,22 @@ const Message = ({
       );
     });
   };
+
+  const renderVideo = () =>
+    videoId ? (
+      <S.Video>
+        <iframe
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          allowFullScreen
+          loading="lazy"
+          src={`https://www.youtube.com/embed/${encodeURIComponent(videoId)}`}
+          title="YouTube video player"
+        />
+      </S.Video>
+    ) : null;
+
+  // A web address in the words is a link that opens in a new tab, as in a post
+  const renderWords = () => <S.Links $own={own}>{renderMentions()}</S.Links>;
 
   return (
     <S.Bubble
@@ -389,6 +408,7 @@ const Message = ({
           )}
         </header>
         {renderText()}
+        {renderVideo()}
         {!!images.length && <Pictures images={images} onView={onView} username={message.username} />}
         <small>
           {message.delivery_status ? (

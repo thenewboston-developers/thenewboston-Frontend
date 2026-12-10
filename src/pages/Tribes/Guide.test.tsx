@@ -93,7 +93,7 @@ test('storage controls switch illustrative ownership and capacity with readable 
   const [pack, country] = Array.from(group.querySelectorAll('button'));
   const storage = group.closest('article')!.querySelector('[aria-live="polite"]')!;
   expect(pack).toHaveAccessibleName('Personal pack');
-  expect(country).toHaveAccessibleName('Country stores');
+  expect(country).toHaveAccessibleName('Warehouse');
   expect(pack).toHaveAttribute('aria-pressed', 'true');
   expect(country).toHaveAttribute('aria-pressed', 'false');
   expect(storage).toHaveTextContent('Your pack');
@@ -107,7 +107,7 @@ test('storage controls switch illustrative ownership and capacity with readable 
   await act(async () => country.click());
   expect(pack).toHaveAttribute('aria-pressed', 'false');
   expect(country).toHaveAttribute('aria-pressed', 'true');
-  expect(storage).toHaveTextContent('Country warehouse');
+  expect(storage).toHaveTextContent('Warehouse');
   expect(storage).toHaveTextContent('920 / 1,000');
   expect(Array.from(storage.querySelectorAll('span')).map((item) => item.textContent?.trim())).toEqual(
     expect.arrayContaining(['Available 560', 'In queued work 240', 'Listed for sale 120', 'Free 80']),

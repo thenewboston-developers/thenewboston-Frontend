@@ -69,7 +69,7 @@ it('shows what waits in the buildings, where it goes, and collects it all in one
   expect(collect).toHaveBeenCalledWith('collect_all');
   expect(container.querySelector('[role="dialog"]')).toBeNull();
   await act(async () => trigger.click());
-  await act(async () => button('See the stores').click());
+  await act(async () => button('Warehouse and food store').click());
   expect(go).toHaveBeenCalledWith('pack');
 });
 

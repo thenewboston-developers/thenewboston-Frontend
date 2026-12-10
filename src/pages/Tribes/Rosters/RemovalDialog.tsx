@@ -4,7 +4,7 @@ import {ArrowRight, Flame, Hammer, Info, LoaderCircle, Undo2, Users} from 'lucid
 import {Tribe, TribesInventory, TribesMember, TribesRemoval, TribesRemovalWork, TribesState} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
-import {count, label, plural} from '../common';
+import {count, label, plural, storesOf} from '../common';
 import PlayerAvatar from '../components/PlayerAvatar';
 import {jobIcon, jobTitle, KIND_WORDS} from '../Workers/model';
 
@@ -79,7 +79,7 @@ const RemovalDialog = ({busy, check, country, member, onClose, onConfirm, state}
     const fate = workFate(job);
     return (
       <S.RemovalJob key={job.id}>
-        <ItemIcon item={jobIcon(job)} size={30} />
+        <ItemIcon item={jobIcon(state, job)} size={30} />
         <div>
           <strong>
             {jobTitle(state, job)}
@@ -105,7 +105,7 @@ const RemovalDialog = ({busy, check, country, member, onClose, onConfirm, state}
             <>
               {renderGoods(removal.returned, removal.returned_tnb)}
               <p>
-                Unused materials go back to country storage
+                Unused materials go back to the {storesOf(state.catalog, Object.keys(removal.returned))}
                 {removal.returned_tnb > 0 ? ', and the TNB set aside for land goes back to the treasury.' : '.'}
               </p>
             </>
@@ -139,8 +139,9 @@ const RemovalDialog = ({busy, check, country, member, onClose, onConfirm, state}
       <Info aria-hidden size={16} />
       <div>
         <strong>The exact amounts could not be worked out right now.</strong> These are the rules. All of {name}’s
-        unfinished work stops. Unused materials that came from country storage, and TNB set aside for land, return to{' '}
-        {country.name}. Materials from {name}’s own pack that were set aside for that work are lost for good.
+        unfinished work stops. Unused materials that came from the warehouse or the food store, and TNB set aside for
+        land, return to {country.name}. Materials from {name}’s own pack that were set aside for that work are lost for
+        good.
       </div>
     </S.RemovalRules>
   );
@@ -183,8 +184,8 @@ const RemovalDialog = ({busy, check, country, member, onClose, onConfirm, state}
         )}
         {renderEffects()}
         <S.RemovalNote>
-          {name} keeps their wallet, pack and own market listings, and can no longer use the country’s storage, treasury
-          or chat. Everything {name} already finished stays with {country.name}.
+          {name} keeps their wallet, pack and own market listings, and can no longer use the warehouse, food store,
+          treasury or chat. Everything {name} already finished stays with {country.name}.
         </S.RemovalNote>
       </S.RemovalBody>
       <S.RemovalFooter>

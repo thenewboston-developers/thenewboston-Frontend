@@ -297,7 +297,7 @@ test('offers the treasury when the wallet cannot cover the order', async () => {
   expect(button('Buy')).toBeEnabled();
   await submitOrder();
   expect(action).toHaveBeenCalledWith('fill_listings', {account: 'tribe', orders: [{listing_id: 21, quantity: 5}]});
-  expect(container).toHaveTextContent('Bought 5 timber for 15 TNB. They are in country storage.');
+  expect(container).toHaveTextContent('Bought 5 timber for 15 TNB. They are in the warehouse.');
 });
 
 test('offers no other account when it could not take the whole order', async () => {

@@ -9,9 +9,11 @@ interface CustomLinkifyProps {
   children: ReactNode;
 }
 
-const Linkify: SFC<CustomLinkifyProps> = ({children}) => {
+// Turns the web addresses in its text into links that open in a new tab. A class name is given to each link, so a
+// page can style them for the ground they are written on.
+const Linkify: SFC<CustomLinkifyProps> = ({children, className}) => {
   const componentDecorator = (href: string, text: string, key: number) => (
-    <S.Anchor href={href} key={key} rel="noopener noreferrer" target="_blank">
+    <S.Anchor className={className} href={href} key={key} rel="noopener noreferrer" target="_blank">
       {text}
     </S.Anchor>
   );

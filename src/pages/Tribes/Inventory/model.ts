@@ -1,6 +1,6 @@
 import {Tribe, TribesAccount, TribesActionData, TribesCapacity, TribesState, TribesStore} from 'types/tribes';
 
-import {count, itemKind, label, plural, siteLink, storeOf} from '../common';
+import {count, itemKind, label, plural, siteLink, storeOf, storesOf} from '../common';
 import {availableRoom} from '../economy';
 
 // Where goods can sit. A player's pack is theirs alone; the warehouse (materials) and the food store (food) belong
@@ -493,11 +493,11 @@ export const packLevelText = ({each, level, max}: PackLevel) =>
 export const costText = (cost: [string, number][]) => listText(cost.map(([item, amount]) => goodsName(item, amount)));
 
 // The country store, or stores, that keep the goods a price is paid in
-export const costStore = (catalog: TribesState['catalog'], cost: [string, number][]) => {
-  const food = cost.map(([item]) => isFood(catalog, item));
-  if (food.every(Boolean)) return 'food store';
-  return food.some(Boolean) ? 'warehouse and food store' : 'warehouse';
-};
+export const costStore = (catalog: TribesState['catalog'], cost: [string, number][]) =>
+  storesOf(
+    catalog,
+    cost.map(([item]) => item),
+  );
 
 // Whether the next level of the pack can be paid for now, and from where. The whole price comes from one place, as
 // the materials of all work do: the player's own pack when it holds enough, otherwise their country's storage. When

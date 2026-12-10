@@ -1,4 +1,4 @@
-// What puts something on the market: goods at a price of one's own, from the pack or from the country's stores, and
+// What puts something on the market: goods at a price of one's own, from the pack or from the country's warehouse, and
 // one of the country's weapons, which only the leader sells. The market keeps a short case for doing so beside its
 // list, and each form opens in a dialog from there, so the market itself stays a list to shop from.
 
@@ -8,7 +8,17 @@ import {Coins, Hammer, PackageOpen, Plus, Swords, Tag, Undo2, X} from 'lucide-re
 import {TribesAccount, TribesPanelProps, TribesUnit} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
-import {AccountField, ActionForm, count, label, NumberField, wholeNumber} from '../common';
+import {
+  AccountField,
+  ActionForm,
+  count,
+  countryStore,
+  goodsPlace,
+  label,
+  NumberField,
+  sentenceStart,
+  wholeNumber,
+} from '../common';
 import {strength} from '../Military/model';
 import {placeName} from '../places';
 import useBlockerTracking from '../useBlockerTracking';
@@ -175,7 +185,9 @@ export const CreateListing = ({
   const guide = priceGuide(state, item);
   const name = label(item).toLowerCase();
   const open = state.listings.filter((listing) => listing.quantity > 0 && listing.user_id === state.viewer?.id).length;
-  const store = account === 'personal' ? 'Your pack' : 'Country storage';
+  // The country keeps food in its food store and everything else in its warehouse
+  const place = goodsPlace(state.catalog, account, item);
+  const store = sentenceStart(place);
   const total = Number(price) * Number(quantity);
   let materialsBlocked: boolean | undefined = false;
   if (selling && (!held[item] || Number(quantity) > held[item]))
@@ -194,8 +206,12 @@ export const CreateListing = ({
   let problem = '';
   if (open >= LISTING_LIMIT)
     problem = `You have ${LISTING_LIMIT} open listings, the most allowed. Cancel one to place another.`;
-  else if (selling && !stocked.length) problem = `${store} has nothing to sell yet.`;
-  else if (selling && !held[item]) problem = `There is no ${name} in ${PLACES.goods[account]}.`;
+  else if (selling && !stocked.length)
+    problem =
+      account === 'personal'
+        ? 'Your pack has nothing to sell yet.'
+        : 'The warehouse and food store have nothing to sell yet.';
+  else if (selling && !held[item]) problem = `There is no ${name} in ${place}.`;
   else if (selling && Number(quantity) > held[item]) problem = `${store} holds only ${count(held[item])} ${name}.`;
   else if (!selling && total > available)
     problem = `This needs ${count(total - available)} TNB more than ${PLACES.tnb[account]} holds.`;
@@ -207,13 +223,13 @@ export const CreateListing = ({
     if (selling)
       return (
         <S.Hint>
-          {count(held[item])} {name} ready in {PLACES.goods[account]}. Listed goods keep their storage space until they
-          sell or you cancel.
+          {count(held[item])} {name} ready in {place}. Listed goods keep their storage space until they sell or you
+          cancel.
         </S.Hint>
       );
     return (
       <S.Hint>
-        {count(available)} TNB in {PLACES.tnb[account]}. Keep room in {PLACES.goods[account]} for the goods you receive.
+        {count(available)} TNB in {PLACES.tnb[account]}. Keep room in {place} for the goods you receive.
       </S.Hint>
     );
   };
@@ -310,6 +326,7 @@ export const CreateListing = ({
           </S.PriceGuide>
         )}
         <AccountField
+          country={selling ? countryStore(state.catalog, [item]) : undefined}
           label={selling ? 'Sell from' : 'Pay from'}
           mode={selling ? 'goods' : 'tnb'}
           onChange={(next) => {

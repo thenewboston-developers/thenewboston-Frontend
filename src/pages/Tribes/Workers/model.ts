@@ -4,7 +4,7 @@
 
 import {Tribe, TribesAccount, TribesJob, TribesPlot, TribesSiteName, TribesState, TribesStore} from 'types/tribes';
 
-import {count, isPlaced, label, plural, storeOf} from '../common';
+import {count, isPlaced, label, plural, storeOf, whole} from '../common';
 import {placeName} from '../places';
 
 type Catalog = TribesState['catalog'];
@@ -369,13 +369,17 @@ export const jobProgress = (job: TribesJob, now: number) => {
 
 export const jobSeconds = (job: TribesJob) => Math.max(0, (Date.parse(job.end_at) - Date.parse(job.start_at)) / 1000);
 
-// A land claim has no item of its own, so it is named and pictured by the plot being claimed
-export const jobIcon = (job: TribesJob) => (job.kind === 'settle' ? 'plains' : job.item);
-
 // The plot a job is tied to: the one gathered from, built on or claimed, or the one its furnace or workshop stands
 // on. A craft done by hand happens nowhere in particular.
 export const jobPlot = (state: TribesState, job: TribesJob) =>
   job.plot_id === null ? undefined : state.plots.find((plot) => plot.id === job.plot_id);
+
+// A claim has no item of its own, so it is named and pictured by the plot being claimed: open water for a plot of
+// sea, and a field for land
+export const jobIcon = (state: TribesState, job: TribesJob) => {
+  if (job.kind !== 'settle') return job.item;
+  return jobPlot(state, job)?.terrain === 'sea' ? 'sea' : 'plains';
+};
 
 // Where the viewer's job happens and where what it makes ends up. A country has one furnace and one workshop, so work
 // there is placed by the building and not by its plot. Gathered goods go to the gatherer's pack, and crafted goods go
@@ -503,7 +507,7 @@ export const supplyShades = (plots: TribesPlot[], item: string): Record<number, 
 export const gatheringDescription = (plot: TribesPlot, item: string) => {
   const detail = plot.gathering?.[item];
   if (!detail) return 'Supply and yield unavailable';
-  return `${count(detail.remaining)} left · ${plural(detail.workers, 'other worker')} · ${plural(detail.buildings, 'building')} · ~${count(detail.estimated_hour_yield)} next hour`;
+  return `${whole(detail.remaining)} left · ${plural(detail.workers, 'other worker')} · ${plural(detail.buildings, 'building')} · ~${whole(detail.estimated_hour_yield)} next hour`;
 };
 
 // The viewer's own gathers that ended early because their pack was full, the latest first. A gather that has stopped
