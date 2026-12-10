@@ -796,7 +796,7 @@ const WorldMap = ({
           )}
           <M.Key>
             <M.Swatch $pattern="reserved" />
-            Claim in progress
+            Settlement in progress
           </M.Key>
           {ranges.length > 0 && (
             <M.Key>

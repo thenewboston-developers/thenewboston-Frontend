@@ -445,7 +445,7 @@ const World = ({act, busy, canPlay, go, now, state, tribe, uploadEmblem}: Tribes
           disabled={busy || !!plot.claim || !!blocker}
           onClick={() => act('purchase_land', {plot_id: plot.id})}
         >
-          {plot.claim ? 'Claim in progress' : 'Claim this plot'}
+          {plot.claim ? 'Settlement in progress' : 'Claim this plot'}
         </S.Button>
       </div>
     );

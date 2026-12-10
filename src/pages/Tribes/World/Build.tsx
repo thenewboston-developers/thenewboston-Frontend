@@ -274,17 +274,25 @@ export const shelfNote = ({
   const kindOf = (item: string) => buildProblem({item, now, source, state})?.kind;
   // The work does not fit, which the server refuses before it looks at the materials
   const late = choices.filter((item) => kindOf(item) === 'end' || kindOf(item) === 'queue');
-  // What materials alone would settle: not a furnace or workshop the country already has, nor a weapon that waits for
-  // a workshop. Their own cards say so.
-  const open = choices.filter((item) => kindOf(item) !== 'only' && kindOf(item) !== 'facility');
-  const short = open.filter((item) => lacking(inputsOf(item), stock).length > 0);
+  // Count every visible option's materials, even when another requirement also prevents building it.
+  const short = choices.filter((item) => lacking(inputsOf(item), stock).length > 0);
+  const missingFacilities = choices.flatMap((item) => {
+    const facility = catalog.recipes[item]?.facility;
+    return facility && !hasFacility(state, facility) ? [facility] : [];
+  });
+  const requirements = Array.from(new Set(missingFacilities)).map((facility) => {
+    const total = missingFacilities.filter((entry) => entry === facility).length;
+    return `${plural(total, 'option')} ${total === 1 ? 'requires' : 'require'} a finished ${label(facility).toLowerCase()}.`;
+  });
+  const withRequirements = (text: string) => [text, ...requirements].join(' ');
   if (late.length && late.length >= choices.filter((item) => kindOf(item) === 'materials').length) {
     const ends = late.filter((item) => kindOf(item) === 'end');
     if (ends.length > late.length / 2)
       return {kind: 'end', text: `The tournament ends before ${scope(late, choices)} could be finished.`};
     return {kind: 'queue', text: `Your work queue is too full for ${scope(late, choices)}.`};
   }
-  if (!short.length) return {kind: 'ready', text: `${place} has the materials for ${scope(open, choices)}.`};
+  if (!short.length)
+    return {kind: 'ready', text: withRequirements(`${place} has the materials for ${scope(choices, choices)}.`)};
   // Every material some card lacks, in the order the catalog lists goods
   const listed = (good: string) => (catalog.items.includes(good) ? catalog.items.indexOf(good) : catalog.items.length);
   const goods = Array.from(new Set(short.flatMap((item) => lacking(inputsOf(item), stock)))).sort(
@@ -298,12 +306,24 @@ export const shelfNote = ({
     short.filter((item) => lacking(inputsOf(item), elsewhere).length > 0).length < short.length
       ? OTHER[source]
       : undefined;
-  // The cards that are short all cost the same, as every building does, so the cost is worth saying in full
+  // Keep exact quantities when the options share one recipe, including a single option on a sea plot.
   const alike = short.every((item) => JSON.stringify(inputsOf(item)) === JSON.stringify(inputsOf(short[0])));
+  if (short.length === choices.length && !alike)
+    return {
+      fetch,
+      kind: 'materials',
+      other,
+      text: withRequirements(`${place} lacks materials for all ${count(choices.length)} options.`),
+    };
   if (!alike) {
     // Weapons and defenses are each made of their own goods, and a long list of them says less than "materials"
     const names = goods.length > 4 ? 'materials' : listWords(goods.map((entry) => pluralName(catalog, entry)));
-    return {fetch, kind: 'materials', other, text: `${place} is short of ${names} for ${scope(short, choices)}.`};
+    return {
+      fetch,
+      kind: 'materials',
+      other,
+      text: withRequirements(`${place} is short of ${names} for ${scope(short, choices)}.`),
+    };
   }
   const buildings = choices.filter((item) => catalog.buildings[item]);
   let subject = `${count(short.length)} of the ${count(choices.length)} here need`;
@@ -315,7 +335,7 @@ export const shelfNote = ({
   const held = listWords(
     goods.map((entry) => (stock?.[entry] ? goodsName(entry, stock[entry]) : `no ${pluralName(catalog, entry)}`)),
   );
-  return {fetch, kind: 'materials', other, text: `${subject} ${costs}. ${place} has ${held}.`};
+  return {fetch, kind: 'materials', other, text: withRequirements(`${subject} ${costs}. ${place} has ${held}.`)};
 };
 
 // What a card says the thing is for

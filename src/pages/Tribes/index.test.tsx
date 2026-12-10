@@ -1202,7 +1202,7 @@ test('keeps the building in hand while Shift is held, until the materials for an
   expect(menuCard('House')).toHaveAttribute('aria-pressed', 'false');
   expect(menuCard('House')).toHaveAttribute('aria-disabled', 'true');
   expect(menuNote()).toHaveTextContent(
-    'The house needs 20 timber and 20 stone. The warehouse has no timber and no stone.',
+    'The warehouse is short of timber, stone and lumber for 2 of the 4 here. 1 option requires a finished workshop.',
   );
   expect(map('Plot map: choose')).toBeNull();
 });
@@ -1336,7 +1336,9 @@ test('says on a card why it cannot be built yet, and why an upgrade cannot be qu
   );
   expect(menuCard('House')).toHaveAttribute('aria-disabled', 'true');
   // The shortfall is said once, above the cards, with the way to end it. The card keeps to what a house is for.
-  expect(menuNote()).toHaveTextContent('The house needs 20 timber and 20 stone. The warehouse has no stone.');
+  expect(menuNote()).toHaveTextContent(
+    'The warehouse is short of stone and lumber for 2 of the 4 here. 1 option requires a finished workshop.',
+  );
   expect(menuCard('House')).toHaveTextContent('A home for one more citizen.');
   expect(menuCard('House')).not.toHaveTextContent('Short of');
   // Such a card puts nothing in hand
@@ -1422,7 +1424,9 @@ test('sends a player from the build menu to gather what it is short of, with the
   state.viewer!.inventory = {timber: 20};
   await render('world');
   await act(async () => container.querySelector<HTMLInputElement>('input[name="source"][value="personal"]')!.click());
-  expect(menuNote()).toHaveTextContent('The house needs 20 timber and 20 stone. Your pack has no stone.');
+  expect(menuNote()).toHaveTextContent(
+    'Your pack is short of stone and lumber for 2 of the 4 here. 1 option requires a finished workshop.',
+  );
   await act(async () => button('Gather stone').click());
   // Work opens with the gather form on stone. What is gathered always goes to the gatherer's pack, so the
   // form asks for no place to deliver it.
@@ -1524,7 +1528,7 @@ test('shows what claiming a neighbouring plot costs, why it cannot be claimed an
   await render('world?plot=2');
   expect(container).toHaveTextContent('India is claiming this plot. Settling takes 2h 0m. sam’s claim ends around');
   expect(container).toHaveTextContent('2h 0m from now.');
-  expect(button('Claim in progress')).toBeDisabled();
+  expect(button('Settlement in progress')).toBeDisabled();
 });
 
 // The country's own buildings as a plot's detail lists them
