@@ -363,7 +363,7 @@ const Market = (props: TribesPanelProps) => {
       return (
         <S.Banner $tone="neutral">Trading has closed. These listings were open when the tournament ended.</S.Banner>
       );
-    if (closed) return <S.Banner $tone="neutral">Trading is closed while the final battle is fought.</S.Banner>;
+    if (closed) return <S.Banner $tone="neutral">Trading is closed after the tournament ends.</S.Banner>;
     if (!tribe)
       return (
         <S.Callout>
@@ -747,7 +747,8 @@ const Market = (props: TribesPanelProps) => {
               <Swords aria-hidden size={18} />
               <span>
                 <strong>Weapons are sold where they stand.</strong> Only a leader lists one, and only a leader buys one,
-                for the country. A listed weapon has no target and does not fight. Defenses are never sold.
+                for the country. A listed weapon cannot fire. Its health and ammunition stay with it when sold. Defenses
+                are never sold.
               </span>
             </li>
             <li>

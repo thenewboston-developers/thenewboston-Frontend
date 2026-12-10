@@ -192,9 +192,23 @@ export interface TribesApplicationReceivedPayload extends TribesNoticePayload {
   status: TribesRequestStatus;
 }
 
+export interface TribesAttackPayload extends TribesNoticePayload {
+  attack_id: number;
+  attacker: TribesNoticePayload['tribe'];
+  defender: TribesNoticePayload['tribe'];
+  lands_at: string;
+  notification_type: NotificationType.TRIBES_ATTACK_INCOMING | NotificationType.TRIBES_ATTACK_LANDED;
+  result?: {landed: number; stopped: number; wasted: number};
+  sent: number;
+  target_id: number;
+  target_item: string;
+  target_plot_id: number;
+  weapons: {damage: number; id: number; item: string; plot_id: number}[];
+}
+
 export interface TribesBattleSoonPayload extends TribesNoticePayload {
   ends_at: string;
-  notification_type: NotificationType.TRIBES_BATTLE_SOON;
+  notification_type: NotificationType.TRIBES_BATTLE_SOON | NotificationType.TRIBES_TOURNAMENT_ENDING;
 }
 
 export interface TribesCountryHungryPayload extends TribesNoticePayload {
@@ -320,6 +334,7 @@ export interface TribesTournamentFinishedPayload extends TribesNoticePayload {
 export type TribesNotificationPayload =
   | TribesApplicationAnsweredPayload
   | TribesApplicationReceivedPayload
+  | TribesAttackPayload
   | TribesBattleSoonPayload
   | TribesCountryHungryPayload
   | TribesElectionClosedPayload

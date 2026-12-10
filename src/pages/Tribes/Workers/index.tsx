@@ -15,8 +15,7 @@ const closedReason = ({canPlay, now, state, tribe}: TribesPanelProps) => {
   if (canPlay) return null;
   if (!state.viewer) return 'Sign in to queue work.';
   if (state.tournament.status === 'finished') return 'This tournament is over. Work can no longer be queued.';
-  if (now >= Date.parse(state.tournament.ends_at))
-    return 'The final battle cutoff has passed. Work can no longer be queued.';
+  if (now >= Date.parse(state.tournament.ends_at)) return 'The tournament has ended. Work can no longer be queued.';
   if (!tribe) return 'Join a country to gather, craft and build.';
   return 'Work cannot be queued right now.';
 };

@@ -227,6 +227,9 @@ const Notification: SFC<NotificationProps> = ({className, notification}) => {
         };
       case NotificationType.TRIBES_APPLICATION_ANSWERED:
       case NotificationType.TRIBES_APPLICATION_RECEIVED:
+      case NotificationType.TRIBES_ATTACK_INCOMING:
+      case NotificationType.TRIBES_ATTACK_LANDED:
+      case NotificationType.TRIBES_TOURNAMENT_ENDING:
       case NotificationType.TRIBES_BATTLE_SOON:
       case NotificationType.TRIBES_COUNTRY_HUNGRY:
       case NotificationType.TRIBES_ELECTION_CLOSED:

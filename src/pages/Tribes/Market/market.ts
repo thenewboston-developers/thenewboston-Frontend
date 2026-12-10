@@ -226,11 +226,22 @@ export const priceGuide = (state: TribesState, item: string) => {
   };
 };
 
-// What a weapon listing says beside the weapon's name: what the weapon does and, for its own country only, where it
-// stands. Other countries are not told where a weapon for sale stands.
+// Health and ammunition remain with a weapon through a trade.
 export const weaponFacts = (state: TribesState, tribe: Tribe | undefined, listing: TribesListing) => {
-  const worth = strength(state.catalog, listing.item);
-  const unit = state.units.find((entry) => entry.id === listing.unit_id && entry.tribe_id === tribe?.id);
+  const unit = state.units.find((entry) => entry.id === listing.unit_id);
   const plot = unit && state.plots.find((entry) => entry.id === unit.plot_id);
-  return unit && plot ? `${worth} · ${placeName(state, plot)}, tile ${unit.x + 1}, ${unit.y + 1}` : worth;
+  const maximum = unit?.max_health ?? state.catalog.units[listing.item]?.damage;
+  const health = unit
+    ? `${unit.health ?? maximum}/${maximum} health · ${unit.armed === false ? 'Needs ammunition' : 'Armed'}`
+    : '';
+  const worth = [
+    strength(state.catalog, listing.item),
+    health,
+    unit?.targeted ? 'Under attack: cannot be bought yet' : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return unit && plot && unit.tribe_id === tribe?.id
+    ? `${worth} · ${placeName(state, plot)}, tile ${unit.x + 1}, ${unit.y + 1}`
+    : worth;
 };

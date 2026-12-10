@@ -12,6 +12,9 @@ import {EntityCard} from './Details';
 // The test tournament's server time
 const NOW = Date.parse('2026-12-10T12:00:00Z');
 
+jest.mock('api/tribes', () => ({checkTribesAttack: jest.fn()}));
+jest.mock('../useTribes', () => ({errorMessage: () => 'Could not check attack.'}));
+
 let container: HTMLDivElement;
 let root: Root;
 const action = jest.fn();

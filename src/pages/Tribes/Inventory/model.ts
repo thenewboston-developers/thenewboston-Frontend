@@ -557,8 +557,7 @@ export const closedReason = (state: TribesState, tribe: Tribe | undefined, canPl
   if (!state.viewer) return 'Sign in to see your pack and move goods.';
   if (state.tournament.status === 'finished') return 'This tournament is over. Goods are shown as it ended.';
   if (state.tournament.status === 'upcoming') return 'Goods and TNB start moving when the tournament begins.';
-  if (now >= Date.parse(state.tournament.ends_at))
-    return 'The final battle cutoff has passed. Goods and TNB can no longer move.';
+  if (now >= Date.parse(state.tournament.ends_at)) return 'The tournament has ended. Goods and TNB can no longer move.';
   if (!tribe) return 'Join a country to move goods or TNB. Your pack stays with you.';
   return 'Moving goods is closed right now.';
 };

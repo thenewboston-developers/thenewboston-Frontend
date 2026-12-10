@@ -121,7 +121,7 @@ export interface TribesJob {
   id: number;
   user_id: number;
   tribe_id: number;
-  kind: 'gather' | 'craft' | 'build' | 'settle' | 'upgrade';
+  kind: 'gather' | 'craft' | 'build' | 'settle' | 'upgrade' | 'repair' | 'rearm';
   item: string;
   // The building, defense or weapon a construction or upgrade works on
   building_id?: number;
@@ -148,17 +148,16 @@ export interface TribesJob {
   destination: TribesAccount | null;
 }
 // A finished weapon or defense. It stands on the tile it was built on and belongs to its country.
-export interface TribesUnit {
+export interface TribesUnit extends TribesHealth {
   id: number;
   tribe_id: number;
   controller_id: number | null;
   item: string;
   quantity: number;
   plot_id: number;
-  // A weapon's aim. Left out for other countries' weapons while the tournament runs. Null for a weapon with no
-  // target, which does not fight, and for one that is listed for sale.
+  // Legacy archived snapshots may contain standing aims; current tournaments use attacks.
   target_id?: number | null;
-  valid_target_ids: number[];
+  valid_target_ids?: number[];
   x: number;
   y: number;
   size: number;
@@ -249,6 +248,49 @@ export interface TribesMessage {
   images?: TribesMessageImage[];
   // Set while the message is pinned. Everyone in the conversation sees the same pins.
   pinned?: TribesPin | null;
+}
+// Health and recovery are priced by the server. Construction and protected buildings have no health.
+export interface TribesHealth {
+  health?: number | null;
+  max_health?: number | null;
+  armed?: boolean | null;
+  targetable?: boolean;
+  targeted?: boolean;
+  recovery_job_id?: number | null;
+  repair?: {inputs: TribesInventory; seconds: number} | null;
+  rearm?: {inputs: TribesInventory; seconds: number} | null;
+}
+export interface TribesAttackForecast {
+  target_id: number;
+  target_plot_id: number;
+  target_tribe_id: number;
+  target_item: string;
+  distance: number;
+  lands_at: string;
+  sent: number;
+  stopped: number;
+  landed: number;
+  wasted: number;
+  score: number;
+  defenses: {id: number; item: string; health: number; damage: number; remaining: number}[];
+  target_health: number;
+  target_remaining: number;
+  ammunition: TribesInventory;
+}
+export interface TribesFlight {
+  id: number;
+  attacker_id: number;
+  target_tribe_id: number;
+  target_id: number;
+  target_plot_id: number;
+  target_item: string;
+  launched_at: string;
+  lands_at: string;
+  status: 'in_flight' | 'landed';
+  weapons: {id: number; item: string; plot_id: number; damage: number}[];
+  sent: number;
+  forecast: TribesAttackForecast;
+  result: TribesAttackForecast | null;
 }
 export interface TribesAttack {
   unit_id: number;
@@ -392,6 +434,8 @@ export interface TribesState {
     topic?: 'land' | 'market' | 'stores' | 'tribe' | 'work';
     created_at: string;
   }[];
+  attacks?: TribesFlight[];
+  standings?: TribesStanding[];
   battle: null | {standings: TribesStanding[]; attacks: TribesAttack[]};
   // The awards for citizens. Empty until the tournament is finished, and a server that leaves them out gives none.
   awards?: TribesAward[];
@@ -540,7 +584,7 @@ export interface TribesInviteCandidate {
   eligible: boolean;
   reason: string | null;
 }
-export interface TribesBuilding {
+export interface TribesBuilding extends TribesHealth {
   id: number;
   item: string;
   x: number;

@@ -3,8 +3,10 @@ import {ArrowRight} from 'lucide-react';
 import {TribesPanelProps} from 'types/tribes';
 
 import Activity from '../Activity';
+import Flights from '../Combat/Flights';
 import {marketLink} from '../common';
 import EmptyState from '../components/EmptyState';
+import {Standings} from '../History';
 import Messages from '../Messages';
 import {ElectionCallout} from '../Rosters/ElectionCard';
 import {requestView} from '../Rosters/membership';
@@ -65,6 +67,8 @@ const Dashboard = (props: TribesPanelProps) => {
       <ElectionCallout country={tribe} go={go} now={now} state={state} />
       <OverthrowCallout country={tribe} go={go} now={now} state={state} />
       <Briefing {...props} />
+      <Flights go={go} now={now} state={state} tribe={tribe} />
+      <Standings go={go} state={state} tribe={tribe} />
       <Vitals canPlay={canPlay} go={go} now={now} state={state} tribe={tribe} />
       <Storage go={go} state={state} tribe={tribe} />
       <WorkerQueue {...props} overview />

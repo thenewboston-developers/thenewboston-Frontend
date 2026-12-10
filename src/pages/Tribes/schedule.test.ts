@@ -42,10 +42,10 @@ describe('where a tournament stands in time', () => {
   });
 
   it('counts down to the final battle while the tournament runs', () => {
-    expect(timing({...tournament, status: 'active'}, Date.parse('2026-12-08T06:00:00Z'))).toBe('Final battle in 6h 0m');
-    expect(timing({...tournament, status: 'active'}, Date.parse('2026-12-08T12:00:01Z'))).toBe(
-      'Final battle under way',
+    expect(timing({...tournament, status: 'active'}, Date.parse('2026-12-08T06:00:00Z'))).toBe(
+      'Tournament ends in 6h 0m',
     );
+    expect(timing({...tournament, status: 'active'}, Date.parse('2026-12-08T12:00:01Z'))).toBe('Tournament ending');
   });
 
   it('says when a finished tournament ended', () => {

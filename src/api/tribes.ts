@@ -2,6 +2,7 @@ import axios from 'axios';
 
 import {
   TribesActionData,
+  TribesAttackForecast,
   TribesChatUnread,
   TribesDiplomacyUnread,
   TribesInviteCandidate,
@@ -167,5 +168,20 @@ export const getTribesPlot = async (
     params: {tournament_id: tournamentId},
     signal,
   });
+  return response.data;
+};
+
+// A live forecast; this never launches an attack or spends ammunition.
+export const checkTribesAttack = async (
+  tournamentId: number,
+  targetId: number,
+  unitIds: number[],
+  signal?: AbortSignal,
+): Promise<TribesAttackForecast> => {
+  const response = await axios.post(
+    `${BASE_URL}/attacks/check`,
+    {tournament_id: tournamentId, target_id: targetId, unit_ids: unitIds},
+    {...authorizationHeaders(), signal},
+  );
   return response.data;
 };

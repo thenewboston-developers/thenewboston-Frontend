@@ -1,4 +1,4 @@
-// What a country can build for the final battle, to compare before anything is built: every weapon with what it
+// What a country can build for the attacks, to compare before anything is built: every weapon with what it
 // deals, how far it reaches, which countries it could be aimed at from the country's own ground, what it costs and how
 // long it takes, and every defense with what it blocks. Both are built from the build menu in World.
 
@@ -91,8 +91,8 @@ const Catalog = ({
     <S.Card>
       <h2>What can be built</h2>
       <S.Muted>
-        Range counts whole plots, over land and sea alike. Damage counts once a weapon is aimed at a country in its
-        range.
+        Range counts whole plots from the weapon to the chosen target. Health equals weapon damage; a damaged weapon
+        fires at full strength until knocked out.
         {lacking.map((facility) => (
           <M.Lacking key={facility}>
             {' '}
@@ -159,7 +159,7 @@ const Catalog = ({
           <thead>
             <tr>
               <th>Defense</th>
-              <th>Blocks</th>
+              <th>Health</th>
               <th>Build cost</th>
               <th>Build time</th>
             </tr>

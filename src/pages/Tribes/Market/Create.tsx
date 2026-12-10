@@ -346,7 +346,7 @@ export const CreateListing = ({
 };
 
 // Only the elected leader lists the country's finished weapons, one at a time. A weapon is sold from where it
-// stands, so each is named by its plot and tile and by what it is aimed at, which also tells two of a kind apart.
+// stands, so each is named by its plot, tile, health and ammunition, which tell two of a kind apart.
 export const WeaponListing = ({
   act,
   busy,
@@ -363,24 +363,20 @@ export const WeaponListing = ({
   const owned = state.units.filter((entry) => entry.tribe_id === tribe?.id && !!catalog.units[entry.item]);
   // The ones not for sale yet, each kind in the catalog's order, plot by plot
   const weapons = owned
-    .filter((entry) => entry.listing_id == null)
+    .filter((entry) => entry.listing_id == null && !entry.targeted && !entry.recovery_job_id)
     .sort((a, b) => order.indexOf(a.item) - order.indexOf(b.item) || a.plot_id - b.plot_id || a.id - b.id);
   const chosen = weapons.find((entry) => String(entry.id) === unit);
 
-  // Where a weapon stands, and what it is aimed at
+  // Where a weapon stands, with its current health and ammunition
   const where = (entry: TribesUnit) => {
     const plot = state.plots.find((place) => place.id === entry.plot_id);
     const spot = `${plot ? placeName(state, plot) : `Plot #${entry.plot_id}`}, tile ${entry.x + 1}, ${entry.y + 1}`;
-    const target = state.tribes.find((country) => country.id === entry.target_id);
-    return `${spot}, ${target ? `aimed at ${target.name}` : 'no target'}`;
+    return `${spot}, ${entry.health ?? state.catalog.units[entry.item].damage} health, ${entry.armed === false ? 'needs ammunition' : 'armed'}`;
   };
 
   const renderChosen = () => {
     if (!chosen) return 'Choose which weapon to sell. Each is listed with where it stands.';
-    const target = state.tribes.find((country) => country.id === chosen.target_id);
-    return `${strength(catalog, chosen.item)}. ${
-      target ? `Listing it clears its target, ${target.name}.` : 'It has no target to lose.'
-    }`;
+    return `${strength(catalog, chosen.item)}. Its health and ammunition stay with it when sold.`;
   };
 
   const handleBuild = () => {
@@ -400,8 +396,8 @@ export const WeaponListing = ({
       titleId="market-weapon-title"
     >
       <S.Muted>
-        A listed weapon stays where it stands. It loses its target and does not fight until it is bought or you cancel
-        the listing. The leader who buys it places it on their own country’s land.
+        A listed weapon stays where it stands and cannot fire. Its health and ammunition stay with it when sold. The
+        leader who buys it places it on their own country’s land.
       </S.Muted>
       {weapons.length ? (
         <ActionForm
@@ -434,7 +430,7 @@ export const WeaponListing = ({
         <>
           <S.Hint>
             {owned.length
-              ? 'Every finished weapon of your country is listed already.'
+              ? 'Every finished weapon is already listed, pinned by an incoming attack, or undergoing recovery work.'
               : 'Your country has no finished weapon to sell. Weapons are built on your land, from the build menu in World.'}
           </S.Hint>
           {go && (

@@ -5,8 +5,6 @@ import {breakpoints} from 'styles';
 import {Actions as UActions} from '../Styles';
 import {easing, fonts, palette, shadows} from '../theme';
 
-import {WeaponStatus} from './model';
-
 // The part of the attack bar and what it is drawn in: green for what counts, gold for what only waits for a target,
 // red for what must be moved first, and a pale line for what is for sale
 const SPLIT = {counts: palette.leaf, idle: palette.gold, listed: '#cfc6ae', stranded: palette.ember};
@@ -382,30 +380,6 @@ export const OrdersName = styled.div`
     color: ${palette.muted};
     font-size: 12.5px;
     line-height: 1.4;
-  }
-`;
-
-// Whether the open weapon fights: green when it does, gold when it waits for the leader, plain while it is for sale
-export const OrdersStatus = styled.p<{$status: WeaponStatus}>`
-  align-items: flex-start;
-  color: ${({$status}) => {
-    if ($status === 'aimed') return '#2a6248';
-    return $status === 'listed' ? palette.muted : palette.goldDeep;
-  }};
-  display: flex;
-  font-size: 13px;
-  font-weight: 600;
-  gap: 7px;
-  line-height: 1.45;
-  margin: 0;
-
-  > svg {
-    color: ${({$status}) => {
-      if ($status === 'aimed') return palette.leaf;
-      return $status === 'listed' ? palette.faint : palette.gold;
-    }};
-    flex-shrink: 0;
-    margin-top: 2px;
   }
 `;
 

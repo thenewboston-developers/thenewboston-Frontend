@@ -88,6 +88,9 @@ describe('getNotificationPath', () => {
     expect(tribes(NotificationType.TRIBES_BATTLE_SOON, {ends_at: soon})).toBe('military');
     expect(tribes(NotificationType.TRIBES_BATTLE_SOON, {ends_at: past})).toBe('home');
     expect(tribes(NotificationType.TRIBES_TOURNAMENT_FINISHED)).toBe('home');
+    expect(tribes(NotificationType.TRIBES_TOURNAMENT_ENDING, {ends_at: soon})).toBe('military');
+    expect(tribes(NotificationType.TRIBES_ATTACK_INCOMING, {target_plot_id: 9})).toBe('world?plot=9');
+    expect(tribes(NotificationType.TRIBES_ATTACK_LANDED)).toBe('history');
   });
 
   it('opens the orders of a filled exchange order and nothing for unknown types', () => {

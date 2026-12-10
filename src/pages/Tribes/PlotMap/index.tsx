@@ -14,6 +14,7 @@ import {Check, CircleAlert, Hammer, X} from 'lucide-react';
 import {Tribe, TribesPlotDetail, TribesState} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
+import Health from '../Combat/Health';
 import {count, hasLevels, label, plural} from '../common';
 import IsoViewport, {MapLabel, MapPick, MapPin} from '../IsoMap/IsoViewport';
 import {PickGrid} from '../IsoMap/picking';
@@ -273,67 +274,79 @@ const PlotMap = ({
 
   const labels: MapLabel[] = useMemo(
     () =>
-      detail.buildings.flatMap((building): MapLabel[] => {
-        const at = {
-          h: 0.7 + building.size * 0.32,
-          x: building.x + building.size / 2,
-          y: building.y + building.size / 2,
-        };
-        const entry = fractions.find((fraction) => fraction?.id === building.id);
-        if (entry) {
-          const text = entry.fraction === null ? label(building.status) : `${Math.floor(entry.fraction * 100)}%`;
-          return [
-            {
-              ...at,
-              content: (
-                <>
-                  <Hammer aria-hidden size={11} />
-                  {text}
-                </>
-              ),
-              id: `work-${building.id}`,
-            },
-          ];
-        }
-        // What a production building holds until someone collects it. A full one has stopped. Only the country that
-        // owns the building is told.
-        const resource = catalog.buildings[building.item]?.resource;
-        if (resource && building.stored) {
-          const full = building.stored >= building.capacity;
-          return [
-            {
-              ...at,
-              content: full ? (
-                <M.LabelAlert>
-                  <CircleAlert aria-hidden size={11} />
-                  Full
-                </M.LabelAlert>
-              ) : (
-                <>
-                  <ItemIcon item={resource} size={13} />
-                  {count(building.stored)}
-                </>
-              ),
-              id: `output-${building.id}`,
-            },
-          ];
-        }
-        if (inUse.split(',').includes(String(building.id))) {
-          return [
-            {
-              ...at,
-              content: (
-                <>
-                  <Hammer aria-hidden size={11} />
-                  In use
-                </>
-              ),
-              id: `use-${building.id}`,
-            },
-          ];
-        }
-        return [];
-      }),
+      detail.buildings
+        .flatMap((building): MapLabel[] => {
+          const at = {
+            h: 0.7 + building.size * 0.32,
+            x: building.x + building.size / 2,
+            y: building.y + building.size / 2,
+          };
+          const entry = fractions.find((fraction) => fraction?.id === building.id);
+          if (entry) {
+            const text = entry.fraction === null ? label(building.status) : `${Math.floor(entry.fraction * 100)}%`;
+            return [
+              {
+                ...at,
+                content: (
+                  <>
+                    <Hammer aria-hidden size={11} />
+                    {text}
+                  </>
+                ),
+                id: `work-${building.id}`,
+              },
+            ];
+          }
+          // What a production building holds until someone collects it. A full one has stopped. Only the country that
+          // owns the building is told.
+          const resource = catalog.buildings[building.item]?.resource;
+          if (resource && building.stored) {
+            const full = building.stored >= building.capacity;
+            return [
+              {
+                ...at,
+                content: full ? (
+                  <M.LabelAlert>
+                    <CircleAlert aria-hidden size={11} />
+                    Full
+                  </M.LabelAlert>
+                ) : (
+                  <>
+                    <ItemIcon item={resource} size={13} />
+                    {count(building.stored)}
+                  </>
+                ),
+                id: `output-${building.id}`,
+              },
+            ];
+          }
+          if (inUse.split(',').includes(String(building.id))) {
+            return [
+              {
+                ...at,
+                content: (
+                  <>
+                    <Hammer aria-hidden size={11} />
+                    In use
+                  </>
+                ),
+                id: `use-${building.id}`,
+              },
+            ];
+          }
+          return [];
+        })
+        .concat(
+          detail.buildings
+            .filter((building) => building.health != null)
+            .map((building) => ({
+              h: 1.35 + building.size * 0.32,
+              x: building.x + building.size / 2,
+              y: building.y + building.size / 2,
+              id: `health-${building.id}`,
+              content: <Health compact entity={building} name={label(building.item)} />,
+            })),
+        ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [catalog.buildings, detail.buildings, inUse, progressKey],
   );
@@ -427,6 +440,7 @@ const PlotMap = ({
       <>
         <strong>{label(entity.item)}</strong>
         {status}
+        <Health entity={entity} name={label(entity.item)} />
         {job ? ` · ${Math.floor(jobFraction(job, now) * 100)}%` : ''}
         {entity.rate > 0 && <div>{count(entity.rate)} per hour</div>}
         {entity.stored !== undefined && makes && (

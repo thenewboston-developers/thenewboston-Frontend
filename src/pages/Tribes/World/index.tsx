@@ -13,6 +13,7 @@ import {
   TribesState,
 } from 'types/tribes';
 
+import Flights from '../Combat/Flights';
 import {count, date, distance, duration, label, memberName, ownedPlots, storesOf} from '../common';
 import Flag from '../components/Flag';
 import {goodsName, Selection} from '../Inventory/model';
@@ -84,6 +85,7 @@ const World = ({act, busy, canPlay, go, now, state, tribe, uploadEmblem}: Tribes
   // A building a link asked to open under the plot map: one of the country's own, as the Inventory page asks for the
   // warehouse, or the marketplace or town hall of the plot the link names
   const askedPlace = params.get('place') as TribesSiteName | null;
+  const askedTarget = Number(params.get('target')) || null;
   // The goods a link hands to the shipping depot to start with, and where they are taken from
   const askedGoods = useMemo<Selection | undefined>(() => {
     const good = params.get('item');
@@ -199,11 +201,7 @@ const World = ({act, busy, canPlay, go, now, state, tribe, uploadEmblem}: Tribes
     () => (held && item && plot && tribe ? countriesInRange(state, plot, item, tribe.id) : NONE),
     [held, item, plot, state, tribe],
   );
-  const target = !held && weapon ? state.units.find((unit) => unit.id === selected?.id)?.target_id : undefined;
-  const targets = useMemo(() => {
-    if (held) return reach.length ? reach.map((entry) => entry.id) : NONE;
-    return target ? [target] : NONE;
-  }, [held, reach, target]);
+  const targets = useMemo(() => (held && reach.length ? reach.map((entry) => entry.id) : NONE), [held, reach]);
   // What the plot map says about the spot while a weapon is in hand. A weapon aims at one country in its range, so one
   // that reaches none would not fight.
   let reachNote: string | undefined;
@@ -342,6 +340,14 @@ const World = ({act, busy, canPlay, go, now, state, tribe, uploadEmblem}: Tribes
 
   // A link that names one of the country's own buildings opens it once its plot is shown. A marketplace or a town
   // hall is opened on whichever plot the link names, since those open in any country.
+  useEffect(() => {
+    if (!askedTarget || !shown || answered.current === location.key) return;
+    if (shown.buildings.some((entry) => entry.id === askedTarget)) {
+      setSelection({id: askedTarget, kind: 'entity'});
+      answered.current = location.key;
+    }
+  }, [askedTarget, location.key, shown]);
+
   useEffect(() => {
     if (!askedPlace || !shown || answered.current === location.key) return;
     const site = tribe?.sites?.[askedPlace];
@@ -503,6 +509,7 @@ const World = ({act, busy, canPlay, go, now, state, tribe, uploadEmblem}: Tribes
         <WorldMap
           available
           focusId={focusId}
+          now={now}
           onSelect={handleSelectPlot}
           ranges={ranges}
           selectedId={plotId}
@@ -564,6 +571,7 @@ const World = ({act, busy, canPlay, go, now, state, tribe, uploadEmblem}: Tribes
                   state={state}
                 />
               </PlotStage>
+              {shown && <Flights go={go} now={now} plotId={shown.plot.id} state={state} tribe={tribe} />}
               {shown && inside && !page && (
                 <W.Opened aria-label={label(inside.item)} ref={openedBox} role="group" tabIndex={-1}>
                   {opened && renderPlace(opened)}

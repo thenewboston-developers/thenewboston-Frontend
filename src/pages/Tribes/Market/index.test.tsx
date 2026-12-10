@@ -399,12 +399,10 @@ test('lets the leader choose a weapon’s spot on the plot map, review the charg
     orders: [{listing_id: 23, plot_id: 1, quantity: 1, tile_x: 8, tile_y: 9}],
   });
   expect(review()).toHaveTextContent('Bought for 50 TNB from the treasury');
-  expect(review()).toHaveTextContent(
-    'The catapult stands on Capital, tile 9, 10. It arrived with no target, so it does not fight yet.',
-  );
+  expect(review()).toHaveTextContent('The catapult stands on Capital, tile 9, 10. It keeps its health and ammunition.');
   expect(dialogButton('Done')).toHaveFocus();
   // The Military page opens on the catapult, to aim it
-  await click(dialogButton('Aim it'));
+  await click(dialogButton('Open Military'));
   expect(go).toHaveBeenCalledWith('military?weapon=9');
   expect(dialog()).toBeNull();
 });
@@ -580,7 +578,7 @@ test('closes trading when the tournament ends', async () => {
 
 test('closes trading while the final battle is fought', async () => {
   await render({canPlay: false, now: Date.parse(state.tournament.ends_at)});
-  expect(container).toHaveTextContent('Trading is closed while the final battle is fought.');
+  expect(container).toHaveTextContent('Trading is closed after the tournament ends.');
   expect(button('Buy')).toBeUndefined();
 });
 
@@ -709,13 +707,13 @@ test('lets the leader list one of the country’s weapons from where it stands',
   await openForm('Sell a weapon');
   const weapons = card('market-weapon-title');
   expect(weapons).toHaveTextContent(
-    'A listed weapon stays where it stands. It loses its target and does not fight until it is bought or you cancel the listing.',
+    'A listed weapon stays where it stands and cannot fire. Its health and ammunition stay with it when sold.',
   );
   const select = weapons.querySelector<HTMLSelectElement>('[name="unit_id"]')!;
   expect(select).toHaveFocus();
   expect(Array.from(select.options, (option) => option.textContent)).toEqual([
     'Choose a weapon',
-    'Catapult · Capital, tile 3, 3, no target',
+    'Catapult · Capital, tile 3, 3, 80 health, armed',
   ]);
   await change(select, '9');
   await change(weapons.querySelector('[name="price"]'), '120');
@@ -731,7 +729,7 @@ test('lets the leader list one of the country’s weapons from where it stands',
   expect(dialog()).toBeNull();
 });
 
-test('tells the country’s weapons of one kind apart by where they stand and what they are aimed at', async () => {
+test('tells the country’s weapons of one kind apart by where they stand and their condition', async () => {
   state.plots = [
     ...state.plots,
     {id: 4, x: 0, y: 1, terrain: 'land', tribe_id: 1, country_code: 'US', price: 0, buildings: []},
@@ -752,14 +750,14 @@ test('tells the country’s weapons of one kind apart by where they stand and wh
   expect(select.querySelector('optgroup')).toBeNull();
   expect(Array.from(select.options, (option) => option.textContent)).toEqual([
     'Choose a weapon',
-    'Catapult · Capital, tile 12, 3, no target',
-    'Catapult · South land, tile 13, 3, aimed at India',
+    'Catapult · Capital, tile 12, 3, 80 health, armed',
+    'Catapult · South land, tile 13, 3, 80 health, armed',
   ]);
   expect(weapons).toHaveTextContent('Choose which weapon to sell. Each is listed with where it stands.');
   await change(select, '12');
-  expect(weapons).toHaveTextContent('80 damage, range 2 plots. Listing it clears its target, India.');
+  expect(weapons).toHaveTextContent('80 damage, range 2 plots. Its health and ammunition stay with it when sold.');
   await change(select, '11');
-  expect(weapons).toHaveTextContent('80 damage, range 2 plots. It has no target to lose.');
+  expect(weapons).toHaveTextContent('80 damage, range 2 plots. Its health and ammunition stay with it when sold.');
 });
 
 test('says so when every weapon of the country is listed already', async () => {
@@ -767,7 +765,9 @@ test('says so when every weapon of the country is listed already', async () => {
   await render();
   await openForm('Sell a weapon');
   const weapons = card('market-weapon-title');
-  expect(weapons).toHaveTextContent('Every finished weapon of your country is listed already.');
+  expect(weapons).toHaveTextContent(
+    'Every finished weapon is already listed, pinned by an incoming attack, or undergoing recovery work.',
+  );
   expect(weapons.querySelector('[name="unit_id"]')).toBeNull();
 });
 
@@ -789,16 +789,18 @@ test('says what a weapon for sale does, and where it stands only to its own coun
   ];
   await render();
   const [theirs, ours] = rows('Players and countries');
-  expect(theirs).toHaveTextContent('Catapult80 damage, range 2 plotsIndia');
+  expect(theirs).toHaveTextContent('Catapult80 damage, range 2 plots · 80/80 health · ArmedIndia');
   expect(theirs).not.toHaveTextContent('tile');
-  expect(ours).toHaveTextContent('Catapult80 damage, range 2 plots · Capital, tile 5, 7');
+  expect(ours).toHaveTextContent('Catapult80 damage, range 2 plots · 80/80 health · Armed · Capital, tile 5, 7');
   expect(ours).toHaveTextContent('Your listing');
   await click(radio('market-view', 'mine'));
-  expect(rows('United States')[0]).toHaveTextContent('80 damage, range 2 plots · Capital, tile 5, 7');
+  expect(rows('United States')[0]).toHaveTextContent(
+    '80 damage, range 2 plots · 80/80 health · Armed · Capital, tile 5, 7',
+  );
   // Cancelling leaves the weapon where it stands, without the target it lost when it was listed
   await click(button('Cancel'));
   expect(labelled('Confirm cancellation')).toHaveTextContent(
-    'The catapult stays where it stands. It has no target, so it fights again once it is aimed.',
+    'The catapult stays where it stands. It keeps its health and ammunition.',
   );
   await click(button('Cancel listing'));
   expect(action).toHaveBeenCalledWith('cancel_listing', {listing_id: 43});
@@ -972,4 +974,47 @@ test('says when the trade log could not be read, and reads it again when asked',
   expect(getTribesTrades).toHaveBeenCalledTimes(2);
   expect(container).toHaveTextContent('No trades yet');
   expect(radio('market-view', 'log').closest('label')).toHaveTextContent('Trades0');
+});
+
+test('keeps pinned weapons and recovery jobs out of the weapon sale selector', async () => {
+  state.units = [unit(8, {targeted: true}), unit(9, {recovery_job_id: 40}), unit(10, {health: 35, armed: false})];
+  await render();
+  await openForm('Sell a weapon');
+  const select = card('market-weapon-title').querySelector<HTMLSelectElement>('[name="unit_id"]')!;
+  expect(Array.from(select.options, (option) => option.value)).toEqual(['', '10']);
+  expect(select).toHaveTextContent('35 health, needs ammunition');
+});
+
+test('prevents buying an already-listed weapon while an incoming attack pins it', async () => {
+  state.units = [unit(9, {listing_id: catapult.id, tribe_id: 2, targeted: true})];
+  state.listings = [catapult];
+  await render();
+  expect(rows('Players and countries')[0]).toHaveTextContent('An incoming attack pins this weapon until it lands');
+  expect(placeAndBuy('India', 'catapult', 50)).toBeNull();
+  expect(action).not.toHaveBeenCalled();
+});
+
+test('blocks a reviewed purchase if the weapon becomes an incoming target and resumes after landing', async () => {
+  state.units = [unit(9, {listing_id: catapult.id, tribe_id: 2})];
+  state.listings = [catapult];
+  await render();
+  await open('India', 'catapult', 50);
+  await press(map('Plot map'), ['ArrowRight', 'Enter']);
+  expect(dialogButton('Buy for 50 TNB')).toBeEnabled();
+  state.units = state.units.map((entry) => ({...entry, targeted: true}));
+  await render();
+  expect(review()).toHaveTextContent('An incoming attack pins this weapon');
+  expect(dialogButton('Buy for 50 TNB')).toBeDisabled();
+  await click(dialogButton('Buy for 50 TNB'));
+  expect(action).not.toHaveBeenCalled();
+  state.units = state.units.map((entry) => ({...entry, targeted: false, health: 0, armed: false}));
+  await render();
+  expect(dialogButton('Buy for 50 TNB')).toBeEnabled();
+  expect(dialog()).toHaveTextContent('0/80 health');
+  expect(dialog()).toHaveTextContent('Needs ammunition');
+  await click(dialogButton('Buy for 50 TNB'));
+  expect(action).toHaveBeenCalledWith('fill_listings', {
+    account: 'tribe',
+    orders: [{listing_id: catapult.id, plot_id: 1, quantity: 1, tile_x: 8, tile_y: 7}],
+  });
 });

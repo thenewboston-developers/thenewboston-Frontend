@@ -110,7 +110,7 @@ test('shows houses, meals, land and army, each with a button for the move that f
   expect(meter('Houses').children).toHaveLength(4);
   expect(vital('Meals').textContent).toContain('8in the food store');
   expect(meter('Meals').getAttribute('aria-valuetext')).toBe(
-    'Meals last about 1 day. The final battle is about 6 days away.',
+    'Meals last about 1 day. The tournament ends in about 6 days.',
   );
   expect(vital('Land').textContent).toContain('1plot');
   expect(vital('Land').textContent).toContain('2 buildings on your land.');
@@ -155,7 +155,7 @@ test('names the move a figure calls for on its button, and opens the place it is
     // Meals are stored at the food store, which opens on the map
     ['Store your meals', 'world?plot=1&place=food_store'],
     ['Add a building', 'world?build=any'],
-    ['Aim it', 'military?weapon=31'],
+    ['Choose a target', 'world'],
   ]);
   // A card is not a link: pressing anywhere on it but its button goes nowhere
   go.mockClear();
@@ -306,7 +306,7 @@ test('says when a building, a gather or a weapon has stopped, with the way to ea
       'room now.Gather again',
     '3Needs you soon: You have no work queued. You do one job at a time. Idle hours never come back.Queue work',
   ]);
-  expect(vital('Army').textContent).toContain('1 weapon has no target.');
+  expect(vital('Army').textContent).toContain('1 weapon ready to launch.');
   await act(async () => buttonWith('Collect').click());
   expect(go).toHaveBeenLastCalledWith('world?plot=1');
   await act(async () => buttonWith('Gather again').click());
@@ -318,10 +318,10 @@ test('says when a building, a gather or a weapon has stopped, with the way to ea
   state.jobs[1].status = 'working';
   await render({...state});
   expect(lines()[1]).toBe(
-    '2Needs you soon: 1 weapon has no target. The catapult on Capital does not fight until it is aimed.Aim it',
+    '2Needs you soon: 1 weapon ready to launch. Choose a rival weapon or production building and check the forecast. Attacks take two hours per plot.Choose a target',
   );
-  await act(async () => buttonWith('Aim it').click());
-  expect(go).toHaveBeenLastCalledWith('military?weapon=31');
+  await act(async () => buttonWith('Choose a target').click());
+  expect(go).toHaveBeenLastCalledWith('world');
 });
 
 test('keeps three lines when nothing needs the player, and says when more than three things do', async () => {
@@ -362,7 +362,7 @@ test('welcomes a citizen on their first visit with three first steps', async () 
   expect(lines()).toEqual([
     '1Queue some work. Gather, craft or build. You do one job at a time.Queue work',
     '2Say hello in the chat. Ask what the country needs most.Open the chat',
-    '3Skim the guide. How the days and the final battle work.Read the guide',
+    '3Skim the guide. How building, attacks and repairs work.Read the guide',
   ]);
 
   await act(async () => buttonWith('Queue work').click());
@@ -372,7 +372,7 @@ test('welcomes a citizen on their first visit with three first steps', async () 
   expect(go).toHaveBeenCalledTimes(1);
   await act(async () => buttonWith('Read the guide').click());
   expect(go).toHaveBeenLastCalledWith('guide');
-  expect(lines()[2]).toBe('Skim the guide. How the days and the final battle work. Done');
+  expect(lines()[2]).toBe('Skim the guide. How building, attacks and repairs work. Done');
 
   // The welcome ends with the first work queued, so it never hides what needs the player. The steps still open
   // carry on as next moves.

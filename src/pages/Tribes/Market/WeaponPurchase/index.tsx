@@ -15,7 +15,7 @@ import {count, label, plural} from '../../common';
 import Flag from '../../components/Flag';
 import {SEA_ITEMS} from '../../IsoMap/placement';
 import {Cell} from '../../mapGeometry';
-import {countriesInRange, strength, suits, withUnit} from '../../Military/model';
+import {countriesInRange, suits, withUnit} from '../../Military/model';
 import {useAlert} from '../../notices';
 import {placeName} from '../../places';
 import PlotMap from '../../PlotMap';
@@ -27,7 +27,7 @@ import {listWords} from '../../World/Build';
 import PlotStage from '../../World/PlotStage';
 import * as W from '../../World/Styles';
 import WorldMap, {MapRange} from '../../WorldMap';
-import {party} from '../market';
+import {party, weaponFacts} from '../market';
 
 import Dialog from './Dialog';
 import {firstPlot, Spot, standing} from './model';
@@ -96,6 +96,7 @@ const WeaponPurchase = ({act, busy, go, input, listing, now, onClose, returnTo, 
   const toBuy = useRef(false);
   const treasury = tribe.treasury ?? 0;
   // Sold to someone else or withdrawn while the leader was deciding
+  const attacked = !bought && !!state.units.find((unit) => unit.id === listing.unit_id)?.targeted;
   const gone = !bought && !sending && !state.listings.some((entry) => entry.id === listing.id && entry.quantity > 0);
   // The weapon as the plot map draws it before the server has placed it. It keeps its own number.
   const pending = useMemo(
@@ -128,7 +129,7 @@ const WeaponPurchase = ({act, busy, go, input, listing, now, onClose, returnTo, 
     !!shown &&
     spot.plotId === shown.plot.id &&
     !checkPlotPlacement({anchor: spot, catalog, detail: shown, item, size}).valid;
-  const carried = placing && !bought && !gone && !!shown;
+  const carried = placing && !bought && !gone && !attacked && !!shown;
 
   // The plot of a listing picked with the keyboard is on the map now, which takes the focus so the arrow keys move
   // the thing straight away
@@ -196,7 +197,7 @@ const WeaponPurchase = ({act, busy, go, input, listing, now, onClose, returnTo, 
   // One order with one line, paid by the treasury. When it is refused nothing was paid, and the order stays here as it
   // was. The plot is read again, which shows whether its spot was taken in the meantime.
   const handleBuy = async () => {
-    if (!spot || placing || sending || busy || bought || gone || short) return;
+    if (!spot || placing || sending || busy || bought || gone || attacked || short) return;
     const chosen = spot;
     resume.current = document.activeElement === primary.current;
     setProblem(null);
@@ -224,7 +225,7 @@ const WeaponPurchase = ({act, busy, go, input, listing, now, onClose, returnTo, 
     if (event.repeat) event.preventDefault();
   };
 
-  // A weapon that was just bought has no target. The Military page opens on it, where the leader aims it.
+  // The Military page opens on the bought weapon, ready to move, repair or re-arm.
   const handleMilitary = () => {
     onClose();
     go?.(listing.unit_id ? `military?weapon=${listing.unit_id}` : 'military');
@@ -284,7 +285,7 @@ const WeaponPurchase = ({act, busy, go, input, listing, now, onClose, returnTo, 
           <Radar aria-hidden size={15} />
           <span>
             No other country is within {plural(range, 'plot')} of <strong>{placeName(state, plot)}</strong>. From here
-            it could be aimed at no one.
+            no rival plot is in range.
           </span>
         </S.Reach>
       );
@@ -315,14 +316,14 @@ const WeaponPurchase = ({act, busy, go, input, listing, now, onClose, returnTo, 
               Bought for {count(price)} TNB from the treasury
             </strong>
             <span>
-              The {name} stands on {renderPlace(bought)}. It arrived with no target, so it does not fight yet. The
-              Military page is where you aim it.
+              The {name} stands on {renderPlace(bought)}. It keeps its health and ammunition. Open Military to repair,
+              re-arm or prepare an attack.
             </span>
           </S.ReviewText>
           <S.Actions>
             {go && (
               <T.Button $secondary onClick={handleMilitary} type="button">
-                <Crosshair size={16} /> Aim it
+                <Crosshair size={16} /> Open Military
               </T.Button>
             )}
             <T.Button onClick={onClose} onKeyDown={handleHeldKey} ref={primary} type="button">
@@ -342,6 +343,26 @@ const WeaponPurchase = ({act, busy, go, input, listing, now, onClose, returnTo, 
           <S.Actions>
             <T.Button onClick={onClose} type="button">
               Close
+            </T.Button>
+          </S.Actions>
+        </S.Review>
+      );
+    }
+    if (attacked) {
+      return (
+        <S.Review>
+          <S.ReviewText $tone="problem" role="alert">
+            <strong>An incoming attack pins this weapon</strong>
+            <span>
+              It can change countries after the attack lands. Your chosen spot is kept; nothing has been paid.
+            </span>
+          </S.ReviewText>
+          <S.Actions>
+            <T.Button $secondary onClick={onClose} type="button">
+              Close
+            </T.Button>
+            <T.Button disabled type="button">
+              Buy for {count(price)} TNB
             </T.Button>
           </S.Actions>
         </S.Review>
@@ -457,7 +478,7 @@ const WeaponPurchase = ({act, busy, go, input, listing, now, onClose, returnTo, 
           </h3>
           <T.Hint>
             The ring shows how far the {name} reaches from the open plot: {plural(range ?? 0, 'plot')} over land and
-            sea. It arrives with no target.
+            sea. Its health and ammunition stay with it.
           </T.Hint>
           <WorldMap
             countries={false}
@@ -537,7 +558,7 @@ const WeaponPurchase = ({act, busy, go, input, listing, now, onClose, returnTo, 
             <span aria-hidden>·</span>
             {footprintLabel(size)}
             <span aria-hidden>·</span>
-            {strength(catalog, item)}
+            {weaponFacts(state, tribe, listing)}
           </S.Facts>
         </S.HeadText>
         <S.Close aria-label="Close" disabled={sending} onClick={handleClose} type="button">

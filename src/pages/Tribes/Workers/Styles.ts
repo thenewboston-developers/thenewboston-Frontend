@@ -16,6 +16,8 @@ export const KIND_COLORS: Record<Kind, {fill: string; line: string; text: string
   build: {fill: '#4a86ad', line: '#c7e0ee', text: '#24678c', wash: palette.skyWash},
   craft: {fill: '#c98f25', line: '#efdcae', text: palette.goldDeep, wash: palette.goldWash},
   gather: {fill: palette.leaf, line: '#cfe2cb', text: '#2a6248', wash: '#e8f2e6'},
+  rearm: {fill: '#9a653d', line: '#ecd6bf', text: '#7a4a26', wash: '#f8efe4'},
+  repair: {fill: '#4a86ad', line: '#c7e0ee', text: '#24678c', wash: palette.skyWash},
   settle: {fill: '#a4673a', line: '#ecd6bf', text: '#7a4a26', wash: '#f8efe4'},
   upgrade: {fill: '#7b6fb5', line: '#dcd8ef', text: '#4d4387', wash: '#f1eff9'},
 };

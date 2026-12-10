@@ -172,17 +172,17 @@ test('the guide explains who owns what and that nothing is lost for lack of room
 test('weapons and defenses are built where they stand and nothing mentions an armory', async () => {
   await render(catalog());
   const battle = container.querySelector('#guide-battle')!;
-  expect(battle).toHaveTextContent('Any citizen can build a weapon or a defense');
+  expect(battle).toHaveTextContent('Any citizen can build, repair and re-arm');
   expect(battle).toHaveTextContent('Weapons and defenses are built where they stand');
   expect(battle).toHaveTextContent('pick one from Weapons or Defense and place it on a tile');
   expect(battle).toHaveTextContent('Like a building, it can be finished at once with TNB while it is being built');
-  expect(battle).toHaveTextContent('Only the leader moves, aims or sells a weapon');
-  expect(battle).toHaveTextContent('a weapon with no target does not fight');
-  expect(battle).toHaveTextContent('does not fight until it is sold or the listing is cancelled');
+  expect(battle).toHaveTextContent('Only the leader launches an attack');
+  expect(battle).toHaveTextContent('Attacks take two hours per plot');
+  expect(battle).toHaveTextContent('A weapon listed for sale cannot fire');
   expect(battle).toHaveTextContent('A defense never moves and cannot be sold');
-  expect(battle).toHaveTextContent('Defense is one number for the whole country');
+  expect(battle).toHaveTextContent('Defenses protect only their own plot');
   const checks = Array.from(battle.querySelectorAll('.battle-checklist span')).map((item) => item.textContent?.trim());
-  expect(checks).toEqual(['Weapon finished', 'Aimed at an enemy country', 'Target in range', 'Not listed for sale']);
+  expect(checks).toEqual(['Weapon finished', 'Armed and above zero health', 'Target in range', 'Not listed for sale']);
   expect(container).not.toHaveTextContent(/armory|deploy|craft (a )?weapons?|unplaced/i);
 });
 
@@ -242,11 +242,11 @@ test('native reference disclosures expose recipe, weapon and defense details on 
   expect(weapons).toHaveTextContent('2 plots');
   expect(weapons).toHaveTextContent('3 × 3');
   expect(weapons).toHaveTextContent('Stone wall');
-  expect(weapons).toHaveTextContent('100 defense');
+  expect(weapons).toHaveTextContent('100 health');
   // Each defense says how much ground it covers: a stone wall a single tile, a fortress four
   const defenses = Array.from(weapons.querySelectorAll('.defense-list > div')).map((entry) => entry.textContent);
-  expect(defenses).toEqual(['Stone wall100 defense1 tile', 'Fortress400 defense2 × 2 tiles']);
-  expect(weapons).toHaveTextContent('Defense counts for the whole country, wherever it stands');
+  expect(defenses).toEqual(['Stone wall100 health1 tile', 'Fortress400 health2 × 2 tiles']);
+  expect(weapons).toHaveTextContent('Defenses protect only the plot they stand on');
   await act(async () => recipeSummary.click());
   expect(recipes).not.toHaveAttribute('open');
 });

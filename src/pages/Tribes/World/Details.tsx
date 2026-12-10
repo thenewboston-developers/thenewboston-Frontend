@@ -5,13 +5,15 @@
 // is paid until it is confirmed there.
 
 import {KeyboardEvent, useEffect, useId, useRef, useState} from 'react';
-import {CircleAlert, Crosshair, Hammer, Lock, PackageOpen, Shield, X} from 'lucide-react';
+import {CircleAlert, Crosshair, Hammer, PackageOpen, Shield, X} from 'lucide-react';
 
 import {Tribe, TribesAccount, TribesBuilding, TribesPanelProps, TribesPlot, TribesState} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
+import Attack from '../Combat/Attack';
+import Health from '../Combat/Health';
+import Recovery from '../Combat/Recovery';
 import {count, duration, hasLevels, isFacility, isTown, label, memberName, storeOf} from '../common';
-import Flag from '../components/Flag';
 import TnbButton from '../components/TnbButton';
 import {goodsName, pluralName} from '../Inventory/model';
 import {VEIN_TERRAINS} from '../IsoMap/placement';
@@ -45,6 +47,7 @@ const TOWN_NOTES: Record<string, string> = {
 // Only buildings have levels, and the treasury, the shipping depot, the marketplace and the town hall have just the one
 const statusText = (catalog: Catalog, building: TribesBuilding) => {
   if (building.status === 'constructing') return 'Under construction';
+  if (building.health === 0) return 'Knocked out';
   if (building.status === 'upgrading') return `Upgrading to level ${building.level + 1}`;
   return hasLevels(catalog, building.item) ? `Level ${building.level}` : 'Ready';
 };
@@ -113,7 +116,15 @@ export const EntityCard = ({
   // Only the leader demolishes, and never a house, one of the country's own three buildings, a site still being
   // worked on or a weapon that is for sale
   const demolishable =
-    own && canPlay && leader && building.item !== 'house' && !town && building.status === 'ready' && !listed;
+    own &&
+    canPlay &&
+    leader &&
+    building.item !== 'house' &&
+    !town &&
+    building.status === 'ready' &&
+    !listed &&
+    !building.targeted &&
+    !building.recovery_job_id;
   const demolishBlocker = crafts.length
     ? 'Work is queued or running here. It can be demolished once that work is finished or cancelled.'
     : null;
@@ -138,13 +149,16 @@ export const EntityCard = ({
   // own place, beside what the building holds.
   const actionable = own && canPlay && ((!!weapon && !!unit && !!go) || finishable || cancellable || demolishable);
   const fraction = job ? jobFraction(job, now) : null;
+  const cancelText = job?.kind === 'repair' ? 'Cancel repair' : 'Cancel re-arm';
+  const cancelBuildText = building.status === 'upgrading' ? 'Cancel upgrade' : 'Cancel construction';
   const keepButton = useRef<HTMLButtonElement>(null);
   const name = label(building.item).toLowerCase();
-  const target = state.tribes.find((entry) => entry.id === unit?.target_id);
   // Houses, the treasury and the shipping depot stay as they are
   const upgradable =
     hasLevels(catalog, building.item) &&
     building.status === 'ready' &&
+    building.health !== 0 &&
+    !building.recovery_job_id &&
     building.item !== 'house' &&
     building.level < catalog.max_building_level;
   // The upgrade is offered, or shown on its way, or the top level shown as reached, to the country's own citizens. Only
@@ -219,7 +233,8 @@ export const EntityCard = ({
     const free = storeSpace ? Math.max(0, storeSpace.capacity - storeSpace.used) : null;
     const left = building.capacity - stored;
     let pace = `${rate(building.rate)} an hour`;
-    if (full) pace = `Stopped · ${rate(building.rate)} an hour again once collected`;
+    if (building.health === 0) pace = 'Knocked out · repair to resume production';
+    else if (full) pace = `Stopped · ${rate(building.rate)} an hour again once collected`;
     else if (building.rate > 0 && building.status === 'ready')
       pace += ` · full in about ${duration((left / building.rate) * 3600)}`;
     return (
@@ -231,50 +246,36 @@ export const EntityCard = ({
             </S.Button>
           )
         }
-        filling={building.rate > 0 && !full}
+        filling={building.health !== 0 && building.rate > 0 && !full}
         icon={resource}
         label={`${label(resource)} stored`}
         max={building.capacity}
         note={
-          full ? (
-            <>
-              <CircleAlert aria-hidden size={13} />
+          <>
+            {building.health === 0 && (
+              <span>Production has stopped. Stored goods can still be collected; repair it to produce again.</span>
+            )}
+            {building.health !== 0 && full && (
               <span>
-                Full, so it has stopped. It starts again once its {label(resource).toLowerCase()} is collected into the{' '}
-                {storeName}.
+                <CircleAlert aria-hidden size={13} /> Full, so it has stopped. It starts again once its{' '}
+                {label(resource).toLowerCase()} is collected into the {storeName}.
               </span>
-            </>
-          ) : (
-            <span>
-              It keeps what it makes until a citizen collects it into the {storeName}, and stops when it is full.
-              {free !== null &&
-                (free > 0
-                  ? ` The ${storeName} has room for ${count(free)} more.`
-                  : ` The ${storeName} is full, so nothing can be collected until it has room.`)}
-            </span>
-          )
+            )}
+            {building.health !== 0 && !full && (
+              <span>
+                It keeps what it makes until a citizen collects it into the {storeName}, and stops when it is full.
+                {free !== null &&
+                  (free > 0
+                    ? ` The ${storeName} has room for ${count(free)} more.`
+                    : ` The ${storeName} is full, so nothing can be collected until it has room.`)}
+              </span>
+            )}
+          </>
         }
         of={pluralName(catalog, resource)}
         pace={pace}
         value={stored}
       />
-    );
-  };
-
-  // Another country's aim stays secret during the tournament: the server leaves the target out rather than sending none
-  const renderTarget = () => {
-    if (unit?.target_id === undefined)
-      return (
-        <>
-          <Lock size={12} /> Target classified
-        </>
-      );
-    if (listed) return 'For sale, so it has no target';
-    if (!target) return 'No target, so it does not fight';
-    return (
-      <>
-        Aimed at <Flag code={target.country_code} decorative name={target.name} size={14} /> {target.name}
-      </>
     );
   };
 
@@ -297,6 +298,38 @@ export const EntityCard = ({
       <S.Hint>
         Tile {building.x + 1}, {building.y + 1} · {footprintLabel(building.size)}
       </S.Hint>
+      <Health entity={building} name={label(building.item)} />
+      {building.targeted && (
+        <S.Hint>
+          An incoming attack pins this target here. It cannot be moved, demolished or listed for sale until the attack
+          lands.
+        </S.Hint>
+      )}
+      {own && (
+        <Recovery
+          act={act}
+          busy={busy}
+          canPlay={canPlay}
+          entity={building}
+          now={now}
+          onChanged={onChanged}
+          plotId={plot.id}
+          state={state}
+          tribe={tribe}
+        />
+      )}
+      {!own && (
+        <Attack
+          act={act}
+          busy={busy}
+          canPlay={canPlay}
+          now={now}
+          plot={plot}
+          state={state}
+          target={building}
+          tribe={tribe}
+        />
+      )}
       {job && fraction !== null && (
         <div>
           <S.ProgressTrack
@@ -362,7 +395,7 @@ export const EntityCard = ({
           {unit && (
             <>
               {' · '}
-              {renderTarget()}
+              {unit.armed === false ? 'Needs ammunition' : 'Armed'}
             </>
           )}
         </S.Hint>
@@ -370,15 +403,14 @@ export const EntityCard = ({
       {weapon && unit && own && (
         <S.Hint>
           {listed
-            ? 'It stays here and does not fight until it is bought or its listing is cancelled.'
-            : 'It belongs to the country. Only the leader moves, aims or sells it.'}
+            ? 'It stays here and cannot fire while listed for sale.'
+            : 'It belongs to the country. Only the leader launches attacks, moves or sells it.'}
         </S.Hint>
       )}
       {kind === 'defense' && (
         <S.Hint>
-          <Shield size={12} /> Adds {count(catalog.defenses[building.item])} to the country&apos;s defense, which blocks
-          that much incoming damage in the Great War. It counts the same wherever it stands: it protects the whole
-          country, not this plot. A defense is never moved or sold.
+          <Shield size={12} /> Protects only this plot. Incoming damage wears down its health before reaching the
+          target, weakest defense first. A defense is never moved or sold.
         </S.Hint>
       )}
       {offered && (
@@ -400,7 +432,7 @@ export const EntityCard = ({
         <S.Actions>
           {weapon && unit && go && (
             <S.Button $secondary onClick={() => go(`military?weapon=${unit.id}`)}>
-              {leader && !listed ? 'Aim or move in Military' : 'See it in Military'}
+              {leader && !listed ? 'Move or re-arm in Military' : 'See it in Military'}
             </S.Button>
           )}
           {finishable && job && (
@@ -416,7 +448,7 @@ export const EntityCard = ({
           )}
           {cancellable && (
             <S.Button $secondary disabled={busy} onClick={handleCancelWork}>
-              <X size={16} /> {building.status === 'upgrading' ? 'Cancel upgrade' : 'Cancel construction'}
+              <X size={16} /> {job?.kind === 'repair' || job?.kind === 'rearm' ? cancelText : cancelBuildText}
             </S.Button>
           )}
           {demolishable && (
@@ -509,6 +541,7 @@ export const EntityList = ({
               {job ? ` · ${Math.floor(jobFraction(job, now) * 100)}%` : ''}
             </small>
           </W.EntityMain>
+          <Health compact entity={building} name={label(building.item)} />
         </W.Entity>
       );
     })}

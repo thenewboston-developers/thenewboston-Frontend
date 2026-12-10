@@ -170,7 +170,7 @@ describe('meals', () => {
     const vital = meals(24);
     expect(vital.note).toEqual({
       signal: 'warn',
-      text: 'Lasts 4 days at 6 a day. It needs more before the final battle.',
+      text: 'Lasts 4 days at 6 a day. It needs more before the tournament ends.',
     });
     expect(vital.fill).toBeCloseTo(4 / 6.5);
     expect(vital.mark).toBe(1);
@@ -178,7 +178,7 @@ describe('meals', () => {
 
   test('marks the battle inside the bar once the meals outlast it', () => {
     const vital = meals(42);
-    expect(vital.note).toEqual({signal: 'good', text: 'Lasts 7 days at 6 a day, past the final battle.'});
+    expect(vital.note).toEqual({signal: 'good', text: 'Lasts 7 days at 6 a day, past the end of the tournament.'});
     expect(vital.fill).toBe(1);
     expect(vital.mark).toBeCloseTo(6.5 / 7);
   });
@@ -292,48 +292,42 @@ describe('army', () => {
     });
   });
 
-  test('is content once every weapon has a target', () => {
+  test('shows ready weapons regardless of retired standing aims', () => {
     expect(army([unit('catapult', {target_id: 2}), unit('stone_wall'), unit('stone_wall')])).toMatchObject({
-      action: look,
+      action: {primary: true, section: 'world', text: 'Choose a target'},
       defenses: 2,
+      ready: 1,
       lineup: [
         {item: 'catapult', quantity: 1},
         {item: 'stone_wall', quantity: 2},
       ],
-      note: {signal: 'good', text: 'Every weapon has a target. 2 defenses stand guard.'},
+      note: {signal: 'good', text: '1 weapon ready to launch. 2 defenses protect their plots.'},
       weapons: 1,
     });
   });
 
-  test('points out weapons without a target', () => {
-    expect(army([unit('catapult'), unit('catapult', {target_id: 2}), unit('stone_wall')]).note).toEqual({
-      signal: 'warn',
-      text: '1 weapon has no target. 1 defense stands guard.',
-    });
-  });
-
-  test('takes a weapon listed for sale as one that will not fight, not as one to aim', () => {
-    const vital = army([unit('catapult', {target_id: 2}), unit('catapult', {listing_id: 5})]);
-    expect(vital.note).toEqual({signal: 'plain', text: '1 weapon is for sale and will not fight.'});
-    expect(vital).toMatchObject({unaimed: 0, weapons: 2});
+  test('excludes unarmed, knocked-out and listed weapons from readiness', () => {
+    const vital = army([
+      unit('catapult', {armed: false}),
+      unit('catapult', {health: 0}),
+      unit('catapult', {listing_id: 5}),
+    ]);
+    expect(vital).toMatchObject({ready: 0, weapons: 3, action: look});
+    expect(vital.note).toEqual({signal: 'warn', text: 'No weapon ready. Check health, ammunition and listings.'});
+    expect(army([unit('catapult', {health: 1, armed: true})])).toMatchObject({ready: 1});
   });
 
   test('notes a country that has only defenses', () => {
     const vital = army([unit('stone_wall')]);
-    expect(vital.note).toEqual({signal: 'plain', text: 'No weapons yet. 1 defense stands guard.'});
+    expect(vital.note).toEqual({signal: 'plain', text: 'No weapons yet. 1 defense protects its plot.'});
     expect(vital.action).toEqual(build);
   });
 
-  test('sends the leader to aim: to the weapon itself when it is the only one without a target', () => {
-    expect(army([unit('catapult', {id: 31}), unit('catapult', {target_id: 2})]).action).toEqual({
+  test('sends the leader to choose a target on the map', () => {
+    expect(army([unit('catapult', {id: 31})]).action).toEqual({
       primary: true,
-      section: 'military?weapon=31',
-      text: 'Aim it',
-    });
-    expect(army([unit('catapult'), unit('catapult')]).action).toEqual({
-      primary: true,
-      section: 'military',
-      text: 'Aim them',
+      section: 'world',
+      text: 'Choose a target',
     });
   });
 
@@ -674,43 +668,55 @@ describe('briefing', () => {
     expect(brief(state).needs).toBe(0);
   });
 
-  test('sends the leader to the army in the last day, ahead of everything else', () => {
+  test('offers a launch while preserving urgent food needs, including the last day', () => {
     const state = settled();
     state.tribes[0].hungry = true;
     state.units = [unit('catapult'), unit('catapult'), unit('catapult', {target_id: 2})];
     const lastDay = Date.parse(state.tournament.ends_at) - HOUR;
-    expect(brief(state, lastDay).items[0]).toEqual({
-      action: {section: 'military', text: 'Ready the army'},
-      detail: '2 weapons have no target. A weapon with no target does not fight.',
-      headline: 'The final battle is hours away.',
-      key: 'battle',
-      signal: 'alert',
-    });
-    // Before the last day the army comes after what is losing goods or hours now
-    expect(keys(state)).toEqual(['hungry', 'army', 'queue']);
+    expect(brief(state, lastDay).items[0].key).toBe('hungry');
     expect(line(state, 'army')).toMatchObject({
-      action: {section: 'military', text: 'Aim them'},
-      detail: 'A weapon only strikes the country it is aimed at.',
-      headline: '2 weapons have no target.',
+      action: {section: 'world', text: 'Choose a target'},
+      detail: 'Choose a rival weapon or production building and check the forecast. Attacks take two hours per plot.',
+      headline: '3 weapons ready to launch.',
       signal: 'warn',
     });
     state.tribes[0].leader_id = 2;
-    expect(keys(state, lastDay)[0]).toBe('hungry');
     expect(keys(state)).not.toContain('army');
   });
 
-  test('names the one weapon that has no target and opens the army on it', () => {
+  test('offers no attack with only listed or unarmed weapons', () => {
     const state = settled();
-    state.units = [unit('catapult', {id: 31}), unit('stone_wall')];
-    expect(line(state, 'army')).toMatchObject({
-      action: {section: 'military?weapon=31', text: 'Aim it'},
-      detail: 'The catapult on Capital does not fight until it is aimed.',
-      headline: '1 weapon has no target.',
-    });
-
-    // A weapon listed for sale has no target by the leader's choice
-    state.units = [unit('catapult', {listing_id: 4}), unit('catapult', {target_id: 2})];
+    state.units = [unit('catapult', {listing_id: 4}), unit('catapult', {armed: false})];
     expect(keys(state)).not.toContain('army');
+  });
+
+  test('puts incoming attacks first for an ordinary citizen and opens the target plot', () => {
+    const state = settled();
+    state.tribes[0].leader_id = 2;
+    state.attacks = [
+      {
+        id: 10,
+        attacker_id: 2,
+        target_tribe_id: 1,
+        target_id: 15,
+        target_plot_id: 1,
+        target_item: 'lumber_camp',
+        launched_at: state.tournament.starts_at,
+        lands_at: state.tournament.ends_at,
+        sent: 80,
+        weapons: [],
+        status: 'in_flight',
+        result: null,
+        forecast: {} as never,
+      },
+    ];
+    expect(brief(state).items[0]).toMatchObject({
+      key: 'incoming',
+      headline: '1 incoming attack.',
+      action: {section: 'world?plot=1', text: 'Defend plot'},
+    });
+    state.attacks[0].status = 'landed';
+    expect(keys(state)).not.toContain('incoming');
   });
 
   test('shows the three most pressing things and counts the rest', () => {

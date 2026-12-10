@@ -1,5 +1,5 @@
 // The player handbook: how a country works and eats, where its goods are kept, who its citizens are and how the
-// final battle is prepared. It is shown inside a tournament and on the public guide page.
+// country is defended. It is shown inside a tournament and on the public guide page.
 
 import {ReactNode, useState} from 'react';
 import {
@@ -38,7 +38,7 @@ const CHAPTERS = [
   ['work', 'Work & food'],
   ['space', 'Land & storage'],
   ['citizens', 'Citizens'],
-  ['battle', 'Final battle'],
+  ['battle', 'Attacks and defense'],
   ['reference', 'Reference'],
 ];
 
@@ -154,7 +154,7 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
           </h2>
           <p>One citizen. A shared country. A world worth building.</p>
           <p className="hero-description">
-            Gather, feed, build and trade. Elect a leader. Bring everything you have learned to one final battle.
+            Gather, feed, build and trade. Elect a leader. Protect your country and choose when to strike.
           </p>
           <a className="hero-link" href="#guide-start">
             Start with four simple moves <ArrowDown aria-hidden size={16} />
@@ -310,8 +310,8 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 </li>
                 <li>
                   Anything built on the map can be finished at once with TNB: a building, an upgrade, a defense or a
-                  weapon. Finish now is on its card on the plot map and on its job in the work queue, and any citizen of
-                  the country can pay.
+                  weapon, including repairs and re-arming. Finish now is on its card on the plot map and on its job in
+                  the work queue, and any citizen of the country can pay.
                 </li>
                 <li>
                   Finishing at once costs 1 TNB for each minute until the work would be done on its own, so work that
@@ -684,8 +684,8 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 Ties choose randomly among tied candidates. With no votes, a current citizen is selected at random.
               </li>
               <li>
-                Leaders invite and remove citizens, demolish buildings and defenses, and move, aim and sell weapons. Any
-                citizen can build. No removals during voting; a leader waits for a successor before moving.
+                Leaders invite and remove citizens, demolish buildings and defenses, move and sell weapons, and launch
+                attacks. Any citizen can build. No removals during voting; a leader waits for a successor before moving.
               </li>
               <li>
                 Between elections, any citizen can call a vote at the town hall to replace the leader with another
@@ -717,13 +717,14 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
         </div>
       </section>
       <section className="guide-chapter" id="guide-battle">
-        <ChapterHeading number="04" title="One battle. Every decision counts.">
-          Any citizen can build a weapon or a defense. The leader decides whom each weapon targets.
+        <ChapterHeading number="04" title="Choose when to strike.">
+          Any citizen can build, repair and re-arm. The leader chooses a rival weapon or production building and
+          launches an attack.
         </ChapterHeading>
         <div className="battle-board">
           <div className="battle-intro">
             <span className="eyebrow light">
-              <Swords aria-hidden size={14} /> The final reckoning
+              <Swords aria-hidden size={14} /> Attacks at any time
             </span>
             <h3>
               Build it where it stands.
@@ -731,8 +732,8 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
               <em>Choose your target.</em>
             </h3>
             <p>
-              All attacks resolve together when the tournament ends. Prepared attacks resolve automatically; you do not
-              need to be online.
+              Attacks take two hours per plot to arrive. See the exact forecast before launching; defenses and repairs
+              can change the result before it lands. Every country can see attacks in flight.
             </p>
             <img
               alt="A timber catapult and a fortified stone wall stand ready in a forest clearing"
@@ -751,12 +752,12 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
               <ArrowRight aria-hidden size={17} />
               <span>
                 <Crown aria-hidden size={27} />
-                Leader aims
+                Leader launches
               </span>
             </div>
           </div>
           <div className="battle-example">
-            <span className="eyebrow">An illustrative battle</span>
+            <span className="eyebrow">An illustrative attack</span>
             <div className="damage-equation">
               <span>
                 <strong>80</strong>raw attack
@@ -781,12 +782,12 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
               </span>
               <b>=</b>
               <span>
-                <strong>+30</strong>final score
+                <strong>+30</strong>running score
               </span>
             </div>
             <p>
-              Defense is one number for the whole country. Higher net damage earns a higher rank. Equal scores share a
-              rank.
+              Defenses protect only their own plot, weakest first. Only health lost by the target changes the score.
+              Damage beyond its remaining health is wasted. Equal scores share a rank.
             </p>
           </div>
         </div>
@@ -797,7 +798,7 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
           </span>
           <span>
             <Check aria-hidden size={17} />
-            Aimed at an enemy country
+            Armed and above zero health
           </span>
           <span>
             <Check aria-hidden size={17} />
@@ -809,7 +810,7 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
           </span>
         </div>
         <div className="two-column compact-details">
-          <Detail title="Building, aiming and selling">
+          <Detail title="Building, launching and selling">
             <ul>
               <li>
                 Weapons and defenses are built where they stand. Open the build menu on the World tab, pick one from
@@ -826,32 +827,45 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 are still built on their own tiles; fire throwers, bombards and war galleys also use oil.
               </li>
               <li>
-                Only the leader moves, aims or sells a weapon. It aims at one enemy country within range. Moving it out
-                of range clears its target, and a weapon with no target does not fight.
+                Only the leader launches an attack. Choose a rival weapon or production building on the map, select
+                armed weapons in range, and check the forecast. Weapons from different plots arrive together when the
+                furthest arrives. An attack cannot be recalled or sped up, and must arrive by the tournament’s end.
               </li>
               <li>
-                A weapon listed for sale stays where it stands, has no target and does not fight until it is sold or the
-                listing is cancelled. The buyer places it on their own land.
+                A weapon listed for sale cannot fire. The target of an incoming attack cannot move, be demolished or be
+                listed for sale until every attack aimed at it has landed. Unarmed weapons can still move and be
+                attacked.
               </li>
               <li>
-                A defense never moves and cannot be sold; the leader can demolish it. It adds to one defense number for
-                the whole country, which counts the same wherever the defense stands.
+                A defense never moves and cannot be sold. Its health absorbs attacks on its plot, weakest defense first.
+                A barricade has 30 health and takes 40 minutes to build, a stone wall 100 health and two hours, and a
+                fortress 400 health and eight hours, before any workshop speed bonus.
               </li>
             </ul>
           </Detail>
-          <Detail title="Range, damage and settlement">
+          <Detail title="Health, recovery and standings">
             <ul>
               <li>
-                Range counts whole plots across land and sea, including diagonals. Only war galleys stand on sea.
-                Targets remain private until the battle.
+                The score is target health taken from rivals minus target health lost. Defenses never count toward
+                score. There is no final battle: the clock ends the tournament with the running standings. Every attack
+                is in the war log.
               </li>
               <li>
-                Defense reduces incoming damage proportionally across attackers. Rank measures effective damage dealt
-                minus effective damage received.
+                Range counts whole plots to the target’s actual plot, including diagonals. A weapon has health equal to
+                its damage; production buildings have 50 per level. Unfinished things have no health and cannot be
+                targeted. Houses, town buildings, the furnace and workshop cannot be attacked, even on a capital.
+              </li>
+              <li>
+                A damaged thing works in full until zero health. Then weapons cannot fire, defenses stop nothing and
+                production buildings stop producing, but stored goods can still be collected. Nothing is destroyed and
+                knocked-out targets cannot be attacked again until repaired. Any citizen can queue a repair: from zero
+                it costs half the ingredients and time, using the latest upgrade for a building above level one. Partial
+                damage costs that share, rounded up. Re-arming costs half a weapon’s ingredients and build time. Both
+                jobs can be finished early with TNB; repair never happens on its own.
               </li>
               <li>
                 The results also name the tournament’s top citizens across all countries: top gatherer, crafter,
-                builder, trader, settler, armorer and defender. Their figures stay private until the battle, and equal
+                builder, trader, settler, armorer and defender. Their figures stay private until the end, and equal
                 figures share an award.
               </li>
               <li>
@@ -947,12 +961,12 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                   <div key={item}>
                     <ItemIcon item={item} size={36} />
                     <strong>{label(item)}</strong>
-                    <span>{defense} defense</span>
+                    <span>{defense} health</span>
                     <span>{footprintText(footprintSize(catalog, item))}</span>
                   </div>
                 ))}
               </div>
-              <p className="defense-rule">Defense counts for the whole country, wherever it stands.</p>
+              <p className="defense-rule">Defenses protect only the plot they stand on.</p>
             </>
           ) : (
             <p>The live weapon catalog appears here when it finishes loading.</p>

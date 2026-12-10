@@ -32,6 +32,8 @@ export const KIND_WORDS: Record<TribesJob['kind'], {doing: string; todo: string}
   build: {doing: 'Building', todo: 'Build'},
   craft: {doing: 'Crafting', todo: 'Craft'},
   gather: {doing: 'Gathering', todo: 'Gather'},
+  rearm: {doing: 'Re-arming', todo: 'Re-arm'},
+  repair: {doing: 'Repairing', todo: 'Repair'},
   settle: {doing: 'Claiming', todo: 'Claim'},
   upgrade: {doing: 'Upgrading', todo: 'Upgrade'},
 };

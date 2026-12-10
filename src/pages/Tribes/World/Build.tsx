@@ -324,7 +324,8 @@ const purposeOf = (catalog: Catalog, item: string) => {
   const weapon = catalog.units[item];
   if (resource) return `Makes ${label(resource).toLowerCase()} on its own.`;
   if (weapon) return `${count(weapon.damage)} damage, reaching ${plural(weapon.range, 'plot')}.`;
-  if (catalog.defenses[item] !== undefined) return `Adds ${count(catalog.defenses[item])} to the country's defense.`;
+  if (catalog.defenses[item] !== undefined)
+    return `${count(catalog.defenses[item])} health, protecting only this plot.`;
   return PURPOSES[item] ?? '';
 };
 

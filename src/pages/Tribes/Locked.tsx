@@ -12,9 +12,9 @@ const COPY: Record<string, {icons: string[]; points: string[]; text: string; tit
     points: [
       'Weapons with different damage, footprints and reach',
       'Barricades and walls that absorb incoming damage',
-      'Secret targets, revealed only in the final battle',
+      'Public attacks with time to defend before they land',
     ],
-    text: 'Armies are built during the tournament and strike once, all together, when the tournament ends.',
+    text: 'Build weapons and defenses, then launch attacks throughout the tournament. Repair damage and re-arm to strike again.',
     title: 'No armies yet',
   },
   inventory: {

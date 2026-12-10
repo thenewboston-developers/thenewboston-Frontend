@@ -66,8 +66,13 @@ export const getNotificationPath = (payload: NotificationPayload): string | null
     case NotificationType.TRIBES_INVITATION_RECEIVED:
     case NotificationType.TRIBES_MEMBER_REMOVED:
       return getTribesPath(payload.tournament_id, 'rosters');
+    case NotificationType.TRIBES_ATTACK_INCOMING:
+      return `${getTribesPath(payload.tournament_id, 'world')}?plot=${payload.target_plot_id}`;
+    case NotificationType.TRIBES_ATTACK_LANDED:
+      return getTribesPath(payload.tournament_id, 'history');
+    case NotificationType.TRIBES_TOURNAMENT_ENDING:
     case NotificationType.TRIBES_BATTLE_SOON:
-      // Weapons are aimed until the battle; afterwards the overview is the battle report
+      // The last day opens the military; finished tournaments open their standings.
       return getTribesPath(
         payload.tournament_id,
         new Date(payload.ends_at).getTime() > Date.now() ? 'military' : 'home',
