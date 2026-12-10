@@ -1,10 +1,8 @@
-import {Hammer, Map} from 'lucide-react';
-
-import autonomousProduction from 'assets/tribes-guide/autonomous-production.webp';
 import {TribesPanelProps} from 'types/tribes';
 
 import useBlockerTracking from '../useBlockerTracking';
 
+import Buildings from './Buildings';
 import Craft from './Craft';
 import Gather from './Gather';
 import Queue from './Queue';
@@ -61,47 +59,7 @@ const Workers = (props: TribesPanelProps) => {
           <Craft {...props} />
         </S.Composer>
       )}
-      {tribe && (
-        <S.Card>
-          <S.BuildingsCard>
-            <div>
-              <S.Eyebrow>
-                <Hammer size={14} /> Buildings
-              </S.Eyebrow>
-              <h2>Work that runs on its own</h2>
-              <S.Muted>
-                Farms, docks, mines and camps keep producing without you. Each holds what it makes and stops when it is
-                full, until someone collects it into the warehouse or the food store. Collect on the world map, or from
-                the warehouse and the food store. Buildings are placed and upgraded on the world map.
-              </S.Muted>
-              <S.BuildingsAction>
-                <S.Button onClick={() => go?.('world')} type="button">
-                  <Map size={16} />
-                  Open world map
-                </S.Button>
-              </S.BuildingsAction>
-            </div>
-            <S.BuildingsVisual>
-              <img
-                alt="Harvested wheat and full grain sacks wait beside a timber farm and golden wheat field."
-                decoding="async"
-                height={600}
-                loading="lazy"
-                src={autonomousProduction}
-                width={900}
-              />
-              <figcaption>
-                <S.BuildingsSteps>
-                  <li>Build once</li>
-                  <li>Produce while away</li>
-                  <li>Collect goods</li>
-                </S.BuildingsSteps>
-                <p>Your queue stays free. Production pauses when full.</p>
-              </figcaption>
-            </S.BuildingsVisual>
-          </S.BuildingsCard>
-        </S.Card>
-      )}
+      {tribe && <Buildings onOpenWorld={() => go?.('world')} />}
     </S.Stack>
   );
 };
