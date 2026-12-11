@@ -14,6 +14,7 @@ import {displayErrorToast} from 'utils/toasts';
 
 import Coins from './Coins';
 import Follower from './Follower';
+import Games from './Games';
 import Invitations from './Invitations';
 import Layout from './Layout';
 import Photos from './Photos';
@@ -68,6 +69,7 @@ const Profile: SFC = ({className}) => {
           <Route path="/coins" element={<Coins />} />
           <Route path="/followers" element={<Follower type={FollowerType.FOLLOWERS} />} />
           <Route path="/following" element={<Follower type={FollowerType.FOLLOWING} />} />
+          <Route path="/games" element={<Games />} />
           <Route path="/invitations" element={<Invitations />} />
           <Route path="/photos" element={<Photos />} />
         </Route>

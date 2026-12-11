@@ -28,7 +28,12 @@ const quick = (slot: string) =>
 const stack = (slot: string) =>
   container.querySelector<HTMLButtonElement>(`[data-slot="${slot}"] > button[aria-haspopup]`);
 // The card that leads to the country's buildings on the map, and one building's line in it
-const town = () => container.querySelector<HTMLElement>('section[aria-labelledby]:not([data-side])')!;
+const town = () =>
+  Array.from(container.querySelectorAll('h3'))
+    .find((heading) =>
+      ["Your country's buildings", 'Warehouse, food store and treasury'].includes(heading.textContent!),
+    )!
+    .closest('section')!;
 const building = (name: string) =>
   Array.from(town().querySelectorAll('li')).find((line) =>
     line.querySelector('strong')!.textContent!.startsWith(name),
@@ -108,34 +113,38 @@ afterEach(async () => {
   container.remove();
 });
 
-describe('the pack', () => {
-  test('stands alone, with how full it is and what fills it', async () => {
+describe('the combined inventory', () => {
+  test('shows how full the pack and both country stores are', async () => {
     await render({state: listedState()});
 
     const meters = Array.from(container.querySelectorAll('[role="meter"]')).map((meter) => [
       meter.getAttribute('aria-label'),
       meter.getAttribute('aria-valuetext'),
     ]);
-    expect(meters).toEqual([['My pack space', '12 of 100 spaces used, 88 free']]);
+    expect(meters).toEqual([
+      ['My pack space', '12 of 100 spaces used, 88 free'],
+      ['Warehouse space', '20 of 2,000 spaces used, 1,980 free'],
+      ['Food store space', '8 of 500 spaces used, 492 free'],
+    ]);
     const pack = container.querySelector('[aria-label="What fills your pack"]')!.textContent;
     expect(pack).toContain('5 available');
     expect(pack).toContain('2 listed for sale');
     expect(pack).toContain('5 reserved for work');
     expect(container.textContent).toContain('Yours alone');
     expect(container.textContent).toContain(
-      "What you carry. Goods move in and out of your pack at your country's buildings on the map.",
+      'Pick a stack to move it between your pack and the warehouse or food store',
     );
   });
 
-  test('leaves the warehouse, the food store, the treasury and the way abroad to their buildings', async () => {
+  test('shows all goods together and keeps links to the country buildings', async () => {
     await render();
 
-    expect(headings()).toEqual(['Your pack', 'My pack', "Your country's buildings"]);
-    expect(container.querySelector('[data-side="country"]')).toBeNull();
-    expect(container.querySelector('[data-store]')).toBeNull();
-    // Nothing is moved, sent or deposited from this page
-    expect(container.querySelector('form')).toBeNull();
-    expect(buttonWith(container, 'Collect from all')).toBeUndefined();
+    expect(headings()).toEqual(['Your inventory', 'My pack', 'Warehouse', 'Food store', "Your country's buildings"]);
+    expect(container.querySelector('[data-store="warehouse"]')).not.toBeNull();
+    expect(container.querySelector('[data-store="food_store"]')).not.toBeNull();
+    expect(stack('pack:timber')).not.toBeNull();
+    expect(stack('country:timber')).not.toBeNull();
+    expect(stack('country:bread')).not.toBeNull();
   });
 
   test('shows every good it holds, with listed and reserved goods counted', async () => {
@@ -180,11 +189,32 @@ describe('the pack', () => {
     );
   });
 
-  test('has no arrow on a stack, since no store stands beside it', async () => {
-    await render();
+  test('moves material and food stacks to the appropriate store from one page', async () => {
+    const state = townState();
+    state.viewer!.inventory = {bread: 3, timber: 5};
+    const props = await render({state});
 
-    expect(stack('pack:timber')).not.toBeNull();
-    expect(quick('pack:timber')).toBeNull();
+    await click(quick('pack:timber')!);
+    expect(props.act).toHaveBeenLastCalledWith('transfer_items', {
+      destination: 'tribe',
+      item: 'timber',
+      quantity: 5,
+      source: 'personal',
+    });
+    await click(quick('pack:bread')!);
+    expect(props.act).toHaveBeenLastCalledWith('transfer_items', {
+      destination: 'tribe',
+      item: 'bread',
+      quantity: 3,
+      source: 'personal',
+    });
+    await click(quick('country:bread')!);
+    expect(props.act).toHaveBeenLastCalledWith('transfer_items', {
+      destination: 'personal',
+      item: 'bread',
+      quantity: 8,
+      source: 'tribe',
+    });
   });
 });
 
@@ -204,7 +234,7 @@ describe('the buildings on the map', () => {
     );
     expect(building('Treasury').textContent).toContain('The TNB every citizen shares · 200 TNB');
     expect(building('Shipping depot').textContent).toContain('Sends goods to another country');
-    expect(town().textContent).toContain('Goods and TNB move in and out at the building that keeps them.');
+    expect(town().textContent).toContain("Open your country's buildings");
   });
 
   test('opens each one on the plot it stands on', async () => {
@@ -255,8 +285,8 @@ describe('stacks', () => {
     expect(panel()!.getAttribute('role')).toBe('dialog');
     expect(document.getElementById(panel()!.getAttribute('aria-labelledby')!)!.textContent).toBe('Timber');
     expect(panel()!.textContent).toContain('5 free in your pack');
-    // The player goes straight on to the button that opens the building
-    expect(document.activeElement).toBe(buttonWith(panel()!, 'Open the warehouse'));
+    // The player goes straight to the action that moves the selected stack
+    expect(document.activeElement).toBe(buttonWith(panel()!, 'Store all 5 timber in the warehouse'));
 
     await press('Escape');
     expect(panel()).toBeNull();
@@ -274,30 +304,27 @@ describe('stacks', () => {
     await click(stack('pack:timber')!);
     expect(panel()).not.toBeNull();
     await act(async () => {
-      pointer(container.querySelector('#pack-title')!, 'pointerdown');
+      pointer(container.querySelector('#inventory-title')!, 'pointerdown');
     });
     expect(panel()).toBeNull();
   });
 
-  test('leads to the building that keeps the good, and moves nothing here', async () => {
-    const state = townState();
-    state.viewer!.inventory = {bread: 3, timber: 5};
-    state.viewer!.storage = {capacity: 100, used: 8};
-    const props = await render({state});
+  test('opens transfer panels for both stores without leaving the inventory', async () => {
+    const props = await render();
 
-    await click(stack('pack:timber')!);
-    expect(panel()!.textContent).toContain(
-      'Your country keeps this in the warehouse. Open it on the map to store yours there, or to take more into your pack.',
-    );
-    expect(panel()!.querySelector('form')).toBeNull();
-    await click(buttonWith(panel()!, 'Open the warehouse'));
-    expect(props.go).toHaveBeenLastCalledWith('world?plot=1&place=warehouse');
+    await click(stack('country:timber')!);
+    expect(buttonWith(panel()!, 'Take all 20 timber into my pack')).toBeDefined();
+    await click(buttonWith(panel()!, 'Take all 20 timber into my pack'));
+    expect(props.act).toHaveBeenLastCalledWith('transfer_items', {
+      destination: 'personal',
+      item: 'timber',
+      quantity: 20,
+      source: 'tribe',
+    });
 
-    await click(stack('pack:bread')!);
-    expect(panel()!.textContent).toContain('Your country keeps this in the food store.');
-    await click(buttonWith(panel()!, 'Open the food store'));
-    expect(props.go).toHaveBeenLastCalledWith('world?plot=1&place=food_store');
-    expect(props.act).not.toHaveBeenCalled();
+    await click(stack('country:bread')!);
+    expect(buttonWith(panel()!, 'Take all 8 bread into my pack')).toBeDefined();
+    expect(props.go).not.toHaveBeenCalled();
   });
 
   test('hands a stack to the shipping depot, which sends it to another country', async () => {
@@ -315,7 +342,7 @@ describe('stacks', () => {
     await render({state});
 
     await click(stack('pack:timber')!);
-    expect(buttonWith(panel()!, 'Open the warehouse')).toBeDefined();
+    expect(buttonWith(panel()!, 'Store all 5 timber in the warehouse')).toBeDefined();
     expect(buttonWith(panel()!, 'Send to another country')).toBeUndefined();
   });
 
@@ -349,7 +376,9 @@ describe('when goods cannot move', () => {
     expect(container.textContent).toContain('This tournament is over. Goods are shown as it ended.');
     await click(stack('pack:timber')!);
     expect(buttonWith(panel()!, 'Send to another country')).toBeUndefined();
-    await click(buttonWith(panel()!, 'Open the warehouse'));
+    expect(quick('pack:timber')).toBeNull();
+    expect(quick('country:bread')).toBeNull();
+    await click(buttonWith(town(), 'Open the warehouse'));
     expect(props.go).toHaveBeenLastCalledWith('world?plot=1&place=warehouse');
     expect(props.act).not.toHaveBeenCalled();
   });
@@ -359,7 +388,7 @@ describe('when goods cannot move', () => {
     state.viewer!.tribe_id = null;
     const props = await render({canPlay: false, state, tribe: undefined});
 
-    expect(container.querySelector('#pack-title')!.textContent).toBe('Your pack');
+    expect(container.querySelector('#inventory-title')!.textContent).toBe('Your inventory');
     expect(container.querySelectorAll('[role="meter"]')).toHaveLength(1);
     expect(stack('pack:timber')).not.toBeNull();
     expect(town().textContent).toContain('Warehouse, food store and treasury');
@@ -375,7 +404,7 @@ describe('when goods cannot move', () => {
     state.viewer = null;
     await render({canPlay: false, state, tribe: undefined});
 
-    expect(container.textContent).toContain('Sign in to see your pack');
+    expect(container.textContent).toContain('Sign in to see your inventory');
     expect(container.querySelector('[role="meter"]')).toBeNull();
     expect(container.querySelector('form')).toBeNull();
   });

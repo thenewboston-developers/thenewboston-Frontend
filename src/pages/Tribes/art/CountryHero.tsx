@@ -6,7 +6,29 @@ import {breakpoints} from 'styles';
 import HeroScene, {HeroPhase} from './HeroScene';
 
 // Keep in step with the playable countries in the backend's tribes/countries.py.
-export const COUNTRY_BANNER_CODES = ['BR', 'CA', 'CN', 'DE', 'GB', 'IN', 'NG', 'PH', 'US', 'VE'] as const;
+export const COUNTRY_BANNER_CODES = [
+  'AU',
+  'BR',
+  'CA',
+  'CD',
+  'CL',
+  'CN',
+  'DE',
+  'EG',
+  'GB',
+  'GN',
+  'IL',
+  'IN',
+  'KZ',
+  'NE',
+  'NG',
+  'PH',
+  'PS',
+  'RU',
+  'UA',
+  'US',
+  'VE',
+] as const;
 
 const Image = styled.img`
   height: 100%;

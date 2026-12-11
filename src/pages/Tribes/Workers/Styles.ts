@@ -16,6 +16,9 @@ export const KIND_COLORS: Record<Kind, {fill: string; line: string; text: string
   build: {fill: '#4a86ad', line: '#c7e0ee', text: '#24678c', wash: palette.skyWash},
   craft: {fill: '#c98f25', line: '#efdcae', text: palette.goldDeep, wash: palette.goldWash},
   gather: {fill: palette.leaf, line: '#cfe2cb', text: '#2a6248', wash: '#e8f2e6'},
+  rearm: {fill: '#9a653d', line: '#ecd6bf', text: '#7a4a26', wash: '#f8efe4'},
+  repair: {fill: '#4a86ad', line: '#c7e0ee', text: '#24678c', wash: palette.skyWash},
+  research: {fill: '#7b6fb5', line: '#dcd8ef', text: '#4d4387', wash: '#f1eff9'},
   settle: {fill: '#a4673a', line: '#ecd6bf', text: '#7a4a26', wash: '#f8efe4'},
   upgrade: {fill: '#7b6fb5', line: '#dcd8ef', text: '#4d4387', wash: '#f1eff9'},
 };
@@ -1314,6 +1317,53 @@ export const RecipeTime = styled(RecipePart)`
 
   b {
     color: ${palette.text};
+  }
+`;
+
+// What a building keeps making by itself, and what it is doing about it right now. It is as tall with nothing set as
+// with something, so setting or stopping the work moves nothing under it.
+export const Standing = styled.div`
+  align-items: center;
+  background: ${palette.paper};
+  border: 1px solid ${palette.line};
+  border-radius: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  margin: 12px 0 16px;
+  min-height: 116px;
+  padding: 12px 14px;
+`;
+
+export const StandingIcon = styled.span`
+  align-items: center;
+  background: ${palette.sand};
+  border-radius: 12px;
+  color: ${palette.muted};
+  display: inline-flex;
+  flex: none;
+  height: 38px;
+  justify-content: center;
+  width: 38px;
+`;
+
+export const StandingText = styled.div`
+  display: grid;
+  flex: 1 1 220px;
+  gap: 5px;
+  min-width: 0;
+
+  strong {
+    color: ${palette.text};
+    font-size: 14px;
+    font-weight: 650;
+    line-height: 1.3;
+  }
+
+  small {
+    color: ${palette.muted};
+    font-size: 12px;
+    line-height: 1.4;
   }
 `;
 

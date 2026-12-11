@@ -66,19 +66,26 @@ export const getNotificationPath = (payload: NotificationPayload): string | null
     case NotificationType.TRIBES_INVITATION_RECEIVED:
     case NotificationType.TRIBES_MEMBER_REMOVED:
       return getTribesPath(payload.tournament_id, 'rosters');
+    case NotificationType.TRIBES_ATTACK_INCOMING:
+      return `${getTribesPath(payload.tournament_id, 'world')}?plot=${payload.target_plot_id}`;
+    case NotificationType.TRIBES_ATTACK_LANDED:
+      return getTribesPath(payload.tournament_id, 'history');
+    case NotificationType.TRIBES_TOURNAMENT_ENDING:
     case NotificationType.TRIBES_BATTLE_SOON:
-      // Weapons are aimed until the battle; afterwards the overview is the battle report
+      // The last day opens the military; finished tournaments open their standings.
       return getTribesPath(
         payload.tournament_id,
         new Date(payload.ends_at).getTime() > Date.now() ? 'military' : 'home',
       );
+    case NotificationType.TRIBES_CONTRACT_COMPLETED:
+      return `${getTribesPath(payload.tournament_id, 'jobs')}?job=${payload.contract_id}`;
     case NotificationType.TRIBES_COUNTRY_HUNGRY:
     case NotificationType.TRIBES_FOOD_LOW:
     case NotificationType.TRIBES_QUEUE_EMPTY:
       return getTribesPath(payload.tournament_id, 'work');
     case NotificationType.TRIBES_GATHER_STOPPED:
-      // Room is made in a pack at the country's stores: the My pack page shows the pack and the way to each
-      return getTribesPath(payload.tournament_id, 'pack');
+      // Inventory shows the pack alongside the country's stores, where room can be made
+      return getTribesPath(payload.tournament_id, 'inventory');
     case NotificationType.TRIBES_MENTION:
       return `${getTribesPath(payload.tournament_id, 'home')}?message=${payload.message_id}`;
     case NotificationType.TRIBES_NEW_MESSAGES:

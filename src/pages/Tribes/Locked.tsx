@@ -12,12 +12,22 @@ const COPY: Record<string, {icons: string[]; points: string[]; text: string; tit
     points: [
       'Weapons with different damage, footprints and reach',
       'Barricades and walls that absorb incoming damage',
-      'Secret targets, revealed only in the final battle',
+      'Public attacks with time to defend before they land',
     ],
-    text: 'Armies are built during the tournament and strike once, all together, when the tournament ends.',
+    text: 'Build weapons and defenses, then launch attacks throughout the tournament. Repair damage and re-arm to strike again.',
     title: 'No armies yet',
   },
-  pack: {
+  jobs: {
+    icons: ['lumber', 'tnb', 'treasury'],
+    points: [
+      'Post a job for the goods you or your country need',
+      'Rewards are set aside up front and paid as the goods arrive',
+      'Deliver to any country’s job and earn TNB',
+    ],
+    text: 'Players and governments post the goods they need and the TNB they pay. Anyone in the tournament can deliver.',
+    title: 'The job board opens at kickoff',
+  },
+  inventory: {
     icons: ['pack', 'warehouse', 'treasury'],
     points: [
       'A pack of your own, and a warehouse the whole country shares',
@@ -25,7 +35,7 @@ const COPY: Record<string, {icons: string[]; points: string[]; text: string; tit
       'Every transfer recorded for the country to see',
     ],
     text: 'Goods and the shared treasury open the moment the tournament starts. Your country starts with a house and three days of food for each of its original citizens.',
-    title: 'Nothing in your pack yet',
+    title: 'Your inventory opens at kickoff',
   },
   work: {
     icons: ['worker', 'pickaxe', 'workshop'],

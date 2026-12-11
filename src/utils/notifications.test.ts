@@ -84,10 +84,14 @@ describe('getNotificationPath', () => {
     expect(tribes(NotificationType.TRIBES_QUEUE_EMPTY)).toBe('work');
     expect(tribes(NotificationType.TRIBES_FOOD_LOW)).toBe('work');
     expect(tribes(NotificationType.TRIBES_COUNTRY_HUNGRY)).toBe('work');
-    expect(tribes(NotificationType.TRIBES_GATHER_STOPPED)).toBe('pack');
+    expect(tribes(NotificationType.TRIBES_GATHER_STOPPED)).toBe('inventory');
+    expect(tribes(NotificationType.TRIBES_CONTRACT_COMPLETED, {contract_id: 12})).toBe('jobs?job=12');
     expect(tribes(NotificationType.TRIBES_BATTLE_SOON, {ends_at: soon})).toBe('military');
     expect(tribes(NotificationType.TRIBES_BATTLE_SOON, {ends_at: past})).toBe('home');
     expect(tribes(NotificationType.TRIBES_TOURNAMENT_FINISHED)).toBe('home');
+    expect(tribes(NotificationType.TRIBES_TOURNAMENT_ENDING, {ends_at: soon})).toBe('military');
+    expect(tribes(NotificationType.TRIBES_ATTACK_INCOMING, {target_plot_id: 9})).toBe('world?plot=9');
+    expect(tribes(NotificationType.TRIBES_ATTACK_LANDED)).toBe('history');
   });
 
   it('opens the orders of a filled exchange order and nothing for unknown types', () => {

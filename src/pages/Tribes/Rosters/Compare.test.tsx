@@ -1,5 +1,6 @@
 import {act} from 'react';
 import {createRoot, Root} from 'react-dom/client';
+import {MemoryRouter} from 'react-router-dom';
 
 import {Tribe, TribesState} from 'types/tribes';
 
@@ -31,6 +32,7 @@ const state = {
     {buildings: ['farm'], id: 3, tribe_id: 2},
     {buildings: [], id: 4, tribe_id: 3},
   ],
+  tournament: {id: 5, status: 'active'},
   tribes: [country(1, 'Canada', 2, 3), country(2, 'Brazil', 3, 3, true), country(3, 'Kenya', 1, 2)],
   units: [
     {id: 1, item: 'catapult', quantity: 1, tribe_id: 1},
@@ -39,6 +41,14 @@ const state = {
     {id: 4, item: 'stone_wall', quantity: 1, tribe_id: 1},
   ],
 } as unknown as TribesState;
+const render = async (snapshot: TribesState, tribe?: Tribe) =>
+  act(async () =>
+    root.render(
+      <MemoryRouter future={{v7_relativeSplatPath: true, v7_startTransition: true}}>
+        <Compare state={snapshot} tribe={tribe} />
+      </MemoryRouter>,
+    ),
+  );
 const names = () => Array.from(container.querySelectorAll('tbody th strong')).map((cell) => cell.textContent);
 
 beforeEach(() => {
@@ -52,7 +62,7 @@ afterEach(() => {
 });
 
 it('shows where the player’s country stands and sorts the countries by any measure', async () => {
-  await act(async () => root.render(<Compare state={state} tribe={state.tribes[0] as Tribe} />));
+  await render(state, state.tribes[0]);
   expect(container).toHaveTextContent('Where Canada stands among 3 countries.');
   expect(
     Array.from(container.querySelectorAll('[aria-label="Where Canada stands"] > span')).map((tile) => tile.textContent),
@@ -80,12 +90,24 @@ it('shows where the player’s country stands and sorts the countries by any mea
 
 it('says nobody has anything yet rather than giving everyone first place', async () => {
   const empty = {...state, plots: [], units: []} as unknown as TribesState;
-  await act(async () => root.render(<Compare state={empty} tribe={empty.tribes[2] as Tribe} />));
+  await render(empty, empty.tribes[2]);
   expect(
     Array.from(container.querySelectorAll('[aria-label="Where Kenya stands"] > span')).map((tile) => tile.textContent),
   ).toEqual(['No one yetAttack', 'No one yetDefense', 'No one yetLand', 'No one yetBuildings', '3rdCitizens']);
   // Someone without a country sees the table alone
-  await act(async () => root.render(<Compare state={empty} />));
+  await render(empty);
   expect(container.querySelector('[aria-label^="Where"]')).toBeNull();
   expect(container).toHaveTextContent('A country with a free house can take a new citizen.');
+});
+
+it('opens each capital from the country name, including when viewing as a spectator', async () => {
+  await render(state);
+  expect(container.querySelector('a[aria-label="Visit Brazil’s capital"]')).toHaveAttribute(
+    'href',
+    '/tribes/tournaments/5/world?plot=3',
+  );
+  expect(container.querySelector('a[aria-label="Visit Canada’s capital"]')).toHaveAttribute(
+    'href',
+    '/tribes/tournaments/5/world?plot=1',
+  );
 });

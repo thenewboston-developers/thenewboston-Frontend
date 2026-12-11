@@ -1,5 +1,6 @@
 import {TribesPanelProps} from 'types/tribes';
 
+import Research from '../Research';
 import useBlockerTracking from '../useBlockerTracking';
 
 import Buildings from './Buildings';
@@ -15,14 +16,13 @@ const closedReason = ({canPlay, now, state, tribe}: TribesPanelProps) => {
   if (canPlay) return null;
   if (!state.viewer) return 'Sign in to queue work.';
   if (state.tournament.status === 'finished') return 'This tournament is over. Work can no longer be queued.';
-  if (now >= Date.parse(state.tournament.ends_at))
-    return 'The final battle cutoff has passed. Work can no longer be queued.';
+  if (now >= Date.parse(state.tournament.ends_at)) return 'The tournament has ended. Work can no longer be queued.';
   if (!tribe) return 'Join a country to gather, craft and build.';
   return 'Work cannot be queued right now.';
 };
 
-// The Work tab: the viewer's own work queue, the two forms that fill it by hand, and a pointer to the buildings
-// that produce without anyone working them
+// The Work tab: the viewer's own work queue, the two forms that fill it by hand, and what the country's buildings
+// make without anyone working them
 const Workers = (props: TribesPanelProps) => {
   const {canPlay, go, now, state, tribe} = props;
   const closed = closedReason(props);
@@ -53,13 +53,14 @@ const Workers = (props: TribesPanelProps) => {
         </S.Banner>
       )}
       {tribe && <Queue {...props} />}
+      {tribe && <Research {...props} />}
       {canPlay && (
         <S.Composer>
           <Gather {...props} />
           <Craft {...props} />
         </S.Composer>
       )}
-      {tribe && <Buildings onOpenWorld={() => go?.('world')} />}
+      {tribe && <Buildings go={go} state={state} tribe={tribe} />}
     </S.Stack>
   );
 };

@@ -258,7 +258,7 @@ test('keeps tournament navigation and shows country food, houses and storage', a
   await render();
   expect(container).toHaveTextContent('United States · All caught up');
   expect(container).toHaveTextContent('Houses2of 4 taken');
-  expect(container).toHaveTextContent('Lasts 10 days at 6 a day, past the final battle.');
+  expect(container).toHaveTextContent('Lasts 10 days at 6 a day, past the end of the tournament.');
   expect(container).toHaveTextContent('Warehouse');
   expect(container).toHaveTextContent('20 of 100 used');
   expect(button('Countries')).toBeDefined();
@@ -278,7 +278,7 @@ test('links the work queue on the overview to the Work tab, where work is queued
   expect(button('Queue work')).toBeUndefined();
 });
 
-test('opens Work and My pack for an address from when they were called Production and Inventory', async () => {
+test('opens Work and Inventory for legacy addresses, preserving query parameters', async () => {
   // The address the page ends up at, as the address bar shows it
   let address = '';
   const Address = () => {
@@ -309,10 +309,14 @@ test('opens Work and My pack for an address from when they were called Productio
   expect(tab()).toBe('Work');
   expect(container.querySelector<HTMLInputElement>('input[name="item"][value="bread"]')).toBeChecked();
 
+  await open('pack?item=timber');
+  expect(address).toBe('/tribes/tournaments/1/inventory?item=timber');
+  expect(tab()).toBe('Inventory');
+  expect(container.querySelector('[data-side="pack"]')).not.toBeNull();
+
   await open('inventory');
-  expect(address).toBe('/tribes/tournaments/1/pack');
-  expect(tab()).toBe('My pack');
-  expect(container.querySelector('#pack-title')).toHaveTextContent('Your pack');
+  expect(address).toBe('/tribes/tournaments/1/inventory');
+  expect(tab()).toBe('Inventory');
 });
 
 test('titles the overview with the country over the landscape, and opens every other section with one line', async () => {
@@ -329,7 +333,7 @@ test('titles the overview with the country over the landscape, and opens every o
   expect(container.querySelectorAll('h1')).toHaveLength(1);
   expect(container.querySelector('h1')).toHaveTextContent(/^United States$/);
   expect(container.querySelector('header')).toHaveTextContent(
-    'United StatesCountry Cup · Day 1 of 7Final battle in6d 12h 00mWallet1,000 TNBTreasury200 TNB',
+    'United StatesCountry Cup · Day 1 of 7Tournament ends in6d 12h 00mWallet1,000 TNBTreasury200 TNB',
   );
   expect(container.querySelector('header a[aria-label="All tournaments"]')).toHaveAttribute('href', '/tribes');
   expect(container.querySelector('[aria-label="Tournament timeline"]')).toBeNull();
@@ -345,7 +349,7 @@ test('titles the page with the tournament for a player without a country', async
   root = createRoot(container);
   await render('market');
   expect(container.querySelector('header')).toHaveTextContent(
-    'Country CupTribes · Day 1 of 7Final battle in6d 12h 00mCountries2Wallet1,000 TNB',
+    'Country CupTribes · Day 1 of 7Tournament ends in6d 12h 00mCountries2Wallet1,000 TNB',
   );
   expect(container.querySelector('header')).not.toHaveTextContent('Treasury');
 });
@@ -368,8 +372,8 @@ test('keeps the lobby and the battle report under the landscape, and says when t
   await act(async () => root.unmount());
   root = createRoot(container);
   await render('market');
-  expect(container.querySelector('header')).toHaveTextContent('Country Cup · Tournament completeFinal battle fought');
-  expect(container.querySelector('header')).not.toHaveTextContent('Final battle in');
+  expect(container.querySelector('header')).toHaveTextContent('Country Cup · Tournament completeTournament finished');
+  expect(container.querySelector('header')).not.toHaveTextContent('Tournament ends in');
 });
 
 test('keeps the page header quiet until the tournament is known, without a name that is about to change', async () => {
@@ -414,7 +418,7 @@ test('holds the pinned navigation still when the section changes, and starts at 
     expect(scrolled).toEqual([]);
 
     // With the header in view and the same kind of header on both sections, nothing moves
-    await act(async () => button('My pack').click());
+    await act(async () => button('Inventory').click());
     expect(scrolled).toEqual([]);
 
     // Pinned: the next section starts right below the navigation, on the overview too
@@ -866,10 +870,8 @@ test('shows a citizen the Military page without the leader’s orders', async ()
   ];
   await render('military');
   // A citizen sees what is missing and who can settle it, with nothing to aim, move or sell
-  expect(container).toHaveTextContent('Only the leader, maya, moves, aims and sells weapons.');
-  expect(container).toHaveTextContent(
-    'The catapult has no target. It does not fight until maya aims it, so its 80 damage does not count.',
-  );
+  expect(container).toHaveTextContent('Only the leader, maya, launches attacks, moves and sells weapons.');
+  expect(container).toHaveTextContent('Every citizen can build, repair and re-arm.');
   expect(button('Aim at India')).toBeUndefined();
   expect(button('Move')).toBeUndefined();
   expect(action).not.toHaveBeenCalled();
@@ -1200,7 +1202,7 @@ test('keeps the building in hand while Shift is held, until the materials for an
   expect(menuCard('House')).toHaveAttribute('aria-pressed', 'false');
   expect(menuCard('House')).toHaveAttribute('aria-disabled', 'true');
   expect(menuNote()).toHaveTextContent(
-    'The house needs 20 timber and 20 stone. The warehouse has no timber and no stone.',
+    'The warehouse is short of timber, stone and lumber for 2 of the 4 here. 1 option requires a finished workshop.',
   );
   expect(map('Plot map: choose')).toBeNull();
 });
@@ -1334,7 +1336,9 @@ test('says on a card why it cannot be built yet, and why an upgrade cannot be qu
   );
   expect(menuCard('House')).toHaveAttribute('aria-disabled', 'true');
   // The shortfall is said once, above the cards, with the way to end it. The card keeps to what a house is for.
-  expect(menuNote()).toHaveTextContent('The house needs 20 timber and 20 stone. The warehouse has no stone.');
+  expect(menuNote()).toHaveTextContent(
+    'The warehouse is short of stone and lumber for 2 of the 4 here. 1 option requires a finished workshop.',
+  );
   expect(menuCard('House')).toHaveTextContent('A home for one more citizen.');
   expect(menuCard('House')).not.toHaveTextContent('Short of');
   // Such a card puts nothing in hand
@@ -1420,7 +1424,9 @@ test('sends a player from the build menu to gather what it is short of, with the
   state.viewer!.inventory = {timber: 20};
   await render('world');
   await act(async () => container.querySelector<HTMLInputElement>('input[name="source"][value="personal"]')!.click());
-  expect(menuNote()).toHaveTextContent('The house needs 20 timber and 20 stone. Your pack has no stone.');
+  expect(menuNote()).toHaveTextContent(
+    'Your pack is short of stone and lumber for 2 of the 4 here. 1 option requires a finished workshop.',
+  );
   await act(async () => button('Gather stone').click());
   // Work opens with the gather form on stone. What is gathered always goes to the gatherer's pack, so the
   // form asks for no place to deliver it.
@@ -1522,7 +1528,7 @@ test('shows what claiming a neighbouring plot costs, why it cannot be claimed an
   await render('world?plot=2');
   expect(container).toHaveTextContent('India is claiming this plot. Settling takes 2h 0m. sam’s claim ends around');
   expect(container).toHaveTextContent('2h 0m from now.');
-  expect(button('Claim in progress')).toBeDisabled();
+  expect(button('Settlement in progress')).toBeDisabled();
 });
 
 // The country's own buildings as a plot's detail lists them
@@ -1709,7 +1715,7 @@ test('opens one of the country’s buildings for a link from another page, with 
   serveTown();
   state.tribes[0].inventory = {bread: 8, stone: 20, timber: 20};
   state.viewer!.inventory = {timber: 5};
-  // The My pack page's way to the warehouse
+  // The Inventory page's way to the warehouse
   await render('world?plot=1&place=warehouse');
   expect(place('Warehouse')!.querySelector('[data-store="warehouse"]')).not.toBeNull();
   expect(menuCards()).toHaveLength(0);
@@ -1928,10 +1934,10 @@ test('keeps another country’s target secret during the tournament', async () =
   servePlots({1: [{...built, id: 5}], 3: [{...built, id: 7}]});
   await render('world?plot=3');
   await act(async () => entity('Catapult').click());
-  expect(container).toHaveTextContent('80 damage · range 2 plots · Target classified');
+  expect(container).toHaveTextContent('80 damage · range 2 plots · Armed');
   await pick('World map', ['ArrowLeft', 'ArrowLeft']);
   await act(async () => entity('Catapult').click());
-  expect(container).toHaveTextContent('80 damage · range 2 plots · No target');
+  expect(container).toHaveTextContent('80 damage · range 2 plots · Armed');
 });
 
 test('crafts from the player’s pack and sends what is made back there, with no place to choose', async () => {
@@ -2052,43 +2058,27 @@ test('only reorders the viewer’s unstarted jobs', async () => {
   expect(action).toHaveBeenCalledWith('move_job', {job_id: 11, before_job_id: null});
 });
 
-test('shows country damage to members and safe leader attribution in battle history', async () => {
-  state.viewer!.id = 2;
-  state.tournament.status = 'finished';
-  const attacks = [
-    {unit_id: 1, tribe_id: 1, target_id: 2, controller_id: 1, raw_damage: 80, effective_damage: 40},
-    {unit_id: 2, tribe_id: 2, target_id: 1, controller_id: null, raw_damage: 80, effective_damage: 20},
+test('shows running country scores and a public war log throughout the tournament', async () => {
+  state.standings = [
+    {
+      tribe_id: 1,
+      name: 'United States',
+      outgoing: 40,
+      incoming: 20,
+      raw_incoming: 20,
+      blocked: 0,
+      defense: 0,
+      score: 20,
+      rank: 1,
+      attacks: [],
+    },
   ];
-  state.battle = {
-    attacks,
-    standings: [
-      {
-        tribe_id: 1,
-        name: 'United States',
-        outgoing: 40,
-        incoming: 20,
-        raw_incoming: 80,
-        blocked: 60,
-        defense: 60,
-        score: 20,
-        rank: 1,
-        attacks: [attacks[1]],
-      },
-    ],
-  };
   await render('history');
-  expect(container).toHaveTextContent('United States won the Great War');
-  // The score is laid out as the sum it is, and a sentence each says what the defenses on both sides did
-  expect(container).toHaveTextContent('How United States scored +20');
-  expect(container).toHaveTextContent('40Damage dealt−20Damage received=+20Net score, 1st place');
-  expect(container).toHaveTextContent(
-    'Your weapons aimed 80 damage at other countries. 40 of it landed, and their defenses blocked the rest.',
-  );
-  expect(container).toHaveTextContent('Other countries aimed 80 damage at yours. Your defenses blocked 60 of it.');
-  expect(container).toHaveTextContent('40of 80 landed1 weapon');
-  expect(container).toHaveTextContent('Leader: maya');
-  expect(container).toHaveTextContent('India · no elected leader');
-  expect(container.querySelector('a[href="/profile/null"]')).toBeNull();
+  expect(container).toHaveTextContent('Running standings');
+  expect(container).toHaveTextContent('War log');
+  expect(container).toHaveTextContent('United States+204020');
+  expect(container).toHaveTextContent('No attacks have landed');
+  expect(container).not.toHaveTextContent('The targeting reveal');
 });
 
 test('puts countries with equal scores on the same podium step', async () => {
@@ -2128,9 +2118,6 @@ test('puts countries with equal scores on the same podium step', async () => {
   );
   expect(step(2)).toBeNull();
   expect(step(3)).toBeNull();
-  expect(container).toHaveTextContent('United States shares first place');
-  expect(container).toHaveTextContent('Level with India, Brazil and Canada at 0 net. Nobody finished above them.');
-  expect(container).toHaveTextContent('Net score, 1st place (tied)');
 
   state.battle = {
     attacks: [],
@@ -2145,8 +2132,6 @@ test('puts countries with equal scores on the same podium step', async () => {
   expect(step(1)).toHaveTextContent('United StatesIndiaTied at +40 net1');
   expect(step(2)).toBeNull();
   expect(step(3)).toHaveTextContent('Brazil-30 net3');
-  expect(container).toHaveTextContent('Level with India at +40 net. Nobody finished above them.');
-  expect(container).toHaveTextContent('Net score, 1st place (tied)');
 });
 
 test('names the citizens a finished tournament recognizes and the awards the reader won', async () => {

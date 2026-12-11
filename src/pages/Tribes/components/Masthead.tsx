@@ -39,15 +39,15 @@ const Masthead = ({now, signInPath, state, statusLine, title, tribe}: MastheadPr
   const target = state ? new Date(status === 'upcoming' ? state.tournament.starts_at : state.tournament.ends_at) : null;
   const left = target ? target.getTime() - now : 0;
 
-  let timerLabel = 'Final battle in';
+  let timerLabel = 'Tournament ends in';
   let timerValue = remaining(left);
   if (status === 'upcoming') timerLabel = 'Starts in';
   if (status === 'active' && left <= 0) {
-    timerLabel = 'Final battle';
-    timerValue = 'Under way';
+    timerLabel = 'Tournament';
+    timerValue = 'Ending';
   }
   if (state && status === 'finished') {
-    timerLabel = 'Final battle fought';
+    timerLabel = 'Tournament finished';
     timerValue = day(state.tournament.ends_at);
   }
 

@@ -23,11 +23,13 @@ import {SEA_ITEMS} from '../IsoMap/placement';
 import {prefersReducedMotion} from '../IsoMap/support';
 import Market from '../Market';
 import {usePickInput} from '../PlotMap/usePickInput';
+import Research from '../Research';
 import Government from '../Rosters/Government';
 import Visit from '../Rosters/Visit';
 import * as S from '../Styles';
 import useBlockerTracking from '../useBlockerTracking';
 import Craft from '../Workers/Craft';
+import Standing from '../Workers/Standing';
 
 import {buildBlockerConditions, buildProblem} from './Build';
 import * as W from './Styles';
@@ -37,7 +39,8 @@ type Catalog = TribesState['catalog'];
 const NOTES: Record<string, string> = {
   food_store:
     'The country’s wheat, fish and meals. Citizens eat only the meals kept here. Move goods between it and your pack.',
-  furnace: 'Iron ingots are made here. Any number of citizens can work at it at once.',
+  furnace:
+    'Iron ingots are made here. Any number of citizens can work at it at once, and it can keep making them by itself.',
   marketplace:
     'Buy, sell and list goods and weapons. Every country’s marketplace opens the same market, with every listing in the world.',
   shipping_depot:
@@ -45,7 +48,8 @@ const NOTES: Record<string, string> = {
   treasury: 'The country’s TNB. Every citizen can deposit into it, and spend or withdraw what it holds.',
   town_hall: 'Where your country is governed: its election, its citizens, and who is invited or allowed to join.',
   warehouse: 'The country’s materials and tools. Move goods between it and your pack.',
-  workshop: 'Tools are made here. Any number of citizens can work at it at once.',
+  workshop:
+    'Tools are made here. Any number of citizens can work at it at once, and it can keep making them by itself.',
 };
 
 // The places that are whole pages. They open below the plot's card instead of inside it, and they open in any
@@ -64,7 +68,9 @@ export const opensPlace = (catalog: Catalog, building: TribesBuilding, own: bool
 // What a facility lets the country build: the weapons and defenses whose recipes name it
 export const unlockedBy = (catalog: Catalog, facility: string) =>
   [...Object.keys(catalog.defenses), ...Object.keys(catalog.units)].filter(
-    (entry) => catalog.recipes[entry]?.facility === facility,
+    (entry) =>
+      catalog.recipes[entry]?.facility === facility ||
+      (facility === 'factory' && catalog.recipes[entry]?.facility === 'workshop'),
   );
 
 const Place = ({
@@ -74,6 +80,7 @@ const Place = ({
   onClose,
   onHold,
   owner,
+  plotId,
   source,
   ...panel
 }: TribesPanelProps & {
@@ -87,6 +94,8 @@ const Place = ({
   onHold: (item: string, input: string) => void;
   // The country the place belongs to
   owner?: Tribe;
+  // The plot the place stands on
+  plotId: number;
   // Where the build menu takes its materials from
   source: TribesAccount;
 }) => {
@@ -132,7 +141,7 @@ const Place = ({
     const problem = problemOf(entry);
     const weapon = catalog.units[entry];
     const what = weapon
-      ? `${count(weapon.damage)} damage, reaching ${plural(weapon.range, 'plot')}`
+      ? `${count(weapon.damage)} damage, reaching ${weapon.unlimited_range ? 'anywhere' : plural(weapon.range, 'plot')}`
       : `Adds ${count(catalog.defenses[entry])} defense`;
     return (
       <W.Unlock
@@ -153,6 +162,7 @@ const Place = ({
   };
 
   const renderBody = () => {
+    if (item === 'school') return <Research {...panel} />;
     if (item === 'treasury')
       return (
         <Coins act={act} busy={busy} closed={closedReason(state, tribe, canPlay, now)} state={state} tribe={tribe} />
@@ -167,6 +177,17 @@ const Place = ({
     if (isTown(catalog, item)) return null;
     return (
       <>
+        {own && building.status !== 'constructing' && (
+          <Standing
+            act={act}
+            building={building}
+            busy={busy}
+            canPlay={canPlay}
+            plotId={plotId}
+            state={state}
+            tribe={tribe}
+          />
+        )}
         {canPlay && <Craft {...panel} facility={item} />}
         {unlocks.length > 0 && (
           <div>

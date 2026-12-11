@@ -4,6 +4,16 @@ import {GetCurrenciesParams} from 'types/api/currencies';
 import {CurrencyBalance} from 'types/api/currencyBalances';
 import {CreateExchangeOrderRequest, OrderBookResponse} from 'types/api/exchangeOrders';
 import {CreateFollowerRequest, FollowerReadSerializer, GetFollowersParams} from 'types/api/follower';
+import {
+  GamingBoardGame,
+  GamingCasinoGame,
+  GamingCountry,
+  GamingMatch,
+  GamingStanding,
+  GamingTournament,
+  GamingTribes,
+  UserGaming,
+} from 'types/api/gaming';
 import {CreateInvitationRequest} from 'types/api/invitations';
 import {GetMintChartDataParams, MintChartDataResponse, MintDataPoint} from 'types/api/mintChartData';
 import {CreateMintRequest, GetMintsParams} from 'types/api/mints';
@@ -120,6 +130,13 @@ export {
   FrontendDeployment,
   FrontendDeploymentStatus,
   FrontendDeploymentWebSocketMessage,
+  GamingBoardGame,
+  GamingCasinoGame,
+  GamingCountry,
+  GamingMatch,
+  GamingStanding,
+  GamingTournament,
+  GamingTribes,
   GenericFunction,
   GenericVoidFunction,
   GetCurrenciesParams,
@@ -170,6 +187,7 @@ export {
   TransferDirection,
   TransfersResponse,
   UpdatePostRequest,
+  UserGaming,
   UserReadSerializer,
   Users,
   UserStats,

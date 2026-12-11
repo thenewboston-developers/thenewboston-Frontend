@@ -1,3 +1,4 @@
+export type TribesWeaponCategory = 'ground' | 'artillery' | 'sea' | 'air' | 'missile';
 export type TribesAccount = 'personal' | 'tribe';
 export type TribesInventory = Record<string, number>;
 // One line of a market order: how many to take from a listing, and where a bought weapon will stand
@@ -8,7 +9,16 @@ export interface TribesOrderLine {
   tile_y?: number;
   quantity: number;
 }
-export type TribesActionData = Record<string, string | number | null | number[] | TribesOrderLine[]>;
+// One kind of goods a new job on the job board asks for, with the TNB it pays for all of them
+export interface TribesContractOrder {
+  item: string;
+  quantity: number;
+  reward: number;
+}
+export type TribesActionData = Record<
+  string,
+  string | number | null | number[] | TribesContractOrder[] | TribesOrderLine[]
+>;
 export interface TribesTournament {
   cover_image?: string | null;
   id: number;
@@ -27,7 +37,17 @@ export interface TribesMember {
   // The TNB they hold now, as their profile shows it
   wallet_balance?: number;
 }
+export interface TribesResearch {
+  school: {id: number; plot_id: number; level: number; status: string} | null;
+  job: TribesJob | null;
+  available: string[];
+  requirements: Record<string, {level: number; ingredients_known: boolean; missing_prerequisites: string[]}>;
+  next_upgrade: {level: number; inputs: TribesInventory; seconds: number} | null;
+}
 export interface Tribe {
+  uranium_finds?: number;
+  known_recipes?: string[];
+  research?: TribesResearch;
   id: number;
   name: string;
   emblem: string;
@@ -60,6 +80,9 @@ export interface Tribe {
   sites?: Partial<Record<TribesSiteName, TribesSite | null>> | null;
   // What waits inside the country's production buildings to be collected. Sent only for the viewer's own country.
   output?: TribesOutput[] | null;
+  // What the country's furnace, workshop and plants keep making by themselves. Sent only for the viewer's own
+  // country, and left out by a server that has no standing work.
+  orders?: TribesStandingOrder[] | null;
 }
 export type TribesSiteName =
   | 'food_store'
@@ -69,7 +92,19 @@ export type TribesSiteName =
   | 'town_hall'
   | 'treasury'
   | 'warehouse'
-  | 'workshop';
+  | 'workshop'
+  | 'school'
+  | 'factory'
+  | 'powder_mill'
+  | 'shipyard'
+  | 'smelter'
+  | 'refinery'
+  | 'chemical_plant'
+  | 'airfield'
+  | 'electronics_plant'
+  | 'missile_works'
+  | 'uranium_mill'
+  | 'enrichment_plant';
 // The country stores goods are collected into: food goes to the food store and everything else to the warehouse
 export type TribesStore = 'food_store' | 'warehouse';
 export interface TribesSite {
@@ -90,9 +125,48 @@ export interface TribesOutput {
   store: TribesStore;
   stored: number;
   capacity: number;
+  level?: number;
+  // What it makes an hour right now: nothing while it is full, wrecked or out of ground
+  rate?: number;
+  // How many tiles of its ground it works, of the tiles within its reach. Null where buildings do not work tiles.
+  worked?: number | null;
+  work_area?: number | null;
+  // A wagon yard's wagons bring what it makes to the warehouse or the food store, so nobody has to collect it
+  hauled?: boolean;
+}
+// What a furnace, workshop or plant keeps making by itself, one at a time, out of the warehouse. It rests once the
+// warehouse holds `keep` of it, and waits while a material is missing.
+export interface TribesStandingWork {
+  item: string;
+  keep: number;
+  // How many of the item the warehouse holds now
+  held: number;
+  state: 'kept' | 'waiting' | 'working';
+  // What the warehouse is short of for the next one, while it waits
+  missing: TribesInventory;
+  seconds_each: number;
+  // Seconds of work done on the one under way
+  progress: number;
+  // How many it has made since it was told to
+  made: number;
+  user_id: number;
+}
+export interface TribesStandingOrder extends TribesStandingWork {
+  building_id: number;
+  plot_id: number;
+  // The building doing the work, such as a furnace
+  building: string;
+  level: number;
 }
 // What a plot holds of this resource, for a citizen deciding where to gather. Private to citizens of its country.
-export interface TribesGathering {
+export interface TribesChance {
+  chance_based?: boolean;
+  chance_per_hour?: number;
+  base_chance_per_hour?: number;
+  empty_hours?: number;
+  expected_hours?: number;
+}
+export interface TribesGathering extends TribesChance {
   remaining: number;
   renewable: boolean;
   // Other citizens and production buildings currently drawing on the plot's same supply.
@@ -117,11 +191,12 @@ export interface TribesPlot {
   settlement_seconds?: number;
   claim?: null | {id: number; tribe_id: number; user_id: number; start_at: string; end_at: string};
 }
-export interface TribesJob {
+export interface TribesJob extends TribesChance {
+  planned_duration_seconds?: number;
   id: number;
   user_id: number;
   tribe_id: number;
-  kind: 'gather' | 'craft' | 'build' | 'settle' | 'upgrade';
+  kind: 'gather' | 'craft' | 'build' | 'settle' | 'upgrade' | 'repair' | 'rearm' | 'research';
   item: string;
   // The building, defense or weapon a construction or upgrade works on
   building_id?: number;
@@ -148,17 +223,16 @@ export interface TribesJob {
   destination: TribesAccount | null;
 }
 // A finished weapon or defense. It stands on the tile it was built on and belongs to its country.
-export interface TribesUnit {
+export interface TribesUnit extends TribesHealth {
   id: number;
   tribe_id: number;
   controller_id: number | null;
   item: string;
   quantity: number;
   plot_id: number;
-  // A weapon's aim. Left out for other countries' weapons while the tournament runs. Null for a weapon with no
-  // target, which does not fight, and for one that is listed for sale.
+  // Legacy archived snapshots may contain standing aims; current tournaments use attacks.
   target_id?: number | null;
-  valid_target_ids: number[];
+  valid_target_ids?: number[];
   x: number;
   y: number;
   size: number;
@@ -176,6 +250,47 @@ export interface TribesListing {
   tribe_id: number | null;
   account: TribesAccount;
   unit_id?: number;
+}
+// One kind of goods a job on the job board asks for. `reward` is the TNB it pays for all of them, `delivered` how
+// many have arrived and `paid` what those earned.
+export interface TribesContractLine {
+  delivered: number;
+  item: string;
+  paid: number;
+  quantity: number;
+  reward: number;
+}
+// Everything one player delivered of one kind of goods for a job, from their own pack (`personal`) or their country's
+// stores (`tribe`), and the TNB it earned
+export interface TribesContractSupplier {
+  account: TribesAccount;
+  avatar: string | null;
+  item: string;
+  paid: number;
+  quantity: number;
+  tribe_id: number;
+  user_id: number;
+  username: string;
+}
+// A job on the job board: goods a player (`personal`) or a country (`tribe`) asks for, and the TNB set aside to pay for
+// them. `reward` and `paid` are the totals of its lines. A job that closed before everything arrived gave back
+// `refunded` TNB.
+export interface TribesContract {
+  account: TribesAccount;
+  avatar: string | null;
+  closed_at: string | null;
+  created_at: string;
+  id: number;
+  lines: TribesContractLine[];
+  paid: number;
+  refunded: number;
+  reward: number;
+  status: 'cancelled' | 'completed' | 'ended' | 'open';
+  suppliers: TribesContractSupplier[];
+  title: string;
+  tribe_id: number;
+  user_id: number;
+  username: string;
 }
 // One side of a filled listing in the public trade log. `account` says whose goods and TNB moved: the player's own
 // (`personal`) or their country's (`tribe`). A country's side names the citizen who filled or listed it when that is
@@ -205,6 +320,45 @@ export interface TribesTradesPage {
   next_before: number | null;
   results: TribesTrade[];
   volume: number;
+}
+// One span of a good's price history: when it began in seconds since 1970, the price of its first trade, its highest
+// and lowest, the price of its last trade, the units traded and the TNB they moved
+export type TribesPriceCandle = [number, number, number, number, number, number, number];
+export interface TribesPriceTotals {
+  // Null when nothing was traded
+  high: number | null;
+  low: number | null;
+  quantity: number;
+  trades: number;
+  volume: number;
+}
+export interface TribesPriceItem {
+  // What the reference price is: the last trade a day before, or the good's first trade when it is newer than that
+  basis: 'day' | 'first';
+  // Only the spans in which the good was traded, oldest first
+  candles: TribesPriceCandle[];
+  // The last price less the reference price
+  change: number;
+  // The last 24 hours
+  day: TribesPriceTotals;
+  high: number;
+  item: string;
+  last: number;
+  last_at: string;
+  low: number;
+  quantity: number;
+  reference: number;
+  trades: number;
+  volume: number;
+}
+// What every good on a tournament's market last sold for and how its price has moved
+export interface TribesPriceBoard {
+  // The moment the prices are told for: now, or the end of a tournament that is over
+  as_of: string;
+  // How long one span of the history is, in seconds
+  interval: number;
+  // Every good that has been traded, by name
+  items: TribesPriceItem[];
 }
 export interface TribesReaction {
   emoji: string;
@@ -249,6 +403,51 @@ export interface TribesMessage {
   images?: TribesMessageImage[];
   // Set while the message is pinned. Everyone in the conversation sees the same pins.
   pinned?: TribesPin | null;
+}
+// Health and recovery are priced by the server. Construction and protected buildings have no health.
+export interface TribesHealth {
+  health?: number | null;
+  max_health?: number | null;
+  armed?: boolean | null;
+  targetable?: boolean;
+  targeted?: boolean;
+  recovery_job_id?: number | null;
+  repair?: {inputs: TribesInventory; seconds: number} | null;
+  rearm?: {inputs: TribesInventory; seconds: number} | null;
+}
+export interface TribesAttackForecast {
+  nuclear?: boolean;
+  targets?: {id: number; item: string; health: number; damage: number; remaining: number}[];
+  target_id: number;
+  target_plot_id: number;
+  target_tribe_id: number;
+  target_item: string;
+  distance: number;
+  lands_at: string;
+  sent: number;
+  stopped: number;
+  landed: number;
+  wasted: number;
+  score: number;
+  defenses: {id: number; item: string; health: number; damage: number; remaining: number}[];
+  target_health: number;
+  target_remaining: number;
+  ammunition: TribesInventory;
+}
+export interface TribesFlight {
+  id: number;
+  attacker_id: number;
+  target_tribe_id: number;
+  target_id: number;
+  target_plot_id: number;
+  target_item: string;
+  launched_at: string;
+  lands_at: string;
+  status: 'in_flight' | 'landed';
+  weapons: {id: number; item: string; plot_id: number; damage: number}[];
+  sent: number;
+  forecast: TribesAttackForecast;
+  result: TribesAttackForecast | null;
 }
 export interface TribesAttack {
   unit_id: number;
@@ -308,16 +507,48 @@ export interface TribesState {
   server_time: string;
   catalog: {
     land: Record<string, {resource: string; price: number}>;
-    recipes: Record<string, {inputs: TribesInventory; seconds: number; facility: string | null}>;
-    units: Record<string, {damage: number; range: number; size: number; sea: boolean}>;
+    recipes: Record<
+      string,
+      {inputs: TribesInventory; seconds: number; facility: string | null; research_level?: number}
+    >;
+    units: Record<
+      string,
+      {
+        damage: number;
+        range: number;
+        size: number;
+        sea: boolean;
+        category?: TribesWeaponCategory;
+        fire?: boolean;
+        nuclear?: boolean;
+        unlimited_range?: boolean;
+      }
+    >;
+    defense_categories?: Record<string, TribesWeaponCategory[]>;
+    burns?: string[];
+    fallout_shelters?: string[];
+    resource_research_levels?: Record<string, number>;
+    research_levels?: string[];
+    research_seconds?: number[];
     defenses: Record<string, number>;
     // Tiles along each side of a defense's footprint. A defense missing from it covers 2 × 2.
     defense_sizes?: Record<string, number>;
-    buildings: Record<string, {resource: string | null; size: number}>;
+    buildings: Record<
+      string,
+      {resource: string | null; size: number; max_level?: number; upgrades_from?: string; coast_only?: boolean}
+    >;
     // The buildings iron ingots and tools are made at. A country has at most one of each.
     facilities?: string[];
     // The buildings whose level sets how fast the work there goes: one of level 2 takes half the recipe's time
     faster_by_level?: string[];
+    // What each furnace, workshop or plant can be told to keep making by itself
+    standing_orders?: Record<string, string[]>;
+    // How many tiles past its walls a production building works, and what one worked tile gives an hour at average
+    // richness and level one. Null in a tournament where a building makes the same wherever on its ground it stands.
+    work_reach?: number | null;
+    tile_yield?: number | null;
+    // How many tiles past its walls a level-one wagon yard reaches. Each level after the first reaches one further.
+    haul_reach?: number;
     // The buildings every country has one of on its capital from kickoff. They cannot be built or demolished.
     town?: string[];
     // The town buildings that have a single level, so they are never upgraded
@@ -330,6 +561,8 @@ export interface TribesState {
     trade_items: string[];
     // What can be listed for sale: goods and weapons. A defense never leaves its tile, so it is not sold.
     market_items?: string[];
+    // The limits of the job board: kinds of goods in one job, open jobs per player, and the length of a job's name
+    contracts?: {max_lines: number; max_open: number; title_length: number};
     queue_seconds: number;
     tile_size: number;
     max_building_level: number;
@@ -345,7 +578,7 @@ export interface TribesState {
     currency: string;
     gather_rate: number;
     // The tournament's own settings. `overthrow_seconds` is how long a vote to replace a leader stays open.
-    balance?: {overthrow_seconds?: number};
+    balance?: {overthrow_seconds?: number; research_seconds?: number[]; school_costs?: Record<string, TribesInventory>};
     // The emoji a player can put on a chat message
     reactions?: string[];
     // The most pictures one chat message can show. A server that leaves it out takes no pictures.
@@ -376,6 +609,8 @@ export interface TribesState {
   jobs: TribesJob[];
   units: TribesUnit[];
   listings: TribesListing[];
+  // The job board: every open job and the latest that closed. Left out by a server without one.
+  contracts?: TribesContract[];
   messages: TribesMessage[];
   // Every pinned message of the viewer's conversations. `messages` holds the latest ones only.
   pinned_messages?: TribesMessage[];
@@ -392,6 +627,17 @@ export interface TribesState {
     topic?: 'land' | 'market' | 'stores' | 'tribe' | 'work';
     created_at: string;
   }[];
+  nuclear_projects?: {
+    id: number;
+    tribe_id: number;
+    item: string;
+    plot_id: number | null;
+    start_at: string;
+    end_at: string;
+    status: string;
+  }[];
+  attacks?: TribesFlight[];
+  standings?: TribesStanding[];
   battle: null | {standings: TribesStanding[]; attacks: TribesAttack[]};
   // The awards for citizens. Empty until the tournament is finished, and a server that leaves them out gives none.
   awards?: TribesAward[];
@@ -540,7 +786,7 @@ export interface TribesInviteCandidate {
   eligible: boolean;
   reason: string | null;
 }
-export interface TribesBuilding {
+export interface TribesBuilding extends TribesHealth, TribesChance {
   id: number;
   item: string;
   x: number;
@@ -553,10 +799,19 @@ export interface TribesBuilding {
   remaining_seconds?: number | null;
   status: string;
   job_id?: number | null;
+  // A production building works the tiles of its own ground within a tile of its walls: how many it works, how many
+  // lie within its reach, and which they are, as [x, y] pairs. Left out where buildings do not work tiles.
+  worked?: number;
+  work_area?: number;
+  tiles?: [number, number][];
+  // A wagon yard's wagons bring in what this production building makes. Told to its own country only.
+  hauled?: boolean;
+  // What a furnace, workshop or plant keeps making by itself. Told to its own country only.
+  order?: TribesStandingWork | null;
 }
 // What a plot's ground holds of one resource. A plot holds one amount of each resource found on it, which every
 // gatherer on the plot and every production building on that resource's ground draws on.
-export interface TribesSupply {
+export interface TribesSupply extends TribesChance {
   resource: string;
   remaining: number;
   // What the ground began with, which is also the most it can hold
@@ -571,6 +826,8 @@ export interface TribesSupply {
   gatherers: number[];
   // The buildings producing from it now. One that is full has stopped and is not counted.
   buildings: number;
+  // What one tile of this ground gives a level-one building an hour. Null where buildings do not work tiles.
+  tile_yield?: number | null;
 }
 export interface TribesPlotDetail {
   plot: Omit<TribesPlot, 'buildings' | 'price'>;
@@ -580,4 +837,10 @@ export interface TribesPlotDetail {
   // What lies in the ground, one entry for each resource. Sent only to citizens of the country that holds the plot;
   // null for everyone else, and left out by a server that does not tell it yet.
   supplies?: TribesSupply[] | null;
+  // The parts of the plot the country's wagons reach, as rectangles of tiles. Sent only to citizens of the country
+  // that holds the plot.
+  hauling?: {x: number; y: number; width: number; height: number}[] | null;
+  // How many tiles past its walls a production building works. Null where a building makes the same wherever on its
+  // ground it stands, as in tournaments that began before buildings worked tiles.
+  work_reach?: number | null;
 }

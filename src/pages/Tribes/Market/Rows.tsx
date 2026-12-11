@@ -7,6 +7,7 @@ import {Globe, MapPin} from 'lucide-react';
 import {Tribe, TribesAccount, TribesListing, TribesState} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
+import Category from '../Combat/Category';
 import {count, goodsPlace, label, memberAvatar, ownedPlots} from '../common';
 import Flag from '../components/Flag';
 import PlayerAvatar from '../components/PlayerAvatar';
@@ -135,6 +136,8 @@ export const Offer = ({
     if (listing.user_id !== null && listing.user_id === state.viewer?.id) return 'Your listing';
     if (isOwn(state, tribe, listing)) return 'Your country’s listing';
     if (weapon && !leader) return 'Your leader buys weapons';
+    if (weapon && state.units.find((unit) => unit.id === listing.unit_id)?.targeted)
+      return 'An incoming attack pins this weapon until it lands';
     if (weapon && !ownedPlots(state, tribe).some((plot) => suits(plot, listing.item)))
       return `No ${SEA_ITEMS.includes(listing.item) ? 'sea' : 'land'} plot to place it`;
     if (selling && !held) return `None in ${goodsPlace(state.catalog, account, listing.item)}`;
@@ -190,6 +193,7 @@ export const Offer = ({
       </S.Icon>
       <S.Name>
         <strong>{label(listing.item)}</strong>
+        <Category catalog={state.catalog} item={listing.item} />
         {weapon && <S.Facts>{weaponFacts(state, tribe, listing)}</S.Facts>}
       </S.Name>
       {mode === 'supply' && !reason && <S.Have>You have {count(held)}</S.Have>}
@@ -250,7 +254,7 @@ export const Managed = ({
   let returned = `${count(listing.quantity)} ${name} go back to ${goodsPlace(state.catalog, listing.account, listing.item)}.`;
   if (buying)
     returned = `The ${count(listing.quantity * listing.price)} TNB set aside returns to ${PLACES.tnb[listing.account]}.`;
-  if (weapon) returned = `The ${name} stays where it stands. It has no target, so it fights again once it is aimed.`;
+  if (weapon) returned = `The ${name} stays where it stands. It keeps its health and ammunition.`;
 
   // The question takes the focus so a keyboard player answers it straight away
   useEffect(() => {
@@ -315,6 +319,7 @@ export const Managed = ({
       </S.Icon>
       <S.Name>
         <strong>{label(listing.item)}</strong>
+        <Category catalog={state.catalog} item={listing.item} />
         <S.Kind $buying={buying}>{buying ? 'Buying' : 'Selling'}</S.Kind>
         {weapon && <S.Facts>{weaponFacts(state, tribe, listing)}</S.Facts>}
       </S.Name>

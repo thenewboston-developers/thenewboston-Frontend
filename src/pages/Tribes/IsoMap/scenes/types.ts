@@ -10,6 +10,11 @@ export interface Rect extends Cell {
 
 export type EntityKind = 'building' | 'defense' | 'weapon';
 
+// The ground a production building works, and the line round what a wagon yard's wagons reach. Neither is gold, which
+// the map keeps for the selection.
+export const WORK_COLOR = '#d9f7c4';
+export const REACH_COLOR = '#8fd0f2';
+
 export interface PlotEntity extends Cell {
   color: string;
   id: number;
@@ -41,7 +46,11 @@ export interface PlotMarks {
   ghost: PlotGhost | null;
   // Placing hides the dressing under the footprint and fades whatever stands in front of it
   mode: 'inspect' | 'place';
+  // Where wagons reach: from the country's wagon yards, from the yard that is selected or from one being placed
+  reach?: Rect[];
   selected: Rect | null;
   // Ground the key under the map points at, such as the tiles of the resource under the pointer there
   shown?: Rect[];
+  // The tiles of ground a production building works: the one selected, or the one being placed where it would stand
+  work?: Cell[];
 }

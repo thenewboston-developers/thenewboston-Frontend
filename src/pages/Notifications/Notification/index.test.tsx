@@ -391,8 +391,8 @@ describe('news from a country tournament', () => {
         'You gathered 10 of 20 timber. Move goods into the warehouse or the food store to make room.',
       );
       expect(container).not.toHaveTextContent('Your work queue is now empty.');
-      // Room is made in the pack on the My pack page
-      expect(link()).toHaveAttribute('href', '/tribes/tournaments/2/pack');
+      // Room is made in the pack on the Inventory page
+      expect(link()).toHaveAttribute('href', '/tribes/tournaments/2/inventory');
 
       // Gathers that were waiting behind it found the pack full, and the stop emptied the queue
       await show({
@@ -615,7 +615,42 @@ describe('news from a country tournament', () => {
     });
   });
 
-  describe('the final battle', () => {
+  describe('attacks', () => {
+    const attack = {
+      attack_id: 12,
+      attacker: {id: 2, name: 'Canada', country_code: 'CA'},
+      defender: tribe,
+      lands_at: new Date(Date.now() + 2 * HOUR).toISOString(),
+      sent: 280,
+      target_id: 8,
+      target_item: 'lumber_camp',
+      target_plot_id: 9,
+      weapons: [
+        {id: 5, item: 'trebuchet', damage: 200, plot_id: 4},
+        {id: 6, item: 'catapult', damage: 80, plot_id: 4},
+      ],
+    };
+
+    it('opens an incoming attack at the target plot with time to defend', async () => {
+      await show({...attack, notification_type: NotificationType.TRIBES_ATTACK_INCOMING});
+      expect(linkName()).toBe('Canada launched an attack on your lumber camp | Defend plot');
+      expect(container).toHaveTextContent('280 damage arrives in 2 hours');
+      expect(link()).toHaveAttribute('href', '/tribes/tournaments/2/world?plot=9');
+    });
+
+    it('shows damage accounting and opens the war log when it lands', async () => {
+      await show({
+        ...attack,
+        notification_type: NotificationType.TRIBES_ATTACK_LANDED,
+        result: {stopped: 130, landed: 100, wasted: 50},
+      });
+      expect(linkName()).toBe('Canada attacked United States’s lumber camp | See war log');
+      expect(container).toHaveTextContent('280 sent · 130 stopped · 100 landed · 50 wasted');
+      expect(link()).toHaveAttribute('href', '/tribes/tournaments/2/history');
+    });
+  });
+
+  describe('the tournament ending', () => {
     const finished = {
       countries: 4,
       level: 1,
@@ -624,24 +659,26 @@ describe('news from a country tournament', () => {
       score: 1240,
     };
 
-    it('sends citizens to the Military tab while the battle is still ahead', async () => {
+    it('sends citizens to the Military tab before the tournament ends', async () => {
       await show({
         ends_at: new Date(Date.now() + 22 * HOUR).toISOString(),
-        notification_type: NotificationType.TRIBES_BATTLE_SOON,
+        notification_type: NotificationType.TRIBES_TOURNAMENT_ENDING,
       });
 
-      expect(linkName()).toBe('The final battle is 22 hours away | Prepare');
-      expect(container).toHaveTextContent('Production stops when it begins. Deploy your weapons before then.');
+      expect(linkName()).toBe('The tournament ends in 22 hours | Open military');
+      expect(container).toHaveTextContent(
+        'Attacks must arrive before the clock ends. Your running score becomes the final result.',
+      );
       expect(link()).toHaveAttribute('href', '/tribes/tournaments/2/military');
     });
 
-    it('leads to the report once the battle has begun', async () => {
+    it('leads to the report once the tournament ends', async () => {
       await show({
         ends_at: new Date(Date.now() - 60000).toISOString(),
-        notification_type: NotificationType.TRIBES_BATTLE_SOON,
+        notification_type: NotificationType.TRIBES_TOURNAMENT_ENDING,
       });
 
-      expect(linkName()).toBe('The final battle has begun | See the report');
+      expect(linkName()).toBe('The tournament has ended | See the report');
       expect(link()).toHaveAttribute('href', '/tribes/tournaments/2/home');
     });
 

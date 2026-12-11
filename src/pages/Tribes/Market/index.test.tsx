@@ -2,11 +2,12 @@ import {act} from 'react';
 import {createRoot, Root} from 'react-dom/client';
 import {MemoryRouter} from 'react-router-dom';
 
-import {getTribesPlot, getTribesTrades} from 'api/tribes';
+import {getTribesPlot, getTribesPrices, getTribesTrades} from 'api/tribes';
 import {
   TribesBuilding,
   TribesPanelProps,
   TribesPlotDetail,
+  TribesPriceBoard,
   TribesState,
   TribesTrade,
   TribesTradesPage,
@@ -19,7 +20,7 @@ import {testState} from '../testState';
 import Market from './index';
 
 jest.mock('utils/analytics', () => ({captureAnalyticsEvent: jest.fn()}));
-jest.mock('api/tribes', () => ({getTribesPlot: jest.fn(), getTribesTrades: jest.fn()}));
+jest.mock('api/tribes', () => ({getTribesPlot: jest.fn(), getTribesPrices: jest.fn(), getTribesTrades: jest.fn()}));
 jest.mock('../useTribes', () => ({errorMessage: () => 'Could not load plot.'}));
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -85,6 +86,52 @@ const tradePage = (results: TribesTrade[], fields: Partial<TribesTradesPage> = {
   volume: results.reduce((sum, entry) => sum + entry.total, 0),
   ...fields,
 });
+// What the market's goods last sold for, half a day into the tournament: timber rose from 2 to 3 and wheat held at 1
+const priceBoard = (): TribesPriceBoard => {
+  const start = Date.parse(state.tournament.starts_at) / 1000;
+  const quiet = {high: null, low: null, quantity: 0, trades: 0, volume: 0};
+  return {
+    as_of: state.server_time,
+    interval: 3600,
+    items: [
+      {
+        basis: 'first',
+        candles: [
+          [start + 3600, 2, 2, 2, 2, 4, 8],
+          [start + 7200, 3, 3, 3, 3, 2, 6],
+        ],
+        change: 1,
+        day: {high: 3, low: 2, quantity: 6, trades: 2, volume: 14},
+        high: 3,
+        item: 'timber',
+        last: 3,
+        last_at: state.server_time,
+        low: 2,
+        quantity: 6,
+        reference: 2,
+        trades: 2,
+        volume: 14,
+      },
+      {
+        basis: 'first',
+        candles: [[start + 3600, 1, 1, 1, 1, 9, 9]],
+        change: 0,
+        day: {...quiet, high: 1, low: 1, quantity: 9, trades: 1, volume: 9},
+        high: 1,
+        item: 'wheat',
+        last: 1,
+        last_at: state.server_time,
+        low: 1,
+        quantity: 9,
+        reference: 1,
+        trades: 1,
+        volume: 9,
+      },
+    ],
+  };
+};
+const priceRows = () => Array.from(container.querySelectorAll('[aria-label="Prices"] li'));
+const tape = () => container.querySelector('[aria-label="Prices over the past 24 hours"]')!;
 const tradeRows = () => Array.from(container.querySelectorAll('[aria-label="Trade log"] li'));
 // What a row of the log says, with its spaces evened out
 const says = (row: Element) => row.textContent!.replace(/\s+/g, ' ');
@@ -165,6 +212,8 @@ beforeEach(() => {
       tiles: Array.from({length: 256}, (_, index) => ({terrain: 'grass', x: index % 16, y: Math.floor(index / 16)})),
     }),
   );
+  jest.mocked(getTribesPrices).mockReset();
+  jest.mocked(getTribesPrices).mockResolvedValue({as_of: state.server_time, interval: 3600, items: []});
   jest.mocked(getTribesTrades).mockReset();
   jest.mocked(getTribesTrades).mockResolvedValue(tradePage([]));
   // maya leads the United States and holds 5 timber; sam lives in India
@@ -399,12 +448,10 @@ test('lets the leader choose a weapon’s spot on the plot map, review the charg
     orders: [{listing_id: 23, plot_id: 1, quantity: 1, tile_x: 8, tile_y: 9}],
   });
   expect(review()).toHaveTextContent('Bought for 50 TNB from the treasury');
-  expect(review()).toHaveTextContent(
-    'The catapult stands on Capital, tile 9, 10. It arrived with no target, so it does not fight yet.',
-  );
+  expect(review()).toHaveTextContent('The catapult stands on Capital, tile 9, 10. It keeps its health and ammunition.');
   expect(dialogButton('Done')).toHaveFocus();
   // The Military page opens on the catapult, to aim it
-  await click(dialogButton('Aim it'));
+  await click(dialogButton('Open Military'));
   expect(go).toHaveBeenCalledWith('military?weapon=9');
   expect(dialog()).toBeNull();
 });
@@ -580,7 +627,7 @@ test('closes trading when the tournament ends', async () => {
 
 test('closes trading while the final battle is fought', async () => {
   await render({canPlay: false, now: Date.parse(state.tournament.ends_at)});
-  expect(container).toHaveTextContent('Trading is closed while the final battle is fought.');
+  expect(container).toHaveTextContent('Trading is closed after the tournament ends.');
   expect(button('Buy')).toBeUndefined();
 });
 
@@ -709,13 +756,13 @@ test('lets the leader list one of the country’s weapons from where it stands',
   await openForm('Sell a weapon');
   const weapons = card('market-weapon-title');
   expect(weapons).toHaveTextContent(
-    'A listed weapon stays where it stands. It loses its target and does not fight until it is bought or you cancel the listing.',
+    'A listed weapon stays where it stands and cannot fire. Its health and ammunition stay with it when sold.',
   );
   const select = weapons.querySelector<HTMLSelectElement>('[name="unit_id"]')!;
   expect(select).toHaveFocus();
   expect(Array.from(select.options, (option) => option.textContent)).toEqual([
     'Choose a weapon',
-    'Catapult · Capital, tile 3, 3, no target',
+    'Catapult · Capital, tile 3, 3, 80 health, armed',
   ]);
   await change(select, '9');
   await change(weapons.querySelector('[name="price"]'), '120');
@@ -731,7 +778,7 @@ test('lets the leader list one of the country’s weapons from where it stands',
   expect(dialog()).toBeNull();
 });
 
-test('tells the country’s weapons of one kind apart by where they stand and what they are aimed at', async () => {
+test('tells the country’s weapons of one kind apart by where they stand and their condition', async () => {
   state.plots = [
     ...state.plots,
     {id: 4, x: 0, y: 1, terrain: 'land', tribe_id: 1, country_code: 'US', price: 0, buildings: []},
@@ -752,14 +799,14 @@ test('tells the country’s weapons of one kind apart by where they stand and wh
   expect(select.querySelector('optgroup')).toBeNull();
   expect(Array.from(select.options, (option) => option.textContent)).toEqual([
     'Choose a weapon',
-    'Catapult · Capital, tile 12, 3, no target',
-    'Catapult · South land, tile 13, 3, aimed at India',
+    'Catapult · Capital, tile 12, 3, 80 health, armed',
+    'Catapult · South land, tile 13, 3, 80 health, armed',
   ]);
   expect(weapons).toHaveTextContent('Choose which weapon to sell. Each is listed with where it stands.');
   await change(select, '12');
-  expect(weapons).toHaveTextContent('80 damage, range 2 plots. Listing it clears its target, India.');
+  expect(weapons).toHaveTextContent('80 damage, range 2 plots. Its health and ammunition stay with it when sold.');
   await change(select, '11');
-  expect(weapons).toHaveTextContent('80 damage, range 2 plots. It has no target to lose.');
+  expect(weapons).toHaveTextContent('80 damage, range 2 plots. Its health and ammunition stay with it when sold.');
 });
 
 test('says so when every weapon of the country is listed already', async () => {
@@ -767,7 +814,9 @@ test('says so when every weapon of the country is listed already', async () => {
   await render();
   await openForm('Sell a weapon');
   const weapons = card('market-weapon-title');
-  expect(weapons).toHaveTextContent('Every finished weapon of your country is listed already.');
+  expect(weapons).toHaveTextContent(
+    'Every finished weapon is already listed, pinned by an incoming attack, or undergoing recovery work.',
+  );
   expect(weapons.querySelector('[name="unit_id"]')).toBeNull();
 });
 
@@ -789,16 +838,18 @@ test('says what a weapon for sale does, and where it stands only to its own coun
   ];
   await render();
   const [theirs, ours] = rows('Players and countries');
-  expect(theirs).toHaveTextContent('Catapult80 damage, range 2 plotsIndia');
+  expect(theirs).toHaveTextContent('Catapult80 damage, range 2 plots · 80/80 health · ArmedIndia');
   expect(theirs).not.toHaveTextContent('tile');
-  expect(ours).toHaveTextContent('Catapult80 damage, range 2 plots · Capital, tile 5, 7');
+  expect(ours).toHaveTextContent('Catapult80 damage, range 2 plots · 80/80 health · Armed · Capital, tile 5, 7');
   expect(ours).toHaveTextContent('Your listing');
   await click(radio('market-view', 'mine'));
-  expect(rows('United States')[0]).toHaveTextContent('80 damage, range 2 plots · Capital, tile 5, 7');
+  expect(rows('United States')[0]).toHaveTextContent(
+    '80 damage, range 2 plots · 80/80 health · Armed · Capital, tile 5, 7',
+  );
   // Cancelling leaves the weapon where it stands, without the target it lost when it was listed
   await click(button('Cancel'));
   expect(labelled('Confirm cancellation')).toHaveTextContent(
-    'The catapult stays where it stands. It has no target, so it fights again once it is aimed.',
+    'The catapult stays where it stands. It keeps its health and ammunition.',
   );
   await click(button('Cancel listing'));
   expect(action).toHaveBeenCalledWith('cancel_listing', {listing_id: 43});
@@ -972,4 +1023,116 @@ test('says when the trade log could not be read, and reads it again when asked',
   expect(getTribesTrades).toHaveBeenCalledTimes(2);
   expect(container).toHaveTextContent('No trades yet');
   expect(radio('market-view', 'log').closest('label')).toHaveTextContent('Trades0');
+});
+
+test('runs the latest prices on a tape and lists them with every good’s move', async () => {
+  jest.mocked(getTribesPrices).mockResolvedValue(priceBoard());
+  await render();
+  expect(getTribesPrices).toHaveBeenCalledWith(state.tournament.id, expect.any(AbortSignal));
+  expect(says(tape())).toContain('Live24h');
+  expect(Array.from(tape().querySelectorAll('button'), says)).toEqual([
+    'Timber350%up 1 TNB (50%)',
+    'Wheat10%unchanged',
+  ]);
+  expect(radio('market-view', 'prices').closest('label')).toHaveTextContent('Prices2');
+  await click(radio('market-view', 'prices'));
+  expect(labelled('Sort prices')).not.toBeNull();
+  expect(search().placeholder).toBe('Search goods');
+  const [timber, wheat, bread] = priceRows();
+  expect(says(timber)).toContain('TimberOffered at 3 · wanted at 2 TNB3 TNB');
+  expect(says(timber)).toContain('up 1 TNB (50%)');
+  expect(says(wheat)).toContain('unchanged');
+  expect(says(bread)).toContain('No trades yet');
+  // The search and the categories narrow the goods, and the order follows the player's pick
+  await click(radio('market-category', 'food'));
+  expect(priceRows().map((row) => row.querySelector('span + span')!.textContent)).toEqual(['Wheat', 'Bread']);
+  await click(radio('market-category', 'all'));
+  await change(search(), 'tim');
+  expect(priceRows()).toHaveLength(1);
+  await change(search(), 'iron');
+  expect(container).toHaveTextContent('No good matches your search or that category.');
+  await click(button('Show everything'));
+  await change(labelled('Sort prices'), 'rise');
+  expect(priceRows().map((row) => row.querySelector('span + span')!.textContent)).toEqual(['Timber', 'Wheat', 'Bread']);
+});
+
+test('opens the chart of a good picked on the tape, and leads from it to the good’s listings', async () => {
+  jest.mocked(getTribesPrices).mockResolvedValue(priceBoard());
+  await render();
+  await click(radio('market-category', 'food'));
+  await click(tape().querySelector('button'));
+  expect(radio('market-view', 'prices').checked).toBe(true);
+  expect(radio('market-category', 'all').checked).toBe(true);
+  const detail = container.querySelector('#market-price-timber')!;
+  expect(detail.querySelector('[role="img"]')).toHaveAttribute(
+    'aria-label',
+    'Timber price over the whole tournament: 3 TNB, up 1 TNB (50%)',
+  );
+  expect(says(detail)).toContain('Cheapest offer3 TNB');
+  await click(button('See 2 offers'));
+  expect(radio('market-view', 'sale').checked).toBe(true);
+  expect(search().value).toBe('Timber');
+  expect(rows('Players and countries')).toHaveLength(2);
+});
+
+test('reads the prices again when a listing changes, and keeps the tape’s place when they cannot be read', async () => {
+  jest.mocked(getTribesPrices).mockRejectedValueOnce(new Error('offline'));
+  await render();
+  expect(tape()).toHaveTextContent('Prices are not available right now.');
+  await click(radio('market-view', 'prices'));
+  expect(container).toHaveTextContent('The prices could not be loaded.');
+  jest.mocked(getTribesPrices).mockResolvedValue(priceBoard());
+  await click(button('Try again'));
+  expect(priceRows()).toHaveLength(3);
+  expect(getTribesPrices).toHaveBeenCalledTimes(2);
+  state = {...state, listings: state.listings.map((entry) => (entry.id === 21 ? {...entry, quantity: 11} : entry))};
+  await render();
+  expect(getTribesPrices).toHaveBeenCalledTimes(3);
+  // A snapshot with the same listings asks for nothing
+  state = {...state};
+  await render();
+  expect(getTribesPrices).toHaveBeenCalledTimes(3);
+});
+
+test('keeps pinned weapons and recovery jobs out of the weapon sale selector', async () => {
+  state.units = [unit(8, {targeted: true}), unit(9, {recovery_job_id: 40}), unit(10, {health: 35, armed: false})];
+  await render();
+  await openForm('Sell a weapon');
+  const select = card('market-weapon-title').querySelector<HTMLSelectElement>('[name="unit_id"]')!;
+  expect(Array.from(select.options, (option) => option.value)).toEqual(['', '10']);
+  expect(select).toHaveTextContent('35 health, needs ammunition');
+});
+
+test('prevents buying an already-listed weapon while an incoming attack pins it', async () => {
+  state.units = [unit(9, {listing_id: catapult.id, tribe_id: 2, targeted: true})];
+  state.listings = [catapult];
+  await render();
+  expect(rows('Players and countries')[0]).toHaveTextContent('An incoming attack pins this weapon until it lands');
+  expect(placeAndBuy('India', 'catapult', 50)).toBeNull();
+  expect(action).not.toHaveBeenCalled();
+});
+
+test('blocks a reviewed purchase if the weapon becomes an incoming target and resumes after landing', async () => {
+  state.units = [unit(9, {listing_id: catapult.id, tribe_id: 2})];
+  state.listings = [catapult];
+  await render();
+  await open('India', 'catapult', 50);
+  await press(map('Plot map'), ['ArrowRight', 'Enter']);
+  expect(dialogButton('Buy for 50 TNB')).toBeEnabled();
+  state.units = state.units.map((entry) => ({...entry, targeted: true}));
+  await render();
+  expect(review()).toHaveTextContent('An incoming attack pins this weapon');
+  expect(dialogButton('Buy for 50 TNB')).toBeDisabled();
+  await click(dialogButton('Buy for 50 TNB'));
+  expect(action).not.toHaveBeenCalled();
+  state.units = state.units.map((entry) => ({...entry, targeted: false, health: 0, armed: false}));
+  await render();
+  expect(dialogButton('Buy for 50 TNB')).toBeEnabled();
+  expect(dialog()).toHaveTextContent('0/80 health');
+  expect(dialog()).toHaveTextContent('Needs ammunition');
+  await click(dialogButton('Buy for 50 TNB'));
+  expect(action).toHaveBeenCalledWith('fill_listings', {
+    account: 'tribe',
+    orders: [{listing_id: catapult.id, plot_id: 1, quantity: 1, tile_x: 8, tile_y: 7}],
+  });
 });

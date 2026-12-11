@@ -115,6 +115,16 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
           None of your country’s plots holds {name}. Claim land that does, or buy it at the marketplace.
         </S.Note>
       );
+    if (gathering?.chance_based)
+      return (
+        <S.Note>
+          <Info size={14} />
+          One roll per full hour; a find yields 1 uranium ore. Base chance{' '}
+          {count((gathering.base_chance_per_hour ?? 0.05) * 100)}% an hour, about one every{' '}
+          {count(gathering.expected_hours ?? 20)} hours before the bonus. Each empty hour adds 1 percentage point to the
+          next roll; a find resets the bonus. No find is guaranteed.
+        </S.Note>
+      );
     if (most < 1)
       return (
         <S.Note $tone="alert" role="status">
@@ -172,6 +182,10 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
     const entryPlots = plotsFor(plots, entry);
     const found = entryPlots.length > 0;
     const estimated = entryPlots.some((entryPlot) => entryPlot.gathering?.[entry]);
+    const pace =
+      entry === 'uranium_ore'
+        ? '5% base chance an hour'
+        : `${estimated ? 'Up to ' : ''}${count(entryRate.perHour)} an hour`;
     return (
       <S.Option $off={!found} key={entry}>
         <input
@@ -185,9 +199,7 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
         <span>
           <ItemIcon item={entry} size={34} />
           <strong>{label(entry)}</strong>
-          <small>
-            {found ? `${estimated ? 'Up to ' : ''}${count(entryRate.perHour)} an hour` : 'Not on your land'}
-          </small>
+          <small>{found ? pace : 'Not on your land'}</small>
           {found && (entryRate.boosted || entryRate.halved) && (
             <S.RateMarks>
               {entryRate.boosted && entryRate.tool && (
@@ -447,9 +459,11 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
               </dd>
             </div>
             <div>
-              <dt>Expected next hour</dt>
+              <dt>{gathering.chance_based ? 'Chance next hour' : 'Expected next hour'}</dt>
               <dd>
-                ~{whole(gathering.estimated_hour_yield)} {name}
+                {gathering.chance_based
+                  ? `${count((gathering.chance_per_hour ?? 0.05) * 100)}% for 1 ore`
+                  : `~${whole(gathering.estimated_hour_yield)} ${name}`}
                 <small>If you started now</small>
               </dd>
             </div>
@@ -467,6 +481,8 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
   };
 
   const renderYield = () => {
+    if (gathering?.chance_based || chosen === 'uranium_ore')
+      return `${count((gathering?.chance_per_hour ?? 0.05) * 100)}% chance per hour of 1 uranium ore`;
     if (gathering)
       return planned
         ? `Up to ${whole(upperBound)} ${name}`
@@ -529,7 +545,7 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
               <small>{renderWhen()}</small>
             </div>
           </S.SummaryMain>
-          {gathering && planned && (
+          {gathering && !gathering.chance_based && planned && (
             <S.Note>Maximum with enough supply and pack space; actual yield may be lower.</S.Note>
           )}
           {renderNote()}

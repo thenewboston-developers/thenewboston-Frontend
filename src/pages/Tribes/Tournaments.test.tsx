@@ -136,7 +136,7 @@ test('each card says how long is left, lines its two dates up and keeps the time
   await render();
   const cards = container.querySelectorAll('article');
   expect(cards[0]).toHaveTextContent('Starts in 1d 2h');
-  expect(cards[1]).toHaveTextContent('Final battle in 5d 2h');
+  expect(cards[1]).toHaveTextContent('Tournament ends in 5d 2h');
   expect(cards[2]).toHaveTextContent(/Ended .*27/);
   // Both dates are read as a day above a time, with the length of the tournament between them
   const times = cards[0].querySelectorAll('time');
@@ -188,7 +188,7 @@ test.each([
   await act(async () => link.click());
   expect(container.querySelector('h1')).toHaveTextContent('How to play');
   expect(container.querySelector('#guide-intro')).toHaveTextContent(/Build a country\s*together\./);
-  expect(container).toHaveTextContent('One battle. Every decision counts.');
+  expect(container).toHaveTextContent('Choose when to strike.');
   expect(container).toHaveTextContent('Give everything a place.');
   expect(container).toHaveTextContent('Recipes');
   expect(container).toHaveTextContent('Lumber');

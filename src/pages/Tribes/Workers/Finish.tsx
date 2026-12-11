@@ -59,7 +59,8 @@ const Finish = ({
   const mine = job.user_id === state.viewer?.id;
   const cheaper = mine ? cheaperFinish(queue, job, now) : undefined;
   const whose = mine ? 'your' : `${memberName(state, job.user_id)}’s`;
-  const name = `${jobTitle(state, job).toLowerCase()}${job.kind === 'upgrade' ? ' upgrade' : ''}`;
+  const suffix = {rearm: ' re-arm', repair: ' repair', upgrade: ' upgrade'};
+  const name = `${jobTitle(state, job).toLowerCase()}${suffix[job.kind as keyof typeof suffix] ?? ''}`;
   const balance = (account === 'personal' ? state.viewer?.wallet_balance : tribe?.treasury) ?? 0;
   const short = quote.total - balance;
   const rose = refused !== null && quote.total > refused;

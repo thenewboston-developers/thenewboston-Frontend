@@ -39,7 +39,7 @@ import {boxesInFront, PickBox} from '../picking';
 
 import {hash, isDressed} from './dressing';
 import {TERRAIN_COLORS} from './terrain';
-import {GhostProblem, PlotEntity, PlotMarks, PlotSceneData, Rect} from './types';
+import {GhostProblem, PlotEntity, PlotMarks, PlotSceneData, REACH_COLOR, Rect, WORK_COLOR} from './types';
 
 const SIZE = 16;
 const TILE_DEPTH = 0.22;
@@ -602,6 +602,19 @@ export class PlotScene {
       this.highlights.clear('shown-ground');
       this.highlights.clear('shown');
     }
+
+    // The ground a production building works is lit tile by tile, so a player sees what a spot is worth
+    this.highlights.fill(
+      'work',
+      (this.marks.work ?? []).map((cell) => ({...cell, h: 0})),
+      {color: WORK_COLOR, inset: 0.07, onTop: true, opacity: 0.5},
+    );
+    // Where wagons reach is one outline round all of it
+    this.highlights.frame(
+      'reach',
+      (this.marks.reach ?? []).map((rect) => ({...rect, h: 0})),
+      {color: REACH_COLOR, edge: FRAME_EDGE, onTop: true, width: 0.07},
+    );
 
     if (this.gridLines) {
       (this.gridLines.material as LineBasicMaterial).opacity = this.marks.mode === 'place' ? 0.34 : 0.14;

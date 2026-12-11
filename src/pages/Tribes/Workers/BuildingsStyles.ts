@@ -1,8 +1,8 @@
 import styled from 'styled-components';
 
-import {palette} from '../theme';
+import {easing, fonts, palette} from '../theme';
 
-export {Button, Card, Eyebrow, Muted} from '../Styles';
+export {Badge, Button, Card, Eyebrow, Muted} from '../Styles';
 
 export const BuildingsAction = styled.div`
   margin-top: 18px;
@@ -36,11 +36,75 @@ export const DayNight = styled.div`
   }
 `;
 
+// What the country makes and uses in an hour, a good to a row
+export const Flow = styled.table`
+  border-collapse: collapse;
+  font: 500 13.5px/1.3 ${fonts.ui};
+  min-width: 460px;
+  text-align: left;
+  width: 100%;
+
+  caption {
+    caption-side: top;
+    color: ${palette.muted};
+    font-size: 12px;
+    font-weight: 650;
+    padding: 0 0 6px;
+    text-align: left;
+  }
+
+  td,
+  tbody th {
+    border-top: 1px solid ${palette.lineSoft};
+    font-feature-settings: 'tnum';
+    font-weight: 500;
+    padding: 9px 10px;
+    vertical-align: middle;
+  }
+
+  thead th {
+    color: ${palette.faint};
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    padding: 6px 10px;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  td:last-child {
+    text-align: right;
+  }
+`;
+
 export const FlowArrow = styled.span`
   color: ${palette.moss};
   position: absolute;
   right: -15px;
   top: 23px;
+`;
+
+export const FlowScroll = styled.div`
+  margin-top: 16px;
+  overflow-x: auto;
+`;
+
+export const Good = styled.span`
+  align-items: center;
+  color: ${palette.text};
+  display: inline-flex;
+  font-weight: 600;
+  gap: 8px;
+`;
+
+export const Group = styled.div`
+  display: grid;
+  gap: 8px;
+  margin-top: 20px;
+
+  h3 {
+    margin: 0;
+  }
 `;
 
 export const Harvest = styled.div`
@@ -62,6 +126,12 @@ export const Harvest = styled.div`
   > svg + svg {
     margin-left: -20%;
   }
+`;
+
+// What is left of a good after the country's own work has taken its share. Red when the work takes more than is made.
+export const Net = styled.span<{$short: boolean}>`
+  color: ${({$short}) => ($short ? palette.emberDeep : palette.text)};
+  font-weight: 650;
 `;
 
 export const Production = styled.figure`
@@ -123,10 +193,65 @@ export const ProductionSteps = styled.ol`
   }
 `;
 
+// One building, which opens on the map
+export const Site = styled.button`
+  align-items: center;
+  background: ${palette.paper};
+  border: 1px solid ${palette.line};
+  border-radius: 12px;
+  color: ${palette.text};
+  cursor: pointer;
+  display: flex;
+  font: 600 14px/1.3 ${fonts.ui};
+  gap: 10px;
+  padding: 8px 10px;
+  text-align: left;
+  transition: border-color 0.15s ${easing.out};
+  width: 100%;
+
+  &:hover {
+    border-color: ${palette.moss};
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 3px rgba(44, 107, 85, 0.35);
+    outline: none;
+  }
+`;
+
+export const SiteMain = styled.span`
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+
+  small {
+    color: ${palette.muted};
+    font-size: 12px;
+    font-weight: 500;
+  }
+`;
+
+export const Sites = styled.div`
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+`;
+
 export const StepArt = styled.div`
   align-items: center;
   display: flex;
   height: 64px;
   justify-content: center;
   margin-bottom: 8px;
+`;
+
+export const VisuallyHidden = styled.span`
+  clip: rect(0 0 0 0);
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
 `;

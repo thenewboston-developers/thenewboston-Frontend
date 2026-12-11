@@ -17,7 +17,7 @@ import {Maximize, Minus, Plus} from 'lucide-react';
 
 import {Tribe, TribesPlot, TribesState} from 'types/tribes';
 
-import {distance, label as itemLabel, plotName} from '../common';
+import {date, distance, duration, label as itemLabel, plotName, tribeName} from '../common';
 import Flag from '../components/Flag';
 import * as M from '../IsoMap/Styles';
 import {Cell, clamp, nudge, openPart, ScreenPoint} from '../mapGeometry';
@@ -101,7 +101,11 @@ const OWN_SWATCH_OPACITY = 0.6;
 // or pointed at.
 const WEAPON_KEYS: {kind: WeaponKind; note: string; text: string}[] = [
   {kind: 'aimed', note: 'your weapons stand here', text: 'Your weapons'},
-  {kind: 'idle', note: 'a weapon of yours here is not fighting', text: 'Your weapon, not fighting'},
+  {
+    kind: 'idle',
+    note: 'a weapon of yours here needs ammunition, repair or is for sale',
+    text: 'Your weapon unavailable',
+  },
   {kind: 'threat', note: 'weapons here could reach your country', text: 'Could reach you'},
 ];
 
@@ -127,6 +131,7 @@ const WorldMap = ({
   compact = false,
   countries = true,
   focusId,
+  now,
   onSelect,
   ranges = NONE,
   selectedId,
@@ -143,6 +148,7 @@ const WorldMap = ({
   countries?: boolean;
   // A plot to look at first, such as one opened from a link
   focusId?: number | null;
+  now?: number;
   onSelect?: (id: number) => void;
   ranges?: MapRange[];
   selectedId?: number | null;
@@ -160,6 +166,7 @@ const WorldMap = ({
   const [keyboard, setKeyboard] = useState(false);
   const [view, setView] = useState<FlatView | null>(null);
   const {plots, tribes} = state;
+  const flights = (state.attacks ?? []).filter((attack) => attack.status === 'in_flight');
   const {columns, rows} = useMemo(() => worldSize(plots), [plots]);
   const byPosition = useMemo(() => new Map(plots.map((plot) => [plot.y * columns + plot.x, plot])), [columns, plots]);
   const capitals = useMemo(
@@ -247,11 +254,14 @@ const WorldMap = ({
       targets: plots.filter(
         (plot) =>
           plot.tribe_id !== null &&
-          targets.includes(plot.tribe_id) &&
+          (targets.includes(plot.tribe_id) ||
+            (state.attacks ?? []).some(
+              (attack) => attack.status === 'in_flight' && attack.target_plot_id === plot.id,
+            )) &&
           origins.some((origin) => distance(origin, plot) <= origin.radius),
       ),
     };
-  }, [available, owners, plots, ranges, targets, tribe]);
+  }, [available, owners, plots, ranges, targets, tribe, state.attacks]);
 
   const pins = useMemo(
     () =>
@@ -700,6 +710,30 @@ const WorldMap = ({
               <Marks columns={columns} ids={patterns} marks={marks} rows={rows} />
               {view.zoom >= DETAIL_ZOOM && <Houses capitals={capitals} plots={plots} />}
               <Weapons weapons={pins} />
+              {flights.map((attack) => {
+                const targetPlot = plots.find((entry) => entry.id === attack.target_plot_id);
+                return (
+                  targetPlot && (
+                    <g key={attack.id}>
+                      <rect
+                        fill="none"
+                        height={0.9}
+                        stroke="#b7442e"
+                        strokeWidth={0.13}
+                        width={0.9}
+                        x={targetPlot.x + 0.05}
+                        y={targetPlot.y + 0.05}
+                      />
+                      <path
+                        d={`M${targetPlot.x + 0.5} ${targetPlot.y + 0.2}v0.35m0 0.1v0.06`}
+                        stroke="#b7442e"
+                        strokeWidth={0.12}
+                      />
+                      <title>{`Incoming attack #${attack.id} on ${itemLabel(attack.target_item)}, lands ${date(attack.lands_at)}`}</title>
+                    </g>
+                  )
+                );
+              })}
               {renderPointers()}
               <Capitals capitals={stars} crowded={pins} zoom={view.zoom} />
             </g>
@@ -762,7 +796,7 @@ const WorldMap = ({
           )}
           <M.Key>
             <M.Swatch $pattern="reserved" />
-            Claim in progress
+            Settlement in progress
           </M.Key>
           {ranges.length > 0 && (
             <M.Key>
@@ -776,6 +810,7 @@ const WorldMap = ({
               Target in range
             </M.Key>
           )}
+          {flights.length > 0 && <span>Red target: attack in flight</span>}
           {WEAPON_KEYS.filter(({kind}) => weapons.some((weapon) => weapon.kind === kind)).map(({kind, text}) => (
             <M.Key key={kind}>
               <WeaponSample kind={kind} />
@@ -794,6 +829,25 @@ const WorldMap = ({
             </S.Badge>
           ))}
         </S.Actions>
+      )}
+      {flights.length > 0 && (
+        <S.Card aria-label="Attacks on the map">
+          {flights.map((attack) => (
+            <S.Row key={attack.id}>
+              <span>
+                {tribeName(state, attack.attacker_id)} → {tribeName(state, attack.target_tribe_id)} ·{' '}
+                {itemLabel(attack.target_item)} ·{' '}
+                {duration(Math.max(0, Date.parse(attack.lands_at) - (now ?? Date.parse(state.server_time))) / 1000)}{' '}
+                until landing
+              </span>
+              {onSelect && (
+                <S.Button $secondary $size="small" onClick={() => onSelect(attack.target_plot_id)} type="button">
+                  Open target plot
+                </S.Button>
+              )}
+            </S.Row>
+          ))}
+        </S.Card>
       )}
     </div>
   );

@@ -381,6 +381,12 @@ export const PlacingText = styled.div`
     margin-top: 2px;
   }
 
+  small {
+    color: ${palette.mint};
+    font: 600 12px/1.35 ${fonts.ui};
+    margin-top: 2px;
+  }
+
   span {
     color: #c9dccf;
     font: 500 12px/1.35 ${fonts.ui};

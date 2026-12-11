@@ -3,7 +3,7 @@ import {createRoot, Root} from 'react-dom/client';
 import {MemoryRouter} from 'react-router-dom';
 
 import {getTribesPlot} from 'api/tribes';
-import {Tribe, TribesJob, TribesPanelProps, TribesPlot, TribesPlotDetail, TribesState, TribesUnit} from 'types/tribes';
+import {Tribe, TribesPanelProps, TribesPlot, TribesPlotDetail, TribesState, TribesUnit} from 'types/tribes';
 
 import {testState} from '../testState';
 
@@ -84,12 +84,6 @@ const render = async (props: Partial<TribesPanelProps> = {}, path = '/') =>
       </MemoryRouter>,
     );
   });
-// alex, a citizen of the United States who does not lead it, looks at the page
-const renderAsCitizen = async () => {
-  state.viewer = {...state.viewer!, id: 2, username: 'alex'};
-  await render();
-};
-
 beforeEach(() => {
   action.mockReset().mockResolvedValue(true);
   go.mockReset();
@@ -114,7 +108,7 @@ beforeEach(() => {
   // Sent in no order, as the server sends them
   state.units = [
     unit(7, 'stone_wall', {x: 12, y: 12}),
-    // Aimed at India from the capital
+    // Armed from the capital
     unit(1, 'catapult', {target_id: 2, valid_target_ids: [2]}),
     // For sale, so it has no target
     unit(4, 'battering_ram', {listing_id: 31, plot_id: 4, size: 2, valid_target_ids: [2], x: 10, y: 2}),
@@ -149,86 +143,6 @@ afterEach(async () => {
   container.remove();
 });
 
-test('opens on the attack that counts, the defense, what could come in and the thing still to do', async () => {
-  await render();
-  const ready = labelled('Battle readiness')!;
-  // Only the catapult aimed at India counts: the others have no target, reach no one or are for sale
-  expect(ready).toHaveTextContent('Attack80damage');
-  expect(ready).toHaveTextContent('80 aimed at India · 80 with no target · 8 out of range · 8 for sale');
-  expect(ready).toHaveTextContent('Defense200blocked');
-  expect(ready).toHaveTextContent('2 defenses. One number for the whole country, the same wherever they stand.');
-  // India's catapult could reach the capital, and the two walls would block all it deals
-  expect(ready).toHaveTextContent('Could reach you80damageFrom India. Your defenses would block all of it.');
-  expect(ready).toHaveTextContent(
-    'The catapult has no target. It does not fight until it is aimed, so its 80 damage does not count.',
-  );
-  await click(button('Aim at India', ready));
-  expect(action).toHaveBeenCalledWith('deploy', {target_id: 2, unit_id: 2});
-});
-
-test('lists the weapons that do not fight first, each with the countries it can reach', async () => {
-  await render();
-  expect(rowIds()).toEqual([2, 3, 4, 1]);
-  expect(row(2)).toHaveTextContent('CatapultSouth land · can reach IndiaNo target');
-  expect(row(3)).toHaveTextContent('Battering ramSouth land 2 · reaches no countryOut of range');
-  expect(row(4)).toHaveTextContent('Battering ramSouth landFor sale');
-  expect(row(1)).toHaveTextContent('CatapultCapitalaimed at India');
-  expect(container).toHaveTextContent('Not fighting96 damage does not count');
-  expect(container).toHaveTextContent('Fighting80 damage counts');
-  expect(container).toHaveTextContent('1 of 4 weapons fights. Open one to see its range and its target on the map.');
-  // The first of them is open, on the plot it stands on, and says that it does not fight
-  expect(row(2)).toHaveAttribute('aria-pressed', 'true');
-  expect(getTribesPlot).toHaveBeenCalledWith(1, 4, expect.any(AbortSignal));
-  expect(card(2)).toHaveTextContent('South land · tile 6, 6');
-  expect(card(2)).toHaveTextContent('No target. It does not fight until it is aimed.');
-  expect(card(2)).toHaveTextContent('From here it can reach India.');
-  // One that reaches a single country is aimed there from its row
-  await click(labelled('Aim the catapult at India'));
-  expect(action).toHaveBeenCalledWith('deploy', {target_id: 2, unit_id: 2});
-});
-
-test('says that a weapon which reaches no country must be moved closer', async () => {
-  await render();
-  await click(row(3));
-  expect(getTribesPlot).toHaveBeenLastCalledWith(1, 6, expect.any(AbortSignal));
-  expect(card(3)).toHaveTextContent('No target. It does not fight until it is aimed.');
-  expect(card(3)).toHaveTextContent(
-    'No other country is within 1 plot of this plot. It must be moved closer to one before it can fight.',
-  );
-  // With no country to choose, there is nothing to aim it at
-  expect(labelled('Target of the battering ram')).toBeNull();
-  expect(button('Move', card(3)!)).toBeDefined();
-});
-
-test('aims a weapon at a country in its range with one press, and clears its target', async () => {
-  await render();
-  await click(row(1));
-  expect(card(1)).toHaveTextContent('Aimed at India');
-  const target = labelled('Target of the catapult')!;
-  expect(Array.from(target.querySelectorAll('button'), (entry) => entry.textContent)).toEqual(['No target', 'India']);
-  expect(button('India', target)).toHaveAttribute('aria-pressed', 'true');
-  // The choice in force sends nothing
-  await click(button('India', target));
-  expect(action).not.toHaveBeenCalled();
-  await click(button('No target', target));
-  expect(action).toHaveBeenCalledTimes(1);
-  expect(action).toHaveBeenCalledWith('deploy', {target_id: null, unit_id: 1});
-});
-
-test('brings up the choice of target for a weapon that reaches several countries', async () => {
-  state.units.find((entry) => entry.id === 2)!.valid_target_ids = [2, 3];
-  await render();
-  await click(row(1));
-  expect(row(2)).toHaveTextContent('can reach India and Brazil');
-  await click(labelled('Choose a target for the catapult'));
-  expect(action).not.toHaveBeenCalled();
-  expect(row(2)).toHaveAttribute('aria-pressed', 'true');
-  const target = card(2)!.querySelector<HTMLElement>('[role="group"]')!;
-  expect(button('India', target)).toHaveFocus();
-  await click(button('Brazil', target));
-  expect(action).toHaveBeenCalledWith('deploy', {target_id: 3, unit_id: 2});
-});
-
 test('moves a weapon to another tile and sends no target with the move', async () => {
   await render();
   await click(row(1));
@@ -236,7 +150,7 @@ test('moves a weapon to another tile and sends no target with the move', async (
   // The keyboard picked it up, so the arrow keys carry it straight away from where it stood
   expect(map('Plot map')).toHaveFocus();
   expect(container).toHaveTextContent('Moving the catapult');
-  expect(container).toHaveTextContent('From this plot it reaches India. It stays aimed at India.');
+  expect(container).toHaveTextContent('From this plot it reaches plots in India.');
   await press(map('Plot map'), ['ArrowRight', 'ArrowRight', 'ArrowDown', 'Enter']);
   expect(action).toHaveBeenCalledTimes(1);
   // Exactly these: the server keeps the aim while the target is still in range, and clears it otherwise
@@ -257,22 +171,6 @@ test('keeps a weapon in hand when the server refuses the move', async () => {
   expect(button('Leave it where it is')).toBeDefined();
 });
 
-test('shows what a move to another plot would reach, and warns when it would clear the target', async () => {
-  await render();
-  await click(row(1));
-  await click(button('Move', card(1)!));
-  // The far plot is opened on the world map: India is out of range from there
-  await act(async () => map('World map').focus());
-  await press(map('World map'), ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'Enter']);
-  expect(getTribesPlot).toHaveBeenLastCalledWith(1, 6, expect.any(AbortSignal));
-  expect(container).toHaveTextContent(
-    'From this plot it reaches no other country, so it would have no target. India is out of range from here, so moving it here clears its target.',
-  );
-  await act(async () => map('Plot map').focus());
-  await press(map('Plot map'), ['Enter']);
-  expect(action).toHaveBeenCalledWith('deploy', {plot_id: 6, tile_x: 7, tile_y: 7, unit_id: 1});
-});
-
 test('puts a weapon in hand back where it stood, and refuses ground it cannot stand on', async () => {
   await render();
   await click(row(1));
@@ -284,43 +182,7 @@ test('puts a weapon in hand back where it stood, and refuses ground it cannot st
   expect(getTribesPlot).toHaveBeenLastCalledWith(1, 1, expect.any(AbortSignal));
   await click(button('Leave it where it is'));
   expect(container).not.toHaveTextContent('Moving the catapult');
-  expect(card(1)).toHaveTextContent('Aimed at India');
-  expect(action).not.toHaveBeenCalled();
-});
-
-test('shows a listed weapon as it is, with nothing to aim or move', async () => {
-  await render();
-  await click(row(4));
-  expect(card(4)).toHaveTextContent(
-    'Listed for sale. It stays where it stands, has no target and does not fight until it is bought or the listing is cancelled.',
-  );
-  expect(labelled('Target of the battering ram')).toBeNull();
-  expect(button('Move', card(4)!)).toBeUndefined();
-  await click(button('See its listing', card(4)!));
-  expect(go).toHaveBeenCalledWith('market');
-});
-
-test('shows every other citizen the same page without the orders, and names the leader', async () => {
-  await renderAsCitizen();
-  expect(rowIds()).toEqual([2, 3, 4, 1]);
-  expect(container).toHaveTextContent('Only the leader, maya, moves, aims and sells weapons.');
-  expect(labelled('Battle readiness')).toHaveTextContent(
-    'The catapult has no target. It does not fight until maya aims it, so its 80 damage does not count.',
-  );
-  expect(card(2)).toHaveTextContent('From here it can reach India.');
-  expect(button('Aim at India')).toBeUndefined();
-  expect(labelled('Aim the catapult at India')).toBeNull();
-  expect(labelled('Target of the catapult')).toBeNull();
-  expect(button('Move')).toBeUndefined();
-  expect(button('Sell on the market')).toBeUndefined();
-  // With no button to say it, each row says in sight what keeps its weapon from fighting
-  expect(row(2)).toHaveTextContent('No target');
-  expect(row(2).querySelector('.sr-only')).toBeNull();
-  expect(container).toHaveTextContent('Only the leader, maya, can demolish a defense.');
-  // A weapon can still be opened, to see where it stands and what it reaches
-  await click(row(1));
-  expect(card(1)).toHaveTextContent('Aimed at India');
-  expect(getTribesPlot).toHaveBeenLastCalledWith(1, 1, expect.any(AbortSignal));
+  expect(card(1)).toHaveTextContent('Armed');
   expect(action).not.toHaveBeenCalled();
 });
 
@@ -336,131 +198,8 @@ test('opens the weapon standing on a plot picked on the world map', async () => 
 test('opens on the weapon a link names', async () => {
   await render({}, '/?weapon=1');
   expect(row(1)).toHaveAttribute('aria-pressed', 'true');
-  expect(card(1)).toHaveTextContent('Aimed at India');
+  expect(card(1)).toHaveTextContent('Armed');
   expect(getTribesPlot).toHaveBeenCalledWith(1, 1, expect.any(AbortSignal));
-});
-
-test('says which countries could reach the country, and what they could deal', async () => {
-  await render();
-  const threats = Array.from(container.querySelectorAll('[data-threat]'));
-  expect(threats).toHaveLength(1);
-  expect(threats[0]).toHaveTextContent('India1 weapon could reach you80 damage');
-  expect(container).toHaveTextContent('Together they could deal 80 damage. Your defenses would block all of it.');
-  // What another country's weapon is aimed at is never claimed
-  expect(container).not.toHaveTextContent('aimed at you');
-  const key = labelled('Map key')!;
-  expect(key).toHaveTextContent('Your weapons');
-  expect(key).toHaveTextContent('Your weapon, not fighting');
-  expect(key).toHaveTextContent('Could reach you');
-  // A second catapult in India, and less defense than the two could deal
-  state = {
-    ...state,
-    units: [
-      ...state.units.filter((entry) => entry.item !== 'stone_wall' || entry.id === 7),
-      unit(21, 'catapult', {plot_id: 3, tribe_id: 2}),
-    ],
-  };
-  await render();
-  expect(container.querySelector('[data-threat]')).toHaveTextContent('India2 weapons could reach you160 damage');
-  expect(container).toHaveTextContent('Together they could deal 160 damage. Your defenses would block 100 of it.');
-});
-
-test('says so when no other country could reach the country', async () => {
-  state.units = state.units.filter((entry) => entry.tribe_id === 1);
-  await render();
-  expect(container).toHaveTextContent('No other country has a finished weapon that could reach you.');
-  expect(labelled('Map key')).not.toHaveTextContent('Could reach you');
-});
-
-test('leaves defenses where they were built, and sends the leader to World to demolish one', async () => {
-  await render();
-  const defense = container.querySelector('[data-defense="stone_wall"]')!;
-  expect(defense).toHaveTextContent('Stone wall × 2100 defense each200 defense');
-  expect(container).toHaveTextContent(
-    'A defense stays where it was built. It cannot be moved or sold, and it counts the same wherever it stands.',
-  );
-  expect(container).toHaveTextContent('Together they block 200 damage in the final battle.');
-  // No defense is listed among the weapons, opened or picked up
-  expect(row(7)).toBeNull();
-  expect(row(8)).toBeNull();
-  expect(card(7)).toBeNull();
-  const moves = Array.from(container.querySelectorAll('button')).filter((entry) =>
-    /^Move/.test(entry.textContent!.trim()),
-  );
-  expect(moves).toEqual([labelled('Move the battering ram'), button('Move', card(2)!)]);
-  await click(labelled('Open South land in World'));
-  expect(go).toHaveBeenLastCalledWith('world?plot=4');
-  await click(button('Build a defense'));
-  expect(go).toHaveBeenLastCalledWith('world?build=defense');
-});
-
-test('sends citizens to the build menu for a weapon, and lists what is being built', async () => {
-  const job = (values: Partial<TribesJob>): TribesJob => ({
-    completed: 0,
-    destination: null,
-    end_at: '2026-12-10T14:00:00Z',
-    id: 1,
-    item: 'catapult',
-    kind: 'build',
-    plot_id: 1,
-    quantity: 1,
-    source: 'tribe',
-    start_at: '2026-12-10T12:00:00Z',
-    status: 'working',
-    tribe_id: 1,
-    user_id: 1,
-    ...values,
-  });
-  await render();
-  expect(container).toHaveTextContent(
-    'Weapons and defenses are built where they stand, by any citizen, and belong to the country.',
-  );
-  expect(container.querySelector('[data-site]')).toBeNull();
-  expect(container).not.toHaveTextContent('Being built');
-  await click(button('Build a weapon'));
-  expect(go).toHaveBeenCalledWith('world?build=weapons');
-  state = {
-    ...state,
-    jobs: [
-      job({end_at: '2026-12-10T16:00:00Z', id: 5, item: 'stone_wall', plot_id: 4, status: 'queued', user_id: 2}),
-      job({id: 6}),
-      // A farm is no weapon
-      job({id: 7, item: 'farm'}),
-    ],
-  };
-  await render();
-  const sites = Array.from(container.querySelectorAll('[data-site]'));
-  expect(sites).toHaveLength(2);
-  // The catapult closes the list of weapons, where it cannot be opened yet, and the wall is among the defenses
-  expect(container).toHaveTextContent('Being builtcounts once it is finished and aimed');
-  expect(sites[0]).toHaveTextContent('CatapultYou · Capital');
-  expect(sites[0]).toHaveTextContent('Done');
-  expect(sites[0].querySelector('button')).toBeNull();
-  expect(rowIds()).toEqual([2, 3, 4, 1]);
-  expect(container.textContent!.match(/Being built/g)).toHaveLength(2);
-  expect(sites[1]).toHaveTextContent('Stone wallalex · South land · waits its turn');
-});
-
-test('says what could get through when the defenses block less than could come in', async () => {
-  // One wall, and a second catapult in India
-  state.units = [
-    ...state.units.filter((entry) => entry.item !== 'stone_wall' || entry.id === 7),
-    unit(21, 'catapult', {plot_id: 3, tribe_id: 2}),
-  ];
-  await render();
-  expect(labelled('Battle readiness')).toHaveTextContent(
-    'Could reach you160damageFrom India. Your defenses would block 100, so 60 could get through.',
-  );
-  state = {...state, units: state.units.filter((entry) => entry.item !== 'stone_wall')};
-  await render();
-  const ready = labelled('Battle readiness')!;
-  expect(ready).toHaveTextContent('Defense0blockedNo defenses yet. Nothing that comes in would be blocked.');
-  expect(ready).toHaveTextContent('Could reach you160damageFrom India. You have no defenses to block it.');
-  state = {...state, units: state.units.filter((entry) => entry.tribe_id === 1)};
-  await render();
-  expect(labelled('Battle readiness')).toHaveTextContent(
-    'Could reach you0damageNo other country has a finished weapon in range of your land.',
-  );
 });
 
 test('compares what can be built, with the countries each weapon could reach from the country’s land', async () => {
@@ -515,18 +254,31 @@ test('shows someone without a country the world and what can be built, and nothi
   expect(getTribesPlot).not.toHaveBeenCalled();
 });
 
-test('shows a country without weapons what it has, and no plot to command', async () => {
-  state.units = state.units.filter((entry) => entry.tribe_id !== 1 || entry.item === 'stone_wall');
+test('shows health and ammunition, pins incoming targets, and keeps recovery available to citizens', async () => {
+  const weapon = state.units.find((entry) => entry.id === 1)!;
+  Object.assign(weapon, {
+    health: 40,
+    max_health: 80,
+    armed: false,
+    targeted: true,
+    repair: {inputs: {timber: 2}, seconds: 1800},
+    rearm: {inputs: {timber: 4}, seconds: 3600},
+  });
+  await render({}, '/?weapon=1');
+  expect(card(1)).toHaveTextContent('Needs ammunition');
+  expect(card(1)).toHaveTextContent('40 / 80 health');
+  expect(button('Move', card(1)!)).toBeDisabled();
+  expect(button('Sell on the market', card(1)!)).toBeDisabled();
+  state.viewer = {...state.viewer!, id: 2};
   await render();
-  expect(labelled('Battle readiness')).toHaveTextContent('No weapons yet. 2 defenses block 200 damage.');
-  expect(rowIds()).toEqual([]);
-  expect(container).toHaveTextContent(
-    "No weapons yetAny citizen can build one on the country's land. It counts once the leader aims it at a country in its range.",
-  );
-  // With nothing to open, the leader is not told to open a weapon
-  expect(container).not.toHaveTextContent('Open a weapon to aim it');
-  await click(button('Build a weapon'));
-  expect(go).toHaveBeenCalledWith('world?build=weapons');
-  expect(container.querySelector('[role="application"][aria-label^="Plot map"]')).toBeNull();
-  expect(getTribesPlot).not.toHaveBeenCalled();
+  expect(button('Move')).toBeUndefined();
+  await click(button('Queue repair'));
+  expect(action).toHaveBeenCalledWith('queue_job', {building_id: 1, kind: 'repair', plot_id: 1, source: 'tribe'});
+});
+
+test('opens a rival plot from the military map to choose one target', async () => {
+  await render({}, '/?weapon=1');
+  await act(async () => map('World map').focus());
+  await press(map('World map'), ['ArrowRight', 'ArrowRight', 'Enter']);
+  expect(go).toHaveBeenCalledWith('world?plot=3');
 });

@@ -850,6 +850,56 @@ const ART: Record<string, ReactNode> = {
       {crate(10, 12.5, 28)}
     </>
   ),
+  wagon_yard: (
+    <>
+      {ground(21)}
+      <path d="M11.5 15.5V31M36.5 15.5V31" stroke={art.woodDark} strokeWidth="2" />
+      <rect fill={HOLLOW} height="13" opacity="0.78" width="23" x="12.5" y="17" />
+      <path d="M5.5 16.5L24 3.5L42.5 16.5Z" fill={THATCH} />
+      <path d="M24 3.5L42.5 16.5H33.5Z" fill={THATCH_DARK} />
+      <path
+        d="M18.2 10.4l-2.2 2.8M22.6 7.2l-2 3M14 13.6l-1.8 2M24 10.6l-2 3"
+        opacity="0.55"
+        stroke={THATCH_DARK}
+        strokeLinecap="round"
+        strokeWidth="1.1"
+      />
+      <rect fill={art.woodDark} height="1.8" rx="0.9" width="34" x="7" y="15.7" />
+      {crate(8, 21.4, 8.2)}
+      {crate(16.9, 23.2, 6.4)}
+      <path d="M24.4 29.6V26.3c0-2 1.3-3.3 3.2-3.3s3.2 1.3 3.2 3.3V29.6Z" fill={art.cloth} />
+      <path d="M27.6 23c1.9 0 3.2 1.3 3.2 3.3V29.6H28.4V26.3c0-1.4-.3-2.5-.8-3.3Z" fill={CLOTH_SHADE} />
+      <path
+        d="M26.4 22.9l1.2-1.7 1.2 1.7"
+        fill={art.cloth}
+        stroke={art.wood}
+        strokeLinejoin="round"
+        strokeWidth="0.7"
+      />
+      <path d="M31.4 29.6V27.2c0-1.8 1.2-3 3-3s3 1.2 3 3V29.6Z" fill={art.bread} />
+      <path
+        d="M33.3 24.1l1.1-1.5 1.1 1.5"
+        fill={art.bread}
+        stroke={art.wood}
+        strokeLinejoin="round"
+        strokeWidth="0.7"
+      />
+      <rect fill={art.woodLight} height="6.4" rx="0.8" width="35" x="5" y="29.5" />
+      <rect fill={art.woodCut} height="1.6" rx="0.8" width="35" x="5" y="29.5" />
+      <rect fill={art.wood} height="1.5" width="35" x="5" y="34.4" />
+      <path d="M11.8 31.1V34.4M19.2 31.1V34.4M26.6 31.1V34.4M34 31.1V34.4" opacity="0.7" stroke={art.wood} />
+      <path d="M5.6 27.4V35.6M39.4 27.4V35.6" stroke={art.woodDark} strokeLinecap="round" strokeWidth="1.8" />
+      <path d="M40 33.4L46.4 39.8" stroke={art.wood} strokeLinecap="round" strokeWidth="1.9" />
+      <circle cx="13.5" cy="36.4" fill={art.woodDark} r="5" />
+      <circle cx="13.5" cy="36.4" fill={art.woodCut} r="3.3" />
+      <path d="M13.5 33.1v6.6M10.2 36.4h6.6" stroke={art.wood} strokeWidth="1" />
+      <circle cx="13.5" cy="36.4" fill={art.woodDark} r="1.3" />
+      <circle cx="31.5" cy="36.4" fill={art.woodDark} r="5" />
+      <circle cx="31.5" cy="36.4" fill={art.woodCut} r="3.3" />
+      <path d="M31.5 33.1v6.6M28.2 36.4h6.6" stroke={art.wood} strokeWidth="1" />
+      <circle cx="31.5" cy="36.4" fill={art.woodDark} r="1.3" />
+    </>
+  ),
   warehouse: (
     <>
       {ground(21)}
@@ -1467,6 +1517,123 @@ const ART: Record<string, ReactNode> = {
 };
 
 ART.coal_mine = ART.iron_mine;
+
+const PROGRESSION_ICONS: Record<string, string[]> = {
+  iron_ore: [
+    'copper',
+    'tin',
+    'saltpeter',
+    'sulfur',
+    'bauxite',
+    'rare_earths',
+    'tantalum',
+    'beryllium',
+    'uranium_ore',
+    'flint',
+    'clay',
+    'yellowcake',
+  ],
+  iron_ingot: ['bronze', 'steel', 'aluminum', 'enriched_uranium'],
+  oil: ['latex', 'pitch', 'fuel', 'plastic', 'rubber', 'rocket_fuel'],
+  stone_block: ['brick', 'cement', 'concrete', 'neutron_reflector'],
+  coal: ['charcoal', 'gunpowder', 'explosive'],
+  crates: [
+    'rope',
+    'clay_pot',
+    'wheel',
+    'iron_shot',
+    'cannon_barrel',
+    'copper_wire',
+    'shell',
+    'bomb',
+    'barbed_wire',
+    'engine',
+    'electronics',
+    'guidance_system',
+    'jet_engine',
+    'torpedo',
+    'airframe',
+    'rocket_body',
+    'nuclear_warhead',
+  ],
+  furnace: ['powder_mill', 'smelter', 'refinery', 'chemical_plant', 'uranium_mill', 'enrichment_plant'],
+  workshop: ['factory', 'electronics_plant', 'missile_works', 'airfield'],
+  dock: ['shipyard'],
+  town_hall: ['school'],
+  iron_mine: [
+    'flint_quarry',
+    'clay_pit',
+    'copper_mine',
+    'tin_mine',
+    'saltpeter_mine',
+    'sulfur_mine',
+    'bauxite_mine',
+    'rare_earths_mine',
+    'tantalum_mine',
+    'beryllium_mine',
+    'uranium_mine',
+  ],
+  lumber_camp: ['latex_plantation'],
+  battering_ram: ['log_ram', 'siege_tower', 'powder_keg_wagon', 'armored_car', 'tank', 'main_battle_tank'],
+  catapult: [
+    'stone_thrower',
+    'fire_pot_sling',
+    'rocket_cart',
+    'cannon',
+    'mortar',
+    'howitzer',
+    'railway_gun',
+    'rocket_artillery',
+  ],
+  war_galley: ['war_canoe', 'fire_ship', 'galleon', 'ironclad', 'battleship', 'destroyer', 'submarine'],
+  barricade: ['stake_fence', 'spike_pit', 'palisade', 'trench_and_barbed_wire', 'tank_traps', 'minefield'],
+  stone_wall: ['brick_wall'],
+  fortress: [
+    'coastal_tower',
+    'star_fort',
+    'coastal_fort',
+    'concrete_bunker',
+    'coastal_battery',
+    'hardened_bunker',
+    'fallout_shelter',
+    'anti_aircraft_gun',
+    'anti_ship_missile_battery',
+    'sam_site',
+    'missile_defense',
+    'missile_shield',
+    'sea_mines',
+  ],
+};
+Object.entries(PROGRESSION_ICONS).forEach(([base, items]) =>
+  items.forEach((item) => {
+    ART[item] = ART[base] ?? ART.crates;
+  }),
+);
+const aircraft = (
+  <>
+    <path
+      d="M24 3L28 19L44 30V35L28 29L27 39L33 43H15L21 39L20 29L4 35V30L20 19Z"
+      fill={art.iron}
+      stroke={art.ironDark}
+      strokeWidth="1.5"
+    />
+    <path d="M24 8V36" stroke={art.ironLight} strokeWidth="2" />
+  </>
+);
+['biplane_bomber', 'drone', 'attack_helicopter', 'jet_bomber', 'atomic_bomber'].forEach((item) => {
+  ART[item] = aircraft;
+});
+const missile = (
+  <>
+    <path d="M10 36L16 24L27 35L15 42Z" fill={FIRE} />
+    <path d="M13 30L31 9L42 5L39 17L21 37Z" fill={art.ironLight} stroke={art.ironDark} strokeWidth="1.5" />
+    <path d="M24 18L14 18L10 27L18 27M29 28L29 38L20 42L20 34" fill={art.iron} />
+    <circle cx="32" cy="15" fill={GLASS} r="3" />
+  </>
+);
+['rocket', 'cruise_missile', 'ballistic_missile', 'nuclear_missile'].forEach((item) => {
+  ART[item] = missile;
+});
 
 export const ITEM_ICON_KEYS = Object.keys(ART);
 
