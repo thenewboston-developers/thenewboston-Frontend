@@ -20,13 +20,15 @@ import IsoViewport, {MapLabel, MapPick, MapPin} from '../IsoMap/IsoViewport';
 import {PickGrid} from '../IsoMap/picking';
 import {anchorAt, covers, PLOT_TILES} from '../IsoMap/placement';
 import {Bounds} from '../IsoMap/projection';
-import {PlotMarks, Rect} from '../IsoMap/scenes/types';
+import {PlotMarks, REACH_COLOR, Rect, WORK_COLOR} from '../IsoMap/scenes/types';
 import * as M from '../IsoMap/Styles';
 import {Cell, FrameSize} from '../mapGeometry';
 import {palette} from '../theme';
 
 import Ground from './Ground';
+import {outlookAt, standingMarks, WAGON_YARD} from './layout';
 import {
+  bestWork,
   checkPlotPlacement,
   cursorFor,
   entityAt,
@@ -173,6 +175,8 @@ const PlotMap = ({
   const item = placing?.item ?? null;
   const repeat = placing?.repeat ?? placing?.verb !== 'place';
   const size = item ? footprintSize(catalog, item) : 1;
+  // The most ground any free spot would give the building in hand, so the map can say when this spot is not the best
+  const best = useMemo(() => (item ? bestWork(catalog, detail, item) : null), [catalog, detail, item]);
   const words = WORDS[placing?.verb ?? 'build'];
 
   // The footprint follows the mouse or the keyboard cursor. Without either, as on a touch screen, and while an order is
@@ -189,6 +193,15 @@ const PlotMap = ({
   );
   // Why what is being placed cannot stand where it is
   const problem = item && check?.problem ? problemText(catalog, detail, item, check.problem) : null;
+  // What the spot is worth, where the building fits: the ground it would work and what that makes, or what a wagon
+  // yard's wagons would reach from there
+  const outlook = useMemo(
+    () =>
+      item && check?.valid && ghostX !== undefined && ghostY !== undefined
+        ? outlookAt({best, catalog, detail, item, spot: {x: ghostX, y: ghostY}})
+        : null,
+    [best, catalog, check?.valid, detail, ghostX, ghostY, item],
+  );
 
   // The footprint rests on its pin, where a finger can drag it and the buttons beside it build it or put it away
   const pinned = !!item && !!anchor && !preview && !busy;
@@ -231,6 +244,13 @@ const PlotMap = ({
   if (!item && selectedEntity)
     selected = {d: selectedEntity.size, w: selectedEntity.size, x: selectedEntity.x, y: selectedEntity.y};
   else if (!item && selection?.kind === 'tile') selected = {d: 1, w: 1, x: selection.x, y: selection.y};
+  // A selected production building shows the ground it works, and a wagon yard how far its wagons go
+  const standing = useMemo(
+    () => (!item && selectedEntity ? standingMarks(catalog, selectedEntity, detail.tile_size || PLOT_TILES) : null),
+    [catalog, detail.tile_size, item, selectedEntity],
+  );
+  const wagons = outlook?.reach ?? standing?.reach;
+  const worked = outlook?.work ?? standing?.work;
 
   const cursor = cursorFor({anchor: item ? anchor : null, keyed, selected, size});
 
@@ -241,12 +261,14 @@ const PlotMap = ({
           ? {cells: check.cells, color, item, size, valid: check.valid, x: ghostX, y: ghostY}
           : null,
       mode: item ? 'place' : 'inspect',
+      reach: wagons,
       selected,
       shown: shown ?? undefined,
+      work: worked,
     }),
     // `selected` is rebuilt every render; its fields say whether it changed
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [check, color, ghostX, ghostY, item, selected?.d, selected?.x, selected?.y, shown, size],
+    [check, color, ghostX, ghostY, item, selected?.d, selected?.x, selected?.y, shown, size, wagons, worked],
   );
 
   // Construction and upgrades under way, in steps small enough to look continuous and few enough to draw cheaply
@@ -359,13 +381,14 @@ const PlotMap = ({
       if (item) {
         const at = anchorAt({x: cell.x + 0.5, y: cell.y + 0.5}, size);
         const result = checkPlotPlacement({anchor: at, catalog, detail, item, size});
+        const worth = result.valid ? outlookAt({best, catalog, detail, item, spot: at})?.text : null;
         text += `. ${label(item)} from tile ${at.x + 1}, ${at.y + 1}: ${
-          result.problem ? problemText(catalog, detail, item, result.problem) : 'fits here'
+          result.problem ? problemText(catalog, detail, item, result.problem) : `fits here${worth ? `. ${worth}` : ''}`
         }`;
       }
       return text;
     },
-    [catalog, detail, item, size],
+    [best, catalog, detail, item, size],
   );
 
   // A finger drags the pinned footprint, which keeps the hold the finger took of it
@@ -443,6 +466,14 @@ const PlotMap = ({
         <Health entity={entity} name={label(entity.item)} />
         {job ? ` · ${Math.floor(jobFraction(job, now) * 100)}%` : ''}
         {entity.rate > 0 && <div>{count(entity.rate)} per hour</div>}
+        {entity.worked !== undefined && entity.work_area !== undefined && (
+          <div>
+            Works {count(entity.worked)} of {count(entity.work_area)} tiles
+          </div>
+        )}
+        {entity.item === WAGON_YARD && entity.status !== 'constructing' && (
+          <div>Its wagons collect what is in reach</div>
+        )}
         {entity.stored !== undefined && makes && (
           <div>
             {count(entity.stored)} of {count(entity.capacity)} stored{full ? ': full, so it has stopped' : ''}
@@ -475,7 +506,7 @@ const PlotMap = ({
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [guide, item]);
+  }, [guide, item, outlook?.text]);
 
   return (
     <M.Stage>
@@ -519,6 +550,7 @@ const PlotMap = ({
             </strong>
             <span>{guide}</span>
             {placing?.note && <em>{placing.note}</em>}
+            {outlook && <small>{outlook.text}</small>}
           </M.PlacingText>
           <M.ControlButton aria-label="Stop placing" onClick={onCancel} title="Stop placing (Esc)" type="button">
             <X size={16} />
@@ -548,6 +580,18 @@ const PlotMap = ({
           <M.Swatch $pattern="reserved" />
           {item ? 'Reserved' : 'Reserved for construction'}
         </M.Key>
+        {!!worked?.length && (
+          <M.Key>
+            <M.Swatch $border="#7fb56a" $fill={WORK_COLOR} />
+            {item ? 'Works' : 'Ground it works'}
+          </M.Key>
+        )}
+        {!!wagons?.length && (
+          <M.Key>
+            <M.Swatch $border={REACH_COLOR} $fill="transparent" />
+            {item ? 'Wagons' : 'Wagon reach'}
+          </M.Key>
+        )}
       </M.Legend>
       {ground && <Ground detail={detail} key={detail.plot.id} onShow={setShown} owner={owner} state={state} />}
     </M.Stage>

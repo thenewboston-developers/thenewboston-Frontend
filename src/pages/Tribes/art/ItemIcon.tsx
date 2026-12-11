@@ -850,6 +850,56 @@ const ART: Record<string, ReactNode> = {
       {crate(10, 12.5, 28)}
     </>
   ),
+  wagon_yard: (
+    <>
+      {ground(21)}
+      <path d="M11.5 15.5V31M36.5 15.5V31" stroke={art.woodDark} strokeWidth="2" />
+      <rect fill={HOLLOW} height="13" opacity="0.78" width="23" x="12.5" y="17" />
+      <path d="M5.5 16.5L24 3.5L42.5 16.5Z" fill={THATCH} />
+      <path d="M24 3.5L42.5 16.5H33.5Z" fill={THATCH_DARK} />
+      <path
+        d="M18.2 10.4l-2.2 2.8M22.6 7.2l-2 3M14 13.6l-1.8 2M24 10.6l-2 3"
+        opacity="0.55"
+        stroke={THATCH_DARK}
+        strokeLinecap="round"
+        strokeWidth="1.1"
+      />
+      <rect fill={art.woodDark} height="1.8" rx="0.9" width="34" x="7" y="15.7" />
+      {crate(8, 21.4, 8.2)}
+      {crate(16.9, 23.2, 6.4)}
+      <path d="M24.4 29.6V26.3c0-2 1.3-3.3 3.2-3.3s3.2 1.3 3.2 3.3V29.6Z" fill={art.cloth} />
+      <path d="M27.6 23c1.9 0 3.2 1.3 3.2 3.3V29.6H28.4V26.3c0-1.4-.3-2.5-.8-3.3Z" fill={CLOTH_SHADE} />
+      <path
+        d="M26.4 22.9l1.2-1.7 1.2 1.7"
+        fill={art.cloth}
+        stroke={art.wood}
+        strokeLinejoin="round"
+        strokeWidth="0.7"
+      />
+      <path d="M31.4 29.6V27.2c0-1.8 1.2-3 3-3s3 1.2 3 3V29.6Z" fill={art.bread} />
+      <path
+        d="M33.3 24.1l1.1-1.5 1.1 1.5"
+        fill={art.bread}
+        stroke={art.wood}
+        strokeLinejoin="round"
+        strokeWidth="0.7"
+      />
+      <rect fill={art.woodLight} height="6.4" rx="0.8" width="35" x="5" y="29.5" />
+      <rect fill={art.woodCut} height="1.6" rx="0.8" width="35" x="5" y="29.5" />
+      <rect fill={art.wood} height="1.5" width="35" x="5" y="34.4" />
+      <path d="M11.8 31.1V34.4M19.2 31.1V34.4M26.6 31.1V34.4M34 31.1V34.4" opacity="0.7" stroke={art.wood} />
+      <path d="M5.6 27.4V35.6M39.4 27.4V35.6" stroke={art.woodDark} strokeLinecap="round" strokeWidth="1.8" />
+      <path d="M40 33.4L46.4 39.8" stroke={art.wood} strokeLinecap="round" strokeWidth="1.9" />
+      <circle cx="13.5" cy="36.4" fill={art.woodDark} r="5" />
+      <circle cx="13.5" cy="36.4" fill={art.woodCut} r="3.3" />
+      <path d="M13.5 33.1v6.6M10.2 36.4h6.6" stroke={art.wood} strokeWidth="1" />
+      <circle cx="13.5" cy="36.4" fill={art.woodDark} r="1.3" />
+      <circle cx="31.5" cy="36.4" fill={art.woodDark} r="5" />
+      <circle cx="31.5" cy="36.4" fill={art.woodCut} r="3.3" />
+      <path d="M31.5 33.1v6.6M28.2 36.4h6.6" stroke={art.wood} strokeWidth="1" />
+      <circle cx="31.5" cy="36.4" fill={art.woodDark} r="1.3" />
+    </>
+  ),
   warehouse: (
     <>
       {ground(21)}

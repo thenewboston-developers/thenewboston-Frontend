@@ -80,6 +80,9 @@ export interface Tribe {
   sites?: Partial<Record<TribesSiteName, TribesSite | null>> | null;
   // What waits inside the country's production buildings to be collected. Sent only for the viewer's own country.
   output?: TribesOutput[] | null;
+  // What the country's furnace, workshop and plants keep making by themselves. Sent only for the viewer's own
+  // country, and left out by a server that has no standing work.
+  orders?: TribesStandingOrder[] | null;
 }
 export type TribesSiteName =
   | 'food_store'
@@ -122,6 +125,38 @@ export interface TribesOutput {
   store: TribesStore;
   stored: number;
   capacity: number;
+  level?: number;
+  // What it makes an hour right now: nothing while it is full, wrecked or out of ground
+  rate?: number;
+  // How many tiles of its ground it works, of the tiles within its reach. Null where buildings do not work tiles.
+  worked?: number | null;
+  work_area?: number | null;
+  // A wagon yard's wagons bring what it makes to the warehouse or the food store, so nobody has to collect it
+  hauled?: boolean;
+}
+// What a furnace, workshop or plant keeps making by itself, one at a time, out of the warehouse. It rests once the
+// warehouse holds `keep` of it, and waits while a material is missing.
+export interface TribesStandingWork {
+  item: string;
+  keep: number;
+  // How many of the item the warehouse holds now
+  held: number;
+  state: 'kept' | 'waiting' | 'working';
+  // What the warehouse is short of for the next one, while it waits
+  missing: TribesInventory;
+  seconds_each: number;
+  // Seconds of work done on the one under way
+  progress: number;
+  // How many it has made since it was told to
+  made: number;
+  user_id: number;
+}
+export interface TribesStandingOrder extends TribesStandingWork {
+  building_id: number;
+  plot_id: number;
+  // The building doing the work, such as a furnace
+  building: string;
+  level: number;
 }
 // What a plot holds of this resource, for a citizen deciding where to gather. Private to citizens of its country.
 export interface TribesChance {
@@ -506,6 +541,14 @@ export interface TribesState {
     facilities?: string[];
     // The buildings whose level sets how fast the work there goes: one of level 2 takes half the recipe's time
     faster_by_level?: string[];
+    // What each furnace, workshop or plant can be told to keep making by itself
+    standing_orders?: Record<string, string[]>;
+    // How many tiles past its walls a production building works, and what one worked tile gives an hour at average
+    // richness and level one. Null in a tournament where a building makes the same wherever on its ground it stands.
+    work_reach?: number | null;
+    tile_yield?: number | null;
+    // How many tiles past its walls a level-one wagon yard reaches. Each level after the first reaches one further.
+    haul_reach?: number;
     // The buildings every country has one of on its capital from kickoff. They cannot be built or demolished.
     town?: string[];
     // The town buildings that have a single level, so they are never upgraded
@@ -756,6 +799,15 @@ export interface TribesBuilding extends TribesHealth, TribesChance {
   remaining_seconds?: number | null;
   status: string;
   job_id?: number | null;
+  // A production building works the tiles of its own ground within a tile of its walls: how many it works, how many
+  // lie within its reach, and which they are, as [x, y] pairs. Left out where buildings do not work tiles.
+  worked?: number;
+  work_area?: number;
+  tiles?: [number, number][];
+  // A wagon yard's wagons bring in what this production building makes. Told to its own country only.
+  hauled?: boolean;
+  // What a furnace, workshop or plant keeps making by itself. Told to its own country only.
+  order?: TribesStandingWork | null;
 }
 // What a plot's ground holds of one resource. A plot holds one amount of each resource found on it, which every
 // gatherer on the plot and every production building on that resource's ground draws on.
@@ -774,6 +826,8 @@ export interface TribesSupply extends TribesChance {
   gatherers: number[];
   // The buildings producing from it now. One that is full has stopped and is not counted.
   buildings: number;
+  // What one tile of this ground gives a level-one building an hour. Null where buildings do not work tiles.
+  tile_yield?: number | null;
 }
 export interface TribesPlotDetail {
   plot: Omit<TribesPlot, 'buildings' | 'price'>;
@@ -783,4 +837,10 @@ export interface TribesPlotDetail {
   // What lies in the ground, one entry for each resource. Sent only to citizens of the country that holds the plot;
   // null for everyone else, and left out by a server that does not tell it yet.
   supplies?: TribesSupply[] | null;
+  // The parts of the plot the country's wagons reach, as rectangles of tiles. Sent only to citizens of the country
+  // that holds the plot.
+  hauling?: {x: number; y: number; width: number; height: number}[] | null;
+  // How many tiles past its walls a production building works. Null where a building makes the same wherever on its
+  // ground it stands, as in tournaments that began before buildings worked tiles.
+  work_reach?: number | null;
 }

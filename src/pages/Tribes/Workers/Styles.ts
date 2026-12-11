@@ -1320,6 +1320,53 @@ export const RecipeTime = styled(RecipePart)`
   }
 `;
 
+// What a building keeps making by itself, and what it is doing about it right now. It is as tall with nothing set as
+// with something, so setting or stopping the work moves nothing under it.
+export const Standing = styled.div`
+  align-items: center;
+  background: ${palette.paper};
+  border: 1px solid ${palette.line};
+  border-radius: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  margin: 12px 0 16px;
+  min-height: 116px;
+  padding: 12px 14px;
+`;
+
+export const StandingIcon = styled.span`
+  align-items: center;
+  background: ${palette.sand};
+  border-radius: 12px;
+  color: ${palette.muted};
+  display: inline-flex;
+  flex: none;
+  height: 38px;
+  justify-content: center;
+  width: 38px;
+`;
+
+export const StandingText = styled.div`
+  display: grid;
+  flex: 1 1 220px;
+  gap: 5px;
+  min-width: 0;
+
+  strong {
+    color: ${palette.text};
+    font-size: 14px;
+    font-weight: 650;
+    line-height: 1.3;
+  }
+
+  small {
+    color: ${palette.muted};
+    font-size: 12px;
+    line-height: 1.4;
+  }
+`;
+
 export const Step = styled.div`
   display: grid;
   gap: 8px;

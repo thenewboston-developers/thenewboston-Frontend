@@ -5,9 +5,17 @@
 // is paid until it is confirmed there.
 
 import {KeyboardEvent, useEffect, useId, useRef, useState} from 'react';
-import {CircleAlert, Crosshair, Hammer, PackageOpen, Shield, X} from 'lucide-react';
+import {CircleAlert, Crosshair, Grid3x3, Hammer, PackageOpen, Shield, Truck, X} from 'lucide-react';
 
-import {Tribe, TribesAccount, TribesBuilding, TribesPanelProps, TribesPlot, TribesState} from 'types/tribes';
+import {
+  Tribe,
+  TribesAccount,
+  TribesBuilding,
+  TribesPanelProps,
+  TribesPlot,
+  TribesPlotDetail,
+  TribesState,
+} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
 import Attack from '../Combat/Attack';
@@ -19,6 +27,7 @@ import TnbButton from '../components/TnbButton';
 import {goodsName, pluralName} from '../Inventory/model';
 import {VEIN_TERRAINS} from '../IsoMap/placement';
 import {Cell} from '../mapGeometry';
+import {haulReach, namesOf, servedFrom, WAGON_YARD} from '../PlotMap/layout';
 import {entityKind, footprintLabel, jobFraction, workOn} from '../PlotMap/model';
 import {knowsRecipe, researchLevel} from '../Research/model';
 import * as S from '../Styles';
@@ -70,6 +79,7 @@ export const EntityCard = ({
   building,
   busy,
   canPlay,
+  detail,
   go,
   leader,
   now,
@@ -84,6 +94,8 @@ export const EntityCard = ({
   tribe,
 }: Pick<TribesPanelProps, 'act' | 'busy' | 'canPlay' | 'go' | 'now' | 'state' | 'tribe'> & {
   building: TribesBuilding;
+  // The plot the building stands on, as the map shows it: what else stands there says what a wagon yard serves
+  detail?: TribesPlotDetail | null;
   leader: boolean;
   onChanged: () => void;
   // Puts the player back on the plot. Left out where the place opened above this card has the button for it.
@@ -231,6 +243,37 @@ export const EntityCard = ({
     if (confirming) keepButton.current?.focus();
   }, [confirming]);
 
+  // The ground a production building works, and the wagon yard that would save collecting from it: the two things
+  // its place on the plot decides
+  const renderGround = (resource: string) => {
+    const worked = building.worked !== undefined && building.work_area !== undefined;
+    const byHand = building.hauled === false && building.status !== 'constructing';
+    if (!worked && !byHand) return null;
+    return (
+      <W.Layout>
+        {worked && (
+          <li>
+            <Grid3x3 aria-hidden size={14} />
+            <span>
+              Works <b>{count(building.worked)}</b> of the {count(building.work_area)} tiles within a tile of its walls.
+              A tile gives nothing while something else stands on it, another building works it, or it is not{' '}
+              {label(resource).toLowerCase()} ground.
+            </span>
+          </li>
+        )}
+        {byHand && (
+          <li>
+            <Truck aria-hidden size={14} />
+            <span>
+              No wagons reach it. A wagon yard within {count(haulReach(catalog))} tiles would collect its{' '}
+              {pluralName(catalog, resource)} for you.
+            </span>
+          </li>
+        )}
+      </W.Layout>
+    );
+  };
+
   // What a production building holds of what it makes, how fast that rises and when it fills, with the button that
   // collects it into the country's store
   const renderProduce = (resource: string) => {
@@ -243,6 +286,7 @@ export const EntityCard = ({
     else if (building.chance_based)
       pace = `${count((building.chance_per_hour ?? 0.1) * 100)}% chance per hour of 1 ore${full ? ' · stopped until collected' : ''}`;
     else if (full) pace = `Stopped · ${rate(building.rate)} an hour again once collected`;
+    else if (building.hauled && building.status === 'ready') pace += ' · wagons collect it';
     else if (building.rate > 0 && building.status === 'ready')
       pace += ` · full in about ${duration((left / building.rate) * 3600)}`;
     return (
@@ -273,7 +317,9 @@ export const EntityCard = ({
               <span>
                 {building.chance_based &&
                   `Base odds ${count((building.base_chance_per_hour ?? 0.1) * 100)}% an hour, about one every ${count(building.expected_hours ?? 10)} hours before the bonus. Each empty hour adds 1 percentage point; a find resets it. `}
-                It keeps what it makes until a citizen collects it into the {storeName}, and stops when it is full.
+                {building.hauled
+                  ? `A wagon yard’s wagons bring what it makes into the ${storeName}, so nobody has to collect it. It fills up only while the ${storeName} has no room.`
+                  : `It keeps what it makes until a citizen collects it into the ${storeName}, and stops when it is full.`}
                 {free !== null &&
                   (free > 0
                     ? ` The ${storeName} has room for ${count(free)} more.`
@@ -286,6 +332,34 @@ export const EntityCard = ({
         pace={pace}
         value={stored}
       />
+    );
+  };
+
+  // How far a wagon yard's wagons go and what they collect from on this plot
+  const renderWagons = () => {
+    const reach = haulReach(catalog, building.level);
+    const served = detail ? servedFrom(catalog, detail, building, building.level) : [];
+    return (
+      <W.Layout>
+        <li>
+          <Truck aria-hidden size={14} />
+          <span>
+            {building.status === 'constructing' ? 'Once it is built, its' : 'Its'} wagons bring what every farm, camp,
+            mine and dock within <b>{count(reach)} tiles</b> of its walls makes into the warehouse and the food store.
+            They take what there is room for, and they cross onto your country’s neighbouring plots.
+          </span>
+        </li>
+        {detail && (
+          <li>
+            <PackageOpen aria-hidden size={14} />
+            <span>
+              {served.length
+                ? `On this plot it collects from ${namesOf(served.map((entry) => entry.item))}.`
+                : 'Nothing on this plot makes goods within its reach yet.'}
+            </span>
+          </li>
+        )}
+      </W.Layout>
     );
   };
 
@@ -406,6 +480,8 @@ export const EntityCard = ({
       )}
       {cancellable && <S.Hint>Cancelling returns its materials to where they came from.</S.Hint>}
       {collectable && own && makes && renderProduce(makes)}
+      {own && makes && renderGround(makes)}
+      {own && building.item === WAGON_YARD && renderWagons()}
       {!own && building.rate > 0 && <p>{rate(building.rate)} an hour</p>}
       {room && (
         <StockMeter
@@ -600,7 +676,19 @@ export const EntityList = ({
   </W.Entities>
 );
 
-export const TileCard = ({catalog, terrain, tile}: {catalog: Catalog; terrain: string; tile: Cell}) => {
+export const TileCard = ({
+  catalog,
+  reach,
+  terrain,
+  tile,
+}: {
+  catalog: Catalog;
+  // How many tiles past its walls a production building works on this plot. Left out or null where a building makes
+  // the same wherever on its ground it stands.
+  reach?: number | null;
+  terrain: string;
+  tile: Cell;
+}) => {
   const resource = catalog.land[terrain]?.resource;
   const harvester = Object.keys(catalog.buildings).find(
     (key) => resource && catalog.buildings[key].resource === resource,
@@ -613,8 +701,9 @@ export const TileCard = ({catalog, terrain, tile}: {catalog: Catalog; terrain: s
       <h3>{label(terrain)}</h3>
       {harvester && resource && (
         <S.Muted>
-          A {label(harvester).toLowerCase()} on or beside this ground draws {label(resource).toLowerCase()} from it. How
-          rich it is shows once something is built.
+          {reach != null
+            ? `A ${label(harvester).toLowerCase()} built on this ground draws ${label(resource).toLowerCase()} from it, and works every free tile of it within ${reach === 1 ? 'a tile' : `${reach} tiles`} of its walls. The more of this ground around it, the more it makes.`
+            : `A ${label(harvester).toLowerCase()} on or beside this ground draws ${label(resource).toLowerCase()} from it. How rich it is shows once something is built.`}
         </S.Muted>
       )}
       {VEIN_TERRAINS.includes(terrain) && <S.Hint>A mineral vein: a house cannot be built over it.</S.Hint>}

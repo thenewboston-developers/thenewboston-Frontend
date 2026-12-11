@@ -1376,11 +1376,89 @@ describe('who can queue work', () => {
     state.plots[0].buildings = ['farm', 'house', 'house'];
     await render(state);
     expect(card('Work that runs on its own')).toHaveTextContent(
-      'Each holds what it makes and stops when it is full, until someone collects it into the warehouse or the food store. Collect on the world map, or from the warehouse and the food store.',
+      'Each works the ground around it, holds what it makes and stops when it is full, until someone collects it into the warehouse or the food store. A wagon yard collects for you, and a furnace or workshop can keep making goods by itself.',
     );
     expect(card('Work that runs on its own')).not.toHaveTextContent('House');
     await click(button('Open world map'));
     expect(go).toHaveBeenCalledWith('world');
+  });
+
+  it('shows what the country makes by itself, a building to a row, once it has some', async () => {
+    const state = testState();
+    state.catalog.items = ['timber', 'iron_ore', 'coal', 'iron_ingot'];
+    state.catalog.recipes.iron_ingot = {facility: 'furnace', inputs: {coal: 1, iron_ore: 2}, seconds: 600};
+    state.tribes[0].output = [
+      {
+        capacity: 100,
+        hauled: true,
+        id: 5,
+        item: 'lumber_camp',
+        level: 2,
+        plot_id: 1,
+        rate: 40,
+        resource: 'timber',
+        store: 'warehouse',
+        stored: 3,
+        work_area: 16,
+        worked: 16,
+      },
+      {
+        capacity: 100,
+        id: 6,
+        item: 'iron_mine',
+        level: 1,
+        plot_id: 1,
+        rate: 0,
+        resource: 'iron_ore',
+        store: 'warehouse',
+        stored: 100,
+        work_area: 16,
+        worked: 9,
+      },
+    ];
+    state.tribes[0].orders = [
+      {
+        building: 'furnace',
+        building_id: 9,
+        held: 4,
+        item: 'iron_ingot',
+        keep: 20,
+        level: 1,
+        made: 3,
+        missing: {},
+        plot_id: 1,
+        progress: 150,
+        seconds_each: 600,
+        state: 'working',
+        user_id: 1,
+      },
+    ];
+    await render(state);
+    const production = card('What your country makes by itself');
+    expect(container).not.toHaveTextContent('Work that runs on its own');
+    const cells = Array.from(production.querySelectorAll('tbody tr')).map((row) =>
+      Array.from(row.children)
+        .map((cell) => cell.textContent?.trim())
+        .join('|'),
+    );
+    expect(cells).toEqual([
+      'Timber|40|–|40|',
+      'Iron ore|–|12|12 short|1 building is full',
+      'Coal|–|6|6 short|',
+      'Iron ingot|6|–|6|',
+    ]);
+    const sites = Array.from(production.querySelectorAll('button')).map((entry) => entry.textContent);
+    // The full mine comes first: it has stopped until someone collects from it
+    expect(sites[0]).toContain('Iron mine');
+    expect(sites[0]).toContain('works 9 of 16 tiles');
+    expect(sites[0]).toContain('Full · stopped');
+    expect(sites[1]).toContain('Lumber camp · level 2');
+    expect(sites[1]).toContain('40 an hour · works 16 of 16 tiles');
+    expect(sites[1]).toContain('Wagons collect');
+    expect(sites[2]).toContain('Furnace · keeps 20 iron ingots');
+    expect(sites[2]).toContain('Making one now · 25% · 10m each');
+    await click(Array.from(production.querySelectorAll('button'))[0]);
+    expect(go).toHaveBeenCalledWith('world?plot=1&target=6');
   });
 });
 

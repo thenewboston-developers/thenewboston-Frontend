@@ -68,6 +68,7 @@ const PURPOSES: Record<string, string> = {
   school: 'Research new recipes for the whole country. Grows into a university.',
   factory: 'Upgrade your workshop to make modern goods and vehicles.',
   house: 'A home for one more citizen.',
+  wagon_yard: 'Its wagons collect what nearby farms, camps and mines make, so nobody has to.',
   workshop: 'Where tools are made. Heavy weapons and the fortress need one.',
 };
 
@@ -80,6 +81,8 @@ export const buildGroup = (catalog: Catalog, item: string): BuildGroup => {
   if (catalog.units[item]) return 'weapons';
   if (catalog.defenses[item] !== undefined) return 'defense';
   if (item === 'house') return 'housing';
+  // A wagon yard serves the buildings that make materials and food, so it is found beside them
+  if (item === 'wagon_yard') return 'materials';
   const resource = catalog.buildings[item]?.resource;
   if (resource) return catalog.food_items.includes(resource) ? 'food' : 'materials';
   return 'crafting';
@@ -360,7 +363,10 @@ export const shelfNote = ({
 const purposeOf = (catalog: Catalog, item: string) => {
   const resource = catalog.buildings[item]?.resource;
   const weapon = catalog.units[item];
-  if (resource) return `Makes ${label(resource).toLowerCase()} on its own.`;
+  if (resource)
+    return catalog.work_reach
+      ? `Makes ${label(resource).toLowerCase()} on its own, from the ${label(resource).toLowerCase()} ground around it.`
+      : `Makes ${label(resource).toLowerCase()} on its own.`;
   if (weapon)
     return `${count(weapon.damage)} damage, reaching ${weapon.unlimited_range ? 'anywhere' : plural(weapon.range, 'plot')}. ${categoryText(catalog, item)}`;
   if (catalog.defenses[item] !== undefined)
@@ -552,8 +558,9 @@ const Build = ({
         <div>
           <h3 id={headingId}>Build</h3>
           <S.Hint>
-            Pick something, then choose its spot on the plot. It is built there and belongs to the country. Buildings
-            and defenses never move.
+            Pick something, then choose its spot on the plot
+            {catalog.work_reach ? ': the map shows what the spot is worth before you build' : ''}. It is built there and
+            belongs to the country. Buildings and defenses never move.
           </S.Hint>
         </div>
         <W.MenuSource>

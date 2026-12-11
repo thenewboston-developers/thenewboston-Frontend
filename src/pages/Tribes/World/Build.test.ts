@@ -110,6 +110,8 @@ describe('the build menu’s groups', () => {
     expect(buildGroup(catalog, 'house')).toBe('housing');
     expect(buildGroup(catalog, 'farm')).toBe('food');
     expect(buildGroup(catalog, 'sawmill')).toBe('materials');
+    // A wagon yard makes nothing itself: it is found beside the buildings it serves
+    expect(buildGroup(catalog, 'wagon_yard')).toBe('materials');
     expect(buildGroup(catalog, 'workshop')).toBe('crafting');
     expect(buildGroup(catalog, 'stone_wall')).toBe('defense');
     expect(buildGroup(catalog, 'scorpion')).toBe('weapons');

@@ -508,6 +508,7 @@ const World = ({act, busy, canPlay, go, now, state, tribe, uploadEmblem}: Tribes
       onClose={handleLeave}
       onHold={handlePickItem}
       owner={owner}
+      plotId={plot?.id ?? 0}
       source={source}
       state={state}
       tribe={tribe}
@@ -603,6 +604,7 @@ const World = ({act, busy, canPlay, go, now, state, tribe, uploadEmblem}: Tribes
                       building={inside}
                       busy={busy}
                       canPlay={canPlay}
+                      detail={shown}
                       go={go}
                       key={inside.id}
                       leader={leader}
@@ -639,7 +641,7 @@ const World = ({act, busy, canPlay, go, now, state, tribe, uploadEmblem}: Tribes
                   <S.Stack>
                     {adjacent && canPlay && renderExpand()}
                     {!item && selection?.kind === 'tile' && selectedTerrain && (
-                      <TileCard catalog={catalog} terrain={selectedTerrain} tile={selection} />
+                      <TileCard catalog={catalog} reach={shown.work_reach} terrain={selectedTerrain} tile={selection} />
                     )}
                     <div>
                       <h3 ref={listHeading} tabIndex={-1}>

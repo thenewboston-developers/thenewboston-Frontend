@@ -1,13 +1,14 @@
 // What one more level of a building is worth, for the card that offers the upgrade: the numbers it raises, from what
 // they are now to what they would be, and the main one at every level, for the ladder that shows how far the building
 // can still go. A production building makes and holds more at each level, in step with its level: level 3 makes three
-// times what level 1 does. The furnace and the workshop work faster in the same step, and the warehouse and the food
-// store hold more.
+// times what level 1 does. The furnace and the workshop work faster in the same step, the warehouse and the food
+// store hold more, and a wagon yard's wagons go further.
 
 import {Tribe, TribesBuilding, TribesInventory, TribesState} from 'types/tribes';
 
 import {isPlaced, isStore, label} from '../common';
 import {pluralName} from '../Inventory/model';
+import {haulReach, WAGON_YARD} from '../PlotMap/layout';
 import {itemSpan} from '../Workers/model';
 
 type Catalog = TribesState['catalog'];
@@ -101,6 +102,23 @@ export const upgradePitch = (catalog: Catalog, building: TribesBuilding, tribe?:
       gains,
       headline: level === 1 ? `Makes twice as much ${name}` : `Makes ${Math.round(100 / level)}% more ${name}`,
       ladder: levels(max, (step) => (rate > 0 ? rate : holds) * step),
+    };
+  }
+  // A wagon yard's wagons go a tile further at each level
+  if (building.item === WAGON_YARD && level > 0) {
+    return {
+      fill: null,
+      gains: [
+        {
+          delta: 'amount',
+          kind: 'space',
+          label: 'Tiles its wagons reach from its walls',
+          next: haulReach(catalog, level + 1),
+          now: haulReach(catalog, level),
+        },
+      ],
+      headline: 'Its wagons reach a tile further',
+      ladder: levels(max, (step) => haulReach(catalog, step)),
     };
   }
   // A building whose level sets its pace does the work that needs it in its level's share of the recipe's time

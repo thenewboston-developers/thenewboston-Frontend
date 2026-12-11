@@ -16,6 +16,8 @@ import {
 import {EntityKind, PlotEntity, PlotSceneData, Rect} from '../IsoMap/scenes/types';
 import {Cell} from '../mapGeometry';
 
+import {workPlan} from './layout';
+
 type Catalog = TribesState['catalog'];
 
 // Unclaimed ground has no country colour: its few objects are drawn in plain timber tones
@@ -206,10 +208,28 @@ export const groundProblems = (catalog: Catalog, detail: TribesPlotDetail, items
   return problems;
 };
 
+// The most tiles of ground a production building would work from any free spot on the plot, so the map can say when
+// the spot under the pointer is not the best one left. Null for everything else.
+export const bestWork = (catalog: Catalog, detail: TribesPlotDetail, item: string) => {
+  const plan = workPlan(catalog, detail, item);
+  if (!plan) return null;
+  const size = footprintSize(catalog, item);
+  const last = Math.max(0, (detail.tile_size || PLOT_TILES) - size);
+  let best = 0;
+  for (let y = 0; y <= last; y += 1) {
+    for (let x = 0; x <= last; x += 1) {
+      const tiles = plan.at({x, y}).length;
+      if (tiles > best && checkPlotPlacement({anchor: {x, y}, catalog, detail, item, size}).valid) best = tiles;
+    }
+  }
+  return best;
+};
+
 // Where something picked from the build menu first stands on a touch screen, which has no pointer to follow: the free
 // footprint nearest `near` (the middle of the plot unless told otherwise). A building that draws a resource from the
-// ground only fits on that ground, so that is where it goes. With no free spot at all it stands on `near`, where the
-// map shows what is in the way.
+// ground only fits on that ground, so that is where it goes, and where its ground is counted tile by tile it goes
+// where it would work the most of it. With no free spot at all it stands on `near`, where the map shows what is in
+// the way.
 export const suggestSpot = ({
   catalog,
   detail,
@@ -227,11 +247,13 @@ export const suggestSpot = ({
   const last = Math.max(0, grid - size);
   const middle = Math.floor(last / 2);
   const wanted = {x: Math.min(last, near?.x ?? middle), y: Math.min(last, near?.y ?? middle)};
+  const plan = workPlan(catalog, detail, item);
   let best: {cost: number; spot: Cell} | null = null;
   for (let y = 0; y <= last; y += 1) {
     for (let x = 0; x <= last; x += 1) {
       const spot = {x, y};
-      const cost = Math.hypot(x - wanted.x, y - wanted.y);
+      // A tile of ground outweighs any distance across the plot
+      const cost = Math.hypot(x - wanted.x, y - wanted.y) - (plan ? plan.at(spot).length * grid * 2 : 0);
       if ((!best || cost < best.cost) && checkPlotPlacement({anchor: spot, catalog, detail, item, size}).valid) {
         best = {cost, spot};
       }

@@ -214,8 +214,8 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
             <ItemIcon item="farm" size={32} />
             <h3>Build, then collect</h3>
             <p>
-              Place a production building on the map. Come back to collect what it makes into the warehouse or the food
-              store.
+              Place a production building where the most of its ground lies around it. A wagon yard nearby collects what
+              it makes. Without one, come back to collect it into the warehouse or the food store.
             </p>
           </li>
         </ol>
@@ -374,6 +374,23 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                   from the buildings that feed them.
                 </li>
                 <li>Upgrading a production building makes it work faster and hold more.</li>
+                <li>
+                  A production building works the tiles of its own ground within a tile of its walls: up to 16 for a
+                  camp or a mine, and 25 for a farm or a dock. A tile gives nothing while something else stands on it or
+                  another building works it, so where a building stands decides how much it makes. The plot map shows
+                  what a spot is worth before you build. A tournament that began before this rule makes the same from
+                  any spot.
+                </li>
+                <li>
+                  A wagon yard’s wagons collect from every production building within 3 tiles of its walls, and one tile
+                  further for each of its levels. They cross onto your country’s neighbouring plots, and they move what
+                  fits, the fullest building first.
+                </li>
+                <li>
+                  A furnace, a workshop or a plant can keep making one of its goods by itself. Choose what it makes and
+                  how many the country should keep. It works out of the country’s stores in nobody’s queue, rests at
+                  that number, and waits while a material is missing.
+                </li>
               </ul>
             </Detail>
           </article>
@@ -497,7 +514,8 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 </li>
                 <li>
                   A production building stands wholly on the ground that holds its resource: an oil well on an oil
-                  field, a quarry on rock, a lumber camp in forest.
+                  field, a quarry on rock, a lumber camp in forest. Each kind of ground lies in one stretch of a plot,
+                  so there is room to plan where everything goes.
                 </li>
                 <li>
                   Stone, iron ore, coal and oil are a fixed amount: what is taken does not come back. Upgrading a mine

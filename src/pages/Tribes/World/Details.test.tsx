@@ -414,3 +414,65 @@ describe('the upgrade offer', () => {
     expect(offer()).toBeNull();
   });
 });
+
+describe('how a production building fits its plot', () => {
+  // A level 1 farm on the capital that makes 18 wheat an hour from 20 of the 25 tiles in its reach
+  const farm = (values: Partial<TribesBuilding> = {}): TribesBuilding => ({
+    ...site,
+    capacity: 100,
+    item: 'farm',
+    rate: 18,
+    status: 'ready',
+    stored: 10,
+    work_area: 25,
+    worked: 20,
+    ...values,
+  });
+
+  it('says how much of its reach it works', async () => {
+    await render(testState(), farm());
+    expect(container).toHaveTextContent('Works 20 of the 25 tiles within a tile of its walls.');
+    expect(container).toHaveTextContent('or it is not wheat ground');
+  });
+
+  it('says nothing about tiles where buildings make the same from any spot', async () => {
+    await render(testState(), farm({work_area: undefined, worked: undefined}));
+    expect(container).not.toHaveTextContent('tiles within a tile of its walls');
+    expect(container).toHaveTextContent('full in about 5h');
+  });
+
+  it('does not count down to full while wagons collect from it', async () => {
+    const state = testState();
+    state.catalog.haul_reach = 3;
+    await render(state, farm({hauled: true}));
+    expect(container).toHaveTextContent('18 an hour · wagons collect it');
+    expect(container).toHaveTextContent(
+      'A wagon yard’s wagons bring what it makes into the food store, so nobody has to collect it.',
+    );
+    expect(container).not.toHaveTextContent('full in about');
+    expect(container).not.toHaveTextContent('No wagons reach it');
+  });
+
+  it('points to a wagon yard while a citizen has to collect from it', async () => {
+    const state = testState();
+    state.catalog.haul_reach = 3;
+    await render(state, farm({hauled: false}));
+    expect(container).toHaveTextContent('full in about 5h');
+    expect(container).toHaveTextContent(
+      'No wagons reach it. A wagon yard within 3 tiles would collect its wheat for you.',
+    );
+  });
+
+  it('says what a wagon yard reaches and collects from on its plot', async () => {
+    const state = testState();
+    state.catalog.buildings.wagon_yard = {resource: null, size: 2};
+    state.catalog.haul_reach = 3;
+    const yard: TribesBuilding = {...site, item: 'wagon_yard', level: 2, status: 'ready', x: 8, y: 8};
+    const near = farm({id: 22, x: 11, y: 8});
+    const detail = {buildings: [yard, near], plot: state.plots[0], tile_size: 16, tiles: []};
+    await render(state, yard, {detail});
+    expect(container).toHaveTextContent('within 4 tiles of its walls');
+    expect(container).toHaveTextContent('On this plot it collects from the farm.');
+    expect(container).toHaveTextContent('Its wagons reach a tile further');
+  });
+});

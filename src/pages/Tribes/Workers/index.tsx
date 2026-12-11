@@ -21,8 +21,8 @@ const closedReason = ({canPlay, now, state, tribe}: TribesPanelProps) => {
   return 'Work cannot be queued right now.';
 };
 
-// The Work tab: the viewer's own work queue, the two forms that fill it by hand, and a pointer to the buildings
-// that produce without anyone working them
+// The Work tab: the viewer's own work queue, the two forms that fill it by hand, and what the country's buildings
+// make without anyone working them
 const Workers = (props: TribesPanelProps) => {
   const {canPlay, go, now, state, tribe} = props;
   const closed = closedReason(props);
@@ -60,7 +60,7 @@ const Workers = (props: TribesPanelProps) => {
           <Craft {...props} />
         </S.Composer>
       )}
-      {tribe && <Buildings onOpenWorld={() => go?.('world')} />}
+      {tribe && <Buildings go={go} state={state} tribe={tribe} />}
     </S.Stack>
   );
 };
