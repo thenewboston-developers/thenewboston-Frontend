@@ -77,6 +77,8 @@ export const getNotificationPath = (payload: NotificationPayload): string | null
         payload.tournament_id,
         new Date(payload.ends_at).getTime() > Date.now() ? 'military' : 'home',
       );
+    case NotificationType.TRIBES_CONTRACT_COMPLETED:
+      return `${getTribesPath(payload.tournament_id, 'jobs')}?job=${payload.contract_id}`;
     case NotificationType.TRIBES_COUNTRY_HUNGRY:
     case NotificationType.TRIBES_FOOD_LOW:
     case NotificationType.TRIBES_QUEUE_EMPTY:

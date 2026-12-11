@@ -9,7 +9,16 @@ export interface TribesOrderLine {
   tile_y?: number;
   quantity: number;
 }
-export type TribesActionData = Record<string, string | number | null | number[] | TribesOrderLine[]>;
+// One kind of goods a new job on the job board asks for, with the TNB it pays for all of them
+export interface TribesContractOrder {
+  item: string;
+  quantity: number;
+  reward: number;
+}
+export type TribesActionData = Record<
+  string,
+  string | number | null | number[] | TribesContractOrder[] | TribesOrderLine[]
+>;
 export interface TribesTournament {
   cover_image?: string | null;
   id: number;
@@ -206,6 +215,47 @@ export interface TribesListing {
   tribe_id: number | null;
   account: TribesAccount;
   unit_id?: number;
+}
+// One kind of goods a job on the job board asks for. `reward` is the TNB it pays for all of them, `delivered` how
+// many have arrived and `paid` what those earned.
+export interface TribesContractLine {
+  delivered: number;
+  item: string;
+  paid: number;
+  quantity: number;
+  reward: number;
+}
+// Everything one player delivered of one kind of goods for a job, from their own pack (`personal`) or their country's
+// stores (`tribe`), and the TNB it earned
+export interface TribesContractSupplier {
+  account: TribesAccount;
+  avatar: string | null;
+  item: string;
+  paid: number;
+  quantity: number;
+  tribe_id: number;
+  user_id: number;
+  username: string;
+}
+// A job on the job board: goods a player (`personal`) or a country (`tribe`) asks for, and the TNB set aside to pay for
+// them. `reward` and `paid` are the totals of its lines. A job that closed before everything arrived gave back
+// `refunded` TNB.
+export interface TribesContract {
+  account: TribesAccount;
+  avatar: string | null;
+  closed_at: string | null;
+  created_at: string;
+  id: number;
+  lines: TribesContractLine[];
+  paid: number;
+  refunded: number;
+  reward: number;
+  status: 'cancelled' | 'completed' | 'ended' | 'open';
+  suppliers: TribesContractSupplier[];
+  title: string;
+  tribe_id: number;
+  user_id: number;
+  username: string;
 }
 // One side of a filled listing in the public trade log. `account` says whose goods and TNB moved: the player's own
 // (`personal`) or their country's (`tribe`). A country's side names the citizen who filled or listed it when that is
@@ -468,6 +518,8 @@ export interface TribesState {
     trade_items: string[];
     // What can be listed for sale: goods and weapons. A defense never leaves its tile, so it is not sold.
     market_items?: string[];
+    // The limits of the job board: kinds of goods in one job, open jobs per player, and the length of a job's name
+    contracts?: {max_lines: number; max_open: number; title_length: number};
     queue_seconds: number;
     tile_size: number;
     max_building_level: number;
@@ -514,6 +566,8 @@ export interface TribesState {
   jobs: TribesJob[];
   units: TribesUnit[];
   listings: TribesListing[];
+  // The job board: every open job and the latest that closed. Left out by a server without one.
+  contracts?: TribesContract[];
   messages: TribesMessage[];
   // Every pinned message of the viewer's conversations. `messages` holds the latest ones only.
   pinned_messages?: TribesMessage[];

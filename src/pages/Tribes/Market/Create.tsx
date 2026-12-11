@@ -47,8 +47,9 @@ interface CreateProps extends TribesPanelProps, DialogProps {
 }
 
 // A form of the market's, over the page. It opens with the focus on what is filled in first, and closes on Escape,
-// on a press outside it or on its close button, except while its order is being sent.
-const ListingDialog = ({
+// on a press outside it or on its close button, except while its order is being sent. The job board's forms open in
+// it too.
+export const ListingDialog = ({
   busy,
   children,
   first,

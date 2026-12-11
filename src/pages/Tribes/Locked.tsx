@@ -17,6 +17,16 @@ const COPY: Record<string, {icons: string[]; points: string[]; text: string; tit
     text: 'Build weapons and defenses, then launch attacks throughout the tournament. Repair damage and re-arm to strike again.',
     title: 'No armies yet',
   },
+  jobs: {
+    icons: ['lumber', 'tnb', 'treasury'],
+    points: [
+      'Post a job for the goods you or your country need',
+      'Rewards are set aside up front and paid as the goods arrive',
+      'Deliver to any country’s job and earn TNB',
+    ],
+    text: 'Players and governments post the goods they need and the TNB they pay. Anyone in the tournament can deliver.',
+    title: 'The job board opens at kickoff',
+  },
   inventory: {
     icons: ['pack', 'warehouse', 'treasury'],
     points: [

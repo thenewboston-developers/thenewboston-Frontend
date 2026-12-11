@@ -8,6 +8,7 @@ import {
   BookOpen,
   Check,
   CircleCheck,
+  ClipboardList,
   Hammer,
   Info,
   LayoutDashboard,
@@ -52,6 +53,7 @@ import Dashboard from './Dashboard';
 import Guide from './Guide';
 import History from './History';
 import Inventory from './Inventory';
+import Jobs from './Jobs';
 import Locked from './Locked';
 import Market from './Market';
 import Messages from './Messages';
@@ -69,13 +71,14 @@ import World from './World';
 
 // The sections a player works in come first. The rosters are looked at now and then, so they follow those. The
 // war log records attacks throughout the tournament. The market is entered at a marketplace on the map, so it has a section of its own only in a
-// game where no marketplace stands.
+// game where no marketplace stands. The job board is the whole world's, so it is a section rather than a building.
 const SECTIONS: {icon: LucideIcon; id: string; text: string}[] = [
   {icon: LayoutDashboard, id: 'home', text: 'Overview'},
   {icon: MapIcon, id: 'world', text: 'World'},
   {icon: Hammer, id: 'work', text: 'Work'},
   {icon: Backpack, id: 'inventory', text: 'Inventory'},
   {icon: Store, id: 'market', text: 'Marketplace'},
+  {icon: ClipboardList, id: 'jobs', text: 'Job board'},
   {icon: Swords, id: 'military', text: 'Military'},
   {icon: BookOpen, id: 'history', text: 'History'},
   {icon: Users, id: 'rosters', text: 'Countries'},
@@ -84,13 +87,16 @@ const SECTIONS: {icon: LucideIcon; id: string; text: string}[] = [
 
 // Shown for a moment after the server confirms an action, so every move gets an answer
 const CONFIRMATIONS: Record<string, string> = {
+  cancel_contract: 'Job taken down. The TNB it had not paid out is back.',
   cancel_job: 'Work cancelled. Unused materials returned.',
   cancel_listing: 'Listing cancelled. Committed goods or TNB released.',
   create_listing: 'Your listing is on the market.',
+  deliver_contract: 'Delivered and paid.',
   deploy: 'Weapon orders saved.',
   fill_listing: 'Trade complete.',
   fill_listings: 'Trade complete.',
   launch_attack: 'Attack launched. Its progress is public until it lands.',
+  post_contract: 'Your job is on the board. Its reward is set aside.',
   purchase_land: 'Settlement queued. The plot becomes usable when your claim finishes.',
   queue_job: 'Added to your queue.',
   collect_all: 'Collected into the warehouse and food store.',
@@ -197,8 +203,12 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
   if (status === 'upcoming' && tab === 'rosters') current = 'home';
   // The market has a tab only where it is a section: once the game runs and no marketplace stands in it
   const marketTab = marketPath === 'market' && status !== 'upcoming';
+  // The job board has a tab once the server keeps one
   const sections = SECTIONS.filter(
-    (entry) => !(status === 'upcoming' && entry.id === 'rosters') && (entry.id !== 'market' || marketTab),
+    (entry) =>
+      !(status === 'upcoming' && entry.id === 'rosters') &&
+      (entry.id !== 'market' || marketTab) &&
+      (entry.id !== 'jobs' || !!state?.contracts),
   );
   // Requests to join are counted on the Countries tab, which is the overview while countries form. A leader answers
   // them at the town hall, which that page opens.
@@ -533,6 +543,8 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
       case 'market':
         // An address from when the market was a section is on its way to a marketplace
         return marketTab ? <Market {...props} /> : null;
+      case 'jobs':
+        return waiting ? <Locked {...props} section="jobs" /> : <Jobs {...props} />;
       case 'military':
         return waiting ? <Locked {...props} section="military" /> : <Military {...props} />;
       case 'history':

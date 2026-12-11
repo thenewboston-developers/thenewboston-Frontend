@@ -627,6 +627,33 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 </li>
               </ul>
             </Detail>
+            <Detail title="The job board">
+              <ul>
+                <li>
+                  A job asks for goods and names the TNB it pays for them: 250 TNB for 500 lumber. Any citizen can post
+                  one for themselves, paid from their wallet, or for their country, paid from the treasury. Every
+                  country sees it on the job board.
+                </li>
+                <li>
+                  The whole reward is set aside when the job is posted. Each delivery is paid its share the moment it
+                  arrives: 120 of 500 lumber earns 120/500 of the reward. A delivery too small to earn 1 TNB is refused.
+                </li>
+                <li>
+                  Deliver from your pack and the TNB goes to your wallet, or from your country’s warehouse or food store
+                  and it goes to the treasury. The goods go to the pack of the player who posted the job, or to the
+                  warehouse or food store of the country that did.
+                </li>
+                <li>
+                  You cannot fill your own job, and a country’s stores cannot fill its own job. Its citizens can, from
+                  their packs, and the treasury pays them.
+                </li>
+                <li>
+                  Only you take down your own job. Any citizen can take down their country’s. What a job has not paid
+                  out goes back to the wallet or treasury it came from, and the same happens to every job still open
+                  when the tournament ends.
+                </li>
+              </ul>
+            </Detail>
           </article>
         </div>
       </section>

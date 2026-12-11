@@ -211,6 +211,17 @@ export interface TribesBattleSoonPayload extends TribesNoticePayload {
   notification_type: NotificationType.TRIBES_BATTLE_SOON | NotificationType.TRIBES_TOURNAMENT_ENDING;
 }
 
+// A job this player posted on the job board has everything it asked for. `account` says who the job was for: the
+// player (`personal`) or their country (`tribe`). `finished_by` made the delivery that completed it.
+export interface TribesContractCompletedPayload extends TribesNoticePayload {
+  account: 'personal' | 'tribe';
+  contract_id: number;
+  finished_by: TribesPerson | null;
+  notification_type: NotificationType.TRIBES_CONTRACT_COMPLETED;
+  reward: number;
+  title: string;
+}
+
 export interface TribesCountryHungryPayload extends TribesNoticePayload {
   notification_type: NotificationType.TRIBES_COUNTRY_HUNGRY;
 }
@@ -336,6 +347,7 @@ export type TribesNotificationPayload =
   | TribesApplicationReceivedPayload
   | TribesAttackPayload
   | TribesBattleSoonPayload
+  | TribesContractCompletedPayload
   | TribesCountryHungryPayload
   | TribesElectionClosedPayload
   | TribesElectionOpenedPayload

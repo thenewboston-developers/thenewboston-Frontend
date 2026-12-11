@@ -80,6 +80,7 @@ const TRIBES_TITLES = new Map([
   ['history', 'History'],
   ['home', 'Overview'],
   ['inventory', 'Inventory'],
+  ['jobs', 'Job Board'],
   ['market', 'Marketplace'],
   ['military', 'Military'],
   ['pack', 'Inventory'],

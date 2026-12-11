@@ -3,6 +3,7 @@ import {
   mdiAccountRemove,
   mdiBreadSlice,
   mdiCheckBold,
+  mdiClipboardCheck,
   mdiClose,
   mdiCrown,
   mdiEmail,
@@ -270,6 +271,29 @@ export const getTribesView = (
         details: getDetails(payload),
         leading: renderPlate(payload.tribe),
         summary: isAhead ? `The tournament ends in ${getTimeLeft(timeLeft)}` : 'The tournament has ended',
+      };
+    }
+    case NotificationType.TRIBES_CONTRACT_COMPLETED: {
+      const {account, finished_by, reward, title} = payload;
+      const shared = account === 'tribe';
+      const goods = shared ? 'The goods are in the warehouse and food store' : 'The goods are in your pack';
+
+      return {
+        action: {text: 'See the job'},
+        actor: finished_by ?? undefined,
+        badge: {icon: mdiClipboardCheck, kind: 'money'},
+        body: renderNote(`${goods}, and its ${reward.toLocaleString()} TNB reward is paid out.`),
+        details: getDetails(payload),
+        leading: finished_by ? undefined : renderPlate(payload.tribe),
+        summary: finished_by ? (
+          <>
+            made the last delivery for {shared ? 'your country’s' : 'your'} job “{title}”
+          </>
+        ) : (
+          <>
+            {shared ? 'Your country’s' : 'Your'} job “{title}” is complete
+          </>
+        ),
       };
     }
     case NotificationType.TRIBES_COUNTRY_HUNGRY:
