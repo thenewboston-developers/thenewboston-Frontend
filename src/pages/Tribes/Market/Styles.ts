@@ -1391,4 +1391,14 @@ export const Views = styled(Segmented)`
       padding-right: 7px;
     }
   }
+
+  /* Five tabs do not fit side by side with their counts on a phone, so each count drops under its tab's name */
+  @container market (max-width: 440px) {
+    label > span {
+      flex-direction: column;
+      gap: 3px;
+      padding-left: 4px;
+      padding-right: 4px;
+    }
+  }
 `;

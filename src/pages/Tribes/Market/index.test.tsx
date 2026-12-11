@@ -2,11 +2,12 @@ import {act} from 'react';
 import {createRoot, Root} from 'react-dom/client';
 import {MemoryRouter} from 'react-router-dom';
 
-import {getTribesPlot, getTribesTrades} from 'api/tribes';
+import {getTribesPlot, getTribesPrices, getTribesTrades} from 'api/tribes';
 import {
   TribesBuilding,
   TribesPanelProps,
   TribesPlotDetail,
+  TribesPriceBoard,
   TribesState,
   TribesTrade,
   TribesTradesPage,
@@ -19,7 +20,7 @@ import {testState} from '../testState';
 import Market from './index';
 
 jest.mock('utils/analytics', () => ({captureAnalyticsEvent: jest.fn()}));
-jest.mock('api/tribes', () => ({getTribesPlot: jest.fn(), getTribesTrades: jest.fn()}));
+jest.mock('api/tribes', () => ({getTribesPlot: jest.fn(), getTribesPrices: jest.fn(), getTribesTrades: jest.fn()}));
 jest.mock('../useTribes', () => ({errorMessage: () => 'Could not load plot.'}));
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -85,6 +86,52 @@ const tradePage = (results: TribesTrade[], fields: Partial<TribesTradesPage> = {
   volume: results.reduce((sum, entry) => sum + entry.total, 0),
   ...fields,
 });
+// What the market's goods last sold for, half a day into the tournament: timber rose from 2 to 3 and wheat held at 1
+const priceBoard = (): TribesPriceBoard => {
+  const start = Date.parse(state.tournament.starts_at) / 1000;
+  const quiet = {high: null, low: null, quantity: 0, trades: 0, volume: 0};
+  return {
+    as_of: state.server_time,
+    interval: 3600,
+    items: [
+      {
+        basis: 'first',
+        candles: [
+          [start + 3600, 2, 2, 2, 2, 4, 8],
+          [start + 7200, 3, 3, 3, 3, 2, 6],
+        ],
+        change: 1,
+        day: {high: 3, low: 2, quantity: 6, trades: 2, volume: 14},
+        high: 3,
+        item: 'timber',
+        last: 3,
+        last_at: state.server_time,
+        low: 2,
+        quantity: 6,
+        reference: 2,
+        trades: 2,
+        volume: 14,
+      },
+      {
+        basis: 'first',
+        candles: [[start + 3600, 1, 1, 1, 1, 9, 9]],
+        change: 0,
+        day: {...quiet, high: 1, low: 1, quantity: 9, trades: 1, volume: 9},
+        high: 1,
+        item: 'wheat',
+        last: 1,
+        last_at: state.server_time,
+        low: 1,
+        quantity: 9,
+        reference: 1,
+        trades: 1,
+        volume: 9,
+      },
+    ],
+  };
+};
+const priceRows = () => Array.from(container.querySelectorAll('[aria-label="Prices"] li'));
+const tape = () => container.querySelector('[aria-label="Prices over the past 24 hours"]')!;
 const tradeRows = () => Array.from(container.querySelectorAll('[aria-label="Trade log"] li'));
 // What a row of the log says, with its spaces evened out
 const says = (row: Element) => row.textContent!.replace(/\s+/g, ' ');
@@ -165,6 +212,8 @@ beforeEach(() => {
       tiles: Array.from({length: 256}, (_, index) => ({terrain: 'grass', x: index % 16, y: Math.floor(index / 16)})),
     }),
   );
+  jest.mocked(getTribesPrices).mockReset();
+  jest.mocked(getTribesPrices).mockResolvedValue({as_of: state.server_time, interval: 3600, items: []});
   jest.mocked(getTribesTrades).mockReset();
   jest.mocked(getTribesTrades).mockResolvedValue(tradePage([]));
   // maya leads the United States and holds 5 timber; sam lives in India
@@ -974,6 +1023,75 @@ test('says when the trade log could not be read, and reads it again when asked',
   expect(getTribesTrades).toHaveBeenCalledTimes(2);
   expect(container).toHaveTextContent('No trades yet');
   expect(radio('market-view', 'log').closest('label')).toHaveTextContent('Trades0');
+});
+
+test('runs the latest prices on a tape and lists them with every good’s move', async () => {
+  jest.mocked(getTribesPrices).mockResolvedValue(priceBoard());
+  await render();
+  expect(getTribesPrices).toHaveBeenCalledWith(state.tournament.id, expect.any(AbortSignal));
+  expect(says(tape())).toContain('Live24h');
+  expect(Array.from(tape().querySelectorAll('button'), says)).toEqual([
+    'Timber350%up 1 TNB (50%)',
+    'Wheat10%unchanged',
+  ]);
+  expect(radio('market-view', 'prices').closest('label')).toHaveTextContent('Prices2');
+  await click(radio('market-view', 'prices'));
+  expect(labelled('Sort prices')).not.toBeNull();
+  expect(search().placeholder).toBe('Search goods');
+  const [timber, wheat, bread] = priceRows();
+  expect(says(timber)).toContain('TimberOffered at 3 · wanted at 2 TNB3 TNB');
+  expect(says(timber)).toContain('up 1 TNB (50%)');
+  expect(says(wheat)).toContain('unchanged');
+  expect(says(bread)).toContain('No trades yet');
+  // The search and the categories narrow the goods, and the order follows the player's pick
+  await click(radio('market-category', 'food'));
+  expect(priceRows().map((row) => row.querySelector('span + span')!.textContent)).toEqual(['Wheat', 'Bread']);
+  await click(radio('market-category', 'all'));
+  await change(search(), 'tim');
+  expect(priceRows()).toHaveLength(1);
+  await change(search(), 'iron');
+  expect(container).toHaveTextContent('No good matches your search or that category.');
+  await click(button('Show everything'));
+  await change(labelled('Sort prices'), 'rise');
+  expect(priceRows().map((row) => row.querySelector('span + span')!.textContent)).toEqual(['Timber', 'Wheat', 'Bread']);
+});
+
+test('opens the chart of a good picked on the tape, and leads from it to the good’s listings', async () => {
+  jest.mocked(getTribesPrices).mockResolvedValue(priceBoard());
+  await render();
+  await click(radio('market-category', 'food'));
+  await click(tape().querySelector('button'));
+  expect(radio('market-view', 'prices').checked).toBe(true);
+  expect(radio('market-category', 'all').checked).toBe(true);
+  const detail = container.querySelector('#market-price-timber')!;
+  expect(detail.querySelector('[role="img"]')).toHaveAttribute(
+    'aria-label',
+    'Timber price over the whole tournament: 3 TNB, up 1 TNB (50%)',
+  );
+  expect(says(detail)).toContain('Cheapest offer3 TNB');
+  await click(button('See 2 offers'));
+  expect(radio('market-view', 'sale').checked).toBe(true);
+  expect(search().value).toBe('Timber');
+  expect(rows('Players and countries')).toHaveLength(2);
+});
+
+test('reads the prices again when a listing changes, and keeps the tape’s place when they cannot be read', async () => {
+  jest.mocked(getTribesPrices).mockRejectedValueOnce(new Error('offline'));
+  await render();
+  expect(tape()).toHaveTextContent('Prices are not available right now.');
+  await click(radio('market-view', 'prices'));
+  expect(container).toHaveTextContent('The prices could not be loaded.');
+  jest.mocked(getTribesPrices).mockResolvedValue(priceBoard());
+  await click(button('Try again'));
+  expect(priceRows()).toHaveLength(3);
+  expect(getTribesPrices).toHaveBeenCalledTimes(2);
+  state = {...state, listings: state.listings.map((entry) => (entry.id === 21 ? {...entry, quantity: 11} : entry))};
+  await render();
+  expect(getTribesPrices).toHaveBeenCalledTimes(3);
+  // A snapshot with the same listings asks for nothing
+  state = {...state};
+  await render();
+  expect(getTribesPrices).toHaveBeenCalledTimes(3);
 });
 
 test('keeps pinned weapons and recovery jobs out of the weapon sale selector', async () => {

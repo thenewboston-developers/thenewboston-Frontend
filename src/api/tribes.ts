@@ -8,6 +8,7 @@ import {
   TribesInviteCandidate,
   TribesMessageImage,
   TribesPlotDetail,
+  TribesPriceBoard,
   TribesRemovalCheck,
   TribesState,
   TribesTournament,
@@ -128,6 +129,12 @@ export const getTribesTrades = async (
     params: {tournament_id: tournamentId, ...(before === undefined ? {} : {before})},
     signal,
   });
+  return response.data;
+};
+
+// What every good on a tournament's market last sold for, with its price history. Anyone may read it.
+export const getTribesPrices = async (tournamentId: number, signal?: AbortSignal): Promise<TribesPriceBoard> => {
+  const response = await axios.get(`${BASE_URL}/prices`, {params: {tournament_id: tournamentId}, signal});
   return response.data;
 };
 

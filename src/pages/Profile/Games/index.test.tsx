@@ -1,0 +1,330 @@
+import {act} from 'react';
+import {createRoot, Root} from 'react-dom/client';
+import {MemoryRouter, Route, Routes} from 'react-router-dom';
+
+import {getUserGaming} from 'api/gaming';
+import {UserGaming} from 'types';
+
+import GamingStrip from '../Layout/GamingStrip';
+import {clearGamingCache} from '../useGaming';
+
+import Games from './index';
+
+jest.mock('api/gaming', () => ({getUserGaming: jest.fn()}));
+let mockSelfId: number | null = null;
+jest.mock('hooks', () => ({
+  useScrollRestoration: () => ({current: null}),
+  useUser: (id: string) => ({id: Number(id), username: 'ada'}),
+}));
+jest.mock('react-redux', () => ({
+  useSelector: (selector: (state: unknown) => unknown) => selector({self: {id: mockSelfId}}),
+}));
+
+(globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
+let container: HTMLDivElement;
+let root: Root;
+
+const EMPTY: UserGaming = {
+  casino: [],
+  games: [],
+  recent: [],
+  tribes: {summary: {awards: 0, best: null, entered: 0, finished: 0}, tournaments: []},
+};
+
+const makeTournament = (id: number, title: string, tournament: object = {}) => ({
+  awards: [],
+  country: null,
+  cover_image: null,
+  ends_at: '2026-12-14T12:00:00Z',
+  id,
+  standing: null,
+  starts_at: '2026-12-07T12:00:00Z',
+  status: 'active',
+  title,
+  ...tournament,
+});
+const makeCountry = (name: string, code: string, isLeader = false) => ({
+  citizens: 3,
+  country_code: code,
+  emblem_image: null,
+  id: 1,
+  is_leader: isLeader,
+  name,
+});
+
+const RECORD = {
+  casino: [{game: 'slots', last_played_at: null, rounds: 42}],
+  games: [
+    {
+      drawn: 0,
+      earned: 200,
+      game: 'connect_five',
+      last_played_at: null,
+      lost: 8,
+      played: 19,
+      rating: 1584,
+      rating_rank: 2,
+      won: 11,
+    },
+    {
+      drawn: 1,
+      earned: 0,
+      game: 'mancala',
+      last_played_at: null,
+      lost: 0,
+      played: 2,
+      rating: null,
+      rating_rank: null,
+      won: 1,
+    },
+  ],
+  recent: [
+    {
+      finished_at: '2026-12-10T10:00:00Z',
+      game: 'connect_five',
+      id: 31,
+      mode: 'pvp',
+      opponent: {avatar: null, id: 2, username: 'boris'},
+      result: 'lost',
+    },
+    {finished_at: '2026-12-08T10:00:00Z', game: 'mancala', id: 4, mode: 'ai', opponent: null, result: 'won'},
+    {
+      finished_at: '2026-12-07T10:00:00Z',
+      game: 'mancala',
+      id: 3,
+      mode: 'pvp',
+      opponent: {avatar: null, id: 7, username: 'gus'},
+      result: 'drawn',
+    },
+  ],
+  tribes: {
+    summary: {awards: 2, best: {rank: 1, tied: false}, entered: 3, finished: 1},
+    tournaments: [
+      makeTournament(4, 'Winter Classic', {country: makeCountry('Germany', 'DE'), status: 'upcoming'}),
+      makeTournament(3, 'Worlds Collide', {
+        country: makeCountry('United States', 'US', true),
+        standing: {countries: 4, rank: 2, score: 5, tied: true},
+      }),
+      makeTournament(1, 'Autumn Cup', {
+        awards: ['gatherer', 'trader'],
+        country: makeCountry('Germany', 'DE'),
+        standing: {countries: 4, rank: 1, score: 12, tied: false},
+        status: 'finished',
+      }),
+    ],
+  },
+} as unknown as UserGaming;
+
+const button = (label: string) =>
+  Array.from(container.querySelectorAll('button')).find((element) => element.textContent === label)!;
+const click = async (element: Element) => {
+  await act(async () => {
+    element.dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true}));
+  });
+};
+const headings = () => Array.from(container.querySelectorAll('h2')).map((heading) => heading.textContent);
+const link = (text: string) =>
+  Array.from(container.querySelectorAll('a')).find((element) => element.textContent === text)!;
+const render = async (address = '/profile/1/games') => {
+  await act(async () =>
+    root.render(
+      <MemoryRouter initialEntries={[address]}>
+        <Routes>
+          <Route
+            element={
+              <>
+                <GamingStrip />
+                <Games />
+              </>
+            }
+            path="/profile/:id/games"
+          />
+        </Routes>
+      </MemoryRouter>,
+    ),
+  );
+};
+const section = (id: string) => container.querySelector(`[aria-labelledby="${id}"]`)!;
+const strip = () => container.firstElementChild!;
+const text = (element: Element) => element.textContent!.replace(/\s+/g, ' ').trim();
+beforeEach(() => {
+  clearGamingCache();
+  jest.clearAllMocks();
+  mockSelfId = 9;
+  (getUserGaming as jest.Mock).mockResolvedValue(RECORD);
+  container = document.createElement('div');
+  document.body.appendChild(container);
+  root = createRoot(container);
+});
+
+afterEach(async () => {
+  await act(async () => root.unmount());
+  container.remove();
+});
+
+describe('the Games tab of a profile', () => {
+  test('one request serves the line under the name and the tab', async () => {
+    await render();
+
+    expect(getUserGaming).toHaveBeenCalledTimes(1);
+    expect(getUserGaming).toHaveBeenCalledWith(1);
+    expect(headings()).toEqual(['Tribes', 'Board games', 'Recent matches', 'Casino']);
+    expect(text(container.querySelector('[aria-live="polite"]')!)).toBe('21 matches played · 3 Tribes tournaments');
+  });
+
+  test('Tribes shows the tournaments, the country played for in each and where it stands', async () => {
+    await render();
+    const tribes = section('profile-games-tribes');
+
+    expect(Array.from(tribes.querySelectorAll('dl > div')).map(text)).toEqual([
+      'Tournaments3',
+      'Best finish1st',
+      'Awards2',
+    ]);
+    expect(Array.from(tribes.querySelectorAll('a')).map((row) => [row.getAttribute('href'), text(row)])).toEqual([
+      ['/tribes/tournaments/4/home', expect.stringMatching(/^Winter ClassicUpcomingJoined Germany.*Starts /)],
+      [
+        '/tribes/tournaments/3/home',
+        expect.stringMatching(/^Worlds CollideLivePlaying for United States as its leader.*Tied 2nd of 4Standing now$/),
+      ],
+      [
+        '/tribes/tournaments/1/home',
+        expect.stringMatching(/^Autumn CupFinishedPlayed for Germany.*Top gathererTop trader1st of 4Final standing$/),
+      ],
+    ]);
+  });
+
+  test('a tournament the member has no country in yet says so', async () => {
+    (getUserGaming as jest.Mock).mockResolvedValue({
+      ...RECORD,
+      tribes: {...RECORD.tribes, tournaments: [makeTournament(8, 'Spring Open', {status: 'upcoming'})]},
+    });
+    await render();
+
+    expect(text(section('profile-games-tribes').querySelector('a')!)).toMatch(/^Spring OpenUpcomingNo country yet/);
+  });
+
+  test('each board game shows its record, and the rating only where the game is rated', async () => {
+    await render();
+    const cards = Array.from(section('profile-games-board').querySelectorAll('li'));
+
+    expect(cards.map((card) => card.querySelector('[role="img"]')!.getAttribute('aria-label'))).toEqual([
+      '19 matches: 11 won, 8 lost',
+      '2 matches: 1 won, 0 lost, 1 drawn',
+    ]);
+    expect(text(cards[0])).toContain('58%won');
+    expect(text(cards[0])).toContain('Rating 1,584, 2nd of all players');
+    expect(text(cards[0])).toContain('Earned 200 TNB');
+    expect(text(cards[1])).not.toContain('Rating');
+    expect(text(cards[1])).not.toContain('Earned');
+    expect(link('Connect Five').getAttribute('href')).toBe('/connect-five/home');
+  });
+
+  test('recent matches name the result, the game and the opponent', async () => {
+    await render();
+    const matches = Array.from(section('profile-games-recent').querySelectorAll('li'));
+
+    expect(matches.map((match) => text(match).replace(/\d+ \w+ ago$|Just now$/, ''))).toEqual([
+      'LostConnect Fivevsboris',
+      'WonMancalavsComputer',
+      'DrawMancalavsgus',
+    ]);
+    expect(link('boris').getAttribute('href')).toBe('/profile/2');
+  });
+
+  test('the casino tells the rounds played and nothing of the money', async () => {
+    await render();
+
+    expect(text(section('profile-games-casino'))).toBe(
+      'CasinoRounds played. Stakes and winnings stay private.Slots42 rounds',
+    );
+  });
+
+  test('a member who has played nothing gets a plain note', async () => {
+    (getUserGaming as jest.Mock).mockResolvedValue(EMPTY);
+    await render();
+
+    expect(headings()).toEqual([]);
+    expect(container.textContent).toContain('ada has not played any games yet');
+    expect(container.querySelector('a[href="/games"]')).toBeNull();
+  });
+
+  test('your own empty tab leads to the games', async () => {
+    mockSelfId = 1;
+    (getUserGaming as jest.Mock).mockResolvedValue(EMPTY);
+    await render();
+
+    expect(container.textContent).toContain('You have not played any games yet');
+    expect(link('Browse games').getAttribute('href')).toBe('/games');
+  });
+
+  test('a record that cannot be read offers another try', async () => {
+    (getUserGaming as jest.Mock).mockRejectedValueOnce(new Error('offline'));
+    await render();
+
+    expect(container.textContent).toContain('The games could not be loaded');
+    expect(text(strip())).toBe('Games are not available right now');
+
+    await click(button('Try again'));
+
+    expect(getUserGaming).toHaveBeenCalledTimes(2);
+    expect(headings()).toEqual(['Tribes', 'Board games', 'Recent matches', 'Casino']);
+  });
+
+  test('a profile that is opened again shows what it last showed, without asking twice', async () => {
+    await render();
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    (getUserGaming as jest.Mock).mockReturnValue(new Promise(() => {}));
+    await render();
+
+    expect(getUserGaming).toHaveBeenCalledTimes(1);
+    expect(headings()).toEqual(['Tribes', 'Board games', 'Recent matches', 'Casino']);
+  });
+});
+
+describe('the line under the name of a profile', () => {
+  test('it says who the member is playing for and where the country stands, and leads to the tab', async () => {
+    await render();
+
+    expect(strip().getAttribute('href')).toBe('/profile/1/games');
+    expect(text(strip())).toBe('Playing for United Statesin Worlds CollideTied 2nd of 43 tournaments · 21 matches');
+  });
+
+  test('before the tournament starts it names the country that was joined', async () => {
+    (getUserGaming as jest.Mock).mockResolvedValue({
+      ...RECORD,
+      tribes: {...RECORD.tribes, tournaments: [RECORD.tribes.tournaments[0]]},
+    });
+    await render();
+
+    expect(text(strip())).toMatch(/^Joined Germanyin Winter Classic/);
+  });
+
+  test('with no tournament in play it counts what was played', async () => {
+    (getUserGaming as jest.Mock).mockResolvedValue({
+      ...RECORD,
+      tribes: {...RECORD.tribes, tournaments: [RECORD.tribes.tournaments[2]]},
+    });
+    await render();
+
+    expect(text(strip())).toBe('3 tournaments · 21 matches playedSee games');
+  });
+
+  test('it waits in place while the record loads, and says when there is nothing to show', async () => {
+    let resolve: (gaming: UserGaming) => void = () => {};
+    (getUserGaming as jest.Mock).mockReturnValue(
+      new Promise<UserGaming>((done) => {
+        resolve = done;
+      }),
+    );
+    await render();
+
+    expect(strip().getAttribute('aria-busy')).toBe('true');
+
+    await act(async () => resolve(EMPTY));
+
+    expect(text(strip())).toBe('No games played yet');
+    expect(strip().tagName).toBe('DIV');
+  });
+});

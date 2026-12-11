@@ -1,0 +1,72 @@
+import backgammonThumbnail from 'assets/backgammon-thumbnail.webp';
+import battleshipThumbnail from 'assets/battleship-thumbnail.webp';
+import blackjackThumbnail from 'assets/blackjack-thumbnail.webp';
+import checkersThumbnail from 'assets/checkers-thumbnail.webp';
+import connectFiveThumbnail from 'assets/connect-five-classic-thumbnail.webp';
+import dotsAndBoxesThumbnail from 'assets/dots-and-boxes-thumbnail.webp';
+import hexThumbnail from 'assets/hex-thumbnail.webp';
+import letItRideThumbnail from 'assets/let-it-ride-thumbnail.webp';
+import mancalaThumbnail from 'assets/mancala-thumbnail.webp';
+import plinkoThumbnail from 'assets/plinko-thumbnail.webp';
+import reversiThumbnail from 'assets/reversi-thumbnail.webp';
+import rouletteThumbnail from 'assets/roulette-thumbnail.webp';
+import slotsThumbnail from 'assets/slots-thumbnail.webp';
+import videoPokerThumbnail from 'assets/video-poker-thumbnail.webp';
+import {GamingStanding, GamingTournament, UserGaming} from 'types';
+
+export interface GameInfo {
+  art?: string;
+  name: string;
+  // Where the game is played
+  path?: string;
+}
+
+// The games a record can name, by the key the server gives them
+const GAMES: Record<string, GameInfo> = {
+  backgammon: {art: backgammonThumbnail, name: 'Backgammon', path: '/backgammon/home'},
+  battleship: {art: battleshipThumbnail, name: 'Battleship', path: '/battleship/home'},
+  blackjack: {art: blackjackThumbnail, name: 'Blackjack', path: '/blackjack/home'},
+  checkers: {art: checkersThumbnail, name: 'Checkers', path: '/checkers/home'},
+  connect_five: {art: connectFiveThumbnail, name: 'Connect Five', path: '/connect-five/home'},
+  dots_and_boxes: {art: dotsAndBoxesThumbnail, name: 'Dots and Boxes', path: '/dots-and-boxes/home'},
+  hex: {art: hexThumbnail, name: 'Hex', path: '/hex/home'},
+  let_it_ride: {art: letItRideThumbnail, name: 'Let It Ride', path: '/let-it-ride/home'},
+  mancala: {art: mancalaThumbnail, name: 'Mancala', path: '/mancala/home'},
+  plinko: {art: plinkoThumbnail, name: 'Plinko', path: '/plinko/home'},
+  reversi: {art: reversiThumbnail, name: 'Reversi', path: '/reversi/home'},
+  roulette: {art: rouletteThumbnail, name: 'Roulette', path: '/roulette/home'},
+  slots: {art: slotsThumbnail, name: 'Slots', path: '/slots/home'},
+  video_poker: {art: videoPokerThumbnail, name: 'Video Poker', path: '/video-poker/home'},
+};
+
+const ORDINAL_RULES = new Intl.PluralRules('en', {type: 'ordinal'});
+const ORDINAL_SUFFIXES: Record<string, string> = {few: 'rd', one: 'st', other: 'th', two: 'nd'};
+
+// "3 matches", "1 match"
+export const countOf = (value: number, noun: string, plural = `${noun}s`) =>
+  `${value.toLocaleString()} ${value === 1 ? noun : plural}`;
+
+// A game the page has no name for yet is still listed, under the name its key spells
+export const gameInfo = (key: string): GameInfo =>
+  GAMES[key] ?? {name: key.replace(/_/g, ' ').replace(/^./, (letter) => letter.toUpperCase())};
+
+// Every finished board game match of the record
+export const matchesPlayed = (gaming: UserGaming) => gaming.games.reduce((sum, game) => sum + game.played, 0);
+
+export const ordinal = (value: number) => `${value.toLocaleString()}${ORDINAL_SUFFIXES[ORDINAL_RULES.select(value)]}`;
+
+// Whether the record holds anything at all
+export const hasPlayed = (gaming: UserGaming) =>
+  gaming.tribes.tournaments.length > 0 || gaming.games.length > 0 || gaming.casino.length > 0;
+
+// "1st of 4", or "Tied 1st of 4" when other countries have the same war score
+export const standingText = (standing: GamingStanding) =>
+  `${standing.tied ? 'Tied ' : ''}${ordinal(standing.rank)} of ${standing.countries.toLocaleString()}`;
+
+// The tournament a member is in the middle of, or else the next one they have joined
+export const currentTournament = (tournaments: GamingTournament[]) =>
+  tournaments.find((tournament) => tournament.status === 'active') ??
+  [...tournaments].reverse().find((tournament) => tournament.status === 'upcoming');
+
+// The share of decided and drawn matches that were won, in whole percent
+export const winRate = (won: number, played: number) => (played ? Math.round((won / played) * 100) : 0);

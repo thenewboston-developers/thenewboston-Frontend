@@ -1,5 +1,6 @@
-// The Marketplace: every open listing on one sheet, with an order that fills many goods listings at once, and the public
-// log of every trade made. Beside it, the case for posting a listing of one's own, whose forms open in dialogs, and the
+// The Marketplace: every open listing on one sheet, with an order that fills many goods listings at once, what every
+// good last sold for with the chart of its price, and the public log of every trade made. A tape of the latest prices
+// runs across its top. Beside it, the case for posting a listing of one's own, whose forms open in dialogs, and the
 // market's rules. A leader also places and buys a weapon in a dialog of its own.
 
 import {FormEvent, ReactNode, useEffect, useRef, useState} from 'react';
@@ -22,7 +23,7 @@ import {TribesAccount, TribesListing, TribesOrderLine, TribesPanelProps} from 't
 import {captureGameplayEvent} from 'utils/gameplayAnalytics';
 
 import ItemIcon from '../art/ItemIcon';
-import {count, goodsPlace, plural, wholeNumber} from '../common';
+import {count, goodsPlace, label, plural, wholeNumber} from '../common';
 import EmptyState from '../components/EmptyState';
 import Flag from '../components/Flag';
 import PlayerAvatar from '../components/PlayerAvatar';
@@ -47,9 +48,13 @@ import {
   SORTS,
   View,
 } from './market';
+import PriceList from './PriceList';
+import {PRICE_SORTS, PriceSort, Range} from './pricing';
 import {Managed, Offer} from './Rows';
 import * as S from './Styles';
+import Ticker from './Ticker';
 import TradeLog from './TradeLog';
+import usePrices from './usePrices';
 import useTradeLog from './useTradeLog';
 import WeaponPurchase from './WeaponPurchase';
 
@@ -60,6 +65,7 @@ const VIEWS: {id: View; text: string}[] = [
   {id: 'sale', text: 'For sale'},
   {id: 'wanted', text: 'Wanted'},
   {id: 'mine', text: 'My listings'},
+  {id: 'prices', text: 'Prices'},
   {id: 'log', text: 'Trades'},
 ];
 
@@ -75,13 +81,18 @@ const Market = (props: TribesPanelProps) => {
   const [account, setAccount] = useState<TribesAccount>('personal');
   const [amounts, setAmounts] = useState<Record<number, string>>({});
   const [category, setCategory] = useState<Category>('all');
+  // The good whose price chart is open
+  const [chart, setChart] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<number | null>(null);
   // The listing form open over the page, if any
   const [creating, setCreating] = useState<'goods' | 'weapon' | null>(null);
   const [kind, setKind] = useState<ListingKind>('sell');
+  const [priceSort, setPriceSort] = useState<PriceSort>('item');
   // The weapon the leader is buying, with what picked it: 'key', 'mouse', 'pen' or 'touch'
   const [purchase, setPurchase] = useState<{input: string; listing: TribesListing} | null>(null);
   const [query, setQuery] = useState('');
+  // The stretch of time price changes are told over
+  const [range, setRange] = useState<Range>('all');
   const [receipt, setReceipt] = useState<{id: number; text: string} | null>(null);
   const [sort, setSort] = useState<Sort>('item');
   const [submitting, setSubmitting] = useState(false);
@@ -93,6 +104,8 @@ const Market = (props: TribesPanelProps) => {
   const items = state.catalog.market_items ?? state.catalog.trade_items;
   const leader = !!tribe && tribe.leader_id === state.viewer?.id;
   const logging = view === 'log';
+  const prices = usePrices(state);
+  const pricing = view === 'prices';
   const selling = view === 'wanted';
   const trading = canPlay && (view === 'sale' || view === 'wanted');
   const trades = useTradeLog(state);
@@ -101,6 +114,7 @@ const Market = (props: TribesPanelProps) => {
   const groups: Record<View, TribesListing[]> = {
     log: [],
     mine: open.filter((listing) => isManaged(state, tribe, listing)),
+    prices: [],
     sale: open.filter((listing) => listing.kind === 'sell'),
     wanted: open.filter((listing) => listing.kind === 'buy'),
   };
@@ -110,6 +124,13 @@ const Market = (props: TribesPanelProps) => {
     items,
   );
   const filtering = category !== 'all' || !!query.trim();
+  // Every good the market trades, and any other that was ever traded on it, as the price list names them
+  const priced = [
+    ...items,
+    ...(prices.board?.items ?? []).map((entry) => entry.item).filter((item) => !items.includes(item)),
+  ]
+    .filter((item) => inCategory(state, item, category))
+    .filter((item) => label(item).toLowerCase().includes(query.trim().toLowerCase()));
 
   const held = holdings(state, tribe, account);
   // Goods are ordered by quantity, many lines at once. A weapon is bought on its own, where it is placed.
@@ -181,6 +202,16 @@ const Market = (props: TribesPanelProps) => {
     if (await act('cancel_listing', {listing_id: listing.id})) setConfirming(null);
   };
 
+  // A good picked on the tape opens its chart, whatever the search or a category was hiding
+  const handleChart = (item: string) => {
+    setCategory('all');
+    setConfirming(null);
+    setQuery('');
+    setReceipt(null);
+    setChart(item);
+    setView('prices');
+  };
+
   const handleClear = () => {
     const ids = new Set(lines.map(({listing}) => listing.id));
     setAmounts((value) => Object.fromEntries(Object.entries(value).filter(([id]) => !ids.has(Number(id)))));
@@ -197,6 +228,13 @@ const Market = (props: TribesPanelProps) => {
   };
 
   const handlePlace = (listing: TribesListing, input: string) => setPurchase({input, listing});
+
+  // From a good's chart to its listings: what is for sale, or what is wanted
+  const handleShow = (item: string, next: 'sale' | 'wanted') => {
+    setCategory('all');
+    setQuery(label(item));
+    handleView(next);
+  };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -591,6 +629,7 @@ const Market = (props: TribesPanelProps) => {
               </S.Button>
             )}
           </S.HeadTop>
+          <Ticker live={!closed} onPick={handleChart} prices={prices} />
           {renderNotice()}
           <S.FieldGroup aria-label="Listings to show" role="radiogroup">
             <S.Views>
@@ -605,8 +644,9 @@ const Market = (props: TribesPanelProps) => {
                   />
                   <span>
                     {text}
-                    {id !== 'log' && <S.TabCount>{count(groups[id].length)}</S.TabCount>}
+                    {id !== 'log' && id !== 'prices' && <S.TabCount>{count(groups[id].length)}</S.TabCount>}
                     {id === 'log' && trades.count !== null && <S.TabCount>{count(trades.count)}</S.TabCount>}
+                    {id === 'prices' && prices.board && <S.TabCount>{count(prices.board.items.length)}</S.TabCount>}
                   </span>
                 </S.Segment>
               ))}
@@ -621,7 +661,9 @@ const Market = (props: TribesPanelProps) => {
                   <input
                     aria-label="Search the market"
                     onChange={(event) => setQuery(event.target.value)}
-                    placeholder={`Search goods, ${selling ? 'buyers' : 'sellers'} or countries`}
+                    placeholder={
+                      pricing ? 'Search goods' : `Search goods, ${selling ? 'buyers' : 'sellers'} or countries`
+                    }
                     type="search"
                     value={query}
                   />
@@ -631,20 +673,37 @@ const Market = (props: TribesPanelProps) => {
                     </button>
                   )}
                 </S.Search>
-                <S.Sort>
-                  Sort
-                  <select
-                    aria-label="Sort listings"
-                    onChange={(event) => setSort(event.target.value as Sort)}
-                    value={sort}
-                  >
-                    {SORTS.map(({id, text}) => (
-                      <option key={id} value={id}>
-                        {text}
-                      </option>
-                    ))}
-                  </select>
-                </S.Sort>
+                {pricing ? (
+                  <S.Sort>
+                    Sort
+                    <select
+                      aria-label="Sort prices"
+                      onChange={(event) => setPriceSort(event.target.value as PriceSort)}
+                      value={priceSort}
+                    >
+                      {PRICE_SORTS.map(({id, text}) => (
+                        <option key={id} value={id}>
+                          {text}
+                        </option>
+                      ))}
+                    </select>
+                  </S.Sort>
+                ) : (
+                  <S.Sort>
+                    Sort
+                    <select
+                      aria-label="Sort listings"
+                      onChange={(event) => setSort(event.target.value as Sort)}
+                      value={sort}
+                    >
+                      {SORTS.map(({id, text}) => (
+                        <option key={id} value={id}>
+                          {text}
+                        </option>
+                      ))}
+                    </select>
+                  </S.Sort>
+                )}
               </S.Toolbar>
               <S.Chips aria-label="Category" role="radiogroup">
                 {CATEGORIES.map(({id, text}) => (
@@ -663,9 +722,23 @@ const Market = (props: TribesPanelProps) => {
             </>
           )}
         </S.Head>
-        {logging ? (
-          <TradeLog log={trades} now={now} state={state} />
-        ) : (
+        {logging && <TradeLog log={trades} now={now} state={state} />}
+        {pricing && (
+          <PriceList
+            filtering={filtering}
+            items={priced}
+            onClearFilters={handleClearFilters}
+            onOpen={setChart}
+            onRange={setRange}
+            onShow={handleShow}
+            open={chart}
+            prices={prices}
+            range={range}
+            sort={priceSort}
+            state={state}
+          />
+        )}
+        {!logging && !pricing && (
           <form noValidate onSubmit={handleSubmit}>
             <fieldset disabled={busy}>
               <S.List>

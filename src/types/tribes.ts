@@ -236,6 +236,45 @@ export interface TribesTradesPage {
   results: TribesTrade[];
   volume: number;
 }
+// One span of a good's price history: when it began in seconds since 1970, the price of its first trade, its highest
+// and lowest, the price of its last trade, the units traded and the TNB they moved
+export type TribesPriceCandle = [number, number, number, number, number, number, number];
+export interface TribesPriceTotals {
+  // Null when nothing was traded
+  high: number | null;
+  low: number | null;
+  quantity: number;
+  trades: number;
+  volume: number;
+}
+export interface TribesPriceItem {
+  // What the reference price is: the last trade a day before, or the good's first trade when it is newer than that
+  basis: 'day' | 'first';
+  // Only the spans in which the good was traded, oldest first
+  candles: TribesPriceCandle[];
+  // The last price less the reference price
+  change: number;
+  // The last 24 hours
+  day: TribesPriceTotals;
+  high: number;
+  item: string;
+  last: number;
+  last_at: string;
+  low: number;
+  quantity: number;
+  reference: number;
+  trades: number;
+  volume: number;
+}
+// What every good on a tournament's market last sold for and how its price has moved
+export interface TribesPriceBoard {
+  // The moment the prices are told for: now, or the end of a tournament that is over
+  as_of: string;
+  // How long one span of the history is, in seconds
+  interval: number;
+  // Every good that has been traded, by name
+  items: TribesPriceItem[];
+}
 export interface TribesReaction {
   emoji: string;
   user_ids: number[];
