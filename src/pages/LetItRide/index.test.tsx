@@ -16,9 +16,11 @@ import {readPendingCasinoBet, savePendingCasinoBet} from 'utils/casino';
 import {PAYTABLE, PAYTABLE_V2} from 'utils/letItRide';
 import {verifyLetItRideReceipt} from 'utils/letItRideFairness';
 
+import * as motion from './hooks';
 import LetItRide from './index';
 import {readPendingLetItRideAction, savePendingLetItRideAction} from './storage';
 import {HINTS_STORAGE_KEY} from './Table';
+import * as audio from './useSounds';
 
 jest.mock('api/casino', () => ({
   actOnCasinoBet: jest.fn(),
@@ -204,6 +206,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+  jest.restoreAllMocks();
   jest.useRealTimers();
 });
 
@@ -221,6 +224,69 @@ it('shows a guest the table, the paytable and the rules without asking for a wag
   expect(container).toHaveTextContent('Sign in to view your hands.');
   expect(getActiveCasinoBet).not.toHaveBeenCalled();
   expect(getCasinoBets).not.toHaveBeenCalled();
+});
+
+it('starts muted, persists sound across visits and lets a guest mute again', async () => {
+  mockAuthenticated = false;
+  await render();
+  const sound = () => container.querySelector<HTMLButtonElement>('[aria-label^="Sound "]')!;
+  expect(sound()).toHaveAttribute('aria-pressed', 'false');
+  await act(async () => sound().click());
+  expect(sound()).toHaveAttribute('aria-label', 'Sound on');
+  expect(localStorage.getItem(audio.LET_IT_RIDE_SOUND_STORAGE_KEY)).toBe('true');
+  act(() => root.unmount());
+  root = createRoot(container);
+  await render();
+  expect(sound()).toHaveAttribute('aria-pressed', 'true');
+  await act(async () => sound().click());
+  expect(sound()).toHaveAttribute('aria-label', 'Sound off');
+  expect(localStorage.getItem(audio.LET_IT_RIDE_SOUND_STORAGE_KEY)).toBe('false');
+  expect(placeCasinoBet).not.toHaveBeenCalled();
+});
+
+it('plays cues for the deal and turns, then announces the result only after the last flip', async () => {
+  jest.useFakeTimers();
+  jest.spyOn(motion, 'prefersReducedMotion').mockReturnValue(false);
+  const sounds = {
+    blackjack: jest.fn(),
+    bust: jest.fn(),
+    card: jest.fn(),
+    chip: jest.fn(),
+    chips: jest.fn(),
+    flip: jest.fn(),
+    lose: jest.fn(),
+    push: jest.fn(),
+    sweep: jest.fn(),
+    win: jest.fn(),
+  };
+  jest.spyOn(audio, 'default').mockReturnValue({soundEnabled: true, sounds, toggleSound: jest.fn()});
+  (actOnCasinoBet as jest.Mock).mockResolvedValueOnce(turned).mockResolvedValueOnce(won);
+  (globalThis.crypto.randomUUID as jest.Mock).mockReturnValueOnce('first-action').mockReturnValueOnce('second-action');
+  await render();
+  expect(sounds.card).not.toHaveBeenCalled();
+  await act(async () => button('Deal · 3 TNB')!.click());
+  expect(sounds.chips).toHaveBeenCalledTimes(1);
+  expect(sounds.card).toHaveBeenCalledTimes(1);
+  expect(button('Let it ride')).toBeDisabled();
+  act(() => {
+    jest.advanceTimersByTime(750);
+  });
+  await act(async () => button('Let it ride')!.click());
+  expect(sounds.flip).toHaveBeenCalledTimes(1);
+  act(() => {
+    jest.advanceTimersByTime(750);
+  });
+  await act(async () => button('Let it ride')!.click());
+  expect(sounds.flip).toHaveBeenCalledTimes(2);
+  expect(sounds.win).not.toHaveBeenCalled();
+  expect(container).not.toHaveTextContent('Winner');
+  expect(container.querySelector('[data-testid="let-it-ride-outcome"]')).toBeNull();
+  act(() => {
+    jest.advanceTimersByTime(750);
+  });
+  expect(sounds.win).toHaveBeenCalledTimes(1);
+  expect(container).toHaveTextContent('Winner');
+  expect(button('Deal again · 3 TNB')).toBeEnabled();
 });
 
 it('offers the standard table but keeps an old open hand on its original paytable', async () => {
@@ -333,6 +399,14 @@ it('returns a pulled bet and says what a losing hand kept', async () => {
   expect(container).toHaveTextContent('No paying hand · 1 bet lost, 2 bets pulled back');
   expect(spot('3')).toBe('Bet 3: Lost');
   expect(container).not.toHaveTextContent('Winner');
+  const table = container.querySelector('[aria-labelledby="let-it-ride-paytable-heading"]')!;
+  expect(table).toHaveTextContent('1 bet × 1 TNB');
+  await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Raise each bet"]')!.click());
+  expect(table).toHaveTextContent('3 bets × 2 TNB');
+  expect(table).toHaveTextContent('+600');
+  expect(spot('3')).toBe('Bet 3: Always plays');
+  expect(button('Deal again · 6 TNB')).toBeEnabled();
+  expect(container.querySelector('[aria-labelledby="let-it-ride-hands-heading"]')).toHaveTextContent('1 of 3 riding');
 });
 
 it('picks up an unfinished hand, and shows a hand that timed out as the casino finished it', async () => {
@@ -442,6 +516,20 @@ it('keeps each bet inside the table limits and the wallet', async () => {
   );
   await act(async () => button('Deal · 6 TNB')!.click());
   expect((placeCasinoBet as jest.Mock).mock.calls[0][0]).toMatchObject({amount: 6});
+});
+
+it('keeps an explicitly selected minimum bet when a larger previous bet loads late', async () => {
+  let resolveHistory!: (bets: LetItRideBet[]) => void;
+  (getCasinoBets as jest.Mock).mockReturnValue(
+    new Promise<LetItRideBet[]>((resolve) => {
+      resolveHistory = resolve;
+    }),
+  );
+  await render();
+  await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Bet 1 TNB on each spot"]')!.click());
+  await act(async () => resolveHistory([{...won, amount: 9, total_stake: 9}]));
+  expect(button('Deal · 3 TNB')).toBeEnabled();
+  expect(container.querySelector('[aria-label="Bet 1 TNB on each spot"]')).toHaveAttribute('aria-pressed', 'true');
 });
 
 it('starts from the size of the last hand and will not deal more than the wallet holds', async () => {

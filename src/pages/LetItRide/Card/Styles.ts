@@ -2,9 +2,10 @@ import styled, {css, keyframes} from 'styled-components';
 
 import {table} from '../theme';
 
+import back from './back.svg';
+
 const dealIn = keyframes`
-  0% { opacity: 0; transform: translate3d(0, -34px, 0) rotate(-7deg) scale(0.92); }
-  100% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0) scale(1); }
+  from { opacity: 0; transform: translate3d(22px, -24px, 0) rotate(6deg) scale(0.92); }
 `;
 
 const side = css`
@@ -16,27 +17,22 @@ const side = css`
 
 export const Back = styled.span`
   ${side};
-  background:
-    radial-gradient(circle at 50% 50%, ${table.gold}66 0 9%, transparent 10%),
-    repeating-linear-gradient(45deg, #ffffff14 0 2px, transparent 2px 9px),
-    repeating-linear-gradient(-45deg, #ffffff14 0 2px, transparent 2px 9px), linear-gradient(160deg, #2a4f9f, #142c66);
-  border: 3px solid ${table.ivory};
-  box-shadow: inset 0 0 0 1px ${table.gold}8c;
+  background: url(${back}) center / cover;
 `;
 
 export const Card = styled.span<{$dimmed: boolean; $lifted: boolean; $order: number}>`
-  animation: ${dealIn} 0.42s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  animation: ${dealIn} 0.38s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
   animation-delay: ${({$order}) => $order * 70}ms;
   aspect-ratio: 5 / 7;
-  border-radius: 9px;
+  border-radius: calc(var(--card-width) * 0.085);
   display: block;
-  filter: ${({$dimmed}) => ($dimmed ? 'brightness(0.62) saturate(0.7)' : 'none')};
+  filter: ${({$dimmed}) => ($dimmed ? 'brightness(0.68) saturate(0.7)' : 'none')};
   perspective: 700px;
   transition:
     filter 0.3s ease,
     translate 0.3s ease;
-  translate: 0 ${({$lifted}) => ($lifted ? '-8px' : '0')};
-  width: var(--card-width, 84px);
+  translate: 0 ${({$lifted}) => ($lifted ? '-7px' : '0')};
+  width: var(--card-width);
 
   @media (prefers-reduced-motion: reduce) {
     animation: none;
@@ -44,59 +40,59 @@ export const Card = styled.span<{$dimmed: boolean; $lifted: boolean; $order: num
   }
 `;
 
-// One index, top left: a second one printed upside down would turn a 9 into a 6 at this size
-export const Corner = styled.span`
+// At phone sizes use a single oversized index so even a ten reads easily.
+export const CompactIndex = styled.span<{$red: boolean}>`
   align-items: center;
-  display: flex;
+  color: ${({$red}) => ($red ? table.red : table.spade)};
+  display: none;
   flex-direction: column;
-  left: 8%;
-  line-height: 1;
-  position: absolute;
-  top: 6%;
+  font:
+    bold calc(var(--card-width) * 0.51) / 1 Georgia,
+    serif;
+  height: 100%;
+  justify-content: center;
 
-  b {
-    font-size: calc(var(--card-width, 84px) * 0.27);
-    font-weight: 800;
-    letter-spacing: -0.04em;
+  span {
+    font-size: calc(var(--card-width) * 0.58);
+    font-weight: 400;
   }
 
-  i {
-    font-size: calc(var(--card-width, 84px) * 0.21);
-    font-style: normal;
-    margin-top: 2px;
+  @container play (max-width: 510px) {
+    display: flex;
   }
 `;
 
-export const Face = styled.span<{$red: boolean}>`
+export const Face = styled.span`
   ${side};
-  background: linear-gradient(160deg, #fffdf6, #efe7d2);
-  border: 1px solid #ffffff;
-  box-shadow: inset 0 0 0 1px #00000014;
-  color: ${({$red}) => ($red ? table.red : table.spade)};
-  font-family: Georgia, 'Times New Roman', serif;
+  background: linear-gradient(160deg, #fff, #fffaf0);
   transform: rotateY(180deg);
+
+  svg {
+    display: block;
+    height: 100%;
+    width: 100%;
+
+    @container play (max-width: 510px) {
+      display: none;
+    }
+  }
 `;
 
 export const Inner = styled.span<{$faceUp: boolean}>`
   border-radius: inherit;
-  box-shadow: 0 8px 16px #0000004d;
+  box-shadow:
+    0 2px 0 #c4c0b6,
+    0 4px 6px #030a2259,
+    0 10px 18px #020a2559;
   display: block;
   height: 100%;
   position: relative;
   transform: rotateY(${({$faceUp}) => ($faceUp ? '180deg' : '0deg')});
   transform-style: preserve-3d;
-  transition: transform 0.55s cubic-bezier(0.3, 0.7, 0.2, 1);
+  transition: transform 0.5s cubic-bezier(0.3, 0.7, 0.2, 1);
   width: 100%;
 
   @media (prefers-reduced-motion: reduce) {
     transition: none;
   }
-`;
-
-export const Pip = styled.span`
-  bottom: 7%;
-  font-size: calc(var(--card-width, 84px) * 0.6);
-  line-height: 1;
-  position: absolute;
-  right: 9%;
 `;

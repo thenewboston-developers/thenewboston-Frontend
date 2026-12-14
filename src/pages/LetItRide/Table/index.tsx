@@ -1,6 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
-import {mdiLightbulbOnOutline, mdiLightbulbOutline} from '@mdi/js';
-import Icon from '@mdi/react';
+import {ArrowLeft, Layers, Lightbulb, Minus, Plus, Volume2, VolumeX, Wallet} from 'lucide-react';
 
 import FundControls from 'components/Casino/FundControls';
 import {CasinoBet, LetItRideAction} from 'types/casino';
@@ -8,35 +7,22 @@ import {getCasinoGameLink} from 'utils/casino';
 import {BETS, getBestPlay, getMadeHand} from 'utils/letItRide';
 
 import Bank from '../Bank';
-import Card from '../Card';
-import Chip from '../Chip';
+import Felt from '../Felt';
 import Hands from '../Hands';
 import {prefersReducedMotion, useCountUp} from '../hooks';
 import Paytable from '../Paytable';
 import Rules from '../Rules';
-import useLetItRide from '../useLetItRide';
-import {
-  describeMadeHand,
-  describeOutcome,
-  formatCountdown,
-  formatTnb,
-  getBet,
-  getHandLabel,
-  getPayingCards,
-  getPulled,
-  getVisibleCards,
-} from '../utils';
+import useLetItRide, {isLetItRideBet} from '../useLetItRide';
+import useSounds from '../useSounds';
+import {describeOutcome, formatCountdown, formatTnb, getBet, getPulled, getVisibleCards} from '../utils';
 
 import * as S from './Styles';
 
 export const HINTS_STORAGE_KEY = 'thenewboston.letItRide.hints';
 
 const BET_CHIPS = [1, 2, 5, 10, 25, 100];
-const SPOTS = ['1', '2', '3'];
 // A card turning over, and a beat to take it in before anything else can be pressed
 const TURN_DURATION = 750;
-
-type SpotState = 'deciding' | 'empty' | 'lost' | 'pulled' | 'riding' | 'waiting' | 'won';
 
 const readHints = () => {
   try {
@@ -52,6 +38,7 @@ const readHints = () => {
  * hand paid once its last card has finished turning.
  */
 const Table = () => {
+  const [clearedHandId, setClearedHandId] = useState<number | null>(null);
   const [heldBalance, setHeldBalance] = useState<number | null>(null);
   const [hintsOn, setHintsOn] = useState(readHints);
   const [isRecovering, setIsRecovering] = useState(false);
@@ -60,8 +47,9 @@ const Table = () => {
   const balanceLoaded = useRef(false);
   const felt = useRef<HTMLDivElement>(null);
   const live = useRef(true);
-  const turnTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const seat = useLetItRide();
+  const {soundEnabled, sounds, toggleSound} = useSounds();
+  const turnTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const {game, hand, otherBet, pendingAction, pendingBet, summary, wallet} = seat;
   const balance = heldBalance ?? wallet?.balance ?? 0;
   const isOpen = hand?.status === 'open';
@@ -70,15 +58,16 @@ const Table = () => {
   const tableRulesVersion = hand && !isOver ? hand.rules_version : (game?.rules_version ?? 1);
   const showingOldResult = !!hand && isOver && hand.rules_version !== tableRulesVersion;
   const isLocked = seat.isBusy || isTurning || !!pendingAction || !!pendingBet || seat.storageError;
-  const bet = hand ? getBet(hand) : seat.unit;
+  // Changing the next bet clears the old layout. The result remains in the history.
+  const shownHand = hand?.id === clearedHandId ? null : hand;
+  const bet = shownHand ? getBet(shownHand) : seat.unit;
   const decision = hand?.result.decisions.length ?? 0;
-  const payingCards = hand && isOver ? getPayingCards(getVisibleCards(hand)) : [];
   const remaining = hand?.result.expires_at
     ? Math.max(0, Math.ceil((Date.parse(hand.result.expires_at) - now) / 1000))
     : 0;
   const shownBalance = useCountUp(balance, 700, balanceLoaded.current);
   const visibleCards = hand ? getVisibleCards(hand) : [];
-  const madeHand = visibleCards.length >= 3 ? getMadeHand(visibleCards) : null;
+  const madeHand = !isTurning && visibleCards.length >= 3 ? getMadeHand(visibleCards) : null;
   const walletBalance = wallet?.balance;
   const winnings = useCountUp(isOver && hand ? hand.payout : 0, 900);
 
@@ -104,34 +93,16 @@ const Table = () => {
     if (walletBalance !== undefined) balanceLoaded.current = true;
   }, [walletBalance]);
 
-  const getSpotNote = (state: SpotState, index: number) => {
-    if (state === 'deciding') return 'Your call';
-    if (state === 'lost') return 'Lost';
-    if (state === 'pulled') return 'Pulled back';
-    if (state === 'won' && hand) return `+${(bet * (hand.result.odds ?? 0)).toLocaleString()}`;
-    if (state === 'empty' || index === BETS - 1) return index === BETS - 1 ? 'Always plays' : 'Yours to pull';
-    return state === 'riding' ? 'Riding' : 'Still to decide';
-  };
-
-  const getSpotState = (index: number): SpotState => {
-    if (!hand) return 'empty';
-    const choice = hand.result.decisions[index];
-    if (choice === 'pull') return 'pulled';
-    if (isOver) return hand.result.odds ? 'won' : 'lost';
-    if (index === BETS - 1 || choice === 'ride') return 'riding';
-    // While a card is still turning nothing new is asked of the player
-    if (isOpen && index === decision && !isTurning) return 'deciding';
-    return 'waiting';
-  };
-
   const handleAct = async (action?: LetItRideAction) => {
     if (seat.isBusy || isTurning) return;
+    sounds.chip();
     setHeldBalance(walletBalance ?? null);
     present(await seat.act(action));
   };
 
   const handleDeal = async () => {
     if (seat.isBusy || isTurning) return;
+    sounds.chips();
     showFelt();
     present(await seat.deal());
   };
@@ -149,23 +120,41 @@ const Table = () => {
 
   const handleUnitChange = (value: number) => {
     if (isLocked || isOpen) return;
-    seat.setUnit(Math.max(seat.minUnit, Math.min(seat.maxUnit, Math.floor(value))));
+    const next = Math.max(seat.minUnit, Math.min(seat.maxUnit, Math.floor(value)));
+    if (next !== seat.unit) {
+      if (hand && isOver) setClearedHandId(hand.id);
+      sounds.chip();
+    }
+    // An explicit selection takes precedence over a late response with the member's last bet.
+    seat.setUnit(next);
   };
 
   // After a deal or a decision is confirmed: let the cards finish moving before anything else can be pressed, and hold
   // the balance where it was so the payout never arrives before the card that explains it
   const present = (confirmed: CasinoBet | null) => {
     if (!live.current) return;
-    if (!confirmed || prefersReducedMotion()) {
+    if (!isLetItRideBet(confirmed)) {
       setHeldBalance(null);
+      return;
+    }
+    if (confirmed.result.decisions.length) sounds.flip();
+    else sounds.card();
+
+    const finish = () => {
+      setHeldBalance(null);
+      setIsTurning(false);
+      if (confirmed.status === 'settled') {
+        if (confirmed.profit > 0) sounds.win();
+        else sounds.lose();
+      }
+    };
+    if (prefersReducedMotion()) {
+      finish();
       return;
     }
     setIsTurning(true);
     clearTimeout(turnTimer.current);
-    turnTimer.current = setTimeout(() => {
-      setHeldBalance(null);
-      setIsTurning(false);
-    }, TURN_DURATION);
+    turnTimer.current = setTimeout(finish, TURN_DURATION);
   };
 
   // On a phone the Deal button sits below the cards: bring the felt back into view for the deal
@@ -181,7 +170,7 @@ const Table = () => {
   if (seat.loadError) availability = 'Casino status unavailable';
   else if (summary && !summary.fund.enabled) availability = 'Casino closed';
   else if (game && !game.enabled) availability = 'Table closed';
-  else if (game) availability = 'Table open';
+  else if (game) availability = seat.available ? 'Table open' : 'Table unavailable';
 
   let blocker = '';
   if (seat.loadError) blocker = 'Refresh the casino status before placing a bet.';
@@ -195,13 +184,28 @@ const Table = () => {
   else if (seat.stake > wallet.balance)
     blocker = 'Your TNB wallet does not have enough coins for three bets this size.';
 
+  const renderBalance = () =>
+    seat.isAuthenticated && (
+      <S.Balance aria-label={`Wallet balance ${formatTnb(balance)}`}>
+        <Wallet aria-hidden size={16} />
+        <strong>{wallet || heldBalance !== null ? shownBalance.toLocaleString() : '—'}</strong>
+        TNB
+      </S.Balance>
+    );
+
   const renderDecision = () => {
-    const advice = hintsOn && hand ? getBestPlay(visibleCards, hand.rules_version) : null;
+    const advice = hintsOn && hand && !isTurning ? getBestPlay(visibleCards, hand.rules_version) : null;
+    const timer = remaining
+      ? `Finishes on its own in ${formatCountdown(remaining)}. Your hand is saved if you leave.`
+      : 'Time is up. The casino is finishing this hand…';
     return (
       <>
-        <S.Prompt>
-          Bet {SPOTS[decision]} of {formatTnb(bet)}: leave it on the table, or take it back?
-        </S.Prompt>
+        <S.Meta>
+          <S.Prompt>
+            Decision {Math.min(decision + 1, 2)} of 2 · {formatTnb(bet)}
+          </S.Prompt>
+          {renderBalance()}
+        </S.Meta>
         <S.Choices>
           <S.ChoiceButton
             $suggested={advice === 'pull'}
@@ -210,7 +214,7 @@ const Table = () => {
             type="button"
           >
             Pull back
-            <small>Take {formatTnb(bet)} back</small>
+            <small>Return {formatTnb(bet)} at the end</small>
           </S.ChoiceButton>
           <S.ChoiceButton
             $primary
@@ -225,24 +229,30 @@ const Table = () => {
         </S.Choices>
         {advice && (
           <S.Advice>
-            <Icon aria-hidden path={mdiLightbulbOnOutline} size="16px" />
+            <Lightbulb aria-hidden size={16} />
             Best play: {advice === 'ride' ? 'let it ride' : 'pull back'}
             {madeHand ? ' — this hand already pays and cannot lose.' : '.'}
           </S.Advice>
         )}
-        <S.Note>
-          {remaining
-            ? `Finishes on its own in ${formatCountdown(remaining)}. Your hand is saved if you leave.`
-            : 'Time is up. The casino is finishing this hand…'}
-        </S.Note>
+        <S.Note>{isTurning ? 'Revealing cards…' : timer}</S.Note>
       </>
     );
   };
 
   const renderBetting = () => (
     <>
+      <S.Meta>
+        <S.BetLabel id="let-it-ride-bet-label">
+          Each bet
+          {seat.maxUnit >= seat.minUnit && (
+            <span>
+              Limit {seat.minUnit.toLocaleString()} to {seat.maxUnit.toLocaleString()} TNB a bet
+            </span>
+          )}
+        </S.BetLabel>
+        {renderBalance()}
+      </S.Meta>
       <S.BetRow>
-        <S.BetLabel id="let-it-ride-bet-label">Each bet</S.BetLabel>
         <S.Stepper>
           <S.StepButton
             aria-label="Lower each bet"
@@ -250,7 +260,7 @@ const Table = () => {
             onClick={() => handleUnitChange(seat.unit - 1)}
             type="button"
           >
-            −
+            <Minus aria-hidden size={18} />
           </S.StepButton>
           <S.BetValue aria-labelledby="let-it-ride-bet-label" aria-live="polite" role="status">
             {seat.unit.toLocaleString()} <span>TNB</span>
@@ -261,10 +271,10 @@ const Table = () => {
             onClick={() => handleUnitChange(seat.unit + 1)}
             type="button"
           >
-            +
+            <Plus aria-hidden size={18} />
           </S.StepButton>
         </S.Stepper>
-        <S.Rack aria-label="Quick bet sizes">
+        <S.Rack aria-label="Quick bet sizes" role="group">
           {BET_CHIPS.filter((value) => value >= seat.minUnit && value <= Math.max(seat.maxUnit, seat.minUnit)).map(
             (value) => (
               <S.RackButton
@@ -288,24 +298,25 @@ const Table = () => {
             Max
           </S.RackButton>
         </S.Rack>
+        <S.DealButton disabled={!seat.canDeal || isTurning} onClick={handleDeal} type="button">
+          <Layers aria-hidden size={20} />
+          {seat.isBusy ? 'Dealing…' : `${hand ? 'Deal again' : 'Deal'} · ${formatTnb(seat.stake)}`}
+        </S.DealButton>
       </S.BetRow>
-      <S.DealButton disabled={!seat.canDeal || isTurning} onClick={handleDeal} type="button">
-        {seat.isBusy ? 'Dealing…' : `${hand ? 'Deal again' : 'Deal'} · ${formatTnb(seat.stake)}`}
-      </S.DealButton>
-      <S.Note>
-        {blocker ||
-          `Three bets of ${formatTnb(seat.unit)}. You can pull two of them back. Limit ${seat.minUnit.toLocaleString()} to ${seat.maxUnit.toLocaleString()} TNB a bet.`}
-      </S.Note>
+      {blocker && <S.Note>{blocker}</S.Note>}
     </>
   );
 
   const renderControls = () => {
     if (!seat.isAuthenticated) {
       return (
-        <>
-          <S.Note>Sign in to take a seat and play with TNB from your wallet.</S.Note>
+        <S.Guest>
+          <div>
+            <S.Prompt>Sign in to take a seat</S.Prompt>
+            <S.Note>Play with TNB from your wallet.</S.Note>
+          </div>
           <S.AuthButtons />
-        </>
+        </S.Guest>
       );
     }
     if (pendingAction && isRecovering) {
@@ -313,7 +324,7 @@ const Table = () => {
         <>
           <S.Note>
             Your decision to {pendingAction.payload.action === 'ride' ? 'let it ride' : 'pull back'} is awaiting
-            confirmation. Retrying sends the same decision; it can only be applied once.
+            confirmation. Retrying sends the same decision, which can only be applied once.
           </S.Note>
           <S.DealButton disabled={seat.isBusy || seat.storageError} onClick={() => handleAct()} type="button">
             {seat.isBusy ? 'Confirming…' : 'Retry same decision'}
@@ -345,7 +356,7 @@ const Table = () => {
         </>
       );
     }
-    if (isOpen) return renderDecision();
+    if (isOpen || isTurning) return renderDecision();
     if (otherBet?.status === 'open') {
       const other = getCasinoGameLink(otherBet.game);
       return (
@@ -358,31 +369,8 @@ const Table = () => {
     return renderBetting();
   };
 
-  const renderRibbon = () => {
-    if (hand && isOver) {
-      const kept = formatTnb(hand.payout);
-      return hand.profit > 0 ? (
-        <S.Ribbon $tone="won">
-          {describeMadeHand(visibleCards) ?? getHandLabel(hand.result.hand)} — you won {formatTnb(hand.profit)}
-        </S.Ribbon>
-      ) : (
-        <S.Ribbon $tone="lost">No paying hand{hand.payout ? ` — you kept ${kept}` : ''}</S.Ribbon>
-      );
-    }
-    if (hand && isTurning)
-      return <S.Ribbon $tone="live">{decision === BETS - 1 ? 'Last card…' : 'Cards on the table'}</S.Ribbon>;
-    if (hand && isOpen) {
-      return (
-        <S.Ribbon $tone="live">
-          {madeHand ? `${describeMadeHand(visibleCards)} — it already pays` : `Decide bet ${SPOTS[decision]}`}
-        </S.Ribbon>
-      );
-    }
-    return <S.Ribbon $tone="hint">Three equal bets. Pull two back, or let them ride.</S.Ribbon>;
-  };
-
   const renderSummary = () => {
-    if (!hand || !isOver) return null;
+    if (!hand || !isOver || !shownHand) return null;
     const pulled = getPulled(hand);
     return (
       <S.Outcome $won={hand.profit > 0} data-testid="let-it-ride-outcome">
@@ -398,99 +386,44 @@ const Table = () => {
 
   return (
     <>
-      <S.Console aria-label="Let It Ride table" id="let-it-ride-table" tabIndex={-1}>
+      <S.Console aria-label="Let It Ride table" id="let-it-ride-table">
         <S.Header>
-          <div>
-            <S.Eyebrow>Three bets · Five cards</S.Eyebrow>
-            <S.Title>Take a seat</S.Title>
-          </div>
-          <S.Tools>
-            <S.Status $open={availability === 'Table open'} role="status">
+          <S.Navigation>
+            <S.BackLink aria-label="All games" to="/games">
+              <ArrowLeft aria-hidden size={18} />
+              <span>All games</span>
+            </S.BackLink>
+            <S.Status $open={seat.available} role="status">
               {availability}
             </S.Status>
-            {seat.isAuthenticated && (
-              <S.Balance aria-label={`Wallet balance ${formatTnb(balance)}`}>
-                <small>Balance</small>
-                <strong>{wallet || heldBalance !== null ? shownBalance.toLocaleString() : '—'}</strong>
-                <span>TNB</span>
-              </S.Balance>
-            )}
+          </S.Navigation>
+          <S.Tools>
             <S.Toggle
-              $active={hintsOn}
               aria-label="Best-play hints"
               aria-pressed={hintsOn}
               onClick={handleHintsToggle}
               title={hintsOn ? 'Best-play hints are on' : 'Best-play hints are off'}
               type="button"
             >
-              <Icon aria-hidden path={hintsOn ? mdiLightbulbOnOutline : mdiLightbulbOutline} size="18px" />
+              <Lightbulb aria-hidden size={18} />
               <span>Hints</span>
             </S.Toggle>
+            <S.Toggle
+              aria-label={soundEnabled ? 'Sound on' : 'Sound off'}
+              aria-pressed={soundEnabled}
+              onClick={toggleSound}
+              title={soundEnabled ? 'Sound on' : 'Sound off'}
+              type="button"
+            >
+              {soundEnabled ? <Volume2 aria-hidden size={19} /> : <VolumeX aria-hidden size={19} />}
+              <span>Sound {soundEnabled ? 'on' : 'off'}</span>
+            </S.Toggle>
+            <Rules game={game} rulesVersion={tableRulesVersion} />
           </S.Tools>
         </S.Header>
         <S.Play>
-          <S.FeltColumn>
-            <S.Felt $won={!!hand && isOver && hand.profit > 0} ref={felt}>
-              <S.Deal key={hand?.id ?? 'empty'}>
-                <S.Group>
-                  <S.GroupLabel>Community cards</S.GroupLabel>
-                  <S.Cards aria-label="Community cards" role="group">
-                    {[0, 1].map((index) => {
-                      const card = hand?.result.community[index] ?? null;
-                      return (
-                        <Card
-                          card={card}
-                          dealOrder={index + 3}
-                          dimmed={payingCards.length > 0 && !!card && !payingCards.includes(card)}
-                          key={index}
-                          lifted={!!card && payingCards.includes(card)}
-                        />
-                      );
-                    })}
-                  </S.Cards>
-                </S.Group>
-                <S.Group>
-                  <S.GroupLabel>Your cards</S.GroupLabel>
-                  <S.Cards aria-label="Your cards" role="group">
-                    {[0, 1, 2].map((index) => {
-                      const card = hand?.result.cards[index] ?? null;
-                      return (
-                        <Card
-                          card={card}
-                          dealOrder={index}
-                          dimmed={payingCards.length > 0 && !!card && !payingCards.includes(card)}
-                          key={index}
-                          lifted={!!card && payingCards.includes(card)}
-                        />
-                      );
-                    })}
-                  </S.Cards>
-                </S.Group>
-              </S.Deal>
-              <S.RibbonSlot aria-live="polite" role="status">
-                {renderRibbon()}
-              </S.RibbonSlot>
-              <S.Spots aria-label="Your three bets" role="group">
-                {SPOTS.map((label, index) => {
-                  const state = getSpotState(index);
-                  return (
-                    <S.Spot $state={state} aria-label={`Bet ${label}: ${getSpotNote(state, index)}`} key={label}>
-                      <S.SpotCaption aria-hidden="true">Bet {label}</S.SpotCaption>
-                      <S.Circle $state={state}>
-                        <b aria-hidden="true">{label}</b>
-                        {(hand || seat.isAuthenticated) && state !== 'pulled' && state !== 'lost' && (
-                          <S.SpotChip $ghost={!hand}>
-                            <Chip amount={bet} />
-                          </S.SpotChip>
-                        )}
-                      </S.Circle>
-                      <S.SpotNote $state={state}>{getSpotNote(state, index)}</S.SpotNote>
-                    </S.Spot>
-                  );
-                })}
-              </S.Spots>
-              <S.Marque aria-hidden="true">Let It Ride · Tens or better pay</S.Marque>
-            </S.Felt>
+          <S.FeltColumn ref={felt}>
+            <Felt bet={bet} hand={shownHand} isTurning={isTurning} />
             <S.Rail>
               {renderSummary()}
               {renderControls()}
@@ -515,18 +448,18 @@ const Table = () => {
           <Paytable
             bet={showingOldResult ? seat.unit : bet}
             held={hand && !isOver ? madeHand : null}
-            riding={hand && !showingOldResult ? hand.result.riding : BETS}
+            riding={shownHand && !showingOldResult ? shownHand.result.riding : BETS}
             rulesVersion={tableRulesVersion}
-            won={hand && isOver && !showingOldResult ? hand.result.hand : null}
+            won={shownHand && isOver && !showingOldResult ? shownHand.result.hand : null}
           />
         </S.Play>
       </S.Console>
       {hand && game && hand.rules_version !== game.rules_version && (
-        <S.Note>
+        <S.VersionNote>
           {showingOldResult
             ? 'This hand settled on its original paytable. The table now shows the payouts for your next hand.'
             : `The paytable above belongs to this hand. New hands pay ${(game.max_multiplier - 1).toLocaleString()} to 1 for a royal flush.`}
-        </S.Note>
+        </S.VersionNote>
       )}
       <S.Panels>
         <Hands
@@ -541,7 +474,6 @@ const Table = () => {
           <FundControls onSuccess={seat.handleFundSuccess} userId={seat.self.id} />
         </S.Admin>
       )}
-      <Rules game={game} rulesVersion={tableRulesVersion} />
     </>
   );
 };

@@ -43,14 +43,23 @@ export const MiniCard = styled.span<{$red: boolean}>`
   font-size: 12.5px;
   font-weight: ${fonts.weight.bold};
   line-height: 1;
-  padding: 4px 4px 3px;
+  padding: 5px 3px 4px;
   white-space: nowrap;
 `;
 
 export const MiniCards = styled.span`
   display: flex;
-  flex-wrap: wrap;
   gap: 3px;
+`;
+
+export const MobileLabel = styled.span`
+  color: ${table.mist};
+  display: none;
+  font-weight: 400;
+
+  @container hands (max-width: 555px) {
+    display: inline;
+  }
 `;
 
 export const Raw = styled.details`
@@ -151,6 +160,7 @@ export const Row = styled.tr<{$open: boolean}>`
 `;
 
 export const Scroll = styled.div`
+  container: hands / inline-size;
   margin-top: 16px;
   overflow-x: auto;
 `;
@@ -179,7 +189,7 @@ export const Seeds = styled.dl`
 export const Table = styled.table`
   border-collapse: collapse;
   font-size: 13.5px;
-  min-width: 460px;
+  table-layout: fixed;
   width: 100%;
 
   td,
@@ -204,7 +214,60 @@ export const Table = styled.table`
   th {
     ${plate};
     color: ${table.mist};
-    font-size: 9.5px;
+    font-size: 10px;
+
+    &:first-child {
+      width: 30%;
+    }
+
+    &:nth-child(2) {
+      width: 24%;
+    }
+
+    &:last-child {
+      width: 80px;
+    }
+  }
+
+  @container hands (max-width: 555px) {
+    &,
+    tbody {
+      display: block;
+    }
+
+    thead {
+      clip-path: inset(50%);
+      position: absolute;
+    }
+
+    tr {
+      border-top: 1px solid ${table.line};
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+      padding: 14px 0;
+      position: relative;
+    }
+
+    td {
+      border: 0;
+      padding: 0;
+    }
+
+    td:first-child,
+    td:nth-child(2) {
+      width: 100%;
+    }
+
+    td:last-child:not(:only-child) {
+      position: absolute;
+      right: 0;
+      top: 12px;
+    }
+
+    td:last-child:only-child {
+      text-align: left;
+    }
   }
 `;
 

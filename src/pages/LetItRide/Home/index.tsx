@@ -1,19 +1,15 @@
 import CasinoSession from 'components/Casino/Session';
 
-import Hero from '../Hero';
 import * as S from '../Styles';
 import Table from '../Table';
 
 const Home = () => (
   <S.Container>
-    <S.Navigation>
-      <S.TextLink to="/games">← All games</S.TextLink>
-      <S.Badge>One fresh deck · Provably fair</S.Badge>
-    </S.Navigation>
-    <Hero />
-    <CasinoSession>
-      <Table />
-    </CasinoSession>
+    <S.Content>
+      <CasinoSession>
+        <Table />
+      </CasinoSession>
+    </S.Content>
   </S.Container>
 );
 

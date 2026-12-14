@@ -32,7 +32,7 @@ Use case: product-mockup. Asset type: landscape 3:2 game-gallery thumbnail for t
 
 `src/assets/let-it-ride-thumbnail.webp` is the Games list thumbnail: a royal flush in spades and three blue-and-gold chip stacks on midnight-blue felt. It was created with the built-in image generation tool at 1536 × 1024 and exported to 900 × 600 with `cwebp -q 86 -m 6 -resize 900 600` (105,590 bytes). The palette follows `src/pages/LetItRide/theme.ts`: felt `#17377c` / `#0d2251`, brighter blue `#2250a8`, night `#081430`, gold `#e0b459` / `#f8e2a4`, and ivory `#f7f2e4`.
 
-The existing hand-drawn `src/assets/let-it-ride-thumbnail.svg` remains the game-page hero artwork.
+The game opens directly on the playable table. Its card backs and felt texture are local SVGs in `src/pages/LetItRide`. The card faces are shared with Blackjack.
 
 ### Let It Ride prompt
 
