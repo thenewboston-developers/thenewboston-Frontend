@@ -10,7 +10,7 @@ import Home from '.';
 
 jest.mock('axios', () => ({isAxiosError: jest.fn(() => false)}));
 jest.mock('api/battleship', () => ({createBattleshipMatch: jest.fn(), getBattleshipMatches: jest.fn()}));
-jest.mock('../Leaderboard', () => () => <div>Top admirals</div>);
+jest.mock('../Leaderboard', () => () => <div>Top surveyors</div>);
 jest.mock('components/AuthButtons', () => () => <div>Sign in to play</div>);
 jest.mock('components/UserSearchInput', () => () => <div>Find a member</div>);
 jest.mock('dispatchers/wallets', () => ({getAllUserWallets: jest.fn()}));
@@ -66,7 +66,7 @@ afterEach(() => {
   container.remove();
 });
 
-describe('creating battleship matches', () => {
+describe('creating Shoal Survey matches', () => {
   it('does not request private match lists when signed out', async () => {
     (useIsAuthenticated as jest.Mock).mockReturnValue(false);
     await renderHome();
@@ -115,7 +115,7 @@ describe('creating battleship matches', () => {
       return Promise.resolve({results: [], count: 0, next: null, previous: null});
     });
     await renderHome();
-    expect(container.querySelector('a[href="/battleship/matches/51"]')).toHaveTextContent('Older active opponent');
+    expect(container.querySelector('a[href="/shoal-survey/matches/51"]')).toHaveTextContent('Older active opponent');
     expect(getBattleshipMatches).toHaveBeenCalledWith(
       {page: 2, page_size: 50, status: 'pending,active'},
       expect.any(AbortSignal),
@@ -203,18 +203,18 @@ it('logs matches with readable states and the action each one needs', async () =
     }),
   );
   await renderHome();
-  expect(container.querySelector('a[href="/battleship/matches/1"]')).toHaveTextContent('Review challenge');
-  expect(container.querySelector('a[href="/battleship/matches/2"]')).toHaveTextContent(
-    `In battle · ${(2500).toLocaleString()} TNB each`,
+  expect(container.querySelector('a[href="/shoal-survey/matches/1"]')).toHaveTextContent('Review challenge');
+  expect(container.querySelector('a[href="/shoal-survey/matches/2"]')).toHaveTextContent(
+    `Surveying · ${(2500).toLocaleString()} TNB each`,
   );
-  expect(container.querySelector('a[href="/battleship/matches/3"]')).toHaveTextContent(
+  expect(container.querySelector('a[href="/shoal-survey/matches/3"]')).toHaveTextContent(
     'Finished · Free play · Alice won',
   );
   expect(container).toHaveTextContent('Your recent matches');
   expect(container).not.toHaveTextContent('All quiet on the water');
 });
 
-it('lets signed-out visitors start a free Battleship computer match', async () => {
+it('lets signed-out visitors start a free Shoal Survey computer match', async () => {
   (useIsAuthenticated as jest.Mock).mockReturnValue(false);
   (useSelector as unknown as jest.Mock).mockImplementation((selector) => selector({self: {id: null}}));
   (createBattleshipMatch as jest.Mock).mockResolvedValue({id: 42, version: 1, guest_mode: true});
@@ -234,7 +234,7 @@ it.each([false, true])('starts the default game directly from the hero (authenti
   await renderHome();
   await choose('#computer-time-300');
   await choose('#computer-difficulty-hard');
-  const heroButton = container.querySelector('[aria-label="Battleship overview"] button') as HTMLButtonElement;
+  const heroButton = container.querySelector('[aria-label="Shoal Survey overview"] button') as HTMLButtonElement;
   await act(async () => heroButton.click());
   expect(createBattleshipMatch).toHaveBeenCalledWith({
     difficulty: 'normal',
@@ -245,7 +245,7 @@ it.each([false, true])('starts the default game directly from the hero (authenti
 
     time_limit_seconds: 900,
   });
-  expect(mockNavigate).toHaveBeenCalledWith('/battleship/matches/42');
+  expect(mockNavigate).toHaveBeenCalledWith('/shoal-survey/matches/42');
 });
 
 it('shares the pending creation lock between the hero and custom setup', async () => {
@@ -255,7 +255,7 @@ it('shares the pending creation lock between the hero and custom setup', async (
     }),
   );
   await renderHome();
-  const heroButton = container.querySelector('[aria-label="Battleship overview"] button') as HTMLButtonElement;
+  const heroButton = container.querySelector('[aria-label="Shoal Survey overview"] button') as HTMLButtonElement;
   await act(async () => {
     heroButton.click();
     heroButton.click();

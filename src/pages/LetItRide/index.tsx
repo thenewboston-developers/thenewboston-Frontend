@@ -9,7 +9,7 @@ const LetItRide = () => {
   return (
     <SentryRoutes>
       <Route element={<Home />} path="/home" />
-      <Route element={<Navigate replace to={{pathname: '/let-it-ride/home', search, hash}} />} path="*" />
+      <Route element={<Navigate replace to={{pathname: '/lantern-five/home', search, hash}} />} path="*" />
     </SentryRoutes>
   );
 };

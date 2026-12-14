@@ -1,9 +1,10 @@
+import {getGameSlug} from 'constants/gameRoutes';
 import {PlaceCasinoBet} from 'types/casino';
 
 const GAME_NAMES: Record<string, string> = {
   blackjack: 'Blackjack',
-  let_it_ride: 'Let It Ride',
-  plinko: 'Plinko',
+  let_it_ride: 'Lantern Five',
+  plinko: 'Lumen Switchback',
   roulette: 'Roulette',
   slots: 'Slots',
   video_poker: 'Video Poker',
@@ -57,10 +58,11 @@ export const savePendingCasinoBet = (userId: number, pending: PendingCasinoBet) 
   localStorage.setItem(commitmentKey(userId), JSON.stringify(recent));
 };
 
-// The display name of a casino game and the page it is played on
+export const getCasinoGameName = (game: string): string => GAME_NAMES[game] ?? game;
+
 export const getCasinoGameLink = (game: string): CasinoGameLink => ({
-  name: GAME_NAMES[game] ?? game,
-  path: `/${game.replace(/_/g, '-')}/home`,
+  name: getCasinoGameName(game),
+  path: `/${getGameSlug(game)}/home`,
 });
 
 export const casinoErrorMessage = (error: unknown, fallback: string) => {

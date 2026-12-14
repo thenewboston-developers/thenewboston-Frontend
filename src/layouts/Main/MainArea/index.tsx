@@ -1,12 +1,12 @@
 import {Navigate, Route} from 'react-router-dom';
 
+import LegacyGameRedirect from 'components/LegacyGameRedirect';
 import Logout from 'components/Logout';
 import RequireAuthentication from 'components/RequireAuthentication';
 import SentryRoutes from 'components/SentryRoutes';
 import {
   PATH_AUTHENTICATION,
   PATH_BACKGAMMON,
-  PATH_BATTLESHIP,
   PATH_BLACKJACK,
   PATH_CASINO,
   PATH_CHECKERS,
@@ -18,15 +18,16 @@ import {
   PATH_GAMES,
   PATH_HEX,
   PATH_HOME,
+  PATH_LANTERN_FIVE,
   PATH_LEGACY_FEED,
-  PATH_LET_IT_RIDE,
+  PATH_LUMEN_SWITCHBACK,
   PATH_MANCALA,
   PATH_NOTIFICATIONS,
-  PATH_PLINKO,
   PATH_POST_DETAIL,
   PATH_PROFILE,
   PATH_REVERSI,
   PATH_ROULETTE,
+  PATH_SHOAL_SURVEY,
   PATH_SLOTS,
   PATH_TRIBES,
   PATH_VIDEO_POKER,
@@ -41,7 +42,7 @@ import * as S from './Styles';
 
 // Keep the feed and games directory ready immediately; load each full product only when it is opened.
 const Backgammon = lazyPage(() => import('pages/Backgammon'));
-const Battleship = lazyPage(() => import('pages/Battleship'));
+const ShoalSurvey = lazyPage(() => import('pages/Battleship'));
 const Blackjack = lazyPage(() => import('pages/Blackjack'));
 const Casino = lazyPage(() => import('pages/Casino'));
 const Checkers = lazyPage(() => import('pages/Checkers'));
@@ -50,10 +51,10 @@ const Currencies = lazyPage(() => import('pages/Currencies'));
 const DotsAndBoxes = lazyPage(() => import('pages/DotsAndBoxes'));
 const Exchange = lazyPage(() => import('pages/Exchange'));
 const Hex = lazyPage(() => import('pages/Hex'));
-const LetItRide = lazyPage(() => import('pages/LetItRide'));
+const LanternFive = lazyPage(() => import('pages/LetItRide'));
 const Mancala = lazyPage(() => import('pages/Mancala'));
 const Notifications = lazyPage(() => import('pages/Notifications'));
-const Plinko = lazyPage(() => import('pages/Plinko'));
+const LumenSwitchback = lazyPage(() => import('pages/Plinko'));
 const PostDetail = lazyPage(() => import('pages/PostDetail'));
 const Profile = lazyPage(() => import('pages/Profile'));
 const Reversi = lazyPage(() => import('pages/Reversi'));
@@ -68,8 +69,12 @@ const MainArea: SFC = ({className}) => {
     <S.Container className={className} id="main-scrollable-area">
       <SentryRoutes>
         <Route path="*" element={<Navigate to={PATH_DEFAULT} replace />} />
+        <Route element={<LegacyGameRedirect to="/shoal-survey/home" />} path="/battleship/*" />
+        <Route element={<LegacyGameRedirect to="/shoal-survey/matches" />} path="/battleship/matches/:matchId" />
+        <Route element={<LegacyGameRedirect to="/lantern-five/home" />} path="/let-it-ride/*" />
+        <Route element={<LegacyGameRedirect to="/lumen-switchback/home" />} path="/plinko/*" />
         <Route element={<Backgammon />} path={PATH_BACKGAMMON} />
-        <Route element={<Battleship />} path={PATH_BATTLESHIP} />
+        <Route element={<ShoalSurvey />} path={PATH_SHOAL_SURVEY} />
         <Route element={<Blackjack />} path={PATH_BLACKJACK} />
         <Route element={<Casino />} path={PATH_CASINO} />
         <Route element={<Checkers />} path={PATH_CHECKERS} />
@@ -81,7 +86,7 @@ const MainArea: SFC = ({className}) => {
         <Route element={<Hex />} path={PATH_HEX} />
         <Route path={PATH_HOME} element={<Feed />} />
         <Route path={PATH_LEGACY_FEED} element={<Navigate to={PATH_HOME} replace />} />
-        <Route element={<LetItRide />} path={PATH_LET_IT_RIDE} />
+        <Route element={<LanternFive />} path={PATH_LANTERN_FIVE} />
         <Route element={<Mancala />} path={PATH_MANCALA} />
         <Route
           path={PATH_NOTIFICATIONS}
@@ -91,7 +96,7 @@ const MainArea: SFC = ({className}) => {
             </RequireAuthentication>
           }
         />
-        <Route element={<Plinko />} path={PATH_PLINKO} />
+        <Route element={<LumenSwitchback />} path={PATH_LUMEN_SWITCHBACK} />
         <Route path={PATH_POST_DETAIL} element={<PostDetail />} />
         <Route path={PATH_PROFILE} element={<Profile />} />
         <Route element={<Reversi />} path={PATH_REVERSI} />

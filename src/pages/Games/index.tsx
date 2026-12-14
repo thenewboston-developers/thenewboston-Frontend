@@ -2,21 +2,22 @@ import {mdiGamepadVariantOutline, mdiTrophyOutline, mdiWeb} from '@mdi/js';
 import Icon from '@mdi/react';
 
 import backgammonThumbnail from 'assets/backgammon-thumbnail.webp';
-import battleshipThumbnail from 'assets/battleship-thumbnail.webp';
 import blackjackThumbnail from 'assets/blackjack-thumbnail.webp';
 import checkersThumbnail from 'assets/checkers-thumbnail.webp';
 import connectFiveThumbnail from 'assets/connect-five-classic-thumbnail.webp';
 import dotsAndBoxesThumbnail from 'assets/dots-and-boxes-thumbnail.webp';
 import hexThumbnail from 'assets/hex-thumbnail.webp';
-import letItRideThumbnail from 'assets/let-it-ride-thumbnail.webp';
+import lanternFiveThumbnail from 'assets/lantern-five-thumbnail.webp';
+import lumenSwitchbackThumbnail from 'assets/lumen-switchback-thumbnail.webp';
 import mancalaThumbnail from 'assets/mancala-thumbnail.webp';
-import plinkoThumbnail from 'assets/plinko-thumbnail.webp';
 import reversiThumbnail from 'assets/reversi-thumbnail.webp';
 import rouletteThumbnail from 'assets/roulette-thumbnail.webp';
+import shoalSurveyThumbnail from 'assets/shoal-survey-thumbnail.webp';
 import slotsThumbnail from 'assets/slots-thumbnail.webp';
 import tribesThumbnail from 'assets/tribes-thumbnail.webp';
 import videoPokerThumbnail from 'assets/video-poker-thumbnail.webp';
 import GameFund from 'components/GameFund';
+import {getGameId} from 'constants/gameRoutes';
 import {SFC} from 'types';
 import {captureAnalyticsEvent} from 'utils/analytics';
 import {analyticsArea, analyticsTarget} from 'utils/analyticsAttributes';
@@ -25,14 +26,14 @@ import * as S from './Styles';
 
 const games = [
   {
-    accent: '#ad542b',
-    art: battleshipThumbnail,
-    badge: 'TACTICAL FAVORITE',
-    category: 'Naval strategy',
-    description: 'Hide your fleet. Read your rival. Make every shot count.',
-    imageDescription: 'A miniature naval fleet on a stormy ocean tactical grid with warm targeting lights',
-    name: 'Battleship',
-    path: 'battleship',
+    accent: '#087976',
+    art: shoalSurveyThumbnail,
+    badge: 'SONAR CLUES',
+    category: 'Ocean exploration',
+    description: 'Find five hidden shoals. Every fifth scan counts nearby fish.',
+    imageDescription: 'Five orange fish swimming over coral and a tiled reef',
+    name: 'Shoal Survey',
+    path: 'shoal-survey',
     target: 'battleship',
   },
   {
@@ -127,14 +128,15 @@ const casinoGames = [
     path: 'blackjack',
   },
   {
-    accent: '#2b55b3',
-    art: letItRideThumbnail,
-    badge: 'UP TO 100 TO 1',
+    accent: '#8b344b',
+    art: lanternFiveThumbnail,
+    badge: 'HAND PUZZLE',
     category: 'Casino poker',
-    description: 'Three bets on five cards. Pull two back, or let them ride.',
-    imageDescription: 'A royal flush in spades above three blue-and-gold chip stacks on midnight-blue felt',
-    name: 'Let It Ride',
-    path: 'let-it-ride',
+    description: 'Spot the best possible hand in a puzzle, or play five-card poker.',
+    imageDescription: 'Two aces and a stack of chips lit by a brass lantern',
+    name: 'Lantern Five',
+    path: 'lantern-five',
+    puzzle: true,
   },
   {
     accent: '#2438b8',
@@ -148,15 +150,15 @@ const casinoGames = [
     path: 'video-poker',
   },
   {
-    accent: '#278b80',
-    art: plinkoThumbnail,
-    badge: 'UP TO 50× TOTAL RETURN',
-    category: 'Drop & discover',
-    description: 'One ball. Twelve bounces. Follow the path to your payout.',
-    imageDescription:
-      'A golden ball bouncing between mint pegs on a deep teal Plinko board above coral, gold, and mint payout pockets',
-    name: 'Plinko',
-    path: 'plinko',
+    accent: '#6646aa',
+    art: lumenSwitchbackThumbnail,
+    badge: 'PATH PUZZLE',
+    category: 'Crystal maze',
+    description: 'Trace a beam through crystal rings. Can you predict its exit?',
+    imageDescription: 'A golden beam zigzagging through rings of cyan and violet prisms',
+    name: 'Lumen Switchback',
+    path: 'lumen-switchback',
+    puzzle: true,
   },
   {
     accent: '#9f6433',
@@ -281,13 +283,11 @@ const Games: SFC = ({className}) => (
         <S.GameGrid>
           {casinoGames.map((game) => (
             <S.GameCard
-              {...analyticsTarget(game.path)}
+              {...analyticsTarget(getGameId(game.path))}
               $accent={game.accent}
               aria-label={`${game.name} — play with TNB`}
               key={game.path}
-              onClick={() =>
-                captureAnalyticsEvent('game_selected', {game: game.path.replace(/-/g, '_'), source: 'games_hub'})
-              }
+              onClick={() => captureAnalyticsEvent('game_selected', {game: getGameId(game.path), source: 'games_hub'})}
               to={`/${game.path}/home`}
             >
               <S.Artwork>
@@ -304,7 +304,7 @@ const Games: SFC = ({className}) => (
                 </S.Tags>
                 <S.CardFooter>
                   <S.FreeLabel>
-                    TNB wagers<S.FreeNote>Sign in to play</S.FreeNote>
+                    TNB wagers<S.FreeNote>{game.puzzle ? 'Try a puzzle as a guest' : 'Sign in to play'}</S.FreeNote>
                   </S.FreeLabel>
                   <S.PlayLabel>Play now</S.PlayLabel>
                 </S.CardFooter>

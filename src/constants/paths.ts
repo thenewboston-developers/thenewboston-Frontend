@@ -7,7 +7,7 @@ export const PATH_AUTHENTICATION = {
 };
 export const PATH_CHECKERS = `/checkers/${WILDCARD}`;
 export const PATH_CASINO = `/casino/${WILDCARD}`;
-export const PATH_BATTLESHIP = `/battleship/${WILDCARD}`;
+export const PATH_SHOAL_SURVEY = `/shoal-survey/${WILDCARD}`;
 export const PATH_BLACKJACK = `/blackjack/${WILDCARD}`;
 export const PATH_BACKGAMMON = `/backgammon/${WILDCARD}`;
 export const PATH_CONNECT_FIVE = `/connect-five/${WILDCARD}`;
@@ -17,12 +17,12 @@ export const PATH_EXCHANGE = `/exchange/${WILDCARD}`;
 export const PATH_GAMES = '/games';
 export const PATH_HEX = `/hex/${WILDCARD}`;
 export const PATH_HOME = '/';
-export const PATH_LET_IT_RIDE = `/let-it-ride/${WILDCARD}`;
+export const PATH_LANTERN_FIVE = `/lantern-five/${WILDCARD}`;
 // The feed used to live at this path, so links and bookmarks that point to it are redirected to the home page
 export const PATH_LEGACY_FEED = '/feed';
 export const PATH_MANCALA = `/mancala/${WILDCARD}`;
 export const PATH_NOTIFICATIONS = '/notifications';
-export const PATH_PLINKO = `/plinko/${WILDCARD}`;
+export const PATH_LUMEN_SWITCHBACK = `/lumen-switchback/${WILDCARD}`;
 export const PATH_POST_DETAIL = '/posts/:postId';
 // Search parameter of the post detail page that names the comment to scroll to and highlight
 export const POST_DETAIL_COMMENT_PARAM = 'comment';

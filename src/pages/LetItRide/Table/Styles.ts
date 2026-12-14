@@ -8,8 +8,8 @@ import {focusRing, table, tablePanel, toolButton} from '../theme';
 const button = css`
   ${focusRing};
   align-items: center;
-  background: #202d44;
-  border: 1px solid #354460;
+  background: #43283c;
+  border: 1px solid #674058;
   border-radius: 9px;
   color: ${table.ivory};
   cursor: pointer;
@@ -399,8 +399,8 @@ export const Rack = styled.div`
 
 export const RackButton = styled.button<{$selected?: boolean}>`
   ${button};
-  background: ${({$selected}) => ($selected ? table.goldSoft : '#202d44')};
-  border-color: ${({$selected}) => ($selected ? table.gold : '#354460')};
+  background: ${({$selected}) => ($selected ? table.goldSoft : '#43283c')};
+  border-color: ${({$selected}) => ($selected ? table.gold : '#674058')};
   color: ${({$selected}) => ($selected ? table.goldLight : table.ivory)};
   flex: auto;
   font-variant-numeric: tabular-nums;
@@ -463,7 +463,7 @@ export const Status = styled.span<{$open: boolean}>`
 
 export const StepButton = styled.button`
   ${button};
-  background: #26334b;
+  background: #452c46;
   border: 0;
   border-radius: 7px;
   min-height: 38px;
@@ -477,8 +477,8 @@ export const StepButton = styled.button`
 
 export const Stepper = styled.div`
   align-items: center;
-  background: #0a1222;
-  border: 1px solid #384763;
+  background: #170e1b;
+  border: 1px solid #66425b;
   border-radius: 11px;
   display: flex;
   gap: 4px;

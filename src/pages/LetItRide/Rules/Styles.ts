@@ -3,7 +3,7 @@ import styled from 'styled-components';
 import {focusRing, table, tablePanel, toolButton} from '../theme';
 
 export const Body = styled.div`
-  color: #cbd6eb;
+  color: #ebd9df;
   font-size: 14px;
   line-height: 1.65;
   padding: 0 24px 18px;

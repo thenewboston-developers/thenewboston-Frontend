@@ -1,29 +1,18 @@
 import {CasinoBet} from 'types/casino';
 import {getPlinkoRules, PLINKO_RULES} from 'utils/plinkoRules';
 
-export const ROWS = 12;
 export const MULTIPLIERS = PLINKO_RULES[1].multipliers;
-export const POCKET_WEIGHTS = PLINKO_RULES[1].weights;
-export const DROP_DURATION = 2400;
-export const MAX_BALLS = 8;
+export const EXIT_WEIGHTS = PLINKO_RULES[1].weights;
+export const BEAM_DURATION = 2400;
+export const MAX_BEAMS = 8;
 
 export interface Point {
   x: number;
   y: number;
 }
 
-// These coordinates are shared by pegs, the ball, its trail and the payout pockets.
 export const CENTER = 350;
-export const SPACING = 46;
-export const TOP = 80;
-export const ROW_HEIGHT = 29;
-export const POCKET_Y = TOP + ROWS * ROW_HEIGHT + 6;
-
-export const boardGeometry = (rows: number) => {
-  const spacing = rows === 16 ? 36 : SPACING;
-  const rowHeight = rows === 16 ? 22 : ROW_HEIGHT;
-  return {pocketY: TOP + rows * rowHeight + 6, rowHeight, spacing};
-};
+export const EXIT_RADIUS = 305;
 
 export const isPlinkoResult = (bet: CasinoBet | null): bet is CasinoBet & {result: {path: number[]; slot: number}} =>
   !!bet &&
@@ -35,36 +24,42 @@ export const isPlinkoResult = (bet: CasinoBet | null): bet is CasinoBet & {resul
   bet.result.slot === bet.result.path.reduce<number>((sum, direction) => sum + direction, 0) &&
   bet.result.multiplier === getPlinkoRules(bet.rules_version).multipliers[bet.result.slot];
 
+export const crystalRadius = (turns: number, ring: number) => 28 + (232 * ring) / turns;
+
+// Every clockwise turn moves the beam one exit farther around the rim than a counterclockwise turn.
+// The angle depends on the total number of turns, so older receipts keep their own lattice.
+export const crystalPoint = (
+  turns: number,
+  ring: number,
+  clockwise: number,
+  radius = crystalRadius(turns, ring),
+): Point => {
+  const angle = ((2 * clockwise - ring) * Math.PI) / (turns + 1);
+  return {x: CENTER + radius * Math.sin(angle), y: CENTER - radius * Math.cos(angle)};
+};
+
 export const pathPoints = (path: number[]): Point[] => {
-  const {pocketY, rowHeight, spacing} = boardGeometry(path.length);
-  const points: Point[] = [
-    {x: CENTER, y: TOP - 34},
-    {x: CENTER, y: TOP - 10},
-  ];
-  let x = CENTER;
+  let clockwise = 0;
+  const points = [{x: CENTER, y: CENTER}, crystalPoint(path.length, 0, 0)];
   path.forEach((direction, index) => {
-    x += (direction === 1 ? 1 : -1) * (spacing / 2);
-    points.push({x, y: TOP + (index + 1) * rowHeight - 10});
+    clockwise += direction;
+    points.push(crystalPoint(path.length, index + 1, clockwise));
   });
-  points.push({x, y: pocketY - 9});
   return points;
 };
 
-export const ballPosition = (points: Point[], progress: number): Point => {
+export const beamPosition = (points: Point[], progress: number): Point => {
   const step = Math.max(0, Math.min(1, progress)) * (points.length - 1);
   const index = Math.min(Math.floor(step), points.length - 2);
   const fraction = step - index;
   const from = points[index];
   const to = points[index + 1];
-  return {
-    x: from.x + (to.x - from.x) * fraction,
-    y: from.y + (to.y - from.y) * fraction - Math.sin(fraction * Math.PI) * (index ? 9 : 0),
-  };
+  return {x: from.x + (to.x - from.x) * fraction, y: from.y + (to.y - from.y) * fraction};
 };
 
-export const pocketColor = (multiplier: number) => {
-  if (multiplier >= 18) return '#ff786d';
-  if (multiplier >= 3) return '#ffc57a';
-  if (multiplier >= 1) return '#6ce0c4';
-  return '#29454e';
+export const exitColor = (multiplier: number) => {
+  if (multiplier >= 18) return '#ff93d5';
+  if (multiplier >= 3) return '#b9a5ff';
+  if (multiplier >= 1) return '#5fe7ff';
+  return '#334071';
 };

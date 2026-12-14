@@ -82,8 +82,8 @@ export const Inner = styled.span<{$faceUp: boolean}>`
   border-radius: inherit;
   box-shadow:
     0 2px 0 #c4c0b6,
-    0 4px 6px #030a2259,
-    0 10px 18px #020a2559;
+    0 4px 6px #20041f59,
+    0 10px 18px #20041f59;
   display: block;
   height: 100%;
   position: relative;

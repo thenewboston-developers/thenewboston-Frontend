@@ -59,15 +59,15 @@ const History = ({bets, isAuthenticated, userId}: HistoryProps) => {
   const [openId, setOpenId] = useState<string | null>(null);
 
   return (
-    <S.Card aria-labelledby="plinko-history-heading">
-      <S.Eyebrow>Your drops</S.Eyebrow>
-      <h2 id="plinko-history-heading">Recent bets</h2>
+    <S.Card aria-labelledby="lumen-history-heading">
+      <S.Eyebrow>Your beams</S.Eyebrow>
+      <h2 id="lumen-history-heading">Recent bets</h2>
       {bets.length ? (
-        <S.TableScroll aria-label="Recent Plinko bets" role="region" tabIndex={0}>
+        <S.TableScroll aria-label="Recent Lumen Switchback bets" role="region" tabIndex={0}>
           <S.Table>
             <thead>
               <tr>
-                <th scope="col">Pocket</th>
+                <th scope="col">Exit</th>
                 <th scope="col">Stake</th>
                 <th scope="col">Returned</th>
                 <th scope="col">Receipt</th>
@@ -85,7 +85,7 @@ const History = ({bets, isAuthenticated, userId}: HistoryProps) => {
                     <td>
                       <S.Button
                         aria-expanded={openId === bet.request_id}
-                        aria-label={`Receipt for ${bet.amount} TNB bet, pocket ${(bet.result.slot ?? 0) + 1}`}
+                        aria-label={`Receipt for ${bet.amount} TNB bet, exit ${(bet.result.slot ?? 0) + 1}`}
                         onClick={() => setOpenId(openId === bet.request_id ? null : bet.request_id)}
                         type="button"
                       >
@@ -107,7 +107,9 @@ const History = ({bets, isAuthenticated, userId}: HistoryProps) => {
         </S.TableScroll>
       ) : (
         <S.Note>
-          {isAuthenticated ? 'Your settled Plinko bets will appear here.' : 'Sign in to view your bet history.'}
+          {isAuthenticated
+            ? 'Your settled Lumen Switchback bets will appear here.'
+            : 'Sign in to view your bet history.'}
         </S.Note>
       )}
     </S.Card>

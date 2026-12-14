@@ -43,6 +43,9 @@ describe('getNotificationPath', () => {
     expect(path({match_id: 3, notification_type: NotificationType.DOTS_AND_BOXES_CHALLENGE})).toBe(
       '/dots-and-boxes/matches/3',
     );
+    expect(path({match_id: 42, notification_type: NotificationType.BATTLESHIP_CHALLENGE})).toBe(
+      '/shoal-survey/matches/42',
+    );
     expect(path({match_id: 9, notification_type: NotificationType.REVERSI_CHALLENGE})).toBe('/reversi/matches/9');
     expect(path({challenge_id: 21, notification_type: NotificationType.CONNECT_FIVE_CHALLENGE})).toBe(
       '/connect-five/challenges/21',

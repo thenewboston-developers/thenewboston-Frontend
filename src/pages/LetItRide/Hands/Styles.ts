@@ -66,7 +66,7 @@ export const Raw = styled.details`
   margin-top: 14px;
 
   pre {
-    background: #050e24b3;
+    background: #18071db3;
     border: 1px solid ${table.rim};
     border-radius: 10px;
     color: ${table.mist};
@@ -93,7 +93,7 @@ export const Raw = styled.details`
 `;
 
 export const Receipt = styled.div`
-  background: #050e2466;
+  background: #18071d66;
   border: 1px solid ${table.rim};
   border-radius: 12px;
   padding: 16px 18px 18px;

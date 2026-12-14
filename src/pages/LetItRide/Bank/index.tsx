@@ -19,8 +19,8 @@ const Bank = ({game, summary}: BankProps) => {
   const maxBet = game ? Math.floor(game.max_bet / BETS) : undefined;
   const minBet = game ? Math.max(1, Math.ceil(game.min_bet / BETS)) : undefined;
   return (
-    <P.Panel aria-labelledby="let-it-ride-bank-heading">
-      <P.PanelHeading id="let-it-ride-bank-heading">
+    <P.Panel aria-labelledby="lantern-five-bank-heading">
+      <P.PanelHeading id="lantern-five-bank-heading">
         <Landmark aria-hidden size={20} />
         Casino fund
       </P.PanelHeading>

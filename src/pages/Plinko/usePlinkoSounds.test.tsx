@@ -138,27 +138,27 @@ it('defaults to sound off without creating audio resources', async () => {
   await render();
   expect(api.soundEnabled).toBe(false);
   api.unlockSound();
-  api.playDrop();
-  api.playPeg(1);
+  api.playLaunch();
+  api.playTurn(1);
   api.playLanding(50);
   expect(Context).not.toHaveBeenCalled();
 });
 
-it('persists the choice and synthesizes distinct quiet drop, peg, landing and winning cues', async () => {
+it('persists the choice and synthesizes distinct quiet launch, turn, exit and winning cues', async () => {
   await render();
   await toggle();
   expect(api.soundEnabled).toBe(true);
   expect(localStorage.getItem(PLINKO_SOUND_STORAGE_KEY)).toBe('true');
   expect(contexts[0].sources).toHaveLength(0);
-  api.playDrop();
-  api.playPeg(4);
+  api.playLaunch();
+  api.playTurn(4);
   api.playLanding(1);
   api.playLanding(3);
   const {gains, sources} = contexts[0];
   expect(sources).toHaveLength(6);
   expect(sources[0].type).toBe('triangle');
   expect(sources.map((source) => source.frequency.setValueAtTime.mock.calls[0][0])).toEqual([
-    360, 1080, 330, 660, 830, 990,
+    349, 880, 392, 523, 659, 784,
   ]);
   sources.forEach((source) => {
     expect(source.start.mock.calls[0][0]).toBeGreaterThanOrEqual(10);
@@ -171,49 +171,49 @@ it('requires a gesture for a remembered preference without replaying missed cues
   localStorage.setItem(PLINKO_SOUND_STORAGE_KEY, 'true');
   await render();
   expect(api.soundEnabled).toBe(true);
-  api.playDrop();
+  api.playLaunch();
   api.playLanding(50);
   expect(Context).not.toHaveBeenCalled();
   await act(async () => document.dispatchEvent(new Event('pointerdown')));
   expect(contexts[0].resume).toHaveBeenCalled();
   expect(contexts[0].sources).toHaveLength(0);
-  api.playPeg(0);
+  api.playTurn(0);
   expect(contexts[0].sources).toHaveLength(1);
 });
 
 it('caps overlapping voices at eight and reuses capacity only after a voice ends', async () => {
   await render();
   await toggle();
-  for (let index = 0; index < 24; index += 1) api.playDrop();
+  for (let index = 0; index < 24; index += 1) api.playLaunch();
   expect(contexts[0].sources).toHaveLength(8);
   const first = contexts[0].sources[0];
   first.onended!();
   expect(first.disconnect).toHaveBeenCalled();
   expect(contexts[0].gains[0].disconnect).toHaveBeenCalled();
-  api.playDrop();
-  api.playDrop();
+  api.playLaunch();
+  api.playLaunch();
   expect(contexts[0].sources).toHaveLength(9);
   expect(contexts[0].sources.filter((source) => source.onended !== null)).toHaveLength(8);
 });
 
-it('throttles peg chatter across simultaneous balls without queuing it', async () => {
+it('throttles turn chatter across simultaneous beams without queuing it', async () => {
   await render();
   await toggle();
-  for (let row = 0; row < 12; row += 1) api.playPeg(row);
+  for (let row = 0; row < 12; row += 1) api.playTurn(row);
   expect(contexts[0].sources).toHaveLength(1);
   contexts[0].currentTime = 10.02;
-  api.playPeg(3);
+  api.playTurn(3);
   expect(contexts[0].sources).toHaveLength(1);
   contexts[0].currentTime = 10.05;
-  api.playPeg(4);
+  api.playTurn(4);
   expect(contexts[0].sources).toHaveLength(2);
-  expect(contexts[0].sources[1].frequency.setValueAtTime).toHaveBeenCalledWith(1080, 10.05);
+  expect(contexts[0].sources[1].frequency.setValueAtTime).toHaveBeenCalledWith(880, 10.05);
 });
 
 it('immediately mutes active and scheduled win tones', async () => {
   await render();
   await toggle();
-  api.playDrop();
+  api.playLaunch();
   api.playLanding(50);
   expect(contexts[0].sources[3].start).toHaveBeenCalledWith(10.11);
   await toggle();
@@ -231,18 +231,18 @@ it('immediately mutes active and scheduled win tones', async () => {
 it('stops hidden-tab sounds and requires a fresh gesture when the tab returns', async () => {
   await render();
   await toggle();
-  api.playPeg(0);
+  api.playTurn(0);
   hidden = true;
   act(() => document.dispatchEvent(new Event('visibilitychange')));
   expect(contexts[0].sources[0].stop).toHaveBeenLastCalledWith();
-  api.playDrop();
+  api.playLaunch();
   hidden = false;
   act(() => document.dispatchEvent(new Event('visibilitychange')));
   api.playLanding(3);
   expect(contexts[0].sources).toHaveLength(1);
   await act(async () => document.dispatchEvent(new Event('keydown')));
   expect(contexts[0].sources).toHaveLength(1);
-  api.playPeg(0);
+  api.playTurn(0);
   expect(contexts[0].sources).toHaveLength(2);
 });
 
@@ -250,10 +250,10 @@ it('syncs preferences across tabs without treating storage events as audio gestu
   await render();
   act(() => window.dispatchEvent(new StorageEvent('storage', {key: PLINKO_SOUND_STORAGE_KEY, newValue: 'true'})));
   expect(api.soundEnabled).toBe(true);
-  api.playDrop();
+  api.playLaunch();
   expect(Context).not.toHaveBeenCalled();
   await act(async () => api.unlockSound());
-  api.playDrop();
+  api.playLaunch();
   act(() => window.dispatchEvent(new StorageEvent('storage', {key: 'other', newValue: 'false'})));
   expect(api.soundEnabled).toBe(true);
   act(() => window.dispatchEvent(new StorageEvent('storage', {key: null})));
@@ -270,7 +270,7 @@ it('releases nodes, closes the context and ignores stale callbacks after unmount
   expect(contexts[0].close).toHaveBeenCalledTimes(1);
   await act(async () => document.dispatchEvent(new Event('pointerdown')));
   api.unlockSound();
-  api.playDrop();
+  api.playLaunch();
   expect(Context).toHaveBeenCalledTimes(1);
   expect(contexts[0].sources).toHaveLength(3);
 });
@@ -279,8 +279,8 @@ it('keeps every integration callback stable across preference changes', async ()
   await render();
   const previous = api;
   await toggle();
-  expect(api.playDrop).toBe(previous.playDrop);
-  expect(api.playPeg).toBe(previous.playPeg);
+  expect(api.playLaunch).toBe(previous.playLaunch);
+  expect(api.playTurn).toBe(previous.playTurn);
   expect(api.playLanding).toBe(previous.playLanding);
   expect(api.toggleSound).toBe(previous.toggleSound);
   expect(api.unlockSound).toBe(previous.unlockSound);
@@ -291,7 +291,7 @@ it('supports Safari-prefixed audio contexts', async () => {
   Object.defineProperty(window, 'webkitAudioContext', {configurable: true, value: Context});
   await render();
   await toggle();
-  api.playDrop();
+  api.playLaunch();
   expect(contexts[0].sources).toHaveLength(1);
 });
 
@@ -307,7 +307,7 @@ it('keeps a session preference when storage or Web Audio is unavailable', async 
   expect(api.soundEnabled).toBe(false);
   await toggle();
   expect(api.soundEnabled).toBe(true);
-  expect(() => api.playDrop()).not.toThrow();
+  expect(() => api.playLaunch()).not.toThrow();
   await toggle();
   expect(api.soundEnabled).toBe(false);
 });
@@ -324,9 +324,9 @@ it('contains constructor, resume and partial voice creation failures', async () 
   context.createGain.mockImplementationOnce(() => {
     throw new Error('Cannot allocate gain');
   });
-  expect(() => api.playDrop()).not.toThrow();
+  expect(() => api.playLaunch()).not.toThrow();
   expect(context.sources[0].disconnect).toHaveBeenCalled();
-  api.playDrop();
+  api.playLaunch();
   expect(context.sources[1].start).toHaveBeenCalled();
   context.state = 'suspended';
   context.resume.mockRejectedValue(new Error('Playback denied'));
@@ -347,11 +347,11 @@ it('contains failures after a voice has connected and releases its capacity', as
     });
     return source;
   });
-  expect(() => api.playDrop()).not.toThrow();
+  expect(() => api.playLaunch()).not.toThrow();
   expect(context.sources[0].onended).toBeNull();
   expect(context.sources[0].disconnect).toHaveBeenCalled();
   expect(context.gains[0].disconnect).toHaveBeenCalled();
-  for (let index = 0; index < 8; index += 1) api.playDrop();
+  for (let index = 0; index < 8; index += 1) api.playLaunch();
   expect(context.sources).toHaveLength(9);
 });
 
@@ -371,7 +371,7 @@ it('does not play delayed cues when resume resolves after muting', async () => {
       }),
   );
   act(() => api.unlockSound());
-  api.playDrop();
+  api.playLaunch();
   await toggle();
   await act(async () => resolveResume());
   expect(context.state).toBe('suspended');

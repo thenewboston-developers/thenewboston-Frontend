@@ -137,7 +137,7 @@ export const verifyCasinoReceipt = async (bet: CasinoBet, observedHash?: string)
       bet.amount % rules.betIncrement !== 0 ||
       bet.total_stake !== bet.amount
     ) {
-      throw new Error('The receipt contains an invalid Plinko wager.');
+      throw new Error('The receipt contains an invalid Lumen Switchback wager.');
     }
     const path = Array.from({length: rules.rows}, (_, index) => Math.floor(draw! / 2 ** (rules.rows - 1 - index)) % 2);
     const slot = path.reduce((sum, direction) => sum + direction, 0);
@@ -148,7 +148,7 @@ export const verifyCasinoReceipt = async (bet: CasinoBet, observedHash?: string)
       JSON.stringify(bet.result.path) !== JSON.stringify(path) ||
       (bet.selection && Object.keys(bet.selection).length > 0)
     ) {
-      throw new Error('The Plinko outcome does not match the committed result.');
+      throw new Error('The Lumen Switchback outcome does not match the committed result.');
     }
   } else if (bet.game === 'roulette') {
     let color = RED_NUMBERS.includes(draw) ? 'red' : 'black';

@@ -2,11 +2,6 @@ import styled, {css, keyframes} from 'styled-components';
 
 import {naval} from '../theme';
 
-const lockOn = keyframes`
-  0%, 100% { opacity: 0.55; transform: scale(1); }
-  50% { opacity: 1; transform: scale(0.88); }
-`;
-
 // The contact lights up just after the sweep passes it (the blip sits about 35 degrees clockwise from north)
 const radarBlip = keyframes`
   0%, 8% { opacity: 0; transform: scale(0.6); }
@@ -38,20 +33,6 @@ export const Engagement = styled.svg`
   height: auto;
   max-width: 520px;
   width: 100%;
-`;
-
-// The flying shell and splash animate with SMIL, so they are hidden rather than paused for reduced motion
-export const EngagementMotion = styled.g`
-  @media (prefers-reduced-motion: reduce) {
-    display: none;
-  }
-`;
-
-export const EngagementTarget = styled.g`
-  animation: ${lockOn} 2.4s ease-in-out infinite;
-  transform-box: fill-box;
-  transform-origin: center;
-  ${reducedMotion};
 `;
 
 export const Insignia = styled.span<{$size: EmblemSize}>`

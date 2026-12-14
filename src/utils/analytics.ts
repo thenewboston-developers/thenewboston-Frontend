@@ -22,7 +22,7 @@ const redirectRoutes = [
   '/casino/video-poker',
   '/checkers',
   '/hex',
-  '/battleship',
+  '/shoal-survey',
   '/backgammon',
   '/blackjack',
   '/connect-five',
@@ -30,10 +30,10 @@ const redirectRoutes = [
   '/dots-and-boxes',
   '/exchange',
   '/feed',
-  '/let-it-ride',
+  '/lantern-five',
   '/mancala',
   '/reversi',
-  '/plinko',
+  '/lumen-switchback',
   '/roulette',
   '/slots',
   '/video-poker',
@@ -44,11 +44,11 @@ const routes = [
   '/',
   '/games',
   '/slots/home',
-  '/plinko/home',
+  '/lumen-switchback/home',
   '/roulette/home',
   '/blackjack/home',
   '/video-poker/home',
-  '/let-it-ride/home',
+  '/lantern-five/home',
   '/create-account',
   '/sign-in',
   '/logout',
@@ -74,8 +74,8 @@ const routes = [
   '/tribes/tournaments/:id/work',
   '/tribes/tournaments/:id/world',
   '/hex/matches/:id',
-  '/battleship/home',
-  '/battleship/matches/:id',
+  '/shoal-survey/home',
+  '/shoal-survey/matches/:id',
   '/backgammon/home',
   '/backgammon/matches/:id',
   '/mancala/home',
@@ -123,7 +123,7 @@ export const getAnalyticsPath = (value: string): string => {
 
 export const isAnalyticsRedirectPath = (value: string): boolean => {
   const path = getPath(value);
-  return path !== null && redirectRoutes.includes(path);
+  return path !== null && (redirectRoutes.includes(path) || /^\/(battleship|plinko|let-it-ride)(\/|$)/.test(path));
 };
 
 export const sanitizeAnalyticsUrl = (value: string): string => {

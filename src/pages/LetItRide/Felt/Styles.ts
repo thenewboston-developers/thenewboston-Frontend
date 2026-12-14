@@ -1,5 +1,6 @@
 import styled, {css, keyframes} from 'styled-components';
 
+import lantern from '../lantern.svg';
 import {plate, table} from '../theme';
 
 import grain from './grain.svg';
@@ -22,11 +23,11 @@ export const Cards = styled.div`
 
 export const Circle = styled.span<{$state: SpotState}>`
   align-items: center;
-  background: #081f464d;
+  background: #230f264d;
   border: 1.5px solid ${table.gold}c9;
   border-radius: 50%;
   box-shadow:
-    inset 0 0 0 3px #0b235180,
+    inset 0 0 0 3px #260c2980,
     inset 0 0 0 4px #f7dc944d;
   color: ${table.goldLight};
   display: flex;
@@ -78,9 +79,12 @@ export const Felt = styled.div`
   --spot-size: clamp(58px, 12cqw, 88px);
   --chip-size: calc(var(--spot-size) * 0.76);
   align-content: center;
-  background: radial-gradient(ellipse at 50% 42%, ${table.feltBright}, ${table.felt} 52%, ${table.feltDeep} 102%);
+  background:
+    radial-gradient(ellipse at 19% 8%, #ff94363b, transparent 29%),
+    radial-gradient(ellipse at 81% 8%, #ff94363b, transparent 29%),
+    radial-gradient(ellipse at 50% 42%, ${table.feltBright}, ${table.felt} 52%, ${table.feltDeep} 102%);
   box-shadow:
-    inset 0 0 45px #000b28a8,
+    inset 0 0 45px #110717a8,
     inset 0 -2px #dcc07991;
   display: grid;
   flex: 1;
@@ -105,7 +109,7 @@ export const Felt = styled.div`
     border: 1px solid #edcf817d;
     border-radius: 10px 10px 50% 50% / 10px 10px 8cqw 8cqw;
     box-shadow:
-      0 0 0 4px #081f4626,
+      0 0 0 4px #230f2626,
       0 0 0 5px #edcf813b;
     content: '';
     inset: 13px 13px 16px;
@@ -139,7 +143,7 @@ export const Group = styled.div`
 export const GroupLabel = styled.span`
   ${plate};
   align-items: center;
-  color: #e3efff;
+  color: #ffede2;
   display: flex;
   font-size: clamp(9px, 1.8cqw, 12px);
   gap: 10px;
@@ -149,7 +153,7 @@ export const GroupLabel = styled.span`
 
   &::before,
   &::after {
-    background: #bcd3ff70;
+    background: #ffc68170;
     content: '';
     flex: 1;
     height: 1px;
@@ -168,7 +172,7 @@ export const GroupLabel = styled.span`
 
 export const Result = styled.strong<{$won: boolean}>`
   animation: ${reveal} 0.25s ease both;
-  background: ${({$won}) => ($won ? '#062f2c' : '#0b2042')};
+  background: ${({$won}) => ($won ? '#062f2c' : '#2b0e25')};
   border: 1px solid currentColor;
   border-radius: 20px;
   color: ${({$won}) => ($won ? table.win : '#ffd3ca')};
@@ -182,7 +186,7 @@ export const Result = styled.strong<{$won: boolean}>`
 
 export const Ribbon = styled.div`
   align-items: center;
-  color: #f2f6ff;
+  color: #fff9eb;
   display: flex;
   font-size: clamp(12px, 2.35cqw, 15px);
   font-weight: 550;
@@ -191,7 +195,7 @@ export const Ribbon = styled.div`
   min-height: clamp(51px, 9.8cqw, min(76px, 7.7vh));
   padding: 9px 20px 6px;
   text-align: center;
-  text-shadow: 0 1px 3px #02164499;
+  text-shadow: 0 1px 3px #2d0c2d99;
 `;
 
 export const Spot = styled.div<{$state: SpotState}>`
@@ -199,7 +203,7 @@ export const Spot = styled.div<{$state: SpotState}>`
     if ($state === 'won') return table.win;
     if ($state === 'lost') return table.loss;
     if ($state === 'deciding') return table.goldLight;
-    return '#c8dbff';
+    return '#fae1da';
   }};
   display: grid;
   font-size: clamp(10px, 2cqw, 13px);
@@ -244,7 +248,7 @@ export const Title = styled.h1`
   color: ${table.goldLight};
   display: flex;
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: clamp(22px, 6.35cqw, min(54px, 5.6vh));
+  font-size: clamp(18px, 6.35cqw, min(54px, 5.6vh));
   font-weight: 700;
   gap: 0.4em;
   justify-content: center;
@@ -252,21 +256,17 @@ export const Title = styled.h1`
   line-height: 1.05;
   text-shadow:
     0 2px 0 #99652f,
-    0 4px 12px #03133399;
+    0 4px 12px #23062199;
   text-transform: uppercase;
   white-space: nowrap;
 
   &::before,
   &::after {
-    background: currentColor;
-    clip-path: polygon(0 50%, 75% 42%, 85% 0, 100% 50%, 85% 100%, 75% 58%);
+    background: url(${lantern}) center / contain no-repeat;
     content: '';
-    height: 0.28em;
-    width: 1.85em;
-  }
-
-  &::after {
-    transform: scaleX(-1);
+    filter: drop-shadow(0 0 0.3em #ff9d35ab);
+    height: 1.25em;
+    width: 1em;
   }
 `;
 
