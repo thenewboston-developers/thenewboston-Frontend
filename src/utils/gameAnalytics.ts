@@ -1,3 +1,4 @@
+import {getGameId} from 'constants/gameRoutes';
 import {captureAnalyticsEvent, getAnalyticsHeaders} from 'utils/analytics';
 
 const GAME_NAMES = [
@@ -149,7 +150,7 @@ export const getGameFromPath = (
 ): {game: string; matchId?: number; source: GameAnalyticsSource} | null => {
   const match = /^\/([a-z-]+)\/(home|matches\/(\d+))\/?$/.exec(pathname);
   if (!match) return null;
-  const game = match[1].replace(/-/g, '_');
+  const game = getGameId(match[1]);
   if (!GAME_NAMES.includes(game)) return null;
   return {game, ...(match[3] ? {matchId: Number(match[3])} : {}), source: match[3] ? 'game_match' : 'game_lobby'};
 };

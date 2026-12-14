@@ -27,13 +27,14 @@ import {isCancellationError} from 'utils/errors';
 import {hasGuestGameSession, isCurrentGuestGame} from 'utils/guestGames';
 
 import Board from './Board';
-import {AnchorInsignia, RadarScope, ResultArtwork, SonarPing, TargetReticle} from './Emblems';
+import {FishInsignia, RadarScope, ResultArtwork, SonarPing, SurveyMark} from './Emblems';
 import Rules from './Rules';
 import * as S from './Styles';
 import useGameSounds from './useGameSounds';
 import {
   canPlaceShip,
   cellLabel,
+  describeScan,
   FLEET,
   formatClock,
   getErrorMessage,
@@ -43,11 +44,11 @@ import {
 } from './utils';
 
 const RESULT_LABELS: Record<string, string> = {
-  fleet_sunk: 'All five ships sunk',
+  fleet_sunk: 'All five shoals mapped',
   resignation: 'Match ended by resignation',
   timeout: 'Player clock expired',
-  placement_timeout: 'Fleet placement deadline expired',
-  placement_abandoned: 'Neither player locked a fleet in time',
+  placement_timeout: 'Map deadline expired',
+  placement_abandoned: 'Neither player locked a map in time',
 };
 
 const Match = () => {
@@ -254,7 +255,7 @@ const Match = () => {
       ) {
         dispatch(getAllUserWallets()).catch(() => undefined);
       }
-      if (action === 'rematch') navigate(`/battleship/matches/${updated.id}`);
+      if (action === 'rematch') navigate(`/shoal-survey/matches/${updated.id}`);
     } catch (error) {
       if (!isCurrent()) return;
       setActionError(getErrorMessage(error));
@@ -277,9 +278,7 @@ const Match = () => {
     if (!canPlace) return;
     const ship: Ship = {...cell, id: selectedShip, orientation};
     if (!canPlaceShip(ship, ships)) {
-      setActionError(
-        'That ship overlaps another ship or extends beyond the grid. Choose another position or rotate it.',
-      );
+      setActionError('That shoal overlaps another shoal or extends beyond the reef. Move or rotate it.');
       return;
     }
     const next = [...ships.filter(({id: shipId}) => shipId !== selectedShip), ship];
@@ -292,8 +291,13 @@ const Match = () => {
   const renderBattle = () => {
     if (!match || (match.phase !== 'battle' && status !== 'finished')) return null;
     const waitingLabel =
-      match.mode === 'computer' ? 'The computer is scanning the waters…' : 'Waiting for your opponent to fire.';
-    const yourTurnLabel = busyAction === 'fire' ? 'Shot away…' : 'Your turn. Fire at will.';
+      match.mode === 'computer' ? 'The computer is scanning the waters…' : 'Waiting for your opponent to scan.';
+    const scansUntilPulse = 5 - (match.board.shots.length % 5);
+    const pulseReady = scansUntilPulse === 1;
+    const scanPrompt = pulseReady
+      ? 'Pick a square to count fish in all its neighbors, including diagonals.'
+      : 'Choose an unscanned square to look for fish.';
+    const yourTurnLabel = busyAction === 'fire' ? 'Scanning…' : 'Your turn to scan';
     const ownSunk = match.board.ships.filter((ship) =>
       shipCells(ship).every((cell) =>
         match.board.incoming_shots.some(
@@ -301,52 +305,46 @@ const Match = () => {
         ),
       ),
     ).length;
-    const afloat = match.board.ships.length - ownSunk;
-    // A match can end during placement before this player locked a fleet, leaving nothing to count
+    const uncharted = match.board.ships.length - ownSunk;
+    // A match can end during placement before this player locked a map, leaving nothing to count
     const ownSubtitle = match.board.ships.length
-      ? `${afloat} ${afloat === 1 ? 'ship' : 'ships'} afloat`
-      : 'No fleet deployed';
+      ? `${uncharted} ${uncharted === 1 ? 'shoal' : 'shoals'} left to map`
+      : 'No shoals placed';
     return (
       <>
         {status === 'active' && (
           <S.Status $tone={match.active_side === side ? 'fire' : 'wait'} aria-live="polite">
-            {match.active_side === side ? <TargetReticle size="medium" /> : <RadarScope size="medium" />}
+            {match.active_side === side ? <SurveyMark size="medium" /> : <RadarScope size="medium" />}
             <S.StatusCopy>
               <strong>
                 {match.active_side === side ? yourTurnLabel : `${getPlayerName(match, match.active_side!)}’s turn`}
               </strong>
-              <S.Small>
-                {match.active_side === side
-                  ? 'Click or tap an untried square to fire. Every shot counts.'
-                  : waitingLabel}
-              </S.Small>
+              <S.Small>{match.active_side === side ? scanPrompt : waitingLabel}</S.Small>
             </S.StatusCopy>
-            <S.Badge>{busyAction === 'fire' ? 'Firing…' : 'One tap · one shot'}</S.Badge>
+            <S.Badge>{pulseReady ? 'Pulse ready' : `Pulse in ${scansUntilPulse} scans`}</S.Badge>
           </S.Status>
         )}
         {match.last_shot && (
           <S.LastShot $result={match.last_shot.result} aria-live="polite">
-            <span>Last shot</span>
-            {getPlayerName(match, match.last_shot.side)} fired at {cellLabel(match.last_shot)}:{' '}
-            {match.last_shot.result === 'sunk'
-              ? `sunk the ${match.last_shot.ship_id ?? 'ship'}`
-              : match.last_shot.result}
-            .
+            <span>Last scan</span>
+            {getPlayerName(match, match.last_shot.side)} · {cellLabel(match.last_shot)} ·{' '}
+            {describeScan(match.last_shot)}
           </S.LastShot>
         )}
         <S.PanelGrid>
           <Board
             disabled={!canFire}
             key={`target-${match.id}`}
-            label="Target waters"
+            label="Survey area"
             onSelect={(cell) => handleAction('fire', cell)}
+            pulseReady={canFire && pulseReady}
             ships={match.board.opponent_sunk_ships}
             shots={match.board.shots}
-            subtitle={`${match.board.opponent_sunk_ships.length} of 5 enemy ships sunk`}
+            subtitle={`${match.board.opponent_sunk_ships.length} of 5 shoals mapped`}
           />
           <Board
             key={`own-${match.id}`}
-            label="Your waters"
+            label="Your reef"
             ships={match.board.ships}
             shots={match.board.incoming_shots}
             subtitle={ownSubtitle}
@@ -364,14 +362,14 @@ const Match = () => {
     return (
       <S.Panel>
         <S.PanelHeader>
-          <TargetReticle size="medium" />
+          <SurveyMark size="medium" />
           <S.TitleSmall>
             {side === 'guest' ? `A challenge from ${match.host.username}` : 'Waiting for your opponent'}
           </S.TitleSmall>
         </S.PanelHeader>
         <S.Detail>
-          {getPlayerName(match, 'host')} challenged {getPlayerName(match, 'guest')} to Battleship. Each player has{' '}
-          {match.time_limit_seconds / 60} minutes of thinking time after placing their fleet.
+          {getPlayerName(match, 'host')} challenged {getPlayerName(match, 'guest')} to Shoal Survey. Each player has{' '}
+          {match.time_limit_seconds / 60} minutes of thinking time after placing their shoals.
         </S.Detail>
         <S.StatGroup>
           <S.Stat>
@@ -393,8 +391,8 @@ const Match = () => {
             : 'This is a free match. No coins will be taken.'}
         </S.Small>
         <S.Small>
-          After acceptance, both players have five minutes to lock their fleet. If only one is ready at the deadline,
-          that player wins. If neither is ready, both stakes are refunded.
+          After acceptance, both players have five minutes to lock their map. If only one is ready at the deadline, that
+          player wins. If neither is ready, both stakes are refunded.
         </S.Small>
         <S.PanelActions>
           {side === 'guest' ? (
@@ -422,13 +420,13 @@ const Match = () => {
     return (
       <>
         <S.Status $tone="deploy" aria-live="polite">
-          <AnchorInsignia size="medium" />
+          <FishInsignia size="medium" />
           <S.StatusCopy>
-            <strong>{ownReady ? 'Fleet locked. Waiting for your opponent.' : 'Deploy your fleet'}</strong>
+            <strong>{ownReady ? 'Map locked. Waiting for your opponent.' : 'Hide your shoals'}</strong>
             <S.Small>
               {ownReady
-                ? 'Your positions are set. Battle begins when both fleets are ready.'
-                : 'Choose a ship, then select its starting square. Rotate to change direction.'}
+                ? 'The survey begins when both maps are ready.'
+                : 'Choose a species, then select its starting square. Rotate to change direction.'}
             </S.Small>
           </S.StatusCopy>
           <S.Deadline>
@@ -439,18 +437,18 @@ const Match = () => {
         <S.PanelGrid>
           <Board
             disabled={!canPlace}
-            label="Your waters"
+            label="Your reef"
             onSelect={handlePlace}
             placement={!ownReady ? {id: selectedShip, orientation} : undefined}
             ships={ownReady ? match.board.ships : ships}
-            subtitle={ownReady ? 'Fleet locked' : `${ships.length} of 5 ships placed`}
+            subtitle={ownReady ? 'Map locked' : `${ships.length} of 5 shoals placed`}
           />
           <S.Panel>
-            <S.TitleSmall>{ownReady ? 'Ready for battle' : 'Your fleet'}</S.TitleSmall>
+            <S.TitleSmall>{ownReady ? 'Ready to survey' : 'Your shoals'}</S.TitleSmall>
             <S.Detail>
               {ownReady
-                ? 'Keep this board open. Your fleet stays hidden from your opponent.'
-                : 'Place all five ships. Ships may touch, but cannot overlap. Select a placed ship below to move it.'}
+                ? 'Keep this board open. Your shoals stay hidden from your opponent.'
+                : 'Place all five shoals. They can touch but cannot overlap. Select a species below to move its shoal.'}
             </S.Detail>
             <S.Fleet>
               {FLEET.map((ship) => {
@@ -503,7 +501,7 @@ const Match = () => {
                     type="button"
                   >
                     <Icon aria-hidden path={mdiShuffleVariant} size="18px" />
-                    Randomize fleet
+                    Randomize shoals
                   </S.Button>
                   <S.Button
                     $secondary
@@ -518,7 +516,7 @@ const Match = () => {
                     Clear
                   </S.Button>
                 </S.Actions>
-                <S.Small>Your ships cannot move after you lock the fleet.</S.Small>
+                <S.Small>Your shoals stay in place once you lock the map.</S.Small>
                 <S.PanelActions>
                   <S.LaunchButton
                     disabled={!canPlace || ships.length !== 5}
@@ -526,20 +524,20 @@ const Match = () => {
                     type="button"
                   >
                     <Icon aria-hidden path={mdiLockOutline} size="18px" />
-                    {busyAction === 'place' ? 'Locking fleet…' : 'Lock fleet & get ready'}
+                    {busyAction === 'place' ? 'Locking map…' : 'Lock map & get ready'}
                   </S.LaunchButton>
                 </S.PanelActions>
               </>
             )}
             <S.Small>
-              If only one player locks their fleet before the deadline, that player wins. If neither does, both stakes
-              are refunded.
+              If only one player locks their map before the deadline, that player wins. If neither does, both stakes are
+              refunded.
             </S.Small>
             <S.StatGroup>
               <S.Stat>
                 <span>{getPlayerName(match, side === 'host' ? 'guest' : 'host')}</span>
                 <strong>
-                  {(side === 'host' ? match.guest_ready : match.host_ready) ? 'Fleet ready' : 'Placing ships'}
+                  {(side === 'host' ? match.guest_ready : match.host_ready) ? 'Map ready' : 'Placing shoals'}
                 </strong>
               </S.Stat>
             </S.StatGroup>
@@ -557,9 +555,9 @@ const Match = () => {
       <GameResultPanel
         artwork={<ResultArtwork outcome={outcome} />}
         description={RESULT_LABELS[match.result_reason] ?? 'Match complete'}
-        game="Battleship"
+        game="Shoal Survey"
         outcome={outcome}
-        title={match.winner ? `${getPlayerName(match, match.winner)} wins the battle` : 'Match ended · stakes refunded'}
+        title={match.winner ? `${getPlayerName(match, match.winner)} wins the survey` : 'Match ended · stakes refunded'}
       >
         {match.mode === 'computer' && <ComputerRewardNotice guest={match.guest_mode} reward={match.computer_reward} />}
         {match.prize_pool_total > 0 && (
@@ -573,11 +571,11 @@ const Match = () => {
           <S.Button disabled={!canAct} onClick={() => handleAction('rematch')} type="button">
             {busyAction === 'rematch' ? 'Creating…' : rematchLabel}
           </S.Button>
-          <S.TextLink to="/battleship/home">Back to the harbor</S.TextLink>
+          <S.TextLink to="/shoal-survey/home">Back to the reef</S.TextLink>
         </GameResultActions>
         {match.mode === 'human' && (
           <GameResultNote>
-            A rematch uses the same stake and time limit. Your stake locks when you offer it; your opponent must accept
+            A rematch uses the same stake and time limit. Your stake locks when you offer it. Your opponent must accept
             again.
           </GameResultNote>
         )}
@@ -589,11 +587,11 @@ const Match = () => {
     return (
       <S.Container>
         <S.Navigation>
-          <S.TextLink to="/battleship/home">← Battleship</S.TextLink>
+          <S.TextLink to="/shoal-survey/home">← Shoal Survey</S.TextLink>
         </S.Navigation>
         <S.Panel>
           <S.PanelHeader>
-            <TargetReticle size="medium" />
+            <SurveyMark size="medium" />
             <S.TitleSmall>Sign in to open your match</S.TitleSmall>
           </S.PanelHeader>
           <S.Detail>Only the two players can view this private board.</S.Detail>
@@ -607,9 +605,9 @@ const Match = () => {
   return (
     <S.Container>
       <S.Navigation>
-        <S.TextLink to="/battleship/home">← Back to the harbor</S.TextLink>
+        <S.TextLink to="/shoal-survey/home">← Back to the reef</S.TextLink>
         <S.Actions>
-          <S.Badge>Battleship {Number.isSafeInteger(id) ? `· Match ${id}` : ''}</S.Badge>
+          <S.Badge>Shoal Survey {Number.isSafeInteger(id) ? `· Match ${id}` : ''}</S.Badge>
           <S.Sound>
             <GameSoundToggle onToggle={toggleSound} soundEnabled={soundEnabled} />
           </S.Sound>
@@ -650,7 +648,7 @@ const Match = () => {
                       {getPlayerName(match, playerSide)}
                       {side === playerSide ? ' (you)' : ''}
                     </strong>
-                    <S.Caption>{isComputer ? `${match.difficulty} computer` : 'Fleet commander'}</S.Caption>
+                    <S.Caption>{isComputer ? `${match.difficulty} computer` : 'Surveyor'}</S.Caption>
                   </S.PlayerIdentity>
                   <S.Clock>
                     <S.Timer
@@ -682,7 +680,7 @@ const Match = () => {
                 <strong>This challenge was {match.status}.</strong>
                 <p>
                   {match.stake_amount ? 'The challenger’s stake has been refunded.' : 'No coins were taken.'}{' '}
-                  <S.CalmLink to="/battleship/home">Find your next match →</S.CalmLink>
+                  <S.CalmLink to="/shoal-survey/home">Find your next match →</S.CalmLink>
                 </p>
               </S.CalmCopy>
             </S.Calm>

@@ -14,7 +14,7 @@ let root: Root;
 const onSelect = jest.fn();
 
 const render = (shots: Shot[]) => {
-  act(() => root.render(<Board label="Target waters" onSelect={onSelect} shots={shots} />));
+  act(() => root.render(<Board label="Survey area" onSelect={onSelect} shots={shots} />));
 };
 
 beforeEach(() => {
@@ -33,7 +33,7 @@ afterEach(() => {
 it('does not replay historical shots when opening a board', () => {
   render([{row: 0, column: 0, result: 'hit'}]);
   expect(container.querySelector('[data-shot-effect]')).toBeNull();
-  expect(container.querySelector('[aria-label="A1: hit"]')).toBeDisabled();
+  expect(container.querySelector('[aria-label="A1: fish spotted"]')).toBeDisabled();
 });
 
 it.each(['hit', 'miss', 'sunk'] as const)(
@@ -48,9 +48,22 @@ it.each(['hit', 'miss', 'sunk'] as const)(
     expect(container.querySelector('[data-shot-effect]')).toBeNull();
     render([{...shot}]);
     expect(container.querySelector('[data-shot-effect]')).toBeNull();
-    expect(container.querySelector('[aria-label="B3: ' + result + '"]')).toBeDisabled();
+    const label = {hit: 'fish spotted', miss: 'open water', sunk: 'shoal mapped'}[result];
+    expect(container.querySelector(`[aria-label="B3: ${label}"]`)).toBeDisabled();
   },
 );
+
+it('preserves pulse counts, including zero, on explored cells across refreshes', () => {
+  render([]);
+  const scan = {row: 4, column: 4, result: 'miss' as const, nearby: 0};
+  render([scan]);
+  expect(container.querySelector('[aria-live="polite"]')).toHaveTextContent('0 fish nearby');
+  act(() => jest.advanceTimersByTime(1500));
+  render([{...scan}]);
+  const cell = container.querySelector('[aria-label="E5: open water, 0 fish nearby"]');
+  expect(cell).toBeDisabled();
+  expect(cell).toHaveTextContent('0');
+});
 
 it('keeps targets as native labeled buttons for keyboard and touch activation', () => {
   render([]);

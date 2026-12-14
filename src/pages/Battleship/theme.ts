@@ -1,6 +1,6 @@
 import {css} from 'styled-components';
 
-// The lobby's naval command look: the hero's midnight navy, an ice-blue tactical grid and amber targeting accents
+// Deep water, turquoise sonar and coral reef accents.
 export const naval = {
   abyss: '#061323',
   amber: '#ffad6a',
@@ -18,8 +18,8 @@ export const naval = {
   kelp: '#6fdca0',
   mist: '#a9c2d4',
   silver: '#cfdbe6',
-  sonar: '#64d2ec',
-  sonarSoft: 'rgba(100, 210, 236, 0.14)',
+  sonar: '#5be5d0',
+  sonarSoft: 'rgba(91, 229, 208, 0.14)',
   steel: '#1f3d56',
   steelBright: '#33607f',
 };
@@ -35,11 +35,11 @@ export const readout = css`
   text-transform: uppercase;
 `;
 
-// A dark console with a fading tactical grid and HUD corner brackets. Content needs no extra stacking: the grid sits
+// A dark console with a fading survey grid and HUD corner brackets. Content needs no extra stacking: the grid sits
 // behind it and the brackets stay inside the padding.
 export const navalConsole = css`
   background:
-    radial-gradient(110% 70% at 100% 0%, #4da3d129, transparent 60%), linear-gradient(180deg, #0c2238, #071526);
+    radial-gradient(110% 70% at 100% 0%, #25d6b62b, transparent 60%), linear-gradient(180deg, #073342, #061b2a);
   border: 1px solid ${naval.steel};
   border-radius: 20px;
   box-shadow:

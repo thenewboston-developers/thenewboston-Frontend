@@ -1,6 +1,6 @@
 import {LetItRideAction, LetItRideHand} from 'types/casino';
 
-// Immutable Let It Ride rules, exactly as the casino deals and pays them. The backend owns the game; this copy lets the
+// Immutable Lantern Five rules, exactly as the casino deals and pays them. The backend owns the game; this copy lets the
 // browser name hands, suggest the best play and check a receipt for itself.
 export const BETS = 3;
 export const RANKS = '23456789TJQKA';

@@ -1,7 +1,7 @@
 import {FormEvent, useCallback, useEffect, useRef, useState} from 'react';
 import {useDispatch, useSelector} from 'react-redux';
 import {useNavigate} from 'react-router-dom';
-import {mdiCrosshairsGps, mdiPlay} from '@mdi/js';
+import {mdiPlay, mdiSendOutline} from '@mdi/js';
 import Icon from '@mdi/react';
 
 import {createBattleshipMatch, getBattleshipMatches} from 'api/battleship';
@@ -13,7 +13,7 @@ import {AppDispatch, UserReadSerializer} from 'types';
 import {BattleshipDifficulty, BattleshipMatch, BattleshipMode, BattleshipStatus} from 'types/battleship';
 import {isCancellationError} from 'utils/errors';
 
-import {EngagementArt, RadarScope, SonarPing, TargetReticle} from '../Emblems';
+import {RadarScope, ShoalArt, SonarPing, SurveyMark} from '../Emblems';
 import Hero from '../Hero';
 import Leaderboard from '../Leaderboard';
 import Rules from '../Rules';
@@ -23,12 +23,12 @@ import * as S from './Styles';
 
 const DIFFICULTIES: {description: string; label: string; level: number; value: BattleshipDifficulty}[] = [
   {description: 'Find your sea legs', label: 'Easy', level: 1, value: 'easy'},
-  {description: 'Hunt and target', label: 'Normal', level: 2, value: 'normal'},
-  {description: 'A calculated opponent', label: 'Hard', level: 3, value: 'hard'},
+  {description: 'Follow the clues', label: 'Normal', level: 2, value: 'normal'},
+  {description: 'Weigh every clue', label: 'Hard', level: 3, value: 'hard'},
 ];
 
 const STATUS_LABELS: Record<BattleshipStatus, string> = {
-  active: 'In battle',
+  active: 'Surveying',
   cancelled: 'Cancelled',
   declined: 'Declined',
   expired: 'Expired',
@@ -87,7 +87,7 @@ const MatchRow = ({match, selfId}: {match: BattleshipMatch; selfId?: number | nu
   if (isIncoming) label = 'Review challenge';
   if (isOutgoing) label = 'Awaiting reply';
   return (
-    <S.MatchLink to={`/battleship/matches/${match.id}`}>
+    <S.MatchLink to={`/shoal-survey/matches/${match.id}`}>
       <S.Beacon $tone={tone} aria-hidden="true" />
       <S.MatchInfo>
         <S.Opponents>
@@ -95,7 +95,7 @@ const MatchRow = ({match, selfId}: {match: BattleshipMatch; selfId?: number | nu
         </S.Opponents>
         <S.MatchMeta>
           {match.phase === 'placing' && match.status === 'active'
-            ? 'Placing fleets'
+            ? 'Placing shoals'
             : (STATUS_LABELS[match.status] ?? match.status)}{' '}
           · {match.stake_amount ? `${match.stake_amount.toLocaleString()} TNB each` : 'Free play'}
           {match.winner ? ` · ${getPlayerName(match, match.winner)} won` : ''}
@@ -267,7 +267,7 @@ const Home = () => {
         creationRequest.current = null;
         dispatch(upsertBattleshipMatch(match));
         if (amount) dispatch(getAllUserWallets()).catch(() => undefined);
-        navigate(`/battleship/matches/${match.id}`);
+        navigate(`/shoal-survey/matches/${match.id}`);
       } catch (actionError) {
         if (isCurrent()) setCreateError(getErrorMessage(actionError));
       } finally {
@@ -287,34 +287,34 @@ const Home = () => {
     <S.Container>
       <S.Navigation>
         <S.TextLink to="/games">← All games</S.TextLink>
-        <S.Badge>Naval strategy · Every shot counts</S.Badge>
+        <S.Badge>Ocean strategy · Hidden shoals</S.Badge>
       </S.Navigation>
       <Hero isCreating={!!creatingMode} onPlay={() => handleCreate(null, 'computer')} />
       {createError && <S.Error role="alert">{createError}</S.Error>}
       <S.Deck>
-        <S.Console id="battleship-computer" tabIndex={-1}>
+        <S.Console id="shoal-survey-computer" tabIndex={-1}>
           <S.ConsoleHeader>
             <RadarScope />
             <div>
-              <S.Eyebrow>Practice your tactics</S.Eyebrow>
+              <S.Eyebrow>Explore the reef</S.Eyebrow>
               <S.Title>Play the computer</S.Title>
             </div>
           </S.ConsoleHeader>
           <S.Form onSubmit={(event) => handleCreate(event, 'computer')}>
-            <S.Lead>Always free. No account needed. Learn the grid or put your tactics to the test.</S.Lead>
+            <S.Lead>Always free. No account needed. Learn how to read pulse counts and find hidden shoals.</S.Lead>
             <DifficultyOptions />
             <TimeOptions prefix="computer" />
             <S.Actions>
               <S.LaunchButton disabled={!!creatingMode} type="submit">
                 <Icon aria-hidden path={mdiPlay} size="20px" />
-                {creatingMode === 'computer' ? 'Preparing your fleet…' : 'Play free'}
+                {creatingMode === 'computer' ? 'Preparing your reef…' : 'Play free'}
               </S.LaunchButton>
             </S.Actions>
           </S.Form>
         </S.Console>
-        <S.Console id="battleship-challenge" tabIndex={-1}>
+        <S.Console id="shoal-survey-challenge" tabIndex={-1}>
           <S.ConsoleHeader>
-            <TargetReticle />
+            <SurveyMark />
             <div>
               <S.Eyebrow>Make it a rivalry</S.Eyebrow>
               <S.Title>Challenge a player</S.Title>
@@ -325,7 +325,7 @@ const Home = () => {
               <S.Lead>Create an account to challenge friends and earn TNB from eligible computer wins.</S.Lead>
               <S.AuthButtons />
               <S.Horizon>
-                <EngagementArt />
+                <ShoalArt />
               </S.Horizon>
             </>
           ) : (
@@ -365,7 +365,7 @@ const Home = () => {
               </S.Dispatch>
               <S.Actions>
                 <S.LaunchButton disabled={!!creatingMode} type="submit">
-                  <Icon aria-hidden path={mdiCrosshairsGps} size="20px" />
+                  <Icon aria-hidden path={mdiSendOutline} size="20px" />
                   {creatingMode === 'human' ? 'Sending…' : 'Send challenge'}
                 </S.LaunchButton>
               </S.Actions>

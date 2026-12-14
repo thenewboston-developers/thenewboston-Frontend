@@ -64,7 +64,7 @@ export const describeOutcome = (hand: LetItRideBet): string => {
   if (odds) return `${getHandLabel(hand.result.hand)} pays ${odds} to 1 on ${bets}`;
   const pulled = getPulled(hand);
   if (!pulled) return 'No paying hand · all three bets lost';
-  return `No paying hand · ${bets} lost, ${pulled === 1 ? '1 bet' : '2 bets'} pulled back`;
+  return `No paying hand · ${bets} lost, ${pulled === 1 ? '1 bet' : '2 bets'} banked`;
 };
 
 export const formatCountdown = (seconds: number) =>

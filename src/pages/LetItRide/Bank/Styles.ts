@@ -3,7 +3,7 @@ import styled from 'styled-components';
 import {plate, table} from '../theme';
 
 export const Figures = styled.dl`
-  background: #0c1425;
+  background: #180f1e;
   border-radius: 10px;
   font-size: 13px;
   margin: 16px 0 0;

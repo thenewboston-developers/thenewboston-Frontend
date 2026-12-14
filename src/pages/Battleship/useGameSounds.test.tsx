@@ -137,7 +137,7 @@ afterAll(() => {
   else Reflect.deleteProperty(document, 'hidden');
 });
 
-describe('optional Battleship sounds', () => {
+describe('optional Shoal Survey sounds', () => {
   it('starts silent without constructing an audio context and exposes an accessible toggle', async () => {
     await render();
     expect(api.soundEnabled).toBe(false);

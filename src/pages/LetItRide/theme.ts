@@ -1,22 +1,22 @@
 import {css} from 'styled-components';
 
 export const table = {
-  felt: '#174596',
-  feltBright: '#2964be',
-  feltDeep: '#071d49',
-  gold: '#efc36f',
-  goldLight: '#ffe3a1',
-  goldSoft: '#efc36f1a',
+  felt: '#55203e',
+  feltBright: '#90394d',
+  feltDeep: '#210f2b',
+  gold: '#ffbb62',
+  goldLight: '#ffe5a4',
+  goldSoft: '#ffbb621a',
   ink: '#251909',
-  ivory: '#f9f9fc',
+  ivory: '#fff8ef',
   line: '#ffffff1a',
   lineStrong: '#ffffff44',
   loss: '#ffa193',
-  mist: '#acb9cf',
-  night: '#0b101c',
-  nightSoft: '#131d30',
+  mist: '#d2bacd',
+  night: '#140e1b',
+  nightSoft: '#271a2b',
   red: '#c6323f',
-  rim: '#29354a',
+  rim: '#4b3047',
   spade: '#15171c',
   win: '#6ce4ae',
 };
@@ -52,7 +52,7 @@ export const toolButton = css`
   background: transparent;
   border: 1px solid transparent;
   border-radius: 9px;
-  color: #d4dded;
+  color: #eed8df;
   cursor: pointer;
   display: inline-flex;
   font: inherit;

@@ -4,7 +4,7 @@ import {plate, table, tablePanel} from '../theme';
 
 export const Basis = styled.p`
   align-items: center;
-  background: #0c1425;
+  background: #180f1e;
   border-radius: 9px;
   color: ${table.mist};
   display: flex;

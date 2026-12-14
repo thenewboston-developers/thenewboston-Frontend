@@ -1,16 +1,26 @@
 import axios from 'axios';
 
-import {BattleshipMatch, BattleshipSide, Cell, Ship, ShipId} from 'types/battleship';
+import {BattleshipMatch, BattleshipSide, Cell, Ship, ShipId, Shot} from 'types/battleship';
 
+// Saved maps and match receipts use the original API keys. Show only species names to players.
 export const FLEET: {id: ShipId; name: string; length: number}[] = [
-  {id: 'carrier', name: 'Carrier', length: 5},
-  {id: 'battleship', name: 'Battleship', length: 4},
-  {id: 'cruiser', name: 'Cruiser', length: 3},
-  {id: 'submarine', name: 'Submarine', length: 3},
-  {id: 'destroyer', name: 'Destroyer', length: 2},
+  {id: 'carrier', name: 'Sardines', length: 5},
+  {id: 'battleship', name: 'Anchovies', length: 4},
+  {id: 'cruiser', name: 'Mackerel', length: 3},
+  {id: 'submarine', name: 'Snapper', length: 3},
+  {id: 'destroyer', name: 'Tuna', length: 2},
 ];
 
 export const cellLabel = ({row, column}: Cell): string => `${String.fromCharCode(65 + row)}${column + 1}`;
+
+export const describeScan = (scan: Shot): string => {
+  let result = scan.result === 'hit' ? 'Fish spotted' : 'Open water';
+  if (scan.result === 'sunk') {
+    const species = FLEET.find(({id}) => id === scan.ship_id)?.name;
+    result = species ? `${species} mapped` : 'Shoal mapped';
+  }
+  return scan.nearby === undefined ? result : `${result} · ${scan.nearby} fish nearby`;
+};
 
 export const formatClock = (milliseconds: number): string => {
   const seconds = Math.max(0, Math.ceil(milliseconds / 1000));

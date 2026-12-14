@@ -48,7 +48,7 @@ afterEach(() => {
   else Reflect.deleteProperty(window, 'AudioContext');
 });
 
-it('keeps the games independent and previews a chip only when Let It Ride sound is enabled', () => {
+it('keeps the games independent and previews a chip only when Lantern Five sound is enabled', () => {
   render();
   ride.sounds.card();
   blackjack.sounds.chip();

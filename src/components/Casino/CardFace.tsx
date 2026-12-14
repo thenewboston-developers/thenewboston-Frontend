@@ -111,7 +111,7 @@ const renderCenter = (rank: string, suit: Suit, ink: string): ReactNode => {
   return renderCourt(rank, suit, ink);
 };
 
-// A suit is always the last letter. Let It Ride writes a ten as "T" and Blackjack as "10".
+// A suit is always the last letter. Lantern Five writes a ten as "T" and Blackjack as "10".
 const CardFace = memo(({card}: {card: string}) => {
   const rank = card[0] === 'T' ? '10' : card.slice(0, -1);
   const suit = card.slice(-1) as Suit;

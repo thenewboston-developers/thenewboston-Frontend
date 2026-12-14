@@ -19,21 +19,21 @@ interface Voice {
 
 type AudioWindow = Window & {webkitAudioContext?: typeof AudioContext};
 
-// Short, locally synthesized naval effects: no media downloads or autoplay.
+// Short, locally synthesized sonar pings and ascending discovery chimes: no media downloads or autoplay.
 const SOUNDS: Record<GameSound, Pulse[]> = {
-  fire: [{at: 0, duration: 0.16, frequency: 95, level: 0.8, texture: 0.7}],
+  fire: [{at: 0, duration: 0.16, frequency: 880, level: 0.43, texture: 0.03}],
   hit: [
-    {at: 0, duration: 0.3, frequency: 65, level: 1, texture: 0.85},
-    {at: 0.07, duration: 0.22, frequency: 120, level: 0.5, texture: 0.75},
+    {at: 0, duration: 0.3, frequency: 523, level: 0.55, texture: 0.04},
+    {at: 0.07, duration: 0.22, frequency: 659, level: 0.5, texture: 0.03},
   ],
   miss: [
-    {at: 0, duration: 0.2, frequency: 470, level: 0.45, texture: 0.8},
-    {at: 0.09, duration: 0.22, frequency: 780, level: 0.25, texture: 0.55},
+    {at: 0, duration: 0.2, frequency: 392, level: 0.4, texture: 0.13},
+    {at: 0.09, duration: 0.22, frequency: 294, level: 0.25, texture: 0.12},
   ],
   sunk: [
-    {at: 0, duration: 0.4, frequency: 55, level: 1, texture: 0.85},
-    {at: 0.12, duration: 0.32, frequency: 95, level: 0.65, texture: 0.8},
-    {at: 0.3, duration: 0.34, frequency: 180, level: 0.35, texture: 0.55},
+    {at: 0, duration: 0.4, frequency: 523, level: 0.56, texture: 0.02},
+    {at: 0.12, duration: 0.32, frequency: 659, level: 0.52, texture: 0.02},
+    {at: 0.3, duration: 0.34, frequency: 784, level: 0.47, texture: 0.02},
   ],
 };
 

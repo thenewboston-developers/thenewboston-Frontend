@@ -54,7 +54,7 @@ it.each([
   ['test-client', 5544, 6, 0.2, [0, 0, 0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 0, 0]],
   ['v2-edge-34163', 0, 0, 1000, Array(16).fill(0)],
 ] as const)(
-  'verifies exact Plinko v2 partial and jackpot returns for %s',
+  'verifies exact Lumen Switchback v2 partial and jackpot returns for %s',
   async (clientSeed, draw, slot, multiplier, path) => {
     const receipt: CasinoBet = {
       ...bet,
@@ -69,7 +69,7 @@ it.each([
     };
     await expect(verifyCasinoReceipt(receipt, hash)).resolves.toContain('Verified:');
     await expect(verifyCasinoReceipt({...receipt, amount: 6, total_stake: 6}, hash)).rejects.toThrow(
-      'invalid Plinko wager',
+      'invalid Lumen Switchback wager',
     );
   },
 );
@@ -119,7 +119,7 @@ const plinko = {
   result: {draw: 366, path: [0, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1, 0], slot: 6, multiplier: 0},
 };
 
-it('reproduces the independent backend Plinko vector, including every bounce in order', async () => {
+it('reproduces the independent backend Lumen Switchback vector, including every turn in order', async () => {
   await expect(verifyCasinoReceipt(plinko, hash)).resolves.toContain(
     'pre-bet commitment, result, and payout all match',
   );
@@ -149,16 +149,19 @@ it.each([
     path: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
     slot: 12,
   },
-])('verifies the independent Plinko payout for pocket $slot', async ({clientSeed, draw, multiplier, path, slot}) => {
-  const win = {
-    ...plinko,
-    fairness: {...plinko.fairness, client_seed: clientSeed},
-    payout: plinko.amount * multiplier,
-    profit: plinko.amount * multiplier - plinko.total_stake,
-    result: {draw, multiplier, path, slot},
-  };
-  await expect(verifyCasinoReceipt(win, hash)).resolves.toContain('Verified:');
-});
+])(
+  'verifies the independent Lumen Switchback payout for exit $slot',
+  async ({clientSeed, draw, multiplier, path, slot}) => {
+    const win = {
+      ...plinko,
+      fairness: {...plinko.fairness, client_seed: clientSeed},
+      payout: plinko.amount * multiplier,
+      profit: plinko.amount * multiplier - plinko.total_stake,
+      result: {draw, multiplier, path, slot},
+    };
+    await expect(verifyCasinoReceipt(win, hash)).resolves.toContain('Verified:');
+  },
+);
 
 it.each([
   {field: 'draw', receipt: {...plinko, result: {...plinko.result, draw: 367}}},
@@ -171,11 +174,11 @@ it.each([
   {field: 'payout', receipt: {...plinko, payout: 1, profit: -9}},
   {field: 'profit', receipt: {...plinko, profit: 0}},
   {field: 'selection', receipt: {...plinko, selection: {type: 'black'}}},
-])('rejects a Plinko receipt with an altered $field', async ({receipt}) => {
+])('rejects a Lumen Switchback receipt with an altered $field', async ({receipt}) => {
   await expect(verifyCasinoReceipt(receipt, hash)).rejects.toThrow();
 });
 
-it('rejects unsupported Plinko rules and substituted pre-bet commitments', async () => {
+it('rejects unsupported Lumen Switchback rules and substituted pre-bet commitments', async () => {
   await expect(verifyCasinoReceipt({...plinko, rules_version: 3}, hash)).rejects.toThrow('unsupported rules version');
   await expect(verifyCasinoReceipt(plinko, 'ff'.repeat(32))).rejects.toThrow('committed hash');
 });

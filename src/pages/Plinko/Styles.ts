@@ -6,7 +6,7 @@ import {colors, pagePadding} from 'styles';
 
 const focus = css`
   &:focus-visible {
-    outline: 3px solid #6ce0c4;
+    outline: 3px solid #5fe7ff;
     outline-offset: 3px;
   }
 `;
@@ -41,7 +41,7 @@ export const AuthButtons = styled(UAuthButtons)`
     border-color: #5b7c85;
 
     &:hover {
-      background: #244752;
+      background: #3b386a;
     }
   }
 `;
@@ -55,7 +55,7 @@ export const BackLink = styled(Link)`
 
 export const Board = styled.div`
   margin: 0 auto;
-  max-width: 840px;
+  max-width: 640px;
   width: 100%;
 
   svg {
@@ -69,17 +69,21 @@ export const Board = styled.div`
 export const BoardColumn = styled.div`
   align-content: center;
   background:
-    radial-gradient(ellipse at 50% 42%, rgba(55, 139, 131, 0.14), transparent 65%),
-    linear-gradient(155deg, #142f3b, #0d202b 65%);
+    radial-gradient(ellipse at 36% 47%, #20437580, transparent 44%),
+    radial-gradient(ellipse at 68% 53%, #4b2b8d99, transparent 46%), linear-gradient(155deg, #191944, #11102f 65%);
   display: grid;
   min-width: 0;
   padding: 24px 12px 18px;
   position: relative;
+
+  @container lumen (max-width: 460px) {
+    padding: 18px 4px;
+  }
 `;
 
 export const BoardHeader = styled.div`
   align-items: center;
-  color: #89adb5;
+  color: #aaaed7;
   display: flex;
   font-size: 11px;
   font-weight: 600;
@@ -98,7 +102,7 @@ export const BoardHeader = styled.div`
 
 export const BoardToolbar = styled.div`
   align-items: center;
-  color: #a2bcc3;
+  color: #bdc4e8;
   display: flex;
   font-size: 12px;
   gap: 12px;
@@ -107,8 +111,8 @@ export const BoardToolbar = styled.div`
 `;
 
 export const Button = styled.button`
-  background: #18343f;
-  border: 1px solid #36545c;
+  background: #24224b;
+  border: 1px solid #49467e;
   border-radius: 9px;
   color: #d7e8eb;
   cursor: pointer;
@@ -118,7 +122,7 @@ export const Button = styled.button`
   transition: background 0.15s ease;
 
   &:hover:not(:disabled) {
-    background: #244752;
+    background: #3b386a;
   }
 
   &:disabled {
@@ -129,14 +133,14 @@ export const Button = styled.button`
 `;
 
 export const Card = styled.section`
-  background: #102731;
-  border: 1px solid #28434c;
+  background: #161637;
+  border: 1px solid #373766;
   border-radius: 18px;
   color: #e2eff0;
   min-width: 0;
   padding: 24px;
 
-  @container plinko (max-width: 400px) {
+  @container lumen (max-width: 400px) {
     padding: 16px;
   }
 
@@ -148,23 +152,23 @@ export const Card = styled.section`
 `;
 
 export const Controls = styled.form`
-  background: #142b35;
-  border-right: 1px solid #2a444d;
+  background: #171738;
+  border-right: 1px solid #373766;
   display: flex;
   flex-direction: column;
   gap: 22px;
   min-width: 0;
   padding: 28px;
 
-  @container plinko (max-width: 780px) {
+  @container lumen (max-width: 780px) {
     border-right: 0;
-    border-top: 1px solid #2a444d;
+    border-top: 1px solid #373766;
     padding: 22px;
   }
 `;
 
 export const Details = styled.details`
-  border-top: 1px solid #2a444d;
+  border-top: 1px solid #373766;
   color: #a8c3ca;
   font-size: 12px;
   margin-top: 16px;
@@ -177,7 +181,7 @@ export const Details = styled.details`
   }
 
   pre {
-    background: #0a1d26;
+    background: #0f0f2a;
     border-radius: 8px;
     font-size: 11px;
     max-height: 250px;
@@ -188,44 +192,24 @@ export const Details = styled.details`
   }
 `;
 
-export const DropButton = styled.button`
-  align-items: center;
-  background: linear-gradient(135deg, #8aeac8, #5bd1b7);
-  border: 0;
-  border-radius: 12px;
-  box-shadow: 0 6px 20px rgba(67, 202, 171, 0.12);
-  color: #113e39;
-  cursor: pointer;
-  display: flex;
-  font-size: 16px;
-  font-weight: 800;
-  gap: 10px;
-  justify-content: center;
-  min-height: 56px;
-  padding: 16px;
-  transition: filter 0.15s ease;
-  width: 100%;
+export const Exits = styled.div`
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 
-  span {
-    font-size: 12px;
-    font-weight: 600;
+  button {
+    font-size: 16px;
   }
 
-  &:hover:not(:disabled) {
-    filter: brightness(1.08);
+  button[aria-pressed='true'] {
+    border-color: #5fe7ff;
+    color: #5fe7ff;
+    opacity: 1;
   }
-
-  &:disabled {
-    background: #32544e;
-    box-shadow: none;
-    color: #9ebcb3;
-    cursor: not-allowed;
-  }
-  ${focus}
 `;
 
 export const Eyebrow = styled.p`
-  color: #77a7b1;
+  color: #a5a7f3;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.16em;
@@ -245,12 +229,12 @@ export const Field = styled.div`
 `;
 
 export const Floor = styled.div`
-  background: #0a1d26;
+  background: #0f0f2a;
   border: 1px solid #29424b;
   border-radius: 24px;
   box-shadow: 0 18px 48px rgba(12, 30, 40, 0.14);
   color: #ecf5f5;
-  container: plinko / inline-size;
+  container: lumen / inline-size;
   overflow: hidden;
 `;
 
@@ -278,7 +262,7 @@ export const Header = styled.header`
 `;
 
 export const Input = styled.input`
-  background: #0b202a;
+  background: #100f29;
   border: 1px solid #3a5963;
   border-radius: 10px;
   color: #eef7f6;
@@ -291,11 +275,47 @@ export const Input = styled.input`
   ${focus}
 `;
 
+export const LaunchButton = styled.button`
+  align-items: center;
+  background: linear-gradient(135deg, #5fe7ff, #bbabff);
+  border: 0;
+  border-radius: 12px;
+  box-shadow: 0 6px 20px rgba(67, 202, 171, 0.12);
+  color: #141233;
+  cursor: pointer;
+  display: flex;
+  font-size: 16px;
+  font-weight: 800;
+  gap: 10px;
+  justify-content: center;
+  min-height: 56px;
+  padding: 16px;
+  transition: filter 0.15s ease;
+  width: 100%;
+
+  span {
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  &:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
+
+  &:disabled {
+    background: #303058;
+    box-shadow: none;
+    color: #babeef;
+    cursor: not-allowed;
+  }
+  ${focus}
+`;
+
 export const Layout = styled.div`
   display: grid;
   grid-template-columns: minmax(270px, 0.8fr) minmax(0, 2fr);
 
-  @container plinko (max-width: 780px) {
+  @container lumen (max-width: 780px) {
     display: flex;
     flex-direction: column-reverse;
   }
@@ -307,14 +327,27 @@ export const Lower = styled.div`
   grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
   padding: 20px;
 
-  @container plinko (max-width: 780px) {
+  @container lumen (max-width: 780px) {
     grid-template-columns: minmax(0, 1fr);
     padding: 14px;
   }
 `;
 
+export const Modes = styled.div`
+  border-bottom: 1px solid #373766;
+  display: flex;
+  gap: 8px;
+  padding: 14px 18px;
+
+  button[aria-pressed='true'] {
+    background: #343463;
+    border-color: #5fe7ff;
+    color: #5fe7ff;
+  }
+`;
+
 export const Note = styled.p`
-  color: #a2bcc3;
+  color: #bdc4e8;
   font-size: 12px;
   line-height: 1.7;
   margin: 8px 0 0;
@@ -341,7 +374,7 @@ export const QuickBets = styled.div`
 export const Result = styled.div`
   align-items: center;
   background: rgba(4, 18, 26, 0.4);
-  border: 1px solid #2a454e;
+  border: 1px solid #373766;
   border-radius: 12px;
   display: flex;
   flex-wrap: wrap;
@@ -358,12 +391,12 @@ export const Result = styled.div`
   }
 
   span {
-    color: #91b0b8;
+    color: #babeef;
     font-size: 12px;
   }
 
   &[data-won='true'] {
-    border-color: #668f66;
+    border-color: #d09e6a;
 
     strong {
       color: #ffe0a1;
@@ -373,8 +406,8 @@ export const Result = styled.div`
 
 export const SoundButton = styled.button`
   align-items: center;
-  background: #18343f;
-  border: 1px solid #36545c;
+  background: #24224b;
+  border: 1px solid #49467e;
   border-radius: 999px;
   color: #d7e8eb;
   cursor: pointer;
@@ -384,12 +417,12 @@ export const SoundButton = styled.button`
   padding: 8px 12px;
 
   &[aria-pressed='true'] {
-    border-color: #6ce0c4;
-    color: #8aeac8;
+    border-color: #5fe7ff;
+    color: #5fe7ff;
   }
 
   &:hover {
-    background: #244752;
+    background: #3b386a;
   }
   ${focus}
 `;
@@ -401,7 +434,7 @@ export const Stat = styled.div`
   justify-content: space-between;
 
   span {
-    color: #9ebcc3;
+    color: #babeef;
     font-size: 12px;
   }
 
@@ -459,7 +492,7 @@ export const Table = styled.table`
   }
 
   td {
-    border-top: 1px solid #28434c;
+    border-top: 1px solid #373766;
     padding: 12px 6px;
   }
 
@@ -478,4 +511,22 @@ export const TableScroll = styled.div`
   max-width: 100%;
   overflow-x: auto;
   ${focus}
+`;
+
+export const Turns = styled.ol`
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li {
+    background: #10102d;
+    border-radius: 8px;
+    color: #5fe7ff;
+    display: grid;
+    padding: 12px 0;
+    place-items: center;
+  }
 `;

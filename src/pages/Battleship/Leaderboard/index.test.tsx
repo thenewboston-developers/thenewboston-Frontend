@@ -60,7 +60,7 @@ afterEach(() => {
   container.remove();
 });
 
-it('ranks Battleship earners and gives the top five ranks a ship of the fleet', async () => {
+it('ranks Shoal Survey earners and gives the top five ranks species badges', async () => {
   getEarningsMock.mockResolvedValue(
     createPage([
       createEntry(4, {rank: 1, rewarded_wins: 123, total_earned: 1230}),
@@ -75,11 +75,11 @@ it('ranks Battleship earners and gives the top five ranks a ship of the fleet', 
   const rows = Array.from(container.querySelectorAll('tbody tr'));
   expect(rows.map((row) => row.querySelector('td')!.textContent)).toEqual(['#1', '#1', '#3', '#5', '#6']);
   expect(rows.map((row) => row.querySelectorAll('td')[2].textContent)).toEqual([
-    'Carrier',
-    'Carrier',
-    'Cruiser',
-    'Destroyer',
-    'Escort',
+    'Sardines',
+    'Sardines',
+    'Mackerel',
+    'Tuna',
+    'Diver',
   ]);
   expect(rows[0].querySelectorAll('td')[2].querySelectorAll('i')).toHaveLength(5);
   expect(rows[0]).toHaveTextContent('123 rewarded wins');
@@ -87,7 +87,7 @@ it('ranks Battleship earners and gives the top five ranks a ship of the fleet', 
   expect(rows[0].querySelector('td:last-child')).toHaveTextContent(`${(1230).toLocaleString()}TNB`);
   expect(rows[0].querySelector('a[href="/profile/4"][aria-hidden="true"]')).toHaveAttribute('tabindex', '-1');
   expect(rows[0].querySelector('a[href="/profile/4"]:not([aria-hidden])')).toHaveTextContent('Captain 4');
-  expect(container.querySelector('#battleship-earners-title')).toHaveTextContent('Top admirals');
+  expect(container.querySelector('#shoal-survey-earners-title')).toHaveTextContent('Top surveyors');
   expect(container.querySelector('nav[aria-label="Pagination"]')).toBeNull();
 });
 
@@ -126,6 +126,6 @@ it('pages through earners while keeping the server ranks', async () => {
   await click('[aria-label="Next page"]');
   expect(getEarningsMock.mock.calls.map(([, page]) => page)).toEqual([1, 2]);
   expect(container.querySelector('tbody tr td')).toHaveTextContent('#11');
-  expect(container.querySelector('tbody tr')).toHaveTextContent('Escort');
+  expect(container.querySelector('tbody tr')).toHaveTextContent('Diver');
   expect(container.querySelector('[aria-label="Page 2 of 2"]')).toHaveAttribute('aria-current', 'page');
 });

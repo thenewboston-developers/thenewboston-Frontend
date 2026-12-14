@@ -3,30 +3,49 @@ import {Fragment, useEffect, useRef, useState} from 'react';
 import {Cell, Ship, Shot} from 'types/battleship';
 
 import * as S from './Styles';
-import {canPlaceShip, cellLabel, shipCells} from './utils';
+import {canPlaceShip, cellLabel, describeScan, shipCells} from './utils';
 
-const SHOT_LABELS = {hit: 'Direct hit!', miss: 'Splash. Open water.', sunk: 'Ship sunk!'};
+const CELL_LABELS: Record<S.CellState, string> = {
+  hit: 'fish spotted',
+  miss: 'open water',
+  ship: 'hidden fish',
+  sunk: 'shoal mapped',
+  water: 'water',
+};
 
 interface Props {
   disabled?: boolean;
   label: string;
   onSelect?: (cell: Cell) => void;
   placement?: Pick<Ship, 'id' | 'orientation'>;
+  pulseReady?: boolean;
   selected?: Cell | null;
   ships?: Ship[];
   shots?: Shot[];
   subtitle?: string;
 }
 
-const Board = ({disabled = false, label, onSelect, placement, selected, ships = [], shots = [], subtitle}: Props) => {
+const Board = ({
+  disabled = false,
+  label,
+  onSelect,
+  placement,
+  pulseReady,
+  selected,
+  ships = [],
+  shots = [],
+  subtitle,
+}: Props) => {
   const [effects, setEffects] = useState<Shot[]>([]);
   const [hovered, setHovered] = useState<Cell | null>(null);
   const previousShots = useRef(new Set(shots.map(cellLabel)));
+  const latest = effects[effects.length - 1];
   const occupied = new Set(ships.flatMap(shipCells).map(cellLabel));
   const preview = placement && hovered ? {...placement, ...hovered} : null;
   const previewCells = new Set(preview ? shipCells(preview).map(cellLabel) : []);
   const previewValid = preview ? canPlaceShip(preview, ships) : true;
   const shotMap = new Map(shots.map((shot) => [cellLabel(shot), shot]));
+  const pulseCenter = pulseReady && hovered && !shotMap.has(cellLabel(hovered)) ? hovered : null;
   const sunk = new Set(
     ships
       .filter((ship) =>
@@ -57,7 +76,12 @@ const Board = ({disabled = false, label, onSelect, placement, selected, ships = 
         <h2>{label}</h2>
         <span>{subtitle}</span>
       </S.BoardTitle>
-      <S.BoardGrid aria-label={label} onMouseLeave={() => setHovered(null)} role="group">
+      <S.BoardGrid
+        aria-label={label}
+        onBlur={() => setHovered(null)}
+        onMouseLeave={() => setHovered(null)}
+        role="group"
+      >
         <span />
         {Array.from({length: 10}, (_, column) => (
           <S.BoardLabel key={column}>{column + 1}</S.BoardLabel>
@@ -72,9 +96,10 @@ const Board = ({disabled = false, label, onSelect, placement, selected, ships = 
               const state: S.CellState = sunk.has(coordinate)
                 ? 'sunk'
                 : (shot?.result ?? (occupied.has(coordinate) ? 'ship' : 'water'));
-              let marker = '';
-              if (state === 'miss') marker = '•';
-              if (state === 'hit' || state === 'sunk') marker = '×';
+              const pulseNeighbor =
+                !!pulseCenter && Math.max(Math.abs(pulseCenter.row - row), Math.abs(pulseCenter.column - column)) === 1;
+              const count = shot?.nearby;
+              const clue = count === undefined ? '' : `, ${count} fish nearby`;
               const isSelected = selected?.row === row && selected.column === column;
               const effect = effects.find((event) => cellLabel(event) === coordinate);
               return (
@@ -82,9 +107,10 @@ const Board = ({disabled = false, label, onSelect, placement, selected, ships = 
                   $aim={!placement && !!onSelect}
                   $invalid={previewCells.has(coordinate) && !previewValid}
                   $preview={previewCells.has(coordinate)}
+                  $pulseNeighbor={pulseNeighbor}
                   $selected={isSelected}
                   $state={state}
-                  aria-label={`${coordinate}: ${state}${isSelected ? ', selected' : ''}`}
+                  aria-label={`${coordinate}: ${CELL_LABELS[state]}${clue}${isSelected ? ', selected' : ''}`}
                   aria-pressed={placement ? isSelected : undefined}
                   disabled={disabled || !onSelect || (!placement && !!shot)}
                   key={column}
@@ -93,7 +119,14 @@ const Board = ({disabled = false, label, onSelect, placement, selected, ships = 
                   onMouseEnter={() => setHovered(cell)}
                   type="button"
                 >
-                  <span aria-hidden="true">{marker}</span>
+                  {state === 'miss' && count === undefined && <span aria-hidden="true">•</span>}
+                  {state !== 'water' && state !== 'miss' && (
+                    <svg aria-hidden="true" fill="currentColor" viewBox="0 0 28 20" width="78%">
+                      <path d="M2 2 9 8Q18 -2 27 10Q18 22 9 12L2 18 4 10Z" />
+                      <circle cx="21" cy="9" fill="#072335" r="1.4" />
+                    </svg>
+                  )}
+                  {count !== undefined && <S.PulseCount aria-hidden="true">{count}</S.PulseCount>}
                   {effect && (
                     <S.ShotEffect $result={effect.result} aria-hidden="true" data-shot-effect={effect.result}>
                       <span />
@@ -107,27 +140,25 @@ const Board = ({disabled = false, label, onSelect, placement, selected, ships = 
           </Fragment>
         ))}
       </S.BoardGrid>
-      <S.ShotReport aria-live="polite">
-        {effects.length > 0 &&
-          `${cellLabel(effects[effects.length - 1])} · ${SHOT_LABELS[effects[effects.length - 1].result]}`}
-      </S.ShotReport>
+      <S.ShotReport aria-live="polite">{latest && `${cellLabel(latest)} · ${describeScan(latest)}`}</S.ShotReport>
       <S.Legend>
         <span>
           <S.Swatch $state="miss" aria-hidden="true" />
-          Miss
+          Open water
         </span>
         <span>
           <S.Swatch $state="hit" aria-hidden="true" />
-          Hit
+          Fish spotted
         </span>
         <span>
           <S.Swatch $state="sunk" aria-hidden="true" />
-          Sunk
+          Shoal mapped
         </span>
-        {ships.length > 0 && (
+        {shots.some((scan) => scan.nearby !== undefined) && <span>Numbers count adjacent fish</span>}
+        {occupied.size > sunk.size && (
           <span>
             <S.Swatch $state="ship" aria-hidden="true" />
-            Ship
+            Hidden fish
           </span>
         )}
       </S.Legend>

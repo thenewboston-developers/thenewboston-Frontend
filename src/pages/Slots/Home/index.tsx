@@ -5,6 +5,7 @@ import FundControls from 'components/Casino/FundControls';
 import CasinoSession from 'components/Casino/Session';
 import useCasinoWager from 'components/Casino/useCasinoWager';
 import {CasinoBet} from 'types/casino';
+import {getCasinoGameName} from 'utils/casino';
 
 import {CoinCanvas, CoinCanvasHandle, WinBanner} from '../Celebration';
 import History from '../History';
@@ -307,7 +308,7 @@ const SlotsGame = () => {
               {isAuthenticated && pending && (
                 <S.Pending>
                   <p>
-                    A {pending.payload.amount.toLocaleString()} TNB {pending.payload.game.replace(/_/g, ' ')} bet is
+                    A {pending.payload.amount.toLocaleString()} TNB {getCasinoGameName(pending.payload.game)} bet is
                     awaiting confirmation. Retrying uses the same wager, even after refreshing this page.
                   </p>
                   <S.RetryButton disabled={spinning} onClick={() => handleSpin()} type="button">

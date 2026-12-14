@@ -11,6 +11,7 @@ import Felt from '../Felt';
 import Hands from '../Hands';
 import {prefersReducedMotion, useCountUp} from '../hooks';
 import Paytable from '../Paytable';
+import Puzzle from '../Puzzle';
 import Rules from '../Rules';
 import useLetItRide, {isLetItRideBet} from '../useLetItRide';
 import useSounds from '../useSounds';
@@ -33,7 +34,7 @@ const readHints = () => {
 };
 
 /**
- * The Let It Ride table: five cards, three bets and the two decisions in between. The casino fixes the whole deal when
+ * The Lantern Five table: five cards, three bets and the two decisions in between. The casino fixes the whole deal when
  * the bets are placed; the table shows three cards, turns a community card after each decision, and only shows what a
  * hand paid once its last card has finished turning.
  */
@@ -176,7 +177,7 @@ const Table = () => {
   if (seat.loadError) blocker = 'Refresh the casino status before placing a bet.';
   else if (!summary || !game) blocker = 'Opening the table…';
   else if (!summary.fund.enabled) blocker = 'The casino is closed to new wagers.';
-  else if (!game.enabled) blocker = 'Let It Ride is currently closed.';
+  else if (!game.enabled) blocker = 'Lantern Five is currently closed.';
   else if (!seat.isSupported) blocker = 'This table has updated rules. Refresh the page before placing a new wager.';
   else if (seat.maxUnit < seat.minUnit)
     blocker = 'The casino fund cannot cover the minimum bets right now. Please check back later.';
@@ -213,7 +214,7 @@ const Table = () => {
             onClick={() => handleAct('pull')}
             type="button"
           >
-            Pull back
+            Bank
             <small>Return {formatTnb(bet)} at the end</small>
           </S.ChoiceButton>
           <S.ChoiceButton
@@ -223,14 +224,14 @@ const Table = () => {
             onClick={() => handleAct('ride')}
             type="button"
           >
-            Let it ride
-            <small>Keep {formatTnb(bet)} in play</small>
+            Keep
+            <small>Leave {formatTnb(bet)} in play</small>
           </S.ChoiceButton>
         </S.Choices>
         {advice && (
           <S.Advice>
             <Lightbulb aria-hidden size={16} />
-            Best play: {advice === 'ride' ? 'let it ride' : 'pull back'}
+            Best play is to {advice === 'ride' ? 'keep' : 'bank'}
             {madeHand ? ' — this hand already pays and cannot lose.' : '.'}
           </S.Advice>
         )}
@@ -242,7 +243,7 @@ const Table = () => {
   const renderBetting = () => (
     <>
       <S.Meta>
-        <S.BetLabel id="let-it-ride-bet-label">
+        <S.BetLabel id="lantern-five-bet-label">
           Each bet
           {seat.maxUnit >= seat.minUnit && (
             <span>
@@ -262,7 +263,7 @@ const Table = () => {
           >
             <Minus aria-hidden size={18} />
           </S.StepButton>
-          <S.BetValue aria-labelledby="let-it-ride-bet-label" aria-live="polite" role="status">
+          <S.BetValue aria-labelledby="lantern-five-bet-label" aria-live="polite" role="status">
             {seat.unit.toLocaleString()} <span>TNB</span>
           </S.BetValue>
           <S.StepButton
@@ -323,7 +324,7 @@ const Table = () => {
       return (
         <>
           <S.Note>
-            Your decision to {pendingAction.payload.action === 'ride' ? 'let it ride' : 'pull back'} is awaiting
+            Your decision to {pendingAction.payload.action === 'ride' ? 'keep' : 'bank'} the bet is awaiting
             confirmation. Retrying sends the same decision, which can only be applied once.
           </S.Note>
           <S.DealButton disabled={seat.isBusy || seat.storageError} onClick={() => handleAct()} type="button">
@@ -373,11 +374,11 @@ const Table = () => {
     if (!hand || !isOver || !shownHand) return null;
     const pulled = getPulled(hand);
     return (
-      <S.Outcome $won={hand.profit > 0} data-testid="let-it-ride-outcome">
+      <S.Outcome $won={hand.profit > 0} data-testid="lantern-five-outcome">
         <strong>{hand.profit > 0 ? `${winnings.toLocaleString()} TNB returned` : describeOutcome(hand)}</strong>
         <span>
           {hand.profit > 0 ? describeOutcome(hand) : `${formatTnb(hand.total_stake)} staked`}
-          {hand.profit > 0 && pulled > 0 && ` · ${pulled === 1 ? '1 bet' : '2 bets'} pulled back`}
+          {hand.profit > 0 && pulled > 0 && ` · ${pulled === 1 ? '1 bet' : '2 bets'} banked`}
           {hand.settlement_reason === 'timeout' && ' · finished for you when the time ran out'}
         </span>
       </S.Outcome>
@@ -386,7 +387,7 @@ const Table = () => {
 
   return (
     <>
-      <S.Console aria-label="Let It Ride table" id="let-it-ride-table">
+      <S.Console aria-label="Lantern Five table" id="lantern-five-table">
         <S.Header>
           <S.Navigation>
             <S.BackLink aria-label="All games" to="/games">
@@ -443,6 +444,11 @@ const Table = () => {
                   Refresh casino status
                 </S.GhostButton>
               )}
+              <Puzzle
+                cards={shownHand ? visibleCards : []}
+                isTurning={isTurning}
+                key={shownHand?.request_id ?? 'practice'}
+              />
             </S.Rail>
           </S.FeltColumn>
           <Paytable

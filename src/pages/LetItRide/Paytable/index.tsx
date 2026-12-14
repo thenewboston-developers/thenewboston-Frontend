@@ -17,15 +17,15 @@ interface PaytableProps {
 }
 
 const Paytable = ({bet, held, riding, rulesVersion, won}: PaytableProps) => (
-  <S.Paytable aria-labelledby="let-it-ride-paytable-heading">
-    <P.PanelHeading id="let-it-ride-paytable-heading">
+  <S.Paytable aria-labelledby="lantern-five-paytable-heading">
+    <P.PanelHeading id="lantern-five-paytable-heading">
       <Trophy aria-hidden size={20} />
       Paytable
     </P.PanelHeading>
     <S.Basis>
       {riding === 1 ? '1 bet' : `${riding} bets`} × {formatTnb(bet)}
       <strong>
-        {formatTnb(riding * bet)} {riding < BETS ? 'riding' : 'total'}
+        {formatTnb(riding * bet)} {riding < BETS ? 'in play' : 'total'}
       </strong>
     </S.Basis>
     <S.Table>
@@ -53,7 +53,7 @@ const Paytable = ({bet, held, riding, rulesVersion, won}: PaytableProps) => (
         })}
       </tbody>
     </S.Table>
-    <S.Footnote>Wins show profit. Winning bets and pulled bets are also returned.</S.Footnote>
+    <S.Footnote>Wins show profit. Winning bets and banked bets are also returned.</S.Footnote>
   </S.Paytable>
 );
 

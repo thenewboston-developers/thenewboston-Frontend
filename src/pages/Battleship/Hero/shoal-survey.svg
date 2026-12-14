@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600">
+  <defs>
+    <radialGradient id="water" cx="67%" cy="23%" r="71%">
+      <stop stop-color="#159594"/>
+      <stop offset=".43" stop-color="#07506a"/>
+      <stop offset=".78" stop-color="#072638"/>
+      <stop offset="1" stop-color="#061323"/>
+    </radialGradient>
+    <linearGradient id="rays" x2="0" y2="1">
+      <stop stop-color="#94ffe6" stop-opacity=".21"/>
+      <stop offset="1" stop-color="#94ffe6" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="gold" x2="0" y2="1">
+      <stop stop-color="#fff5ad"/>
+      <stop offset=".4" stop-color="#ffc25e"/>
+      <stop offset=".8" stop-color="#fa7945"/>
+      <stop offset="1" stop-color="#f54953"/>
+    </linearGradient>
+    <linearGradient id="fins" x2=".6" y2="1">
+      <stop stop-color="#ffd685"/>
+      <stop offset=".6" stop-color="#ff8a41"/>
+      <stop offset="1" stop-color="#ad2a56"/>
+    </linearGradient>
+    <g id="fish">
+      <path fill="url(#fins)" d="M-77 1Q-98-22-126-25Q-112-3-126 31Q-94 24-77 1M-46-15Q-61-55-35-54L42-38L56-18M-7 26L-35 55Q-4 57 25 30"/>
+      <path fill="url(#gold)" d="M-93 1C-35-43 41-68 89-4Q46 71-93 1Z"/>
+      <path fill="#6c1f4d" opacity=".63" d="M-66-16Q-66 0-56 11Q-61-5-56-22ZM-32-33Q-41-6-20 20Q-28-5-15-38ZM6-40Q-4-24 10-2Q5-21 20-39Z"/>
+      <path fill="#fffbe1" opacity=".8" d="M-91 1Q-10-11 82 4Q-3-2-91 1Z"/>
+      <path fill="url(#fins)" d="M23 8Q-1 1-20 26Q9 33 23 8"/>
+      <path fill="none" stroke="#ab3b43" stroke-width="2" d="M34-20Q25 4 45 19M69 6L81 5"/>
+      <circle cx="58" cy="-10" fill="#fff9d2" r="9"/>
+      <circle cx="59" cy="-10" fill="#07233b" r="6"/>
+      <circle cx="61" cy="-12" fill="#fff" r="2"/>
+      <path fill="none" stroke="#fff8d4" stroke-linecap="round" stroke-width="3" d="M-4-36Q31-42 54-29"/>
+    </g>
+    <path id="little" d="M0 0L-17-10L-15 1L-17 11L0 2Q20 16 37 0Q19-14 0 0"/>
+    <path id="kelp" d="M0 0C-13-65-63-90-30-174C-22-86 34-94 0 0M8 0C-2-45 24-114 65-133Q43-102 8 0M-10 0Q-31-77-87-92Q-26-33-10 0"/>
+    <path id="coral" d="M0 0Q-6-57-2-94M1-21Q23-27 29-72M-2-42Q-37-51-33-88M-21-53Q-51-52-57-71M-3-67Q18-80 13-108M-2-84L-9-104M24-49L47-69"/>
+  </defs>
+  <path fill="url(#water)" d="M0 0H900V600H0Z"/>
+  <path fill="url(#rays)" d="M434 0L254 409L566 0M582 0L394 465L633 0M694 0L591 439L855 0M881 0L738 395L900 45V0Z"/>
+  <g fill="#7ef4e0" opacity=".35">
+    <use href="#little" transform="translate(285 173) scale(.7)"/>
+    <use href="#little" transform="translate(324 158) scale(.58)"/>
+    <use href="#little" transform="translate(318 187) scale(.8)"/>
+    <use href="#little" transform="translate(359 174)"/>
+    <use href="#little" transform="translate(779 318) scale(.6)"/>
+    <use href="#little" transform="translate(812 300) scale(.7)"/>
+    <use href="#little" transform="translate(821 328) scale(.8)"/>
+    <use href="#little" transform="translate(851 314) scale(.6)"/>
+  </g>
+  <g fill="none" stroke="#a1ffeb" stroke-width="1.5" opacity=".5">
+    <circle cx="576" cy="288" r="245" opacity=".4"/>
+    <circle cx="576" cy="288" r="211" stroke-dasharray="2 11"/>
+    <circle cx="576" cy="288" r="197"/>
+    <circle cx="576" cy="288" r="137" opacity=".55"/>
+    <circle cx="576" cy="288" r="83" opacity=".45"/>
+    <path stroke="#e6fff8" stroke-width="4" d="M379 288A197 197 0 0 1 473 120M752 378A197 197 0 0 1 650 471"/>
+    <circle cx="473" cy="120" r="6" fill="#e6fff8"/>
+    <circle cx="752" cy="378" r="6" fill="#e6fff8"/>
+  </g>
+  <g fill="#abffeb" opacity=".85">
+    <circle cx="352" cy="240" r="4"/>
+    <circle cx="369" cy="215" r="2"/>
+    <circle cx="411" cy="413" r="3"/>
+    <circle cx="400" cy="385" r="5"/>
+    <circle cx="776" cy="225" r="3"/>
+    <circle cx="790" cy="207" r="4"/>
+    <circle cx="812" cy="180" r="2"/>
+    <circle cx="661" cy="108" r="3"/>
+    <circle cx="723" cy="300" r="2"/>
+  </g>
+  <use href="#fish" transform="translate(555 157) rotate(-9) scale(.53)"/>
+  <use href="#fish" transform="translate(698 188) rotate(-8) scale(.68)"/>
+  <use href="#fish" transform="translate(444 352) rotate(-11) scale(.63)"/>
+  <use href="#fish" transform="translate(612 402) rotate(-7) scale(.79)"/>
+  <use href="#fish" transform="translate(581 281) rotate(-10) scale(1.27)"/>
+  <g fill="#147b80">
+    <use href="#kelp" transform="translate(355 551) scale(.88)"/>
+    <use href="#kelp" transform="translate(829 537) scale(1.04)"/>
+  </g>
+  <g fill="none" stroke="#fa7861" stroke-linecap="round" stroke-width="11">
+    <use href="#coral" transform="translate(750 555) rotate(17)"/>
+    <use href="#coral" transform="translate(424 545) rotate(-15) scale(.66)"/>
+  </g>
+  <path fill="#051a2a" d="M0 500Q262 403 400 512T900 465V600H0Z"/>
+  <g fill="#0c4853">
+    <use href="#kelp" transform="translate(878 543) rotate(-9)"/>
+    <use href="#kelp" transform="translate(709 582) scale(.57)"/>
+    <use href="#kelp" transform="translate(295 516) rotate(15)"/>
+    <use href="#kelp" transform="translate(462 578) scale(.5)"/>
+  </g>
+</svg>

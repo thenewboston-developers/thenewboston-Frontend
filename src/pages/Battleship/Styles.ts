@@ -11,10 +11,10 @@ export type CellState = 'hit' | 'miss' | 'ship' | 'sunk' | 'water';
 export type StatusTone = 'deploy' | 'fire' | 'wait';
 
 const CELL_BACKGROUNDS: Record<CellState, string> = {
-  hit: 'radial-gradient(circle, #ffc27a 0%, #f2703a 55%, #8f2f17 100%)',
+  hit: 'linear-gradient(160deg, #b75a2f, #813716)',
   miss: `radial-gradient(circle, ${naval.sonar} 0 13%, #64d2ec40 16%, transparent 34%), #0a2034`,
-  ship: 'linear-gradient(180deg, #4b7a98, #2c5169)',
-  sunk: 'radial-gradient(circle, #7a3124, #3a1c1c 85%)',
+  ship: 'linear-gradient(180deg, #276393, #183e60)',
+  sunk: 'linear-gradient(140deg, #148271, #10504a)',
   water: '#0a2034',
 };
 
@@ -22,7 +22,7 @@ const CELL_BORDERS: Record<CellState, string> = {
   hit: '#ffb27a',
   miss: '#1c3a52',
   ship: '#6c9ab7',
-  sunk: '#a2483a',
+  sunk: '#5be5d0',
   water: '#1c3a52',
 };
 
@@ -267,6 +267,7 @@ export const Cell = styled.button<{
   $aim?: boolean;
   $invalid?: boolean;
   $preview?: boolean;
+  $pulseNeighbor?: boolean;
   $selected?: boolean;
   $state: CellState;
 }>`
@@ -285,13 +286,14 @@ export const Cell = styled.button<{
       return CELL_BORDERS[$state];
     }};
   border-radius: 4px;
-  box-shadow: ${({$selected, $state}) => {
+  box-shadow: ${({$pulseNeighbor, $selected, $state}) => {
+    if ($pulseNeighbor) return `inset 0 0 0 2px ${naval.sonar}`;
     if ($selected) return `inset 0 0 0 2px ${naval.amberLight}`;
     if ($state === 'hit') return '0 0 12px #ff8c4059';
     if ($state === 'ship') return 'inset 0 1px 0 #ffffff26';
     return 'none';
   }};
-  color: ${({$state}) => ($state === 'sunk' ? '#ffc2b0' : naval.ice)};
+  color: ${({$state}) => ($state === 'sunk' ? '#a8ffdd' : naval.ice)};
   cursor: pointer;
   display: flex;
   font-size: clamp(12px, 2vw, 22px);
@@ -317,17 +319,6 @@ export const Cell = styled.button<{
   ${({$aim}) =>
     $aim &&
     css`
-      cursor: crosshair;
-
-      &:hover:not(:disabled)::before {
-        background:
-          linear-gradient(${naval.amber}, ${naval.amber}) center / 1px 64% no-repeat,
-          linear-gradient(${naval.amber}, ${naval.amber}) center / 64% 1px no-repeat;
-        content: '';
-        inset: 0;
-        position: absolute;
-      }
-
       &:hover:not(:disabled)::after {
         border: 1px solid ${naval.amberLight};
         border-radius: 50%;
@@ -624,6 +615,23 @@ export const PlayerIdentity = styled.div`
       white-space: normal;
     }
   }
+`;
+
+export const PulseCount = styled.span`
+  align-items: center;
+  background: #9df4e5;
+  border-radius: 50%;
+  bottom: -1px;
+  box-shadow: 0 0 0 1px #062333;
+  color: #062333;
+  display: inline-flex;
+  font-family: ${navalMono};
+  font-size: clamp(10px, 1.1vw, 14px);
+  height: 1.35em;
+  justify-content: center;
+  position: absolute;
+  right: -1px;
+  width: 1.35em;
 `;
 
 export const ResignBar = styled.div<{$confirming: boolean}>`

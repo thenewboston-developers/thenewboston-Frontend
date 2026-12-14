@@ -308,11 +308,11 @@ it('links to whichever game has the unfinished hand, and to none when that canno
     .mockRejectedValueOnce(new Error('Network'));
   await render();
   await act(async () => button('Spin 1 TNB').click());
-  expect(container.querySelector('a[href="/let-it-ride/home"]')).toHaveTextContent('Resume your Let It Ride hand');
+  expect(container.querySelector('a[href="/lantern-five/home"]')).toHaveTextContent('Resume your Lantern Five hand');
   expect(container.querySelector('a[href="/blackjack/home"]')).toBeNull();
   expect(readPendingCasinoBet(7)).toBeNull();
   await act(async () => button('Spin 1 TNB').click());
-  expect(container.querySelector('a[href="/let-it-ride/home"]')).toBeNull();
+  expect(container.querySelector('a[href="/lantern-five/home"]')).toBeNull();
   expect(container).toHaveTextContent('Finish the existing casino game first.');
 });
 
@@ -398,7 +398,7 @@ it('recovers a pending Slots wager from the new Roulette page without changing i
   savePendingCasinoBet(7, {payload: original, serverSeedHash: commitment.server_seed_hash});
   await render('/roulette/home');
   expect(container.querySelector('h1')).toHaveTextContent('Roulette');
-  expect(container).toHaveTextContent('1 TNB slots bet is awaiting confirmation');
+  expect(container).toHaveTextContent('1 TNB Slots bet is awaiting confirmation');
   await act(async () => button('Retry same bet').click());
   expect(placeCasinoBet).toHaveBeenCalledWith(original);
   expect(createCasinoCommitment).not.toHaveBeenCalled();

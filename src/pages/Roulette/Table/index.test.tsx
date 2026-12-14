@@ -659,7 +659,7 @@ it('persists a full uncertain wager before sending and retries it after remount 
   const firstPayload = (placeCasinoBet as jest.Mock).mock.calls[0][0];
   expect(readPendingCasinoBet(7)?.payload).toEqual(firstPayload);
   expect(container).toHaveTextContent('Retry the same bet without paying twice');
-  expect(container).toHaveTextContent('A 5 TNB roulette bet is awaiting confirmation');
+  expect(container).toHaveTextContent('A 5 TNB Roulette bet is awaiting confirmation');
   expect(spot('black')).toBeDisabled();
   act(() => root.unmount());
   root = createRoot(container);
@@ -703,7 +703,7 @@ it('confirms a pending Slots wager from the Roulette page without changing it or
   savePendingCasinoBet(7, {payload: slotsPayload, serverSeedHash: commitment.server_seed_hash});
   (placeCasinoBet as jest.Mock).mockResolvedValue(slotsBet);
   await render();
-  expect(container).toHaveTextContent('A 1 TNB slots bet is awaiting confirmation');
+  expect(container).toHaveTextContent('A 1 TNB Slots bet is awaiting confirmation');
   await act(async () => button('Retry same bet').click());
   expect(placeCasinoBet).toHaveBeenCalledWith(slotsPayload);
   expect(createCasinoCommitment).not.toHaveBeenCalled();

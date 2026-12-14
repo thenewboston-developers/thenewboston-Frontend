@@ -1,3 +1,4 @@
+import {getGameId} from 'constants/gameRoutes';
 import {captureAnalyticsEvent} from 'utils/analytics';
 
 export const GAMEPLAY_GAMES = [
@@ -226,7 +227,7 @@ export const captureGameplayEvent = (event: GameplayEvent, game: GameplayGame, p
 export const getGameplayContext = (pathname: string): {game: GameplayGame; section: GameplaySection} | null => {
   const match = /^\/([a-z-]+)(?:\/(.*?))?\/?$/.exec(pathname);
   if (!match) return null;
-  const game = match[1].replace(/-/g, '_') as GameplayGame;
+  const game = getGameId(match[1]) as GameplayGame;
   if (!(GAMEPLAY_GAMES as readonly string[]).includes(game)) return null;
   const suffix = match[2] || '';
   if (game === 'tribes') {

@@ -26,10 +26,10 @@ const Felt = ({bet, hand, isTurning}: FeltProps) => {
   const getSpotNote = (state: S.SpotState, index: number) => {
     if (state === 'deciding') return 'Your call';
     if (state === 'lost') return 'Lost';
-    if (state === 'pulled') return 'Pulled back';
+    if (state === 'pulled') return 'Banked';
     if (state === 'won' && hand) return `+${(bet * (hand.result.odds ?? 0)).toLocaleString()}`;
     if (index === BETS - 1) return 'Always plays';
-    return state === 'riding' ? 'Riding' : 'Can pull back';
+    return state === 'riding' ? 'In play' : 'Can bank';
   };
 
   const getSpotState = (index: number): S.SpotState => {
@@ -63,7 +63,7 @@ const Felt = ({bet, hand, isTurning}: FeltProps) => {
   );
 
   const renderRibbon = () => {
-    if (!hand) return 'Three equal bets. Two chances to pull back.';
+    if (!hand) return 'Three equal bets. Two chances to bank.';
     if (isTurning) return decision === BETS - 1 ? 'Last card…' : 'Dealing…';
     if (isOver) {
       return hand.profit > 0 ? (
@@ -82,12 +82,12 @@ const Felt = ({bet, hand, isTurning}: FeltProps) => {
   return (
     <S.Felt>
       <S.Wordmark>
-        <S.Title>Let It Ride</S.Title>
+        <S.Title>Lantern Five</S.Title>
         <S.Subtitle>Tens or better pay</S.Subtitle>
       </S.Wordmark>
       <S.Deal key={hand?.id ?? 'empty'}>
         {renderGroup('Your cards', hand?.result.cards ?? [null, null, null], 0)}
-        {renderGroup('Community cards', hand?.result.community ?? [null, null], 3)}
+        {renderGroup('Lantern cards', hand?.result.community ?? [null, null], 3)}
       </S.Deal>
       <S.Ribbon aria-live="polite" role="status">
         {renderRibbon()}
