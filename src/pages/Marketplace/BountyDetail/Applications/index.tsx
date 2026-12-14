@@ -2,7 +2,7 @@ import {useEffect, useState} from 'react';
 
 import {acceptBountyApplication, getBountyApplications, rejectBountyApplication} from 'api/marketplace';
 import Avatar from 'components/Avatar';
-import Badge, {BadgeStyle} from 'components/Badge';
+import Badge from 'components/Badge';
 import {ButtonColor} from 'components/Button';
 import {ToastType} from 'enums';
 import {SFC} from 'types';
@@ -19,6 +19,7 @@ import {displayToast} from 'utils/toasts';
 
 import ActionModal from '../../components/ActionModal';
 import Markdown from '../../components/Markdown';
+import {APPLICATION_STATUS_BADGES} from '../../constants';
 import * as S from '../Styles';
 
 export interface ApplicationsProps {
@@ -26,13 +27,6 @@ export interface ApplicationsProps {
   onBountyChange(bounty: Bounty): void;
   onConflict(): void;
 }
-
-const APPLICATION_BADGES: Record<BountyApplication['status'], BadgeStyle> = {
-  accepted: BadgeStyle.success,
-  pending: BadgeStyle.info,
-  rejected: BadgeStyle.neutral,
-  withdrawn: BadgeStyle.neutral,
-};
 
 /**
  * The applications to a bounty, as its creator sees them: every proposal, with the choice to select one developer or
@@ -166,7 +160,7 @@ const Applications: SFC<ApplicationsProps> = ({bounty, className, onBountyChange
                   </S.Muted>
                 </div>
               </S.Person>
-              <Badge badgeStyle={APPLICATION_BADGES[application.status]}>
+              <Badge badgeStyle={APPLICATION_STATUS_BADGES[application.status]}>
                 {APPLICATION_STATUS_LABELS[application.status]}
               </Badge>
             </S.ItemHeader>

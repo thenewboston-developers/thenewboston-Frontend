@@ -1,5 +1,12 @@
 import {BadgeStyle} from 'components/Badge';
-import {BountyStatus} from 'types/marketplace';
+import {ApplicationStatus, BountyStatus} from 'types/marketplace';
+
+export const APPLICATION_STATUS_BADGES: Record<ApplicationStatus, BadgeStyle> = {
+  accepted: BadgeStyle.success,
+  pending: BadgeStyle.info,
+  rejected: BadgeStyle.neutral,
+  withdrawn: BadgeStyle.neutral,
+};
 
 export const BOUNTY_STATUS_BADGES: Record<BountyStatus, BadgeStyle> = {
   cancelled: BadgeStyle.neutral,

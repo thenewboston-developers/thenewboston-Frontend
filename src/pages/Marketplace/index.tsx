@@ -8,6 +8,8 @@ import BountyDetail from './BountyDetail';
 import BountyForm from './BountyForm';
 import Discover from './Discover';
 import Layout from './Layout';
+import MyBounties from './MyBounties';
+import MyWork from './MyWork';
 
 const Marketplace: SFC = () => {
   return (
@@ -31,6 +33,22 @@ const Marketplace: SFC = () => {
           path="/create"
         />
         <Route element={<Discover />} path="/home" />
+        <Route
+          element={
+            <RequireAuthentication>
+              <MyBounties />
+            </RequireAuthentication>
+          }
+          path="/my-bounties"
+        />
+        <Route
+          element={
+            <RequireAuthentication>
+              <MyWork />
+            </RequireAuthentication>
+          }
+          path="/my-work"
+        />
         <Route element={<Navigate replace to="/marketplace/home" />} path="*" />
       </Route>
     </SentryRoutes>
