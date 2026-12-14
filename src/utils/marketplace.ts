@@ -1,4 +1,3 @@
-import {BadgeStyle} from 'components/Badge';
 import {
   ApplicationStatus,
   BountyCategory,
@@ -41,18 +40,6 @@ export const BOUNTY_STATUS_LABELS: Record<BountyStatus, string> = {
   submitted: 'Awaiting review',
 };
 
-export const BOUNTY_STATUS_BADGES: Record<BountyStatus, BadgeStyle> = {
-  cancelled: BadgeStyle.neutral,
-  completed: BadgeStyle.success,
-  disputed: BadgeStyle.danger,
-  draft: BadgeStyle.neutral,
-  expired: BadgeStyle.neutral,
-  in_progress: BadgeStyle.info,
-  open: BadgeStyle.primary,
-  revision_requested: BadgeStyle.warning,
-  submitted: BadgeStyle.warning,
-};
-
 export const APPLICATION_STATUS_LABELS: Record<ApplicationStatus, string> = {
   accepted: 'Selected',
   pending: 'Pending',
@@ -82,7 +69,8 @@ export const MARKETPLACE_LIMITS = {
 };
 
 export const GITHUB_REPOSITORY_PATTERN = /^https:\/\/github\.com\/[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}\/?$/;
-export const GITHUB_ISSUE_PATTERN = /^https:\/\/github\.com\/[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}\/issues\/[1-9]\d{0,9}\/?$/;
+export const GITHUB_ISSUE_PATTERN =
+  /^https:\/\/github\.com\/[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}\/issues\/[1-9]\d{0,9}\/?$/;
 export const GITHUB_PULL_REQUEST_PATTERN =
   /^https:\/\/github\.com\/[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}\/pull\/[1-9]\d{0,9}\/?$/;
 export const SKILL_PATTERN = /^[a-z0-9][a-z0-9+#./ -]{0,31}$/;
@@ -220,3 +208,33 @@ export const formatDateTime = (value: string | null): string =>
         year: 'numeric',
       })
     : '—';
+
+/**
+ * Sends a request under the request ID of its intent. A response that decides the request (a 4xx) frees the ID, so
+ * the next attempt is a new request. A network failure or server error keeps it, because the request may have been
+ * applied, and the API recognizes a retry with the same ID instead of moving TNB twice.
+ */
+export const sendWithRequestId = async <T>(intent: string, send: (requestId: string) => Promise<T>): Promise<T> => {
+  const requestId = getRequestId(intent);
+  try {
+    const result = await send(requestId);
+    settleRequestId(intent);
+    return result;
+  } catch (error: any) {
+    const status: number | undefined = error?.response?.status;
+    if (status && status < 500) settleRequestId(intent);
+    throw error;
+  }
+};
+
+/**
+ * Splits a list of links typed one per line (or separated by commas or spaces).
+ */
+export const splitLinks = (value: string): string[] =>
+  value
+    .split(/[\s,]+/)
+    .map((link) => link.trim())
+    .filter(Boolean);
+
+export const getPlural = (value: number, noun: string, pluralNoun = `${noun}s`): string =>
+  `${value.toLocaleString()} ${value === 1 ? noun : pluralNoun}`;

@@ -1,8 +1,19 @@
 import {useSelector} from 'react-redux';
 import {useLocation, useNavigate} from 'react-router-dom';
-import {Bell, ChartCandlestick, Ellipsis, Gamepad2, House, LogIn, LogOut, UserRound, Wallet} from 'lucide-react';
+import {
+  Bell,
+  BriefcaseBusiness,
+  ChartCandlestick,
+  Ellipsis,
+  Gamepad2,
+  House,
+  LogIn,
+  LogOut,
+  UserRound,
+  Wallet,
+} from 'lucide-react';
 
-import {PATH_AUTHENTICATION, PATH_GAMES, PATH_HOME} from 'constants/paths';
+import {PATH_AUTHENTICATION, PATH_GAMES, PATH_HOME, PATH_MARKETPLACE_ROOT} from 'constants/paths';
 import {useIsAuthenticated} from 'hooks';
 import {Coins} from 'layouts/Main/icons';
 import {BOTTOM_NAV_ICON_SIZE} from 'layouts/Main/mixins';
@@ -35,6 +46,12 @@ const BottomNav: SFC = ({className}) => {
       isActive: isPathActive(location.pathname, PATH_GAMES),
       label: 'Games',
       onClick: () => navigate(PATH_GAMES),
+    },
+    {
+      icon: BriefcaseBusiness,
+      isActive: isPathActive(location.pathname, PATH_MARKETPLACE_ROOT),
+      label: 'Marketplace',
+      onClick: () => navigate(PATH_MARKETPLACE_ROOT),
     },
     {
       icon: Wallet,
