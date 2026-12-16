@@ -12,7 +12,7 @@ import {
   threats,
   weaponMarks,
   weaponsOf,
-  withoutUnit,
+  withoutUnits,
   withUnit,
 } from './model';
 
@@ -227,7 +227,7 @@ describe('withoutUnit and withUnit', () => {
   };
 
   it('takes a weapon the leader picked up off its plot, and nothing else', () => {
-    expect(withoutUnit(detail, 1).buildings.map((entry) => entry.id)).toEqual([5]);
+    expect(withoutUnits(detail, [1]).buildings.map((entry) => entry.id)).toEqual([5]);
   });
 
   it('stands a weapon on the tile the server accepted, once', () => {

@@ -1,6 +1,6 @@
 import {useEffect, useId, useMemo, useRef, useState} from 'react';
 import {useLocation, useNavigate} from 'react-router-dom';
-import {Hourglass, MapPin, RefreshCw} from 'lucide-react';
+import {Hourglass, MapPin, RefreshCw, SquareDashedMousePointer} from 'lucide-react';
 
 import {
   Tribe,
@@ -13,8 +13,10 @@ import {
   TribesState,
 } from 'types/tribes';
 
+import {GroupBar, PlanBar} from '../Bulk';
+import {bulkLimit} from '../Bulk/model';
 import Flights from '../Combat/Flights';
-import {count, date, distance, duration, label, memberName, ownedPlots, storesOf} from '../common';
+import {count, date, distance, duration, isFacility, label, memberName, ownedPlots, storesOf} from '../common';
 import Flag from '../components/Flag';
 import {goodsName, Selection} from '../Inventory/model';
 import {prefersReducedMotion} from '../IsoMap/support';
@@ -22,6 +24,7 @@ import {Cell} from '../mapGeometry';
 import {countriesInRange} from '../Military/model';
 import {placeName, plotSpot} from '../places';
 import PlotMap, {PlotSelection} from '../PlotMap';
+import {extendPlan} from '../PlotMap/bulk';
 import {footprintSize, groundProblems, suggestSpot, terrainAt} from '../PlotMap/model';
 import {usePlotDetail} from '../PlotMap/usePlotDetail';
 import * as S from '../Styles';
@@ -31,7 +34,7 @@ import FilterBar from '../WorldMap/FilterBar';
 import {MapFilter} from '../WorldMap/filters';
 import {capitalOf} from '../WorldMap/terrain';
 
-import Build, {buildBlocker, buildChoices, BuildGroup, listWords, schedule, workBlocker} from './Build';
+import Build, {buildBlocker, buildChoices, BuildGroup, listWords, planRoom, schedule, workBlocker} from './Build';
 import {EntityCard, EntityList, TileCard} from './Details';
 import {worldMemory} from './memory';
 import Place, {isPage, opensPlace} from './Place';
@@ -76,13 +79,20 @@ const startPlot = (state: TribesState, tribe: Tribe | undefined, left: number | 
   return plot && (!toBuild || plot.tribe_id === tribe?.id) ? plot.id : homePlot(state, tribe);
 };
 
-// The plot with a construction site the server has accepted but the plot's next reading has yet to show, so the
-// building never blinks out between the two
-const withSite = (detail: TribesPlotDetail, site: Cell & {item: string; size: number}): TribesPlotDetail => ({
+// The plot with construction sites the server has accepted but the plot's next reading has yet to show, so the
+// buildings never blink out between the two
+const withSites = (detail: TribesPlotDetail, sites: (Cell & {item: string; size: number})[]): TribesPlotDetail => ({
   ...detail,
   buildings: [
     ...detail.buildings,
-    {capacity: 0, id: -1 - detail.buildings.length, level: 1, rate: 0, status: 'constructing', ...site},
+    ...sites.map((site, index) => ({
+      capacity: 0,
+      id: -1 - detail.buildings.length - index,
+      level: 1,
+      rate: 0,
+      status: 'constructing',
+      ...site,
+    })),
   ],
 });
 
@@ -114,8 +124,12 @@ const World = (props: TribesPanelProps) => {
   // What the world map lights up
   const [filter, setFilter] = useState<MapFilter | null>(memory.filter);
   const [focusId] = useState(linked);
+  // Everything selected together, or null while one thing is selected at a time
+  const [together, setGroup] = useState<number[] | null>(null);
   // What the player picked from the build menu and has yet to place
   const [inHand, setInHand] = useState<string | null>(null);
+  // The spots chosen for several of what is in hand, or null while one is placed at a time
+  const [plan, setPlan] = useState<Cell[] | null>(null);
   const [plotId, setPlotId] = useState<number | null>(() => linked ?? startPlot(state, tribe, memory.plotId, !!asked));
   const [selection, setSelection] = useState<PlotSelection | null>(null);
   // An order to build is on its way to the server
@@ -127,6 +141,7 @@ const World = (props: TribesPanelProps) => {
   const claimReasonId = useId();
   // Parts of the page that lead somewhere only have a button for it where there is somewhere to lead
   const go = onGo ? (section: string) => handleGo(section) : undefined;
+  const groupMost = bulkLimit(catalog);
   const leader = !!tribe && tribe.leader_id === state.viewer?.id;
   // Where the focus goes once an open building is demolished, or closed with its entry gone from the list
   const listHeading = useRef<HTMLHeadingElement>(null);
@@ -189,13 +204,38 @@ const World = (props: TribesPanelProps) => {
   // Why the building in hand can no longer be built, as after the last of a material went into the one before it, or
   // on a plot whose ground has no place for it
   const refused = item ? buildBlocker({ground, item, now, source, state}) : null;
+  // How many of it can be built now, where a country can have more than one
+  const room = item && groupMost > 1 && !isFacility(catalog, item) ? planRoom({item, now, source, state}) : null;
+  // The chosen spots that are still free: someone else may have built on one since
+  const spots = useMemo(
+    () =>
+      plan && item && shown && !sending
+        ? extendPlan({
+            catalog,
+            detail: shown,
+            item,
+            most: Infinity,
+            plan: [],
+            size: footprintSize(catalog, item),
+            spots: plan,
+          }).plan
+        : plan,
+    [catalog, item, plan, sending, shown],
+  );
+  // What is selected together and still stands on the plot. Only the country's own citizens can do anything with it.
+  const grouping = building && !!shown && groupMost > 1;
+  const group = grouping ? together : null;
+  const members = useMemo(
+    () => (group ? (shown?.buildings.filter((entry) => group.includes(entry.id)) ?? []) : null),
+    [group, shown],
+  );
   const selected =
     selection?.kind === 'entity' ? shown?.buildings.find((entry) => entry.id === selection.id) : undefined;
   const selectedTerrain = selection?.kind === 'tile' && shown ? terrainAt(shown, selection) : undefined;
   const stale = !!detail && !shown;
   // A building, defense or weapon the player picked is open under the map. The player is in it then, so the build
   // menu and the list of what stands on the plot make way until it is closed.
-  const inside = !item && selected ? selected : null;
+  const inside = !item && !group && selected ? selected : null;
   // A place is open: one of the country's own, with its shelves, its form or what is made there, or any country's
   // marketplace or town hall
   const opened = inside && opensPlace(catalog, inside, own) ? inside : null;
@@ -285,15 +325,64 @@ const World = (props: TribesPanelProps) => {
     if (!success) return;
     pinned.current = false;
     setDetail((current) =>
-      current?.plot.id === plot.id ? withSite(current, {...cell, item, size: footprintSize(catalog, item)}) : current,
+      current?.plot.id === plot.id
+        ? withSites(current, [{...cell, item, size: footprintSize(catalog, item)}])
+        : current,
     );
     if (!more) setInHand(null);
     reload();
   };
 
+  // Sends one order to build on every chosen spot, in the order they were chosen. The server takes all of them or none.
+  const handleBuildPlan = async () => {
+    if (!item || !plot || !spots?.length || !room || spots.length > room.most || busy || sending) return;
+    setSending(true);
+    const success = await act('queue_builds', {
+      item,
+      plot_id: plot.id,
+      source,
+      tiles: spots.map((spot) => ({tile_x: spot.x, tile_y: spot.y})),
+    });
+    setSending(false);
+    // A refused order leaves the chosen spots as they are
+    if (!success) return;
+    const size = footprintSize(catalog, item);
+    setDetail((current) =>
+      current?.plot.id === plot.id
+        ? withSites(
+            current,
+            spots.map((spot) => ({...spot, item, size})),
+          )
+        : current,
+    );
+    handleStopPlacing();
+    reload();
+  };
+
   const handleCancel = () => {
     if (item) handleStopPlacing();
+    else if (group) setGroup(null);
     else setSelection(null);
+  };
+
+  // Several things are selected together from here on, which closes the one that was open
+  const handleGroup = (ids: number[] | null) => {
+    setGroup(ids);
+    setSelection(null);
+  };
+
+  // Cancelled constructions and demolished buildings leave the map at once, and the rest stay selected
+  const handleGroupDone = (ids: number[]) => {
+    setDetail((current) =>
+      current?.plot.id === plotId
+        ? {...current, buildings: current.buildings.filter((entry) => !ids.includes(entry.id))}
+        : current,
+    );
+    setGroup((current) => {
+      const rest = current?.filter((id) => !ids.includes(id)) ?? [];
+      return rest.length ? rest : null;
+    });
+    reload();
   };
 
   // Picking a card puts that building in hand, and picking the card in hand puts it back. A mouse then carries it over
@@ -311,9 +400,21 @@ const World = (props: TribesPanelProps) => {
         ? suggestSpot({catalog, detail: shown, item: next, near: anchor, size: footprintSize(catalog, next)})
         : null,
     );
+    setGroup(null);
     setInHand(next);
+    setPlan(null);
     setSelection(null);
     revealStage(mapStage.current, input);
+  };
+
+  // Choosing several spots takes the pin away, as each spot shows its own piece. Back to one at a time, a finger gets
+  // its pin again.
+  const handlePlan = (next: Cell[] | null) => {
+    setPlan(next);
+    if (next) setAnchor(null);
+    else if (pinned.current && item && shown) {
+      setAnchor(suggestSpot({catalog, detail: shown, item, near: anchor, size: footprintSize(catalog, item)}));
+    }
   };
 
   // A demolished building's card goes away, and the focus with it, so the focus moves to the list of what is left on
@@ -352,9 +453,15 @@ const World = (props: TribesPanelProps) => {
     onGo?.(section);
   };
 
-  // An entry in the list opens its building, which takes the list's place
-  const handleSelectEntity = (id: number) => {
+  // An entry in the list opens its building, which takes the list's place. While several things are selected together,
+  // or with Shift held, it adds the building to them or takes it away.
+  const handleSelectEntity = (id: number, more: boolean) => {
     handleStopPlacing();
+    if (group || (more && grouping)) {
+      const before = group ?? [];
+      handleGroup(before.includes(id) ? before.filter((entry) => entry !== id) : [...before, id].slice(0, groupMost));
+      return;
+    }
     toOpened.current = true;
     setSelection({id, kind: 'entity'});
   };
@@ -369,6 +476,7 @@ const World = (props: TribesPanelProps) => {
     pinned.current = false;
     setAnchor(null);
     setInHand(null);
+    setPlan(null);
   };
 
   useEffect(() => {
@@ -383,7 +491,9 @@ const World = (props: TribesPanelProps) => {
   useEffect(() => {
     pinned.current = false;
     setAnchor(null);
+    setGroup(null);
     setInHand(null);
+    setPlan(null);
     setSelection(null);
   }, [plotId]);
 
@@ -393,7 +503,7 @@ const World = (props: TribesPanelProps) => {
     const heading = listHeading.current;
     const entry =
       typeof toList.current === 'number'
-        ? heading?.parentElement?.querySelector<HTMLElement>(`[data-building-id="${toList.current}"]`)
+        ? plotCard.current?.querySelector<HTMLElement>(`[data-building-id="${toList.current}"]`)
         : null;
     toList.current = false;
     (entry ?? heading)?.focus({preventScroll: true});
@@ -436,15 +546,18 @@ const World = (props: TribesPanelProps) => {
     if (refused && !sending) handleStopPlacing();
   }, [refused, sending]);
 
-  // Escape puts the building in hand back from anywhere on the page, as it does on the plot map
+  // Escape puts the building in hand back from anywhere on the page, as it does on the plot map, and lets go of what is
+  // selected together. While the work panel is over the map, Escape is the panel's alone.
   useEffect(() => {
-    if (!item) return undefined;
+    if ((!item && !group) || work) return undefined;
     const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') handleStopPlacing();
+      if (event.key !== 'Escape' || (event.target as Element).closest?.('[role="dialog"]')) return;
+      if (item) handleStopPlacing();
+      else setGroup(null);
     };
     document.addEventListener('keydown', handleKey);
     return () => document.removeEventListener('keydown', handleKey);
-  }, [item]);
+  }, [group, item, work]);
 
   useEffect(() => {
     const card = plotCard.current;
@@ -642,13 +755,22 @@ const World = (props: TribesPanelProps) => {
                   busy={sending}
                   detail={detail}
                   ground={!inside}
+                  group={group}
+                  groupMost={groupMost}
                   now={now}
                   onAnchor={stale ? undefined : handleAnchor}
                   onBuild={stale ? undefined : handleBuild}
+                  onBuildPlan={stale ? undefined : handleBuildPlan}
                   onCancel={stale ? undefined : handleCancel}
+                  onGroup={grouping ? handleGroup : undefined}
+                  onPlan={stale ? undefined : handlePlan}
                   onSelect={stale ? undefined : setSelection}
                   owner={stale ? state.tribes.find((entry) => entry.id === detail.plot.tribe_id) : owner}
-                  placing={!stale && item ? {item, note: reachNote} : null}
+                  placing={
+                    !stale && item
+                      ? {item, note: reachNote, several: room ? {most: room.most, plan: spots} : undefined}
+                      : null
+                  }
                   selection={stale ? null : selection}
                   state={state}
                   views={memory.plots}
@@ -672,6 +794,17 @@ const World = (props: TribesPanelProps) => {
                       onChanged={reload}
                       onClose={opened ? undefined : handleLeave}
                       onRemoved={handleRemoved}
+                      onSelectAll={
+                        grouping
+                          ? () =>
+                              handleGroup(
+                                shown.buildings
+                                  .filter((entry) => entry.item === inside.item)
+                                  .map((entry) => entry.id)
+                                  .slice(0, groupMost),
+                              )
+                          : undefined
+                      }
                       onSource={setSource}
                       own={own}
                       plot={plot}
@@ -704,11 +837,33 @@ const World = (props: TribesPanelProps) => {
                       <TileCard catalog={catalog} reach={shown.work_reach} terrain={selectedTerrain} tile={selection} />
                     )}
                     <div>
-                      <h3 ref={listHeading} tabIndex={-1}>
-                        On this plot
-                      </h3>
+                      <W.ListHead>
+                        <h3 ref={listHeading} tabIndex={-1}>
+                          On this plot
+                        </h3>
+                        {grouping && shown.buildings.length > 1 && (
+                          <S.Button
+                            $secondary={!group}
+                            $size="small"
+                            aria-pressed={!!group}
+                            onClick={() => {
+                              handleStopPlacing();
+                              handleGroup(group ? null : []);
+                            }}
+                            type="button"
+                          >
+                            <SquareDashedMousePointer size={14} /> Select several
+                          </S.Button>
+                        )}
+                      </W.ListHead>
                       {shown.buildings.length ? (
-                        <EntityList buildings={shown.buildings} now={now} onSelect={handleSelectEntity} state={state} />
+                        <EntityList
+                          buildings={shown.buildings}
+                          group={group}
+                          now={now}
+                          onSelect={handleSelectEntity}
+                          state={state}
+                        />
                       ) : (
                         <S.Muted>Nothing built yet.</S.Muted>
                       )}
@@ -720,6 +875,33 @@ const World = (props: TribesPanelProps) => {
           )}
           {renderClaim()}
         </S.Card>
+      )}
+      {plot && item && room && spots && (
+        <PlanBar
+          busy={busy || sending}
+          item={item}
+          now={now}
+          onBuild={handleBuildPlan}
+          onClear={() => setPlan([])}
+          plan={spots}
+          room={room}
+          source={source}
+          state={state}
+        />
+      )}
+      {plot && !item && members && (
+        <GroupBar
+          act={act}
+          buildings={members}
+          busy={busy}
+          leader={leader}
+          limit={groupMost}
+          onClear={() => setGroup(null)}
+          onDone={handleGroupDone}
+          onMove={go ? (ids) => go(`military?move=${ids.join(',')}`) : undefined}
+          plotId={plot.id}
+          state={state}
+        />
       )}
       {shown && opened && page && (
         <W.Opened aria-label={label(opened.item)} ref={openedBox} role="group" tabIndex={-1}>

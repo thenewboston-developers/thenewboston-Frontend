@@ -38,6 +38,10 @@ describe('actionSound', () => {
     expect(actionSound('upgrade_pack')).toBe('promote');
     expect(actionSound('transfer_items')).toBe('stow');
     expect(actionSound('collect_all')).toBe('collect');
+    expect(actionSound('queue_builds')).toBe('build');
+    expect(actionSound('cancel_builds')).toBe('cancel');
+    expect(actionSound('move_units')).toBe('aim');
+    expect(actionSound('demolish_buildings')).toBe('bomb');
     expect(actionSound('collect_resource')).toBe('collect');
     expect(actionSound('purchase_land')).toBe('claim');
     expect(actionSound('treasury_deposit')).toBe('coins');

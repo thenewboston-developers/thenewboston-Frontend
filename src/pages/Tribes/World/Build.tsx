@@ -144,6 +144,50 @@ export const schedule = (state: TribesState, now: number, seconds: number) => {
   return {finish, problem};
 };
 
+// How many of the same thing can be built right now, and what keeps more from being built
+export interface PlanRoom {
+  most: number;
+  text: string;
+}
+
+// How many of something could be built one after another, starting now: as many as the store has materials for, as
+// fit in the viewer's work queue and before the end of the tournament, and as one order can name
+export const planRoom = ({
+  item,
+  now,
+  source,
+  state,
+}: {
+  item: string;
+  now: number;
+  source: TribesAccount;
+  state: TribesState;
+}): PlanRoom => {
+  const {catalog} = state;
+  const stock = stockOf(state, source);
+  const needs = Object.entries(catalog.recipes[item]?.inputs ?? {});
+  const seconds = recipeSeconds(catalog, countryOf(state), item);
+  const free = schedule(state, now, 0).finish;
+  const until = (end: number) => (seconds > 0 ? Math.max(0, Math.floor((end - free) / (seconds * 1000))) : Infinity);
+  const rooms = [
+    {
+      most: Math.min(Infinity, ...needs.map(([good, amount]) => Math.floor((stock?.[good] ?? 0) / amount))),
+      say: (most: number) => `${PLACES[source]} has materials for ${count(most)}.`,
+    },
+    {
+      most: until(now + catalog.queue_seconds * 1000),
+      say: (most: number) => `Your work queue has room for ${count(most)}.`,
+    },
+    {
+      most: until(Date.parse(state.tournament.ends_at)),
+      say: (most: number) => `Only ${count(most)} can be finished before the tournament ends.`,
+    },
+    {most: catalog.bulk_limit ?? 1, say: (most: number) => `${count(most)} is the most at a time.`},
+  ];
+  const tightest = rooms.reduce((least, entry) => (entry.most < least.most ? entry : least));
+  return {most: tightest.most, text: tightest.say(tightest.most)};
+};
+
 // Why the server would refuse a job right now, checked in the order it checks: whether the work fits before the
 // tournament ends and within one queue's length, then the materials. Null when nothing stands in the way. The server
 // stays the authority; this only says so before anything is sent.

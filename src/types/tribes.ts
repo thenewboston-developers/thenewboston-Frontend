@@ -9,6 +9,15 @@ export interface TribesOrderLine {
   tile_y?: number;
   quantity: number;
 }
+// One tile to build on, among several in one order
+export interface TribesTileOrder {
+  tile_x: number;
+  tile_y: number;
+}
+// One weapon and the tile it moves to, among several in one order
+export interface TribesMoveOrder extends TribesTileOrder {
+  unit_id: number;
+}
 // One kind of goods a new job on the job board asks for, with the TNB it pays for all of them
 export interface TribesContractOrder {
   item: string;
@@ -17,7 +26,7 @@ export interface TribesContractOrder {
 }
 export type TribesActionData = Record<
   string,
-  string | number | null | number[] | TribesContractOrder[] | TribesOrderLine[]
+  string | number | null | number[] | TribesContractOrder[] | TribesMoveOrder[] | TribesOrderLine[] | TribesTileOrder[]
 >;
 export interface TribesTournament {
   cover_image?: string | null;
@@ -565,6 +574,9 @@ export interface TribesState {
     market_items?: string[];
     // The limits of the job board: kinds of goods in one job, open jobs per player, and the length of a job's name
     contracts?: {max_lines: number; max_open: number; title_length: number};
+    // The most things one order can build, cancel, move or demolish together. A server that leaves it out takes them
+    // one at a time.
+    bulk_limit?: number;
     queue_seconds: number;
     tile_size: number;
     max_building_level: number;

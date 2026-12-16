@@ -1453,6 +1453,11 @@ export const Notices = styled.div`
     bottom: 84px;
   }
 
+  /* What is selected together keeps its buttons along the bottom, so messages float above them */
+  body:has([data-tribes-bar]) & {
+    bottom: 132px;
+  }
+
   /* A task that has taken over the screen keeps its own summary and buttons along the bottom, so messages move up */
   body:has([data-tribes-dialog]) & {
     bottom: auto;

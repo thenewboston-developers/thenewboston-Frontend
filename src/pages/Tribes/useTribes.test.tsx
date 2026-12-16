@@ -406,6 +406,33 @@ test('only the list of an order may be more than plain text or a number in a sav
   expect(api.pending).toBeNull();
 });
 
+test.each([
+  ['queue_builds', {item: 'barricade', plot_id: 4, source: 'tribe', tiles: [{tile_x: 1, tile_y: 2}]}],
+  ['move_units', {moves: [{tile_x: 1, tile_y: 2, unit_id: 9}], plot_id: 4}],
+  ['cancel_builds', {job_ids: [7, 8]}],
+  ['demolish_buildings', {building_ids: [7, 8], plot_id: 4}],
+])('an interrupted %s survives remount and names the same things again', async (name, data) => {
+  const saved = {action: name, ...data, request_id: requestId, tournament_id: 1};
+  localStorage.setItem('tribes:tournaments:pending:1:1', JSON.stringify(saved));
+  await render();
+  expect(api.pending).toEqual(saved);
+});
+
+test.each([
+  ['queue_builds', {tiles: []}],
+  ['queue_builds', {tiles: [{tile_x: 'a'}]}],
+  ['queue_builds', {moves: [{tile_x: 1, tile_y: 2, unit_id: 9}]}],
+  ['cancel_builds', {job_ids: [7, 7]}],
+  ['demolish_buildings', {job_ids: [7]}],
+])('does not retry a malformed %s: %j', async (name, data) => {
+  localStorage.setItem(
+    'tribes:tournaments:pending:1:1',
+    JSON.stringify({action: name, ...data, request_id: requestId, tournament_id: 1}),
+  );
+  await render();
+  expect(api.pending).toBeNull();
+});
+
 test('malformed saved data is never submitted as a payment', async () => {
   localStorage.setItem('tribes:tournaments:pending:1:1', '{"request_id":"invalid","amount":100}');
   await render();

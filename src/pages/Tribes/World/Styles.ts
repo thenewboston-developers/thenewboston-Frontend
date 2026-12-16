@@ -83,11 +83,12 @@ export const Entities = styled.div`
   gap: 6px;
 `;
 
-export const Entity = styled.button`
+export const Entity = styled.button<{$selected?: boolean}>`
   align-items: center;
-  background: ${palette.paper};
-  border: 1px solid ${palette.line};
+  background: ${({$selected}) => ($selected ? palette.goldWash : palette.paper)};
+  border: 1px solid ${({$selected}) => ($selected ? palette.gold : palette.line)};
   border-radius: 12px;
+  box-shadow: ${({$selected}) => ($selected ? `0 0 0 1px ${palette.gold}` : 'none')};
   color: ${palette.text};
   cursor: pointer;
   display: flex;
@@ -119,6 +120,20 @@ export const EntityMain = styled.span`
   small {
     color: ${palette.muted};
     font-size: 12px;
+  }
+`;
+
+// The name of the list of what stands on the plot, with the button that selects several of it together
+export const ListHead = styled.div`
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  justify-content: space-between;
+  margin-bottom: 10px;
+
+  h3 {
+    margin: 0;
   }
 `;
 

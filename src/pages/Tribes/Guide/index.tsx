@@ -556,6 +556,15 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                   university and all six town buildings are permanent.
                 </li>
                 <li>
+                  To build several of the same thing, pick it from the build menu and choose Several. Choose spots one
+                  by one or drag across the plot, then build them all. They join your work queue in that order.
+                </li>
+                <li>
+                  To select several things on your plot, choose Select several or hold Shift while you click or drag.
+                  You can cancel construction you started. Leaders can also demolish what is selected or move several
+                  weapons together.
+                </li>
+                <li>
                   Claim unowned land or sea touching your country, even diagonally. A claim reserves country materials
                   and treasury TNB. The plot becomes usable when your work finishes. You cannot capture another
                   country’s land or move your capital.

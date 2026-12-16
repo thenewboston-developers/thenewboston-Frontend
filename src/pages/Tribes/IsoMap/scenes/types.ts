@@ -43,7 +43,15 @@ export interface PlotGhost extends Cell {
 }
 
 export interface PlotMarks {
+  // The tiles a drag is selecting, while it is under way
+  box?: Rect | null;
+  // What follows the pointer, or stands on its pin
   ghost: PlotGhost | null;
+  // Everything else in hand: the pieces chosen so far where several are placed at once, or the weapons being moved
+  // together
+  ghosts?: PlotGhost[];
+  // The footprints of several things selected together
+  group?: Rect[];
   // Placing hides the dressing under the footprint and fades whatever stands in front of it
   mode: 'inspect' | 'place';
   // Where wagons reach: from the country's wagon yards, from the yard that is selected or from one being placed

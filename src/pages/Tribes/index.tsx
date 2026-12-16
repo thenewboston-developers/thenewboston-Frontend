@@ -87,6 +87,7 @@ const SECTIONS: {icon: LucideIcon; id: string; text: string}[] = [
 
 // Shown for a moment after the server confirms an action, so every move gets an answer
 const CONFIRMATIONS: Record<string, string> = {
+  cancel_builds: 'Constructions cancelled. Unused materials returned.',
   cancel_contract: 'Job taken down. The TNB it had not paid out is back.',
   cancel_job: 'Work cancelled. Unused materials returned.',
   cancel_listing: 'Listing cancelled. Committed goods or TNB released.',
@@ -98,6 +99,8 @@ const CONFIRMATIONS: Record<string, string> = {
   launch_attack: 'Attack launched. Its progress is public until it lands.',
   post_contract: 'Your job is on the board. Its reward is set aside.',
   purchase_land: 'Settlement queued. The plot becomes usable when your claim finishes.',
+  move_units: 'Weapons moved.',
+  queue_builds: 'Added to your queue.',
   queue_job: 'Added to your queue.',
   collect_all: 'Collected into the warehouse and food store.',
   collect_building: 'Collected.',

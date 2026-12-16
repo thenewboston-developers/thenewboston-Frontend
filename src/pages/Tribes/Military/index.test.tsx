@@ -278,3 +278,73 @@ test('opens a rival plot from the military map to choose one target', async () =
   await press(map('World map'), ['ArrowRight', 'ArrowRight', 'Enter']);
   expect(go).toHaveBeenCalledWith('world?plot=3');
 });
+
+describe('several weapons', () => {
+  const bar = () => container.querySelector<HTMLElement>('[data-tribes-bar]')!;
+  const choose = async (id: number, shiftKey = false) =>
+    act(async () => {
+      row(id).dispatchEvent(new MouseEvent('click', {bubbles: true, shiftKey}));
+    });
+
+  beforeEach(() => {
+    state.catalog.bulk_limit = 100;
+    // Two catapults on the capital, beside one another, and the third on the plot south of it
+    state.units.push(unit(9, 'catapult', {x: 6, y: 3}));
+  });
+
+  test('are picked up together and put down in one order, in the places they had beside one another', async () => {
+    await render();
+    await click(button('Select several'));
+    await choose(1);
+    await choose(9);
+    expect(bar()).toHaveTextContent('2 catapults selected');
+    await click(button('Move 2 weapons'));
+    expect(container).toHaveTextContent('Moving 2 weapons');
+    await act(async () => map('Plot map').focus());
+    await press(map('Plot map'), ['Enter', 'ArrowDown', 'ArrowDown', 'Enter']);
+    expect(action).toHaveBeenCalledTimes(1);
+    const [name, data] = action.mock.calls[0];
+    expect(name).toBe('move_units');
+    expect(data.plot_id).toBe(1);
+    const [first, second] = data.moves;
+    expect([first.unit_id, second.unit_id]).toEqual([1, 9]);
+    expect([second.tile_x - first.tile_x, second.tile_y - first.tile_y]).toEqual([4, 1]);
+    expect(container).not.toHaveTextContent('Moving 2 weapons');
+  });
+
+  test('leave out what cannot move, and say nothing is sent until they are put down', async () => {
+    await render();
+    await choose(1);
+    // With Shift, the open weapon starts the selection. The one for sale cannot join it.
+    await choose(2, true);
+    await choose(4);
+    expect(row(4)).toHaveAttribute('aria-disabled', 'true');
+    expect(bar()).toHaveTextContent('2 catapults selected');
+    await click(button('Move 2 weapons'));
+    expect(container).toHaveTextContent('From 2 plots');
+    await click(button('Leave them where they are'));
+    expect(container).not.toHaveTextContent('Moving 2 weapons');
+    expect(action).not.toHaveBeenCalled();
+  });
+
+  test('stay in hand when the server refuses the move', async () => {
+    action.mockResolvedValue(false);
+    await render({}, '/?move=1,9');
+    expect(container).toHaveTextContent('Moving 2 weapons');
+    await act(async () => map('Plot map').focus());
+    await press(map('Plot map'), ['Enter', 'ArrowDown', 'Enter']);
+    expect(action).toHaveBeenCalledWith('move_units', expect.anything());
+    expect(container).toHaveTextContent('Moving 2 weapons');
+  });
+
+  test('are only for the leader, and for a server that moves them together', async () => {
+    state.catalog.bulk_limit = undefined;
+    await render();
+    expect(button('Select several')).toBeUndefined();
+    state.catalog.bulk_limit = 100;
+    state.tribes[0].leader_id = 2;
+    await render({}, '/?move=1,9');
+    expect(button('Select several')).toBeUndefined();
+    expect(container).not.toHaveTextContent('Moving 2 weapons');
+  });
+});
