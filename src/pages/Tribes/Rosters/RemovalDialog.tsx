@@ -170,8 +170,8 @@ const RemovalDialog = ({busy, check, country, member, onClose, onConfirm, state}
         <S.RemovalLead>
           <PlayerAvatar avatar={member.avatar} name={name} size={40} />
           <p>
-            <strong>{name}</strong> stops being a citizen of {country.name} right away. To come back, {name} has to
-            apply or be invited again, and the fee to join has to be paid.
+            <strong>{name}</strong> stops being a citizen of {country.name} right away. To come back, {name} must apply
+            again and pay the joining fee from their wallet on approval.
           </p>
         </S.RemovalLead>
         {check ? (
