@@ -369,9 +369,10 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 </li>
                 <li>
                   Collecting moves what fits into the warehouse, or into the food store from a farm or a dock. The rest
-                  stays in the building. While goods wait, Collect at the top of every page shows what waits and
-                  collects from every building at once, the fullest first. The warehouse and the food store also collect
-                  from the buildings that feed them.
+                  stays in the building. Open Collect at the top of any page to enter a quantity for one resource across
+                  all buildings. Max fills in as much as fits. Use Collect everything to take all kinds of goods at
+                  once. The fullest buildings empty first. The warehouse and the food store also collect from the
+                  buildings that feed them.
                 </li>
                 <li>Upgrading a production building makes it work faster and hold more.</li>
                 <li>
