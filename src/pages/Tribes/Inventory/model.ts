@@ -1,6 +1,6 @@
 import {Tribe, TribesAccount, TribesActionData, TribesCapacity, TribesState, TribesStore} from 'types/tribes';
 
-import {count, itemKind, label, plural, siteLink, storeOf, storesOf} from '../common';
+import {count, label, plural, siteLink, storeOf, storesOf} from '../common';
 import {availableRoom} from '../economy';
 
 // Where goods can sit. A player's pack is theirs alone; the warehouse (materials) and the food store (food) belong
@@ -10,7 +10,7 @@ export type Place = TribesStore | 'pack';
 export type Side = 'country' | 'pack';
 // Where a move can send goods: the other side, or another country's warehouse or food store. Goods never go into
 // another player's pack.
-export type Destination = 'abroad' | 'country' | 'pack';
+type Destination = 'abroad' | 'country' | 'pack';
 export type GoodKind = 'food' | 'material' | 'meal' | 'resource' | 'tool';
 
 // What takes space in a store: goods free to use, goods in sell listings and goods set aside for work
@@ -54,7 +54,7 @@ export interface PackLevel {
   max: number;
 }
 
-export interface PackOffer {
+interface PackOffer {
   // What the player has toward the price when it cannot be paid, or null when it can
   blocked: string | null;
   // Where the whole price comes from: the pack when it holds enough, otherwise the country's storage
@@ -62,7 +62,7 @@ export interface PackOffer {
 }
 
 // What waits to be collected in the production buildings that feed a store
-export interface Waiting {
+interface Waiting {
   // The buildings with goods waiting
   buildings: number;
   // Every finished building that feeds the store, with or without goods waiting
@@ -72,7 +72,7 @@ export interface Waiting {
   goods: number;
 }
 
-export interface CollectOffer {
+interface CollectOffer {
   // Why nothing can be collected right now, or null when something can
   blocked: string | null;
   // What waits in the buildings. Empty when nothing does.
@@ -127,9 +127,9 @@ export const PLACE_NAMES: Record<Place, string> = {pack: 'My pack', food_store: 
 
 export const KIND_ORDER: GoodKind[] = ['resource', 'material', 'tool', 'food', 'meal'];
 // A pack is drawn with at least this many pockets, and grows by as many when it holds more kinds of goods
-export const POCKETS = 12;
+const POCKETS = 12;
 // Each level of a pack adds a row of pockets to its drawing
-export const POCKETS_PER_LEVEL = 4;
+const POCKETS_PER_LEVEL = 4;
 // Goods counted one by one read naturally in the plural ("3 axes"). The rest are bulk goods ("20 timber").
 const PLURALS: Record<string, string> = {
   animal_hide: 'animal hides',
@@ -137,13 +137,6 @@ const PLURALS: Record<string, string> = {
   iron_ingot: 'iron ingots',
   pickaxe: 'pickaxes',
   stone_block: 'stone blocks',
-};
-
-// Tools are the only goods that help while they sit in a pack: the server doubles gathering for a gatherer who carries
-// the right one
-const TOOL_USES: Record<string, string> = {
-  axe: 'Doubles your timber gathering while in your pack',
-  pickaxe: 'Doubles your ore, coal and stone gathering while in your pack',
 };
 
 // The goods a stock holds, the most of first
@@ -154,12 +147,13 @@ const entries = (values: Record<string, number> | null | undefined, keep: (item:
 
 const total = (list: [string, number][]) => list.reduce((sum, [, value]) => sum + value, 0);
 
-export const isFood = (catalog: TribesState['catalog'], item: string) => catalog.food_items.includes(item);
+const isFood = (catalog: TribesState['catalog'], item: string) => catalog.food_items.includes(item);
 
-export const goodKind = (catalog: TribesState['catalog'], item: string): GoodKind => {
+const goodKind = (catalog: TribesState['catalog'], item: string): GoodKind => {
   if (isFood(catalog, item)) return catalog.recipes[item] ? 'meal' : 'food';
-  const kind = itemKind(catalog, item);
-  return kind === 'material' || kind === 'tool' ? kind : 'resource';
+  if (catalog.buildings[item] || catalog.units[item] || catalog.defenses[item]) return 'resource';
+  if (item === 'axe' || item === 'pickaxe') return 'tool';
+  return catalog.recipes[item] ? 'material' : 'resource';
 };
 
 // "20 timber", "1 axe", "3 axes"
@@ -182,7 +176,7 @@ export const listText = (names: string[]) =>
   names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 
 // Sell listings hold goods out of their pack or country storage until they sell or are cancelled
-export const listedGoods = (state: TribesState, tribe?: Tribe) => {
+const listedGoods = (state: TribesState, tribe?: Tribe) => {
   const pack: Record<string, number> = {};
   const country: Record<string, number> = {};
   state.listings
@@ -325,21 +319,6 @@ export const itemFacts = (catalog: TribesState['catalog'], item: string): ItemFa
       .filter(([, building]) => building.resource === item)
       .map(([name]) => name),
   };
-};
-
-// One line on what a good is for, short enough to sit under its name
-export const purpose = (catalog: TribesState['catalog'], item: string) => {
-  if (TOOL_USES[item]) return TOOL_USES[item];
-  if (goodKind(catalog, item) === 'meal') return `Feeds citizens, ${catalog.food_per_member_day} each a day`;
-  const facts = itemFacts(catalog, item);
-  const uses = facts.makes.map((entry) => pluralName(catalog, entry.item));
-  if (facts.buildings.amount) uses.push('buildings');
-  // A long list of weapons would crowd out the rest, so it is summed up. The details list every one.
-  if (facts.arms.length > 3) {
-    if (facts.arms.some((name) => catalog.units[name])) uses.push('weapons');
-    if (facts.arms.some((name) => catalog.defenses[name])) uses.push('defenses');
-  } else uses.push(...facts.arms.map((name) => pluralName(catalog, name)));
-  return uses.length ? `Used for ${listText(uses)}` : 'Traded at the marketplace';
 };
 
 // How long the meals in the food store feed every citizen, in days

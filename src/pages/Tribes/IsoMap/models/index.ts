@@ -7,16 +7,14 @@ import {fallback} from './fallback';
 import {dock, warGalley} from './harbor';
 import {farm, house} from './homestead';
 import {coalMine, huntingLodge, ironMine, lumberCamp, oilWell, quarry} from './industry';
-import {ModelBuilder, ModelOptions} from './kit';
+import {ModelBuilder} from './kit';
 import {marketplace} from './marketplace';
 import {batteringRam, bombard, fireThrower, scorpion, trebuchet} from './siege';
 import {townHall} from './townhall';
 import {foodStore, furnace, treasury, warehouse, workshop} from './works';
 import {wagonYard} from './yard';
 
-export type {ModelBuilder, ModelOptions};
-
-export const MODELS: Record<string, ModelBuilder> = {
+const MODELS: Record<string, ModelBuilder> = {
   barricade,
   battering_ram: batteringRam,
   bombard,

@@ -25,7 +25,7 @@ import WorldMap, {MapRange, MapWeapon} from '../WorldMap';
 import Catalog from './Catalog';
 import Defenses from './Defenses';
 import {Carrying, moveOutlook, WeaponCard, Weapons} from './Details';
-import {sitesUnderWay, suits, weaponMarks, weaponsOf, withoutUnit, withUnit} from './model';
+import {isOperational, sitesUnderWay, suits, weaponMarks, weaponsOf, withoutUnit, withUnit} from './model';
 import * as M from './Styles';
 
 const NONE: never[] = [];
@@ -50,7 +50,7 @@ const Military = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps)
   // The keyboard picked a weapon up while its plot was yet to be read, so the plot map takes the focus once it is
   const keyPick = useRef(false);
   const leader = !!tribe && tribe.leader_id === state.viewer?.id;
-  // Only the elected leader of a country in play moves and aims its weapons
+  // Only the elected leader can move weapons during a tournament.
   const commanding = leader && canPlay;
   useBlockerTracking({
     action: 'deploy',
@@ -130,9 +130,7 @@ const Military = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps)
     revealStage(mapStage.current, keyPick.current ? 'mouse' : input);
   };
 
-  // Sends the order to move the weapon in hand. It names no target: the server keeps the aim while the target is
-  // still in range from the new plot, and clears it otherwise. The weapon stays where it was put while the order is
-  // on its way, and stands there the moment the server accepts it.
+  // Keep the weapon on the chosen tile while the server processes the move.
   const handlePlace = async (cell: Cell) => {
     if (!carried || !plot || busy || sending) return;
     const unit = carried;
@@ -281,9 +279,7 @@ const Military = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps)
     );
     if (!tribe) return <S.Card>{worldMap}</S.Card>;
     const building = canPlay && !!go;
-    const fighting = weapons.filter(
-      (unit) => unit.health !== 0 && unit.armed !== false && unit.listing_id == null,
-    ).length;
+    const fighting = weapons.filter(isOperational).length;
     return (
       <S.Card>
         <M.Deck ref={deck}>
@@ -348,13 +344,6 @@ const Military = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps)
     );
   };
 
-  // What the plot map says about the open plot while the weapon in hand is carried over it
-  const renderMoveNote = (unit: TribesUnit) => {
-    if (!plot) return undefined;
-    const {aim, reach} = moveOutlook(state, plot, unit);
-    return aim ? `${reach} ${aim}` : reach;
-  };
-
   // Who gives the orders, for the leader and for everyone else
   const renderOrders = (country: Tribe) => {
     if (commanding) return 'Open a rival plot to attack, or open your weapon to move it or sell it.';
@@ -407,7 +396,7 @@ const Military = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps)
               onCancel={stale ? undefined : handleStopPlacing}
               onSelect={stale ? undefined : handleSelectOnPlot}
               owner={tribe}
-              placing={carried ? {item: carried.item, note: renderMoveNote(carried), verb: 'place'} : null}
+              placing={carried ? {item: carried.item, note: moveOutlook(state, plot, carried), verb: 'place'} : null}
               selection={!stale && !held && chosen.plot_id === plot.id ? {id: chosen.id, kind: 'entity'} : null}
               state={state}
             />

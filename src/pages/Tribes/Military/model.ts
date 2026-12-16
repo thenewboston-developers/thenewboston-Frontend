@@ -7,19 +7,8 @@ import {MapWeapon} from '../WorldMap';
 
 type Catalog = TribesState['catalog'];
 
-// The country's defenses of one kind
-export interface DefenseGroup {
-  count: number;
-  // What one of them blocks
-  each: number;
-  item: string;
-  // The plots they stand on, where the leader can demolish one
-  plotIds: number[];
-  total: number;
-}
-
 // Another country whose weapons could reach the viewer's country
-export interface Threat {
+interface Threat {
   country: Tribe;
   // What those weapons could deal together
   damage: number;
@@ -30,8 +19,6 @@ export interface Threat {
 
 const OPEN = ['queued', 'working'];
 
-// The countries a weapon standing on a plot could be aimed at: every other country with a plot within its range, which
-// counts whole plots over land and sea. Defenses aim at nothing.
 export const countriesInRange = (state: TribesState, plot: Cell, item: string, ownId: number): Tribe[] => {
   const range = state.catalog.units[item]?.range;
   if (range === undefined) return [];
@@ -46,27 +33,7 @@ export const countriesInRange = (state: TribesState, plot: Cell, item: string, o
   );
 };
 
-// The country's defenses kind by kind, in the catalog's order. Where one stands changes nothing about what it blocks.
-export const defenseGroups = (state: TribesState, tribe?: Tribe): DefenseGroup[] =>
-  Object.entries(state.catalog.defenses).flatMap(([item, each]) => {
-    const alike = state.units.filter((unit) => unit.tribe_id === tribe?.id && unit.item === item);
-    if (!alike.length) return [];
-    const pieces = alike.reduce((total, unit) => total + unit.quantity, 0);
-    const plotIds = Array.from(new Set(alike.map((unit) => unit.plot_id))).sort((a, b) => a - b);
-    return [
-      {
-        count: pieces,
-        each,
-        item,
-        plotIds,
-        total: alike.reduce((sum, unit) => sum + (unit.health ?? each * unit.quantity), 0),
-      },
-    ];
-  });
-
-// The countries each kind of weapon could be aimed at from the country's own ground, kind by kind: from its land for
-// every weapon but the war galley, which stands on its sea. It answers what is worth building before anything is
-// built. A kind the country has no ground for is left out.
+// Show the countries each weapon type could reach from a suitable plot the country owns.
 export const homeReach = (state: TribesState, tribe: Tribe): Record<string, Tribe[]> => {
   const own = state.plots.filter((plot) => plot.tribe_id === tribe.id);
   // How many plots lie between each other country and the nearest of these plots
@@ -103,6 +70,8 @@ export const homeReach = (state: TribesState, tribe: Tribe): Record<string, Trib
   );
 };
 
+export const isOperational = (unit: TribesUnit) => unit.listing_id == null && unit.health !== 0 && unit.armed !== false;
+
 // The country's weapons and defenses that are still being built, the first to be finished first. Each is a
 // construction site on the tile it will stand on.
 export const sitesUnderWay = (state: TribesState, tribe?: Tribe): TribesJob[] =>
@@ -124,12 +93,9 @@ export const strength = (catalog: Catalog, item: string) => {
     : '';
 };
 
-// Whether a plot's ground can hold a weapon: sea for war galleys, land for every other
 export const suits = (plot: {terrain: string}, item: string) => SEA_ITEMS.includes(item) === (plot.terrain === 'sea');
 
-// The other countries with weapons that could reach the viewer's country, the most damage first: finished weapons
-// that are not for sale and stand within their range of any of its plots. What they are aimed at stays hidden until
-// the battle, so this is what could come, not what will.
+// Countries with active weapons in range of at least one of our plots, ordered by potential damage.
 export const threats = (state: TribesState, tribe: Tribe): Threat[] => {
   const {catalog} = state;
   const own = state.plots.filter((plot) => plot.tribe_id === tribe.id);
@@ -139,16 +105,7 @@ export const threats = (state: TribesState, tribe: Tribe): Threat[] => {
     const weapon = catalog.units[unit.item];
     const country = state.tribes.find((entry) => entry.id === unit.tribe_id);
     const origin = places.get(unit.plot_id);
-    if (
-      !weapon ||
-      !country ||
-      !origin ||
-      country.id === tribe.id ||
-      unit.listing_id != null ||
-      unit.health === 0 ||
-      unit.armed === false
-    )
-      return;
+    if (!weapon || !country || !origin || country.id === tribe.id || !isOperational(unit)) return;
     if (!own.some((plot) => weapon.unlimited_range || distance(origin, plot) <= weapon.range)) return;
     const threat = found.get(country.id) ?? {country, damage: 0, plotIds: [], weapons: 0};
     threat.damage += weapon.damage * unit.quantity;
@@ -166,17 +123,14 @@ export const weaponMarks = (state: TribesState, tribe: Tribe): MapWeapon[] => {
   const held = Array.from(new Set(weapons.map((unit) => unit.plot_id)));
   return [
     ...held.map((plotId): MapWeapon => {
-      const fighting = weapons
-        .filter((unit) => unit.plot_id === plotId)
-        .every((unit) => unit.health !== 0 && unit.armed !== false && unit.listing_id == null);
+      const fighting = weapons.filter((unit) => unit.plot_id === plotId).every(isOperational);
       return {kind: fighting ? 'aimed' : 'idle', plotId};
     }),
     ...threats(state, tribe).flatMap((threat) => threat.plotIds.map((plotId): MapWeapon => ({kind: 'threat', plotId}))),
   ];
 };
 
-// The country's finished weapons in the order the list keeps: the ones that wait for the leader first, then plot by
-// plot, the oldest first. The server lists them in no settled order.
+// List weapons for sale last. Within each group sort by plot and then by age.
 export const weaponsOf = (state: TribesState, tribe?: Tribe): TribesUnit[] =>
   state.units
     .filter((unit) => unit.tribe_id === tribe?.id && !!state.catalog.units[unit.item])

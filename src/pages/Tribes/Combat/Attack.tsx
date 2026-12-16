@@ -4,6 +4,7 @@ import {checkTribesAttack} from 'api/tribes';
 import {TribesAttackForecast, TribesBuilding, TribesPanelProps, TribesPlot, TribesState} from 'types/tribes';
 
 import {count, date, distance, duration, label, tribeName} from '../common';
+import {isOperational} from '../Military/model';
 import * as S from '../Styles';
 import {errorMessage} from '../useTribes';
 
@@ -19,9 +20,7 @@ export const weaponsInRange = (state: TribesState, plot: TribesPlot) =>
       unit.tribe_id === state.viewer?.tribe_id &&
       weapon &&
       origin &&
-      unit.listing_id == null &&
-      unit.health !== 0 &&
-      unit.armed !== false &&
+      isOperational(unit) &&
       (weapon.unlimited_range || distance(origin, plot) <= weapon.range)
     );
   });

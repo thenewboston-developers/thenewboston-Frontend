@@ -2,7 +2,6 @@ import styled, {keyframes} from 'styled-components';
 
 import {breakpoints} from 'styles';
 
-import {Badge as UBadge} from '../Styles';
 import {easing, fonts, palette} from '../theme';
 
 export * from '../Styles';
@@ -14,34 +13,6 @@ const grow = keyframes`
 
   to {
     transform: scaleY(1);
-  }
-`;
-
-// One line of the targeting reveal. The lines of the reader's own country are tinted.
-export const Attack = styled.div<{$own?: boolean}>`
-  align-items: center;
-  background: ${({$own}) => ($own ? palette.goldWash : 'transparent')};
-  border-bottom: 1px solid ${palette.lineSoft};
-  display: grid;
-  gap: 8px 14px;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) minmax(120px, 0.9fr);
-  margin: 0 -10px;
-  padding: 12px 10px;
-
-  &:last-child {
-    border-bottom: 0;
-  }
-
-  > svg {
-    color: ${palette.ember};
-  }
-
-  @media (max-width: 720px) {
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-
-    > div:last-child {
-      grid-column: 1 / -1;
-    }
   }
 `;
 
@@ -137,56 +108,6 @@ export const AwardYou = styled.p`
   }
 `;
 
-const percent = (value: number) => `${Math.max(0, Math.min(100, value))}%`;
-
-// `$ghost` is a paler stretch behind the fill: what was aimed, behind what landed
-export const Bar = styled.span<{$color: string; $ghost?: number; $value: number}>`
-  background: #ece6d6;
-  border-radius: 999px;
-  display: block;
-  height: 6px;
-  margin-top: 5px;
-  overflow: hidden;
-  position: relative;
-  width: 100%;
-
-  &::before {
-    background: ${({$color}) => $color};
-    border-radius: inherit;
-    content: '';
-    display: ${({$ghost}) => ($ghost === undefined ? 'none' : 'block')};
-    height: 100%;
-    inset: 0 auto 0 0;
-    opacity: 0.28;
-    position: absolute;
-    width: ${({$ghost = 0}) => percent($ghost)};
-  }
-
-  &::after {
-    background: ${({$color}) => $color};
-    border-radius: inherit;
-    content: '';
-    display: block;
-    height: 100%;
-    position: relative;
-    transition: width 0.9s ${easing.out};
-    width: ${({$value}) => percent($value)};
-  }
-`;
-
-export const Damage = styled.div`
-  font-feature-settings: 'tnum';
-  font-size: 13px;
-  font-weight: 700;
-
-  small {
-    color: ${palette.faint};
-    font-size: 11.5px;
-    font-weight: 600;
-    margin-left: 6px;
-  }
-`;
-
 export const Figure = styled.div`
   font-feature-settings: 'tnum';
   text-align: right;
@@ -270,39 +191,6 @@ export const Honors = styled.div`
   }
 `;
 
-export const Intro = styled.div`
-  margin: 0 auto;
-  max-width: 640px;
-  padding: 10px 0 4px;
-  text-align: center;
-
-  h2 {
-    font-family: ${fonts.display};
-    font-size: clamp(26px, 3.4vw, 36px);
-    font-weight: 600;
-    letter-spacing: -0.02em;
-    line-height: 1.12;
-    margin-bottom: 10px;
-  }
-
-  p {
-    justify-content: center;
-  }
-`;
-
-// How a country's score came about, as the sum it is: dealt, less received, makes the net score
-export const Ledger = styled.div`
-  align-items: stretch;
-  display: grid;
-  gap: 10px;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1.15fr);
-  margin-top: 12px;
-
-  @media (max-width: 620px) {
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  }
-`;
-
 // The round frame an award's picture stands in
 export const Medallion = styled.span`
   align-items: center;
@@ -317,26 +205,6 @@ export const Medallion = styled.span`
   height: 54px;
   justify-content: center;
   width: 54px;
-`;
-
-// The "Your country" mark. Where the page is narrow the row's tint says it alone, and the names keep the room.
-export const Mine = styled(UBadge)`
-  @media (max-width: 720px) {
-    display: none;
-  }
-`;
-
-export const Operator = styled.span`
-  align-self: center;
-  color: ${palette.faint};
-  font-size: 22px;
-  font-weight: 600;
-
-  @media (max-width: 620px) {
-    &:last-of-type {
-      display: none;
-    }
-  }
 `;
 
 // One step of the podium. Its height, colour and place in the row come from the rank alone, so countries that share a
@@ -388,45 +256,6 @@ export const Podium = styled.div`
   justify-content: center;
   margin: 26px auto 0;
   max-width: 620px;
-`;
-
-export const Rank = styled.span<{$rank: number}>`
-  align-items: center;
-  background: ${({$rank}) => ({1: palette.goldWash, 2: '#eef1f3', 3: '#f6e9dd'})[$rank] ?? '#f1ede2'};
-  border: 1px solid ${({$rank}) => ({1: '#efdcae', 2: '#d8dee2', 3: '#e9cfb6'})[$rank] ?? palette.line};
-  border-radius: 10px;
-  color: ${({$rank}) => ({1: palette.goldDeep, 2: '#55646e', 3: '#8a5a2c'})[$rank] ?? palette.muted};
-  display: inline-flex;
-  font-size: 13px;
-  font-weight: 750;
-  height: 30px;
-  justify-content: center;
-  min-width: 36px;
-  padding: 0 8px;
-`;
-
-// Why the score came out as it did, one sentence for attack and one for defense
-export const Reasons = styled.ul`
-  color: ${palette.muted};
-  display: grid;
-  font-size: 13.5px;
-  gap: 8px;
-  line-height: 1.55;
-  list-style: none;
-  margin: 14px 0 0;
-  padding: 0;
-
-  li {
-    align-items: flex-start;
-    display: flex;
-    gap: 9px;
-  }
-
-  svg {
-    color: ${palette.goldDeep};
-    flex-shrink: 0;
-    margin-top: 3px;
-  }
 `;
 
 export const Score = styled.strong<{$positive: boolean}>`
@@ -484,44 +313,6 @@ export const StepScore = styled.small<{$shared: boolean}>`
   margin: ${({$shared}) => ($shared ? 8 : 0)}px 0 10px;
 `;
 
-const SUM_TONES = {
-  ember: {background: palette.emberWash, border: '#f3cdc2', color: palette.emberDeep},
-  green: {background: '#e8f2e6', border: '#cfe2cb', color: '#2a6248'},
-  plain: {background: '#faf7ee', border: palette.line, color: palette.text},
-};
-
-// One number of the score's sum
-export const Sum = styled.div<{$tone?: keyof typeof SUM_TONES}>`
-  background: ${({$tone = 'plain'}) => SUM_TONES[$tone].background};
-  border: 1px solid ${({$tone = 'plain'}) => SUM_TONES[$tone].border};
-  border-radius: 14px;
-  min-width: 0;
-  padding: 12px 14px;
-
-  strong {
-    color: ${({$tone = 'plain'}) => SUM_TONES[$tone].color};
-    display: block;
-    font-feature-settings: 'tnum';
-    font-size: 26px;
-    letter-spacing: -0.02em;
-    line-height: 1.15;
-  }
-
-  span {
-    color: ${palette.muted};
-    display: block;
-    font-size: 12px;
-    font-weight: 600;
-    margin-top: 2px;
-  }
-
-  @media (max-width: 620px) {
-    &:last-child {
-      grid-column: 1 / -1;
-    }
-  }
-`;
-
 export const Tile = styled.div`
   align-items: center;
   background: #faf7ee;
@@ -543,14 +334,6 @@ export const Tile = styled.div`
     font-size: 20px;
     letter-spacing: -0.02em;
   }
-`;
-
-// How many weapons a line of the targeting reveal adds up
-export const Weapons = styled.span`
-  color: ${palette.faint};
-  float: right;
-  font-size: 11.5px;
-  font-weight: 600;
 `;
 
 export const Winner = styled.div`

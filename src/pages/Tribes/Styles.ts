@@ -22,7 +22,7 @@ import {
   twinkle,
 } from './theme';
 
-export type Tone = 'dark' | 'ember' | 'gold' | 'green' | 'neutral' | 'sky';
+type Tone = 'dark' | 'ember' | 'gold' | 'green' | 'neutral' | 'sky';
 
 const TONES: Record<Tone, {background: string; border: string; color: string}> = {
   dark: {background: palette.pine, border: 'rgba(255, 255, 255, 0.12)', color: palette.goldBright},
@@ -333,89 +333,6 @@ export const Cards = styled.div<{$min?: number}>`
   grid-template-columns: repeat(auto-fill, minmax(min(${({$min = 290}) => $min}px, 100%), 1fr));
 `;
 
-export const Choice = styled.label<{$block?: boolean}>`
-  cursor: pointer;
-  display: ${({$block}) => ($block ? 'block' : 'inline-block')};
-  min-width: 0;
-  position: relative;
-
-  input {
-    cursor: pointer;
-    height: 100%;
-    inset: 0;
-    margin: 0;
-    opacity: 0;
-    position: absolute;
-    width: 100%;
-    z-index: 1;
-  }
-
-  input:disabled {
-    cursor: not-allowed;
-  }
-
-  input:checked + span {
-    background: #f2f8ef;
-    border-color: ${palette.moss};
-    box-shadow: 0 0 0 1px ${palette.moss};
-    color: ${palette.text};
-  }
-
-  input:focus-visible + span {
-    box-shadow: ${shadows.focus};
-  }
-
-  input:disabled + span {
-    opacity: 0.5;
-  }
-
-  &:hover input:enabled:not(:checked) + span {
-    border-color: #cfc6ae;
-    transform: translateY(-1px);
-  }
-`;
-
-export const ChoiceBody = styled.span<{$column?: boolean}>`
-  align-items: center;
-  background: ${palette.white};
-  border: 1px solid ${palette.line};
-  border-radius: 12px;
-  color: ${palette.muted};
-  display: flex;
-  flex-direction: ${({$column}) => ($column ? 'column' : 'row')};
-  font-size: 13px;
-  font-weight: 600;
-  gap: ${({$column}) => ($column ? '6px' : '8px')};
-  height: 100%;
-  line-height: 1.25;
-  min-height: 42px;
-  padding: ${({$column}) => ($column ? '10px 8px' : '8px 12px')};
-  text-align: ${({$column}) => ($column ? 'center' : 'left')};
-  transition:
-    background 0.15s ease,
-    border-color 0.15s ease,
-    box-shadow 0.15s ease,
-    transform 0.15s ease;
-
-  small {
-    color: ${palette.faint};
-    display: block;
-    font-size: 11px;
-    font-weight: 500;
-    margin-top: 2px;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    transition: none;
-  }
-`;
-
-export const Choices = styled.div<{$min?: number}>`
-  display: grid;
-  gap: 8px;
-  grid-template-columns: repeat(auto-fill, minmax(min(${({$min = 120}) => $min}px, 100%), 1fr));
-`;
-
 export const Compass = styled.span`
   animation: ${pulse} 1.8s ease-in-out infinite;
   display: inline-flex;
@@ -552,12 +469,12 @@ export const EmblemPicker = styled.div`
 
 // An empty panel drawn as a small scene with a headline. The scene is alive in small ways: a pennant moves in the
 // wind, a fire flickers, a star twinkles. None of it moves for a player who asked for less motion.
-export const EmptyScene = styled.div<{$dark?: boolean}>`
+export const EmptyScene = styled.div`
   align-items: center;
-  background: ${({$dark}) => ($dark ? 'rgba(255, 255, 255, 0.04)' : '#faf7ee')};
-  border: 1px dashed ${({$dark}) => ($dark ? 'rgba(255, 255, 255, 0.18)' : '#dcd3bb')};
+  background: #faf7ee;
+  border: 1px dashed #dcd3bb;
   border-radius: 14px;
-  color: ${({$dark}) => ($dark ? '#b8cbbf' : palette.muted)};
+  color: ${palette.muted};
   display: flex;
   flex-direction: column;
   font-size: 13.5px;
@@ -573,7 +490,7 @@ export const EmptyScene = styled.div<{$dark?: boolean}>`
   }
 
   strong {
-    color: ${({$dark}) => ($dark ? palette.white : palette.text)};
+    color: ${palette.text};
     font-size: 14.5px;
     font-weight: 700;
     letter-spacing: -0.005em;
@@ -585,7 +502,6 @@ export const EmptyScene = styled.div<{$dark?: boolean}>`
   }
 
   .flame,
-  .glow,
   .sway,
   .twinkle {
     transform-box: fill-box;
@@ -594,10 +510,6 @@ export const EmptyScene = styled.div<{$dark?: boolean}>`
   .flame {
     animation: ${flicker} 1.5s ease-in-out infinite;
     transform-origin: 50% 100%;
-  }
-
-  .glow {
-    animation: ${pulse} 4s ease-in-out infinite;
   }
 
   .sway {
@@ -621,7 +533,6 @@ export const EmptyScene = styled.div<{$dark?: boolean}>`
   @media (prefers-reduced-motion: reduce) {
     > svg,
     .flame,
-    .glow,
     .sway,
     .twinkle {
       animation: none;
@@ -1136,27 +1047,6 @@ export const InlineFields = styled.div`
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
 `;
 
-export const LinkButton = styled(Link)`
-  align-items: center;
-  color: ${palette.moss};
-  display: inline-flex;
-  font-size: 13px;
-  font-weight: 650;
-  gap: 5px;
-  text-decoration: none;
-
-  &:hover {
-    color: ${palette.forest};
-    text-decoration: underline;
-  }
-
-  &:focus-visible {
-    border-radius: 6px;
-    box-shadow: ${shadows.focus};
-    outline: none;
-  }
-`;
-
 export const Live = styled.span<{$color?: string}>`
   animation: ${pulse} 1.6s ease-in-out infinite;
   background: ${({$color}) => $color || palette.gold};
@@ -1568,12 +1458,6 @@ export const Notices = styled.div`
     bottom: auto;
     top: calc(12px + env(safe-area-inset-top));
   }
-`;
-
-export const Pair = styled.div`
-  display: grid;
-  gap: 12px;
-  grid-template-columns: 80px minmax(0, 1fr);
 `;
 
 export const Panel = styled.div`
@@ -1995,78 +1879,6 @@ export const Stack = styled.div`
   flex-direction: column;
   gap: 18px;
   min-width: 0;
-`;
-
-export const Stat = styled.div`
-  ${stagger};
-  align-items: center;
-  background: ${palette.white};
-  border: 1px solid ${palette.line};
-  border-radius: 16px;
-  box-shadow: ${shadows.card};
-  display: flex;
-  gap: 13px;
-  min-width: 0;
-  padding: 14px 16px;
-
-  > div {
-    min-width: 0;
-  }
-
-  span {
-    color: ${palette.muted};
-    display: block;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    line-height: 1.3;
-    margin-bottom: 3px;
-    text-transform: uppercase;
-  }
-
-  strong {
-    color: ${palette.text};
-    font-feature-settings: 'tnum';
-    font-size: 22px;
-    font-weight: 700;
-    letter-spacing: -0.03em;
-    line-height: 1.15;
-  }
-
-  small {
-    color: ${palette.faint};
-    font-size: 12px;
-    font-weight: 600;
-    margin-left: 5px;
-  }
-`;
-
-export const StatIcon = styled.span<{$tone?: Tone}>`
-  align-items: center;
-  background: ${({$tone = 'green'}) => TONES[$tone].background};
-  border: 1px solid ${({$tone = 'green'}) => TONES[$tone].border};
-  border-radius: 12px;
-  color: ${({$tone = 'green'}) => TONES[$tone].color};
-  display: inline-flex;
-  flex-shrink: 0;
-  height: 44px;
-  justify-content: center;
-  margin: 0 !important;
-  width: 44px;
-`;
-
-export const Stats = styled.div`
-  display: grid;
-  gap: 14px;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-
-  @media (max-width: 1000px) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  @media (max-width: 420px) {
-    gap: 10px;
-  }
 `;
 
 export const Table = styled.table`

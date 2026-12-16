@@ -57,7 +57,7 @@ test('a confirmed gameplay permission rejection releases its receipt and allows 
     },
   });
   await act(async () => {
-    await api.act('deploy', {unit_id: 10, plot_id: 1, target_id: null});
+    await api.act('deploy', {unit_id: 10, plot_id: 1});
   });
   expect(api.pending).toBeNull();
   expect(api.busy).toBe(false);

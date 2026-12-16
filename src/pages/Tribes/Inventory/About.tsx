@@ -5,15 +5,14 @@ import {Tribe, TribesState} from 'types/tribes';
 import ItemIcon from '../art/ItemIcon';
 import {count, ITEM_NOTES, label} from '../common';
 
-import {Good, goodsName, itemFacts, listText, pluralName} from './model';
+import {Good, goodsName, ItemFacts, itemFacts, listText, pluralName} from './model';
 import * as S from './Styles';
 
 const possessive = (name: string) => (name.endsWith('s') ? `${name}'` : `${name}'s`);
 
 // What a good is and what it is good for, in a sentence or two
-const about = (state: TribesState, good: Good) => {
+const about = (state: TribesState, good: Good, facts: ItemFacts) => {
   const lines = ITEM_NOTES[good.item] ? [ITEM_NOTES[good.item]] : [];
-  const facts = itemFacts(state.catalog, good.item);
   if (good.kind === 'meal')
     lines.push(
       `Citizens eat ${state.catalog.food_per_member_day} meals each a day, and only from the food store. Meals in a ` +
@@ -38,7 +37,7 @@ const About = ({good, state, tribe}: {good: Good; state: TribesState; tribe?: Tr
     good.packReserved > 0 && `${count(good.packReserved)} set aside for your work`,
     good.countryReserved > 0 && tribe && `${count(good.countryReserved)} set aside for ${possessive(tribe.name)} work`,
   ].filter(Boolean) as string[];
-  const lines = about(state, good);
+  const lines = about(state, good, facts);
   const outside = [
     held.length > 0 && `Also ${listText(held)}.`,
     good.packListed + good.countryListed > 0 &&

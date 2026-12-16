@@ -21,21 +21,17 @@ const plotOf = (state: TribesState, plotId: number | null | undefined) => {
   return plot ? placeName(state, plot) : `Plot #${plotId}`;
 };
 
-export const placeOf = (state: TribesState, unit: TribesUnit) =>
+const placeOf = (state: TribesState, unit: TribesUnit) =>
   `${plotOf(state, unit.plot_id)} · tile ${unit.x + 1}, ${unit.y + 1}`;
 
 export const moveOutlook = (state: TribesState, plot: Cell, unit: TribesUnit) => {
   const reach = countriesInRange(state, plot, unit.item, unit.tribe_id);
-  return {
-    aim: '',
-    clears: false,
-    reach: reach.length
-      ? `From this plot it reaches plots in ${listWords(reach.map((entry) => entry.name))}. Choose a target on the world map to check its exact range.`
-      : 'From this plot it reaches no rival plots. Move closer before attacking.',
-  };
+  return reach.length
+    ? `From this plot it reaches plots in ${listWords(reach.map((entry) => entry.name))}. Choose a target on the world map to check its exact range.`
+    : 'From this plot it reaches no rival plots. Move closer before attacking.';
 };
 
-export const statusOf = (unit: TribesUnit) => {
+const statusOf = (unit: TribesUnit) => {
   if (unit.health === 0) return 'Knocked out';
   if (unit.listing_id != null) return 'For sale';
   if (unit.armed === false) return 'Needs ammunition';
@@ -64,7 +60,7 @@ export const Carrying = ({
     </M.OrdersHead>
     <M.Notes>
       <S.Hint>Choose its tile on {placeName(state, plot)}, or open another of your plots.</S.Hint>
-      <M.Outlook role="status">{moveOutlook(state, plot, unit).reach}</M.Outlook>
+      <M.Outlook role="status">{moveOutlook(state, plot, unit)}</M.Outlook>
     </M.Notes>
     <M.CardActions>
       <S.Button $secondary onClick={onCancel} type="button">

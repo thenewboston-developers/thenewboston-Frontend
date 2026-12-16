@@ -111,3 +111,24 @@ it('opens each capital from the country name, including when viewing as a specta
     '/tribes/tournaments/5/world?plot=1',
   );
 });
+
+it('ranks live scores including zero and hides scores during setup', async () => {
+  const standings = [0, -10, 10].map((score, index) => ({
+    attacks: [],
+    blocked: 0,
+    defense: 0,
+    incoming: Math.max(0, -score),
+    name: state.tribes[index].name,
+    outgoing: Math.max(0, score),
+    rank: [2, 3, 1][index],
+    raw_incoming: Math.max(0, -score),
+    score,
+    tribe_id: state.tribes[index].id,
+  }));
+  const live = {...state, standings};
+  await render(live, state.tribes[0]);
+  expect(names()).toEqual(['Kenya', 'Canada', 'Brazil']);
+  expect(container.querySelector('[aria-label="Where Canada stands"]')).toHaveTextContent('2ndScore');
+  await render({...live, tournament: {...state.tournament, status: 'upcoming'}});
+  expect(container.querySelector('thead')).not.toHaveTextContent('Score');
+});

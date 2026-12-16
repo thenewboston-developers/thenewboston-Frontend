@@ -8,17 +8,7 @@ import {Coins, Hammer, PackageOpen, Plus, Swords, Tag, Undo2, X} from 'lucide-re
 import {TribesAccount, TribesPanelProps, TribesUnit} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
-import {
-  AccountField,
-  ActionForm,
-  count,
-  countryStore,
-  goodsPlace,
-  label,
-  NumberField,
-  sentenceStart,
-  wholeNumber,
-} from '../common';
+import {AccountField, ActionForm, count, countryStore, goodsPlace, label, sentenceStart, wholeNumber} from '../common';
 import {strength} from '../Military/model';
 import {placeName} from '../places';
 import useBlockerTracking from '../useBlockerTracking';
@@ -251,7 +241,6 @@ export const CreateListing = ({
         action="create_listing"
         disabled={busy || !canPlay}
         onSuccess={onClose}
-        resetOnSuccess={false}
         submit={selling ? 'List for sale' : 'Place buy order'}
         submitDisabled={!!problem}
       >
@@ -425,7 +414,10 @@ export const WeaponListing = ({
             </S.IconControl>
           </S.Field>
           <S.Hint>{renderChosen()}</S.Hint>
-          <NumberField label="Price in TNB" max={1000000} name="price" />
+          <S.Field>
+            Price in TNB
+            <input inputMode="numeric" max={1000000} min={1} name="price" required step="1" type="number" />
+          </S.Field>
         </ActionForm>
       ) : (
         <>

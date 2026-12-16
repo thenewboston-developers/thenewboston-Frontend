@@ -140,9 +140,7 @@ test('names the move a figure calls for on its button, and opens the place it is
       plot_id: 1,
       quantity: 1,
       size: 1,
-      target_id: null,
       tribe_id: 1,
-      valid_target_ids: [2],
       x: 0,
       y: 0,
     },
@@ -289,9 +287,7 @@ test('says when a building, a gather or a weapon has stopped, with the way to ea
       plot_id: 1,
       quantity: 1,
       size: 3,
-      target_id: null,
       tribe_id: 1,
-      valid_target_ids: [2],
       x: 0,
       y: 0,
     },
@@ -312,7 +308,7 @@ test('says when a building, a gather or a weapon has stopped, with the way to ea
   await act(async () => buttonWith('Gather again').click());
   expect(go).toHaveBeenLastCalledWith('work?gather=timber');
 
-  // With work under way and the pack seen to, the weapon that sits out the battle comes up
+  // With work under way and the pack seen to, the ready weapon comes up
   state.jobs.push({...state.jobs[0], end_at: '2026-12-10T13:00:00Z', id: 2, start_at: '2026-12-10T11:30:00Z'});
   delete state.jobs[1].stopped;
   state.jobs[1].status = 'working';

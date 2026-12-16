@@ -506,7 +506,6 @@ const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) =
         disabled={!canPlay || busy}
         fixed={{kind: 'gather'}}
         onSuccess={() => setHours('')}
-        resetOnSuccess={false}
         submit="Queue gathering"
         submitDisabled={blocked}
       >

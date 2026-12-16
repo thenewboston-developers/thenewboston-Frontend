@@ -256,7 +256,6 @@ const CraftForm = ({act, busy, canPlay, facility, go, now, state, tribe}: Tribes
         disabled={!canPlay || busy}
         fixed={{kind: 'craft'}}
         onSuccess={() => setQuantity('')}
-        resetOnSuccess={false}
         submit="Queue crafting"
         submitDisabled={blocked}
       >

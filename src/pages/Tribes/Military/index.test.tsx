@@ -37,9 +37,7 @@ const unit = (id: number, item: string, values: Partial<TribesUnit> = {}): Tribe
   plot_id: 1,
   quantity: 1,
   size: item === 'catapult' ? 3 : 1,
-  target_id: null,
   tribe_id: 1,
-  valid_target_ids: [],
   x: 2,
   y: 2,
   ...values,
@@ -50,7 +48,6 @@ const button = (text: string, within: ParentNode = container) =>
 // The card of the weapon that is open, under the plot map
 const card = (id: number) => container.querySelector<HTMLElement>(`[data-unit-card="${id}"]`);
 const click = async (element: Element | null | undefined) => act(async () => (element as HTMLElement).click());
-const labelled = (label: string) => container.querySelector<HTMLElement>(`[aria-label="${label}"]`);
 // One of the page's two maps, found by the start of its label. Both are driven by the keyboard here.
 const map = (name: string) => container.querySelector<HTMLElement>(`[role="application"][aria-label^="${name}"]`)!;
 const press = async (element: HTMLElement, keys: string[]) =>
@@ -109,13 +106,13 @@ beforeEach(() => {
   state.units = [
     unit(7, 'stone_wall', {x: 12, y: 12}),
     // Armed from the capital
-    unit(1, 'catapult', {target_id: 2, valid_target_ids: [2]}),
-    // For sale, so it has no target
-    unit(4, 'battering_ram', {listing_id: 31, plot_id: 4, size: 2, valid_target_ids: [2], x: 10, y: 2}),
+    unit(1, 'catapult'),
+    // Listed for sale
+    unit(4, 'battering_ram', {listing_id: 31, plot_id: 4, size: 2, x: 10, y: 2}),
     // Too far south to reach anyone
     unit(3, 'battering_ram', {plot_id: 6, size: 2, x: 12, y: 12}),
-    // Reaches India and waits for a target
-    unit(2, 'catapult', {plot_id: 4, valid_target_ids: [2], x: 5, y: 5}),
+    // In range of India
+    unit(2, 'catapult', {plot_id: 4, x: 5, y: 5}),
     unit(8, 'stone_wall', {plot_id: 4, x: 1, y: 1}),
     // India's catapult reaches the capital, and Brazil's reaches nothing of the country
     unit(20, 'catapult', {plot_id: 3, tribe_id: 2}),
@@ -153,7 +150,6 @@ test('moves a weapon to another tile and sends no target with the move', async (
   expect(container).toHaveTextContent('From this plot it reaches plots in India.');
   await press(map('Plot map'), ['ArrowRight', 'ArrowRight', 'ArrowDown', 'Enter']);
   expect(action).toHaveBeenCalledTimes(1);
-  // Exactly these: the server keeps the aim while the target is still in range, and clears it otherwise
   expect(action).toHaveBeenCalledWith('deploy', {plot_id: 1, tile_x: 4, tile_y: 3, unit_id: 1});
   expect(container).not.toHaveTextContent('Moving the catapult');
   expect(card(1)).not.toBeNull();
@@ -245,7 +241,7 @@ test('compares what can be built, with the countries each weapon could reach fro
 
 test('shows someone without a country the world and what can be built, and nothing to command', async () => {
   await render({canPlay: false, tribe: undefined});
-  expect(labelled('Battle readiness')).toBeNull();
+  expect(button('Build a defense')).toBeUndefined();
   expect(rowIds()).toEqual([]);
   expect(map('World map')).not.toBeNull();
   expect(container.querySelector('[data-catalog="catapult"]')).toHaveTextContent('Catapult');

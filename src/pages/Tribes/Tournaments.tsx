@@ -148,7 +148,7 @@ const Tournaments = () => {
               <S.HeroStatus>A world built together</S.HeroStatus>
               <S.HeroTitle>Tribes</S.HeroTitle>
               <S.HeroTagline>
-                Build an economy, research new technology and compete for the highest score before time runs out.
+                Build an economy, trade with your rivals, and defend your country throughout the tournament.
               </S.HeroTagline>
               <S.Actions style={{marginTop: 20}}>
                 <S.Button $size="large" $variant="accent" as={Link} to="/tribes/guide">
