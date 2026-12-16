@@ -22,7 +22,8 @@ import Attack from '../Combat/Attack';
 import Category from '../Combat/Category';
 import Health from '../Combat/Health';
 import Recovery from '../Combat/Recovery';
-import {count, duration, hasLevels, isFacility, isTown, label, memberName, storeOf} from '../common';
+import {count, duration, hasLevels, isFacility, isTown, label, memberAvatar, memberName, storeOf} from '../common';
+import PlayerAvatar from '../components/PlayerAvatar';
 import TnbButton from '../components/TnbButton';
 import {goodsName, pluralName} from '../Inventory/model';
 import {VEIN_TERRAINS} from '../IsoMap/placement';
@@ -31,8 +32,9 @@ import {haulReach, namesOf, servedFrom, WAGON_YARD} from '../PlotMap/layout';
 import {entityKind, footprintLabel, jobFraction, workOn} from '../PlotMap/model';
 import {knowsRecipe, researchLevel} from '../Research/model';
 import * as S from '../Styles';
+import CancelWork from '../Workers/CancelWork';
 import Finish from '../Workers/Finish';
-import {canSpeedUp, speedUpPrice, workQueue} from '../Workers/model';
+import {canSpeedUp, clock, dueText, isWaiting, speedUpPrice, workQueue, workText} from '../Workers/model';
 
 import StockMeter from './StockMeter';
 import * as W from './Styles';
@@ -109,6 +111,8 @@ export const EntityCard = ({
   plot: TribesPlot;
   source: TribesAccount;
 }) => {
+  // The job whose cancelling is open on the card: what would come back, before anything is cancelled
+  const [cancelledJob, setCancelledJob] = useState<number | null>(null);
   const [confirming, setConfirming] = useState(false);
   // The job whose price is open on the card: what finishing the work on this site at once costs. Held by the job, so
   // the price of one piece of work never opens by itself on the next.
@@ -153,6 +157,8 @@ export const EntityCard = ({
   const room = own && town ? storeRoom(tribe, building.item) : null;
   // Work is cancelled only by the player who queued it. Everything it set aside comes back.
   const cancellable = !!job && canPlay && job.user_id === state.viewer?.id;
+  const cancelling = cancellable && cancelledJob === job?.id;
+  const cancelButton = useRef<HTMLButtonElement>(null);
   // Any citizen may pay to finish the country's construction, whoever is doing the work. The server prices what can
   // be finished this way.
   const finishable = !!job && own && canPlay && canSpeedUp(job);
@@ -190,8 +196,8 @@ export const EntityCard = ({
 
   // Cancelling a construction takes the site away, as a demolition takes a building. A cancelled upgrade leaves the
   // building standing.
-  const handleCancelWork = async () => {
-    if (!job || !(await act('cancel_job', {job_id: job.id}))) return;
+  const handleCancelled = () => {
+    setCancelledJob(null);
     if (building.status === 'constructing') leave();
     else onChanged();
   };
@@ -212,6 +218,11 @@ export const EntityCard = ({
 
   const handleDemolish = async () => {
     if (await act('demolish_building', {building_id: building.id, plot_id: plot.id})) leave();
+  };
+
+  const handleKeepWork = () => {
+    setCancelledJob(null);
+    cancelButton.current?.focus();
   };
 
   // The question closes and the focus goes back to the button that asked it, rather than to the top of the page
@@ -458,6 +469,13 @@ export const EntityCard = ({
       )}
       {job && fraction !== null && (
         <div>
+          <W.Who>
+            <PlayerAvatar avatar={memberAvatar(state, job.user_id)} name={memberName(state, job.user_id)} size={26} />
+            <span>
+              Queued by <b>{job.user_id === state.viewer?.id ? 'you' : memberName(state, job.user_id)}</b>
+              <small>{dueText(job, now).replace(/^./, (char) => char.toUpperCase())}</small>
+            </span>
+          </W.Who>
           <S.ProgressTrack
             aria-label={`${label(building.item)} work progress`}
             aria-valuemax={100}
@@ -468,7 +486,7 @@ export const EntityCard = ({
             <S.ProgressFill $active={job.status === 'working'} style={{width: `${fraction * 100}%`}} />
           </S.ProgressTrack>
           <S.Hint>
-            {job.status === 'queued' ? 'Waiting in the work queue · ' : `${Math.floor(fraction * 100)}% · `}
+            {isWaiting(job, now) ? 'Waiting in the work queue · ' : `${Math.floor(fraction * 100)}% · `}
             {duration(Math.max(0, Date.parse(job.end_at) - now) / 1000)} left
           </S.Hint>
         </div>
@@ -478,7 +496,6 @@ export const EntityCard = ({
           <Hammer size={12} /> Work on this site is under way.
         </S.Hint>
       )}
-      {cancellable && <S.Hint>Cancelling returns its materials to where they came from.</S.Hint>}
       {collectable && own && makes && renderProduce(makes)}
       {own && makes && renderGround(makes)}
       {own && building.item === WAGON_YARD && renderWagons()}
@@ -503,9 +520,7 @@ export const EntityCard = ({
                 {memberName(state, entry.user_id)} · {goodsName(entry.item, entry.quantity)}
               </span>
               <small>
-                {entry.status === 'working'
-                  ? `${duration(Math.max(0, Date.parse(entry.end_at) - now) / 1000)} left`
-                  : 'Queued'}
+                {isWaiting(entry, now) ? 'Queued, done' : 'Done'} {clock(Date.parse(entry.end_at), now)}
               </small>
             </li>
           ))}
@@ -566,7 +581,10 @@ export const EntityCard = ({
           {finishable && job && (
             <TnbButton
               aria-expanded={finishing}
-              onClick={() => setPricedJob(finishing ? null : job.id)}
+              onClick={() => {
+                setCancelledJob(null);
+                setPricedJob(finishing ? null : job.id);
+              }}
               price={speedUpPrice(job, now)}
               ref={finishButton}
               title="See what the price covers before you pay"
@@ -575,7 +593,16 @@ export const EntityCard = ({
             </TnbButton>
           )}
           {cancellable && (
-            <S.Button $secondary disabled={busy} onClick={handleCancelWork}>
+            <S.Button
+              $secondary
+              aria-expanded={cancelling}
+              disabled={busy}
+              onClick={() => {
+                setPricedJob(null);
+                setCancelledJob(cancelling ? null : (job?.id ?? null));
+              }}
+              ref={cancelButton}
+            >
               <X size={16} /> {job?.kind === 'repair' || job?.kind === 'rearm' ? cancelText : cancelBuildText}
             </S.Button>
           )}
@@ -609,6 +636,18 @@ export const EntityCard = ({
             tribe={tribe}
           />
         </W.Price>
+      )}
+      {cancelling && job && (
+        <CancelWork
+          act={act}
+          busy={busy}
+          job={job}
+          now={now}
+          onCancelled={handleCancelled}
+          onKeep={handleKeepWork}
+          queue={workQueue(state, now, job.user_id)}
+          state={state}
+        />
       )}
       {demolishable && demolishBlocker && <S.Hint id={demolishReasonId}>{demolishBlocker}</S.Hint>}
       {confirming && demolishable && !demolishBlocker && (
@@ -668,6 +707,16 @@ export const EntityList = ({
               Tile {building.x + 1}, {building.y + 1} · {statusText(state.catalog, building)}
               {job ? ` · ${Math.floor(jobFraction(job, now) * 100)}%` : ''}
             </small>
+            {job && (
+              <W.EntityWho>
+                <PlayerAvatar
+                  avatar={memberAvatar(state, job.user_id)}
+                  name={memberName(state, job.user_id)}
+                  size={16}
+                />
+                {workText(state, job, now)}
+              </W.EntityWho>
+            )}
           </W.EntityMain>
           <Health compact entity={building} name={label(building.item)} />
         </W.Entity>

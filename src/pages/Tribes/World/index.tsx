@@ -27,13 +27,18 @@ import {usePlotDetail} from '../PlotMap/usePlotDetail';
 import * as S from '../Styles';
 import useBlockerTracking from '../useBlockerTracking';
 import WorldMap, {MapRange} from '../WorldMap';
+import FilterBar from '../WorldMap/FilterBar';
+import {MapFilter} from '../WorldMap/filters';
 import {capitalOf} from '../WorldMap/terrain';
 
 import Build, {buildBlocker, buildChoices, BuildGroup, listWords, schedule, workBlocker} from './Build';
 import {EntityCard, EntityList, TileCard} from './Details';
+import {worldMemory} from './memory';
 import Place, {isPage, opensPlace} from './Place';
 import PlotStage, {revealStage} from './PlotStage';
 import * as W from './Styles';
+import WorkBar from './WorkBar';
+import WorkPanel, {WorkAsk, workAsk} from './WorkPanel';
 
 const NONE: never[] = [];
 
@@ -64,6 +69,13 @@ const homePlot = (state: TribesState, tribe?: Tribe) => {
   );
 };
 
+// The plot to open without a link: the one the player had open when they left the map, or else their capital. The build
+// menu opens only on the country's own land, so a link that asks for it takes them back only to a plot of theirs.
+const startPlot = (state: TribesState, tribe: Tribe | undefined, left: number | null, toBuild: boolean) => {
+  const plot = state.plots.find((entry) => entry.id === left);
+  return plot && (!toBuild || plot.tribe_id === tribe?.id) ? plot.id : homePlot(state, tribe);
+};
+
 // The plot with a construction site the server has accepted but the plot's next reading has yet to show, so the
 // building never blinks out between the two
 const withSite = (detail: TribesPlotDetail, site: Cell & {item: string; size: number}): TribesPlotDetail => ({
@@ -74,8 +86,10 @@ const withSite = (detail: TribesPlotDetail, site: Cell & {item: string; size: nu
   ],
 });
 
-const World = ({act, busy, canPlay, go, now, state, tribe, uploadEmblem}: TribesPanelProps) => {
-  // A plot opened from a link, such as from the overview's map. Without one, a player starts on their capital.
+const World = (props: TribesPanelProps) => {
+  const {act, busy, canPlay, go: onGo, now, state, tribe, uploadEmblem} = props;
+  // A plot opened from a link, such as from the overview's map. Without one, a player starts where they left the map,
+  // or on their capital.
   const location = useLocation();
   const params = useMemo(() => new URLSearchParams(location.search), [location.search]);
   const linked = Number(params.get('plot')) || null;
@@ -95,16 +109,24 @@ const World = ({act, busy, canPlay, go, now, state, tribe, uploadEmblem}: Tribes
   const answered = useRef<string | null>(null);
   // Where the building in hand is pinned on the plot: where a finger put it, or where an order on its way builds it
   const [anchor, setAnchor] = useState<Cell | null>(null);
+  // Where the player left the maps, which outlives this page
+  const memory = worldMemory(state.tournament.id, state.viewer?.id, tribe?.id);
+  // What the world map lights up
+  const [filter, setFilter] = useState<MapFilter | null>(memory.filter);
   const [focusId] = useState(linked);
   // What the player picked from the build menu and has yet to place
   const [inHand, setInHand] = useState<string | null>(null);
-  const [plotId, setPlotId] = useState<number | null>(() => linked ?? homePlot(state, tribe));
+  const [plotId, setPlotId] = useState<number | null>(() => linked ?? startPlot(state, tribe, memory.plotId, !!asked));
   const [selection, setSelection] = useState<PlotSelection | null>(null);
   // An order to build is on its way to the server
   const [sending, setSending] = useState(false);
   const [source, setSource] = useState<TribesAccount>('tribe');
+  // What the work panel over the map shows, or null while it is closed
+  const [work, setWork] = useState<WorkAsk | null>(null);
   const {catalog} = state;
   const claimReasonId = useId();
+  // Parts of the page that lead somewhere only have a button for it where there is somewhere to lead
+  const go = onGo ? (section: string) => handleGo(section) : undefined;
   const leader = !!tribe && tribe.leader_id === state.viewer?.id;
   // Where the focus goes once an open building is demolished, or closed with its entry gone from the list
   const listHeading = useRef<HTMLHeadingElement>(null);
@@ -133,6 +155,8 @@ const World = ({act, busy, canPlay, go, now, state, tribe, uploadEmblem}: Tribes
   // The focus is owed to the list of what stands on the plot, which comes back once no building is open: to the entry
   // of the building that was closed, or to the list's heading
   const toList = useRef<number | boolean>(false);
+  // The plot or building a link in the work panel named, which comes into view once the panel is out of the way
+  const toLinked = useRef(false);
   // The focus is owed to the building an entry in the list opened, since the entry goes away with the list
   const toOpened = useRef(false);
   // A link can name a plot this world does not have. It is never asked for.
@@ -309,6 +333,25 @@ const World = ({act, busy, canPlay, go, now, state, tribe, uploadEmblem}: Tribes
     setSelection(null);
   };
 
+  const handleFilter = (next: MapFilter | null) => {
+    memory.filter = next;
+    setFilter(next);
+  };
+
+  // Work a player is sent to from here, such as gathering the timber an upgrade is short of, opens over the map, so
+  // they never lose their place on it. Everything else opens its own page.
+  const handleGo = (section: string) => {
+    const ask = workAsk(section);
+    if (ask && tribe) setWork(ask);
+    else onGo?.(section);
+  };
+
+  // A link in the work panel to a plot or a building of this world: the panel is gone by now
+  const handleGoFromWork = (section: string) => {
+    toLinked.current = section.startsWith('world?');
+    onGo?.(section);
+  };
+
   // An entry in the list opens its building, which takes the list's place
   const handleSelectEntity = (id: number) => {
     handleStopPlacing();
@@ -331,6 +374,10 @@ const World = ({act, busy, canPlay, go, now, state, tribe, uploadEmblem}: Tribes
   useEffect(() => {
     if (linked) setPlotId(linked);
   }, [linked]);
+
+  useEffect(() => {
+    memory.plotId = plotId;
+  }, [memory, plotId]);
 
   // Another plot starts with nothing selected or in hand
   useEffect(() => {
@@ -365,6 +412,7 @@ const World = ({act, busy, canPlay, go, now, state, tribe, uploadEmblem}: Tribes
   useEffect(() => {
     if (!askedTarget || !shown || answered.current === location.key) return;
     if (shown.buildings.some((entry) => entry.id === askedTarget)) {
+      handleStopPlacing();
       setSelection({id: askedTarget, kind: 'entity'});
       answered.current = location.key;
     }
@@ -406,6 +454,14 @@ const World = ({act, busy, canPlay, go, now, state, tribe, uploadEmblem}: Tribes
       card.scrollIntoView?.({behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start'});
     }
   }, [plotId]);
+
+  // What a link in the work panel named is on this page, so the page comes to it
+  useEffect(() => {
+    if (!toLinked.current) return;
+    toLinked.current = false;
+    plotCard.current?.scrollIntoView?.({behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start'});
+    plotHeading.current?.focus({preventScroll: true});
+  }, [location.key]);
 
   // A claim under way: which country is claiming the plot, how long settling takes and when it is done. The world
   // map's tooltip says so too, but touch screens never show it.
@@ -524,23 +580,26 @@ const World = ({act, busy, canPlay, go, now, state, tribe, uploadEmblem}: Tribes
         </S.Eyebrow>
         <h2>Countries, coastlines and open water</h2>
         <S.Muted>
-          Claim a neighboring plot to grow. Land is never captured. Sea supports fishing and war galleys; houses need
-          land. A star marks each country&apos;s capital, where its town was founded. Click your warehouse, food store,
-          treasury, shipping depot, marketplace or town hall on the map to open it. Another country&apos;s marketplace
-          and town hall open for a visitor too.
+          Click a plot to open it below. Claim a neighboring one to grow; land is never captured. Houses need land, and
+          the sea supports fishing and war galleys.
         </S.Muted>
+        <FilterBar filter={filter} onFilter={handleFilter} state={state} tribe={tribe} />
         <WorldMap
           available
+          filter={filter}
           focusId={focusId}
+          memory={memory.world}
           now={now}
           onSelect={handleSelectPlot}
           ranges={ranges}
           selectedId={plotId}
+          sites
           state={state}
           targets={targets}
           tribe={tribe}
         />
       </S.Card>
+      {tribe && state.viewer && <WorkBar now={now} onOpen={(tab) => setWork({tab})} state={state} />}
       {plotId !== null && !plot && (
         <S.Banner $tone="neutral" role="status">
           <MapPin size={18} />
@@ -592,6 +651,7 @@ const World = ({act, busy, canPlay, go, now, state, tribe, uploadEmblem}: Tribes
                   placing={!stale && item ? {item, note: reachNote} : null}
                   selection={stale ? null : selection}
                   state={state}
+                  views={memory.plots}
                 />
               </PlotStage>
               {shown && <Flights go={go} now={now} plotId={shown.plot.id} state={state} tribe={tribe} />}
@@ -666,6 +726,7 @@ const World = ({act, busy, canPlay, go, now, state, tribe, uploadEmblem}: Tribes
           {renderPlace(opened)}
         </W.Opened>
       )}
+      {work && tribe && <WorkPanel {...props} ask={work} go={handleGoFromWork} onClose={() => setWork(null)} />}
     </S.Stack>
   );
 };

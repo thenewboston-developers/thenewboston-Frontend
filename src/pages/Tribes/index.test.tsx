@@ -5,6 +5,7 @@ import {MemoryRouter, useLocation} from 'react-router-dom';
 import {getTribesPlot} from 'api/tribes';
 import {TribesBuilding, TribesJob, TribesPlotDetail, TribesSite, TribesState} from 'types/tribes';
 
+import {forgetWorld} from './World/memory';
 import Tribes from './index';
 import {testState} from './testState';
 import {useTribes} from './useTribes';
@@ -217,6 +218,8 @@ const fullQueue: TribesJob = {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  // Each test opens the maps for the first time
+  forgetWorld();
   state = testState();
   action.mockResolvedValue(true);
   jest.mocked(useTribes).mockImplementation(() => ({
@@ -1279,15 +1282,21 @@ test('cancels a construction the viewer ordered, and leaves another citizen’s 
   expect(container).toHaveTextContent('50% · 30m left');
   // Only the citizen who queued the work cancels it
   expect(button('Cancel construction')).toBeUndefined();
-  state = {...state, jobs: [{...job, user_id: 1}]};
+  state = {...state, jobs: [{...job, refund: {items: {stone: 20, timber: 20}, tnb: 0}, user_id: 1}]};
   await render('world');
-  expect(container).toHaveTextContent('Cancelling returns its materials to where they came from.');
+  // Cancelling says what comes back before anything happens, and keeping the work puts the focus back
+  await act(async () => button('Cancel construction').click());
+  expect(action).not.toHaveBeenCalled();
+  expect(container).toHaveTextContent('Comes back20 stone20 timberto the warehouse');
+  expect(container).toHaveTextContent('You loseThe 50% of the work done so far');
+  expect(container).toHaveTextContent('Its site is cleared from the plot.');
+  expect(button('Keep it')).toHaveFocus();
+  await act(async () => button('Keep it').click());
+  expect(button('Cancel construction')).toHaveFocus();
   // The site goes away with its card, and the focus moves to the list of what stands on the plot
   servePlots({1: []});
-  await act(async () => {
-    button('Cancel construction').focus();
-    button('Cancel construction').click();
-  });
+  await act(async () => button('Cancel construction').click());
+  await act(async () => button('Cancel work').click());
   expect(action).toHaveBeenCalledWith('cancel_job', {job_id: 31});
   expect(button('Cancel construction')).toBeUndefined();
   expect(onThisPlot()).toHaveFocus();
@@ -1315,6 +1324,8 @@ test('cancels an upgrade the viewer ordered and keeps the building open', async 
   expect(button('Cancel construction')).toBeUndefined();
   servePlots({1: [farm]});
   await act(async () => button('Cancel upgrade').click());
+  expect(container).toHaveTextContent('The farm stays at the level it has.');
+  await act(async () => button('Cancel work').click());
   expect(action).toHaveBeenCalledWith('cancel_job', {job_id: 32});
   // The farm still stands, so it stays open and the plot is read again
   expect(getTribesPlot).toHaveBeenCalledTimes(2);
@@ -1426,9 +1437,11 @@ test('sends a player from the build menu to gather what it is short of, with the
     'Your pack is short of stone and lumber for 2 of the 4 here. 1 option requires a finished workshop.',
   );
   await act(async () => button('Gather stone').click());
-  // Work opens with the gather form on stone. What is gathered always goes to the gatherer's pack, so the
-  // form asks for no place to deliver it.
-  const gather = Array.from(container.querySelectorAll('h2'))
+  // The work panel opens over the map with the gather form on stone, and the plot stays open behind it. What is
+  // gathered always goes to the gatherer's pack, so the form asks for no place to deliver it.
+  const panel = document.querySelector<HTMLElement>('[role="dialog"]')!;
+  expect(map('World map')).not.toBeNull();
+  const gather = Array.from(panel.querySelectorAll('h2'))
     .find((heading) => heading.textContent === 'Gather resources')!
     .closest('section')!;
   expect(gather.querySelector<HTMLInputElement>('input[name="item"][value="stone"]')).toBeChecked();
@@ -2313,4 +2326,94 @@ test('puts the key to the ground away while a building is open, and says what th
   expect(openBuilding('Farm')).toBeNull();
   expect(ground()).toHaveTextContent('Wheat3,100 of 4,800Grows back 96 an hour256 tiles');
   expect(menuCard('Farm')).toBeDefined();
+});
+
+// Sections are opened the way a player opens them, so the page underneath is not started afresh
+const open = async (section: string) =>
+  act(async () =>
+    Array.from(container.querySelectorAll<HTMLElement>('nav button, nav a'))
+      .find((entry) => entry.textContent?.trim() === section)!
+      .click(),
+  );
+// Another visit to the page at an address of its own, as from a link
+const visit = async (section: string) => {
+  await act(async () => root.unmount());
+  root = createRoot(container);
+  await render(section);
+};
+
+test('opens the maps again where the player left them, and follows a link over that', async () => {
+  servePlots();
+  await render('world');
+  expect(container).toHaveTextContent('Plot 1, 1');
+  await pick('World map', ['ArrowRight']);
+  expect(container).toHaveTextContent('Plot 2, 1');
+  await act(async () => button('Production').click());
+  await open('Inventory');
+  expect(map('World map')).toBeNull();
+  await open('World');
+  expect(container).toHaveTextContent('Plot 2, 1');
+  expect(button('Production')).toHaveAttribute('aria-pressed', 'true');
+  await visit('world?plot=1');
+  expect(container).toHaveTextContent('Plot 1, 1');
+  // The build menu is for the country's own land, so a link to it leaves another plot for the capital
+  await pick('World map', ['ArrowRight']);
+  expect(container).toHaveTextContent('Plot 2, 1');
+  await visit('world?build=any');
+  expect(container).toHaveTextContent('Plot 1, 1');
+});
+
+test('lights up the plots with a resource or a kind of building, and says what it found', async () => {
+  state.plots[0] = {...state.plots[0], buildings: ['farm'], resources: {wheat: 12}};
+  state.plots[1] = {...state.plots[1], resources: {wheat: 3}};
+  servePlots();
+  await render('world');
+  const found = () => container.querySelector('[aria-label="Light up the map"] [role="status"]');
+  expect(found()).toHaveTextContent('Choose a resource or a kind of building');
+  await act(async () => button('Wheat').click());
+  expect(found()).toHaveTextContent('Wheat on 2 plots: 1 yours · 1 unclaimed, 1 next to you');
+  await act(async () => button('Production').click());
+  expect(button('Wheat')).toHaveAttribute('aria-pressed', 'false');
+  expect(found()).toHaveTextContent('Production on 1 plot: 1 yours');
+  await act(async () => button('Weapons').click());
+  expect(found()).toHaveTextContent('Weapons: on none of the world’s plots yet.');
+  // Pressing the one that is lit puts it out
+  await act(async () => button('Weapons').click());
+  expect(button('Weapons')).toHaveAttribute('aria-pressed', 'false');
+  expect(found()).toHaveTextContent('Choose a resource or a kind of building');
+});
+
+test('shows who builds what over the map, and opens a teammate’s site from there', async () => {
+  state.jobs = [
+    {
+      ...fullQueue,
+      building_id: 21,
+      destination: null,
+      end_at: '2026-12-10T12:30:00Z',
+      id: 31,
+      item: 'house',
+      kind: 'build',
+      plot_id: 1,
+      start_at: '2026-12-10T11:30:00Z',
+      user_id: 2,
+    },
+  ];
+  servePlots({1: [{...house, id: 21, status: 'constructing'}]});
+  await render('world');
+  expect(entity('House')).toHaveTextContent('Queued by alex · done around');
+  const work = container.querySelector('[role="group"][aria-label="Work"]')!;
+  expect(work).toHaveTextContent('Your queueNothing queued.');
+  expect(work).toHaveTextContent('Under construction · 1House by alex, done');
+  await act(async () => work.querySelectorAll('button')[1].click());
+  const panel = () => document.querySelector<HTMLElement>('[role="dialog"]');
+  expect(panel()).toHaveTextContent('Queued by alex · Capital');
+  await act(async () => panel()!.querySelector<HTMLElement>('[aria-label="Show House on the map"]')!.click());
+  expect(panel()).toBeNull();
+  expect(openBuilding('House')).toHaveTextContent('Queued by alex');
+  // Escape puts the panel away and leaves the map as it was
+  await act(async () => work.querySelectorAll('button')[0].click());
+  expect(panel()).not.toBeNull();
+  await press(panel()!, ['Escape']);
+  expect(panel()).toBeNull();
+  expect(openBuilding('House')).not.toBeNull();
 });

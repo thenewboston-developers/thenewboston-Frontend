@@ -42,17 +42,23 @@ const PLACES: TribesAccount[] = ['personal', 'tribe'];
 // trying it. The materials come from the player's own pack or from the country's warehouse (its food store for food),
 // and what is made goes back to the same place, where it takes the place of what it used. Given a facility, the form
 // lists only what is made there: the map opens it from the country's furnace and from its workshop.
-const Craft = (props: TribesPanelProps & {facility?: string}) => {
+interface CraftProps extends TribesPanelProps {
+  // The good to start on, where the form is opened without a link
+  asked?: string;
+  facility?: string;
+}
+
+const Craft = (props: CraftProps) => {
   const {facility, state} = props;
   if (!craftGroups(state.catalog, facility).some((group) => group.items.length)) return null;
   return <CraftForm {...props} />;
 };
 
-const CraftForm = ({act, busy, canPlay, facility, go, now, state, tribe}: TribesPanelProps & {facility?: string}) => {
+const CraftForm = ({act, asked: given, busy, canPlay, facility, go, now, state, tribe}: CraftProps) => {
   const groups = craftGroups(state.catalog, facility);
   const items = groups.flatMap((group) => group.items);
   // A link from the build menu can ask for the material it is short of
-  const asked = useAsked('craft', items);
+  const asked = useAsked('craft', items, given);
   const [item, setItem] = useState<string | null>(asked.item);
   // Where the materials come from, once the player has said
   const [picked, setPicked] = useState<TribesAccount | null>(null);

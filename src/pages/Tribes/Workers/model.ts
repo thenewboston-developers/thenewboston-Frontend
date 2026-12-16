@@ -4,7 +4,7 @@
 
 import {Tribe, TribesAccount, TribesJob, TribesPlot, TribesSiteName, TribesState, TribesStore} from 'types/tribes';
 
-import {count, isPlaced, label, plural, storeOf, whole} from '../common';
+import {count, isPlaced, label, memberName, plural, storeOf, whole} from '../common';
 import {placeName} from '../places';
 
 type Catalog = TribesState['catalog'];
@@ -60,6 +60,20 @@ export interface CheaperFinish {
   before: TribesJob;
   saving: number;
   total: number;
+}
+
+// What cancelling a job means for its player, worked out before they decide
+export interface CancelPreview {
+  // What the work leaves behind, such as a cleared site or an upgrade that stops
+  ends: string | null;
+  // What the job has brought in already, which stays where it is
+  keeps: string | null;
+  // The share of the work that is done and would be lost, from 0 to 1
+  lost: number;
+  // The goods and TNB that come back, or null when the server did not say, as an older one does not
+  refund: {items: [string, number][]; tnb: number} | null;
+  // The job that would move up the most, and when it would start instead
+  sooner: {job: TribesJob; startsAt: number} | null;
 }
 
 // What a moment on the queue's timeline holds: the job that runs then, or the empty stretch around it
@@ -157,6 +171,15 @@ export const activeJobs = (state: TribesState, userId = state.viewer?.id) =>
 // the map, which is a building or its upgrade, a defense or a weapon.
 export const canSpeedUp = (job: TribesJob) => job.speed_up_price !== undefined;
 
+// What the country is putting up, claiming or mending: everything that ends in something on the map
+const CONSTRUCTION: TribesJob['kind'][] = ['build', 'rearm', 'repair', 'settle', 'upgrade'];
+
+// The country's unfinished construction, whoever queued it, the next to finish first
+export const constructionJobs = (state: TribesState) =>
+  state.jobs
+    .filter((job) => CONSTRUCTION.includes(job.kind) && OPEN.includes(job.status))
+    .sort((a, b) => Date.parse(a.end_at) - Date.parse(b.end_at) || a.id - b.id);
+
 // A clock time, with the weekday once it falls on another day
 export const clock = (at: number, now: number) => {
   const moment = new Date(at);
@@ -230,6 +253,35 @@ export const moved = <T>(entries: T[], from: number, to: number) => {
   const next = [...entries];
   next.splice(to, 0, ...next.splice(from, 1));
   return next;
+};
+
+// What cancelling one of the viewer's jobs would do. The goods and TNB that come back are the server's own figures; the
+// rest follows the same rules it cancels by: finished goods are kept, and the work behind the job moves up.
+export const cancelPreview = (state: TribesState, queue: WorkQueue, job: TribesJob, now: number): CancelPreview => {
+  const behind = queue.upcoming.filter((entry) => entry.id !== job.id);
+  const next = behind.find((entry) => Date.parse(entry.start_at) >= Date.parse(job.end_at));
+  const startsAt = next
+    ? startTimes({...queue, current: queue.current?.id === job.id ? undefined : queue.current}, behind, now)[next.id]
+    : null;
+  const name = label(job.item).toLowerCase();
+  const made = job.kind === 'gather' ? 'gathered' : 'made';
+  const ends: Partial<Record<TribesJob['kind'], string>> = {
+    build: 'Its site is cleared from the plot.',
+    rearm: `The ${name} stays as it is.`,
+    repair: `The ${name} stays as it is.`,
+    settle: 'The plot can be claimed by any country next to it again.',
+    upgrade: `The ${name} stays at the level it has.`,
+  };
+  return {
+    ends: ends[job.kind] ?? null,
+    keeps: job.completed > 0 ? `The ${count(job.completed)} ${name} already ${made}` : null,
+    // Goods are kept as they are made, so only work that ends in one thing has progress to lose
+    lost: job.kind === 'gather' || job.kind === 'craft' || isWaiting(job, now) ? 0 : jobProgress(job, now),
+    refund: job.refund
+      ? {items: Object.entries(job.refund.items).filter(([, amount]) => amount > 0), tnb: job.refund.tnb}
+      : null,
+    sooner: next && startsAt !== null && startsAt < Date.parse(next.start_at) - 59000 ? {job: next, startsAt} : null,
+  };
 };
 
 // When each waiting job starts once the queue is put in a new order. As on the server, the work that has not started
@@ -374,6 +426,22 @@ export const jobProgress = (job: TribesJob, now: number) => {
   const end = Date.parse(job.end_at);
   return end > start ? clamp((now - start) / (end - start)) : 1;
 };
+
+// A job that has not reached its start yet. The server marks work as under way only when it next looks at the queue,
+// so the clock decides.
+export const isWaiting = (job: TribesJob, now: number) => Date.parse(job.start_at) > now;
+
+// When a job starts, if it still waits, and when it is due: "done around 4:32 PM"
+export const dueText = (job: TribesJob, now: number) => {
+  const end = Date.parse(job.end_at);
+  if (end <= now) return 'finishing any moment now';
+  const done = `done around ${clock(end, now)}`;
+  return isWaiting(job, now) ? `starts around ${clock(Date.parse(job.start_at), now)}, ${done}` : done;
+};
+
+// Who queued a piece of the country's work and when it is due, in one line
+export const workText = (state: TribesState, job: TribesJob, now: number) =>
+  `Queued by ${job.user_id === state.viewer?.id ? 'you' : memberName(state, job.user_id)} · ${dueText(job, now)}`;
 
 export const jobSeconds = (job: TribesJob) => Math.max(0, (Date.parse(job.end_at) - Date.parse(job.start_at)) / 1000);
 

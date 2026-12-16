@@ -39,10 +39,22 @@ const hoursUnit = (amount: number) => (amount === 1 ? 'hour' : 'hours');
 // Gathering by hand, chosen the way a player thinks of it: what is needed, where the country has it, and for how
 // long. What is gathered goes into the gatherer's own pack and nowhere else, and a gather ends the moment the pack is
 // full. So the form says how much the pack still takes, in goods and in hours, next to the hours it limits.
-const Gather = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) => {
+const Gather = ({
+  act,
+  asked: given,
+  busy,
+  canPlay,
+  go,
+  now,
+  state,
+  tribe,
+}: TribesPanelProps & {
+  // The resource to start on, where the form is opened without a link
+  asked?: string;
+}) => {
   const items = gatherItems(state.catalog);
   // A link from the build menu can ask for the resource it is short of
-  const asked = useAsked('gather', items);
+  const asked = useAsked('gather', items, given);
   const [hours, setHours] = useState('');
   const [item, setItem] = useState<string | null>(asked.item);
   const [plotId, setPlotId] = useState<number | null>(null);

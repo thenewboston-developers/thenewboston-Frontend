@@ -4,6 +4,7 @@ import Research from '../Research';
 import useBlockerTracking from '../useBlockerTracking';
 
 import Buildings from './Buildings';
+import Construction from './Construction';
 import Craft from './Craft';
 import Gather from './Gather';
 import Queue from './Queue';
@@ -53,6 +54,7 @@ const Workers = (props: TribesPanelProps) => {
         </S.Banner>
       )}
       {tribe && <Queue {...props} />}
+      {tribe && <Construction go={go} now={now} state={state} />}
       {tribe && <Research {...props} />}
       {canPlay && (
         <S.Composer>

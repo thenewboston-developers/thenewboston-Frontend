@@ -15,9 +15,9 @@ import {
 } from 'react';
 import {Maximize, Minus, Plus} from 'lucide-react';
 
-import {Tribe, TribesPlot, TribesState} from 'types/tribes';
+import {Tribe, TribesJob, TribesPlot, TribesState} from 'types/tribes';
 
-import {date, distance, duration, label as itemLabel, plotName, tribeName} from '../common';
+import {date, distance, duration, label as itemLabel, memberName, plotName, plural, tribeName} from '../common';
 import Flag from '../components/Flag';
 import * as M from '../IsoMap/Styles';
 import {Cell, clamp, nudge, openPart, ScreenPoint} from '../mapGeometry';
@@ -25,6 +25,8 @@ import {placeName, placeOnGrid, plotSpot} from '../places';
 import * as S from '../Styles';
 import {palette} from '../theme';
 import {useControlsInset, useFrameSize, useMapGestures, ZOOM_STEP} from '../useMapGestures';
+import {constructionJobs, dueText, jobTitle} from '../Workers/model';
+import {supplyColors} from '../Workers/Styles';
 
 import {
   BoardMarks,
@@ -38,12 +40,17 @@ import {
   Marks,
   PatternIds,
   Patterns,
+  Sites,
+  Spotlight,
   starReach,
   tint,
   WeaponKind,
   Weapons,
   WeaponSample,
+  Works,
+  WorkSample,
 } from './Board';
+import {GROUP_LABELS, MapFilter, matchesFilter, resourceShades, siteGroups} from './filters';
 import * as W from './Styles';
 import {capitalOf, groundOf, worldSize} from './terrain';
 import {
@@ -52,10 +59,12 @@ import {
   clampView,
   fitView,
   FlatView,
+  Framing,
   isBrowserShortcut,
   panBy,
   toScreen,
   touchActionFor,
+  WorldView,
   zoomAround,
 } from './view';
 
@@ -70,17 +79,15 @@ export interface MapWeapon {
   plotId: number;
 }
 
-// How the view was last chosen. 'auto' is the map's own choice (a linked plot, the viewer's country on a phone or the
-// whole world), made again when the frame resizes. 'world' is the whole world the player asked for, which stays in
-// view. 'moved' is the player's own pan or zoom, which a resize only keeps inside the frame.
-type Framing = 'auto' | 'moved' | 'world';
-
 // Pixels per plot: the closest view, how close a linked plot opens, and from where plot lines, sea ripples, buildings
-// and country names show
+// and country names show, and from where each kind of building has a marker of its own
 const MAX_ZOOM = 64;
 const FOCUS_ZOOM = 26;
 const GRID_ZOOM = 14;
 const DETAIL_ZOOM = 9;
+const SITES_ZOOM = 20;
+// How many of a plot's resources the tooltip names
+const RESOURCES_NAMED = 4;
 // How strongly the dark line under each light outline shows. It keeps the selection, the mouse outline and the keyboard
 // cursor at 3:1 contrast or more on pale land, and with the light line on darker ground and on land or sea washed in a
 // country's colour too.
@@ -130,11 +137,14 @@ const WorldMap = ({
   available = false,
   compact = false,
   countries = true,
+  filter = null,
   focusId,
+  memory,
   now,
   onSelect,
   ranges = NONE,
   selectedId,
+  sites = false,
   state,
   targets = NONE,
   tribe,
@@ -146,12 +156,19 @@ const WorldMap = ({
   compact?: boolean;
   // List every country with its colour under the map. A map with one task to serve can go without.
   countries?: boolean;
+  // What to light up: the plots with a resource or with a kind of building. The rest of the map turns pale.
+  filter?: MapFilter | null;
   // A plot to look at first, such as one opened from a link
   focusId?: number | null;
+  // Where the page keeps the view, so the map opens again the way the player left it
+  memory?: {current: WorldView | null};
   now?: number;
   onSelect?: (id: number) => void;
   ranges?: MapRange[];
   selectedId?: number | null;
+  // Mark what stands on each plot by kind, and where the viewer's country has work under way, rather than one house
+  // for anything at all
+  sites?: boolean;
   state: TribesState;
   // Countries the shown weapons are aimed at
   targets?: number[];
@@ -190,6 +207,8 @@ const WorldMap = ({
   const focusY = focusPlot?.y;
   const frameRef = useRef<HTMLDivElement>(null);
   const frame = useFrameSize(frameRef);
+  // The selection the view has already made room for
+  const followed = useRef(selectedId);
   const framing = useRef<Framing>('auto');
   const ground = useMemo(() => groundOf(plots), [plots]);
   const helpId = useId();
@@ -272,6 +291,44 @@ const WorldMap = ({
     [plots, weapons],
   );
 
+  // The plots the filter lights up, with how much of the resource each one holds
+  const lit = useMemo(() => {
+    if (!filter) return null;
+    const shades = filter.kind === 'resource' ? resourceShades(plots, filter.item) : null;
+    return plots
+      .filter((plot) => matchesFilter(state.catalog, filter, plot))
+      .map((plot) => ({id: plot.id, shade: shades?.get(plot.id), x: plot.x, y: plot.y}));
+  }, [filter, plots, state.catalog]);
+
+  const standing = useMemo(
+    () =>
+      sites
+        ? plots.flatMap((plot) => {
+            const groups = siteGroups(state.catalog, plot);
+            return groups.length ? [{groups, x: plot.x, y: plot.y}] : [];
+          })
+        : NONE,
+    [plots, sites, state.catalog],
+  );
+
+  // The country's work on the map, by plot. A claim has stripes of its own.
+  const works = useMemo(() => {
+    const found = new Map<number, TribesJob[]>();
+    if (sites)
+      constructionJobs(state).forEach((job) => {
+        if (job.plot_id === null || job.kind === 'settle') return;
+        found.set(job.plot_id, [...(found.get(job.plot_id) ?? []), job]);
+      });
+    return found;
+  }, [sites, state]);
+  const workPlots = useMemo(() => plots.filter((plot) => works.has(plot.id)).map(({x, y}) => ({x, y})), [plots, works]);
+  const onlyGroup = filter?.kind === 'buildings' ? filter.group : undefined;
+  // A capital's star makes room for the marker of what is being looked for
+  const crowded = useMemo(
+    () => (onlyGroup && lit ? [...pins, ...lit.map(({x, y}) => ({x, y}))] : pins),
+    [lit, onlyGroup, pins],
+  );
+
   // The world's edge stops at the edge of the frame's open part: only open sea lies past it
   const settle = useCallback(
     (next: FlatView) => clampView(next, frame, columns, rows, minZoom, MAX_ZOOM, 0, inset),
@@ -287,9 +344,23 @@ const WorldMap = ({
       capitalIds.has(plot.id) && !own ? 'its capital' : '',
       plot.claim ? `being claimed by ${owners.get(plot.claim.tribe_id)?.name ?? 'a country'}` : '',
       plot.buildings?.length ? `${plot.buildings.length} built` : '',
+      works.has(plot.id) ? `${plural(works.get(plot.id)!.length, 'site')} under construction` : '',
+      filterNote(plot),
       weaponNote(plot),
     ].filter(Boolean);
     return `${placeOnGrid(state, plot)}: ${owner?.name ?? 'Unclaimed'}${own ? ', your country' : ''}${notes.length ? `, ${notes.join(', ')}` : ''}`;
+  };
+
+  // What the filter found on a plot, or that it found nothing
+  const filterNote = (plot: TribesPlot) => {
+    if (!filter) return '';
+    if (filter.kind === 'resource') {
+      const tiles = plot.resources?.[filter.item] ?? 0;
+      const name = itemLabel(filter.item).toLowerCase();
+      return tiles ? `${name} on ${plural(tiles, 'tile')}` : `no ${name}`;
+    }
+    const kind = GROUP_LABELS[filter.group].toLowerCase();
+    return matchesFilter(state.catalog, filter, plot) ? `has ${kind}` : `no ${kind}`;
   };
 
   const fit = () => {
@@ -300,10 +371,10 @@ const WorldMap = ({
 
   // Whether a plot's middle is drawn in the part of the frame the map's buttons leave open. Without a view nothing is
   // drawn, and nothing could show it either.
-  const inView = (cell: Cell) => {
-    if (!view) return true;
+  const inView = (cell: Cell, shown: FlatView | null = view) => {
+    if (!shown) return true;
     const open = openPart(frame, inset);
-    const at = toScreen(view, frame, cell.x + 0.5, cell.y + 0.5);
+    const at = toScreen(shown, frame, cell.x + 0.5, cell.y + 0.5);
     return at.x >= 0 && at.y >= 0 && at.x <= open.width && at.y <= open.height;
   };
 
@@ -587,6 +658,14 @@ const WorldMap = ({
     );
   };
 
+  // What stands on the plots. While a resource is being looked for, the markers make way for it.
+  const renderSites = (zoom: number) => {
+    if (onlyGroup) return <Sites capitals={capitals} only={onlyGroup} plots={standing} zoom={zoom} />;
+    if (filter || zoom < DETAIL_ZOOM) return null;
+    if (sites && zoom >= SITES_ZOOM) return <Sites capitals={capitals} plots={standing} zoom={zoom} />;
+    return <Houses capitals={capitals} plots={plots} />;
+  };
+
   const renderTooltip = () => {
     const target = keyboard ? cursor : hovered;
     const plot = target ? plotAt(target) : undefined;
@@ -596,6 +675,7 @@ const WorldMap = ({
     const built = Array.from(new Set(plot.buildings ?? []));
     const own = !!tribe && plot.tribe_id === tribe.id;
     const weaponry = weaponNote(plot);
+    const building = works.get(plot.id) ?? NONE;
     let title = plot.terrain === 'sea' ? 'Open sea' : 'Unclaimed land';
     if (owner) title = owner.name;
     return (
@@ -614,19 +694,55 @@ const WorldMap = ({
           </div>
         )}
         {weaponry && <div>{weaponry.charAt(0).toUpperCase() + weaponry.slice(1)}</div>}
+        {building.slice(0, 2).map((job: TribesJob) => (
+          <W.TipWork key={job.id}>
+            <WorkSample />
+            {jobTitle(state, job)}, {memberName(state, job.user_id)}
+            <br />
+            {dueText(job, now ?? Date.parse(state.server_time))}
+          </W.TipWork>
+        ))}
+        {building.length > 2 && <div>and {plural(building.length - 2, 'more site')}</div>}
+        {sites && renderTipResources(plot)}
       </M.Tooltip>
+    );
+  };
+
+  // What lies in a plot's ground: how much of the resource being looked for, or else the names of what it holds
+  const renderTipResources = (plot: TribesPlot) => {
+    const held = Object.entries(plot.resources ?? {})
+      .filter(([, tiles]) => tiles > 0)
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .map(([item]) => itemLabel(item).toLowerCase());
+    const note = filterNote(plot);
+    if (filter?.kind === 'resource') return <div>{note.charAt(0).toUpperCase() + note.slice(1)}</div>;
+    if (!held.length) return null;
+    return (
+      <div>
+        Holds {held.slice(0, RESOURCES_NAMED).join(', ')}
+        {held.length > RESOURCES_NAMED ? ` and ${held.length - RESOURCES_NAMED} more` : ''}
+      </div>
     );
   };
 
   // Fit the view for a new world or a linked plot, and again when the frame resizes or the viewer's country moves,
   // until the player moves it. Phones get the world's full height, centred on the viewer's country, rather than a thin
-  // strip. Once the player asks for the whole world, it stays in view.
+  // strip. Once the player asks for the whole world, it stays in view. A page that shows the map again gets it back the
+  // way the player left it, unless a link leads to a plot that view would not show.
   useEffect(() => {
     if (!frame.width || !frame.height) return;
     const key = `${focusX ?? ''}:${focusY ?? ''}|${columns}:${rows}`;
     if (fittedKey.current !== key) {
+      const left = fittedKey.current ? null : memory?.current;
       fittedKey.current = key;
       framing.current = 'auto';
+      if (left && (focusX === undefined || focusY === undefined || inView({x: focusX, y: focusY}, left.view))) {
+        framing.current = left.framing;
+        if (left.framing === 'moved') {
+          setView(settle(left.view));
+          return;
+        }
+      }
     }
     if (framing.current === 'moved') {
       setView((current) => (current ? settle(current) : current));
@@ -645,7 +761,23 @@ const WorldMap = ({
       next = {x: homeX === undefined ? columns / 2 : homeX + 0.5, y: rows / 2, zoom: tall};
     }
     setView(settle(next));
-  }, [columns, focusX, focusY, frame, homeX, inset, interactive, rows, settle]);
+    // `inView` only reads the frame and its inset, which are listed
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [columns, focusX, focusY, frame, homeX, inset, interactive, memory, rows, settle]);
+
+  useEffect(() => {
+    if (memory && view) memory.current = {framing: framing.current, view};
+  }, [memory, view]);
+
+  // A plot that was opened from somewhere other than the map, such as a list of what is being built, comes into view.
+  // The map moves no further than that, and not at all for a plot it shows already.
+  useEffect(() => {
+    if (followed.current === selectedId) return;
+    followed.current = selectedId;
+    const cell = cellOf(selected);
+    if (interactive && cell && !inView(cell)) moveView((current) => keepInView(current, cell));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId]);
 
   // Follow the selection with the keyboard cursor, compared by value so a new snapshot does not move it back
   useEffect(() => {
@@ -704,11 +836,21 @@ const WorldMap = ({
                 plots={plots}
                 ripples={view.zoom >= DETAIL_ZOOM ? patterns.ripples : undefined}
                 rows={rows}
+                viewerId={tribe?.id}
               />
+              {lit && (
+                <Spotlight
+                  cells={lit}
+                  columns={columns}
+                  rows={rows}
+                  shades={filter?.kind === 'resource' ? supplyColors(filter.item) : undefined}
+                />
+              )}
               {view.zoom >= GRID_ZOOM && <Grid columns={columns} rows={rows} />}
               <Borders columns={columns} owners={owners} plots={plots} rows={rows} viewerId={tribe?.id} />
               <Marks columns={columns} ids={patterns} marks={marks} rows={rows} />
-              {view.zoom >= DETAIL_ZOOM && <Houses capitals={capitals} plots={plots} />}
+              {renderSites(view.zoom)}
+              {workPlots.length > 0 && view.zoom >= DETAIL_ZOOM && <Works plots={workPlots} zoom={view.zoom} />}
               <Weapons weapons={pins} />
               {flights.map((attack) => {
                 const targetPlot = plots.find((entry) => entry.id === attack.target_plot_id);
@@ -735,7 +877,7 @@ const WorldMap = ({
                 );
               })}
               {renderPointers()}
-              <Capitals capitals={stars} crowded={pins} zoom={view.zoom} />
+              <Capitals capitals={stars} crowded={crowded} zoom={view.zoom} />
             </g>
           )}
         </W.Board>
@@ -798,6 +940,12 @@ const WorldMap = ({
             <M.Swatch $pattern="reserved" />
             Settlement in progress
           </M.Key>
+          {sites && tribe && (
+            <M.Key>
+              <WorkSample />
+              Under construction
+            </M.Key>
+          )}
           {ranges.length > 0 && (
             <M.Key>
               <M.Swatch $border="#fff3c9" $dashed $fill="rgba(255, 243, 201, 0.35)" />

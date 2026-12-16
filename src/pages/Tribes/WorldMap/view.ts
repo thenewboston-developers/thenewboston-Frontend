@@ -10,6 +10,17 @@ export interface FlatView {
   zoom: number;
 }
 
+// How the view was last chosen. 'auto' is the map's own choice (a linked plot, the viewer's country on a phone or the
+// whole world), made again when the frame resizes. 'world' is the whole world the player asked for, which stays in
+// view. 'moved' is the player's own pan or zoom, which a resize only keeps inside the frame.
+export type Framing = 'auto' | 'moved' | 'world';
+
+// Where a player left the map, for a page that shows it again
+export interface WorldView {
+  framing: Framing;
+  view: FlatView;
+}
+
 // The whole world, as large as it fits with `padding` to spare, in the middle of the part of the frame the map's
 // buttons leave open
 export const fitView = (

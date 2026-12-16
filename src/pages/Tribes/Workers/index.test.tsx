@@ -285,9 +285,7 @@ describe('the work queue', () => {
     const next = queue.querySelector('[aria-label="Up next"]')!;
     expect(next).toHaveTextContent('WheatGather');
     expect(next).toHaveTextContent('takes 2h · about 20 expected · on Capital · goes to your pack');
-    expect(queue).toHaveTextContent(
-      'Cancelling keeps what was already made or gathered and returns the unused materials to where they came from.',
-    );
+    expect(queue).toHaveTextContent('Cancel shows what comes back before anything is cancelled.');
     expect(queue).toHaveTextContent(
       'When a job is cancelled, finished early or stopped by a full pack, the work behind it moves up.',
     );
@@ -395,13 +393,67 @@ describe('the work queue', () => {
     await render(state);
     await click(button('Cancel'));
     expect(action).not.toHaveBeenCalled();
-    expect(container).toHaveTextContent('Cancel this work?');
-    await click(button('Keep'));
-    expect(container).not.toHaveTextContent('Cancel this work?');
+    expect(container).toHaveTextContent('Cancel crafting: Bread?');
+    expect(button('Keep it')).toHaveFocus();
+    await click(button('Keep it'));
+    expect(container).not.toHaveTextContent('Cancel crafting: Bread?');
+    expect(button('Cancel')).toHaveFocus();
     await click(button('Cancel'));
     await click(button('Cancel work'));
     expect(action).toHaveBeenCalledWith('cancel_job', {job_id: 1});
-    expect(container).not.toHaveTextContent('Cancel this work?');
+    expect(container).not.toHaveTextContent('Cancel crafting: Bread?');
+  });
+
+  it('says what cancelling gives back and what it moves up, before anything is cancelled', async () => {
+    const state = testState();
+    state.jobs = [
+      job({completed: 1, refund: {items: {wheat: 12}, tnb: 0}}),
+      gathering({...waiting, end_at: '2026-12-10T15:00:00Z', id: 2, refund: {items: {}, tnb: 0}}),
+    ];
+    await render(state);
+    await click(button('Cancel'));
+    const queue = card('Work queue');
+    expect(queue).toHaveTextContent('Comes back12 wheatto the food store');
+    expect(queue).toHaveTextContent('You keepThe 1 bread already made');
+    expect(queue).toHaveTextContent(
+      `Timber moves up and starts around ${clock(NOW, NOW)} instead of ${clock(Date.parse('2026-12-10T13:00:00Z'), NOW)}.`,
+    );
+    // Escape keeps the work, as Keep it does
+    await press(button('Keep it'), 'Escape');
+    expect(queue).not.toHaveTextContent('Comes back');
+    expect(action).not.toHaveBeenCalled();
+    // Gathering sets nothing aside, so nothing comes back
+    await click(queue.querySelector('[data-job="2"] [data-control="cancel"]')!);
+    expect(queue).toHaveTextContent('Comes backNothing: this work has no materials set aside.');
+  });
+
+  it('brings waiting work to the front with one press', async () => {
+    const state = testState();
+    state.jobs = [
+      gathering(),
+      job({...waiting, id: 2}),
+      job({...waiting, end_at: '2026-12-10T14:00:00Z', id: 3, item: 'lumber', start_at: '2026-12-10T13:30:00Z'}),
+      job({...waiting, end_at: '2026-12-10T14:30:00Z', id: 4, item: 'axe', start_at: '2026-12-10T14:00:00Z'}),
+    ];
+    await render(state);
+    expect(labelled('Do bread next')).toBeDisabled();
+    await click(labelled('Do axe next')!);
+    expect(action).toHaveBeenCalledWith('move_job', {before_job_id: 2, job_id: 4});
+  });
+
+  it('shows what every citizen has under construction, and opens its place on the map', async () => {
+    const state = testState();
+    state.jobs = [
+      job({building_id: 9, destination: null, item: 'farm', kind: 'build', plot_id: 1, user_id: 2}),
+      gathering({...waiting, id: 2}),
+    ];
+    await render(state);
+    const sites = card('Under construction');
+    expect(sites.querySelectorAll('li')).toHaveLength(1);
+    expect(sites).toHaveTextContent('Queued by alex');
+    expect(sites).toHaveTextContent(`Done around ${clock(Date.parse('2026-12-10T13:00:00Z'), NOW)} · 1h 0m from now`);
+    await click(labelled('Show Farm on the map')!);
+    expect(go).toHaveBeenCalledWith('world?plot=1&target=9');
   });
 
   it('reorders only the work that has not started', async () => {
@@ -696,7 +748,7 @@ describe('the work queue', () => {
     await click(button('Finish now · 90 TNB'));
     await click(button('Cancel'));
     expect(finish()).toBeNull();
-    expect(container).toHaveTextContent('Cancel this work?');
+    expect(container).toHaveTextContent('Cancel construction: Farm?');
   });
 
   it('offers no paid finish for gathering or crafting', async () => {

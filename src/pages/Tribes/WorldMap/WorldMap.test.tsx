@@ -861,3 +861,96 @@ test('the map’s key shows the star of a capital, in gold for a viewer with a c
   await render({}, {...empty, plots: empty.plots.map((plot) => ({...plot, tribe_id: null}))});
   expect(swatch('Capital')).toBeUndefined();
 });
+
+describe('a page that shows the map again', () => {
+  const reopen = async () => {
+    await act(async () => root.unmount());
+    root = createRoot(container);
+  };
+
+  it('gets it back the way the player left it, unless a link leads somewhere else', async () => {
+    const memory = {current: null};
+    await render({memory});
+    const fitted = view();
+    await pressTimes('+', 4);
+    const left = view();
+    expect(left.zoom).toBeGreaterThan(fitted.zoom);
+    await reopen();
+    await render({memory});
+    expect(view()).toEqual(left);
+    // A linked plot that view shows already leaves it alone, and one it does not show is fitted
+    await reopen();
+    await render({focusId: idAt(Math.floor(left.x), Math.floor(left.y)), memory});
+    expect(view()).toEqual(left);
+    await reopen();
+    await render({focusId: idAt(1, 1), memory});
+    expect(view()).not.toEqual(left);
+  });
+
+  it('moves just far enough to show a plot that was opened from elsewhere', async () => {
+    const state = world();
+    await render({onSelect: jest.fn(), selectedId: idAt(31, 13)}, state);
+    await pressTimes('+', 5);
+    const before = view();
+    await render({onSelect: jest.fn(), selectedId: idAt(31, 13)}, state);
+    expect(view()).toEqual(before);
+    await render({onSelect: jest.fn(), selectedId: idAt(70, 34)}, state);
+    expect(view().zoom).toBe(before.zoom);
+    const at = toScreen(view(), size, 70.5, 34.5);
+    expect(at.x).toBeGreaterThan(0);
+    expect(at.x).toBeLessThan(size.width);
+    expect(at.y).toBeGreaterThan(0);
+    expect(at.y).toBeLessThan(size.height);
+  });
+});
+
+it('marks what stands on each plot by kind, and where the country has work under way', async () => {
+  const state = world();
+  state.plots[idAt(32, 13) - 1].buildings = ['farm', 'stone_wall'];
+  state.jobs = [
+    {
+      building_id: 5,
+      completed: 0,
+      destination: null,
+      end_at: '2026-12-10T13:00:00Z',
+      id: 1,
+      item: 'farm',
+      kind: 'build',
+      plot_id: idAt(32, 13),
+      quantity: 1,
+      source: 'tribe',
+      start_at: '2026-12-10T11:00:00Z',
+      status: 'working',
+      tribe_id: 1,
+      user_id: 2,
+    },
+  ];
+  await render({focusId: idAt(32, 13), sites: true}, state);
+  expect(frame().querySelector('[data-sites="production"]')).not.toBeNull();
+  expect(frame().querySelector('[data-sites="defense"]')).not.toBeNull();
+  expect(frame().querySelector('[data-sites="weapons"]')).toBeNull();
+  expect(frame().querySelectorAll('[data-work]')).toHaveLength(1);
+  // Other pages keep the plain map
+  await render({focusId: idAt(32, 13)}, state);
+  expect(frame().querySelector('[data-sites]')).toBeNull();
+  expect(frame().querySelector('[data-work]')).toBeNull();
+});
+
+it('lights up the plots a filter finds, shaded by how much they hold, and says so for the plot under the cursor', async () => {
+  const state = world();
+  state.plots[idAt(31, 13) - 1].resources = {wheat: 50};
+  state.plots[idAt(33, 13) - 1].resources = {wheat: 5};
+  state.plots[idAt(33, 13) - 1].buildings = ['farm'];
+  await render({sites: true}, state);
+  expect(frame().querySelector('[data-spotlight]')).toBeNull();
+  await render({filter: {item: 'wheat', kind: 'resource'}, sites: true}, state);
+  expect(frame().querySelector('[data-spotlight="2"]')).not.toBeNull();
+  expect(Array.from(frame().querySelectorAll('[data-shade]')).map((path) => path.getAttribute('data-shade'))).toEqual(
+    expect.arrayContaining(['1', '5']),
+  );
+  await render({filter: {group: 'production', kind: 'buildings'}, sites: true}, state);
+  expect(frame().querySelector('[data-spotlight="1"]')).not.toBeNull();
+  // A kind of building is marked at every zoom while it is being looked for
+  expect(frame().querySelector('[data-sites="production"]')).not.toBeNull();
+  expect(frame().querySelector('[data-shade]')).toBeNull();
+});
