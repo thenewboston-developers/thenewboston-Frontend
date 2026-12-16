@@ -7,6 +7,7 @@ const ACTION_SOUNDS: Record<string, ArcadeSound> = {
   apply_join: 'send',
   approve_join: 'welcome',
   cancel_application: 'cancel',
+  cancel_contract: 'cancel',
   cancel_job: 'cancel',
   cancel_listing: 'cancel',
   collect_all: 'collect',
@@ -14,6 +15,7 @@ const ACTION_SOUNDS: Record<string, ArcadeSound> = {
   confirm_fee: 'coins',
   create_listing: 'trade',
   decline_invite: 'cancel',
+  deliver_contract: 'coins',
   demolish_building: 'bomb',
   deploy: 'aim',
   fill_listing: 'trade',
@@ -22,6 +24,7 @@ const ACTION_SOUNDS: Record<string, ArcadeSound> = {
   message: 'send',
   move_job: 'tick',
   pin_message: 'tick',
+  post_contract: 'trade',
   purchase_land: 'claim',
   react_message: 'tick',
   reject_join: 'cancel',
@@ -37,7 +40,13 @@ const ACTION_SOUNDS: Record<string, ArcadeSound> = {
 };
 
 // Queued work sounds like the work it is
-const WORK_SOUNDS: Record<string, ArcadeSound> = {build: 'build', craft: 'hammer', gather: 'chop', upgrade: 'build'};
+const WORK_SOUNDS: Record<string, ArcadeSound> = {
+  build: 'build',
+  craft: 'hammer',
+  gather: 'chop',
+  upgrade: 'build',
+  research: 'promote',
+};
 
 // The sound of an action the server confirmed, or null when it has none
 export const actionSound = (action: string, data?: TribesActionData): ArcadeSound | null => {
@@ -59,6 +68,9 @@ export const stateSounds = (previous: TribesState | null, next: TribesState): Ar
   )
     return [];
   const sounds: ArcadeSound[] = [];
+  const priorCountry = previous.tribes.find((tribe) => tribe.id === viewer.tribe_id);
+  const nextCountry = next.tribes.find((tribe) => tribe.id === viewer.tribe_id);
+  if ((nextCountry?.uranium_finds ?? 0) > (priorCountry?.uranium_finds ?? 0)) sounds.push('promote');
   const before = new Map(previous.jobs.map((job) => [job.id, job.status]));
   const finished = next.jobs.some(
     (job) =>

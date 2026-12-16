@@ -14,6 +14,7 @@ import {
   Hex,
   jitter,
   ModelBuilder,
+  Paint,
   pennant,
   roller,
   shade,
@@ -111,7 +112,7 @@ const fingerpost = (x: number, z: number, seed: number, turns: number[]) => {
 };
 
 // A horse trough along z round (x, z): thick boards on two stone blocks, full of water
-const trough = (x: number, z: number, seed: number) => [
+export const trough = (x: number, z: number, seed: number) => [
   stone(0.2, 0.06, 0.12, x, 0.012, z - 0.14, seed),
   stone(0.2, 0.06, 0.12, x, 0.012, z + 0.14, seed + 1),
   chunk(0.2, 0.13, 0.46, 'timber', x, 0.06, z, {radius: 0.022}),
@@ -119,12 +120,13 @@ const trough = (x: number, z: number, seed: number) => [
 ];
 
 // A freight wagon built round the origin with its shafts toward +x and resting on the ground: four spoked wheels,
-// the hind pair bigger, a plank bed inside green boards, and a load of crates and sacks with a canvas cover drawn
-// over hoops above half of it. `side` picks which half is covered.
-const wagon = (seed: number, side: number) => {
+// the hind pair bigger, a plank bed inside painted boards, and a load of crates and sacks with a canvas cover drawn
+// over hoops above half of it. `side` picks which half is covered. The boards are the depot's green unless `paint`
+// says otherwise.
+export const wagon = (seed: number, side: number, paint: Hex | Paint = GREEN) => {
   const floor = 0.25;
   const bed = floor + 0.035;
-  const board: Wash = {color: GREEN, mottle: 0.07, rise: 0.08};
+  const board: Wash = {color: paint, mottle: 0.07, rise: 0.08};
   const parts: Object3D[] = [];
 
   // The wheels, each pair on an iron axle under a bolster
@@ -141,7 +143,7 @@ const wagon = (seed: number, side: number) => {
     parts.push(chunk(0.08, floor - radius, 0.3, 'timberDark', x, radius, 0, {radius: 0}));
   });
 
-  // The bed: two bearers under three floor planks, green boards round it held by cleats, and the shafts
+  // The bed: two bearers under three floor planks, painted boards round it held by cleats, and the shafts
   [-1, 0, 1].forEach((plank) =>
     parts.push(
       chunk(0.86, 0.035, 0.09, pick(PLANKS, seed + 70, plank), 0, floor, plank * 0.093, {radius: 0.008, seat: true}),

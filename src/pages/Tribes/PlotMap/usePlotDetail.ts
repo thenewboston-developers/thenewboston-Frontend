@@ -4,7 +4,7 @@
 import {Dispatch, SetStateAction, useCallback, useEffect, useRef, useState} from 'react';
 
 import {getTribesPlot} from 'api/tribes';
-import {TribesJob, TribesPlot, TribesPlotDetail, TribesState, TribesUnit} from 'types/tribes';
+import {TribesFlight, TribesJob, TribesPlot, TribesPlotDetail, TribesState, TribesUnit} from 'types/tribes';
 
 import {errorMessage} from '../useTribes';
 
@@ -14,12 +14,33 @@ const REFRESH = 60000;
 
 // What the snapshot says about one plot: its owner and claim, what stands on it, the country's work there and the
 // weapons deployed on it. Between snapshots that agree on all of this, only time changes the plot's detail.
-export const plotSignature = (plotId: number | null, plots: TribesPlot[], jobs: TribesJob[], units: TribesUnit[]) => {
+export const plotSignature = (
+  plotId: number | null,
+  plots: TribesPlot[],
+  jobs: TribesJob[],
+  units: TribesUnit[],
+  attacks: TribesFlight[] = [],
+) => {
   const plot = plots.find((entry) => entry.id === plotId);
   return JSON.stringify([
     plot ? [plot.tribe_id, plot.claim?.id ?? null, plot.buildings] : null,
     jobs.filter((job) => job.plot_id === plotId).map((job) => [job.id, job.status, job.end_at]),
-    units.filter((unit) => unit.plot_id === plotId).map((unit) => [unit.id, unit.x, unit.y]),
+    units
+      .filter((unit) => unit.plot_id === plotId)
+      .map((unit) => [
+        unit.id,
+        unit.x,
+        unit.y,
+        unit.health,
+        unit.max_health,
+        unit.armed,
+        unit.targeted,
+        unit.recovery_job_id,
+        unit.listing_id,
+      ]),
+    attacks
+      .filter((attack) => attack.target_plot_id === plotId)
+      .map((attack) => [attack.id, attack.status, attack.forecast, attack.result]),
   ]);
 };
 
@@ -55,7 +76,7 @@ export const usePlotDetail = ({
   // A new minute reads the open plot again
   const minute = Math.floor(Date.parse(state.server_time) / REFRESH);
   const reload = useCallback(() => setAttempt((value) => value + 1), []);
-  const signature = plotSignature(plotId, state.plots, state.jobs, state.units);
+  const signature = plotSignature(plotId, state.plots, state.jobs, state.units, state.attacks);
   const tournamentId = state.tournament.id;
 
   // Read the plot when it is opened, after an action here changes it, when the snapshot shows a change there, and

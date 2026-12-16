@@ -1,5 +1,5 @@
 // The player handbook: how a country works and eats, where its goods are kept, who its citizens are and how the
-// final battle is prepared. It is shown inside a tournament and on the public guide page.
+// country is defended. It is shown inside a tournament and on the public guide page.
 
 import {ReactNode, useState} from 'react';
 import {
@@ -29,8 +29,10 @@ import harvestArt from 'assets/tribes-guide/harvest-and-store.webp';
 import {TribesState} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
+import Category from '../Combat/Category';
 import {count, duration, isPlaced, isTown, label} from '../common';
 import {footprintSize, footprintText} from '../PlotMap/model';
+import {researchLevel} from '../Research/model';
 
 import {FieldGuide} from './Styles';
 
@@ -38,7 +40,7 @@ const CHAPTERS = [
   ['work', 'Work & food'],
   ['space', 'Land & storage'],
   ['citizens', 'Citizens'],
-  ['battle', 'Final battle'],
+  ['battle', 'Attacks and defense'],
   ['reference', 'Reference'],
 ];
 
@@ -123,7 +125,7 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
   const [storage, setStorage] = useState<'personal' | 'country'>('personal');
   const dailyFood = catalog?.food_per_member_day ?? 3;
   const fishRecipe = catalog?.recipes.smoked_fish ?? {inputs: {fish: 4}, seconds: 180, facility: null};
-  const foodRoom = catalog?.store_room?.food_store ?? 500;
+  const foodRoom = catalog?.store_room?.food_store ?? 5000;
   const immigration = catalog?.immigration_per_member ?? 20;
   const levels = catalog?.max_building_level ?? 5;
   const mealRecipe = catalog?.recipes.bread ?? {inputs: {wheat: 4}, seconds: 180, facility: null};
@@ -137,7 +139,7 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
   const packRoom = catalog?.pack_capacity ?? 100;
   const recipes = catalog ? Object.entries(catalog.recipes).filter(([item]) => !isTown(catalog, item)) : [];
   const recipeSeconds = mealRecipe.seconds;
-  const warehouseRoom = catalog?.store_room?.warehouse ?? 1000;
+  const warehouseRoom = catalog?.store_room?.warehouse ?? 10000;
   const storageCapacity = storage === 'personal' ? packRoom : warehouseRoom;
   const wheat = mealRecipe.inputs.wheat ?? 4;
 
@@ -154,7 +156,7 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
           </h2>
           <p>One citizen. A shared country. A world worth building.</p>
           <p className="hero-description">
-            Gather, feed, build and trade. Elect a leader. Bring everything you have learned to one final battle.
+            Gather, feed, build and trade. Elect a leader. Protect your country and choose when to strike.
           </p>
           <a className="hero-link" href="#guide-start">
             Start with four simple moves <ArrowDown aria-hidden size={16} />
@@ -212,8 +214,8 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
             <ItemIcon item="farm" size={32} />
             <h3>Build, then collect</h3>
             <p>
-              Place a production building on the map. Come back to collect what it makes into the warehouse or the food
-              store.
+              Place a production building where the most of its ground lies around it. A wagon yard nearby collects what
+              it makes. Without one, come back to collect it into the warehouse or the food store.
             </p>
           </li>
         </ol>
@@ -301,6 +303,47 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 </li>
               </ul>
             </Detail>
+            <Detail title="Research and new resources">
+              <ul>
+                <li>
+                  Build one permanent school for your country. It has three levels, then becomes a university with three
+                  more. Any citizen can queue research from Work or the school.
+                </li>
+                <li>
+                  One research can be queued or running for the country at a time. Learn the recipe’s crafted
+                  ingredients first and reach the school level shown on its card. Research uses one prototype’s
+                  ingredients and your work queue; it cannot be finished early with TNB.
+                </li>
+                <li>
+                  Base research times are 1, 2 and 4 hours at School 1–3, then 6, 8 and 12 hours at University 1–3.
+                  Tournament settings may change the pace. Completed research is public and the whole country keeps that
+                  recipe for the tournament.
+                </li>
+                <li>
+                  Upgrade the workshop into a factory for modern goods and vehicles. Aircraft need an airfield, later
+                  ships a coastal shipyard, and missiles the missile works. Recipe cards name the facility they need.
+                </li>
+                <li>
+                  Flint and clay are widespread. Scarce minerals occur only in their listed geographic regions,
+                  including the unclaimed land of countries omitted from the tournament. Trade or claim deposits to
+                  complete a supply chain.
+                </li>
+                <li>
+                  Eight uranium patches exist: two in Canada and one each in Germany, Russia, Ukraine, Niger, Kazakhstan
+                  and Australia. Hand gathering rolls once an hour with a 5% base chance of 1 ore, about one every 20
+                  hours before the bonus. A mine starts at 10%, adding 5 percentage points per level up to 30%.
+                </li>
+                <li>
+                  Each empty hour adds 1 percentage point to the next uranium roll. A find resets that bonus, plays a
+                  discovery sound when sounds are on, and appears in the record. The current odds are shown before
+                  gathering and on the mine.
+                </li>
+                <li>
+                  Nuclear recipes need resources originating in at least four country regions. Nuclear construction is
+                  public in Military, so every country can see it coming.
+                </li>
+              </ul>
+            </Detail>
             <Detail title="Queues and production buildings">
               <ul>
                 <li>
@@ -310,8 +353,8 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 </li>
                 <li>
                   Anything built on the map can be finished at once with TNB: a building, an upgrade, a defense or a
-                  weapon. Finish now is on its card on the plot map and on its job in the work queue, and any citizen of
-                  the country can pay.
+                  weapon, including repairs and re-arming. Finish now is on its card on the plot map and on its job in
+                  the work queue, and any citizen of the country can pay.
                 </li>
                 <li>
                   Finishing at once costs 1 TNB for each minute until the work would be done on its own, so work that
@@ -319,7 +362,7 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                   less. The price is broken down, and you choose the wallet or treasury that pays, before anything is
                   charged.
                 </li>
-                <li>Gathering, crafting and land claims cannot be finished early.</li>
+                <li>Gathering, crafting, research and land claims cannot be finished early.</li>
                 <li>
                   A production building keeps what it makes, up to 100 for each of its levels, and stops when it is
                   full. Its goods stay there until a citizen collects them.
@@ -331,6 +374,23 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                   from the buildings that feed them.
                 </li>
                 <li>Upgrading a production building makes it work faster and hold more.</li>
+                <li>
+                  A production building works the tiles of its own ground within a tile of its walls: up to 16 for a
+                  camp or a mine, and 25 for a farm or a dock. A tile gives nothing while something else stands on it or
+                  another building works it, so where a building stands decides how much it makes. The plot map shows
+                  what a spot is worth before you build. A tournament that began before this rule makes the same from
+                  any spot.
+                </li>
+                <li>
+                  A wagon yard’s wagons collect from every production building within 3 tiles of its walls, and one tile
+                  further for each of its levels. They cross onto your country’s neighbouring plots, and they move what
+                  fits, the fullest building first.
+                </li>
+                <li>
+                  A furnace, a workshop or a plant can keep making one of its goods by itself. Choose what it makes and
+                  how many the country should keep. It works out of the country’s stores in nobody’s queue, rests at
+                  that number, and waits while a material is missing.
+                </li>
               </ul>
             </Detail>
           </article>
@@ -454,7 +514,8 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 </li>
                 <li>
                   A production building stands wholly on the ground that holds its resource: an oil well on an oil
-                  field, a quarry on rock, a lumber camp in forest.
+                  field, a quarry on rock, a lumber camp in forest. Each kind of ground lies in one stretch of a plot,
+                  so there is room to plan where everything goes.
                 </li>
                 <li>
                   Stone, iron ore, coal and oil are a fixed amount: what is taken does not come back. Upgrading a mine
@@ -549,8 +610,8 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                   <li>
                     You can make your pack bigger, up to level {packLevels}. Each level adds {count(packLevelRoom)}{' '}
                     items and is paid for at once, from your pack or from the warehouse: {packPrice} for each level the
-                    pack already has. Upgrade it on the pack itself, under My pack or wherever the warehouse or the food
-                    store is open on the map. A bigger pack stays yours if you change countries.
+                    pack already has. Upgrade it on the pack itself, under Inventory or wherever the warehouse or the
+                    food store is open on the map. A bigger pack stays yours if you change countries.
                   </li>
                 )}
                 <li>
@@ -581,6 +642,33 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 <li>
                   Only you cancel your personal listings. Any citizen can cancel country goods listings. The leader
                   manages country weapon listings.
+                </li>
+              </ul>
+            </Detail>
+            <Detail title="The job board">
+              <ul>
+                <li>
+                  A job asks for goods and names the TNB it pays for them: 250 TNB for 500 lumber. Any citizen can post
+                  one for themselves, paid from their wallet, or for their country, paid from the treasury. Every
+                  country sees it on the job board.
+                </li>
+                <li>
+                  The whole reward is set aside when the job is posted. Each delivery is paid its share the moment it
+                  arrives: 120 of 500 lumber earns 120/500 of the reward. A delivery too small to earn 1 TNB is refused.
+                </li>
+                <li>
+                  Deliver from your pack and the TNB goes to your wallet, or from your country’s warehouse or food store
+                  and it goes to the treasury. The goods go to the pack of the player who posted the job, or to the
+                  warehouse or food store of the country that did.
+                </li>
+                <li>
+                  You cannot fill your own job, and a country’s stores cannot fill its own job. Its citizens can, from
+                  their packs, and the treasury pays them.
+                </li>
+                <li>
+                  Only you take down your own job. Any citizen can take down their country’s. What a job has not paid
+                  out goes back to the wallet or treasury it came from, and the same happens to every job still open
+                  when the tournament ends.
                 </li>
               </ul>
             </Detail>
@@ -684,8 +772,8 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 Ties choose randomly among tied candidates. With no votes, a current citizen is selected at random.
               </li>
               <li>
-                Leaders invite and remove citizens, demolish buildings and defenses, and move, aim and sell weapons. Any
-                citizen can build. No removals during voting; a leader waits for a successor before moving.
+                Leaders invite and remove citizens, demolish buildings and defenses, move and sell weapons, and launch
+                attacks. Any citizen can build. No removals during voting; a leader waits for a successor before moving.
               </li>
               <li>
                 Between elections, any citizen can call a vote at the town hall to replace the leader with another
@@ -717,13 +805,14 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
         </div>
       </section>
       <section className="guide-chapter" id="guide-battle">
-        <ChapterHeading number="04" title="One battle. Every decision counts.">
-          Any citizen can build a weapon or a defense. The leader decides whom each weapon targets.
+        <ChapterHeading number="04" title="Choose when to strike.">
+          Any citizen can build, repair and re-arm. The leader chooses a rival weapon or production building and
+          launches an attack.
         </ChapterHeading>
         <div className="battle-board">
           <div className="battle-intro">
             <span className="eyebrow light">
-              <Swords aria-hidden size={14} /> The final reckoning
+              <Swords aria-hidden size={14} /> Attacks at any time
             </span>
             <h3>
               Build it where it stands.
@@ -731,8 +820,8 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
               <em>Choose your target.</em>
             </h3>
             <p>
-              All attacks resolve together when the tournament ends. Prepared attacks resolve automatically; you do not
-              need to be online.
+              Attacks take two hours per plot to arrive. See the exact forecast before launching; defenses and repairs
+              can change the result before it lands. Every country can see attacks in flight.
             </p>
             <img
               alt="A timber catapult and a fortified stone wall stand ready in a forest clearing"
@@ -751,12 +840,12 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
               <ArrowRight aria-hidden size={17} />
               <span>
                 <Crown aria-hidden size={27} />
-                Leader aims
+                Leader launches
               </span>
             </div>
           </div>
           <div className="battle-example">
-            <span className="eyebrow">An illustrative battle</span>
+            <span className="eyebrow">An illustrative attack</span>
             <div className="damage-equation">
               <span>
                 <strong>80</strong>raw attack
@@ -781,12 +870,12 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
               </span>
               <b>=</b>
               <span>
-                <strong>+30</strong>final score
+                <strong>+30</strong>running score
               </span>
             </div>
             <p>
-              Defense is one number for the whole country. Higher net damage earns a higher rank. Equal scores share a
-              rank.
+              Defenses protect only their own plot, weakest first. Only health lost by the target changes the score.
+              Damage beyond its remaining health is wasted. Equal scores share a rank.
             </p>
           </div>
         </div>
@@ -797,7 +886,7 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
           </span>
           <span>
             <Check aria-hidden size={17} />
-            Aimed at an enemy country
+            Armed and above zero health
           </span>
           <span>
             <Check aria-hidden size={17} />
@@ -809,7 +898,7 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
           </span>
         </div>
         <div className="two-column compact-details">
-          <Detail title="Building, aiming and selling">
+          <Detail title="Building, launching and selling">
             <ul>
               <li>
                 Weapons and defenses are built where they stand. Open the build menu on the World tab, pick one from
@@ -826,32 +915,55 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 are still built on their own tiles; fire throwers, bombards and war galleys also use oil.
               </li>
               <li>
-                Only the leader moves, aims or sells a weapon. It aims at one enemy country within range. Moving it out
-                of range clears its target, and a weapon with no target does not fight.
+                Only the leader launches an attack. Choose a rival weapon or production building on the map, select
+                armed weapons in range, and check the forecast. Weapons from different plots arrive together when the
+                furthest arrives. An attack cannot be recalled or sped up, and must arrive by the tournament’s end.
               </li>
               <li>
-                A weapon listed for sale stays where it stands, has no target and does not fight until it is sold or the
-                listing is cancelled. The buyer places it on their own land.
+                A weapon listed for sale cannot fire. The target of an incoming attack cannot move, be demolished or be
+                listed for sale until every attack aimed at it has landed. Unarmed weapons can still move and be
+                attacked.
               </li>
               <li>
-                A defense never moves and cannot be sold; the leader can demolish it. It adds to one defense number for
-                the whole country, which counts the same wherever the defense stands.
+                A defense never moves and cannot be sold. It absorbs only its listed weapon categories on its plot,
+                weakest defense first. Ground is stopped by walls, Artillery by forts and bunkers, Sea by coastal
+                defenses, Air by anti-aircraft, and Missile by missile defenses. Fire bypasses wooden defenses marked
+                Burns. A barricade has 30 health and takes 40 minutes to build, a stone wall 100 health and two hours,
+                and a fortress 400 health and eight hours, before any workshop speed bonus.
               </li>
             </ul>
           </Detail>
-          <Detail title="Range, damage and settlement">
+          <Detail title="Nuclear attacks">
+            <p>
+              An atomic bomber is Air; a nuclear missile is Missile and can reach anywhere. Only defenses stopping that
+              category intercept it. The fallout shelter then absorbs remaining nuclear damage. Anything left hits every
+              weapon and production building on the target plot. Neighboring plots are unaffected. The forecast lists
+              each affected target.
+            </p>
+          </Detail>
+          <Detail title="Health, recovery and standings">
             <ul>
               <li>
-                Range counts whole plots across land and sea, including diagonals. Only war galleys stand on sea.
-                Targets remain private until the battle.
+                The score is target health taken from rivals minus target health lost. Defenses never count toward
+                score. There is no final battle: the clock ends the tournament with the running standings. Every attack
+                is in the war log.
               </li>
               <li>
-                Defense reduces incoming damage proportionally across attackers. Rank measures effective damage dealt
-                minus effective damage received.
+                Range counts whole plots to the target’s actual plot, including diagonals. A weapon has health equal to
+                its damage; production buildings have 50 per level. Unfinished things have no health and cannot be
+                targeted. Houses, town buildings, the furnace and workshop cannot be attacked, even on a capital.
+              </li>
+              <li>
+                A damaged thing works in full until zero health. Then weapons cannot fire, defenses stop nothing and
+                production buildings stop producing, but stored goods can still be collected. Nothing is destroyed and
+                knocked-out targets cannot be attacked again until repaired. Any citizen can queue a repair: from zero
+                it costs half the ingredients and time, using the latest upgrade for a building above level one. Partial
+                damage costs that share, rounded up. Re-arming costs half a weapon’s ingredients and build time. Both
+                jobs can be finished early with TNB; repair never happens on its own.
               </li>
               <li>
                 The results also name the tournament’s top citizens across all countries: top gatherer, crafter,
-                builder, trader, settler, armorer and defender. Their figures stay private until the battle, and equal
+                builder, trader, settler, armorer and defender. Their figures stay private until the end, and equal
                 figures share an award.
               </li>
               <li>
@@ -897,7 +1009,12 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                           .join(' + ')}
                       </td>
                       <td>{duration(recipe.seconds)}</td>
-                      <td>{madeWhere(catalog, item)}</td>
+                      <td>
+                        {madeWhere(catalog, item)}
+                        {recipe.research_level ? (
+                          <small> · Research at {researchLevel(recipe.research_level, catalog)}</small>
+                        ) : null}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -929,9 +1046,10 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                             <ItemIcon item={item} size={30} />
                             {label(item)}
                           </span>
+                          <Category catalog={catalog} item={item} />
                         </td>
                         <td>{unit.damage}</td>
-                        <td>{unit.range} plots</td>
+                        <td>{unit.unlimited_range ? 'Anywhere' : `${unit.range} plots`}</td>
                         <td>
                           {unit.size} × {unit.size}
                           {unit.sea ? ' · sea' : ''}
@@ -947,12 +1065,13 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                   <div key={item}>
                     <ItemIcon item={item} size={36} />
                     <strong>{label(item)}</strong>
-                    <span>{defense} defense</span>
+                    <span>{defense} health</span>
+                    <Category catalog={catalog} item={item} />
                     <span>{footprintText(footprintSize(catalog, item))}</span>
                   </div>
                 ))}
               </div>
-              <p className="defense-rule">Defense counts for the whole country, wherever it stands.</p>
+              <p className="defense-rule">Defenses protect only the plot they stand on.</p>
             </>
           ) : (
             <p>The live weapon catalog appears here when it finishes loading.</p>

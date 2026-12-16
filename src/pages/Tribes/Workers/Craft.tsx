@@ -5,6 +5,7 @@ import {TribesAccount, TribesPanelProps} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
 import {ActionForm, count, countryStore, goodsPlace, label, plural} from '../common';
+import {knowsRecipe, researchLabel} from '../Research/model';
 import {palette} from '../theme';
 import useBlockerTracking from '../useBlockerTracking';
 
@@ -75,7 +76,8 @@ const CraftForm = ({act, busy, canPlay, facility, go, now, state, tribe}: Tribes
   // Wheat and fish are kept in the food store, and the materials of everything else in the warehouse
   const materials = Object.keys(recipe.inputs);
   const sourceName = goodsPlace(state.catalog, source, materials);
-  const blocked = !ready || (amount > 0 && (short.length > 0 || amount > limit.time));
+  const researched = knowsRecipe(state.catalog, tribe, chosen);
+  const blocked = !researched || !ready || (amount > 0 && (short.length > 0 || amount > limit.time));
   const remedy = useBlockerTracking({
     action: 'queue_job',
     conditions: {
@@ -117,6 +119,13 @@ const CraftForm = ({act, busy, canPlay, facility, go, now, state, tribe}: Tribes
   };
 
   const renderNote = () => {
+    if (!researched)
+      return (
+        <S.Note $tone="alert" role="status">
+          <Lock size={14} />
+          {researchLabel(state.catalog, tribe, chosen)}. Open country research above to unlock this recipe.
+        </S.Note>
+      );
     if (!ready && recipe.facility) {
       const place = label(recipe.facility).toLowerCase();
       return (
@@ -180,12 +189,14 @@ const CraftForm = ({act, busy, canPlay, facility, go, now, state, tribe}: Tribes
 
   const renderOption = (entry: string) => {
     const entryRecipe = state.catalog.recipes[entry];
-    const locked = !facilityReady(tribe, entryRecipe.facility);
+    const known = knowsRecipe(state.catalog, tribe, entry);
+    const locked = !known || !facilityReady(tribe, entryRecipe.facility);
     // Until the player says where the materials come from, either place may supply them
     const stocked = (picked ? [picked] : PLACES).some(
       (place) => craftLimit(state, tribe, entry, place, queue).materials > 0,
     );
     const renderDetail = () => {
+      if (!known) return researchLabel(state.catalog, tribe, entry);
       if (locked) return `Needs ${label(entryRecipe.facility!).toLowerCase()}`;
       return stocked ? `${itemSpan(recipeSeconds(state.catalog, tribe, entry))} each` : 'No materials';
     };

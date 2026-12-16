@@ -6,6 +6,7 @@ import {
   mdiAccountBoxPlusOutline,
   mdiCardsOutline,
   mdiCircleMultipleOutline,
+  mdiGamepadVariantOutline,
   mdiImageMultipleOutline,
 } from '@mdi/js';
 import Icon from '@mdi/react';
@@ -16,15 +17,17 @@ import {INVITE_SYSTEM_ENABLED} from 'constants/featureFlags';
 import {getSelf} from 'selectors/state';
 import {SFC} from 'types';
 
+import GamingStrip from './GamingStrip';
 import * as S from './Styles';
 import UserDetails from './UserDetails';
 
-type IconName = 'Coins' | 'Followers' | 'Following' | 'Invitations' | 'Photos' | 'Posts';
+type IconName = 'Coins' | 'Followers' | 'Following' | 'Games' | 'Invitations' | 'Photos' | 'Posts';
 
 const IconMapper = {
   Coins: mdiCircleMultipleOutline,
   Followers: mdiAccountArrowDownOutline,
   Following: mdiAccountArrowUpOutline,
+  Games: mdiGamepadVariantOutline,
   Invitations: mdiAccountBoxPlusOutline,
   Photos: mdiImageMultipleOutline,
   Posts: mdiCardsOutline,
@@ -54,6 +57,7 @@ const Layout: SFC = ({className}) => {
         <Tabs stackOnMobile>
           {renderTab('Posts', `/profile/${userId}`)}
           {renderTab('Photos', `/profile/${userId}/photos`)}
+          {renderTab('Games', `/profile/${userId}/games`)}
           {renderTab('Followers', `/profile/${userId}/followers`)}
           {renderTab('Following', `/profile/${userId}/following`)}
           {renderTab('Coins', `/profile/${userId}/coins`)}
@@ -70,6 +74,7 @@ const Layout: SFC = ({className}) => {
       <S.TopSection>
         <S.ContentWrapper>
           <UserDetails />
+          <GamingStrip />
           {renderTabs()}
         </S.ContentWrapper>
       </S.TopSection>

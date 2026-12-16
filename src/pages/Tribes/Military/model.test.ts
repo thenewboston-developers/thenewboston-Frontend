@@ -3,20 +3,15 @@ import {Tribe, TribesJob, TribesPlot, TribesPlotDetail, TribesUnit} from 'types/
 import {testState} from '../testState';
 
 import {
-  aimed,
   countriesInRange,
   defenseGroups,
-  exposure,
   homeReach,
-  readiness,
-  readinessNote,
   sitesUnderWay,
   strength,
   suits,
   threats,
   weaponMarks,
   weaponsOf,
-  weaponStatus,
   withoutUnit,
   withUnit,
 } from './model';
@@ -105,119 +100,11 @@ const job = (values: Partial<TribesJob> = {}): TribesJob => ({
   ...values,
 });
 
-describe('weaponStatus', () => {
-  it('tells a weapon that fights from one that waits, one out of range and one for sale', () => {
-    const state = atArms();
-    const status = (id: number) => weaponStatus(state.units.find((entry) => entry.id === id)!);
-    expect(status(1)).toBe('aimed');
-    expect(status(2)).toBe('idle');
-    // A target that is out of range is no target
-    expect(status(3)).toBe('stranded');
-    expect(status(4)).toBe('listed');
-    expect(aimed(state.units.find((entry) => entry.id === 1)!)).toBe(true);
-    expect(aimed(state.units.find((entry) => entry.id === 3)!)).toBe(false);
-  });
-});
-
 describe('weaponsOf', () => {
   it('lists the country’s weapons with the ones that wait for the leader first, and no defenses', () => {
     const state = atArms();
-    expect(weaponsOf(state, state.tribes[0]).map((entry) => entry.id)).toEqual([2, 3, 4, 1]);
+    expect(weaponsOf(state, state.tribes[0]).map((entry) => entry.id)).toEqual([1, 3, 2, 4]);
     expect(weaponsOf(state)).toEqual([]);
-  });
-});
-
-describe('readiness', () => {
-  it('counts the attack the way the battle will: only weapons aimed at a country in range', () => {
-    const state = atArms();
-    const ready = readiness(state, state.tribes[0]);
-    expect(ready.attack).toBe(80);
-    expect(ready.aims.map((aim) => [aim.country.name, aim.damage])).toEqual([['India', 80]]);
-    expect(ready.idle.map((entry) => entry.id)).toEqual([2]);
-    expect(ready.idleDamage).toBe(60);
-    expect(ready.stranded.map((entry) => entry.id)).toEqual([3]);
-    expect(ready.strandedDamage).toBe(80);
-    expect(ready.listed.map((entry) => entry.id)).toEqual([4]);
-    expect(ready.listedDamage).toBe(8);
-    expect(ready.weapons).toBe(4);
-  });
-
-  it('adds up every defense, wherever it stands', () => {
-    const state = atArms();
-    const ready = readiness(state, state.tribes[0]);
-    expect(ready.defense).toBe(330);
-    expect(ready.defenses).toBe(4);
-  });
-});
-
-describe('readinessNote', () => {
-  it('names the weapon without a target first, and who can aim it when the viewer cannot', () => {
-    const state = atArms();
-    const ready = readiness(state, state.tribes[0]);
-    expect(readinessNote(ready)).toEqual({
-      aim: state.units.find((entry) => entry.id === 2),
-      lead: 'The war galley has no target.',
-      rest: 'It does not fight until it is aimed, so its 60 damage does not count.',
-      tone: 'alert',
-    });
-    expect(readinessNote(ready, 'maya').rest).toBe(
-      'It does not fight until maya aims it, so its 60 damage does not count.',
-    );
-    expect(readinessNote(ready, null).rest).toBe(
-      'It does not fight until a leader aims it, so its 60 damage does not count.',
-    );
-  });
-
-  it('counts several weapons without a target together', () => {
-    const state = atArms();
-    state.units.find((entry) => entry.id === 3)!.valid_target_ids = [3];
-    const note = readinessNote(readiness(state, state.tribes[0]));
-    expect(note.lead).toBe('2 weapons have no target.');
-    expect(note.rest).toBe('They do not fight until they are aimed, so their 140 damage does not count.');
-    // The first in the list, which goes plot by plot
-    expect(note.aim?.id).toBe(3);
-  });
-
-  it('turns to a weapon that reaches no country once every other one is aimed', () => {
-    const state = atArms();
-    state.units = state.units.filter((entry) => entry.id !== 2);
-    const ready = readiness(state, state.tribes[0]);
-    expect(readinessNote(ready)).toEqual({
-      lead: 'The catapult reaches no country.',
-      move: state.units.find((entry) => entry.id === 3),
-      rest: 'It must be moved closer to one before it can fight.',
-      tone: 'alert',
-    });
-    expect(readinessNote(ready, 'maya').rest).toBe('maya must move it closer to one before it can fight.');
-    expect(readinessNote(ready, null).rest).toBe('A leader must move it closer to one before it can fight.');
-  });
-
-  it('says that a listed weapon does not fight, without asking for anything', () => {
-    const state = atArms();
-    state.units = state.units.filter((entry) => ![2, 3].includes(entry.id));
-    expect(readinessNote(readiness(state, state.tribes[0]))).toEqual({
-      lead: 'The battering ram is listed for sale.',
-      rest: 'It does not fight until it is bought or the listing is cancelled. Every other weapon has a target.',
-      tone: 'plain',
-    });
-  });
-
-  it('says when all of the attack counts, and when there is nothing to count', () => {
-    const state = atArms();
-    state.units = state.units.filter((entry) => ![2, 3, 4].includes(entry.id));
-    expect(readinessNote(readiness(state, state.tribes[0]))).toEqual({
-      lead: 'Every weapon has a target.',
-      rest: 'All of your attack counts.',
-      tone: 'good',
-    });
-    state.units = state.units.filter((entry) => entry.id !== 1);
-    expect(readinessNote(readiness(state, state.tribes[0]))).toEqual({
-      lead: 'No weapons yet.',
-      rest: '4 defenses block 330 damage.',
-      tone: 'plain',
-    });
-    state.units = [];
-    expect(readinessNote(readiness(state, state.tribes[0])).lead).toBe('No weapons or defenses yet.');
   });
 });
 
@@ -255,29 +142,6 @@ describe('threats', () => {
   });
 });
 
-describe('exposure', () => {
-  it('sets what other countries could send against what the defenses block', () => {
-    const state = atArms();
-    // India's catapult, against three walls and a barricade
-    expect(exposure(state, state.tribes[0])).toEqual({
-      blocked: 80,
-      countries: [state.tribes[1]],
-      damage: 80,
-      through: 0,
-      weapons: 1,
-    });
-    // Without the walls, the barricade blocks 30 of it
-    state.units = state.units.filter((entry) => entry.item !== 'stone_wall');
-    expect(exposure(state, state.tribes[0])).toMatchObject({blocked: 30, damage: 80, through: 50});
-  });
-
-  it('is nothing while no other country has a weapon in range', () => {
-    const state = atArms();
-    state.units = state.units.filter((entry) => entry.tribe_id === 1);
-    expect(exposure(state, state.tribes[0])).toEqual({blocked: 0, countries: [], damage: 0, through: 0, weapons: 0});
-  });
-});
-
 describe('homeReach', () => {
   const names = (found: Record<string, Tribe[]>) =>
     Object.fromEntries(Object.entries(found).map(([item, countries]) => [item, countries.map((entry) => entry.name)]));
@@ -303,9 +167,9 @@ describe('weaponMarks', () => {
   it('marks the plots of the country’s weapons, apart where one does not fight, and the plots that threaten it', () => {
     const state = atArms();
     expect(weaponMarks(state, state.tribes[0])).toEqual([
-      {kind: 'idle', plotId: 6},
-      {kind: 'idle', plotId: 4},
       {kind: 'aimed', plotId: 1},
+      {kind: 'idle', plotId: 4},
+      {kind: 'aimed', plotId: 6},
       {kind: 'threat', plotId: 3},
     ]);
   });

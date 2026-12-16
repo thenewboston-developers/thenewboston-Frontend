@@ -26,7 +26,7 @@ export const timing = (tournament: Pick<TribesTournament, 'ends_at' | 'starts_at
   if (tournament.status === 'finished') return `Ended ${calendarDay(tournament.ends_at, now)}`;
   if (tournament.status === 'active') {
     const left = Date.parse(tournament.ends_at) - now;
-    return left > 0 ? `Final battle in ${duration(left / 1000)}` : 'Final battle under way';
+    return left > 0 ? `Tournament ends in ${duration(left / 1000)}` : 'Tournament ending';
   }
   const left = Date.parse(tournament.starts_at) - now;
   return left > 0 ? `Starts in ${duration(left / 1000)}` : 'Starting now';

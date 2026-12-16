@@ -13,6 +13,7 @@ import {
   TribesState,
 } from 'types/tribes';
 
+import Flights from '../Combat/Flights';
 import {count, date, distance, duration, label, memberName, ownedPlots, storesOf} from '../common';
 import Flag from '../components/Flag';
 import {goodsName, Selection} from '../Inventory/model';
@@ -81,9 +82,10 @@ const World = ({act, busy, canPlay, go, now, state, tribe, uploadEmblem}: Tribes
   // A group of the build menu a link asked for, as the Military page asks for the weapons, or 'any' for the menu
   // itself, as the overview asks
   const asked = params.get('build') as BuildGroup | 'any' | null;
-  // A building a link asked to open under the plot map: one of the country's own, as the My pack page asks for the
+  // A building a link asked to open under the plot map: one of the country's own, as the Inventory page asks for the
   // warehouse, or the marketplace or town hall of the plot the link names
   const askedPlace = params.get('place') as TribesSiteName | null;
+  const askedTarget = Number(params.get('target')) || null;
   // The goods a link hands to the shipping depot to start with, and where they are taken from
   const askedGoods = useMemo<Selection | undefined>(() => {
     const good = params.get('item');
@@ -146,10 +148,18 @@ const World = ({act, busy, canPlay, go, now, state, tribe, uploadEmblem}: Tribes
   const shown = detail && detail.plot.id === plotId ? detail : null;
   // Why the open plot has no place for some of the menu: a building that draws a resource from the ground needs free
   // ground that holds it
-  const ground = useMemo(
-    () => (shown ? groundProblems(catalog, shown, choices) : undefined),
-    [catalog, choices, shown],
-  );
+  const ground = useMemo(() => {
+    if (!shown) return undefined;
+    const problems = groundProblems(catalog, shown, choices);
+    const coastal = state.plots.some(
+      (entry) =>
+        entry.terrain === 'sea' && Math.max(Math.abs(entry.x - shown.plot.x), Math.abs(entry.y - shown.plot.y)) === 1,
+    );
+    choices.forEach((entry) => {
+      if (catalog.buildings[entry]?.coast_only && !coastal) problems[entry] = 'Needs a coastal land plot.';
+    });
+    return problems;
+  }, [catalog, choices, shown, state.plots]);
   // What is being placed on the plot map
   const item = building && shown && inHand && choices.includes(inHand) ? inHand : null;
   // Why the building in hand can no longer be built, as after the last of a material went into the one before it, or
@@ -192,18 +202,28 @@ const World = ({act, busy, canPlay, go, now, state, tribe, uploadEmblem}: Tribes
   const held = item ? catalog.units[item] : undefined;
   const weapon = held ?? (selected && catalog.units[selected.item]);
   const ranges: MapRange[] = useMemo(
-    () => (weapon && plotId !== null ? [{plotId, radius: weapon.range}] : NONE),
-    [plotId, weapon],
+    () =>
+      weapon && plotId !== null
+        ? [
+            {
+              plotId,
+              radius:
+                weapon.unlimited_range && plot
+                  ? Math.max(
+                      0,
+                      ...state.plots.map((entry) => Math.max(Math.abs(entry.x - plot.x), Math.abs(entry.y - plot.y))),
+                    )
+                  : weapon.range,
+            },
+          ]
+        : NONE,
+    [plot, plotId, state.plots, weapon],
   );
   const reach = useMemo(
     () => (held && item && plot && tribe ? countriesInRange(state, plot, item, tribe.id) : NONE),
     [held, item, plot, state, tribe],
   );
-  const target = !held && weapon ? state.units.find((unit) => unit.id === selected?.id)?.target_id : undefined;
-  const targets = useMemo(() => {
-    if (held) return reach.length ? reach.map((entry) => entry.id) : NONE;
-    return target ? [target] : NONE;
-  }, [held, reach, target]);
+  const targets = useMemo(() => (held && reach.length ? reach.map((entry) => entry.id) : NONE), [held, reach]);
   // What the plot map says about the spot while a weapon is in hand. A weapon aims at one country in its range, so one
   // that reaches none would not fight.
   let reachNote: string | undefined;
@@ -343,6 +363,14 @@ const World = ({act, busy, canPlay, go, now, state, tribe, uploadEmblem}: Tribes
   // A link that names one of the country's own buildings opens it once its plot is shown. A marketplace or a town
   // hall is opened on whichever plot the link names, since those open in any country.
   useEffect(() => {
+    if (!askedTarget || !shown || answered.current === location.key) return;
+    if (shown.buildings.some((entry) => entry.id === askedTarget)) {
+      setSelection({id: askedTarget, kind: 'entity'});
+      answered.current = location.key;
+    }
+  }, [askedTarget, location.key, shown]);
+
+  useEffect(() => {
     if (!askedPlace || !shown || answered.current === location.key) return;
     const site = tribe?.sites?.[askedPlace];
     const place =
@@ -439,7 +467,7 @@ const World = ({act, busy, canPlay, go, now, state, tribe, uploadEmblem}: Tribes
           disabled={busy || !!plot.claim || !!blocker}
           onClick={() => act('purchase_land', {plot_id: plot.id})}
         >
-          {plot.claim ? 'Claim in progress' : 'Claim this plot'}
+          {plot.claim ? 'Settlement in progress' : 'Claim this plot'}
         </S.Button>
       </div>
     );
@@ -480,6 +508,7 @@ const World = ({act, busy, canPlay, go, now, state, tribe, uploadEmblem}: Tribes
       onClose={handleLeave}
       onHold={handlePickItem}
       owner={owner}
+      plotId={plot?.id ?? 0}
       source={source}
       state={state}
       tribe={tribe}
@@ -503,6 +532,7 @@ const World = ({act, busy, canPlay, go, now, state, tribe, uploadEmblem}: Tribes
         <WorldMap
           available
           focusId={focusId}
+          now={now}
           onSelect={handleSelectPlot}
           ranges={ranges}
           selectedId={plotId}
@@ -564,6 +594,7 @@ const World = ({act, busy, canPlay, go, now, state, tribe, uploadEmblem}: Tribes
                   state={state}
                 />
               </PlotStage>
+              {shown && <Flights go={go} now={now} plotId={shown.plot.id} state={state} tribe={tribe} />}
               {shown && inside && !page && (
                 <W.Opened aria-label={label(inside.item)} ref={openedBox} role="group" tabIndex={-1}>
                   {opened && renderPlace(opened)}
@@ -573,6 +604,7 @@ const World = ({act, busy, canPlay, go, now, state, tribe, uploadEmblem}: Tribes
                       building={inside}
                       busy={busy}
                       canPlay={canPlay}
+                      detail={shown}
                       go={go}
                       key={inside.id}
                       leader={leader}
@@ -609,7 +641,7 @@ const World = ({act, busy, canPlay, go, now, state, tribe, uploadEmblem}: Tribes
                   <S.Stack>
                     {adjacent && canPlay && renderExpand()}
                     {!item && selection?.kind === 'tile' && selectedTerrain && (
-                      <TileCard catalog={catalog} terrain={selectedTerrain} tile={selection} />
+                      <TileCard catalog={catalog} reach={shown.work_reach} terrain={selectedTerrain} tile={selection} />
                     )}
                     <div>
                       <h3 ref={listHeading} tabIndex={-1}>

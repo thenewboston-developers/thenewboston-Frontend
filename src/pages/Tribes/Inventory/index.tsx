@@ -9,9 +9,8 @@ import {closedReason, goods, mealDays, storeSummaries} from './model';
 import Stores from './Stores';
 import * as S from './Styles';
 
-// What the player carries, drawn as the leather pack that holds it. The country's warehouse, food store, treasury and
-// shipping depot are buildings on the map, and goods and TNB move in and out at them: the page says how each one
-// stands and opens it there, and a stack in the pack leads to the building that takes it.
+// All personal and country goods together, with transfers between the pack and both stores. The building links
+// still open the treasury, shipping depot and other country facilities on the map.
 const Inventory = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) => {
   const closed = closedReason(state, tribe, canPlay, now);
   const days = tribe ? mealDays(state, tribe) : null;
@@ -21,9 +20,8 @@ const Inventory = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps
   if (!state.viewer)
     return (
       <S.Card>
-        <EmptyState scene="camp" title="Sign in to see your pack">
-          Your pack appears here once you sign in, with the way to your country&apos;s warehouse, food store and
-          treasury.
+        <EmptyState scene="camp" title="Sign in to see your inventory">
+          Your pack, your country&apos;s warehouse and its food store appear here once you sign in.
         </EmptyState>
       </S.Card>
     );
@@ -40,7 +38,7 @@ const Inventory = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps
         onFind={go ? () => go('rosters') : undefined}
         onMarket={go ? () => go(marketLink(state, tribe)) : undefined}
         onOpen={go ? (name, query) => go(siteLink(tribe, name, query)) : undefined}
-        only="pack"
+        only="all"
         state={state}
         stores={stores}
         tribe={tribe}

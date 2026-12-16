@@ -52,6 +52,39 @@ const country = () => {
   return state;
 };
 
+// The land menu's 19 choices, including the five defenses and weapons that need a finished workshop.
+const fullCountry = () => {
+  const state = country();
+  const {catalog} = state;
+  Object.assign(catalog.buildings, {
+    coal_mine: {resource: 'coal', size: 2},
+    furnace: {resource: null, size: 2},
+    hunting_lodge: {resource: 'animal_hide', size: 2},
+    iron_mine: {resource: 'iron_ore', size: 2},
+    oil_well: {resource: 'oil', size: 2},
+    quarry: {resource: 'stone', size: 2},
+  });
+  Object.keys(catalog.buildings).forEach((item) => {
+    catalog.recipes[item] = {facility: null, inputs: {timber: 20, stone: 20}, seconds: 3600};
+  });
+  catalog.defenses.fortress = 400;
+  Object.assign(catalog.units, {
+    battering_ram: {damage: 8, range: 1, sea: false, size: 2},
+    bombard: {damage: 400, range: 3, sea: false, size: 3},
+    fire_thrower: {damage: 120, range: 1, sea: false, size: 2},
+    trebuchet: {damage: 200, range: 3, sea: false, size: 3},
+  });
+  Object.assign(catalog.recipes, {
+    battering_ram: {facility: null, inputs: {lumber: 6, iron_ingot: 1}, seconds: 600},
+    bombard: {facility: 'workshop', inputs: {iron_ingot: 40, coal: 20, oil: 10}, seconds: 21600},
+    fire_thrower: {facility: 'workshop', inputs: {lumber: 10, iron_ingot: 5, oil: 10}, seconds: 5400},
+    fortress: {facility: 'workshop', inputs: {stone_block: 40, iron_ingot: 10}, seconds: 28800},
+    trebuchet: {facility: 'workshop', inputs: {lumber: 40, iron_ingot: 20, leather: 10}, seconds: 14400},
+  });
+  state.tribes[0].inventory = {};
+  return state;
+};
+
 const note = (state: ReturnType<typeof country>, source: 'personal' | 'tribe' = 'tribe') =>
   shelfNote({choices: buildChoices(state.catalog, 'land'), now: NOW, source, state});
 
@@ -77,6 +110,8 @@ describe('the build menu’s groups', () => {
     expect(buildGroup(catalog, 'house')).toBe('housing');
     expect(buildGroup(catalog, 'farm')).toBe('food');
     expect(buildGroup(catalog, 'sawmill')).toBe('materials');
+    // A wagon yard makes nothing itself: it is found beside the buildings it serves
+    expect(buildGroup(catalog, 'wagon_yard')).toBe('materials');
     expect(buildGroup(catalog, 'workshop')).toBe('crafting');
     expect(buildGroup(catalog, 'stone_wall')).toBe('defense');
     expect(buildGroup(catalog, 'scorpion')).toBe('weapons');
@@ -139,28 +174,85 @@ describe('what the build menu says once above its cards', () => {
     const state = country();
     state.tribes[0].sites = {...NO_SITES, workshop: {id: 7, level: 1, plot_id: 1, status: 'ready', x: 0, y: 0}};
     state.tribes[0].inventory!.lumber = 40;
-    // The workshop the country already has is not waiting for materials
-    expect(note(state)).toEqual({kind: 'ready', text: 'The warehouse has the materials for 7 of the 8 here.'});
+    expect(note(state)).toEqual({kind: 'ready', text: 'The warehouse has the materials for everything here.'});
   });
 
-  it('leaves a weapon that waits for a workshop to its own card', () => {
-    // The catapult is short of lumber too, but a workshop comes first
-    expect(note(country())).toEqual({kind: 'ready', text: 'The warehouse has the materials for 7 of the 8 here.'});
+  it('reports both missing materials and the workshop needed by the same weapon', () => {
+    expect(note(country())).toMatchObject({
+      fetch: {good: 'lumber', how: 'craft'},
+      kind: 'materials',
+      text: 'The catapult needs 20 lumber. The warehouse has 10 lumber. 1 option requires a finished workshop.',
+    });
+  });
+
+  it('reports material, facility, and research requirements together until the recipe is known', () => {
+    const state = country();
+    state.catalog.recipes.catapult.research_level = 1;
+    state.tribes[0].known_recipes = [];
+    expect(note(state)).toMatchObject({
+      fetch: {good: 'lumber', how: 'craft'},
+      kind: 'materials',
+      text: 'The catapult needs 20 lumber. The warehouse has 10 lumber. 1 option requires a finished workshop. 1 option requires research at your school.',
+    });
+    state.tribes[0].known_recipes = ['catapult'];
+    expect(note(state).text).toBe(
+      'The catapult needs 20 lumber. The warehouse has 10 lumber. 1 option requires a finished workshop.',
+    );
+  });
+
+  it('reports a missing workshop even when all materials are available', () => {
+    const state = country();
+    state.tribes[0].inventory!.lumber = 40;
+    expect(note(state)).toEqual({
+      kind: 'ready',
+      text: 'The warehouse has the materials for everything here. 1 option requires a finished workshop.',
+    });
+  });
+
+  it('counts all 19 material shortages, including the five options that also need a workshop', () => {
+    const state = fullCountry();
+    expect(buildChoices(state.catalog, 'land')).toHaveLength(19);
+    expect(note(state)).toMatchObject({
+      fetch: {good: 'timber', how: 'gather'},
+      kind: 'materials',
+      text: 'The warehouse lacks materials for all 19 options. 5 options require a finished workshop.',
+    });
+  });
+
+  it('keeps counting materials for facilities already standing or under construction', () => {
+    const state = fullCountry();
+    state.tribes[0].sites = {
+      ...NO_SITES,
+      furnace: {id: 6, level: 1, plot_id: 1, status: 'ready', x: 0, y: 0},
+      workshop: {id: 7, level: 1, plot_id: 1, status: 'constructing', x: 3, y: 0},
+    };
+    expect(note(state).text).toBe(
+      'The warehouse lacks materials for all 19 options. 5 options require a finished workshop.',
+    );
+    state.tribes[0].sites.workshop!.status = 'ready';
+    expect(note(state).text).toBe('The warehouse lacks materials for all 19 options.');
+  });
+
+  it('counts the same shortages when building from the player’s pack', () => {
+    expect(note(fullCountry(), 'personal')).toMatchObject({
+      kind: 'materials',
+      text: 'Your pack lacks materials for all 19 options. 5 options require a finished workshop.',
+    });
   });
 
   it('says what every building costs and what the store holds of it, with the material to go and gather', () => {
     const state = country();
-    state.tribes[0].inventory = {lumber: 10, stone: 40, stone_block: 20, timber: 8};
+    state.tribes[0].inventory = {lumber: 40, stone: 40, stone_block: 20, timber: 8};
     expect(note(state)).toEqual({
       fetch: {good: 'timber', how: 'gather'},
       kind: 'materials',
       other: undefined,
-      text: 'Every building needs 20 timber and 20 stone. The warehouse has 8 timber.',
+      text: 'Every building needs 20 timber and 20 stone. The warehouse has 8 timber. 1 option requires a finished workshop.',
     });
     // With neither material at all
-    state.tribes[0].inventory = {lumber: 10, stone_block: 20};
+    state.tribes[0].inventory = {lumber: 40, stone_block: 20};
     expect(note(state).text).toBe(
-      'Every building needs 20 timber and 20 stone. The warehouse has no timber and no stone.',
+      'Every building needs 20 timber and 20 stone. The warehouse has no timber and no stone. 1 option requires a finished workshop.',
     );
   });
 
@@ -169,20 +261,20 @@ describe('what the build menu says once above its cards', () => {
     state.tribes[0].inventory = {lumber: 10, stone: 40, stone_block: 20, timber: 8};
     state.viewer!.inventory = {stone: 20, timber: 20};
     expect(note(state).other).toBe('personal');
-    // The pack is the one that is short: it has no lumber or stone blocks for the defenses
+    // The pack lacks lumber and stone blocks for both defenses and both weapons, including the catapult.
     expect(note(state, 'personal')).toMatchObject({
       fetch: {good: 'lumber', how: 'craft'},
       other: 'tribe',
-      text: 'Your pack is short of lumber and stone blocks for 3 of the 8 here.',
+      text: 'Your pack is short of lumber and stone blocks for 4 of the 8 here. 1 option requires a finished workshop.',
     });
   });
 
   it('names a single card that is short, and a material that has to be crafted', () => {
     const state = country();
-    state.tribes[0].inventory = {lumber: 10, stone: 40, stone_block: 4, timber: 40};
+    state.tribes[0].inventory = {lumber: 40, stone: 40, stone_block: 4, timber: 40};
     expect(note(state)).toMatchObject({
       fetch: {good: 'stone_block', how: 'craft'},
-      text: 'The stone wall needs 10 stone blocks. The warehouse has 4 stone blocks.',
+      text: 'The stone wall needs 10 stone blocks. The warehouse has 4 stone blocks. 1 option requires a finished workshop.',
     });
   });
 

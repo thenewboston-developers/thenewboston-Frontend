@@ -11,8 +11,35 @@ import {GroundPoint} from './projection';
 export const PLOT_TILES = 16;
 
 // Ground that holds a fixed amount of a mineral or of oil. A house there would bury it for good.
-export const VEIN_TERRAINS = ['rock', 'iron_deposit', 'coal_deposit', 'oil_field'];
-export const SEA_ITEMS = ['dock', 'war_galley'];
+export const VEIN_TERRAINS = [
+  'rock',
+  'iron_deposit',
+  'coal_deposit',
+  'oil_field',
+  'copper_deposit',
+  'tin_deposit',
+  'saltpeter_deposit',
+  'sulfur_deposit',
+  'bauxite_deposit',
+  'rare_earths_deposit',
+  'tantalum_deposit',
+  'beryllium_deposit',
+  'uranium_ore_deposit',
+  'flint_deposit',
+  'clay_deposit',
+];
+export const SEA_ITEMS = [
+  'dock',
+  'sea_mines',
+  'war_canoe',
+  'war_galley',
+  'fire_ship',
+  'galleon',
+  'ironclad',
+  'battleship',
+  'destroyer',
+  'submarine',
+];
 
 // `ground` is a production building off the ground that holds what it makes, such as an oil well off the oil field
 export type CellProblem = 'outside' | 'terrain' | 'occupied' | 'reserved' | 'vein' | 'ground';
@@ -114,6 +141,6 @@ export const PROBLEM_TEXT: Record<CellProblem, string> = {
   occupied: 'Part of this footprint is already built on.',
   outside: 'The footprint must fit inside the plot.',
   reserved: 'Part of this footprint is already under construction.',
-  terrain: 'Docks and war galleys stand on sea; everything else needs land.',
+  terrain: 'Docks and ships stand on sea; everything else needs land.',
   vein: 'A permanent house cannot cover a mineral vein.',
 };

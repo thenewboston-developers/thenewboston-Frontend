@@ -391,7 +391,7 @@ export const packStep = (state: TribesState, tribe?: Tribe) => {
   const store: TribesStore = held.food_store > held.warehouse ? 'food_store' : 'warehouse';
   return held[store] && tribe?.sites?.[store]
     ? {section: siteLink(tribe, store), text: `Open the ${PLACE_NAMES[store].toLowerCase()}`}
-    : {section: 'pack', text: 'Open your pack'};
+    : {section: 'inventory', text: 'Open inventory'};
 };
 
 // The level of the country's warehouse or food store, and what its levels hold. All of a store's room comes from its
@@ -412,7 +412,7 @@ export const storeLevel = (state: TribesState, tribe: Tribe | undefined, store: 
   };
 };
 
-// "Level 2 of 5. Each level holds 1,000 spaces."
+// "Level 2 of 5. Each level holds 10,000 spaces."
 export const levelText = ({each, first, level, max, upgrading}: StoreLevel) => {
   const reached = `Level ${count(level)} of ${count(max)}${upgrading ? ', being upgraded' : ''}.`;
   return first > each
@@ -557,8 +557,7 @@ export const closedReason = (state: TribesState, tribe: Tribe | undefined, canPl
   if (!state.viewer) return 'Sign in to see your pack and move goods.';
   if (state.tournament.status === 'finished') return 'This tournament is over. Goods are shown as it ended.';
   if (state.tournament.status === 'upcoming') return 'Goods and TNB start moving when the tournament begins.';
-  if (now >= Date.parse(state.tournament.ends_at))
-    return 'The final battle cutoff has passed. Goods and TNB can no longer move.';
+  if (now >= Date.parse(state.tournament.ends_at)) return 'The tournament has ended. Goods and TNB can no longer move.';
   if (!tribe) return 'Join a country to move goods or TNB. Your pack stays with you.';
   return 'Moving goods is closed right now.';
 };

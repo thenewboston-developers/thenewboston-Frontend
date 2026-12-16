@@ -494,6 +494,25 @@ export const Candidates = styled.div`
   grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr));
 `;
 
+export const CapitalLink = styled(Link)`
+  align-items: center;
+  border-radius: 3px;
+  color: ${palette.moss};
+  display: inline-flex;
+  font-size: inherit;
+  gap: 4px;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid ${palette.sky};
+    outline-offset: 3px;
+  }
+`;
+
 // The player picked for an invitation. It takes the search field's place and its height, so nothing below moves.
 export const Chosen = styled.div<{$blocked?: boolean}>`
   align-items: center;

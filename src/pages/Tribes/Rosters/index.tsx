@@ -1,6 +1,6 @@
 // The Countries page: every country in the tournament, and how a player gets into one. A citizen's own country is
-// governed at its town hall: this page says what waits there and opens it. Before kickoff no town hall stands, so the
-// country's election, citizens and requests are here instead.
+// governed at its town hall: this page shows its citizens and what waits at the hall. Before kickoff no town hall
+// stands, so the country's election and requests are here too.
 
 import {useId, useState} from 'react';
 import {ArrowRight, Inbox, Info, Scale, Users, Vote} from 'lucide-react';
@@ -12,7 +12,7 @@ import {count, date, hallLink, plural} from '../common';
 import Flag from '../components/Flag';
 
 import Compare from './Compare';
-import CountryCard, {LeaderName} from './CountryCard';
+import CountryCard, {Citizens, LeaderName} from './CountryCard';
 import {ElectionStatus, ElectionWhen} from './ElectionCard';
 import {electionPhase, electionSchedule, sharedSchedule} from './elections';
 import Government from './Government';
@@ -27,7 +27,7 @@ const Rosters = (props: TribesPanelProps) => {
   const active = state.tournament.status !== 'finished';
   const canApply = mayApply(state, tribe);
   const countriesHeading = useId();
-  // The town hall holds the country's own election, citizens and requests to join once it stands. Before kickoff
+  // The town hall holds the country's own election and requests to join once it stands. Before kickoff
   // nothing is built and the map is closed, so they are on this page.
   const hall = !!tribe?.sites?.town_hall && state.tournament.status !== 'upcoming';
   const others = state.tribes.filter((country) => country.id !== tribe?.id);
@@ -86,7 +86,7 @@ const Rosters = (props: TribesPanelProps) => {
           <S.CountryName>
             <S.Eyebrow>Your country</S.Eyebrow>
             <h2>{country.name}</h2>
-            <S.Hint>Its election, its citizens and who joins it are decided at its town hall.</S.Hint>
+            <S.Hint>Elect leaders and decide who joins at its town hall.</S.Hint>
           </S.CountryName>
           {go && (
             <S.Button onClick={() => go(hallLink(country))} type="button">
@@ -136,6 +136,7 @@ const Rosters = (props: TribesPanelProps) => {
             <strong>{count(joinFee(state, country))} TNB</strong>
           </S.Fact>
         </S.Facts>
+        <Citizens country={country} state={state} title="Teammates" />
       </S.Card>
     );
   };

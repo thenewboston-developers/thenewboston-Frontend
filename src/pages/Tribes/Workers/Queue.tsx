@@ -521,7 +521,7 @@ const Queue = ({act, busy, canPlay, go, now, overview, state, tribe}: TribesPane
           When a job is cancelled, finished early or stopped by a full pack, the work behind it moves up. Materials set
           aside for queued work keep their space in storage until they are used.
           {paid &&
-            ' A building, an upgrade, a defense or a weapon can be finished at once for 1 TNB for each minute until it would be done, its wait in your queue included. Finish now shows what the price covers, and nothing is paid until you confirm it.'}
+            ' Construction, upgrades, repairs and re-arming can be finished at once for 1 TNB for each minute until it would be done, its wait in your queue included. Finish now shows what the price covers, and nothing is paid until you confirm it.'}
         </S.QueueHint>
       )}
       {stopped.length > 0 && renderStopped()}

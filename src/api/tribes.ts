@@ -2,11 +2,13 @@ import axios from 'axios';
 
 import {
   TribesActionData,
+  TribesAttackForecast,
   TribesChatUnread,
   TribesDiplomacyUnread,
   TribesInviteCandidate,
   TribesMessageImage,
   TribesPlotDetail,
+  TribesPriceBoard,
   TribesRemovalCheck,
   TribesState,
   TribesTournament,
@@ -130,6 +132,12 @@ export const getTribesTrades = async (
   return response.data;
 };
 
+// What every good on a tournament's market last sold for, with its price history. Anyone may read it.
+export const getTribesPrices = async (tournamentId: number, signal?: AbortSignal): Promise<TribesPriceBoard> => {
+  const response = await axios.get(`${BASE_URL}/prices`, {params: {tournament_id: tournamentId}, signal});
+  return response.data;
+};
+
 export const getTribesMessages = async (
   tournamentId: number,
   before?: number,
@@ -167,5 +175,20 @@ export const getTribesPlot = async (
     params: {tournament_id: tournamentId},
     signal,
   });
+  return response.data;
+};
+
+// A live forecast; this never launches an attack or spends ammunition.
+export const checkTribesAttack = async (
+  tournamentId: number,
+  targetId: number,
+  unitIds: number[],
+  signal?: AbortSignal,
+): Promise<TribesAttackForecast> => {
+  const response = await axios.post(
+    `${BASE_URL}/attacks/check`,
+    {tournament_id: tournamentId, target_id: targetId, unit_ids: unitIds},
+    {...authorizationHeaders(), signal},
+  );
   return response.data;
 };

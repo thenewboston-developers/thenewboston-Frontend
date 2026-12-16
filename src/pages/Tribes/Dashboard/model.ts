@@ -1,4 +1,4 @@
-import {Tribe, TribesState, TribesStore, TribesUnit} from 'types/tribes';
+import {Tribe, TribesState, TribesStore} from 'types/tribes';
 
 import {count, hallLink, label, marketLink, ownedPlots, plural, siteLink} from '../common';
 import {
@@ -17,7 +17,7 @@ import {placeName} from '../places';
 import {clock, isMeal, workQueue} from '../Workers/model';
 
 const DAY = 86400000;
-// How far past the final battle the meals bar still shows a surplus. Beyond this the bar is simply full.
+// How far past the tournament’s end the meals bar still shows a surplus. Beyond this the bar is simply full.
 const SURPLUS = 1.5;
 
 // How a figure is doing: fine, worth a look, or costing the country something right now
@@ -91,8 +91,8 @@ const tally = (entries: Tally[]) => {
 
 const total = (entries: {quantity: number}[]) => entries.reduce((sum, entry) => sum + entry.quantity, 0);
 
-// Days until the final battle. Nothing is eaten after it.
-const daysToBattle = (state: TribesState, now: number) =>
+// Days until the tournament ends. Nothing is eaten after it.
+const daysToEnd = (state: TribesState, now: number) =>
   state.tournament.status === 'active' ? Math.max(0, Date.parse(state.tournament.ends_at) - now) / DAY : 0;
 
 const leads = (state: TribesState, tribe: Tribe) => !!state.viewer && tribe.leader_id === state.viewer.id;
@@ -126,13 +126,13 @@ const feedStep = (state: TribesState, tribe: Tribe, stray: number) => {
   return {section: meal ? `work?craft=${meal}` : 'work', text: 'Craft food'};
 };
 
-// The meals in the food store against what the country eats before the final battle. Citizens eat only from the food
+// The meals in the food store against what the country eats before the tournament ends. Citizens eat only from the food
 // store, so meals in packs are not counted. `fill` and `mark` place the stock and the battle on one bar, as shares of
 // its width.
 export const mealsVital = (state: TribesState, tribe: Tribe, now: number, canPlay: boolean) => {
   const daily = tribe.members.length * state.catalog.food_per_member_day;
   const days = mealDays(state, tribe);
-  const left = daysToBattle(state, now);
+  const left = daysToEnd(state, now);
   const stock = Math.max(0, tribe.food ?? 0);
   const rate = `at ${count(daily)} a day`;
   const scale = Math.max(left, Math.min(days ?? left, left * SURPLUS));
@@ -143,10 +143,11 @@ export const mealsVital = (state: TribesState, tribe: Tribe, now: number, canPla
     note = {signal: 'alert', text: 'No meals in the food store. Gathering is halved, except wheat and fish.'};
   else if (days === null) note = {signal: 'plain', text: 'Nobody to feed yet.'};
   else if (left <= 0) note = {signal: 'plain', text: `Lasts ${daysText(days)} ${rate}.`};
-  else if (days >= left) note = {signal: 'good', text: `Lasts ${daysText(days)} ${rate}, past the final battle.`};
+  else if (days >= left)
+    note = {signal: 'good', text: `Lasts ${daysText(days)} ${rate}, past the end of the tournament.`};
   else if (days < 1)
     note = {signal: 'alert', text: `Under a day left ${rate}. The food store needs bread or smoked fish.`};
-  else note = {signal: 'warn', text: `Lasts ${daysText(days)} ${rate}. It needs more before the final battle.`};
+  else note = {signal: 'warn', text: `Lasts ${daysText(days)} ${rate}. It needs more before the tournament ends.`};
   const short = note.signal === 'alert' || note.signal === 'warn';
   const action: VitalAction =
     canPlay && short
@@ -176,58 +177,42 @@ export const landVital = (state: TribesState, tribe: Tribe, canPlay: boolean) =>
   return {action, buildings, note, plots: plots.length, settling, standing};
 };
 
-// The country's own weapons that have no target and could be given one. A weapon listed for sale has none either,
-// but that is the leader's choice, so it is left out.
-const unaimedWeapons = (state: TribesState, tribe: Tribe) =>
+// Finished weapons can be sent while alive, armed and off the market.
+const readyWeapons = (state: TribesState, tribe: Tribe) =>
   state.units.filter(
     (unit) =>
       unit.tribe_id === tribe.id &&
       !!state.catalog.units[unit.item] &&
-      unit.target_id == null &&
-      unit.listing_id == null,
+      unit.listing_id == null &&
+      unit.armed !== false &&
+      (unit.health ?? state.catalog.units[unit.item].damage) > 0,
   );
 
-// Where the leader gives weapons their targets. One weapon opens the Military page on that weapon.
-const aimStep = (unaimed: TribesUnit[]) => ({
-  section: unaimed.length === 1 ? `military?weapon=${unaimed[0].id}` : 'military',
-  text: total(unaimed) === 1 ? 'Aim it' : 'Aim them',
-});
-
-// Every weapon and defense stands where it was built. A weapon only strikes the country it is aimed at, so one with
-// no target does not fight.
 export const armyVital = (state: TribesState, tribe: Tribe, canPlay: boolean) => {
   const units = state.units.filter((unit) => unit.tribe_id === tribe.id);
   const weapons = units.filter((unit) => state.catalog.units[unit.item]);
   const defenses = total(units.filter((unit) => state.catalog.defenses[unit.item] !== undefined));
-  const forSale = total(weapons.filter((unit) => unit.listing_id != null));
-  const loose = unaimedWeapons(state, tribe);
-  const unaimed = total(loose);
-  const guard = defenses ? ` ${plural(defenses, 'defense')} ${defenses === 1 ? 'stands' : 'stand'} guard.` : '';
-  let note: Note;
+  const ready = total(readyWeapons(state, tribe));
+  const guard = defenses
+    ? ` ${plural(defenses, 'defense')} ${defenses === 1 ? 'protects its plot' : 'protect their plots'}.`
+    : '';
+  let note: Note = {signal: 'plain', text: `No weapons yet.${guard}`};
   if (!units.length) note = {signal: 'plain', text: 'No weapons or defenses yet.'};
-  else if (unaimed)
-    note = {signal: 'warn', text: `${plural(unaimed, 'weapon')} ${unaimed === 1 ? 'has' : 'have'} no target.${guard}`};
-  else if (forSale)
-    note = {
-      signal: 'plain',
-      text: `${plural(forSale, 'weapon')} ${forSale === 1 ? 'is' : 'are'} for sale and will not fight.${guard}`,
-    };
-  else if (weapons.length) note = {signal: 'good', text: `Every weapon has a target.${guard}`};
-  else note = {signal: 'plain', text: `No weapons yet.${guard}`};
-  // Only the leader aims. Any citizen can build a weapon, and the build menu opens on them.
+  else if (ready) note = {signal: 'good', text: `${plural(ready, 'weapon')} ready to launch.${guard}`};
+  else if (weapons.length)
+    note = {signal: 'warn', text: `No weapon ready. Check health, ammunition and listings.${guard}`};
   let action: VitalAction = {primary: false, section: 'military', text: 'Open Military'};
-  if (canPlay && unaimed && leads(state, tribe)) action = {primary: true, ...aimStep(loose)};
+  if (canPlay && ready && leads(state, tribe)) action = {primary: true, section: 'world', text: 'Choose a target'};
   else if (canPlay && !weapons.length)
     action = {primary: false, section: 'world?build=weapons', text: 'Build a weapon'};
   return {
     action,
     defenses,
-    // Weapons first: they are the figure the card leads with
     lineup: [weapons, units.filter((unit) => !weapons.includes(unit))].flatMap((group) =>
       tally(group.map(({item, quantity}) => ({item, quantity}))),
     ),
     note,
-    unaimed,
+    ready,
     weapons: total(weapons),
   };
 };
@@ -236,31 +221,29 @@ export const armyVital = (state: TribesState, tribe: Tribe, canPlay: boolean) =>
 const openJobs = (state: TribesState) =>
   state.jobs.filter((job) => job.user_id === state.viewer?.id && OPEN.includes(job.status));
 
-// Only the leader aims weapons, and a weapon with no target sits out the battle. In the last day nothing else matters
-// as much; before it, the army can wait for work that is losing hours now.
-const armyNeed = (state: TribesState, tribe: Tribe, lastDay: boolean): BriefingItem | null => {
-  const unaimed = unaimedWeapons(state, tribe);
-  if (!unaimed.length) return null;
-  const loose = total(unaimed);
-  const headline = `${plural(loose, 'weapon')} ${loose === 1 ? 'has' : 'have'} no target.`;
-  const [first] = unaimed;
-  const plot = state.plots.find((entry) => entry.id === first.plot_id);
-  const aim = aimStep(unaimed);
-  if (lastDay)
-    return {
-      action: {section: aim.section, text: 'Ready the army'},
-      detail: `${headline} A weapon with no target does not fight.`,
-      headline: 'The final battle is hours away.',
-      key: 'battle',
-      signal: 'alert',
-    };
+// Incoming attacks concern every citizen, who can build defenses or queue repairs.
+const incomingNeed = (state: TribesState, tribe: Tribe): BriefingItem | null => {
+  const attacks = (state.attacks ?? [])
+    .filter((attack) => attack.status === 'in_flight' && attack.target_tribe_id === tribe.id)
+    .sort((a, b) => Date.parse(a.lands_at) - Date.parse(b.lands_at) || a.id - b.id);
+  const first = attacks[0];
+  if (!first) return null;
   return {
-    action: aim,
-    detail:
-      loose === 1 && plot
-        ? `The ${label(first.item).toLowerCase()} on ${placeName(state, plot)} does not fight until it is aimed.`
-        : 'A weapon only strikes the country it is aimed at.',
-    headline,
+    action: {section: `world?plot=${first.target_plot_id}`, text: 'Defend plot'},
+    detail: `${count(first.sent)} damage is heading for your ${label(first.target_item).toLowerCase()}. Check the forecast and build defenses or repair.`,
+    headline: `${plural(attacks.length, 'incoming attack')}.`,
+    key: 'incoming',
+    signal: 'alert',
+  };
+};
+
+const armyNeed = (state: TribesState, tribe: Tribe, lastDay: boolean): BriefingItem | null => {
+  const ready = readyWeapons(state, tribe);
+  if (!ready.length) return null;
+  return {
+    action: {section: 'world', text: 'Choose a target'},
+    detail: 'Choose a rival weapon or production building and check the forecast. Attacks take two hours per plot.',
+    headline: lastDay ? 'The tournament ends in hours.' : `${plural(total(ready), 'weapon')} ready to launch.`,
     key: 'army',
     signal: 'warn',
   };
@@ -403,7 +386,7 @@ const applicantsNeed = (state: TribesState, tribe: Tribe): BriefingItem | null =
 // Everything that needs this player now, the most pressing first. A line only appears for someone who can act on it.
 const needs = (state: TribesState, tribe: Tribe, now: number): BriefingItem[] => {
   const leader = leads(state, tribe);
-  const left = daysToBattle(state, now);
+  const left = daysToEnd(state, now);
   const army = leader ? armyNeed(state, tribe, left > 0 && left < 1) : null;
   const applicants = leader ? applicantsNeed(state, tribe) : null;
   const meals = mealsVital(state, tribe, now, true);
@@ -446,7 +429,7 @@ const needs = (state: TribesState, tribe: Tribe, now: number): BriefingItem[] =>
   const when = (item: BriefingItem | null, signal: Signal) => (item?.signal === signal ? item : null);
   return [
     // What costs the country or keeps someone waiting right now
-    when(army, 'alert'),
+    incomingNeed(state, tribe),
     hungry,
     when(applicants, 'alert'),
     when(pack, 'alert'),
@@ -573,7 +556,7 @@ export const firstSteps = (state: TribesState, guideRead: boolean): FirstStep[] 
     },
     {
       action: {section: 'guide', text: 'Read the guide'},
-      detail: 'How the days and the final battle work.',
+      detail: 'How building, attacks and repairs work.',
       done: guideRead,
       headline: 'Skim the guide.',
       key: 'guide',

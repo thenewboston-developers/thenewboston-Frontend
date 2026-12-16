@@ -3,6 +3,7 @@ import {
   mdiAccountRemove,
   mdiBreadSlice,
   mdiCheckBold,
+  mdiClipboardCheck,
   mdiClose,
   mdiCrown,
   mdiEmail,
@@ -64,6 +65,12 @@ const getJobText = ({item, kind, quantity}: TribesQueueEmptyPayload['last_job'])
       return `gathering ${name}`;
     case 'settle':
       return 'settling a plot';
+    case 'repair':
+      return `repairing the ${name}`;
+    case 'rearm':
+      return `re-arming the ${name}`;
+    case 'upgrade':
+      return `upgrading the ${name}`;
     default:
       return '';
   }
@@ -210,21 +217,83 @@ export const getTribesView = (
         outcome: getRequestOutcome(payload.status, 'Approved'),
         summary: <>applied to join {country}</>,
       };
+    case NotificationType.TRIBES_ATTACK_INCOMING: {
+      const timeLeft = new Date(payload.lands_at).getTime() - now;
+      const item = payload.target_item.replace(/_/g, ' ');
+      return {
+        action: {isPrimary: timeLeft > 0, text: timeLeft > 0 ? 'Defend plot' : 'See the result'},
+        badge: {icon: mdiSwordCross, kind: 'alert'},
+        body: renderNote(
+          timeLeft > 0
+            ? `${payload.sent.toLocaleString()} damage arrives in ${getTimeLeft(timeLeft)}. Build defenses or repair this plot before it lands. Open the plot for the current forecast.`
+            : 'The attack has arrived. Open the plot to see its health and the war log for the result.',
+        ),
+        details: getDetails(payload, [`Plot ${payload.target_plot_id}`]),
+        leading: renderPlate(payload.attacker),
+        summary: (
+          <>
+            {renderCountry(payload.attacker, false)} launched an attack on your {item}
+          </>
+        ),
+      };
+    }
+    case NotificationType.TRIBES_ATTACK_LANDED: {
+      const {result} = payload;
+      return {
+        action: {text: 'See war log'},
+        badge: {icon: mdiSwordCross, kind: 'tribes'},
+        body: renderNote(
+          `${payload.sent.toLocaleString()} sent · ${(result?.stopped ?? 0).toLocaleString()} stopped · ${(result?.landed ?? 0).toLocaleString()} landed · ${(result?.wasted ?? 0).toLocaleString()} wasted`,
+        ),
+        details: getDetails(payload, [`Plot ${payload.target_plot_id}`]),
+        leading: renderPlate(payload.attacker),
+        summary: (
+          <>
+            {renderCountry(payload.attacker, false)} attacked {payload.defender.name}’s{' '}
+            {payload.target_item.replace(/_/g, ' ')}
+          </>
+        ),
+      };
+    }
+    case NotificationType.TRIBES_TOURNAMENT_ENDING:
     case NotificationType.TRIBES_BATTLE_SOON: {
       const timeLeft = new Date(payload.ends_at).getTime() - now;
       const isAhead = timeLeft > 0;
 
       return {
-        action: {text: isAhead ? 'Prepare' : 'See the report'},
+        action: {text: isAhead ? 'Open military' : 'See the report'},
         badge: {icon: mdiSwordCross, kind: 'alert'},
         body: renderNote(
           isAhead
-            ? 'Production stops when it begins. Deploy your weapons before then.'
-            : 'The results appear once the battle is resolved.',
+            ? 'Attacks must arrive before the clock ends. Your running score becomes the final result.'
+            : 'The final standings and war log are ready when the tournament finishes.',
         ),
         details: getDetails(payload),
         leading: renderPlate(payload.tribe),
-        summary: isAhead ? `The final battle is ${getTimeLeft(timeLeft)} away` : 'The final battle has begun',
+        summary: isAhead ? `The tournament ends in ${getTimeLeft(timeLeft)}` : 'The tournament has ended',
+      };
+    }
+    case NotificationType.TRIBES_CONTRACT_COMPLETED: {
+      const {account, finished_by, reward, title} = payload;
+      const shared = account === 'tribe';
+      const goods = shared ? 'The goods are in the warehouse and food store' : 'The goods are in your pack';
+
+      return {
+        action: {text: 'See the job'},
+        actor: finished_by ?? undefined,
+        badge: {icon: mdiClipboardCheck, kind: 'money'},
+        body: renderNote(`${goods}, and its ${reward.toLocaleString()} TNB reward is paid out.`),
+        details: getDetails(payload),
+        leading: finished_by ? undefined : renderPlate(payload.tribe),
+        summary: finished_by ? (
+          <>
+            made the last delivery for {shared ? 'your country’s' : 'your'} job “{title}”
+          </>
+        ) : (
+          <>
+            {shared ? 'Your country’s' : 'Your'} job “{title}” is complete
+          </>
+        ),
       };
     }
     case NotificationType.TRIBES_COUNTRY_HUNGRY:

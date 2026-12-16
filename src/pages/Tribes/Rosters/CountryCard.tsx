@@ -13,6 +13,7 @@ import Flag from '../components/Flag';
 import PlayerAvatar from '../components/PlayerAvatar';
 
 import Apply from './Apply';
+import CapitalLink from './CapitalLink';
 import {Results} from './ElectionCard';
 import {electionSchedule} from './elections';
 import {freeHouses, joinFee} from './membership';
@@ -139,6 +140,7 @@ const CountryCard = ({
         <div>
           <h2>{country.name}</h2>
           <small>{country.country_code}</small>
+          <CapitalLink country={country} state={state} />
         </div>
       </S.CountryTitle>
       <S.Summary>

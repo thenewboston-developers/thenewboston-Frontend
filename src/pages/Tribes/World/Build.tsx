@@ -9,12 +9,14 @@ import {Check, CircleCheck, Lock, TriangleAlert} from 'lucide-react';
 import {TribesAccount, TribesInventory, TribesSiteName, TribesState} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
+import {categoryText} from '../Combat/Category';
 import {AccountField, count, duration, goodsPlace, isFacility, isTown, label, plural, sentenceStart} from '../common';
 import {goodsName, pluralName} from '../Inventory/model';
 import {SEA_ITEMS} from '../IsoMap/placement';
 import {prefersReducedMotion} from '../IsoMap/support';
 import {footprintLabel, footprintSize} from '../PlotMap/model';
 import {usePickInput} from '../PlotMap/usePickInput';
+import {knowsRecipe, researchLabel} from '../Research/model';
 import * as S from '../Styles';
 import useBarTip, {BarPointer} from '../useBarTip';
 import useBlockerTracking, {BlockerReason} from '../useBlockerTracking';
@@ -31,7 +33,7 @@ export type BuildGroup = (typeof GROUPS)[number];
 
 // Why something in the build menu cannot be built right now. `text` fits on a card.
 export interface BuildProblem {
-  kind: 'catalog' | 'end' | 'facility' | 'ground' | 'materials' | 'only' | 'queue';
+  kind: 'catalog' | 'end' | 'facility' | 'ground' | 'materials' | 'only' | 'queue' | 'research';
   text: string;
 }
 
@@ -63,7 +65,10 @@ const PLACES: Record<TribesAccount, string> = {personal: 'Your pack', tribe: 'Th
 // What the buildings that draw nothing from the ground are for
 const PURPOSES: Record<string, string> = {
   furnace: 'Where iron ingots are made.',
+  school: 'Research new recipes for the whole country. Grows into a university.',
+  factory: 'Upgrade your workshop to make modern goods and vehicles.',
   house: 'A home for one more citizen.',
+  wagon_yard: 'Its wagons collect what nearby farms, camps and mines make, so nobody has to.',
   workshop: 'Where tools are made. Heavy weapons and the fortress need one.',
 };
 
@@ -76,6 +81,8 @@ export const buildGroup = (catalog: Catalog, item: string): BuildGroup => {
   if (catalog.units[item]) return 'weapons';
   if (catalog.defenses[item] !== undefined) return 'defense';
   if (item === 'house') return 'housing';
+  // A wagon yard serves the buildings that make materials and food, so it is found beside them
+  if (item === 'wagon_yard') return 'materials';
   const resource = catalog.buildings[item]?.resource;
   if (resource) return catalog.food_items.includes(resource) ? 'food' : 'materials';
   return 'crafting';
@@ -87,7 +94,12 @@ export const buildGroup = (catalog: Catalog, item: string): BuildGroup => {
 // catalog's order within a group.
 export const buildChoices = (catalog: Catalog, terrain: string | undefined) =>
   [...Object.keys(catalog.buildings), ...Object.keys(catalog.defenses), ...Object.keys(catalog.units)]
-    .filter((entry) => !isTown(catalog, entry) && SEA_ITEMS.includes(entry) === (terrain === 'sea'))
+    .filter(
+      (entry) =>
+        !isTown(catalog, entry) &&
+        !catalog.buildings[entry]?.upgrades_from &&
+        SEA_ITEMS.includes(entry) === (terrain === 'sea'),
+    )
     .sort((first, second) => GROUPS.indexOf(buildGroup(catalog, first)) - GROUPS.indexOf(buildGroup(catalog, second)));
 
 // The viewer's country, which holds the stores the menu builds from and the furnace and workshop it has
@@ -108,7 +120,9 @@ const shortfall = (needs: TribesInventory, stock: TribesInventory | null | undef
 // The viewer's country's furnace or workshop, if it has one. A site still under construction counts as having one,
 // as a country can have only one of each, but nothing can be made at it or built with it yet.
 const facilityOf = (state: TribesState, facility: string) =>
-  countryOf(state)?.sites?.[facility as TribesSiteName] ?? null;
+  countryOf(state)?.sites?.[facility as TribesSiteName] ??
+  (facility === 'workshop' ? countryOf(state)?.sites?.factory : null) ??
+  null;
 
 // Whether the viewer's country has a finished furnace or workshop, as heavy weapons and the fortress need. One that is
 // being upgraded stays in use.
@@ -185,6 +199,8 @@ export const buildProblem = ({
 }): BuildProblem | null => {
   const recipe = state.catalog.recipes[item];
   if (!recipe) return {kind: 'catalog', text: 'Not in the catalog.'};
+  if (!knowsRecipe(state.catalog, countryOf(state), item))
+    return {kind: 'research', text: `${researchLabel(state.catalog, countryOf(state), item)}.`};
   if (ground?.[item]) return {kind: 'ground', text: ground[item]};
   if (isFacility(state.catalog, item) && facilityOf(state, item))
     return {kind: 'only', text: 'Your country has one, and can have only one.'};
@@ -274,17 +290,30 @@ export const shelfNote = ({
   const kindOf = (item: string) => buildProblem({item, now, source, state})?.kind;
   // The work does not fit, which the server refuses before it looks at the materials
   const late = choices.filter((item) => kindOf(item) === 'end' || kindOf(item) === 'queue');
-  // What materials alone would settle: not a furnace or workshop the country already has, nor a weapon that waits for
-  // a workshop. Their own cards say so.
-  const open = choices.filter((item) => kindOf(item) !== 'only' && kindOf(item) !== 'facility');
-  const short = open.filter((item) => lacking(inputsOf(item), stock).length > 0);
+  // Count every visible option's materials, even when another requirement also prevents building it.
+  const short = choices.filter((item) => lacking(inputsOf(item), stock).length > 0);
+  const missingFacilities = choices.flatMap((item) => {
+    const facility = catalog.recipes[item]?.facility;
+    return facility && !hasFacility(state, facility) ? [facility] : [];
+  });
+  const requirements = Array.from(new Set(missingFacilities)).map((facility) => {
+    const total = missingFacilities.filter((entry) => entry === facility).length;
+    return `${plural(total, 'option')} ${total === 1 ? 'requires' : 'require'} a finished ${label(facility).toLowerCase()}.`;
+  });
+  const researchLocked = choices.filter((item) => kindOf(item) === 'research').length;
+  if (researchLocked)
+    requirements.push(
+      `${plural(researchLocked, 'option')} ${researchLocked === 1 ? 'requires' : 'require'} research at your school.`,
+    );
+  const withRequirements = (text: string) => [text, ...requirements].join(' ');
   if (late.length && late.length >= choices.filter((item) => kindOf(item) === 'materials').length) {
     const ends = late.filter((item) => kindOf(item) === 'end');
     if (ends.length > late.length / 2)
       return {kind: 'end', text: `The tournament ends before ${scope(late, choices)} could be finished.`};
     return {kind: 'queue', text: `Your work queue is too full for ${scope(late, choices)}.`};
   }
-  if (!short.length) return {kind: 'ready', text: `${place} has the materials for ${scope(open, choices)}.`};
+  if (!short.length)
+    return {kind: 'ready', text: withRequirements(`${place} has the materials for ${scope(choices, choices)}.`)};
   // Every material some card lacks, in the order the catalog lists goods
   const listed = (good: string) => (catalog.items.includes(good) ? catalog.items.indexOf(good) : catalog.items.length);
   const goods = Array.from(new Set(short.flatMap((item) => lacking(inputsOf(item), stock)))).sort(
@@ -298,12 +327,24 @@ export const shelfNote = ({
     short.filter((item) => lacking(inputsOf(item), elsewhere).length > 0).length < short.length
       ? OTHER[source]
       : undefined;
-  // The cards that are short all cost the same, as every building does, so the cost is worth saying in full
+  // Keep exact quantities when the options share one recipe, including a single option on a sea plot.
   const alike = short.every((item) => JSON.stringify(inputsOf(item)) === JSON.stringify(inputsOf(short[0])));
+  if (short.length === choices.length && !alike)
+    return {
+      fetch,
+      kind: 'materials',
+      other,
+      text: withRequirements(`${place} lacks materials for all ${count(choices.length)} options.`),
+    };
   if (!alike) {
     // Weapons and defenses are each made of their own goods, and a long list of them says less than "materials"
     const names = goods.length > 4 ? 'materials' : listWords(goods.map((entry) => pluralName(catalog, entry)));
-    return {fetch, kind: 'materials', other, text: `${place} is short of ${names} for ${scope(short, choices)}.`};
+    return {
+      fetch,
+      kind: 'materials',
+      other,
+      text: withRequirements(`${place} is short of ${names} for ${scope(short, choices)}.`),
+    };
   }
   const buildings = choices.filter((item) => catalog.buildings[item]);
   let subject = `${count(short.length)} of the ${count(choices.length)} here need`;
@@ -315,16 +356,21 @@ export const shelfNote = ({
   const held = listWords(
     goods.map((entry) => (stock?.[entry] ? goodsName(entry, stock[entry]) : `no ${pluralName(catalog, entry)}`)),
   );
-  return {fetch, kind: 'materials', other, text: `${subject} ${costs}. ${place} has ${held}.`};
+  return {fetch, kind: 'materials', other, text: withRequirements(`${subject} ${costs}. ${place} has ${held}.`)};
 };
 
 // What a card says the thing is for
 const purposeOf = (catalog: Catalog, item: string) => {
   const resource = catalog.buildings[item]?.resource;
   const weapon = catalog.units[item];
-  if (resource) return `Makes ${label(resource).toLowerCase()} on its own.`;
-  if (weapon) return `${count(weapon.damage)} damage, reaching ${plural(weapon.range, 'plot')}.`;
-  if (catalog.defenses[item] !== undefined) return `Adds ${count(catalog.defenses[item])} to the country's defense.`;
+  if (resource)
+    return catalog.work_reach
+      ? `Makes ${label(resource).toLowerCase()} on its own, from the ${label(resource).toLowerCase()} ground around it.`
+      : `Makes ${label(resource).toLowerCase()} on its own.`;
+  if (weapon)
+    return `${count(weapon.damage)} damage, reaching ${weapon.unlimited_range ? 'anywhere' : plural(weapon.range, 'plot')}. ${categoryText(catalog, item)}`;
+  if (catalog.defenses[item] !== undefined)
+    return `${count(catalog.defenses[item])} health. ${categoryText(catalog, item) || 'Protecting only this plot.'}`;
   return PURPOSES[item] ?? '';
 };
 
@@ -470,6 +516,9 @@ const Build = ({
           </W.OptionTop>
           <W.OptionNote>
             {purposeOf(catalog, entry)}
+            {catalog.recipes[entry]?.research_level ? (
+              <small>{researchLabel(catalog, countryOf(state), entry)}</small>
+            ) : null}
             {own && <W.OptionProblem>{own}</W.OptionProblem>}
           </W.OptionNote>
           <W.Costs>
@@ -509,8 +558,9 @@ const Build = ({
         <div>
           <h3 id={headingId}>Build</h3>
           <S.Hint>
-            Pick something, then choose its spot on the plot. It is built there and belongs to the country. Buildings
-            and defenses never move.
+            Pick something, then choose its spot on the plot
+            {catalog.work_reach ? ': the map shows what the spot is worth before you build' : ''}. It is built there and
+            belongs to the country. Buildings and defenses never move.
           </S.Hint>
         </div>
         <W.MenuSource>

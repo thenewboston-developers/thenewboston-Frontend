@@ -18,7 +18,7 @@ const POLL = 15000;
 
 // A new namespace deliberately excludes receipts saved by the retired game model.
 const pendingKey = (userId: number, tournamentId: number) => `tribes:tournaments:pending:${userId}:${tournamentId}`;
-// A market order lists the listings it fills. Nothing else in a saved action may be anything but plain text or a number.
+// Structured receipts are limited to market orders, uploaded image IDs and selected attack weapon IDs.
 const isOrder = (field: unknown) =>
   Array.isArray(field) &&
   field.every(
@@ -52,7 +52,11 @@ const readPending = (userId: number | null, tournamentId: number): TribesActionD
           typeof field === 'string' ||
           typeof field === 'number' ||
           (key === 'orders' && isOrder(field)) ||
-          (key === 'image_ids' && isImageList(field)),
+          (key === 'image_ids' && isImageList(field)) ||
+          (key === 'unit_ids' &&
+            value.action === 'launch_attack' &&
+            isImageList(field) &&
+            new Set(field as number[]).size === (field as number[]).length),
       )
     )
       return value;
@@ -451,11 +455,15 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
 
   // The server counts an election on its first read after voting closes, and ends a vote on the leader on its first
   // read after that vote's time runs out. Reading a second after the close, rather than at the next regular read,
-  // shows the result and the new leader straight away.
+  // shows the result and the new leader straight away. Attack arrivals use the same prompt refresh.
   useEffect(() => {
     if (!state) return undefined;
     const current = Date.now() + offset.current;
     const next = Math.min(
+      ...(state.attacks ?? [])
+        .filter((attack) => attack.status === 'in_flight')
+        .map((attack) => Date.parse(attack.lands_at))
+        .filter((lands) => lands > current),
       ...(state.tribes ?? [])
         .flatMap((tribe) => [
           ...(tribe.elections ?? []).filter((election) => !election.closed),

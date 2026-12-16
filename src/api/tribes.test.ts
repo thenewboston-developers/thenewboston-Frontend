@@ -8,6 +8,7 @@ import {
   getTribesInviteCandidates,
   getTribesMessages,
   getTribesPlot,
+  getTribesPrices,
   getTribesState,
   getTribesTournaments,
   getTribesTrades,
@@ -65,6 +66,17 @@ test('the public trade log is read without signing in, from the newest trade or 
   expect(axios.get).toHaveBeenLastCalledWith(expect.stringMatching(/\/tribes\/trades$/), {
     params: {before: 120, tournament_id: 4},
     signal: undefined,
+  });
+});
+
+test('the public price board is read without signing in', async () => {
+  const {signal} = new AbortController();
+  const board = {as_of: '2026-12-10T12:00:00Z', interval: 3600, items: []};
+  jest.mocked(axios.get).mockResolvedValueOnce({data: board});
+  expect(await getTribesPrices(4, signal)).toEqual(board);
+  expect(axios.get).toHaveBeenLastCalledWith(expect.stringMatching(/\/tribes\/prices$/), {
+    params: {tournament_id: 4},
+    signal,
   });
 });
 

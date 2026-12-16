@@ -245,9 +245,11 @@ test('says what a listed weapon does, and where it stands only to its own countr
     listing({account: 'tribe', id: 23, item: 'catapult', tribe_id: 1, unit_id: 9, user_id: 1}),
     listing({account: 'tribe', id: 24, item: 'catapult', unit_id: 10}),
   ];
-  expect(weaponFacts(state, state.tribes[0], own)).toBe('80 damage, range 2 plots · Capital, tile 5, 7');
-  expect(weaponFacts(state, state.tribes[0], other)).toBe('80 damage, range 2 plots');
+  expect(weaponFacts(state, state.tribes[0], own)).toBe(
+    '80 damage, range 2 plots · 80/80 health · Armed · Capital, tile 5, 7',
+  );
+  expect(weaponFacts(state, state.tribes[0], other)).toBe('80 damage, range 2 plots · 80/80 health · Armed');
   // India is not told where the United States' catapult stands
-  expect(weaponFacts(state, state.tribes[1], own)).toBe('80 damage, range 2 plots');
-  expect(weaponFacts(state, undefined, own)).toBe('80 damage, range 2 plots');
+  expect(weaponFacts(state, state.tribes[1], own)).toBe('80 damage, range 2 plots · 80/80 health · Armed');
+  expect(weaponFacts(state, undefined, own)).toBe('80 damage, range 2 plots · 80/80 health · Armed');
 });

@@ -34,7 +34,7 @@ const PackUpgrade = ({
   // Opens the Work tab on crafting a good, as the leather a pack is paid in
   onCraft?: (item: string) => void;
   pack: PackLevel;
-  screen: 'pack' | 'world';
+  screen: 'inventory' | 'world';
   state: TribesState;
   tribe?: Tribe;
 }) => {

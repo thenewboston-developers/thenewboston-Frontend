@@ -1,6 +1,18 @@
 // The colour of each kind of ground on the plot map. Kept apart from the scene, so the key under the map can show the
 // same colours without loading three.js.
 export const TERRAIN_COLORS: Record<string, string> = {
+  bauxite_deposit: '#c49a78',
+  beryllium_deposit: '#99b7ab',
+  clay_deposit: '#bc967d',
+  copper_deposit: '#b99273',
+  flint_deposit: '#9faaa8',
+  rare_earths_deposit: '#a9a29b',
+  rubber_grove: '#79a878',
+  saltpeter_deposit: '#cbc1a1',
+  sulfur_deposit: '#c9bf79',
+  tantalum_deposit: '#989bab',
+  tin_deposit: '#a7afb1',
+  uranium_ore_deposit: '#aeb977',
   coal_deposit: '#80827b',
   forest: '#74a867',
   frozen: '#e3ecee',

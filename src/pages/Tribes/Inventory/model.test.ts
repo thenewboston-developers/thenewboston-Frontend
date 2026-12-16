@@ -472,7 +472,7 @@ describe('closedReason', () => {
     expect(closedReason({...state, tournament: {...state.tournament, status: 'upcoming'}}, tribe, false, now)).toMatch(
       /when the tournament begins/,
     );
-    expect(closedReason(state, tribe, false, Date.parse(state.tournament.ends_at))).toMatch(/final battle cutoff/);
+    expect(closedReason(state, tribe, false, Date.parse(state.tournament.ends_at))).toMatch(/tournament has ended/);
     expect(closedReason(state, undefined, false, now)).toBe(
       'Join a country to move goods or TNB. Your pack stays with you.',
     );

@@ -81,7 +81,7 @@ const Collect = ({
 
   const handleStores = () => {
     setOpen(false);
-    go?.('pack');
+    go?.('inventory');
   };
 
   return (

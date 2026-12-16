@@ -8,6 +8,7 @@ import {
   BookOpen,
   Check,
   CircleCheck,
+  ClipboardList,
   Hammer,
   Info,
   LayoutDashboard,
@@ -52,6 +53,7 @@ import Dashboard from './Dashboard';
 import Guide from './Guide';
 import History from './History';
 import Inventory from './Inventory';
+import Jobs from './Jobs';
 import Locked from './Locked';
 import Market from './Market';
 import Messages from './Messages';
@@ -68,28 +70,33 @@ import Workers from './Workers';
 import World from './World';
 
 // The sections a player works in come first. The rosters are looked at now and then, so they follow those. The
-// battle report has no section of its own: it is the overview once the battle is fought, and before that there is
-// nothing in it to do. The market is entered at a marketplace on the map, so it has a section of its own only in a
-// game where no marketplace stands.
+// war log records attacks throughout the tournament. The market is entered at a marketplace on the map, so it has a section of its own only in a
+// game where no marketplace stands. The job board is the whole world's, so it is a section rather than a building.
 const SECTIONS: {icon: LucideIcon; id: string; text: string}[] = [
   {icon: LayoutDashboard, id: 'home', text: 'Overview'},
   {icon: MapIcon, id: 'world', text: 'World'},
   {icon: Hammer, id: 'work', text: 'Work'},
-  {icon: Backpack, id: 'pack', text: 'My pack'},
+  {icon: Backpack, id: 'inventory', text: 'Inventory'},
   {icon: Store, id: 'market', text: 'Marketplace'},
+  {icon: ClipboardList, id: 'jobs', text: 'Job board'},
   {icon: Swords, id: 'military', text: 'Military'},
+  {icon: BookOpen, id: 'history', text: 'History'},
   {icon: Users, id: 'rosters', text: 'Countries'},
   {icon: BookOpen, id: 'guide', text: 'How to play'},
 ];
 
 // Shown for a moment after the server confirms an action, so every move gets an answer
 const CONFIRMATIONS: Record<string, string> = {
+  cancel_contract: 'Job taken down. The TNB it had not paid out is back.',
   cancel_job: 'Work cancelled. Unused materials returned.',
   cancel_listing: 'Listing cancelled. Committed goods or TNB released.',
   create_listing: 'Your listing is on the market.',
+  deliver_contract: 'Delivered and paid.',
   deploy: 'Weapon orders saved.',
   fill_listing: 'Trade complete.',
   fill_listings: 'Trade complete.',
+  launch_attack: 'Attack launched. Its progress is public until it lands.',
+  post_contract: 'Your job is on the board. Its reward is set aside.',
   purchase_land: 'Settlement queued. The plot becomes usable when your claim finishes.',
   queue_job: 'Added to your queue.',
   collect_all: 'Collected into the warehouse and food store.',
@@ -113,7 +120,7 @@ const CONFIRMATIONS: Record<string, string> = {
 const ALERT_TIME = 8000;
 const DAY = 86400000;
 // Sections that were folded into another one or renamed. An address from then opens the section that took them in.
-const MOVED: Record<string, string> = {history: 'home', inventory: 'pack', production: 'work', tribe: 'rosters'};
+const MOVED: Record<string, string> = {pack: 'inventory', production: 'work', tribe: 'rosters'};
 // The address a notification about a country's government opens. It leads to the town hall, or to the Countries page
 // where none stands.
 const TOWN_HALL = 'town-hall';
@@ -196,8 +203,12 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
   if (status === 'upcoming' && tab === 'rosters') current = 'home';
   // The market has a tab only where it is a section: once the game runs and no marketplace stands in it
   const marketTab = marketPath === 'market' && status !== 'upcoming';
+  // The job board has a tab once the server keeps one
   const sections = SECTIONS.filter(
-    (entry) => !(status === 'upcoming' && entry.id === 'rosters') && (entry.id !== 'market' || marketTab),
+    (entry) =>
+      !(status === 'upcoming' && entry.id === 'rosters') &&
+      (entry.id !== 'market' || marketTab) &&
+      (entry.id !== 'jobs' || !!state?.contracts),
   );
   // Requests to join are counted on the Countries tab, which is the overview while countries form. A leader answers
   // them at the town hall, which that page opens.
@@ -222,24 +233,24 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
   if (status === 'finished') phase = 'finished';
   let headline = 'The world is in motion.';
   let statusLine = 'Tournament in progress';
-  let timerLabel = 'Final battle in';
-  if (tribe) headline = tribe.motto || 'Build, trade and prepare. The final battle decides everything.';
+  let timerLabel = 'Tournament ends in';
+  if (tribe) headline = tribe.motto || 'Build, trade and defend. Choose when to strike.';
   if (status === 'active') {
     statusLine = `Day ${Math.min(Math.ceil((endsAt - startsAt) / DAY), Math.max(1, Math.floor((now - startsAt) / DAY) + 1))} of ${Math.ceil((endsAt - startsAt) / DAY)}`;
-    if (!active) statusLine = 'The great war is being fought';
-    else if (phase === 'final') statusLine = 'The great war is hours away';
+    if (!active) statusLine = 'Final standings are being prepared';
+    else if (phase === 'final') statusLine = 'The tournament ends in hours';
   }
   if (status === 'upcoming') {
-    headline = 'Build your world together. Plan your strategy, then face one decisive battle.';
+    headline = 'Build your world together. Protect your country and choose when to strike.';
     statusLine = 'Upcoming tournament';
     timerLabel = 'Tournament starts in';
   }
   if (status === 'finished') {
-    headline = 'The battle is complete. Every decision and every strike is now part of the record.';
+    headline = 'The tournament is complete. Every decision and every strike is now part of the record.';
     statusLine = 'Tournament complete';
   }
   if (!state) {
-    headline = 'Build your world together. Plan your strategy, then face one decisive battle.';
+    headline = 'Build your world together. Protect your country and choose when to strike.';
     statusLine = 'Multiplayer strategy tournaments';
   }
   // A player's country names the page, and the tournament does for someone without one. "Tribes" is the game they
@@ -448,8 +459,8 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
     navigate(`/tribes/tournaments/${tournamentId}/home${location.search}`, {replace: true});
   }, [loaded, location.search, navigate, section, tournamentId]);
 
-  // The tribe page was folded into the rosters and the battle report into the overview, and Production and Inventory
-  // became Work and My pack. An address from then is rewritten to where its contents went, keeping what it asked
+  // The tribe page was folded into the rosters and the battle report into the overview, and Production and My pack
+  // became Work and Inventory. An address from then is rewritten to where its contents went, keeping what it asked
   // that page to open on, such as `?craft=bread`.
   useEffect(() => {
     if (moved) navigate(`/tribes/tournaments/${tournamentId}/${moved}${location.search}`, {replace: true});
@@ -527,11 +538,13 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
         return waiting ? <Locked {...props} section="world" /> : <World {...props} />;
       case 'work':
         return waiting ? <Locked {...props} section="work" /> : <Workers {...props} />;
-      case 'pack':
-        return waiting ? <Locked {...props} section="pack" /> : <Inventory {...props} />;
+      case 'inventory':
+        return waiting ? <Locked {...props} section="inventory" /> : <Inventory {...props} />;
       case 'market':
         // An address from when the market was a section is on its way to a marketplace
         return marketTab ? <Market {...props} /> : null;
+      case 'jobs':
+        return waiting ? <Locked {...props} section="jobs" /> : <Jobs {...props} />;
       case 'military':
         return waiting ? <Locked {...props} section="military" /> : <Military {...props} />;
       case 'history':
@@ -634,7 +647,7 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
               {state && (
                 <S.HeroFooter>
                   <S.HeroTimer>
-                    <span>{status === 'finished' ? 'Final battle fought' : timerLabel}</span>
+                    <span>{status === 'finished' ? 'Tournament finished' : timerLabel}</span>
                     {status === 'finished' ? (
                       <S.HeroDate>{date(state.tournament.ends_at)}</S.HeroDate>
                     ) : (
@@ -762,7 +775,7 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
         {state?.tournament.status === 'active' && !active && (
           <S.Banner $tone="ember">
             <Swords size={18} />
-            <div>The final battle cutoff has passed. Results will appear once the tournament has been resolved.</div>
+            <div>The tournament has ended. Final standings will appear once its last events have been processed.</div>
           </S.Banner>
         )}
         {loading && !state && tab !== 'guide' && (

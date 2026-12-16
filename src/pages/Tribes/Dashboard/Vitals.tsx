@@ -138,7 +138,7 @@ const Vitals = ({
 
   const renderRunway = () => {
     let text = meals.days === null ? 'Nobody to feed' : `Meals last ${daysText(meals.days)}`;
-    if (meals.mark !== null) text = `${text}. The final battle is ${daysText(meals.left)} away.`;
+    if (meals.mark !== null) text = `${text}. The tournament ends in ${daysText(meals.left)}.`;
     return (
       <S.Runway
         aria-label="Meals"

@@ -12,6 +12,7 @@ import {marketplace} from './marketplace';
 import {batteringRam, bombard, fireThrower, scorpion, trebuchet} from './siege';
 import {townHall} from './townhall';
 import {foodStore, furnace, treasury, warehouse, workshop} from './works';
+import {wagonYard} from './yard';
 
 export type {ModelBuilder, ModelOptions};
 
@@ -40,6 +41,7 @@ export const MODELS: Record<string, ModelBuilder> = {
   town_hall: townHall,
   treasury,
   trebuchet,
+  wagon_yard: wagonYard,
   war_galley: warGalley,
   warehouse,
   workshop,

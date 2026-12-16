@@ -287,6 +287,71 @@ test('a payment is not sent when the browser cannot persist a receipt', async ()
   expect(api.error).toContain('cannot save a transaction receipt');
 });
 
+test('an interrupted attack survives remount and retries the original weapons with the same receipt', async () => {
+  await render();
+  postAction.mockRejectedValueOnce({isAxiosError: true});
+  await act(async () => {
+    await api.act('launch_attack', {target_id: 30, unit_ids: [10, 11]});
+  });
+  const payload = postAction.mock.calls[0][0];
+  expect(payload).toMatchObject({action: 'launch_attack', target_id: 30, unit_ids: [10, 11], request_id: requestId});
+  await act(async () => root.unmount());
+  root = createRoot(container);
+  await render();
+  expect(api.pending).toEqual(payload);
+  expect(api.unconfirmed).toBe(true);
+  await act(async () => {
+    await api.retry();
+  });
+  expect(postAction).toHaveBeenLastCalledWith(payload);
+  expect(api.pending).toBeNull();
+  expect(localStorage.getItem('tribes:tournaments:pending:1:1')).toBeNull();
+});
+
+test.each([[], [0], [1.5], ['1'], [1, 1], [{}]])(
+  'does not retry malformed attack weapon IDs: %j',
+  async (...unitIds) => {
+    localStorage.setItem(
+      'tribes:tournaments:pending:1:1',
+      JSON.stringify({
+        action: 'launch_attack',
+        target_id: 30,
+        unit_ids: unitIds,
+        request_id: requestId,
+        tournament_id: 1,
+      }),
+    );
+    await render();
+    expect(api.pending).toBeNull();
+    await act(async () => {
+      await api.retry();
+    });
+    expect(postAction).not.toHaveBeenCalled();
+  },
+);
+
+test('reads the result a second after an attack lands', async () => {
+  const world = (status: string, serverTime: string) =>
+    ({
+      ...snapshot(1000),
+      server_time: serverTime,
+      attacks: [{id: 1, status, lands_at: '2026-11-26T13:00:05Z'}],
+    }) as unknown as TribesState;
+  getState
+    .mockResolvedValueOnce(world('in_flight', '2026-11-26T13:00:00Z'))
+    .mockResolvedValue(world('landed', '2026-11-26T13:00:06Z'));
+  await render();
+  await act(async () => {
+    jest.advanceTimersByTime(5000);
+  });
+  expect(getState).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    jest.advanceTimersByTime(1500);
+  });
+  expect(getState).toHaveBeenCalledTimes(2);
+  expect(api.state?.attacks?.[0].status).toBe('landed');
+});
+
 test('an interrupted market order survives remount with every line of its receipt', async () => {
   await render();
   postAction.mockRejectedValueOnce({isAxiosError: true});

@@ -27,6 +27,7 @@ type BlockerScreen =
   | 'rosters'
   | 'world'
   | 'work'
+  | 'inventory'
   | 'pack'
   | 'market'
   | 'military'

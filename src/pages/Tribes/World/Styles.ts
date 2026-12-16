@@ -286,6 +286,35 @@ export const Inside = styled.div<{$alone: boolean}>`
   }
 `;
 
+// What a building's place on the plot gives it: the ground it works, and whether wagons collect from it
+export const Layout = styled.ul`
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+
+  b {
+    color: ${palette.text};
+    font-weight: 650;
+  }
+
+  li {
+    align-items: flex-start;
+    color: ${palette.muted};
+    display: flex;
+    font: 500 13px/1.45 ${fonts.ui};
+    gap: 8px;
+  }
+
+  svg {
+    color: ${palette.moss};
+    flex: none;
+    margin-top: 3px;
+  }
+`;
+
 // A failed read of the open plot, over the map it leaves on show, so nothing on the page moves. It stays clear of the
 // map's buttons.
 export const LoadError = styled.div`

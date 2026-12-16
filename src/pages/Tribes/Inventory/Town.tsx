@@ -1,7 +1,4 @@
-// The way from the My pack page to the country's own buildings. Goods and TNB move at the building that keeps them:
-// the warehouse, the food store, the treasury and the shipping depot all stand on the map, and each opens there. So
-// does the marketplace, where goods are bought and sold. This card says what each one is for and how it stands, and
-// its buttons open them.
+// Links from the inventory to the country's buildings on the map.
 
 import {useId} from 'react';
 import {ArrowRight, Lock, MapPin} from 'lucide-react';
@@ -83,8 +80,7 @@ const Town = ({
       </S.Eyebrow>
       <h3 id={id}>Your country&apos;s buildings</h3>
       <S.Muted>
-        Goods and TNB move in and out at the building that keeps them. Each stands on the map: open it from here, or
-        click it there.
+        Open your country&apos;s buildings on the map to upgrade storage, manage TNB, trade or send goods abroad.
       </S.Muted>
       <S.TownList>
         {places.map((name) => {

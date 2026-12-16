@@ -85,6 +85,8 @@ export const workOutcome = (state: TribesState, job: TribesRemovalWork) => {
   if (job.outcome === 'claim_dropped') return 'The claim is dropped. The plot stays unclaimed.';
   if (job.outcome === 'site_cleared')
     return `The unfinished ${label(job.item).toLowerCase()}${plot ? ` on ${placeName(state, plot)}` : ''} is cleared away.`;
+  if (job.kind === 'repair') return 'The repair stops. The thing stays where it stands with its current health.';
+  if (job.kind === 'rearm') return 'Re-arming stops. The weapon stays where it stands and still needs ammunition.';
   if (job.outcome === 'upgrade_stopped')
     return job.level ? `The upgrade stops. It stays at level ${job.level}.` : 'The upgrade stops.';
   if (job.kind === 'gather')

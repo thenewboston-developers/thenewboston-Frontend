@@ -5,18 +5,31 @@
 // is paid until it is confirmed there.
 
 import {KeyboardEvent, useEffect, useId, useRef, useState} from 'react';
-import {CircleAlert, Crosshair, Hammer, Lock, PackageOpen, Shield, X} from 'lucide-react';
+import {CircleAlert, Crosshair, Grid3x3, Hammer, PackageOpen, Shield, Truck, X} from 'lucide-react';
 
-import {Tribe, TribesAccount, TribesBuilding, TribesPanelProps, TribesPlot, TribesState} from 'types/tribes';
+import {
+  Tribe,
+  TribesAccount,
+  TribesBuilding,
+  TribesPanelProps,
+  TribesPlot,
+  TribesPlotDetail,
+  TribesState,
+} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
+import Attack from '../Combat/Attack';
+import Category from '../Combat/Category';
+import Health from '../Combat/Health';
+import Recovery from '../Combat/Recovery';
 import {count, duration, hasLevels, isFacility, isTown, label, memberName, storeOf} from '../common';
-import Flag from '../components/Flag';
 import TnbButton from '../components/TnbButton';
 import {goodsName, pluralName} from '../Inventory/model';
 import {VEIN_TERRAINS} from '../IsoMap/placement';
 import {Cell} from '../mapGeometry';
+import {haulReach, namesOf, servedFrom, WAGON_YARD} from '../PlotMap/layout';
 import {entityKind, footprintLabel, jobFraction, workOn} from '../PlotMap/model';
+import {knowsRecipe, researchLevel} from '../Research/model';
 import * as S from '../Styles';
 import Finish from '../Workers/Finish';
 import {canSpeedUp, speedUpPrice, workQueue} from '../Workers/model';
@@ -44,7 +57,10 @@ const TOWN_NOTES: Record<string, string> = {
 
 // Only buildings have levels, and the treasury, the shipping depot, the marketplace and the town hall have just the one
 const statusText = (catalog: Catalog, building: TribesBuilding) => {
+  if (building.item === 'school')
+    return building.status === 'ready' ? researchLevel(building.level, catalog) : label(building.status);
   if (building.status === 'constructing') return 'Under construction';
+  if (building.health === 0) return 'Knocked out';
   if (building.status === 'upgrading') return `Upgrading to level ${building.level + 1}`;
   return hasLevels(catalog, building.item) ? `Level ${building.level}` : 'Ready';
 };
@@ -63,6 +79,7 @@ export const EntityCard = ({
   building,
   busy,
   canPlay,
+  detail,
   go,
   leader,
   now,
@@ -77,6 +94,8 @@ export const EntityCard = ({
   tribe,
 }: Pick<TribesPanelProps, 'act' | 'busy' | 'canPlay' | 'go' | 'now' | 'state' | 'tribe'> & {
   building: TribesBuilding;
+  // The plot the building stands on, as the map shows it: what else stands there says what a wagon yard serves
+  detail?: TribesPlotDetail | null;
   leader: boolean;
   onChanged: () => void;
   // Puts the player back on the plot. Left out where the place opened above this card has the button for it.
@@ -113,7 +132,16 @@ export const EntityCard = ({
   // Only the leader demolishes, and never a house, one of the country's own three buildings, a site still being
   // worked on or a weapon that is for sale
   const demolishable =
-    own && canPlay && leader && building.item !== 'house' && !town && building.status === 'ready' && !listed;
+    own &&
+    canPlay &&
+    leader &&
+    building.item !== 'house' &&
+    building.item !== 'school' &&
+    !town &&
+    building.status === 'ready' &&
+    !listed &&
+    !building.targeted &&
+    !building.recovery_job_id;
   const demolishBlocker = crafts.length
     ? 'Work is queued or running here. It can be demolished once that work is finished or cancelled.'
     : null;
@@ -138,13 +166,16 @@ export const EntityCard = ({
   // own place, beside what the building holds.
   const actionable = own && canPlay && ((!!weapon && !!unit && !!go) || finishable || cancellable || demolishable);
   const fraction = job ? jobFraction(job, now) : null;
+  const cancelText = job?.kind === 'repair' ? 'Cancel repair' : 'Cancel re-arm';
+  const cancelBuildText = building.status === 'upgrading' ? 'Cancel upgrade' : 'Cancel construction';
   const keepButton = useRef<HTMLButtonElement>(null);
   const name = label(building.item).toLowerCase();
-  const target = state.tribes.find((entry) => entry.id === unit?.target_id);
   // Houses, the treasury and the shipping depot stay as they are
   const upgradable =
     hasLevels(catalog, building.item) &&
     building.status === 'ready' &&
+    building.health !== 0 &&
+    !building.recovery_job_id &&
     building.item !== 'house' &&
     building.level < catalog.max_building_level;
   // The upgrade is offered, or shown on its way, or the top level shown as reached, to the country's own citizens. Only
@@ -154,6 +185,7 @@ export const EntityCard = ({
     canPlay &&
     hasLevels(catalog, building.item) &&
     building.item !== 'house' &&
+    building.item !== 'school' &&
     (upgradable || building.status === 'upgrading' || building.level >= catalog.max_building_level);
 
   // Cancelling a construction takes the site away, as a demolition takes a building. A cancelled upgrade leaves the
@@ -211,6 +243,37 @@ export const EntityCard = ({
     if (confirming) keepButton.current?.focus();
   }, [confirming]);
 
+  // The ground a production building works, and the wagon yard that would save collecting from it: the two things
+  // its place on the plot decides
+  const renderGround = (resource: string) => {
+    const worked = building.worked !== undefined && building.work_area !== undefined;
+    const byHand = building.hauled === false && building.status !== 'constructing';
+    if (!worked && !byHand) return null;
+    return (
+      <W.Layout>
+        {worked && (
+          <li>
+            <Grid3x3 aria-hidden size={14} />
+            <span>
+              Works <b>{count(building.worked)}</b> of the {count(building.work_area)} tiles within a tile of its walls.
+              A tile gives nothing while something else stands on it, another building works it, or it is not{' '}
+              {label(resource).toLowerCase()} ground.
+            </span>
+          </li>
+        )}
+        {byHand && (
+          <li>
+            <Truck aria-hidden size={14} />
+            <span>
+              No wagons reach it. A wagon yard within {count(haulReach(catalog))} tiles would collect its{' '}
+              {pluralName(catalog, resource)} for you.
+            </span>
+          </li>
+        )}
+      </W.Layout>
+    );
+  };
+
   // What a production building holds of what it makes, how fast that rises and when it fills, with the button that
   // collects it into the country's store
   const renderProduce = (resource: string) => {
@@ -219,7 +282,11 @@ export const EntityCard = ({
     const free = storeSpace ? Math.max(0, storeSpace.capacity - storeSpace.used) : null;
     const left = building.capacity - stored;
     let pace = `${rate(building.rate)} an hour`;
-    if (full) pace = `Stopped · ${rate(building.rate)} an hour again once collected`;
+    if (building.health === 0) pace = 'Knocked out · repair to resume production';
+    else if (building.chance_based)
+      pace = `${count((building.chance_per_hour ?? 0.1) * 100)}% chance per hour of 1 ore${full ? ' · stopped until collected' : ''}`;
+    else if (full) pace = `Stopped · ${rate(building.rate)} an hour again once collected`;
+    else if (building.hauled && building.status === 'ready') pace += ' · wagons collect it';
     else if (building.rate > 0 && building.status === 'ready')
       pace += ` · full in about ${duration((left / building.rate) * 3600)}`;
     return (
@@ -231,28 +298,35 @@ export const EntityCard = ({
             </S.Button>
           )
         }
-        filling={building.rate > 0 && !full}
+        filling={building.health !== 0 && building.rate > 0 && !full}
         icon={resource}
         label={`${label(resource)} stored`}
         max={building.capacity}
         note={
-          full ? (
-            <>
-              <CircleAlert aria-hidden size={13} />
+          <>
+            {building.health === 0 && (
+              <span>Production has stopped. Stored goods can still be collected; repair it to produce again.</span>
+            )}
+            {building.health !== 0 && full && (
               <span>
-                Full, so it has stopped. It starts again once its {label(resource).toLowerCase()} is collected into the{' '}
-                {storeName}.
+                <CircleAlert aria-hidden size={13} /> Full, so it has stopped. It starts again once its{' '}
+                {label(resource).toLowerCase()} is collected into the {storeName}.
               </span>
-            </>
-          ) : (
-            <span>
-              It keeps what it makes until a citizen collects it into the {storeName}, and stops when it is full.
-              {free !== null &&
-                (free > 0
-                  ? ` The ${storeName} has room for ${count(free)} more.`
-                  : ` The ${storeName} is full, so nothing can be collected until it has room.`)}
-            </span>
-          )
+            )}
+            {building.health !== 0 && !full && (
+              <span>
+                {building.chance_based &&
+                  `Base odds ${count((building.base_chance_per_hour ?? 0.1) * 100)}% an hour, about one every ${count(building.expected_hours ?? 10)} hours before the bonus. Each empty hour adds 1 percentage point; a find resets it. `}
+                {building.hauled
+                  ? `A wagon yard’s wagons bring what it makes into the ${storeName}, so nobody has to collect it. It fills up only while the ${storeName} has no room.`
+                  : `It keeps what it makes until a citizen collects it into the ${storeName}, and stops when it is full.`}
+                {free !== null &&
+                  (free > 0
+                    ? ` The ${storeName} has room for ${count(free)} more.`
+                    : ` The ${storeName} is full, so nothing can be collected until it has room.`)}
+              </span>
+            )}
+          </>
         }
         of={pluralName(catalog, resource)}
         pace={pace}
@@ -261,20 +335,31 @@ export const EntityCard = ({
     );
   };
 
-  // Another country's aim stays secret during the tournament: the server leaves the target out rather than sending none
-  const renderTarget = () => {
-    if (unit?.target_id === undefined)
-      return (
-        <>
-          <Lock size={12} /> Target classified
-        </>
-      );
-    if (listed) return 'For sale, so it has no target';
-    if (!target) return 'No target, so it does not fight';
+  // How far a wagon yard's wagons go and what they collect from on this plot
+  const renderWagons = () => {
+    const reach = haulReach(catalog, building.level);
+    const served = detail ? servedFrom(catalog, detail, building, building.level) : [];
     return (
-      <>
-        Aimed at <Flag code={target.country_code} decorative name={target.name} size={14} /> {target.name}
-      </>
+      <W.Layout>
+        <li>
+          <Truck aria-hidden size={14} />
+          <span>
+            {building.status === 'constructing' ? 'Once it is built, its' : 'Its'} wagons bring what every farm, camp,
+            mine and dock within <b>{count(reach)} tiles</b> of its walls makes into the warehouse and the food store.
+            They take what there is room for, and they cross onto your country’s neighbouring plots.
+          </span>
+        </li>
+        {detail && (
+          <li>
+            <PackageOpen aria-hidden size={14} />
+            <span>
+              {served.length
+                ? `On this plot it collects from ${namesOf(served.map((entry) => entry.item))}.`
+                : 'Nothing on this plot makes goods within its reach yet.'}
+            </span>
+          </li>
+        )}
+      </W.Layout>
     );
   };
 
@@ -294,9 +379,83 @@ export const EntityCard = ({
           )}
         </W.CardEnd>
       </S.Row>
+      <Category catalog={catalog} item={building.item} />
+      {building.item === 'school' && (
+        <S.Hint>
+          This school cannot be demolished. Open it to research recipes or upgrade to the next school or university
+          level.
+        </S.Hint>
+      )}
+      {own &&
+        canPlay &&
+        building.item === 'workshop' &&
+        building.status === 'ready' &&
+        knowsRecipe(catalog, tribe, 'factory') &&
+        catalog.buildings.factory && (
+          <S.Card>
+            <h3>Grow into a factory</h3>
+            <S.Hint>
+              A factory also handles workshop recipes. Upgrade costs:{' '}
+              {Object.entries(catalog.recipes.factory?.inputs ?? {})
+                .map(([item, amount]) => `${count(amount)} ${label(item).toLowerCase()}`)
+                .join(' + ')}
+              .
+            </S.Hint>
+            <S.Button
+              disabled={busy}
+              onClick={async () => {
+                if (
+                  await act('queue_job', {
+                    building_id: building.id,
+                    item: 'factory',
+                    kind: 'upgrade',
+                    plot_id: plot.id,
+                    source,
+                  })
+                )
+                  onChanged();
+              }}
+              type="button"
+            >
+              Upgrade workshop to factory
+            </S.Button>
+          </S.Card>
+        )}
       <S.Hint>
         Tile {building.x + 1}, {building.y + 1} · {footprintLabel(building.size)}
       </S.Hint>
+      <Health entity={building} name={label(building.item)} />
+      {building.targeted && (
+        <S.Hint>
+          An incoming attack pins this target here. It cannot be moved, demolished or listed for sale until the attack
+          lands.
+        </S.Hint>
+      )}
+      {own && (
+        <Recovery
+          act={act}
+          busy={busy}
+          canPlay={canPlay}
+          entity={building}
+          now={now}
+          onChanged={onChanged}
+          plotId={plot.id}
+          state={state}
+          tribe={tribe}
+        />
+      )}
+      {!own && (
+        <Attack
+          act={act}
+          busy={busy}
+          canPlay={canPlay}
+          now={now}
+          plot={plot}
+          state={state}
+          target={building}
+          tribe={tribe}
+        />
+      )}
       {job && fraction !== null && (
         <div>
           <S.ProgressTrack
@@ -321,6 +480,8 @@ export const EntityCard = ({
       )}
       {cancellable && <S.Hint>Cancelling returns its materials to where they came from.</S.Hint>}
       {collectable && own && makes && renderProduce(makes)}
+      {own && makes && renderGround(makes)}
+      {own && building.item === WAGON_YARD && renderWagons()}
       {!own && building.rate > 0 && <p>{rate(building.rate)} an hour</p>}
       {room && (
         <StockMeter
@@ -362,7 +523,7 @@ export const EntityCard = ({
           {unit && (
             <>
               {' · '}
-              {renderTarget()}
+              {unit.armed === false ? 'Needs ammunition' : 'Armed'}
             </>
           )}
         </S.Hint>
@@ -370,15 +531,14 @@ export const EntityCard = ({
       {weapon && unit && own && (
         <S.Hint>
           {listed
-            ? 'It stays here and does not fight until it is bought or its listing is cancelled.'
-            : 'It belongs to the country. Only the leader moves, aims or sells it.'}
+            ? 'It stays here and cannot fire while listed for sale.'
+            : 'It belongs to the country. Only the leader launches attacks, moves or sells it.'}
         </S.Hint>
       )}
       {kind === 'defense' && (
         <S.Hint>
-          <Shield size={12} /> Adds {count(catalog.defenses[building.item])} to the country&apos;s defense, which blocks
-          that much incoming damage in the Great War. It counts the same wherever it stands: it protects the whole
-          country, not this plot. A defense is never moved or sold.
+          <Shield size={12} /> Protects only this plot. Incoming damage wears down its health before reaching the
+          target, weakest defense first. A defense is never moved or sold.
         </S.Hint>
       )}
       {offered && (
@@ -400,7 +560,7 @@ export const EntityCard = ({
         <S.Actions>
           {weapon && unit && go && (
             <S.Button $secondary onClick={() => go(`military?weapon=${unit.id}`)}>
-              {leader && !listed ? 'Aim or move in Military' : 'See it in Military'}
+              {leader && !listed ? 'Move or re-arm in Military' : 'See it in Military'}
             </S.Button>
           )}
           {finishable && job && (
@@ -416,7 +576,7 @@ export const EntityCard = ({
           )}
           {cancellable && (
             <S.Button $secondary disabled={busy} onClick={handleCancelWork}>
-              <X size={16} /> {building.status === 'upgrading' ? 'Cancel upgrade' : 'Cancel construction'}
+              <X size={16} /> {job?.kind === 'repair' || job?.kind === 'rearm' ? cancelText : cancelBuildText}
             </S.Button>
           )}
           {demolishable && (
@@ -509,13 +669,26 @@ export const EntityList = ({
               {job ? ` · ${Math.floor(jobFraction(job, now) * 100)}%` : ''}
             </small>
           </W.EntityMain>
+          <Health compact entity={building} name={label(building.item)} />
         </W.Entity>
       );
     })}
   </W.Entities>
 );
 
-export const TileCard = ({catalog, terrain, tile}: {catalog: Catalog; terrain: string; tile: Cell}) => {
+export const TileCard = ({
+  catalog,
+  reach,
+  terrain,
+  tile,
+}: {
+  catalog: Catalog;
+  // How many tiles past its walls a production building works on this plot. Left out or null where a building makes
+  // the same wherever on its ground it stands.
+  reach?: number | null;
+  terrain: string;
+  tile: Cell;
+}) => {
   const resource = catalog.land[terrain]?.resource;
   const harvester = Object.keys(catalog.buildings).find(
     (key) => resource && catalog.buildings[key].resource === resource,
@@ -528,8 +701,9 @@ export const TileCard = ({catalog, terrain, tile}: {catalog: Catalog; terrain: s
       <h3>{label(terrain)}</h3>
       {harvester && resource && (
         <S.Muted>
-          A {label(harvester).toLowerCase()} on or beside this ground draws {label(resource).toLowerCase()} from it. How
-          rich it is shows once something is built.
+          {reach != null
+            ? `A ${label(harvester).toLowerCase()} built on this ground draws ${label(resource).toLowerCase()} from it, and works every free tile of it within ${reach === 1 ? 'a tile' : `${reach} tiles`} of its walls. The more of this ground around it, the more it makes.`
+            : `A ${label(harvester).toLowerCase()} on or beside this ground draws ${label(resource).toLowerCase()} from it. How rich it is shows once something is built.`}
         </S.Muted>
       )}
       {VEIN_TERRAINS.includes(terrain) && <S.Hint>A mineral vein: a house cannot be built over it.</S.Hint>}

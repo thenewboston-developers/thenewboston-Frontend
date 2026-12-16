@@ -81,7 +81,7 @@ const MovePanel = ({
   onOpen?: (store: TribesStore) => void;
   onSend?: (stack: Stack) => void;
   panel: RefObject<HTMLDivElement | null>;
-  screen: 'pack' | 'world';
+  screen: 'inventory' | 'world';
   stack: Stack;
   state: TribesState;
   tribe?: Tribe;
