@@ -870,6 +870,44 @@ test('passes Shift along with a click and with Enter', async () => {
   expect(onPick).toHaveBeenLastCalledWith(keyed(cell.x, cell.y));
 });
 
+test('draws over the plot with a drag while asked to or with Shift held, and pans otherwise', async () => {
+  const onDraw = jest.fn();
+  const drag = (shiftKey = false) => [
+    pointer('pointerdown', 300, 225, 'mouse', 1, {shiftKey}),
+    pointer('pointermove', 340, 225, 'mouse', 1, {shiftKey}),
+    pointer('pointerup', 360, 225, 'mouse', 1, {shiftKey}),
+  ];
+  await render({onDraw});
+  await send(...drag());
+  expect(onDraw).not.toHaveBeenCalled();
+  await render({onDraw, viewKey: 'plot:2'});
+  await send(...drag(true));
+  expect(onDraw).toHaveBeenCalledTimes(2);
+  const [[moving, early], [ended, done]] = onDraw.mock.calls;
+  expect([early, done]).toEqual([false, true]);
+  expect(ended.from).toEqual(moving.from);
+  expect(ended.to).not.toEqual(moving.to);
+  // A drag that draws chooses nothing where it began or ended
+  expect(onPick).not.toHaveBeenCalled();
+  await render({drawing: true, onDraw, viewKey: 'plot:2'});
+  await send(...drag());
+  expect(onDraw).toHaveBeenCalledTimes(4);
+});
+
+test('gives up a drawing once a second finger joins, so a pinch adds nothing', async () => {
+  const onDraw = jest.fn();
+  await render({drawing: true, onDraw});
+  await send(
+    pointer('pointerdown', 300, 225, 'touch', 1),
+    pointer('pointermove', 340, 225, 'touch', 1),
+    pointer('pointerdown', 200, 200, 'touch', 2),
+    pointer('pointerup', 340, 225, 'touch', 1),
+    pointer('pointerup', 200, 200, 'touch', 2),
+  );
+  expect(onDraw).toHaveBeenLastCalledWith(null, false);
+  expect(onDraw.mock.calls.every(([, done]) => !done)).toBe(true);
+});
+
 test('reads out what is under the keyboard cursor again once something is being placed there', async () => {
   await render();
   await act(async () => frame().focus());

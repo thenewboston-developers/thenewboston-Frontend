@@ -156,7 +156,10 @@ export const GroupBar = ({
     ? buildings.filter((building) => canDemolish(state, building) && !workAt(state, building.id).length)
     : [];
   const sites = ownSites(state, buildings);
-  const weapons = leader ? state.units.filter((unit) => ids.has(unit.id) && canMove(unit)) : [];
+  // Defenses are among the units as well, and they never move
+  const weapons = leader
+    ? state.units.filter((unit) => ids.has(unit.id) && !!catalog.units[unit.item] && canMove(unit))
+    : [];
   const mixed = mixesSeaAndLand(weapons);
   const doomedKey = doomed.map((building) => building.id).join(',');
 

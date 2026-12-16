@@ -40,7 +40,7 @@ export const canDemolish = (state: TribesState, building: TribesBuilding) =>
   building.status === 'ready' &&
   !building.targeted &&
   !building.recovery_job_id &&
-  state.units.find((unit) => unit.id === building.id)?.listing_id === undefined;
+  state.units.find((unit) => unit.id === building.id)?.listing_id == null;
 
 // Whether the leader can have a weapon moved. One that is for sale, under attack or being repaired stays put.
 export const canMove = (unit: TribesUnit) => unit.listing_id == null && !unit.targeted && !unit.recovery_job_id;
