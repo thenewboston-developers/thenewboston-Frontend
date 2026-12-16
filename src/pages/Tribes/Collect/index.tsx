@@ -1,7 +1,7 @@
 // "Collect" in the game's navigation: shown on every page while goods wait in the country's production buildings. It
-// opens a short account of what waits, where it goes and why it matters, and collects everything in one go.
+// shows what waits and lets a citizen collect one resource across buildings or everything in one go.
 
-import {useEffect, useId, useRef, useState} from 'react';
+import {FormEvent, useEffect, useId, useRef, useState} from 'react';
 import {ArrowDownToLine, ArrowRight, TriangleAlert, X} from 'lucide-react';
 
 import {Tribe, TribesAction, TribesState} from 'types/tribes';
@@ -27,6 +27,87 @@ const roomNote = ({room, store, waiting}: ReadyStore) => {
   if (room <= 0) return `${name} is full, so its goods stay in the buildings. Use or sell goods to make room.`;
   if (room < waiting) return `${name} has room for ${count(room)} of the ${count(waiting)} waiting for it.`;
   return null;
+};
+
+type ResourceSelection = {
+  item: string;
+  quantity: number;
+};
+
+const ResourceRow = ({
+  busy,
+  good,
+  onCollect,
+  room,
+}: {
+  busy: boolean;
+  good: ReadyGood;
+  onCollect: (selection: ResourceSelection) => void;
+  room: number;
+}) => {
+  // Follow live production until the player types. Always send the number shown, even if more arrives in transit.
+  const [draft, setDraft] = useState<string | null>(null);
+  const limit = Math.min(good.quantity, room);
+  const name = goodsName(good.item);
+  const quantity = Number(draft ?? limit);
+  const valid = Number.isInteger(quantity) && quantity >= 1 && quantity <= limit;
+
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!busy && valid) onCollect({item: good.item, quantity});
+  };
+
+  return (
+    <li>
+      <ItemIcon item={good.item} size={30} />
+      <div>
+        <strong>{goodsName(good.item, good.quantity)}</strong>
+        <small>
+          {source(good)}
+          <ArrowRight aria-hidden size={11} />
+          <span className="sr-only">into the</span>
+          {PLACE_NAMES[good.store].toLowerCase()}
+        </small>
+      </div>
+      {good.full > 0 && (
+        <S.Stopped>
+          <TriangleAlert aria-hidden size={11} />
+          {good.full === good.buildings ? 'Stopped' : `${count(good.full)} stopped`}
+        </S.Stopped>
+      )}
+      {limit > 0 && (
+        <S.Quantity onSubmit={handleSubmit}>
+          <S.Amount
+            aria-invalid={!valid}
+            aria-label={`Quantity of ${name}`}
+            disabled={busy}
+            inputMode="numeric"
+            max={limit}
+            min={1}
+            onChange={(event) => setDraft(event.target.value)}
+            onFocus={(event) => event.target.select()}
+            required
+            step={1}
+            type="number"
+            value={draft ?? limit}
+          />
+          <S.Button
+            $size="small"
+            $variant="ghost"
+            aria-label={`Set maximum for ${name}, ${count(limit)}`}
+            disabled={busy}
+            onClick={() => setDraft(null)}
+            type="button"
+          >
+            Max {count(limit)}
+          </S.Button>
+          <S.Button $secondary aria-label={`Collect ${name}`} disabled={busy || !valid} type="submit">
+            Collect
+          </S.Button>
+        </S.Quantity>
+      )}
+    </li>
+  );
 };
 
 const Collect = ({
@@ -71,9 +152,9 @@ const Collect = ({
 
   if (!ready.total) return null;
 
-  // Every building is collected from, each into the store it feeds
-  const handleCollect = async () => {
-    if (await act('collect_all')) {
+  const handleCollect = async (selection?: ResourceSelection) => {
+    const success = selection ? await act('collect_resource', selection) : await act('collect_all');
+    if (success) {
       setOpen(false);
       button.current?.focus();
     }
@@ -108,45 +189,31 @@ const Collect = ({
             </S.Close>
           </S.PanelHead>
           <S.Explain>
-            Production buildings make goods by themselves and keep them until a citizen collects them into the warehouse
-            or the food store. A full building stops making more until it is collected from.
+            Choose how much of one resource to collect across all buildings. The fullest buildings empty first.
           </S.Explain>
-          <S.Goods>
-            {ready.goods.map((good) => (
-              <li key={good.item}>
-                <ItemIcon item={good.item} size={30} />
-                <div>
-                  <strong>{goodsName(good.item, good.quantity)}</strong>
-                  <small>
-                    {source(good)}
-                    <ArrowRight aria-hidden size={11} />
-                    <span className="sr-only">into the</span>
-                    {PLACE_NAMES[good.store].toLowerCase()}
-                  </small>
-                </div>
-                {good.full > 0 && (
-                  <S.Stopped>
-                    <TriangleAlert aria-hidden size={11} />
-                    {good.full === good.buildings ? 'Stopped' : `${count(good.full)} stopped`}
-                  </S.Stopped>
-                )}
-              </li>
-            ))}
-          </S.Goods>
+          <S.Button $block disabled={busy || ready.blocked} onClick={() => handleCollect()} type="button">
+            <ArrowDownToLine aria-hidden size={15} />
+            Collect everything
+          </S.Button>
           {notes.map((note) => (
             <S.Room key={note}>{note}</S.Room>
           ))}
-          <S.PanelActions>
-            <S.Button disabled={busy || ready.blocked} onClick={handleCollect} type="button">
-              <ArrowDownToLine aria-hidden size={15} />
-              Collect everything
+          <S.Goods>
+            {ready.goods.map((good) => (
+              <ResourceRow
+                busy={busy}
+                good={good}
+                key={good.item}
+                onCollect={handleCollect}
+                room={ready.stores.find(({store}) => store === good.store)?.room ?? 0}
+              />
+            ))}
+          </S.Goods>
+          {go && (
+            <S.Button $block $secondary onClick={handleStores} type="button">
+              Warehouse and food store
             </S.Button>
-            {go && (
-              <S.Button $secondary onClick={handleStores} type="button">
-                Warehouse and food store
-              </S.Button>
-            )}
-          </S.PanelActions>
+          )}
         </S.CollectPanel>
       )}
     </S.Collect>

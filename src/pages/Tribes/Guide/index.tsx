@@ -384,8 +384,12 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                   and capacity. Goods wait there until a citizen or a wagon collects them.
                 </li>
                 <li>
-                  Use Collect to empty the fullest buildings first. Wheat and fish go to the food store. Other goods go
-                  to the warehouse. Anything that does not fit stays in the building.
+                  Open Collect and enter a quantity for one resource across all buildings. Max fills in as much as fits.
+                  Use Collect everything to take all kinds of goods at once.
+                </li>
+                <li>
+                  The fullest buildings empty first. Wheat and fish go to the food store. Other goods go to the
+                  warehouse. Anything that does not fit stays in the building.
                 </li>
                 {legacyMap ? (
                   <li>

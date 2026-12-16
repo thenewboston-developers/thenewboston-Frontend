@@ -148,7 +148,9 @@ test('the guide explains food transfers, storage and what happens when a buildin
   expect(work).toHaveTextContent('Everything you gather goes into your own pack');
   expect(work).toHaveTextContent('A gather stops when your pack is full');
   expect(work).toHaveTextContent('The finished goods go back to the same owner');
-  expect(work).toHaveTextContent('Use Collect to empty the fullest buildings first');
+  expect(work).toHaveTextContent('enter a quantity for one resource across all buildings');
+  expect(work).toHaveTextContent('Use Collect everything to take all kinds of goods at once');
+  expect(work).toHaveTextContent('The fullest buildings empty first');
   expect(work).toHaveTextContent('Anything that does not fit stays in the building');
   expect(work).toHaveTextContent('eaten hourly from the food store. Meals in a pack feed no one');
   expect(work.querySelector('img.harvest-art')).toHaveAttribute(

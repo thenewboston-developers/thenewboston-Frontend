@@ -67,6 +67,7 @@ const STRINGS = {
     'move_job',
     'collect_building',
     'collect_all',
+    'collect_resource',
     'upgrade_pack',
     'demolish_building',
     'demolish_buildings',
