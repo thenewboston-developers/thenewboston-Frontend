@@ -6,6 +6,7 @@ import {getTribesPlot} from 'api/tribes';
 import {TribesBuilding, TribesJob, TribesPlotDetail, TribesSite, TribesState} from 'types/tribes';
 
 import {forgetWorld} from './World/memory';
+import {date} from './common';
 import Tribes from './index';
 import {testState} from './testState';
 import {useTribes} from './useTribes';
@@ -328,7 +329,10 @@ test('titles the overview with the country over the landscape, and opens every o
   expect(container.querySelectorAll('h1')).toHaveLength(1);
   expect(container.querySelector('h1')).toHaveTextContent(/^United States$/);
   expect(container.querySelector('header')).toHaveTextContent('Tribes·Country Cup·Day 1 of 7United States');
-  expect(container.querySelector('[aria-label="Tournament timeline"]')).not.toBeNull();
+  const timeline = container.querySelector('[aria-label="Tournament timeline"]');
+  expect(timeline).toHaveTextContent(`Tournament ends${date(state.tournament.ends_at)}`);
+  expect(timeline).toHaveTextContent('Final standings');
+  expect(timeline).not.toHaveTextContent('The Great War');
   expect(container.querySelector('[role="timer"]')).toHaveAccessibleName(/^6 days, 12 hours/);
   await act(async () => root.unmount());
   root = createRoot(container);

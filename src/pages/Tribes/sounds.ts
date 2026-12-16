@@ -12,6 +12,7 @@ const ACTION_SOUNDS: Record<string, ArcadeSound> = {
   cancel_listing: 'cancel',
   collect_all: 'collect',
   collect_building: 'collect',
+  collect_resource: 'collect',
   confirm_fee: 'coins',
   create_listing: 'trade',
   decline_invite: 'cancel',

@@ -101,6 +101,7 @@ const CONFIRMATIONS: Record<string, string> = {
   queue_job: 'Added to your queue.',
   collect_all: 'Collected into the warehouse and food store.',
   collect_building: 'Collected.',
+  collect_resource: 'Collected.',
   vote: 'Vote saved.',
   apply_join: 'Application sent.',
   approve_join: 'Citizen welcomed.',
@@ -699,8 +700,8 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
               {[
                 ['Setup and election', `Until ${day(state.tournament.starts_at)}`],
                 ['Build, trade and defend', `${day(state.tournament.starts_at)} — ${day(state.tournament.ends_at)}`],
-                ['Tournament ends', day(state.tournament.ends_at)],
-                ['History', 'Results revealed'],
+                ['Tournament ends', date(state.tournament.ends_at)],
+                ['History', 'Final standings'],
               ].map(([title, note], index) => (
                 <S.Phase $state={phaseState(index)} key={title}>
                   <span>{phaseState(index) === 'done' ? <Check size={14} strokeWidth={3} /> : index + 1}</span>
