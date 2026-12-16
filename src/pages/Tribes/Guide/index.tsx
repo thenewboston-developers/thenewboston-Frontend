@@ -31,14 +31,15 @@ import {TribesState} from 'types/tribes';
 import ItemIcon from '../art/ItemIcon';
 import Category from '../Combat/Category';
 import {count, duration, isPlaced, isTown, label} from '../common';
+import {haulReach, workArea} from '../PlotMap/layout';
 import {footprintSize, footprintText} from '../PlotMap/model';
-import {researchLevel} from '../Research/model';
+import {researchLevel, researchSeconds} from '../Research/model';
 
 import {FieldGuide} from './Styles';
 
 const CHAPTERS = [
-  ['work', 'Work & food'],
-  ['space', 'Land & storage'],
+  ['work', 'Work, food & research'],
+  ['space', 'Land, storage & trade'],
   ['citizens', 'Citizens'],
   ['battle', 'Attacks and defense'],
   ['reference', 'Reference'],
@@ -64,9 +65,10 @@ const Detail = ({children, title}: {children: ReactNode; title: string}) => (
   </details>
 );
 
-// Where a recipe is carried out: goods are made by hand or at the furnace or workshop, and whatever stands on a tile
-// is built on that tile
 const madeWhere = (catalog: TribesState['catalog'], item: string) => {
+  const upgrade = catalog.buildings[item]?.upgrades_from;
+  if (upgrade) return `Upgrade the ${label(upgrade).toLowerCase()}`;
+  if (catalog.buildings[item]?.coast_only) return 'On coastal land';
   const {facility} = catalog.recipes[item];
   const building = facility ? label(facility).toLowerCase() : '';
   if (!isPlaced(catalog, item)) return facility ? `At the ${building}` : 'By hand';
@@ -77,7 +79,7 @@ const PlotDiagram = () => (
   <div className="plot-canvas">
     <span className="plot-size">16 × 16 tiles</span>
     <svg
-      aria-label="Example 16 by 16 plot: a two by two house, a three by three farm, and a mine beside mineral tiles. Empty tiles remain available."
+      aria-label="Example 16 by 16 plot: a two by two house, a three by three farm, and a mine entirely on mineral tiles."
       className="plot-diagram"
       role="img"
       viewBox="0 0 224 224"
@@ -102,8 +104,8 @@ const PlotDiagram = () => (
         <path d="M97 119v22m8-22v22m8-22v22" stroke="#c8dea7" strokeWidth="3" />
       </g>
       <g fill="#687a80" stroke="#314b54" strokeWidth="1.5">
-        <rect height="22" rx="3" width="22" x="125" y="53" />
-        <path d="m131 70 5-10 5 10" fill="none" stroke="#eef0df" strokeWidth="2" />
+        <rect height="22" rx="3" width="22" x="149" y="53" />
+        <path d="m155 70 5-10 5 10" fill="none" stroke="#eef0df" strokeWidth="2" />
       </g>
       <rect
         fill="none"
@@ -127,6 +129,7 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
   const fishRecipe = catalog?.recipes.smoked_fish ?? {inputs: {fish: 4}, seconds: 180, facility: null};
   const foodRoom = catalog?.store_room?.food_store ?? 5000;
   const immigration = catalog?.immigration_per_member ?? 20;
+  const legacyMap = catalog?.work_reach === null;
   const levels = catalog?.max_building_level ?? 5;
   const mealRecipe = catalog?.recipes.bread ?? {inputs: {wheat: 4}, seconds: 180, facility: null};
   const meals = citizens * dailyFood;
@@ -138,10 +141,15 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
     .join(' and ');
   const packRoom = catalog?.pack_capacity ?? 100;
   const recipes = catalog ? Object.entries(catalog.recipes).filter(([item]) => !isTown(catalog, item)) : [];
+  const researchTimes = [1, 2, 3, 4, 5, 6].map((level) => {
+    const seconds = researchSeconds(level, catalog);
+    return seconds % 3600 === 0 ? `${seconds / 3600}h` : duration(seconds, seconds % 60 !== 0);
+  });
   const recipeSeconds = mealRecipe.seconds;
   const warehouseRoom = catalog?.store_room?.warehouse ?? 10000;
   const storageCapacity = storage === 'personal' ? packRoom : warehouseRoom;
   const wheat = mealRecipe.inputs.wheat ?? 4;
+  const workReach = catalog?.work_reach ?? 1;
 
   return (
     <FieldGuide>
@@ -156,7 +164,8 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
           </h2>
           <p>One citizen. A shared country. A world worth building.</p>
           <p className="hero-description">
-            Gather, feed, build and trade. Elect a leader. Protect your country and choose when to strike.
+            Build an economy and protect your country. The highest score at the deadline wins. Your score is the damage
+            you deal to rival targets minus the damage your own targets take.
           </p>
           <a className="hero-link" href="#guide-start">
             Start with four simple moves <ArrowDown aria-hidden size={16} />
@@ -185,44 +194,49 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
         <div className="section-label">
           <span className="eyebrow">Start here</span>
           <h2 id="guide-start-title">Your first four moves</h2>
-          <p>You do not need an army to be useful.</p>
+          <p>
+            Before kickoff, the organizer assigns starting players for free. Joining later? Open Countries to apply.
+          </p>
         </div>
         <ol className="first-steps">
           <li>
             <span className="step-number">01</span>
             <Vote aria-hidden size={25} />
             <h3>Meet your country</h3>
-            <p>Check your citizens, food and houses. Vote for a leader before kickoff.</p>
+            <p>Vote in Countries before kickoff. Once play starts, check Overview for your country’s food supply.</p>
           </li>
           <li>
             <span className="step-number">02</span>
             <ItemIcon item="timber" size={30} />
             <h3>Gather something</h3>
             <p>
-              Open the Work tab. Choose one of your country’s plots, a resource and a few hours. It all goes into your
-              pack.
+              In Work, pick a plot your country owns, a resource and a duration. Check the estimate and the room left in
+              your pack before you queue the job.
             </p>
           </li>
           <li>
             <span className="step-number">03</span>
             <ItemIcon item="bread" size={30} />
             <h3>Keep meals coming</h3>
-            <p>Craft wheat into bread or fish into smoked fish. Meals feed your country only from its food store.</p>
+            <p>
+              Craft bread from wheat or smoke fish in Work. If you used your pack, open Inventory and move the meals to
+              the food store. That’s where citizens eat.
+            </p>
           </li>
           <li>
             <span className="step-number">04</span>
             <ItemIcon item="farm" size={32} />
             <h3>Build, then collect</h3>
             <p>
-              Place a production building where the most of its ground lies around it. A wagon yard nearby collects what
-              it makes. Without one, come back to collect it into the warehouse or the food store.
+              Open World and place a farm on wheat or a dock at sea. Use Collect to bring the harvest into storage, or
+              build a wagon yard nearby to do it for you.
             </p>
           </li>
         </ol>
       </section>
       <section className="guide-chapter" id="guide-work">
         <ChapterHeading number="01" title="Make things. Keep everyone fed.">
-          Your work queue and your country’s buildings work alongside each other.
+          Gather and craft in Work. Open Country research there to unlock recipes for everyone.
         </ChapterHeading>
         <div className="two-column">
           <article className="diagram-card harvest-card">
@@ -266,81 +280,86 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
             <div className="diagram-note">
               <Clock3 aria-hidden size={17} />
               <p>
-                Queue up to {(catalog?.queue_seconds ?? 86400) / 3600} hours. One personal job at a time; many buildings
-                can produce together.
+                Queue up to {(catalog?.queue_seconds ?? 86400) / 3600} hours of work. Each job must fit before the
+                tournament ends. You work on one job at a time while buildings run independently.
               </p>
             </div>
             <Detail title="Gathering and crafting">
               <ul>
                 <li>
-                  An axe doubles timber gathering. A pickaxe doubles stone, iron ore and coal gathering. Keep the tool
-                  in your pack; stored or listed tools do not help.
+                  Carry an axe to gather timber twice as fast, or a pickaxe to double your rate for stone, iron ore and
+                  coal. Tools in storage or listed for sale give no bonus.
                 </li>
                 <li>
-                  Everything you gather goes into your own pack as it is gathered. The gather form shows how many hours
-                  fit in the room your pack has left.
+                  Everything you gather goes into your own pack. A gather stops when your pack is full. You keep what
+                  you gathered and the next job moves up. Make room by moving goods to a country store in Inventory.
                 </li>
                 <li>
-                  A gather stops when your pack is full. It keeps what it gathered, your next job moves up, and a
-                  notification tells you how much came in. Nothing spills into the warehouse or the food store and
-                  nothing is lost.
+                  You can make lumber, leather, stone blocks and meals by hand. Iron ingots need a furnace. Axes and
+                  pickaxes need a workshop or factory. Each country can have one of each crafting facility, and several
+                  citizens can use it at once.
                 </li>
                 <li>
-                  Lumber, leather, stone blocks, bread and smoked fish are made by hand, with no building. Iron ingots
-                  are made at the furnace, and axes and pickaxes at the workshop. A country has at most one furnace and
-                  one workshop, and any number of citizens can work there at once.
+                  A level 2 crafting facility halves the base time for work that needs it. At level 5 the same work
+                  takes a fifth of the time. Upgrades speed up jobs queued after the upgrade finishes.
                 </li>
                 <li>
-                  Each level of the furnace and of the workshop makes the work that needs it faster: half the time at
-                  level 2 and a fifth at level 5. The furnace smelts ingots faster, and the workshop makes tools and
-                  lets its weapons and the fortress be built faster. Work keeps the pace it was queued at, so an upgrade
-                  speeds up what is queued after it is done.
-                </li>
-                <li>
-                  You choose where the materials come from: your pack or the warehouse, or the food store for wheat and
-                  fish. The finished goods always go back to that same place, so an axe made from the country’s
-                  materials is the country’s.
+                  Choose materials from your pack or the country’s stores. The finished goods go back to the same owner.
+                  For example, bread made from the country’s wheat goes straight to the food store.
                 </li>
               </ul>
             </Detail>
-            <Detail title="Research and new resources">
+            <Detail title="Country research and school upgrades">
               <ul>
                 <li>
-                  Build one permanent school for your country. It has three levels, then becomes a university with three
-                  more. Any citizen can queue research from Work or the school.
+                  In Work, open Country research and choose Build school. Your country can build one permanent school.
+                  Upgrade it through School 3, then University 1 to University 3. Each level opens more recipes to
+                  study.
                 </li>
                 <li>
-                  One research can be queued or running for the country at a time. Learn the recipe’s crafted
-                  ingredients first and reach the school level shown on its card. Research uses one prototype’s
-                  ingredients and your work queue; it cannot be finished early with TNB.
+                  Pick a research era and a recipe. Check its school level and learn any missing ingredient recipes
+                  first. Upgrading the school can also require research. Buying a finished ingredient does not teach
+                  your country how to make it.
                 </li>
                 <li>
-                  Base research times are 1, 2 and 4 hours at School 1–3, then 6, 8 and 12 hours at University 1–3.
-                  Tournament settings may change the pace. Completed research is public and the whole country keeps that
-                  recipe for the tournament.
+                  Any citizen can start a project using their pack or the country’s stores. Research consumes one
+                  prototype’s ingredients and unlocks the recipe for everyone. Make the item separately once you know
+                  it.
                 </li>
                 <li>
-                  Upgrade the workshop into a factory for modern goods and vehicles. Aircraft need an airfield, later
-                  ships a coastal shipyard, and missiles the missile works. Recipe cards name the facility they need.
+                  Only one research project can be queued or running per country. It uses your personal queue and cannot
+                  be sped up with TNB. Completed research is public and stays with the country for the tournament.
                 </li>
                 <li>
-                  Flint and clay are widespread. Scarce minerals occur only in their listed geographic regions,
-                  including the unclaimed land of countries omitted from the tournament. Trade or claim deposits to
-                  complete a supply chain.
+                  {catalog?.balance?.research_seconds ? 'This tournament’s' : 'Default'} research times per recipe are{' '}
+                  {researchTimes.slice(0, 3).join(', ')} for School 1–3 and {researchTimes.slice(3).join(', ')} for
+                  University 1–3. Check the recipe card in your tournament for its exact time.
                 </li>
                 <li>
-                  Eight uranium patches exist: two in Canada and one each in Germany, Russia, Ukraine, Niger, Kazakhstan
-                  and Australia. Hand gathering rolls once an hour with a 5% base chance of 1 ore, about one every 20
-                  hours before the bonus. A mine starts at 10%, adding 5 percentage points per level up to 30%.
+                  Research the factory, then upgrade your existing workshop. It becomes a level 1 factory and can still
+                  make workshop goods. Other recipes name the finished facility they need.
+                </li>
+              </ul>
+            </Detail>
+            <Detail title="Resource deposits and uranium">
+              <ul>
+                <li>
+                  Look for deposits in World. In new tournaments, scarce resources occur in specific regions, even when
+                  those countries have no players. Claim an adjacent plot or trade for what you lack. Older tournaments
+                  keep their original terrain and previously available recipes.
                 </li>
                 <li>
-                  Each empty hour adds 1 percentage point to the next uranium roll. A find resets that bonus, plays a
-                  discovery sound when sounds are on, and appears in the record. The current odds are shown before
-                  gathering and on the mine.
+                  New maps have eight uranium deposits, two in Canada and one each in Australia, Germany, Kazakhstan,
+                  Niger, Russia and Ukraine. Check your tournament’s map for available deposits.
                 </li>
                 <li>
-                  Nuclear recipes need resources originating in at least four country regions. Nuclear construction is
-                  public in Military, so every country can see it coming.
+                  Each hour of searching gives you a chance to find one ore. The base chance is 5% by hand and 10% with
+                  a level 1 mine. Each mine upgrade adds 5 percentage points, up to 30% at level 5.
+                </li>
+                <li>
+                  Each unsuccessful hour adds one percentage point until a find resets the bonus. Progress stays with
+                  you on that plot, or with the mine. Full storage, an exhausted deposit or a disabled mine pauses the
+                  search. Check the current odds in Work or on the mine.
                 </li>
               </ul>
             </Detail>
@@ -352,44 +371,42 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                   is finished early for TNB.
                 </li>
                 <li>
-                  Anything built on the map can be finished at once with TNB: a building, an upgrade, a defense or a
-                  weapon, including repairs and re-arming. Finish now is on its card on the plot map and on its job in
-                  the work queue, and any citizen of the country can pay.
+                  Any citizen can pay TNB to finish construction, upgrades, repairs and re-arming early. Choose Finish
+                  now on the plot map or in the work queue.
                 </li>
                 <li>
-                  Finishing at once costs 1 TNB for each minute until the work would be done on its own, so work that
-                  still waits in its builder’s queue pays for that wait too. Moved ahead of the waiting work it costs
-                  less. The price is broken down, and you choose the wallet or treasury that pays, before anything is
-                  charged.
+                  Finish now costs 1 TNB per remaining minute, rounded up. Time waiting in the queue counts. Check the
+                  price and choose your wallet or the treasury before you confirm.
                 </li>
                 <li>Gathering, crafting, research and land claims cannot be finished early.</li>
                 <li>
-                  A production building keeps what it makes, up to 100 for each of its levels, and stops when it is
-                  full. Its goods stay there until a citizen collects them.
+                  A production building holds 100 goods per level and pauses when full. Upgrading increases both speed
+                  and capacity. Goods wait there until a citizen or a wagon collects them.
                 </li>
                 <li>
-                  Collecting moves what fits into the warehouse, or into the food store from a farm or a dock. The rest
-                  stays in the building. While goods wait, Collect at the top of every page shows what waits and
-                  collects from every building at once, the fullest first. The warehouse and the food store also collect
-                  from the buildings that feed them.
+                  Use Collect to empty the fullest buildings first. Wheat and fish go to the food store. Other goods go
+                  to the warehouse. Anything that does not fit stays in the building.
                 </li>
-                <li>Upgrading a production building makes it work faster and hold more.</li>
+                {legacyMap ? (
+                  <li>
+                    This tournament uses the older map. Output on matching ground is the same at every spot on the plot.
+                  </li>
+                ) : (
+                  <li>
+                    A building works matching ground under it and up to {workReach} {workReach === 1 ? 'tile' : 'tiles'}{' '}
+                    beyond its walls. A 2 × 2 mine can work up to {workArea(2, workReach)} tiles and a 3 × 3 farm up to{' '}
+                    {workArea(3, workReach)}. Buildings cannot share a tile’s output. Compare the highlighted work areas
+                    before you build.
+                  </li>
+                )}
                 <li>
-                  A production building works the tiles of its own ground within a tile of its walls: up to 16 for a
-                  camp or a mine, and 25 for a farm or a dock. A tile gives nothing while something else stands on it or
-                  another building works it, so where a building stands decides how much it makes. The plot map shows
-                  what a spot is worth before you build. A tournament that began before this rule makes the same from
-                  any spot.
+                  A level 1 wagon yard collects from production buildings within {catalog ? haulReach(catalog) : 3}{' '}
+                  tiles of its walls, even across the border of another plot your country owns. Each upgrade adds one
+                  tile of reach.
                 </li>
                 <li>
-                  A wagon yard’s wagons collect from every production building within 3 tiles of its walls, and one tile
-                  further for each of its levels. They cross onto your country’s neighbouring plots, and they move what
-                  fits, the fullest building first.
-                </li>
-                <li>
-                  A furnace, a workshop or a plant can keep making one of its goods by itself. Choose what it makes and
-                  how many the country should keep. It works out of the country’s stores in nobody’s queue, rests at
-                  that number, and waits while a material is missing.
+                  Set a standing order at a crafting facility to keep a chosen quantity in stock. It uses country stores
+                  and no personal queue. Production pauses when supplies run out or the target is met.
                 </li>
               </ul>
             </Detail>
@@ -451,7 +468,10 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
             </div>
             <div className="warning-note">
               <Sprout aria-hidden size={18} />
-              <p>Hungry? Non-food harvesting drops to half. Wheat and fish stay at full speed so you can recover.</p>
+              <p>
+                Hunger halves ordinary non-food harvesting. Wheat and fish stay at full speed. Make meals and move them
+                into the food store to recover.
+              </p>
             </div>
           </article>
         </div>
@@ -480,7 +500,7 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 <li>
                   <i className="legend-mine" />
                   <strong>Mine</strong>
-                  <small>Build near mineral tiles</small>
+                  <small>Cover matching mineral tiles</small>
                 </li>
                 <li>
                   <i className="legend-free" />
@@ -490,45 +510,43 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
               </ul>
             </div>
             <p className="small-copy">
-              Illustrative layout. Choose visible terrain; discover a location’s yield after the building finishes.
+              {legacyMap
+                ? 'On this map, choose matching ground. The location on that ground does not change the yield.'
+                : 'Compare the map’s output estimates before building. The mine here sits entirely on mineral tiles.'}
             </p>
             <div className="town-note">
               <ItemIcon item="treasury" size={40} />
               <p>
-                <strong>Your town stands on the capital.</strong> A house for each starting citizen, the warehouse, the
-                food store, the treasury, the shipping depot, the marketplace and the town hall are there from kickoff.
-                Click any of the six on the map to open it. Goods are stored at the warehouse and the food store, TNB is
-                kept at the treasury, and goods leave for another country from the shipping depot. Everyone trades at
-                the marketplace, and the country votes and decides who joins at the town hall.
+                <strong>Look for your town on the capital.</strong> At kickoff you get a warehouse, food store,
+                treasury, shipping depot, marketplace and town hall. If space is tight, look on other home plots too.
+                Open a building on the map to use it. Store goods in the warehouse or food store and TNB in the
+                treasury. Send goods abroad from the shipping depot, trade at the marketplace and vote at the town hall.
               </p>
             </div>
             <Detail title="Placement, resources and expansion">
               <ul>
                 <li>
-                  Every plot has 16 × 16 tiles. Footprints must fit and cannot overlap anything that is built or being
-                  built: buildings, weapons and defenses alike.
+                  Every plot has 16 × 16 tiles. Leave enough room for the entire footprint. Buildings, weapons and
+                  defenses cannot overlap, even during construction.
                 </li>
                 <li>
-                  A plot holds one amount of each resource in its ground. Everyone gathering a resource on the plot and
-                  every building making it there take from that same amount.
+                  Everyone gathering a resource on a plot shares its supply with the buildings harvesting it. Timber,
+                  wheat, hides, fish and latex grow back. Other deposits are finite. Upgrades extract them faster
+                  without adding to the supply.
                 </li>
                 <li>
-                  A production building stands wholly on the ground that holds its resource: an oil well on an oil
-                  field, a quarry on rock, a lumber camp in forest. Each kind of ground lies in one stretch of a plot,
-                  so there is room to plan where everything goes.
+                  The whole building must fit on the right ground. Place a lumber camp on forest, a farm on wheat and a
+                  mine on its matching deposit. Houses need land clear of mineral veins.
                 </li>
                 <li>
-                  Stone, iron ore, coal and oil are a fixed amount: what is taken does not come back. Upgrading a mine
-                  takes it out faster; it does not add any. Timber, wheat, hides and fish grow back.
+                  Docks, ships and sea mines need sea. A shipyard needs land next to the sea. Buildings and defenses
+                  stay where you place them. Leaders can demolish most without a refund. Houses, the school or
+                  university and all six town buildings are permanent.
                 </li>
                 <li>
-                  Docks and war galleys need sea. Houses need land and cannot cover mineral veins. Buildings and
-                  defenses never move. The leader can demolish most of them, with no refund, but never a house, the
-                  warehouse, the food store, the treasury or the shipping depot.
-                </li>
-                <li>
-                  Claim adjacent land or sea when you need resources, space or weapon range. Claims cost country TNB,
-                  materials and time. Land is never captured, and the capital never changes.
+                  Claim unowned land or sea touching your country, even diagonally. A claim reserves country materials
+                  and treasury TNB. The plot becomes usable when your work finishes. You cannot capture another
+                  country’s land or move your capital.
                 </li>
               </ul>
             </Detail>
@@ -608,67 +626,73 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 </li>
                 {packLevels > 1 && (
                   <li>
-                    You can make your pack bigger, up to level {packLevels}. Each level adds {count(packLevelRoom)}{' '}
-                    items and is paid for at once, from your pack or from the warehouse: {packPrice} for each level the
-                    pack already has. Upgrade it on the pack itself, under Inventory or wherever the warehouse or the
-                    food store is open on the map. A bigger pack stays yours if you change countries.
+                    Upgrade your pack in Inventory up to level {packLevels}. Each upgrade adds room for{' '}
+                    {count(packLevelRoom)} items and costs {packPrice} times your current pack level. Pay from your pack
+                    or the warehouse. You keep your upgrades if you move countries.
                   </li>
                 )}
                 <li>
-                  A country has one warehouse, one food store, one treasury and one shipping depot. None can be built
-                  again or demolished. The warehouse and the food store grow by upgrading, up to level {levels}, and
-                  keep working while they are upgraded.
+                  The warehouse and the food store grow by upgrading, up to level {levels}, and keep working while they
+                  are upgraded.
                 </li>
                 <li>
-                  The warehouse holds {count(warehouseRoom)} items for each level: raw materials, refined goods and
-                  tools. The food store holds {count(foodRoom)} for each level. At level 1 it holds at least{' '}
-                  {catalog?.food_room_per_founder ?? 15} for each citizen the country started with. A country keeps its
-                  goods nowhere else.
+                  The warehouse holds {count(warehouseRoom)} items for each level, including raw materials, refined
+                  goods and tools. The food store holds {count(foodRoom)} for each level. At level 1 it holds at least{' '}
+                  {catalog?.food_room_per_founder ?? 15} for each citizen the country started with. Uncollected goods
+                  stay at the buildings that produced them.
                 </li>
                 <li>
-                  Nothing is ever lost or passed on for lack of room. A gather into a full pack stops. A full building
-                  stops. Crafted goods take the place of their materials. Collecting takes only what fits. Buying,
-                  sending and moving goods are refused when the receiving pack or store has no room.
+                  A gather stops when your pack fills. A full production building waits for collection. Crafted goods
+                  take the place of their materials. Collecting takes only what fits. Buying, sending and moving goods
+                  are refused when the receiving pack or store has no room.
                 </li>
                 <li>
                   Bread or smoked fish made from food in your pack comes back to your pack. Move it to the food store
                   before it can feed anyone.
                 </li>
                 <li>
-                  Personal trades use your pack and wallet. Country trades use the warehouse, the food store and the
-                  treasury. Any citizen can trade country goods or withdraw country goods and TNB; every action is
-                  recorded.
+                  Use Inventory to see your pack and both country stores together. Any citizen can withdraw country
+                  goods or treasury TNB. The country records each transfer.
+                </li>
+              </ul>
+            </Detail>
+            <Detail title="Trading at the marketplace">
+              <ul>
+                <li>
+                  Open the marketplace on the map. Browse For sale to buy goods or Wanted to fill another player’s buy
+                  order. Check Prices for price history and Trades for completed deals.
                 </li>
                 <li>
-                  Only you cancel your personal listings. Any citizen can cancel country goods listings. The leader
-                  manages country weapon listings.
+                  A personal trade uses your pack and wallet. A country trade uses shared stores and the treasury. Check
+                  the account and available space before confirming. A multi-item order goes through together or leaves
+                  everything unchanged.
+                </li>
+                <li>
+                  Buy orders set aside TNB. Sell listings reserve goods in their original storage. Use My listings to
+                  cancel your own orders. Any citizen can cancel country goods listings. Only the leader manages country
+                  weapon listings.
                 </li>
               </ul>
             </Detail>
             <Detail title="The job board">
               <ul>
                 <li>
-                  A job asks for goods and names the TNB it pays for them: 250 TNB for 500 lumber. Any citizen can post
-                  one for themselves, paid from their wallet, or for their country, paid from the treasury. Every
-                  country sees it on the job board.
+                  Open Job board to request goods from anyone in the tournament. Post a personal job from your wallet or
+                  a country job from the treasury. The full reward is set aside immediately.
                 </li>
                 <li>
-                  The whole reward is set aside when the job is posted. Each delivery is paid its share the moment it
-                  arrives: 120 of 500 lumber earns 120/500 of the reward. A delivery too small to earn 1 TNB is refused.
+                  You can deliver part of a request if the recipient has room. For example, delivering the first 120 of
+                  500 lumber for a 250 TNB reward earns 60 TNB. The board pays in whole TNB and rejects deliveries worth
+                  less than 1 TNB.
                 </li>
                 <li>
-                  Deliver from your pack and the TNB goes to your wallet, or from your country’s warehouse or food store
-                  and it goes to the treasury. The goods go to the pack of the player who posted the job, or to the
-                  warehouse or food store of the country that did.
+                  Deliver from your pack to earn TNB for yourself, or from country stores to earn it for the treasury.
+                  You cannot fill your own personal job. You can fill your country’s job from your pack, but not from
+                  its stores.
                 </li>
                 <li>
-                  You cannot fill your own job, and a country’s stores cannot fill its own job. Its citizens can, from
-                  their packs, and the treasury pays them.
-                </li>
-                <li>
-                  Only you take down your own job. Any citizen can take down their country’s. What a job has not paid
-                  out goes back to the wallet or treasury it came from, and the same happens to every job still open
-                  when the tournament ends.
+                  Only you can take down your personal job. Any citizen can take down a job for their country. Unpaid
+                  rewards return to the original wallet or treasury at cancellation or when the tournament ends.
                 </li>
               </ul>
             </Detail>
@@ -733,8 +757,8 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 <UserRound aria-hidden size={22} />
               </div>
               <p>
-                Every country starts with a house for each citizen, in the town on its capital. A new citizen is
-                accepted only while a house stands free, so build one first. More citizens also need more meals.
+                You start with one house per citizen. Build a spare house before accepting another player, and plan for
+                the extra meals.
               </p>
             </article>
             <article>
@@ -751,8 +775,8 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 </span>
               </div>
               <p>
-                A country of 5 costs <strong>{5 * immigration} TNB</strong> to join. An applicant pays it or asks the
-                treasury to. An invited player never pays: the treasury or the inviting leader does.
+                Joining a country of 5 costs <strong>{5 * immigration} TNB</strong>. If you apply, you pay from your
+                wallet on approval. If you’re invited, the leader or the treasury pays instead.
               </p>
             </article>
           </div>
@@ -765,40 +789,46 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 each of those citizens and three days of meals for them in the food store.
               </li>
               <li>
-                Later elections follow the tournament schedule. Only current citizens’ votes for current citizens count
-                at close.
+                Some tournaments have only the kickoff election. Check the schedule for later votes. Only current
+                citizens’ votes for current citizens count at close.
               </li>
               <li>
                 Ties choose randomly among tied candidates. With no votes, a current citizen is selected at random.
               </li>
               <li>
-                Leaders invite and remove citizens, demolish buildings and defenses, move and sell weapons, and launch
-                attacks. Any citizen can build. No removals during voting; a leader waits for a successor before moving.
+                The leader reviews applications, invites and removes citizens, manages demolition and directs attacks.
+                Any citizen can build. Leaders cannot remove citizens during an election or move countries until a
+                successor takes over.
               </li>
               <li>
-                Between elections, any citizen can call a vote at the town hall to replace the leader with another
-                citizen, so a leader who stopped playing does not hold the country back. It passes as soon as more than
-                half of the citizens are for it. The former leader stays a citizen.
+                Any citizen can propose a replacement at the town hall. More than half of all citizens must vote in
+                favor before time runs out. If half or more vote against, the proposal fails. A replaced leader stays a
+                citizen.
               </li>
             </ul>
           </Detail>
           <Detail title="Joining, moving and leaving">
             <ul>
               <li>
-                Apply to another country while staying in yours, or accept an invitation. Only one request to join can
-                be pending.
+                After kickoff, open Countries and choose Apply to join or Apply to move here. You stay in your current
+                country while you wait. You can have only one pending application or invitation.
               </li>
               <li>
-                A free house and the payment are checked together at acceptance. If either fails, you stay where you are
-                and your work remains untouched.
+                Have enough TNB in your wallet before you apply. If the fee rises while you wait, you must agree to the
+                higher price before the leader can approve you. If it falls, you pay the lower fee.
               </li>
               <li>
-                A successful move or removal settles work so far, then cancels the remainder. Unused country
-                reservations return; unused personal reservations are lost.
+                Leaders can invite players who are not enrolled in the tournament. The fee cannot exceed the amount
+                quoted in the invitation. Joining requires a free house, funds and room in the tournament for a new
+                player.
               </li>
               <li>
-                Your wallet, pack and personal listings stay yours. Buildings, weapons, defenses, stored production and
-                country listings stay with the old country.
+                A move or removal ends your unfinished work. Unused country materials and land funds go back to the
+                country, but unused personal reservations are lost. Finish work funded from your pack before moving.
+              </li>
+              <li>
+                You keep your wallet, pack and personal listings. Country property stays behind. If removed, you stay
+                enrolled and can apply to join a country again.
               </li>
             </ul>
           </Detail>
@@ -812,7 +842,7 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
         <div className="battle-board">
           <div className="battle-intro">
             <span className="eyebrow light">
-              <Swords aria-hidden size={14} /> Attacks at any time
+              <Swords aria-hidden size={14} /> During the tournament
             </span>
             <h3>
               Build it where it stands.
@@ -820,8 +850,8 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
               <em>Choose your target.</em>
             </h3>
             <p>
-              Attacks take two hours per plot to arrive. See the exact forecast before launching; defenses and repairs
-              can change the result before it lands. Every country can see attacks in flight.
+              Attacks take two hours per plot to arrive. The forecast shows what would happen right now. Repairs and new
+              defenses can change the outcome. All countries can see attacks in flight in Military.
             </p>
             <img
               alt="A timber catapult and a fortified stone wall stand ready in a forest clearing"
@@ -874,8 +904,9 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
               </span>
             </div>
             <p>
-              Defenses protect only their own plot, weakest first. Only health lost by the target changes the score.
-              Damage beyond its remaining health is wasted. Equal scores share a rank.
+              Defenses protect only their own plot. In this example a matching defense absorbs 30 points. Only health
+              lost by the target changes the score. Damage beyond its remaining health is wasted. Equal scores share a
+              rank.
             </p>
           </div>
         </div>
@@ -911,8 +942,9 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 built.
               </li>
               <li>
-                Battering rams and scorpions need no workshop. Advanced weapons need the country’s finished workshop but
-                are still built on their own tiles; fire throwers, bombards and war galleys also use oil.
+                Check the recipe’s research level and required facility first. A workshop is enough for some recipes.
+                Others require a factory, a coastal shipyard or a different facility. The build menu lists what’s
+                missing.
               </li>
               <li>
                 Only the leader launches an attack. Choose a rival weapon or production building on the map, select
@@ -925,50 +957,45 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 attacked.
               </li>
               <li>
-                A defense never moves and cannot be sold. It absorbs only its listed weapon categories on its plot,
-                weakest defense first. Ground is stopped by walls, Artillery by forts and bunkers, Sea by coastal
-                defenses, Air by anti-aircraft, and Missile by missile defenses. Fire bypasses wooden defenses marked
-                Burns. A barricade has 30 health and takes 40 minutes to build, a stone wall 100 health and two hours,
-                and a fortress 400 health and eight hours, before any workshop speed bonus.
+                A defense never moves and cannot be sold. Check the Stops label to see which categories it covers.
+                Matching defenses absorb damage first, starting with the weakest. Fire bypasses defenses marked Burns.
               </li>
             </ul>
           </Detail>
           <Detail title="Nuclear attacks">
             <p>
-              An atomic bomber is Air; a nuclear missile is Missile and can reach anywhere. Only defenses stopping that
-              category intercept it. The fallout shelter then absorbs remaining nuclear damage. Anything left hits every
-              weapon and production building on the target plot. Neighboring plots are unaffected. The forecast lists
-              each affected target.
+              Military shows nuclear projects to every country. The atomic bomber belongs to Air and the nuclear missile
+              to Missile. Only defenses stopping that category intercept it. The fallout shelter then absorbs remaining
+              nuclear damage. Anything left hits every weapon and production building on the target plot. Neighboring
+              plots are unaffected. The forecast lists each affected target.
             </p>
           </Detail>
           <Detail title="Health, recovery and standings">
             <ul>
               <li>
-                The score is target health taken from rivals minus target health lost. Defenses never count toward
-                score. There is no final battle: the clock ends the tournament with the running standings. Every attack
-                is in the war log.
+                Standings change as attacks land. Damage to defenses earns no points. The standings freeze at the
+                deadline with no extra battle. The war log records each attack.
               </li>
               <li>
                 Range counts whole plots to the target’s actual plot, including diagonals. A weapon has health equal to
-                its damage; production buildings have 50 per level. Unfinished things have no health and cannot be
+                its damage. Production buildings have 50 per level. Unfinished things have no health and cannot be
                 targeted. Houses, town buildings, the furnace and workshop cannot be attacked, even on a capital.
               </li>
               <li>
-                A damaged thing works in full until zero health. Then weapons cannot fire, defenses stop nothing and
-                production buildings stop producing, but stored goods can still be collected. Nothing is destroyed and
-                knocked-out targets cannot be attacked again until repaired. Any citizen can queue a repair: from zero
-                it costs half the ingredients and time, using the latest upgrade for a building above level one. Partial
-                damage costs that share, rounded up. Re-arming costs half a weapon’s ingredients and build time. Both
-                jobs can be finished early with TNB; repair never happens on its own.
+                Damaged equipment works at full strength until its health reaches zero. Then weapons cannot fire,
+                defenses stop nothing and production buildings stop producing, but stored goods can still be collected.
+                Nothing is destroyed and knocked-out targets cannot be attacked again until repaired. Any citizen can
+                queue a repair. From zero it costs half the ingredients and time, using the latest upgrade for a
+                building above level one. Partial damage costs that share, rounded up. Re-arming costs half a weapon’s
+                ingredients and build time. Both jobs can be finished early with TNB. Repairs never happen on their own.
               </li>
               <li>
-                The results also name the tournament’s top citizens across all countries: top gatherer, crafter,
-                builder, trader, settler, armorer and defender. Their figures stay private until the end, and equal
-                figures share an award.
+                You must belong to a country at the end to qualify for awards. The results name the top gatherer,
+                crafter, builder, trader, settler, armorer and defender across all countries. Ties share an award.
               </li>
               <li>
-                Remaining treasury is split among current citizens regardless of rank. Unfilled buy orders are refunded
-                to their source before that split.
+                Unfilled buy orders and unpaid job rewards are refunded first. Each country splits its remaining
+                treasury among its current citizens regardless of rank.
               </li>
               <li>
                 Land, opening-market purchases, immigration and speed-ups fund shared computer-game win rewards.
@@ -980,7 +1007,7 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
       </section>
       <section className="guide-chapter reference-shelf" id="guide-reference">
         <ChapterHeading number="05" title="The reference shelf.">
-          Look up a recipe or compare weapons when you need the details.
+          Times are per item before facility bonuses. Check Work for research progress and your actual queue time.
         </ChapterHeading>
         <Detail title={`Recipes${catalog ? ` · ${recipes.length} things to make` : ''}`}>
           {catalog ? (
@@ -1004,7 +1031,9 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                         </span>
                       </td>
                       <td>
-                        {Object.entries(recipe.inputs)
+                        {Object.entries(
+                          item === 'school' ? (catalog.balance?.school_costs?.['1'] ?? recipe.inputs) : recipe.inputs,
+                        )
                           .map(([good, amount]) => `${count(amount)} ${label(good).toLowerCase()}`)
                           .join(' + ')}
                       </td>
