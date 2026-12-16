@@ -1,6 +1,6 @@
 import {TribesStanding} from 'types/tribes';
 
-export interface PodiumStep {
+interface PodiumStep {
   rank: number;
   rows: TribesStanding[];
 }
@@ -12,7 +12,3 @@ export const podiumSteps = (standings: TribesStanding[]): PodiumStep[] =>
   [1, 2, 3]
     .map((rank) => ({rank, rows: standings.filter((row) => row.rank === rank)}))
     .filter((step) => step.rows.length > 0);
-
-// Whether another country finished on the same rank as this one
-export const isTied = (standings: TribesStanding[], row: TribesStanding) =>
-  standings.some((other) => other.rank === row.rank && other.tribe_id !== row.tribe_id);

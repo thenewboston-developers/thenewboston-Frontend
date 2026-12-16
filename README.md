@@ -120,14 +120,8 @@ To learn React, check out the [React documentation](https://reactjs.org/).
 
 ## Tribes
 
-Tribes lives at `/tribes` and `/tribes/tournaments/:id/:section`. Tournaments use real countries, elected leaders, a connected land-and-sea map, and a 16 × 16 tile view for each plot. Members gather and craft, place autonomous buildings, collect stored production, upgrade buildings, and grow permanent shelter. Infantry and the old per-plot building/worker limits are removed.
+The public lobby lives at `/tribes`. Each tournament uses `/tribes/tournaments/:id/:section`. Citizens elect leaders, research recipes, build towns and trade. Leaders can launch attacks throughout play. The Countries and History pages read the same running standings and can display older tournaments whose results are stored under `battle.standings`.
 
-The country screen supports anonymous open voting, public closed votes, invitations, applications and atomic moves with a population-based immigration fee. Every country begins with a warehouse, a food store and a treasury on its capital, and can never have a second of any of them: all of its room for goods is in the warehouse and the food store, and clicking either on the map opens the same shelves as the Inventory tab. Warehouse, food store and personal pack capacity includes sale commitments and reserved work. Gathered goods always go to the gatherer's pack, and crafted goods go back to where their materials came from. Personal trades use a wallet; country trades use its treasury. Weapons and defenses are built on the tile they stand on, from the build menu; only leaders move, aim and list weapons, and defenses are never moved or sold. World-map ranges count plots, including sea.
+The backend validates actions and settles tournaments. Keep the request UUID when retrying an action after an uncertain response. The client fetches plot details separately from `/api/tribes/plots/:plotId?tournament_id=:tournamentId`.
 
-The existing Redux identity, tournament routes, chat, country activity and durable action UUID retries remain in use. Plot detail is fetched separately from `/api/tribes/plots/:plotId?tournament_id=:tournamentId`; tiles never live in the full tournament response. No hidden richness appears in the plot view. The server validates every placement, storage movement, fee, permission and financial action. Uncertain responses retain their receipt until retried.
-
-Land, immigration, opening-market and speed-up revenue funds computer-game rewards at settlement. This frontend must ship with the matching backend and workers only after the documented Tribes cutover. It does not understand obsolete gameplay state. No production deployment is part of local development.
-
-Run `CI=true npm test -- --watchAll=false --runInBand --testPathPattern=Tribes` for country UI, placement, market permission, receipt recovery and private chat coverage. Also run `npm run typecheck`, `npm run lint:fix`, `npm run prettier` and `npm run build`.
-
-<!-- Tribes v3: placeholder for upcoming frontend changes. -->
+Run `CI=true npm test -- --watchAll=false --runInBand --testPathPattern=Tribes` for the game tests. Also run `npm run typecheck`, `npm run lint:fix`, `npm run prettier` and `npm run build`.

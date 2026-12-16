@@ -1,6 +1,6 @@
 import {TribesStanding} from 'types/tribes';
 
-import {isTied, podiumSteps} from './podium';
+import {podiumSteps} from './podium';
 
 const standings = (...ranks: number[]): TribesStanding[] =>
   ranks.map((rank, index) => ({
@@ -48,10 +48,4 @@ test('keeps every country tied for third on the podium', () => {
     [2, [2]],
     [3, [3, 4, 5]],
   ]);
-});
-
-test('knows which countries share their rank', () => {
-  const rows = standings(1, 1, 1, 4);
-  expect(isTied(rows, rows[0])).toBe(true);
-  expect(isTied(rows, rows[3])).toBe(false);
 });

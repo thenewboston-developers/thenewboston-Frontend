@@ -236,7 +236,7 @@ test('finds the lowest offer and the best paid request for an item', () => {
 });
 
 test('says what a listed weapon does, and where it stands only to its own country', () => {
-  const sold = {controller_id: null, item: 'catapult', quantity: 1, size: 3, valid_target_ids: []};
+  const sold = {controller_id: null, item: 'catapult', quantity: 1, size: 3};
   state.units = [
     {...sold, id: 9, listing_id: 23, plot_id: 1, tribe_id: 1, x: 4, y: 6},
     {...sold, id: 10, listing_id: 24, plot_id: 3, tribe_id: 2, x: 1, y: 1},

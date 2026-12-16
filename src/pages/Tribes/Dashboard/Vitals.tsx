@@ -96,8 +96,7 @@ const Vital = ({
   );
 };
 
-// The four things a country lives on: houses for its citizens, meals for them, land to work and arms for the final
-// battle
+// The country's housing, food, land and army at a glance.
 const Vitals = ({
   canPlay,
   go,

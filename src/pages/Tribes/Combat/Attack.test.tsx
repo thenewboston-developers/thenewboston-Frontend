@@ -72,7 +72,6 @@ const weapon = (id: number, values: Partial<TribesUnit> = {}): TribesUnit => ({
   quantity: 1,
   size: 3,
   tribe_id: 1,
-  valid_target_ids: [],
   x: 1,
   y: 1,
   ...values,

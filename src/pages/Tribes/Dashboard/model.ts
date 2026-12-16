@@ -13,6 +13,7 @@ import {
   storeSummaries,
   waitingOutput,
 } from '../Inventory/model';
+import {isOperational} from '../Military/model';
 import {placeName} from '../places';
 import {clock, isMeal, workQueue} from '../Workers/model';
 
@@ -127,7 +128,7 @@ const feedStep = (state: TribesState, tribe: Tribe, stray: number) => {
 };
 
 // The meals in the food store against what the country eats before the tournament ends. Citizens eat only from the food
-// store, so meals in packs are not counted. `fill` and `mark` place the stock and the battle on one bar, as shares of
+// store, so meals in packs are not counted. `fill` and `mark` place the stock and deadline on one bar, as shares of
 // its width.
 export const mealsVital = (state: TribesState, tribe: Tribe, now: number, canPlay: boolean) => {
   const daily = tribe.members.length * state.catalog.food_per_member_day;
@@ -177,22 +178,11 @@ export const landVital = (state: TribesState, tribe: Tribe, canPlay: boolean) =>
   return {action, buildings, note, plots: plots.length, settling, standing};
 };
 
-// Finished weapons can be sent while alive, armed and off the market.
-const readyWeapons = (state: TribesState, tribe: Tribe) =>
-  state.units.filter(
-    (unit) =>
-      unit.tribe_id === tribe.id &&
-      !!state.catalog.units[unit.item] &&
-      unit.listing_id == null &&
-      unit.armed !== false &&
-      (unit.health ?? state.catalog.units[unit.item].damage) > 0,
-  );
-
 export const armyVital = (state: TribesState, tribe: Tribe, canPlay: boolean) => {
   const units = state.units.filter((unit) => unit.tribe_id === tribe.id);
   const weapons = units.filter((unit) => state.catalog.units[unit.item]);
   const defenses = total(units.filter((unit) => state.catalog.defenses[unit.item] !== undefined));
-  const ready = total(readyWeapons(state, tribe));
+  const ready = total(weapons.filter(isOperational));
   const guard = defenses
     ? ` ${plural(defenses, 'defense')} ${defenses === 1 ? 'protects its plot' : 'protect their plots'}.`
     : '';
@@ -238,7 +228,9 @@ const incomingNeed = (state: TribesState, tribe: Tribe): BriefingItem | null => 
 };
 
 const armyNeed = (state: TribesState, tribe: Tribe, lastDay: boolean): BriefingItem | null => {
-  const ready = readyWeapons(state, tribe);
+  const ready = state.units.filter(
+    (unit) => unit.tribe_id === tribe.id && !!state.catalog.units[unit.item] && isOperational(unit),
+  );
   if (!ready.length) return null;
   return {
     action: {section: 'world', text: 'Choose a target'},

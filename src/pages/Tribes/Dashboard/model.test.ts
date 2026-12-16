@@ -15,15 +15,13 @@ const unit = (item: string, values: Partial<TribesUnit> = {}): TribesUnit => ({
   plot_id: 1,
   quantity: 1,
   size: 1,
-  target_id: null,
   tribe_id: 1,
-  valid_target_ids: [],
   x: 0,
   y: 0,
   ...values,
 });
 
-// A country with nothing pressing: fed past the battle and its player at work
+// A country with nothing pressing: fed past the deadline and its player at work
 const settled = () => {
   const state = testState();
   state.tribes[0].food = 100;
@@ -166,7 +164,7 @@ describe('meals', () => {
     expect(vital.mark).toBe(1);
   });
 
-  test('says when the meals run out before the final battle', () => {
+  test('says when the meals run out before the deadline', () => {
     const vital = meals(24);
     expect(vital.note).toEqual({
       signal: 'warn',
@@ -176,14 +174,14 @@ describe('meals', () => {
     expect(vital.mark).toBe(1);
   });
 
-  test('marks the battle inside the bar once the meals outlast it', () => {
+  test('marks the deadline inside the bar once the meals outlast it', () => {
     const vital = meals(42);
     expect(vital.note).toEqual({signal: 'good', text: 'Lasts 7 days at 6 a day, past the end of the tournament.'});
     expect(vital.fill).toBe(1);
     expect(vital.mark).toBeCloseTo(6.5 / 7);
   });
 
-  test('keeps the battle mark readable however large the surplus', () => {
+  test('keeps the deadline mark readable however large the surplus', () => {
     const vital = meals(5000);
     expect(vital.fill).toBe(1);
     expect(vital.mark).toBeCloseTo(1 / 1.5);
@@ -208,7 +206,7 @@ describe('meals', () => {
     expect(vital.note.signal).toBe('alert');
   });
 
-  test('drops the battle mark once the cutoff has passed', () => {
+  test('drops the deadline mark once the cutoff has passed', () => {
     const vital = meals(3, undefined, Date.parse('2026-12-17T00:00:01Z'));
     expect(vital.mark).toBeNull();
     expect(vital.note).toEqual({signal: 'plain', text: 'Lasts under a day at 6 a day.'});
@@ -230,7 +228,7 @@ describe('meals', () => {
     expect(vital.action).toEqual({primary: true, section: 'world?plot=1&place=food_store', text: 'Store your meals'});
   });
 
-  test('only shows the food store when it is stocked past the battle, or to someone who cannot play', () => {
+  test('only shows the food store when it is stocked past the deadline, or to someone who cannot play', () => {
     const look = {primary: false, section: 'world?plot=1&place=food_store', text: 'See the food store'};
     expect(meals(42, withTown).action).toEqual(look);
     expect(meals(0, withTown, NOW, false).action).toEqual(look);
@@ -293,7 +291,7 @@ describe('army', () => {
   });
 
   test('shows ready weapons regardless of retired standing aims', () => {
-    expect(army([unit('catapult', {target_id: 2}), unit('stone_wall'), unit('stone_wall')])).toMatchObject({
+    expect(army([unit('catapult'), unit('stone_wall'), unit('stone_wall')])).toMatchObject({
       action: {primary: true, section: 'world', text: 'Choose a target'},
       defenses: 2,
       ready: 1,
@@ -331,7 +329,7 @@ describe('army', () => {
     });
   });
 
-  test('only opens Military for a citizen who cannot aim, and for someone who cannot play', () => {
+  test('only opens Military for a citizen who cannot launch attacks, and for someone who cannot play', () => {
     const citizen = (state: TribesState) => {
       state.tribes[0].leader_id = 2;
     };
@@ -581,7 +579,7 @@ describe('briefing', () => {
     expect(keys(state)[0]).toBe('output');
   });
 
-  test('warns a day before the meals run out, unless the battle comes first', () => {
+  test('warns a day before the meals run out, unless the deadline comes first', () => {
     const state = settled();
     state.tribes[0].food = 3;
     expect(brief(state).items[0]).toMatchObject({
@@ -671,7 +669,7 @@ describe('briefing', () => {
   test('offers a launch while preserving urgent food needs, including the last day', () => {
     const state = settled();
     state.tribes[0].hungry = true;
-    state.units = [unit('catapult'), unit('catapult'), unit('catapult', {target_id: 2})];
+    state.units = [unit('catapult'), unit('catapult'), unit('catapult')];
     const lastDay = Date.parse(state.tournament.ends_at) - HOUR;
     expect(brief(state, lastDay).items[0].key).toBe('hungry');
     expect(line(state, 'army')).toMatchObject({

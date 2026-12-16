@@ -165,10 +165,8 @@ const Standing = ({
         disabled={!canPlay || busy}
         fixed={{building_id: building.id, item: chosen, plot_id: plotId}}
         onSuccess={() => setKeep('')}
-        resetOnSuccess={false}
         submit={submit}
         submitDisabled={!researched}
-        transform={(data) => ({...data, keep: Number(data.keep)})}
       >
         <S.Step aria-label="What to keep making" role="radiogroup">
           <S.StepLabel>What to keep making</S.StepLabel>

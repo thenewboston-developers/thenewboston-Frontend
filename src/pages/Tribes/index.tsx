@@ -195,7 +195,7 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
   const startsAt = state ? new Date(state.tournament.starts_at).getTime() : 0;
   const endsAt = state ? new Date(state.tournament.ends_at).getTime() : 0;
   const active = status === 'active' && now < endsAt;
-  // The lobby is the overview while tribes form, and the battle report is the overview once a tournament is over
+  // The lobby is the overview while tribes form, and the final standings is the overview once a tournament is over
   let selected = tab;
   if (tab === 'home' && status === 'upcoming') selected = 'rosters';
   if (tab === 'home' && status === 'finished') selected = 'history';
@@ -459,7 +459,7 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
     navigate(`/tribes/tournaments/${tournamentId}/home${location.search}`, {replace: true});
   }, [loaded, location.search, navigate, section, tournamentId]);
 
-  // The tribe page was folded into the rosters and the battle report into the overview, and Production and My pack
+  // The tribe page was folded into the rosters and the final standings into the overview, and Production and My pack
   // became Work and Inventory. An address from then is rewritten to where its contents went, keeping what it asked
   // that page to open on, such as `?craft=bread`.
   useEffect(() => {
@@ -698,8 +698,8 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
             <S.Phases aria-label="Tournament timeline">
               {[
                 ['Setup and election', `Until ${day(state.tournament.starts_at)}`],
-                ['Build and trade', `${day(state.tournament.starts_at)} — ${day(state.tournament.ends_at)}`],
-                ['The Great War', day(state.tournament.ends_at)],
+                ['Build, trade and defend', `${day(state.tournament.starts_at)} — ${day(state.tournament.ends_at)}`],
+                ['Tournament ends', day(state.tournament.ends_at)],
                 ['History', 'Results revealed'],
               ].map(([title, note], index) => (
                 <S.Phase $state={phaseState(index)} key={title}>

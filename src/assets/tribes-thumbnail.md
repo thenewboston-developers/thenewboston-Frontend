@@ -2,7 +2,7 @@
 
 `src/assets/tribes-thumbnail.webp` is the 900 × 600 Games list artwork: a sunlit stone-and-timber hilltop settlement with an open gateway and golden banner overlooking a turquoise river valley. Warm stone, slate roofs, and a strong architectural silhouette make the settlement readable at card size. The quiet upper-left mountain area leaves room for the card badge.
 
-Created with the built-in image generation tool at 1536 × 1024, then exported with `cwebp -q 86 -m 6 -resize 900 600`. The original PNG is kept outside the repository; the previous SVG illustration is retained.
+Created with the built-in image generation tool at 1536 × 1024, then exported with `cwebp -q 86 -m 6 -resize 900 600`. The original PNG is kept outside the repository.
 
 ## Generation prompt
 

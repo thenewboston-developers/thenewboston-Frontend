@@ -1,29 +1,27 @@
 import {Tribe, TribesState} from 'types/tribes';
 
 import {isTown} from '../common';
+import {standingsFor} from '../History/standings';
 
 // What every player can see of every country, side by side. Treasuries and stores are private, so they are not here.
 export type Measure = 'attack' | 'buildings' | 'citizens' | 'defense' | 'land' | 'score';
 export interface CountryRow {
-  // The damage the country's weapons deal in the battle, before the defenses of the country they hit
   attack: number;
   // Buildings standing or being built, not counting houses and the town every country starts with
   buildings: number;
   citizens: number;
   country: Tribe;
-  // The damage the country's defenses block in the battle
   defense: number;
   // Houses nobody lives in, which is what lets another player join
   free: number;
   land: number;
-  // The battle's result, once it has been fought: damage dealt minus damage taken
   score: number | null;
 }
 
 export const MEASURES: {key: Measure; name: string; note: string}[] = [
-  {key: 'score', name: 'Battle score', note: 'Damage dealt in the battle minus damage taken'},
-  {key: 'attack', name: 'Attack', note: 'Damage all of the country’s weapons deal, before the defenses they hit'},
-  {key: 'defense', name: 'Defense', note: 'Damage the country’s defenses block in the battle'},
+  {key: 'score', name: 'Score', note: 'Damage dealt minus damage taken, excluding damage to defenses'},
+  {key: 'attack', name: 'Attack', note: 'Total damage of finished weapons that are not for sale'},
+  {key: 'defense', name: 'Defense', note: 'Combined strength of the country’s defenses at full health'},
   {key: 'land', name: 'Land', note: 'Plots the country holds'},
   {key: 'buildings', name: 'Buildings', note: 'Buildings standing or being built, besides houses and the town'},
   {key: 'citizens', name: 'Citizens', note: 'Citizens, out of the houses the country has'},
@@ -31,7 +29,8 @@ export const MEASURES: {key: Measure; name: string; note: string}[] = [
 
 export const compareCountries = (state: TribesState): CountryRow[] => {
   const {catalog} = state;
-  const standings = new Map((state.battle?.standings ?? []).map((row) => [row.tribe_id, row.score]));
+  const scores = state.tournament.status === 'upcoming' ? [] : standingsFor(state);
+  const standings = new Map(scores.map((row) => [row.tribe_id, row.score]));
   return state.tribes.map((country) => {
     const plots = state.plots.filter((plot) => plot.tribe_id === country.id);
     // A weapon listed for sale fights for nobody until it is bought
@@ -55,7 +54,6 @@ export const compareCountries = (state: TribesState): CountryRow[] => {
   });
 };
 
-// The measures worth a column: the battle score only once there is one
 export const measuresFor = (rows: CountryRow[]) =>
   MEASURES.filter(({key}) => key !== 'score' || rows.some((row) => row.score !== null));
 

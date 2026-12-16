@@ -7,6 +7,8 @@ import {placeName} from '../places';
 import * as S from '../Styles';
 import {clock} from '../Workers/model';
 
+import {isOperational} from './model';
+
 const Defenses = ({
   canPlay,
   go,
@@ -45,9 +47,7 @@ const Defenses = ({
             weapon &&
             origin &&
             unit.tribe_id !== tribe.id &&
-            unit.listing_id == null &&
-            unit.health !== 0 &&
-            unit.armed !== false &&
+            isOperational(unit) &&
             (weapon.unlimited_range || distance(origin, plot) <= weapon.range)
           );
         });
