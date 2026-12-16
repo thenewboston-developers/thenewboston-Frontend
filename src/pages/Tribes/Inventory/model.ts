@@ -135,8 +135,13 @@ const PLURALS: Record<string, string> = {
   animal_hide: 'animal hides',
   axe: 'axes',
   iron_ingot: 'iron ingots',
+  missile_works: 'missile works',
   pickaxe: 'pickaxes',
+  rocket_artillery: 'rocket artillery',
+  sea_mines: 'sea mines',
   stone_block: 'stone blocks',
+  tank_traps: 'tank traps',
+  trench_and_barbed_wire: 'trenches and barbed wire',
 };
 
 // The goods a stock holds, the most of first
@@ -168,7 +173,19 @@ export const pluralName = (catalog: TribesState['catalog'], item: string) => {
   const name = label(item).toLowerCase();
   if (PLURALS[item]) return PLURALS[item];
   if (!catalog.units[item] && !catalog.defenses[item] && !catalog.buildings[item]) return name;
+  if (/[^aeiou]y$/.test(name)) return `${name.slice(0, -1)}ies`;
   return name.endsWith('s') ? `${name}es` : `${name}s`;
+};
+
+// Several things by name, the most of first: "12 barricades, 2 tanks and 1 house"
+export const tally = (catalog: TribesState['catalog'], items: string[]) => {
+  const totals = new Map<string, number>();
+  items.forEach((item) => totals.set(item, (totals.get(item) ?? 0) + 1));
+  return listText(
+    Array.from(totals)
+      .sort((a, b) => b[1] - a[1])
+      .map(([item, held]) => `${count(held)} ${held === 1 ? label(item).toLowerCase() : pluralName(catalog, item)}`),
+  );
 };
 
 // "lumber", "lumber and buildings", "fire throwers, bombards and war galleys"

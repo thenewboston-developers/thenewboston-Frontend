@@ -118,6 +118,13 @@ export const DeckOrders = styled.div`
   min-width: 0;
 `;
 
+// The buttons beside the list's name
+export const DeckTools = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+`;
+
 // How many of the weapons fight, under the last row of the list
 export const DeckSum = styled.p`
   color: ${palette.faint};
@@ -195,6 +202,11 @@ export const ForceMain = styled.button`
   &:focus-visible {
     box-shadow: ${shadows.focus};
     outline: none;
+  }
+
+  &[aria-disabled='true'] {
+    cursor: not-allowed;
+    opacity: 0.55;
   }
 `;
 

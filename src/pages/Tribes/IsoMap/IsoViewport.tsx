@@ -33,6 +33,7 @@ import {
   Bounds,
   clampView,
   fitBounds,
+  GroundPoint,
   IsoView,
   panBy,
   project,
@@ -69,7 +70,7 @@ export interface MapPick {
   point: {h: number; x: number; y: number};
   // An object picked directly, for taps on tall objects
   objectId: number | null;
-  // Shift was held, which asks for more of the same
+  // Shift, Ctrl or ⌘ was held, which asks for more of the same
   shift: boolean;
   source: 'keyboard' | 'pointer';
 }
@@ -83,16 +84,28 @@ export interface MapPin {
   rect: Rect;
 }
 
+// The ground a drag has drawn over: where it began, always on the plot, and where the pointer is, which may lie past
+// the plot's edge
+export interface MapDrawing {
+  from: GroundPoint;
+  to: GroundPoint;
+}
+
 export interface IsoViewportProps {
   // A box at the frame's top left that something floats over; the pin's buttons stay clear of it
   avoid?: FrameSize | null;
   bounds: Bounds;
+  // More buttons for the map, below its own
+  buttons?: ReactNode;
   // Shows a compass and marks the map's four sides with its letters, where rows count south and columns count east
   compass?: boolean;
   // Moves the keyboard cursor here, such as to the selection
   cursor?: Cell | null;
   data: PlotSceneData;
   describe: (cell: Cell) => string;
+  // Every drag that begins on the plot draws, a finger's too. Otherwise only one that begins with Shift, Ctrl or ⌘
+  // held does, and the rest move the view. Two fingers always move it.
+  drawing?: boolean;
   grid: PickGrid;
   height: string;
   // Read out by screen readers, together with the label
@@ -108,6 +121,8 @@ export interface IsoViewportProps {
   // A finger is dragging the pin: the ground under the finger, which may lie past the plot's edge, and null once it
   // lets go
   onCarry?: (pick: MapPick | null) => void;
+  // A drag is drawing over the ground. `done` says the pointer was let go there; null says the drawing was given up.
+  onDraw?: (drawing: MapDrawing | null, done: boolean) => void;
   // What a resting mouse or pen is over, or the keyboard cursor while the keyboard leads; null when neither is
   onHover?: (pick: MapPick | null) => void;
   onPick?: (pick: MapPick) => void;
@@ -148,10 +163,12 @@ const IsoViewport = (props: IsoViewportProps) => {
   const {
     avoid = null,
     bounds,
+    buttons,
     compass = false,
     cursor: cursorHint,
     data,
     describe,
+    drawing = false,
     grid,
     height,
     help,
@@ -162,6 +179,7 @@ const IsoViewport = (props: IsoViewportProps) => {
     objectPicking = false,
     onCancel,
     onCarry,
+    onDraw,
     onHover,
     onPick,
     phoneHeight,
@@ -256,13 +274,14 @@ const IsoViewport = (props: IsoViewportProps) => {
   );
 
   // Vertical swipes scroll the page while the map shows everything from top to bottom, as it does at the fitted zoom,
-  // and pan the map once part of it lies above the frame or below it, which includes under a row of buttons
+  // and pan the map once part of it lies above the frame or below it, which includes under a row of buttons. And
+  // while its drags draw, every finger on it is the map's.
   const touchAction = useMemo(() => {
-    if (!view || !viewport.height) return 'none';
+    if (!view || !viewport.height || drawing) return 'none';
     const box = screenBox(view, viewport, bounds);
     return box.top >= -1 && box.bottom <= openPart(viewport, inset).height + 1 ? 'pan-y' : 'none';
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [boundsKey, inset, view, viewport]);
+  }, [boundsKey, drawing, inset, view, viewport]);
 
   const zoomLimits = useMemo(() => {
     if (!view || !viewport.width) return {canIn: false, canOut: false};
@@ -405,6 +424,12 @@ const IsoViewport = (props: IsoViewportProps) => {
   };
 
   const {dragging, handlers, lastInput} = useMapGestures<IsoView>({
+    // Only a drag that begins on the plot draws, so one that begins beside it still moves the view
+    drawsAt: (point, adding) => {
+      if (!onDraw || !view || !(drawing || adding)) return false;
+      const ground = unproject(view, viewport, point.x, point.y);
+      return ground.x >= 0 && ground.y >= 0 && ground.x < grid.columns && ground.y < grid.rows;
+    },
     frameRef,
     interactive: true,
     // The ground under the finger, on the plot or past its edge: what is carried stops at the edge by itself
@@ -435,6 +460,13 @@ const IsoViewport = (props: IsoViewportProps) => {
       if (!keyboard) return;
       setKeyboard(false);
       onHover?.(null);
+    },
+    onDraw: (from, to, done) => {
+      if (!view) return;
+      onDraw?.(
+        to && {from: unproject(view, viewport, from.x, from.y), to: unproject(view, viewport, to.x, to.y)},
+        done,
+      );
     },
     onHover: (point, pointerType) => {
       if (!point) {
@@ -613,6 +645,9 @@ const IsoViewport = (props: IsoViewportProps) => {
       </S.Tooltip>
     );
   };
+
+  let cursorStyle = drawing ? 'crosshair' : 'pointer';
+  if (dragging) cursorStyle = 'grabbing';
 
   // Fit the view for a new map, and again on resize until the player moves it; a moved view keeps the keyboard cursor in
   // the frame. Either way the ground under a resting mouse changes. The map's buttons can move to another edge as the
@@ -819,7 +854,7 @@ const IsoViewport = (props: IsoViewportProps) => {
 
   return (
     <S.Frame
-      $cursor={dragging ? 'grabbing' : 'pointer'}
+      $cursor={cursorStyle}
       $height={height}
       $interactive
       $phoneHeight={phoneHeight}
@@ -923,6 +958,7 @@ const IsoViewport = (props: IsoViewportProps) => {
         <S.ControlButton aria-label="Show the whole map" onClick={fit} title="Show everything (Home)" type="button">
           <Maximize size={16} />
         </S.ControlButton>
+        {buttons}
       </S.Controls>
       {hint && (
         <S.Hint $raisedOnPhones role="status">

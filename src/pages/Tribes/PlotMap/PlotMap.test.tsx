@@ -257,3 +257,102 @@ test('outlines on the map the resource the key to the ground points at, and leav
   expect(container).not.toHaveTextContent('In the ground');
   expect(mockViewport.props!.marks.shown).toBeUndefined();
 });
+
+describe('several spots for the same thing', () => {
+  const onBuildPlan = jest.fn();
+  const onPlan = jest.fn();
+  const draw = async (from: [number, number], to: [number, number], done = true) =>
+    act(async () => mockViewport.props!.onDraw!({from: {x: from[0], y: from[1]}, to: {x: to[0], y: to[1]}}, done));
+  const show = async (plan: {x: number; y: number}[] | null, most = 100, shown = detail) =>
+    render('house', {detail: shown, onBuildPlan, onPlan, placing: {item: 'house', several: {most, plan}}});
+
+  test('start with the switch, which also goes back to one at a time', async () => {
+    await show(null);
+    expect(mockViewport.props!.drawing).toBe(false);
+    await act(async () => button('Several').click());
+    expect(onPlan).toHaveBeenLastCalledWith([]);
+    await show([]);
+    expect(button('Several')).toHaveAttribute('aria-pressed', 'true');
+    expect(mockViewport.props!.drawing).toBe(true);
+    await act(async () => button('Several').click());
+    expect(onPlan).toHaveBeenLastCalledWith(null);
+  });
+
+  test('are added by a click and taken away by another, and build nothing yet', async () => {
+    await show([{x: 0, y: 0}]);
+    await choose(at(5, 5));
+    expect(onPlan).toHaveBeenLastCalledWith([
+      {x: 0, y: 0},
+      {x: 4, y: 4},
+    ]);
+    await choose(at(1.5, 1.5));
+    expect(onPlan).toHaveBeenLastCalledWith([]);
+    expect(onBuild).not.toHaveBeenCalled();
+    // Shift and Enter build them all
+    await choose(at(1.5, 1.5, 'key', true));
+    expect(onBuildPlan).toHaveBeenCalledTimes(1);
+  });
+
+  test('are drawn out by a drag, which shows what fits and what does not before it ends', async () => {
+    await show([], 100, built);
+    await draw([5, 11], [13, 11], false);
+    const ghosts = mockViewport.props!.marks.ghosts!;
+    expect(ghosts.filter((entry) => entry.valid).map((entry) => entry.x)).toEqual([4, 6, 8, 12]);
+    expect(ghosts.filter((entry) => !entry.valid).map((entry) => entry.x)).toEqual([10]);
+    expect(onPlan).not.toHaveBeenCalled();
+    await draw([5, 11], [13, 11]);
+    expect(onPlan).toHaveBeenCalledTimes(1);
+    expect(onPlan.mock.calls[0][0]).toHaveLength(4);
+    // A drag a second finger gives up adds nothing
+    await draw([5, 3], [13, 3], false);
+    await act(async () => mockViewport.props!.onDraw!(null, false));
+    expect(onPlan).toHaveBeenCalledTimes(1);
+  });
+
+  test('stop at the most that can be built', async () => {
+    await show([{x: 0, y: 0}], 2);
+    await draw([5, 5], [13, 5]);
+    expect(onPlan.mock.calls[0][0]).toHaveLength(2);
+    await show([{x: 0, y: 0}], 1);
+    await hover(8, 8);
+    // Nothing follows the pointer, as no more can be chosen
+    expect(ghost()).toBeFalsy();
+    expect(container).toHaveTextContent('No more can be built at once.');
+  });
+});
+
+describe('several things on the plot', () => {
+  const onGroup = jest.fn();
+  const onSelect = jest.fn();
+  const wall: TribesBuilding = {...house, id: 6, item: 'stone_wall', size: 1, x: 4, y: 5};
+  const town: TribesPlotDetail = {...detail, buildings: [house, wall]};
+  const show = async (group: number[] | null, groupMost = 100) =>
+    render('house', {detail: town, group, groupMost, onGroup, onSelect, placing: null});
+
+  test('are added and taken away one by one once several are selected, and bare ground changes nothing', async () => {
+    await show([5]);
+    await choose(at(4.5, 5.5));
+    expect(onGroup).toHaveBeenLastCalledWith([5, 6]);
+    await choose(at(11, 11));
+    expect(onGroup).toHaveBeenLastCalledWith([]);
+    await choose(at(1, 1));
+    expect(onGroup).toHaveBeenCalledTimes(2);
+    expect(onSelect).not.toHaveBeenCalled();
+    // As many as one order can name
+    await show([5], 1);
+    await choose(at(4.5, 5.5));
+    expect(onGroup).toHaveBeenLastCalledWith([5]);
+  });
+
+  test('are taken in by a box, and selected one at a time without Shift', async () => {
+    await show(null);
+    await choose(at(4.5, 5.5));
+    expect(onSelect).toHaveBeenLastCalledWith({id: 6, kind: 'entity'});
+    await choose(at(4.5, 5.5, 'mouse', true));
+    expect(onGroup).toHaveBeenLastCalledWith([6]);
+    await act(async () => mockViewport.props!.onDraw!({from: {x: 2, y: 2}, to: {x: 11.5, y: 11.5}}, true));
+    expect(onGroup.mock.calls[1][0].sort()).toEqual([5, 6]);
+    await show([5, 6]);
+    expect(mockViewport.props!.marks.group).toHaveLength(2);
+  });
+});

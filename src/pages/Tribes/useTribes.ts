@@ -18,7 +18,8 @@ const POLL = 15000;
 
 // A new namespace deliberately excludes receipts saved by the retired game model.
 const pendingKey = (userId: number, tournamentId: number) => `tribes:tournaments:pending:${userId}:${tournamentId}`;
-// Structured receipts are limited to market orders, uploaded image IDs and selected attack weapon IDs.
+// Structured receipts are limited to market orders, uploaded image IDs, selected attack weapon IDs, and the tiles,
+// moves, jobs and buildings of an order for several things.
 const isOrder = (field: unknown) =>
   Array.isArray(field) &&
   field.every(
@@ -28,9 +29,18 @@ const isOrder = (field: unknown) =>
       !Array.isArray(line) &&
       Object.values(line).every((value) => Number.isSafeInteger(value)),
   );
-// A message lists the pictures uploaded for it by their ids
-const isImageList = (field: unknown) =>
+// A message lists the pictures uploaded for it by their ids, and other actions list what they name the same way
+const isIdList = (field: unknown) =>
   Array.isArray(field) && field.length > 0 && field.every((id) => Number.isSafeInteger(id) && id > 0);
+
+// The one list of different ids each of these actions names what it is about by
+const ID_LISTS: Record<string, string> = {
+  cancel_builds: 'job_ids',
+  demolish_buildings: 'building_ids',
+  launch_attack: 'unit_ids',
+};
+// The one list of lines of numbers each of these actions carries
+const LINES: Record<string, string> = {move_units: 'moves', queue_builds: 'tiles'};
 
 const readPending = (userId: number | null, tournamentId: number): TribesActionData | null => {
   if (!userId) return null;
@@ -52,10 +62,10 @@ const readPending = (userId: number | null, tournamentId: number): TribesActionD
           typeof field === 'string' ||
           typeof field === 'number' ||
           (key === 'orders' && isOrder(field)) ||
-          (key === 'image_ids' && isImageList(field)) ||
-          (key === 'unit_ids' &&
-            value.action === 'launch_attack' &&
-            isImageList(field) &&
+          (key === 'image_ids' && isIdList(field)) ||
+          (LINES[value.action] === key && isOrder(field) && (field as unknown[]).length > 0) ||
+          (ID_LISTS[value.action] === key &&
+            isIdList(field) &&
             new Set(field as number[]).size === (field as number[]).length),
       )
     )
