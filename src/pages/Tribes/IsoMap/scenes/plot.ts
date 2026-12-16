@@ -39,7 +39,7 @@ import {boxesInFront, PickBox} from '../picking';
 
 import {hash, isDressed} from './dressing';
 import {TERRAIN_COLORS} from './terrain';
-import {GhostProblem, PlotEntity, PlotMarks, PlotSceneData, REACH_COLOR, Rect, WORK_COLOR} from './types';
+import {GhostProblem, PlotEntity, PlotGhost, PlotMarks, PlotSceneData, REACH_COLOR, Rect, WORK_COLOR} from './types';
 
 const SIZE = 16;
 const TILE_DEPTH = 0.22;
@@ -82,7 +82,29 @@ const standBack = (size: number, scale: number, ...parts: Object3D[]) => {
   return lot;
 };
 
+// The see-through paint of what is being placed: one for where it fits and one for where it does not
+const ghostPaint = (color: string) => {
+  const paint = new MeshStandardMaterial({
+    color,
+    depthWrite: true,
+    flatShading: true,
+    opacity: 0.78,
+    roughness: 0.8,
+    transparent: true,
+  });
+  // Every model in hand wears it, so it outlives each of them
+  paint.userData.shared = true;
+  return paint;
+};
+
 const tileKey = (x: number, y: number) => y * SIZE + x;
+
+const tilesOf = (rect: Rect): CellMark[] =>
+  Array.from({length: rect.d * rect.w}, (_, index) => ({
+    h: 0,
+    x: rect.x + (index % rect.w),
+    y: rect.y + Math.floor(index / rect.w),
+  }));
 
 // Everything that decides how an entity is drawn. `links` are the sides on which a wall carries on into its neighbours.
 const entityKey = (entity: PlotEntity, links: string) =>
@@ -146,6 +168,13 @@ const scaffold = (size: number, height: number, front: boolean) => {
   return bakedGroup(bakeModel(group(...parts)));
 };
 
+// A see-through model of something that is yet to be placed
+interface GhostBody {
+  body: Group;
+  height: number;
+  key: string;
+}
+
 interface Placed {
   entity: PlotEntity;
   height: number;
@@ -167,7 +196,9 @@ export class PlotScene {
 
   private entities = new Map<number, Placed>();
 
-  private ghost: {body: Group; height: number; key: string; material: MeshStandardMaterial} | null = null;
+  private ghostBodies: GhostBody[] = [];
+
+  private ghostPaints = {fits: ghostPaint('#d4f2cf'), refused: ghostPaint('#f6c0b4')};
 
   private gridLines: LineSegments | null = null;
 
@@ -206,7 +237,9 @@ export class PlotScene {
     this.stopAnimation = null;
     this.stopView();
     this.highlights.dispose();
-    this.clearGhost();
+    this.clearGhosts();
+    this.ghostPaints.fits.dispose();
+    this.ghostPaints.refused.dispose();
     this.entities.forEach((placed) => this.removeEntity(placed));
     this.entities.clear();
     disposeObject(this.ground);
@@ -251,9 +284,7 @@ export class PlotScene {
   }
 
   setMarks(marks: PlotMarks) {
-    const previous = this.marks;
     this.marks = marks;
-    if (previous.ghost?.item !== marks.ghost?.item || previous.ghost?.color !== marks.ghost?.color) this.clearGhost();
     // A wall being placed beside other walls changes how they are drawn
     const changed = this.syncEntities();
     if (changed) {
@@ -394,75 +425,76 @@ export class PlotScene {
     });
   }
 
-  private clearGhost() {
-    if (!this.ghost) return;
-    this.objects.remove(this.ghost.body);
-    disposeObject(this.ghost.body);
-    this.ghost.material.dispose();
-    this.ghost = null;
+  private clearGhosts() {
+    this.ghostBodies.forEach((entry) => this.removeGhost(entry));
+    this.ghostBodies = [];
+    ['ghost-ok', 'ghost-bad', 'ghost-reserved', 'ghost-frame', 'ghost-refused'].forEach((name) =>
+      this.highlights.clear(name),
+    );
   }
 
-  private drawGhost() {
-    const ghost = this.marks.mode === 'place' ? this.marks.ghost : null;
-    if (!ghost) {
-      this.clearGhost();
-      ['ghost-ok', 'ghost-bad', 'ghost-reserved', 'ghost-frame'].forEach((name) => this.highlights.clear(name));
+  // Everything in hand: what follows the pointer and, where several things are placed or moved together, the rest.
+  // A model that only moved is used again, so following the pointer builds nothing.
+  private drawGhosts() {
+    const ghosts = this.ghosts();
+    if (!ghosts.length) {
+      this.clearGhosts();
       return;
     }
-    const links = linksOf(ghost, this.data?.entities ?? []);
-    const key = `${ghost.item}:${ghost.size}:${ghost.color}:${links}`;
-    if (!this.ghost || this.ghost.key !== key) {
-      this.clearGhost();
-      const model = bakeModel(modelFor(ghost.item)({color: ghost.color, level: 1, links, seed: 1, size: ghost.size}));
-      const scale = roomFor(ghost);
-      const body = new Group();
-      body.add(standBack(ghost.size, scale, bakedGroup(model)));
-      const material = new MeshStandardMaterial({
-        depthWrite: true,
-        flatShading: true,
-        opacity: 0.78,
-        roughness: 0.8,
-        transparent: true,
-      });
-      body.traverse((child) => {
+    const spare = this.ghostBodies;
+    const models = new Map<string, BakedModel>();
+    const pieces = this.pieces();
+    this.ghostBodies = ghosts.map((ghost) => {
+      const key = `${ghost.item}:${ghost.size}:${ghost.color}:${linksOf(ghost, pieces)}`;
+      const at = spare.findIndex((entry) => entry.key === key);
+      const entry = at < 0 ? this.ghostBody(ghost, key, models) : spare.splice(at, 1)[0];
+      const paint = ghost.valid ? this.ghostPaints.fits : this.ghostPaints.refused;
+      entry.body.traverse((child) => {
         const mesh = child as Mesh;
-        if (!mesh.isMesh) return;
-        mesh.material = material;
-        mesh.castShadow = false;
-        mesh.renderOrder = 4;
+        if (mesh.isMesh) mesh.material = paint;
       });
-      this.objects.add(body);
-      this.ghost = {body, height: model.height * scale, key, material};
-    }
-    this.ghost.material.color.set(ghost.valid ? '#d4f2cf' : '#f6c0b4');
-    this.ghost.body.position.set(ghost.x, 0, ghost.y);
+      entry.body.position.set(ghost.x, 0, ghost.y);
+      return entry;
+    });
+    spare.forEach((entry) => this.removeGhost(entry));
 
-    const at = (cells: Cell[]): CellMark[] => cells.map(({x, y}) => ({h: 0, x, y}));
-    const free = ghost.cells.filter((cell) => !cell.problem);
-    const reserved = ghost.cells.filter((cell) => cell.problem === 'reserved');
-    const blocked = ghost.cells.filter((cell) => cell.problem && cell.problem !== 'reserved');
-    this.highlights.fill('ghost-ok', at(free), {color: '#8fe39a', inset: 0.04, onTop: true, opacity: 0.42});
-    this.highlights.fill('ghost-reserved', at(reserved), {
+    const cells = ghosts.flatMap((ghost) => ghost.cells);
+    const at = (list: Cell[]): CellMark[] => list.map(({x, y}) => ({h: 0, x, y}));
+    this.highlights.fill('ghost-ok', at(cells.filter((cell) => !cell.problem)), {
+      color: '#8fe39a',
+      inset: 0.04,
+      onTop: true,
+      opacity: 0.42,
+    });
+    this.highlights.fill('ghost-reserved', at(cells.filter((cell) => cell.problem === 'reserved')), {
       color: PROBLEM_COLORS.reserved,
       inset: 0.04,
       onTop: true,
       opacity: 0.85,
       pattern: 'stripes',
     });
-    this.highlights.fill('ghost-bad', at(blocked), {
+    this.highlights.fill('ghost-bad', at(cells.filter((cell) => cell.problem && cell.problem !== 'reserved')), {
       color: PROBLEM_COLORS.occupied,
       inset: 0.04,
       onTop: true,
       opacity: 0.85,
       pattern: 'hatch',
     });
-    this.highlights.frame('ghost-frame', [{d: ghost.size, h: 0, w: ghost.size, x: ghost.x, y: ghost.y}], {
-      color: ghost.valid ? '#9ef0a8' : '#ff8f7a',
-      edge: FRAME_EDGE,
-      onTop: true,
-      part: 'footprint',
-      width: 0.07,
-    });
+    [true, false].forEach((valid) =>
+      this.highlights.frame(
+        valid ? 'ghost-frame' : 'ghost-refused',
+        ghosts
+          .filter((ghost) => ghost.valid === valid)
+          .map((ghost) => ({d: ghost.size, h: 0, w: ghost.size, x: ghost.x, y: ghost.y})),
+        {
+          color: valid ? '#9ef0a8' : '#ff8f7a',
+          edge: FRAME_EDGE,
+          onTop: true,
+          part: 'footprint',
+          width: 0.07,
+        },
+      ),
+    );
   }
 
   // The hover frame is also the keyboard cursor
@@ -483,12 +515,37 @@ export class PlotScene {
     });
   }
 
-  // What a wall can join: everything standing on the plot and, while a spot is being chosen for one more thing, that
-  // too wherever it fits, so the walls around it already show the join
+  // `models` keeps what was baked for this drawing, so a row of the same wall is baked once
+  private ghostBody(ghost: PlotGhost, key: string, models: Map<string, BakedModel>): GhostBody {
+    let model = models.get(key);
+    if (!model) {
+      const links = key.slice(key.lastIndexOf(':') + 1);
+      model = bakeModel(modelFor(ghost.item)({color: ghost.color, level: 1, links, seed: 1, size: ghost.size}));
+      models.set(key, model);
+    }
+    const scale = roomFor(ghost);
+    const body = new Group();
+    body.add(standBack(ghost.size, scale, bakedGroup(model)));
+    body.traverse((child) => {
+      const mesh = child as Mesh;
+      if (!mesh.isMesh) return;
+      mesh.castShadow = false;
+      mesh.renderOrder = 4;
+    });
+    this.objects.add(body);
+    return {body, height: model.height * scale, key};
+  }
+
+  private ghosts(): PlotGhost[] {
+    const {ghost, ghosts = [], mode} = this.marks;
+    if (mode !== 'place') return [];
+    return ghost ? [ghost, ...ghosts] : ghosts;
+  }
+
+  // What a wall can join: everything standing on the plot and, while spots are being chosen for more, those too
+  // wherever they fit, so the walls around them already show the join
   private pieces(): Piece[] {
-    const standing = this.data?.entities ?? [];
-    const ghost = this.marks.mode === 'place' ? this.marks.ghost : null;
-    return ghost?.valid ? [...standing, ghost] : standing;
+    return [...(this.data?.entities ?? []), ...this.ghosts().filter((ghost) => ghost.valid)];
   }
 
   private placeEntity(entity: PlotEntity, links: string): Placed {
@@ -572,27 +629,25 @@ export class PlotScene {
     });
     this.highlights.fill('reserved', reserved, {color: '#e6aa3c', inset: 0.03, opacity: 0.55, pattern: 'stripes'});
 
-    const {selected} = this.marks;
-    if (selected) {
-      this.highlights.frame('selected', [{...selected, h: 0}], {
-        color: palette.goldBright,
-        edge: FRAME_EDGE,
-        onTop: true,
-        pulse: true,
-        width: 0.08,
-      });
-    } else this.highlights.clear('selected');
+    const {box, group: together = [], selected} = this.marks;
+    this.highlights.frame(
+      'selected',
+      (selected ? [selected, ...together] : together).map((rect) => ({...rect, h: 0})),
+      {color: palette.goldBright, edge: FRAME_EDGE, onTop: true, pulse: true, width: 0.08},
+    );
+    // The box a drag draws to select what stands in it
+    this.highlights.fill('box-ground', box ? tilesOf(box) : [], {color: palette.white, onTop: true, opacity: 0.16});
+    this.highlights.frame('box', box ? [{...box, h: 0}] : [], {
+      color: palette.white,
+      edge: FRAME_EDGE,
+      onTop: true,
+      width: 0.07,
+    });
 
     // What the key under the map points at is lit and outlined, and shows through whatever stands on it
     const shown = this.marks.shown ?? [];
     if (shown.length) {
-      const cells: CellMark[] = [];
-      shown.forEach((rect) => {
-        for (let dy = 0; dy < rect.d; dy += 1) {
-          for (let dx = 0; dx < rect.w; dx += 1) cells.push({h: 0, x: rect.x + dx, y: rect.y + dy});
-        }
-      });
-      this.highlights.fill('shown-ground', cells, {color: palette.white, opacity: 0.2});
+      this.highlights.fill('shown-ground', shown.flatMap(tilesOf), {color: palette.white, opacity: 0.2});
       this.highlights.frame(
         'shown',
         shown.map((rect) => ({...rect, h: 0})),
@@ -619,7 +674,7 @@ export class PlotScene {
     if (this.gridLines) {
       (this.gridLines.material as LineBasicMaterial).opacity = this.marks.mode === 'place' ? 0.34 : 0.14;
     }
-    this.drawGhost();
+    this.drawGhosts();
     this.drawHover();
     this.updateDecor();
     this.updateFading();
@@ -629,6 +684,11 @@ export class PlotScene {
   private removeEntity(placed: Placed) {
     this.objects.remove(placed.object);
     disposeObject(placed.object);
+  }
+
+  private removeGhost({body}: GhostBody) {
+    this.objects.remove(body);
+    disposeObject(body);
   }
 
   // Water and moving parts are animated only while the plot has some, so a still plot is drawn once and then left
@@ -672,8 +732,7 @@ export class PlotScene {
         for (let dx = 0; dx < entity.size; dx += 1) hidden.add(tileKey(entity.x + dx, entity.y + dy));
       }
     });
-    const ghost = this.marks.mode === 'place' ? this.marks.ghost : null;
-    ghost?.cells.forEach(({x, y}) => hidden.add(tileKey(x, y)));
+    this.ghosts().forEach((ghost) => ghost.cells.forEach(({x, y}) => hidden.add(tileKey(x, y))));
     let changed = false;
     new Set([...Array.from(hidden), ...Array.from(this.decorHidden)]).forEach((key) => {
       const show = !hidden.has(key);
@@ -693,7 +752,7 @@ export class PlotScene {
     let height = 0.4;
     if (ghost) {
       target = {d: ghost.size, w: ghost.size, x: ghost.x, y: ghost.y};
-      height = Math.max(height, this.ghost?.height ?? 0.6);
+      height = Math.max(height, this.ghostBodies[0]?.height ?? 0.6);
     } else if (this.hover) target = this.rectAt(this.hover);
     else if (this.marks.selected) target = this.marks.selected;
 

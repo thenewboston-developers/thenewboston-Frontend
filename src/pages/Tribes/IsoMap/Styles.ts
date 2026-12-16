@@ -72,6 +72,16 @@ export const ControlButton = styled.button`
     cursor: default;
     opacity: 0.4;
   }
+
+  &[aria-pressed='true'] {
+    background: ${palette.mint};
+    border-color: ${palette.mint};
+    color: ${palette.ink};
+
+    &:hover:not(:disabled) {
+      background: #bfe3c9;
+    }
+  }
 `;
 
 // A map's buttons, in a column at the top right. `$rowOnPhones` lines them up along the bottom on phones instead, where
@@ -334,8 +344,9 @@ export const PinNote = styled.span`
 `;
 
 // What is being placed and how, over the top left of the plot map, under its compass. Phones keep only its name and
-// the button that stops placing, beside the compass, so little of the plot is covered.
-export const Placing = styled.div`
+// the button that stops placing, beside the compass, so little of the plot is covered. With the switch for placing
+// several, the bar is `$wide` and lies over the compass there.
+export const Placing = styled.div<{$wide?: boolean}>`
   align-items: center;
   animation: ${fadeIn} 0.18s ${easing.out} both;
   background: rgba(13, 31, 26, 0.92);
@@ -353,14 +364,23 @@ export const Placing = styled.div`
   z-index: 1;
 
   @media (max-width: ${breakpoints.mini}) {
-    left: ${COMPASS_PLATE.left + COMPASS_PLATE.width + 8}px;
-    max-width: calc(100% - ${COMPASS_PLATE.left + COMPASS_PLATE.width + 20}px);
+    left: ${({$wide}) => COMPASS_PLATE.left + ($wide ? 0 : COMPASS_PLATE.width + 8)}px;
+    max-width: calc(100% - ${({$wide}) => COMPASS_PLATE.left + ($wide ? 12 : COMPASS_PLATE.width + 20)}px);
     top: ${COMPASS_PLATE.top}px;
   }
 
   @media (prefers-reduced-motion: reduce) {
     animation: none;
   }
+`;
+
+// Switches between placing one and placing several, inside the bar that says what is being placed
+export const PlacingSwitch = styled(ControlButton)`
+  flex: none;
+  font: 650 12.5px/1 ${fonts.ui};
+  gap: 6px;
+  padding: 0 10px;
+  width: auto;
 `;
 
 export const PlacingText = styled.div`

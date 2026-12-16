@@ -4,8 +4,18 @@
 // can be finished at once for TNB by any citizen of the country: Finish now opens the price on the card, and nothing
 // is paid until it is confirmed there.
 
-import {KeyboardEvent, useEffect, useId, useRef, useState} from 'react';
-import {CircleAlert, Crosshair, Grid3x3, Hammer, PackageOpen, Shield, Truck, X} from 'lucide-react';
+import {KeyboardEvent, MouseEvent, useEffect, useId, useRef, useState} from 'react';
+import {
+  CircleAlert,
+  Crosshair,
+  Grid3x3,
+  Hammer,
+  PackageOpen,
+  Shield,
+  SquareDashedMousePointer,
+  Truck,
+  X,
+} from 'lucide-react';
 
 import {
   Tribe,
@@ -18,6 +28,7 @@ import {
 } from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
+import {canDemolish, workAt} from '../Bulk/model';
 import Attack from '../Combat/Attack';
 import Category from '../Combat/Category';
 import Health from '../Combat/Health';
@@ -39,8 +50,6 @@ import * as W from './Styles';
 import UpgradeOffer from './UpgradeOffer';
 
 type Catalog = TribesState['catalog'];
-
-const OPEN = ['queued', 'working'];
 
 // Why each of the country's own buildings cannot be demolished
 const TOWN_NOTES: Record<string, string> = {
@@ -86,6 +95,7 @@ export const EntityCard = ({
   onChanged,
   onClose,
   onRemoved,
+  onSelectAll,
   onSource,
   own,
   plot,
@@ -103,6 +113,8 @@ export const EntityCard = ({
   // After a demolition or a cancelled construction, which takes the building's card away: the focus moves to the
   // list of what is left on the plot
   onRemoved: (id: number) => void;
+  // Selects everything of this kind on the plot together. Left out where that cannot be done.
+  onSelectAll?: () => void;
   // Chooses where an upgrade takes its materials from
   onSource: (source: TribesAccount) => void;
   own: boolean;
@@ -123,25 +135,9 @@ export const EntityCard = ({
   const unit = weapon ? state.units.find((entry) => entry.id === building.id) : undefined;
   const listed = unit?.listing_id !== undefined;
   // Crafting queued or under way at this furnace or workshop, the soonest to finish first
-  const crafts =
-    own && isFacility(catalog, building.item)
-      ? state.jobs
-          .filter((entry) => entry.facility_id === building.id && OPEN.includes(entry.status))
-          .sort((a, b) => Date.parse(a.end_at) - Date.parse(b.end_at))
-      : [];
-  // Only the leader demolishes, and never a house, one of the country's own three buildings, a site still being
-  // worked on or a weapon that is for sale
-  const demolishable =
-    own &&
-    canPlay &&
-    leader &&
-    building.item !== 'house' &&
-    building.item !== 'school' &&
-    !town &&
-    building.status === 'ready' &&
-    !listed &&
-    !building.targeted &&
-    !building.recovery_job_id;
+  const crafts = own && isFacility(catalog, building.item) ? workAt(state, building.id) : [];
+  // Only the leader demolishes
+  const demolishable = own && canPlay && leader && canDemolish(state, building);
   const demolishBlocker = crafts.length
     ? 'Work is queued or running here. It can be demolished once that work is finished or cancelled.'
     : null;
@@ -162,9 +158,12 @@ export const EntityCard = ({
   // The store what it makes is collected into, and how much room that store has left
   const store = makes ? storeOf(catalog, makes) : null;
   const storeSpace = store && own ? storeRoom(tribe, store) : null;
+  // How many of this kind stand on the plot, which can be selected together
+  const alike = onSelectAll ? (detail?.buildings.filter((entry) => entry.item === building.item).length ?? 0) : 0;
   // The row of buttons is left out when it would be empty, so whatever ends the card ends it flush. Collecting has its
   // own place, beside what the building holds.
-  const actionable = own && canPlay && ((!!weapon && !!unit && !!go) || finishable || cancellable || demolishable);
+  const actionable =
+    own && canPlay && ((!!weapon && !!unit && !!go) || finishable || cancellable || demolishable || alike > 1);
   const fraction = job ? jobFraction(job, now) : null;
   const cancelText = job?.kind === 'repair' ? 'Cancel repair' : 'Cancel re-arm';
   const cancelBuildText = building.status === 'upgrading' ? 'Cancel upgrade' : 'Cancel construction';
@@ -591,6 +590,11 @@ export const EntityCard = ({
               Demolish · no refund
             </S.Button>
           )}
+          {alike > 1 && (
+            <S.Button $secondary onClick={onSelectAll} type="button">
+              <SquareDashedMousePointer size={16} /> Select all {count(alike)} {pluralName(catalog, building.item)}
+            </S.Button>
+          )}
         </S.Actions>
       )}
       {finishing && job && (
@@ -644,23 +648,35 @@ export const EntityCard = ({
   );
 };
 
-// What stands on the open plot. An entry opens its building, which then takes the list's place under the plot map.
+// What stands on the open plot. An entry opens its building, which then takes the list's place under the plot map. While
+// several things are selected together, an entry adds its building or takes it away.
 export const EntityList = ({
   buildings,
+  group = null,
   now,
   onSelect,
   state,
 }: {
   buildings: TribesBuilding[];
+  // Everything selected together, or null while one thing is opened at a time
+  group?: number[] | null;
   now: number;
-  onSelect: (id: number) => void;
+  // An entry was chosen. `more` says Shift, Ctrl or ⌘ was held, which selects it with the rest.
+  onSelect: (id: number, more: boolean) => void;
   state: TribesState;
 }) => (
   <W.Entities>
     {buildings.map((building) => {
       const job = workOn(state.jobs, building.id);
       return (
-        <W.Entity data-building-id={building.id} key={building.id} onClick={() => onSelect(building.id)} type="button">
+        <W.Entity
+          $selected={!!group?.includes(building.id)}
+          aria-pressed={group ? group.includes(building.id) : undefined}
+          data-building-id={building.id}
+          key={building.id}
+          onClick={(event: MouseEvent) => onSelect(building.id, event.shiftKey || event.ctrlKey || event.metaKey)}
+          type="button"
+        >
           <ItemIcon item={building.item} size={26} />
           <W.EntityMain>
             {label(building.item)}

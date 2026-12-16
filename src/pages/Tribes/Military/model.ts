@@ -138,10 +138,10 @@ export const weaponsOf = (state: TribesState, tribe?: Tribe): TribesUnit[] =>
       (a, b) => Number(a.listing_id != null) - Number(b.listing_id != null) || a.plot_id - b.plot_id || a.id - b.id,
     );
 
-// The plot without a weapon the leader picked up from it, so the map shows it in hand and its own tiles as free
-export const withoutUnit = (detail: TribesPlotDetail, unitId: number): TribesPlotDetail => ({
+// The plot without the weapons the leader picked up from it, so the map shows them in hand and their own tiles as free
+export const withoutUnits = (detail: TribesPlotDetail, unitIds: number[]): TribesPlotDetail => ({
   ...detail,
-  buildings: detail.buildings.filter((entry) => entry.id !== unitId),
+  buildings: detail.buildings.filter((entry) => !unitIds.includes(entry.id)),
 });
 
 // The plot with a weapon the server has just accepted on a tile, until the plot's next reading shows it there, so the

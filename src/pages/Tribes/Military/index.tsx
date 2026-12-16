@@ -1,9 +1,12 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
-import {useLocation} from 'react-router-dom';
-import {Hammer, RefreshCw, Swords} from 'lucide-react';
+import {useLocation, useNavigate} from 'react-router-dom';
+import {Hammer, Move, RefreshCw, SquareDashedMousePointer, Swords} from 'lucide-react';
 
 import {Tribe, TribesPanelProps, TribesUnit} from 'types/tribes';
 
+import {BulkBar, selectedText} from '../Bulk';
+import {bulkLimit, canMove, mixesSeaAndLand} from '../Bulk/model';
+import * as B from '../Bulk/Styles';
 import Flights from '../Combat/Flights';
 import Recovery from '../Combat/Recovery';
 import {count, label, marketLink, memberName, plural} from '../common';
@@ -14,7 +17,9 @@ import {Cell} from '../mapGeometry';
 import {useAlert} from '../notices';
 import {placeName, plotSpot} from '../places';
 import PlotMap, {PlotSelection} from '../PlotMap';
+import {cornerAt, extentOf, formationOf, Landed} from '../PlotMap/bulk';
 import {suggestSpot} from '../PlotMap/model';
+import {usePickInput} from '../PlotMap/usePickInput';
 import {usePlotDetail} from '../PlotMap/usePlotDetail';
 import * as S from '../Styles';
 import useBlockerTracking from '../useBlockerTracking';
@@ -25,7 +30,7 @@ import WorldMap, {MapRange, MapWeapon} from '../WorldMap';
 import Catalog from './Catalog';
 import Defenses from './Defenses';
 import {Carrying, moveOutlook, WeaponCard, Weapons} from './Details';
-import {isOperational, sitesUnderWay, suits, weaponMarks, weaponsOf, withoutUnit, withUnit} from './model';
+import {isOperational, sitesUnderWay, suits, weaponMarks, weaponsOf, withoutUnits, withUnit} from './model';
 import * as M from './Styles';
 
 const NONE: never[] = [];
@@ -35,11 +40,16 @@ const BAR = 88;
 const Military = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) => {
   // A weapon opened from a link, such as from its card on the World page. Without one, the first in the list is open.
   const location = useLocation();
-  const linked = Number(new URLSearchParams(location.search).get('weapon')) || null;
+  const params = new URLSearchParams(location.search);
+  const linked = Number(params.get('weapon')) || null;
+  // Weapons selected together on the World page, which come here to be moved
+  const linkedGroup = params.get('move');
   // Where the weapon in hand is pinned on the plot: where a finger put it, or where an order on its way moves it
   const [anchor, setAnchor] = useState<Cell | null>(null);
-  // The weapon the leader picked up and has yet to put down
-  const [inHand, setInHand] = useState<number | null>(null);
+  // The weapons selected together, or null while one is open at a time
+  const [together, setGroup] = useState<number[] | null>(null);
+  // The weapons the leader picked up and has yet to put down
+  const [inHand, setInHand] = useState<number[]>(NONE);
   // The plot the leader opened for the weapon in hand. Without one, the plot it stands on is open.
   const [plotId, setPlotId] = useState<number | null>(null);
   const [selected, setSelected] = useState<number | null>(linked);
@@ -64,14 +74,18 @@ const Military = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps)
   const deck = useRef<HTMLDivElement>(null);
   const mapStage = useRef<HTMLDivElement>(null);
   const marks: MapWeapon[] = useMemo(() => (tribe ? weaponMarks(state, tribe) : NONE), [state, tribe]);
+  const navigate = useNavigate();
   // The open weapon's orders, under the world map
   const orders = useRef<HTMLDivElement>(null);
+  const pickInput = usePickInput();
   // A finger picked the weapon in hand, so it is pinned to a spot, and the pin outlasts an order the server refuses
   const pinned = useRef(false);
   const plotCard = useRef<HTMLDivElement>(null);
   const plots = useMemo(() => state.plots.filter((entry) => entry.tribe_id === tribe?.id), [state.plots, tribe?.id]);
   // The leader opened another plot on the world map, so its card should come into view
   const reveal = useRef(false);
+  // Weapons arrived in hand from the World page, so their plot should come into view
+  const toStage = useRef(false);
   // What is still being built, the weapons apart from the defenses
   const sites = useMemo(() => sitesUnderWay(state, tribe), [state, tribe]);
   const defenseSites = useMemo(() => sites.filter((job) => !catalog.units[job.item]), [catalog.units, sites]);
@@ -79,18 +93,37 @@ const Military = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps)
   const weapons = useMemo(() => weaponsOf(state, tribe), [state, tribe]);
   // One weapon is always open while the country has any, so its plot and its card never come and go
   const chosen = weapons.find((unit) => unit.id === selected) ?? weapons[0];
+  const groupMost = bulkLimit(catalog);
+  const grouping = commanding && groupMost > 1 && weapons.filter(canMove).length > 1;
+  const group = grouping ? together : null;
+  const members = group ? weapons.filter((unit) => group.includes(unit.id) && canMove(unit)) : NONE;
   // A weapon listed for sale stays where it stands
-  const held = commanding
-    ? weapons.find((unit) => unit.id === inHand && unit.listing_id == null && !unit.targeted && !unit.recovery_job_id)
-    : undefined;
+  const units = useMemo(
+    () => (commanding ? weapons.filter((unit) => inHand.includes(unit.id) && canMove(unit)) : NONE),
+    [commanding, inHand, weapons],
+  );
+  // The weapon in hand, or the first of several
+  const held: TribesUnit | undefined = units[0];
+  const many = units.length > 1;
+  // Several weapons in hand stand beside one another as they did on their plot
+  const formation = useMemo(() => (many ? formationOf(units) : null), [many, units]);
   const openId = held ? (plotId ?? held.plot_id) : chosen?.plot_id;
   const plot = plots.find((entry) => entry.id === openId);
   const {detail, error, loading, reload, setDetail} = usePlotDetail({plotId: plot?.id ?? null, state});
   // The open plot's detail. Until it arrives, the plot map keeps showing the plot that was open before, faded.
   const shown = detail && detail.plot.id === plot?.id ? detail : null;
-  // What the plot map draws: the open plot, without the weapon in hand if it was picked up from there
-  const lifted = held && held.plot_id === shown?.plot.id ? held.id : null;
-  const ground = useMemo(() => (shown && lifted !== null ? withoutUnit(shown, lifted) : shown), [lifted, shown]);
+  // What the plot map draws: the open plot, without the weapons in hand that were picked up from there
+  const lifted = units.some((unit) => unit.plot_id === shown?.plot.id);
+  const ground = useMemo(
+    () =>
+      shown && lifted
+        ? withoutUnits(
+            shown,
+            units.map((unit) => unit.id),
+          )
+        : shown,
+    [lifted, shown, units],
+  );
   // What is being moved on the plot map
   const carried = shown ? held : undefined;
   // The world map shows how far the weapon in hand would reach from the open plot, or how far the selected one reaches
@@ -113,6 +146,29 @@ const Military = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps)
     setAnchor(cell);
   };
 
+  const handleCancel = () => {
+    if (held) handleStopPlacing();
+    else setGroup(null);
+  };
+
+  // Choosing several weapons together closes nothing: the open weapon stays open behind them
+  const handleGroup = (ids: number[] | null) =>
+    setGroup(ids && ids.filter((id) => weapons.some((unit) => unit.id === id && canMove(unit))));
+
+  // The weapons selected together are picked up at once, and stay beside one another while they are carried
+  const handleMoveGroup = (ids: number[], input: string) => {
+    if (!ids.length) return;
+    const first = weapons.find((unit) => ids.includes(unit.id));
+    keyPick.current = input === 'key' && first?.plot_id !== shown?.plot.id;
+    pinned.current = input === 'touch';
+    setAnchor(null);
+    setGroup(null);
+    setInHand(ids);
+    setPlotId(null);
+    if (first) setSelected(first.id);
+    revealStage(mapStage.current, keyPick.current ? 'mouse' : input);
+  };
+
   // Move puts a weapon in hand, on the plot it stands on; Move on the one in hand puts it back. A mouse then carries
   // it over the plot map and the keyboard moves it with the arrow keys.
   const handlePickUp = (unit: TribesUnit, input: string) => {
@@ -124,7 +180,8 @@ const Military = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps)
     keyPick.current = input === 'key' && unit.plot_id !== shown?.plot.id;
     pinned.current = input === 'touch';
     setAnchor(null);
-    setInHand(unit.id);
+    setGroup(null);
+    setInHand([unit.id]);
     setPlotId(null);
     setSelected(unit.id);
     revealStage(mapStage.current, keyPick.current ? 'mouse' : input);
@@ -145,9 +202,37 @@ const Military = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps)
     if (!success) return;
     pinned.current = false;
     setDetail((current) => (current?.plot.id === plot.id ? withUnit(current, unit, cell) : current));
-    setInHand(null);
+    setInHand(NONE);
     setPlotId(null);
     setSelected(unit.id);
+  };
+
+  // Puts several weapons down in one order, each where the map showed it. The server moves all of them or none.
+  const handlePlaceGroup = async (landed: Landed[], at: Cell) => {
+    if (!carried || !plot || busy || sending) return;
+    const moving = units;
+    setAnchor(at);
+    setSending(true);
+    const success = await act('move_units', {
+      moves: landed.map((piece) => ({tile_x: piece.x, tile_y: piece.y, unit_id: piece.id})),
+      plot_id: plot.id,
+    });
+    setSending(false);
+    if (!success && pinned.current) return;
+    setAnchor(null);
+    if (!success) return;
+    pinned.current = false;
+    setDetail((current) =>
+      current?.plot.id === plot.id
+        ? landed.reduce((next, piece) => {
+            const unit = moving.find((entry) => entry.id === piece.id);
+            return unit ? withUnit(next, unit, {x: piece.x, y: piece.y}) : next;
+          }, current)
+        : current,
+    );
+    setInHand(NONE);
+    setPlotId(null);
+    setSelected(moving[0].id);
   };
 
   // A weapon picked on the plot map is opened. Anything else there is left to the World page.
@@ -167,13 +252,13 @@ const Military = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps)
     }
     const name = label(held.item).toLowerCase();
     if (!picked) {
-      alert(`The ${name} can only stand on one of your own country’s plots.`);
+      alert(`The ${many ? 'weapons' : name} can only stand on one of your own country’s plots.`);
       return;
     }
     if (!suits(picked, held.item)) {
-      alert(
-        SEA_ITEMS.includes(held.item) ? `A ${name} stands on a sea plot.` : `A ${name} stands on land, not on the sea.`,
-      );
+      const afloat = SEA_ITEMS.includes(held.item);
+      if (many) alert(afloat ? 'These ships stand on a sea plot.' : 'These weapons stand on land, not on the sea.');
+      else alert(afloat ? `A ${name} stands on a sea plot.` : `A ${name} stands on land, not on the sea.`);
       return;
     }
     if (id === plot?.id) return;
@@ -182,8 +267,17 @@ const Military = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps)
     setPlotId(id);
   };
 
-  const handleSelectUnit = (unit: TribesUnit) => {
+  // A row of the list opens its weapon. While several are selected together, or with Shift held, it adds the weapon to
+  // them or takes it away.
+  const handleSelectUnit = (unit: TribesUnit, more: boolean) => {
     handleStopPlacing();
+    if (group || (more && grouping)) {
+      const before = group ?? (chosen && chosen.id !== unit.id ? [chosen.id] : []);
+      handleGroup(
+        before.includes(unit.id) ? before.filter((id) => id !== unit.id) : [...before, unit.id].slice(0, groupMost),
+      );
+      return;
+    }
     setSelected(unit.id);
   };
 
@@ -191,7 +285,7 @@ const Military = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps)
     keyPick.current = false;
     pinned.current = false;
     setAnchor(null);
-    setInHand(null);
+    setInHand(NONE);
     setPlotId(null);
   };
 
@@ -210,15 +304,18 @@ const Military = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps)
     return card;
   };
 
-  // Escape puts the weapon in hand back from anywhere on the page, as it does on the plot map
+  // Escape puts the weapon in hand back from anywhere on the page, as it does on the plot map, and lets go of what is
+  // selected together
   useEffect(() => {
-    if (!held) return undefined;
+    if (!held && !group) return undefined;
     const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') handleStopPlacing();
+      if (event.key !== 'Escape') return;
+      if (held) handleStopPlacing();
+      else setGroup(null);
     };
     document.addEventListener('keydown', handleKey);
     return () => document.removeEventListener('keydown', handleKey);
-  }, [held]);
+  }, [group, held]);
 
   // A weapon picked up with the keyboard before its plot was read: the plot is on the map now, which takes the focus
   useEffect(() => {
@@ -232,11 +329,17 @@ const Military = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps)
   // ready to be dragged and put down.
   useEffect(() => {
     if (!carried || !ground || anchor || sending) return;
-    if (lifted !== null) setAnchor({x: carried.x, y: carried.y});
+    const grid = ground.tile_size;
+    if (formation) {
+      // Weapons from one plot stay where they stood on it. From several, they wait in the middle.
+      const home = units.every((unit) => unit.plot_id === ground.plot.id);
+      if (home) setAnchor({x: Math.min(...units.map((unit) => unit.x)), y: Math.min(...units.map((unit) => unit.y))});
+      else if (pinned.current) setAnchor(cornerAt({x: grid / 2, y: grid / 2}, extentOf(formation), grid));
+    } else if (lifted) setAnchor({x: carried.x, y: carried.y});
     else if (pinned.current) {
       setAnchor(suggestSpot({catalog, detail: ground, item: carried.item, size: carried.size}));
     }
-  }, [anchor, carried, catalog, ground, lifted, sending]);
+  }, [anchor, carried, catalog, formation, ground, lifted, sending, units]);
 
   // A plot opened from the world map for the weapon in hand comes into view when it lies far down the page
   useEffect(() => {
@@ -251,13 +354,34 @@ const Military = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps)
   // A link names a weapon: it is opened, and its orders come into view, as they sit below the world map
   useEffect(() => {
     if (!linked) return undefined;
-    setInHand(null);
+    setGroup(null);
+    setInHand(NONE);
     setPlotId(null);
     setSelected(linked);
     // After the page has put its own top in view, which it does when a section opens
     const frame = window.requestAnimationFrame(() => revealOrders(linked));
     return () => window.cancelAnimationFrame(frame);
   }, [linked]);
+
+  // Weapons selected together on the World page arrive in hand, with their plot in view once it is read
+  useEffect(() => {
+    const ids = (linkedGroup ?? '').split(',').map(Number).filter(Boolean);
+    if (!ids.length) return;
+    // A screen without a mouse has no pointer to carry them with, so they can be dragged and put down with buttons
+    handleMoveGroup(ids, window.matchMedia?.('(hover: none)').matches ? 'touch' : 'mouse');
+    toStage.current = true;
+    // They are picked up once, so opening the page again leaves them where they stand
+    navigate({search: ''}, {replace: true});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkedGroup, location.key]);
+
+  useEffect(() => {
+    if (!carried || !toStage.current) return undefined;
+    toStage.current = false;
+    // After the page has put its own top in view, which it does when a section opens
+    const frame = window.requestAnimationFrame(() => revealStage(mapStage.current, 'mouse'));
+    return () => window.cancelAnimationFrame(frame);
+  }, [carried]);
 
   // The world map beside the list of the country's weapons, with the orders of the open weapon under the map. A
   // country without weapons sees the map and what to do about it. Someone without a country sees the map alone.
@@ -287,15 +411,32 @@ const Military = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps)
           <M.DeckList>
             <M.DeckHead>
               <h2>Weapons</h2>
-              {building && weapons.length + weaponSites.length > 0 && (
-                <S.Button $secondary $size="small" onClick={() => go('world?build=weapons')} type="button">
-                  <Hammer size={14} /> Build a weapon
-                </S.Button>
-              )}
+              <M.DeckTools>
+                {grouping && (
+                  <S.Button
+                    $secondary={!group}
+                    $size="small"
+                    aria-pressed={!!group}
+                    onClick={() => {
+                      handleStopPlacing();
+                      handleGroup(group ? null : []);
+                    }}
+                    type="button"
+                  >
+                    <SquareDashedMousePointer size={14} /> Select several
+                  </S.Button>
+                )}
+                {building && weapons.length + weaponSites.length > 0 && (
+                  <S.Button $secondary $size="small" onClick={() => go('world?build=weapons')} type="button">
+                    <Hammer size={14} /> Build a weapon
+                  </S.Button>
+                )}
+              </M.DeckTools>
             </M.DeckHead>
             {(weapons.length > 0 || !commanding) && <S.Hint>{renderOrders(tribe)}</S.Hint>}
             {weapons.length + weaponSites.length > 0 ? (
               <Weapons
+                group={group}
                 now={now}
                 onSelect={handleSelectUnit}
                 selectedId={(held ?? chosen)?.id ?? null}
@@ -326,7 +467,7 @@ const Military = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps)
           {chosen && plot && (
             <M.DeckOrders ref={orders}>
               {held ? (
-                <Carrying onCancel={handleStopPlacing} plot={plot} state={state} unit={held} />
+                <Carrying onCancel={handleStopPlacing} plot={plot} state={state} units={units} />
               ) : (
                 <WeaponCard
                   busy={busy}
@@ -344,6 +485,13 @@ const Military = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps)
     );
   };
 
+  // What is selected together, and why it could not move together
+  const renderGroupNote = () => {
+    if (!members.length) return 'Choose weapons in the list, or drag a box round them on their plot.';
+    if (mixesSeaAndLand(members)) return 'Ships and land weapons move separately.';
+    return members.length >= groupMost ? `${count(groupMost)} is the most at a time.` : '';
+  };
+
   // Who gives the orders, for the leader and for everyone else
   const renderOrders = (country: Tribe) => {
     if (commanding) return 'Open a rival plot to attack, or open your weapon to move it or sell it.';
@@ -357,7 +505,7 @@ const Military = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps)
   // The plot of the open weapon, or the one the leader opened for the weapon in hand
   const renderPlot = () => {
     if (!tribe || !chosen || !plot) return null;
-    const name = label((held ?? chosen).item).toLowerCase();
+    const name = many ? 'weapons' : label((held ?? chosen).item).toLowerCase();
     return (
       <S.Card ref={plotCard} style={{scrollMarginTop: BAR}}>
         <S.PanelTitle>
@@ -390,13 +538,26 @@ const Military = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps)
               busy={sending}
               detail={ground ?? detail}
               ground={false}
+              group={group}
+              groupMost={groupMost}
               now={now}
               onAnchor={stale ? undefined : handleAnchor}
               onBuild={stale ? undefined : handlePlace}
-              onCancel={stale ? undefined : handleStopPlacing}
+              onCancel={stale ? undefined : handleCancel}
+              onGroup={grouping && !stale ? handleGroup : undefined}
+              onPlace={stale ? undefined : handlePlaceGroup}
               onSelect={stale ? undefined : handleSelectOnPlot}
               owner={tribe}
-              placing={carried ? {item: carried.item, note: moveOutlook(state, plot, carried), verb: 'place'} : null}
+              placing={
+                carried
+                  ? {
+                      item: carried.item,
+                      note: many ? undefined : moveOutlook(state, plot, carried),
+                      pieces: formation ?? undefined,
+                      verb: 'place',
+                    }
+                  : null
+              }
               selection={!stale && !held && chosen.plot_id === plot.id ? {id: chosen.id, kind: 'entity'} : null}
               state={state}
             />
@@ -409,7 +570,9 @@ const Military = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps)
   // What the plot map is for, for the leader with or without a weapon in hand and for everyone else
   const renderPlotNote = (name: string) => {
     if (held) {
-      return `Choose a tile for the ${name}, or open another of your plots on the world map and put it down there.`;
+      return many
+        ? 'Choose where the weapons stand, or open another of your plots on the world map and put them down there.'
+        : `Choose a tile for the ${name}, or open another of your plots on the world map and put it down there.`;
     }
     if (commanding) {
       return `Where the ${name} stands. Move picks it up, to be put down on another tile here or on any of your plots.`;
@@ -461,6 +624,34 @@ const Military = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps)
         </S.Card>
       )}
       {renderPlot()}
+      {group && !held && (
+        <BulkBar
+          label="Weapons selected together"
+          note={renderGroupNote()}
+          text={selectedText(
+            catalog,
+            members.map((unit) => unit.item),
+          )}
+        >
+          <B.BarButton
+            $tone="go"
+            disabled={busy || !members.length || mixesSeaAndLand(members)}
+            onClick={(event) =>
+              handleMoveGroup(
+                members.map((unit) => unit.id),
+                pickInput.inputOf(event),
+              )
+            }
+            onPointerDownCapture={pickInput.onPointerDownCapture}
+            type="button"
+          >
+            <Move aria-hidden size={16} /> Move {members.length ? plural(members.length, 'weapon') : 'weapons'}
+          </B.BarButton>
+          <B.BarButton onClick={() => setGroup(null)} type="button">
+            Done
+          </B.BarButton>
+        </BulkBar>
+      )}
       {tribe && <Defenses canPlay={canPlay} go={go} now={now} sites={defenseSites} state={state} tribe={tribe} />}
       <Catalog canPlay={canPlay} go={go} state={state} tribe={tribe} />
     </S.Stack>

@@ -3,9 +3,11 @@ import {Move, Store, Undo2} from 'lucide-react';
 import {TribesJob, TribesPlot, TribesState, TribesUnit} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
+import {canMove} from '../Bulk/model';
 import Category from '../Combat/Category';
 import Health from '../Combat/Health';
-import {count, label, memberName} from '../common';
+import {count, label, memberName, plural} from '../common';
+import {tally} from '../Inventory/model';
 import {Cell} from '../mapGeometry';
 import {placeName} from '../places';
 import {usePickInput} from '../PlotMap/usePickInput';
@@ -38,37 +40,56 @@ const statusOf = (unit: TribesUnit) => {
   return 'Armed';
 };
 
+// What the leader has in hand: one weapon, or several that move together
 export const Carrying = ({
   onCancel,
   plot,
   state,
-  unit,
+  units,
 }: {
   onCancel: () => void;
   plot: TribesPlot;
   state: TribesState;
-  unit: TribesUnit;
-}) => (
-  <M.Orders $held $tall>
-    <M.OrdersHead>
-      <ItemIcon item={unit.item} size={38} />
-      <M.OrdersName>
-        <strong>Moving the {label(unit.item).toLowerCase()}</strong>
-        <small>From {plotOf(state, unit.plot_id)}</small>
-      </M.OrdersName>
-      <S.Badge $tone="gold">In hand</S.Badge>
-    </M.OrdersHead>
-    <M.Notes>
-      <S.Hint>Choose its tile on {placeName(state, plot)}, or open another of your plots.</S.Hint>
-      <M.Outlook role="status">{moveOutlook(state, plot, unit)}</M.Outlook>
-    </M.Notes>
-    <M.CardActions>
-      <S.Button $secondary onClick={onCancel} type="button">
-        <Undo2 size={16} /> Leave it where it is
-      </S.Button>
-    </M.CardActions>
-  </M.Orders>
-);
+  units: TribesUnit[];
+}) => {
+  const [unit] = units;
+  const many = units.length > 1;
+  const from = Array.from(new Set(units.map((entry) => entry.plot_id)));
+  return (
+    <M.Orders $held $tall>
+      <M.OrdersHead>
+        <ItemIcon item={unit.item} size={38} />
+        <M.OrdersName>
+          <strong>
+            {many ? `Moving ${plural(units.length, 'weapon')}` : `Moving the ${label(unit.item).toLowerCase()}`}
+          </strong>
+          <small>From {from.length > 1 ? plural(from.length, 'plot') : plotOf(state, unit.plot_id)}</small>
+        </M.OrdersName>
+        <S.Badge $tone="gold">In hand</S.Badge>
+      </M.OrdersHead>
+      <M.Notes>
+        <S.Hint>
+          {many
+            ? `Choose where they stand on ${placeName(state, plot)}, or open another of your plots. Each takes its place beside the others, or the nearest free spot to it.`
+            : `Choose its tile on ${placeName(state, plot)}, or open another of your plots.`}
+        </S.Hint>
+        <M.Outlook role="status">
+          {many
+            ? tally(
+                state.catalog,
+                units.map((entry) => entry.item),
+              )
+            : moveOutlook(state, plot, unit)}
+        </M.Outlook>
+      </M.Notes>
+      <M.CardActions>
+        <S.Button $secondary onClick={onCancel} type="button">
+          <Undo2 size={16} /> Leave {many ? 'them where they are' : 'it where it is'}
+        </S.Button>
+      </M.CardActions>
+    </M.Orders>
+  );
+};
 
 export const WeaponCard = ({
   busy,
@@ -133,6 +154,7 @@ export const WeaponCard = ({
 };
 
 export const Weapons = ({
+  group = null,
   now,
   onSelect,
   selectedId,
@@ -140,8 +162,11 @@ export const Weapons = ({
   state,
   weapons,
 }: {
+  // The weapons selected together, or null while one is open at a time. One that cannot move now cannot join them.
+  group?: number[] | null;
   now: number;
-  onSelect: (unit: TribesUnit) => void;
+  // A weapon was chosen. `more` says Shift, Ctrl or ⌘ was held, which selects it with the rest.
+  onSelect: (unit: TribesUnit, more: boolean) => void;
   selectedId: number | null;
   sites: TribesJob[];
   state: TribesState;
@@ -149,11 +174,12 @@ export const Weapons = ({
 }) => (
   <M.Forces>
     {weapons.map((unit) => (
-      <M.Force $selected={unit.id === selectedId} key={unit.id}>
+      <M.Force $selected={group ? group.includes(unit.id) : unit.id === selectedId} key={unit.id}>
         <M.ForceMain
-          aria-pressed={unit.id === selectedId}
+          aria-disabled={!!group && !canMove(unit)}
+          aria-pressed={group ? group.includes(unit.id) : unit.id === selectedId}
           data-unit-id={unit.id}
-          onClick={() => onSelect(unit)}
+          onClick={(event) => onSelect(unit, event.shiftKey || event.ctrlKey || event.metaKey)}
           type="button"
         >
           <ItemIcon item={unit.item} size={28} />
@@ -165,7 +191,7 @@ export const Weapons = ({
           </M.ForceText>
           <M.Standing $tone={unit.armed !== false && unit.health !== 0 ? 'good' : 'alert'}>{statusOf(unit)}</M.Standing>
         </M.ForceMain>
-        <Health entity={unit} name={label(unit.item)} />
+        <Health compact entity={unit} name={label(unit.item)} />
       </M.Force>
     ))}
     {sites.length > 0 && (
