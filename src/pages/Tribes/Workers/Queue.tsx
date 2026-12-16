@@ -74,11 +74,11 @@ const rank = (order: number[], id: number) => (order.includes(id) ? order.indexO
 // The player's own work: the job being done now with its clock, what waits behind it, and how much of the queue's
 // length is taken. A player does one job at a time, so the order is the plan: a waiting job is dragged by its handle,
 // or moved with the arrows, and the jobs it passes slide out of its way. A job held near the top or the bottom of the
-// screen scrolls the list under it, so a finger reaches every place in a long queue. On the overview the queue stands away from
-// the forms that fill it, so it links to them. Whatever is built on the map (a building, an upgrade, a defense or a
-// weapon) can be finished at once for TNB: its button opens the price under the job, and nothing is paid until the
-// price is confirmed there. A gather that a full pack ended early has left the queue, so the foot of the card says
-// what became of it. Nothing above it moves when it appears.
+// screen scrolls the list under it, so a finger reaches every place in a long queue. On the overview the queue stands
+// away from the forms that fill it, so it links to them. Whatever is built on the map (a building, an upgrade, a
+// defense or a weapon) can be finished at once for TNB: its button opens the price under the job, and nothing is paid
+// until the price is confirmed there. A gather that a full pack ended early has left the queue, so the foot of the card
+// says what became of it. Nothing above it moves when it appears.
 //
 // On the Work tab the citizens of the country are named above the queue, each with how much work they have lined up,
 // and choosing one shows their queue instead. Another citizen's queue is only looked at: it has no controls.
