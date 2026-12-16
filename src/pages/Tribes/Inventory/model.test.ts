@@ -24,7 +24,6 @@ import {
   packMeals,
   packOffer,
   pocketCount,
-  purpose,
   stackCounts,
   stackKey,
   storeLevel,
@@ -150,6 +149,17 @@ describe('storeSummaries', () => {
 });
 
 describe('goods', () => {
+  it('groups crafted materials and tools separately from raw resources and food', () => {
+    const state = {...stocked(), catalog: fullCatalog()};
+    expect(goods(state).map(({item, kind}) => [item, kind])).toEqual([
+      ['timber', 'resource'],
+      ['lumber', 'material'],
+      ['axe', 'tool'],
+      ['wheat', 'food'],
+      ['bread', 'meal'],
+    ]);
+  });
+
   it('lists every trade good by kind with what the pack and the country hold', () => {
     const state = stocked();
     expect(goods(state, state.tribes[0])).toEqual([
@@ -480,15 +490,6 @@ describe('closedReason', () => {
 });
 
 describe('item descriptions', () => {
-  it('sums up what each good is for', () => {
-    const catalog = fullCatalog();
-    expect(purpose(catalog, 'timber')).toBe('Used for lumber and buildings');
-    expect(purpose(catalog, 'lumber')).toBe('Used for axes, weapons and defenses');
-    expect(purpose(catalog, 'axe')).toBe('Doubles your timber gathering while in your pack');
-    expect(purpose(catalog, 'wheat')).toBe('Used for bread');
-    expect(purpose(catalog, 'bread')).toBe('Feeds citizens, 3 each a day');
-  });
-
   it('reads where a good comes from and what it goes into from the catalog', () => {
     const catalog = fullCatalog();
     expect(itemFacts(catalog, 'wheat')).toEqual({

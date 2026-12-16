@@ -4,8 +4,8 @@ import {testState} from '../testState';
 
 import {
   countriesInRange,
-  defenseGroups,
   homeReach,
+  isOperational,
   sitesUnderWay,
   strength,
   suits,
@@ -33,18 +33,14 @@ const unit = (id: number, item: string, values: Partial<TribesUnit> = {}): Tribe
   plot_id: 1,
   quantity: 1,
   size: 1,
-  target_id: null,
   tribe_id: 1,
-  valid_target_ids: [],
   x: id,
   y: 0,
   ...values,
 });
 
-// The country at arms, on three plots in a column: the capital at the world's corner, a field under it and a bay
-// under that. India lies two plots east of the capital and Brazil far to the east. A catapult on the capital is
-// aimed at India. A galley in the bay could reach India and has no target. A catapult on the field kept a target
-// that is out of its range, and a ram there is listed for sale. Four defenses stand on two of the plots.
+// India lies two plots east of the capital and Brazil lies farther east.
+// The country owns the capital, the field below it and the bay below that.
 const atArms = () => {
   const state = testState();
   const brazil: Tribe = {...state.tribes[1], country_code: 'BR', id: 3, leader_id: 4, members: [], name: 'Brazil'};
@@ -65,10 +61,10 @@ const atArms = () => {
   ];
   state.units = [
     unit(9, 'stone_wall', {plot_id: 4}),
-    unit(1, 'catapult', {target_id: 2, valid_target_ids: [2]}),
-    unit(4, 'battering_ram', {listing_id: 31, plot_id: 4, valid_target_ids: [2]}),
-    unit(3, 'catapult', {plot_id: 4, target_id: 2}),
-    unit(2, 'war_galley', {plot_id: 6, valid_target_ids: [2]}),
+    unit(1, 'catapult'),
+    unit(4, 'battering_ram', {listing_id: 31, plot_id: 4}),
+    unit(3, 'catapult', {plot_id: 4}),
+    unit(2, 'war_galley', {plot_id: 6}),
     unit(7, 'stone_wall'),
     unit(8, 'stone_wall'),
     unit(6, 'barricade'),
@@ -101,22 +97,18 @@ const job = (values: Partial<TribesJob> = {}): TribesJob => ({
 });
 
 describe('weaponsOf', () => {
-  it('lists the country’s weapons with the ones that wait for the leader first, and no defenses', () => {
+  it('lists the country’s weapons with listed ones last and no defenses', () => {
     const state = atArms();
     expect(weaponsOf(state, state.tribes[0]).map((entry) => entry.id)).toEqual([1, 3, 2, 4]);
     expect(weaponsOf(state)).toEqual([]);
   });
 });
 
-describe('defenseGroups', () => {
-  it('sums the defenses kind by kind, with the plots where the leader can demolish one', () => {
-    const state = atArms();
-    expect(defenseGroups(state, state.tribes[0])).toEqual([
-      {count: 1, each: 30, item: 'barricade', plotIds: [1], total: 30},
-      {count: 3, each: 100, item: 'stone_wall', plotIds: [1, 4], total: 300},
-    ]);
-    expect(defenseGroups(state)).toEqual([]);
-  });
+test('only counts armed, working weapons that are off the market', () => {
+  expect(isOperational(unit(1, 'catapult', {armed: true, health: 1}))).toBe(true);
+  expect(isOperational(unit(2, 'catapult', {armed: false}))).toBe(false);
+  expect(isOperational(unit(3, 'catapult', {health: 0}))).toBe(false);
+  expect(isOperational(unit(4, 'catapult', {listing_id: 31}))).toBe(false);
 });
 
 describe('threats', () => {
@@ -215,7 +207,7 @@ describe('strength', () => {
 });
 
 describe('suits', () => {
-  it('puts war galleys on the sea and every other weapon on land', () => {
+  it('puts war galleys on the sea and catapults on land', () => {
     expect(suits({terrain: 'sea'}, 'war_galley')).toBe(true);
     expect(suits({terrain: 'land'}, 'war_galley')).toBe(false);
     expect(suits({terrain: 'land'}, 'catapult')).toBe(true);

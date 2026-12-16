@@ -230,9 +230,6 @@ export interface TribesUnit extends TribesHealth {
   item: string;
   quantity: number;
   plot_id: number;
-  // Legacy archived snapshots may contain standing aims; current tournaments use attacks.
-  target_id?: number | null;
-  valid_target_ids?: number[];
   x: number;
   y: number;
   size: number;
@@ -449,7 +446,8 @@ export interface TribesFlight {
   forecast: TribesAttackForecast;
   result: TribesAttackForecast | null;
 }
-export interface TribesAttack {
+// Only archived battle reports contain these entries. Live attacks are TribesFlight records.
+interface TribesAttack {
   unit_id: number;
   tribe_id: number;
   target_id: number;

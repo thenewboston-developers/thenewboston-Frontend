@@ -225,7 +225,7 @@ const Games: SFC = ({className}) => (
               <S.Category>Team strategy tournaments</S.Category>
               <S.GameTitle>Tribes</S.GameTitle>
               <S.Description>
-                Gather your people. Build an economy. Choose your allies. Prepare for the final battle.
+                Gather your people. Build an economy. Choose your allies. Defend your country.
               </S.Description>
               <S.Tags>
                 <span>Join a country</span>

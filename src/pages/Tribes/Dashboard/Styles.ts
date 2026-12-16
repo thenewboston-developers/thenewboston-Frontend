@@ -269,7 +269,7 @@ export const RunwayFill = styled.span<{$signal: Signal}>`
   }
 `;
 
-// Where the final battle falls on the meals bar
+// Where the tournament ends on the meals bar
 export const RunwayMark = styled.span`
   bottom: 0;
   color: ${palette.text};

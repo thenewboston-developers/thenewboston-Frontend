@@ -450,7 +450,7 @@ test('lets the leader choose a weapon’s spot on the plot map, review the charg
   expect(review()).toHaveTextContent('Bought for 50 TNB from the treasury');
   expect(review()).toHaveTextContent('The catapult stands on Capital, tile 9, 10. It keeps its health and ammunition.');
   expect(dialogButton('Done')).toHaveFocus();
-  // The Military page opens on the catapult, to aim it
+  // The Military page opens on the purchased catapult
   await click(dialogButton('Open Military'));
   expect(go).toHaveBeenCalledWith('military?weapon=9');
   expect(dialog()).toBeNull();
@@ -625,7 +625,7 @@ test('closes trading when the tournament ends', async () => {
   expect(labelled('Cancel the listing for 3 timber at 5 TNB each')).toBeDisabled();
 });
 
-test('closes trading while the final battle is fought', async () => {
+test('closes trading at the deadline even before settlement finishes', async () => {
   await render({canPlay: false, now: Date.parse(state.tournament.ends_at)});
   expect(container).toHaveTextContent('Trading is closed after the tournament ends.');
   expect(button('Buy')).toBeUndefined();
@@ -726,9 +726,7 @@ const unit = (id: number, values: Partial<TribesUnit> = {}): TribesUnit => ({
   plot_id: 1,
   quantity: 1,
   size: 3,
-  target_id: null,
   tribe_id: 1,
-  valid_target_ids: [],
   x: id,
   y: 2,
   ...values,
@@ -786,7 +784,7 @@ test('tells the country’s weapons of one kind apart by where they stand and th
   // Sent in no order, as the server sends them
   state.units = [
     unit(14, {item: 'stone_wall', plot_id: 4, size: 1}),
-    unit(12, {plot_id: 4, target_id: 2, valid_target_ids: [2]}),
+    unit(12, {plot_id: 4}),
     // One that is for sale already cannot be listed again
     unit(10, {listing_id: 50}),
     unit(11),
@@ -846,7 +844,7 @@ test('says what a weapon for sale does, and where it stands only to its own coun
   expect(rows('United States')[0]).toHaveTextContent(
     '80 damage, range 2 plots · 80/80 health · Armed · Capital, tile 5, 7',
   );
-  // Cancelling leaves the weapon where it stands, without the target it lost when it was listed
+  // Cancelling leaves the weapon where it stands
   await click(button('Cancel'));
   expect(labelled('Confirm cancellation')).toHaveTextContent(
     'The catapult stays where it stands. It keeps its health and ammunition.',

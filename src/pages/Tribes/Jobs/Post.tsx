@@ -139,7 +139,6 @@ const PostJob = ({act, busy, canPlay, onClose, returnTo, state, tribe}: PostProp
         action="post_contract"
         disabled={busy || !canPlay}
         onSuccess={onClose}
-        resetOnSuccess={false}
         submit="Post job"
         submitDisabled={!!problem}
         transform={() => ({account, lines: orders(drafts), title: title.trim()})}

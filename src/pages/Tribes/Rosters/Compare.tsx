@@ -30,12 +30,13 @@ const Compare = ({state, tribe}: {state: TribesState; tribe?: Tribe}) => {
         const value = row[key] ?? 0;
         const place = rankIn(rows, row, key);
         const level = rows.some((other) => other !== row && (other[key] ?? 0) === value);
-        // Nothing yet is no place at all, even when every country is level at nothing
+        // A zero score can rank above a negative score. Other columns count assets or citizens.
+        const empty = key !== 'score' && value === 0;
         let text = `${level ? 'joint ' : ''}${ordinal(place)}`;
-        if (value === 0) text = rows.some((other) => (other[key] ?? 0) > 0) ? 'None yet' : 'No one yet';
+        if (empty) text = rows.some((other) => (other[key] ?? 0) > 0) ? 'None yet' : 'No one yet';
         const first = place === 1 && value > 0;
         return (
-          <S.Placing $first={first} $none={value === 0} key={key}>
+          <S.Placing $first={first} $none={empty} key={key}>
             <strong>
               {first && <Trophy aria-hidden size={16} />}
               {text}
@@ -140,8 +141,8 @@ const Compare = ({state, tribe}: {state: TribesState; tribe?: Tribe}) => {
         </S.CompareTable>
       </S.CompareScroll>
       <S.Hint>
-        Attack counts every finished weapon; the Military page shows health and ammunition. Treasuries, warehouses and
-        food stores are private, so they are not compared.
+        Attack excludes weapons for sale. See Military for health and ammunition. Treasuries, warehouses and food stores
+        are private, so they are not compared.
       </S.Hint>
     </S.Card>
   );

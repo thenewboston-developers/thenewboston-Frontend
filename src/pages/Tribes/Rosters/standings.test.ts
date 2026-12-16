@@ -19,6 +19,7 @@ const unit = (id: number, tribeId: number, item: string, quantity: number, listi
 const stateWith = (battle: TribesState['battle'] = null) =>
   ({
     battle,
+    tournament: {status: battle ? 'finished' : 'active'},
     catalog: {
       buildings: {farm: {}, food_store: {}, house: {}, lumber_camp: {}, quarry: {}, treasury: {}, warehouse: {}},
       defenses: {barricade: 5, stone_wall: 20},
@@ -48,7 +49,6 @@ test('sets every country’s public strength and size side by side', () => {
     {attack: 30, buildings: 3, citizens: 2, defense: 10, free: 1, land: 2, score: null},
     {attack: 50, buildings: 1, citizens: 1, defense: 20, free: 0, land: 1, score: null},
   ]);
-  // The battle score is a column only once the battle has been fought
   expect(measuresFor(rows).map(({key}) => key)).toEqual(['attack', 'defense', 'land', 'buildings', 'citizens']);
 });
 
@@ -63,7 +63,7 @@ test('places countries by any measure, level ones sharing a place', () => {
   expect(level.map((row) => rankIn(level, row, 'land'))).toEqual([1, 1]);
 });
 
-test('adds the battle score once the battle is fought', () => {
+test('preserves scores from archived tournaments with only a battle report', () => {
   const battle = {
     attacks: [],
     standings: [

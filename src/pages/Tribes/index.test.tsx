@@ -354,11 +354,11 @@ test('titles the page with the tournament for a player without a country', async
   expect(container.querySelector('header')).not.toHaveTextContent('Treasury');
 });
 
-test('keeps the lobby and the battle report under the landscape, and says when the battle was fought', async () => {
+test('shows the tournament deadline in the lobby and the final standings under the landscape', async () => {
   state.tournament.status = 'upcoming';
   state.server_time = '2026-12-09T22:30:00Z';
   await render('rosters');
-  expect(container.querySelector('[aria-label="Tournament timeline"]')).not.toBeNull();
+  expect(container.querySelector('[aria-label="Tournament timeline"]')).toHaveTextContent('Tournament ends');
   await act(async () => root.unmount());
   root = createRoot(container);
   await render('pack');
@@ -864,8 +864,6 @@ test('shows a citizen the Military page without the leader’s orders', async ()
       x: 4,
       y: 4,
       size: 3,
-      target_id: null,
-      valid_target_ids: [2],
     },
   ];
   await render('military');
@@ -1924,10 +1922,10 @@ test('leaves the focus where the player put it when a slow demolition comes back
 
 test('keeps another country’s target secret during the tournament', async () => {
   state.plots.push({id: 3, x: 2, y: 0, terrain: 'land', tribe_id: 2, country_code: 'IN', price: 0, buildings: []});
-  const catapult = {item: 'catapult', quantity: 1, x: 4, y: 4, size: 3, valid_target_ids: []};
+  const catapult = {item: 'catapult', quantity: 1, x: 4, y: 4, size: 3};
   // The server leaves another country's target out; the viewer's own weapon has none yet
   state.units = [
-    {...catapult, id: 5, tribe_id: 1, controller_id: 1, plot_id: 1, target_id: null},
+    {...catapult, id: 5, tribe_id: 1, controller_id: 1, plot_id: 1},
     {...catapult, id: 7, tribe_id: 2, controller_id: 3, plot_id: 3},
   ];
   const built = {item: 'catapult', x: 4, y: 4, size: 3, level: 1, capacity: 0, rate: 0, status: 'ready'};

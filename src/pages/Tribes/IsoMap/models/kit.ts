@@ -28,7 +28,7 @@ export type Hex = `#${string}`;
 const paints = <T extends Record<string, Hex | readonly Hex[]>>(value: T) => value;
 
 // A paint with several colours gives each part one of them, so a roof's tiles or a wall's stones never match exactly
-export const PAINT = paints({
+const PAINT = paints({
   // Walls and timber
   plaster: '#fbe8c0',
   plasterWarm: '#f3d8a4',
@@ -173,7 +173,7 @@ const hexOf = (color: Color) => `#${color.getHexString()}` as Hex;
 const scratch = new Color();
 
 // One of a paint's colours, picked by `salt`, or the colour itself
-export const tone = (color: Hex | Paint, salt = 0): Hex => {
+const tone = (color: Hex | Paint, salt = 0): Hex => {
   if (color.startsWith('#')) return color as Hex;
   const source: Hex | readonly Hex[] = PAINT[color as Paint];
   return typeof source === 'string' ? source : source[Math.floor(hash(salt, 31) * source.length) % source.length];
@@ -519,7 +519,7 @@ const boxGeometry = (w: number, h: number, d: number, radius: number, seat: bool
   return geometry;
 };
 
-export interface ChunkOptions {
+interface ChunkOptions {
   // How far the edges are cut back. Left out, it follows the block's thinnest side; 0 leaves the edges sharp.
   radius?: number;
   // A number that picks this part's tone; left out, it comes from where the part stands
@@ -546,10 +546,6 @@ export const chunk = (
   mesh.rotation.y = turn;
   return mesh;
 };
-
-// A box w wide (x), h tall and d deep (z), standing on (x, y, z)
-export const box = (w: number, h: number, d: number, material: Surface, x: number, y: number, z: number, turn = 0) =>
-  chunk(w, h, d, material, x, y, z, {turn});
 
 const cuts = (length: number) => Math.max(1, Math.round(length / 0.22));
 
@@ -597,42 +593,6 @@ export const roller = (
 export const cone = (radius: number, h: number, material: Surface, x: number, y: number, z: number, segments = 8) => {
   const geometry = new ConeGeometry(radius, h, segments).translate(0, h / 2, 0);
   geometry.deleteAttribute('uv');
-  return part(geometry, material, x, y, z);
-};
-
-// A plain gable roof w wide, h tall and d deep standing on (x, y, z), its ridge running along x or z. Roofs of
-// separate tiles, thatch and boards are in `parts.ts`.
-export const roof = (
-  w: number,
-  h: number,
-  d: number,
-  material: Surface,
-  x: number,
-  y: number,
-  z: number,
-  ridge: 'x' | 'z' = 'x',
-) => {
-  const along = ridge === 'x' ? w : d;
-  const across = ridge === 'x' ? d : w;
-  const l = -across / 2;
-  const r = across / 2;
-  const f = along / 2;
-  const b = -along / 2;
-  // prettier-ignore
-  const positions = [
-    // front and back gables
-    l, 0, f, r, 0, f, 0, h, f,
-    r, 0, b, l, 0, b, 0, h, b,
-    // roof slopes
-    l, 0, b, l, 0, f, 0, h, f, l, 0, b, 0, h, f, 0, h, b,
-    r, 0, f, r, 0, b, 0, h, b, r, 0, f, 0, h, b, 0, h, f,
-    // underside
-    l, 0, b, r, 0, b, r, 0, f, l, 0, b, r, 0, f, l, 0, f,
-  ];
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
-  if (ridge === 'x') geometry.rotateY(Math.PI / 2);
-  geometry.computeVertexNormals();
   return part(geometry, material, x, y, z);
 };
 
@@ -765,7 +725,7 @@ export const pennant = (color: string, x: number, y: number, z: number, height =
     }),
   );
 
-export interface ModelOptions {
+interface ModelOptions {
   // Country colour for flags, sails and pennants
   color: string;
   // Building level from 1 to 5; models may add small details as it rises

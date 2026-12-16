@@ -41,7 +41,7 @@ describe('where a tournament stands in time', () => {
     expect(timing({...tournament, status: 'upcoming'}, Date.parse('2026-12-01T12:00:05Z'))).toBe('Starting now');
   });
 
-  it('counts down to the final battle while the tournament runs', () => {
+  it('counts down to the tournament deadline', () => {
     expect(timing({...tournament, status: 'active'}, Date.parse('2026-12-08T06:00:00Z'))).toBe(
       'Tournament ends in 6h 0m',
     );

@@ -70,7 +70,6 @@ const DeliverJob = ({act, busy, canPlay, contract, line, onClose, returnTo, stat
         disabled={busy || !canPlay}
         fixed={{account, contract_id: contract.id, item: line.item}}
         onSuccess={onClose}
-        resetOnSuccess={false}
         submit="Deliver"
         submitDisabled={!!problem}
         transform={(data) => ({quantity: data.quantity})}

@@ -8,12 +8,12 @@ import Flag from '../components/Flag';
 
 import {AWARD_KINDS, wonAwards} from './awardKinds';
 import Awards from './Awards';
-import {signed} from './battle';
 import {podiumSteps} from './podium';
+import {signed, standingsFor} from './standings';
 import * as S from './Styles';
 
 export const Standings = ({go, state, tribe}: Pick<TribesPanelProps, 'go' | 'state' | 'tribe'>) => {
-  const standings = state.standings ?? state.battle?.standings ?? [];
+  const standings = standingsFor(state);
   return (
     <S.Card>
       <h2>{state.tournament.status === 'finished' ? 'Final standings' : 'Running standings'}</h2>
@@ -72,7 +72,7 @@ const History = ({go, state, tribe}: TribesPanelProps) => {
   const attacks = [...(state.attacks ?? [])].sort(
     (a, b) => Date.parse(b.launched_at) - Date.parse(a.launched_at) || b.id - a.id,
   );
-  const standings = state.standings ?? state.battle?.standings ?? [];
+  const standings = standingsFor(state);
   const finished = state.tournament.status === 'finished';
   const won = wonAwards(state.awards);
   const produced = Object.entries(state.viewer?.production ?? {}).sort(([, a], [, b]) => b - a);
