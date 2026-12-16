@@ -1,39 +1,37 @@
+import CardFace from 'components/Casino/CardFace';
+
 import {describeCard, getRankLabel, isRedCard, SUIT_SYMBOLS} from '../utils';
 
 import * as S from './Styles';
 
 interface CardProps {
-  // Null is a card that is still face down
   card: string | null;
-  className?: string;
-  // Position in the deal, for the stagger as the cards arrive
-  dealOrder?: number;
-  // Fades a card that is not part of the paying hand
-  dimmed?: boolean;
-  // Lifts a card that is part of the paying hand
-  lifted?: boolean;
+  dealOrder: number;
+  dimmed: boolean;
+  lifted: boolean;
 }
 
-// A playing card that turns over when its face becomes known
-const Card = ({card, className, dealOrder = 0, dimmed = false, lifted = false}: CardProps) => (
+const Card = ({card, dealOrder, dimmed, lifted}: CardProps) => (
   <S.Card
     $dimmed={dimmed}
     $lifted={lifted}
     $order={dealOrder}
     aria-label={card ? describeCard(card) : 'Face-down card'}
-    className={className}
     role="img"
   >
     <S.Inner $faceUp={!!card}>
       <S.Back aria-hidden="true" />
-      <S.Face $red={!!card && isRedCard(card)} aria-hidden="true">
+      <S.Face aria-hidden="true">
         {card && (
           <>
-            <S.Corner>
-              <b>{getRankLabel(card)}</b>
-              <i>{SUIT_SYMBOLS[card[1]]}</i>
-            </S.Corner>
-            <S.Pip>{SUIT_SYMBOLS[card[1]]}</S.Pip>
+            <CardFace card={card} />
+            <S.CompactIndex $red={isRedCard(card)}>
+              {getRankLabel(card)}
+              <span>
+                {SUIT_SYMBOLS[card[1]]}
+                {'\uFE0E'}
+              </span>
+            </S.CompactIndex>
           </>
         )}
       </S.Face>

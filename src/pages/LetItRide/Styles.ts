@@ -1,75 +1,55 @@
-import {Link} from 'react-router-dom';
 import styled from 'styled-components';
 
-import {fonts, pagePadding} from 'styles';
+import {fonts} from 'styles';
 
-import {plate, table, tablePanel} from './theme';
-
-export const Badge = styled.span`
-  ${plate};
-  align-items: center;
-  background: ${table.nightSoft};
-  border: 1px solid ${table.rim};
-  border-radius: 999px;
-  color: ${table.mist};
-  display: inline-flex;
-  font-size: 10px;
-  gap: 6px;
-  padding: 7px 12px;
-`;
+import {table, tablePanel} from './theme';
 
 export const Container = styled.div`
-  ${pagePadding};
-  margin: 0 auto;
-  max-width: 1500px;
-  padding-bottom: 48px;
-  padding-top: 28px;
+  background: ${table.night};
+  font-family: ${fonts.family.navigation};
+  min-height: 100%;
+  padding: 0 clamp(16px, 2.1vw, 36px) 40px;
+
+  @media (max-width: 650px) {
+    padding: 0 12px 24px;
+  }
 `;
 
-export const Navigation = styled.nav`
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-  justify-content: space-between;
-  margin-bottom: 24px;
+export const Content = styled.div`
+  container-type: inline-size;
+  margin: 0 auto;
+  max-width: 1380px;
 `;
 
 export const Panel = styled.section`
   ${tablePanel};
-  min-width: 0;
-  padding: 24px 28px 26px;
+  padding: 20px;
 
-  @media (max-width: 600px) {
-    border-radius: 16px;
-    padding: 20px 18px;
+  @container (max-width: 500px) {
+    padding: 16px;
   }
 `;
 
-export const PanelEyebrow = styled.p`
-  ${plate};
-  color: ${table.gold};
-  margin: 0 0 6px;
-`;
-
 export const PanelHeading = styled.h2`
+  align-items: center;
   color: ${table.ivory};
-  font-size: 21px;
-  font-weight: ${fonts.weight.bold};
+  display: flex;
+  font-size: 18px;
+  font-weight: 650;
+  gap: 10px;
   letter-spacing: -0.025em;
-  line-height: 1.25;
+  line-height: 1.3;
   margin: 0;
+
+  svg {
+    color: ${table.gold};
+    flex-shrink: 0;
+  }
 `;
 
 export const PanelLead = styled.p`
   color: ${table.mist};
-  font-size: 13.5px;
-  line-height: 1.65;
-  margin: 10px 0 0;
-`;
-
-export const TextLink = styled(Link)`
-  color: #24479a;
   font-size: 13px;
-  font-weight: ${fonts.weight.semiBold};
+  line-height: 1.6;
+  margin: 14px 0 0;
 `;

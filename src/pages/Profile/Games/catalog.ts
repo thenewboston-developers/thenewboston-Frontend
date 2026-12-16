@@ -1,15 +1,15 @@
 import backgammonThumbnail from 'assets/backgammon-thumbnail.webp';
-import battleshipThumbnail from 'assets/battleship-thumbnail.webp';
 import blackjackThumbnail from 'assets/blackjack-thumbnail.webp';
 import checkersThumbnail from 'assets/checkers-thumbnail.webp';
 import connectFiveThumbnail from 'assets/connect-five-classic-thumbnail.webp';
 import dotsAndBoxesThumbnail from 'assets/dots-and-boxes-thumbnail.webp';
 import hexThumbnail from 'assets/hex-thumbnail.webp';
-import letItRideThumbnail from 'assets/let-it-ride-thumbnail.webp';
+import lanternFiveThumbnail from 'assets/lantern-five-thumbnail.webp';
+import lumenSwitchbackThumbnail from 'assets/lumen-switchback-thumbnail.webp';
 import mancalaThumbnail from 'assets/mancala-thumbnail.webp';
-import plinkoThumbnail from 'assets/plinko-thumbnail.webp';
 import reversiThumbnail from 'assets/reversi-thumbnail.webp';
 import rouletteThumbnail from 'assets/roulette-thumbnail.webp';
+import shoalSurveyThumbnail from 'assets/shoal-survey-thumbnail.webp';
 import slotsThumbnail from 'assets/slots-thumbnail.webp';
 import videoPokerThumbnail from 'assets/video-poker-thumbnail.webp';
 import {GamingStanding, GamingTournament, UserGaming} from 'types';
@@ -24,15 +24,15 @@ export interface GameInfo {
 // The games a record can name, by the key the server gives them
 const GAMES: Record<string, GameInfo> = {
   backgammon: {art: backgammonThumbnail, name: 'Backgammon', path: '/backgammon/home'},
-  battleship: {art: battleshipThumbnail, name: 'Battleship', path: '/battleship/home'},
+  battleship: {art: shoalSurveyThumbnail, name: 'Shoal Survey', path: '/shoal-survey/home'},
   blackjack: {art: blackjackThumbnail, name: 'Blackjack', path: '/blackjack/home'},
   checkers: {art: checkersThumbnail, name: 'Checkers', path: '/checkers/home'},
   connect_five: {art: connectFiveThumbnail, name: 'Connect Five', path: '/connect-five/home'},
   dots_and_boxes: {art: dotsAndBoxesThumbnail, name: 'Dots and Boxes', path: '/dots-and-boxes/home'},
   hex: {art: hexThumbnail, name: 'Hex', path: '/hex/home'},
-  let_it_ride: {art: letItRideThumbnail, name: 'Let It Ride', path: '/let-it-ride/home'},
+  let_it_ride: {art: lanternFiveThumbnail, name: 'Lantern Five', path: '/lantern-five/home'},
   mancala: {art: mancalaThumbnail, name: 'Mancala', path: '/mancala/home'},
-  plinko: {art: plinkoThumbnail, name: 'Plinko', path: '/plinko/home'},
+  plinko: {art: lumenSwitchbackThumbnail, name: 'Lumen Switchback', path: '/lumen-switchback/home'},
   reversi: {art: reversiThumbnail, name: 'Reversi', path: '/reversi/home'},
   roulette: {art: rouletteThumbnail, name: 'Roulette', path: '/roulette/home'},
   slots: {art: slotsThumbnail, name: 'Slots', path: '/slots/home'},

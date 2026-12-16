@@ -5,7 +5,7 @@ import {getPostDetailPath} from 'utils/urls';
 
 const MATCH_PATHS: {[type: string]: string} = {
   [NotificationType.BACKGAMMON_CHALLENGE]: '/backgammon/matches',
-  [NotificationType.BATTLESHIP_CHALLENGE]: '/battleship/matches',
+  [NotificationType.BATTLESHIP_CHALLENGE]: '/shoal-survey/matches',
   [NotificationType.CHECKERS_CHALLENGE]: '/checkers/matches',
   [NotificationType.DOTS_AND_BOXES_CHALLENGE]: '/dots-and-boxes/matches',
   [NotificationType.HEX_CHALLENGE]: '/hex/matches',

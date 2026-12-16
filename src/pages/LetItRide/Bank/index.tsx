@@ -1,3 +1,5 @@
+import {Landmark} from 'lucide-react';
+
 import {CasinoGame, CasinoSummary} from 'types/casino';
 import {BETS} from 'utils/letItRide';
 
@@ -17,13 +19,12 @@ const Bank = ({game, summary}: BankProps) => {
   const maxBet = game ? Math.floor(game.max_bet / BETS) : undefined;
   const minBet = game ? Math.max(1, Math.ceil(game.min_bet / BETS)) : undefined;
   return (
-    <P.Panel aria-labelledby="let-it-ride-bank-heading">
-      <P.PanelEyebrow>The casino fund</P.PanelEyebrow>
-      <P.PanelHeading id="let-it-ride-bank-heading">Every hand is covered.</P.PanelHeading>
-      <P.PanelLead>
-        Separate from the board-game reward pool. When your cards are dealt, all three bets and the biggest possible win
-        are set aside, so even a royal flush with every bet riding is paid in full.
-      </P.PanelLead>
+    <P.Panel aria-labelledby="lantern-five-bank-heading">
+      <P.PanelHeading id="lantern-five-bank-heading">
+        <Landmark aria-hidden size={20} />
+        Casino fund
+      </P.PanelHeading>
+      <P.PanelLead>The casino reserves the maximum payout for each hand before it deals.</P.PanelLead>
       <S.Figures>
         <div>
           <dt>Total</dt>
@@ -44,14 +45,14 @@ const Bank = ({game, summary}: BankProps) => {
           </dd>
         </div>
       </S.Figures>
-      <S.LimitsTitle>Table limits right now</S.LimitsTitle>
+      <S.LimitsTitle>Table limits</S.LimitsTitle>
       <S.Limits>
         <li>
-          <span>Each of your three bets</span>
+          <span>Per bet</span>
           <strong>{game && maxBet! >= minBet! ? `${formatFigure(minBet)} to ${formatFigure(maxBet)} TNB` : '—'}</strong>
         </li>
         <li>
-          <span>Top prize, on each riding bet</span>
+          <span>Royal flush</span>
           <strong>{game ? `${(game.max_multiplier - 1).toLocaleString()} to 1` : '—'}</strong>
         </li>
       </S.Limits>

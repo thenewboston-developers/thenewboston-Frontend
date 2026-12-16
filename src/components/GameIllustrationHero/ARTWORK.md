@@ -4,17 +4,10 @@ These illustrations use transparent backgrounds so the complete game objects sit
 
 Created with the built-in image generation tool. Original PNGs are preserved outside the repository; the shipped assets are 1000 × 1000 WebP images encoded at quality 88 with full-quality alpha.
 
-| Game       | Asset                             |   Bytes |
-| ---------- | --------------------------------- | ------: |
-| Battleship | `src/assets/battleship-hero.webp` | 178,396 |
-| Backgammon | `src/assets/backgammon-hero.webp` |  97,112 |
-| Checkers   | `src/assets/checkers-hero.webp`   |  86,666 |
-
-## Battleship prompts
-
-```text
-Use case: stylized-concept. Asset type: transparent hero artwork for a premium Battleship browser game. Create a beautiful high-end 3D product render: a complete small square naval strategy diorama seen from an elevated three-quarter perspective, an elegant dark navy beveled board holding a luminous deep blue ocean with a subtle cyan tactical grid and five distinct meticulously detailed miniature naval ships arranged with breathing room. One prominent sleek battleship in foreground and smaller carrier, cruiser, submarine and destroyer farther back. Tiny coral and ice-blue map pins sparingly mark a few cells. All ships, masts, board corners and edges FULLY VISIBLE. Square composition with the entire diorama comfortably centered, at least 12 percent completely transparent margin on every side. Refined cinematic studio lighting, brushed dark metal, realistic tiny wave detail, restrained cool cyan glow, warm coral accents; sophisticated collectible product photography, cohesive crafted scale model. Actual transparent background with alpha, no solid colored backdrop, no floor plane, no large shadows outside board; only a very soft short contact shadow. No text, no words, no logos, no numbers, no labels, no frame, no exploded perspective, no cropping. The asset will sit on a continuous dark navy-to-teal website gradient; silhouette must be clean and crisp and the whole object must remain completely in frame.
-```
+| Game       | Asset                             |  Bytes |
+| ---------- | --------------------------------- | -----: |
+| Backgammon | `src/assets/backgammon-hero.webp` | 97,112 |
+| Checkers   | `src/assets/checkers-hero.webp`   | 86,666 |
 
 ## Backgammon prompts
 

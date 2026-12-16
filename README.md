@@ -94,19 +94,23 @@ Instead, it will copy all the configuration files and the transitive dependencie
 
 You don’t have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn’t feel obligated to use this feature. However we understand that this tool wouldn’t be useful if you couldn’t customize it when you are ready for it.
 
-## Casino game pages
+## Game pages and saved games
 
-Slots, Roulette, and Plinko have independent page modules at `src/pages/Slots`, `src/pages/Roulette`, and `src/pages/Plinko`, with canonical routes `/slots/home`, `/roulette/home`, and `/plinko/home`. Each game owns its stage, rules presentation, and game-specific controls. The Games catalog uses their thumbnails alongside the existing card conventions, with a separate section labeled for TNB wagers.
+| Display name | Canonical page | Stable game ID |
+| --- | --- | --- |
+| Shoal Survey | `/shoal-survey/home` | `battleship` |
+| Lumen Switchback | `/lumen-switchback/home` | `plinko` |
+| Lantern Five | `/lantern-five/home` | `let_it_ride` |
 
-Shared wallet handling, wager requests and recovery, fund controls, receipt verification, and history remain in `src/components/Casino`, `src/api/casino.ts`, and the casino utilities/types. Wager payloads and user-scoped pending-request storage keys are unchanged. Receipts include an optional `wallet_modified_date` alongside `wallet_balance` so the wallet updates immediately and rejects older snapshots; clients still support older receipts without that field. Legacy `/casino/slots`, `/casino/roulette`, and `/casino/plinko` links redirect to the canonical game pages while preserving query strings and hashes.
+Older links redirect to the current game, including match IDs, queries and fragments. The router uses public slugs. Analytics, notifications, API requests and local recovery data keep their existing IDs. Both casino games use the original ID in the signed fairness transcript.
 
-Plinko v1 has 12 rows and 13 pockets, with whole-TNB multipliers `[50,18,8,3,1,0,0,0,1,3,8,18,50]`. A single fairness draw below 4,096 becomes 12 bits from most to least significant (0 left, 1 right); the sum selects the payout pocket. Its theoretical return is 3,898 / 4,096. The SVG animation follows the settled receipt, supports reduced motion, and holds the result until landing. Unknown rules, rows, or payout tables disable new wagers until the client is updated. The browser verifier independently recomputes the commitment, path, pocket, and payout.
+Shoal Survey maps five shoals on a 10 × 10 reef. Every fifth scan returns a `nearby` count of fish on surrounding squares, including known fish. Earlier saved scans can lack this field.
 
-Plinko allows up to eight balls to animate at once. Each manual click places one wager at the displayed per-ball amount; another drop is available after the previous server request is confirmed, without waiting for its animation. Only one request can remain unresolved, and uncertain responses pause new wagers until the same saved request is recovered. Every ball has its own receipt and animation clock. Optional drop, peg, and landing sounds default to off, persist per browser, and stop immediately on mute, hidden tabs, or navigation. Restored receipts never replay sounds.
+Lumen Switchback routes light through concentric crystal rings. A zero turns counterclockwise and a one turns clockwise. Exit numbers start at 1 and increase by one per clockwise turn. Version 2 uses 16 turns, while historical v1 receipts use 12. The SVG replays each confirmed receipt independently and supports reduced motion. A separate eight-turn puzzle runs locally without a wager.
 
-Let It Ride v1 is an interactive game at `/let-it-ride/home` (`src/pages/LetItRide`): three equal bets on a five-card poker hand, two of which can be pulled back, one after seeing three cards and one after the first community card. Its rules, paytable and best-play strategy live in `src/utils/letItRide.ts`; `src/utils/letItRide.test.ts` solves every possible deal to prove that the strategy shown by the Hints toggle is the best play and that it loses exactly 7,979 / 249,900 of one bet. The page deals and decides through the shared interactive endpoints (`/api/casino/bets/active` and `/api/casino/bets/{request_id}/actions`), saves each deal and decision before sending it so a retry can never bet or decide twice, and never shows what a hand paid before its last card has turned. A table whose rules version or paytable differs from the page's own disables new deals until the page is refreshed. `src/utils/letItRideFairness.ts` re-deals the five cards from the revealed seed and recomputes the payout.
+Lantern Five uses Keep (`ride`) and Bank (`pull`) for the two decisions in a five-card hand. Light the lanterns scores predictions of the strongest possible finish using only visible cards, with practice hands available before a deal. The puzzle never affects the bet. Rules and strategy live in `src/utils/letItRide.ts`.
 
-When a wager is refused because another game's hand is unfinished, Slots, Roulette and Plinko ask the casino which game it is and link to that page.
+The shared casino components retain wallet handling, wager requests, receipt verification and history. Pending deals and actions are saved before sending so retries cannot place a second wager. The verifier replays the stored rules version independently of the current catalog. Unsupported rules or paytables disable new wagers. Players with an unfinished interactive hand can resume it from other casino pages.
 
 ## Learn More
 

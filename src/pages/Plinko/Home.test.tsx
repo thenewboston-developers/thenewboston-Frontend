@@ -16,11 +16,11 @@ import {readPendingCasinoBet, savePendingCasinoBet} from 'utils/casino';
 import {PLINKO_RULES} from 'utils/plinkoRules';
 
 import Plinko from './index';
-import {DROP_DURATION, MAX_BALLS, MULTIPLIERS, POCKET_WEIGHTS} from './utils';
+import {BEAM_DURATION, EXIT_WEIGHTS, MAX_BEAMS, MULTIPLIERS} from './utils';
 
-const mockPlayDrop = jest.fn();
+const mockPlayLaunch = jest.fn();
 const mockPlayLanding = jest.fn();
-const mockPlayPeg = jest.fn();
+const mockPlayTurn = jest.fn();
 const mockUnlockSound = jest.fn();
 jest.mock('./usePlinkoSounds', () => {
   const {useState} = jest.requireActual('react');
@@ -29,9 +29,9 @@ jest.mock('./usePlinkoSounds', () => {
     default: function useMockPlinkoSounds() {
       const [soundEnabled, setSoundEnabled] = useState(false);
       return {
-        playDrop: mockPlayDrop,
+        playLaunch: mockPlayLaunch,
         playLanding: mockPlayLanding,
-        playPeg: mockPlayPeg,
+        playTurn: mockPlayTurn,
         soundEnabled,
         toggleSound: () => setSoundEnabled((value: boolean) => !value),
         unlockSound: mockUnlockSound,
@@ -87,13 +87,13 @@ const summary: CasinoSummary = {
       max_bet: 20,
       max_multiplier: 50,
       min_bet: 1,
-      name: 'Plinko',
+      name: 'Lumen Switchback',
       rows: 12,
       rules_version: 1,
       payout_table: MULTIPLIERS.map((multiplier, slot) => ({
         slot,
         multiplier,
-        probability: POCKET_WEIGHTS[slot] / 4096,
+        probability: EXIT_WEIGHTS[slot] / 4096,
       })),
     },
   ],
@@ -140,13 +140,13 @@ const Location = () => {
     </output>
   );
 };
-const render = async (path = '/plinko/home') => {
+const render = async (path = '/lumen-switchback/home') => {
   await act(async () =>
     root.render(
       <MemoryRouter future={{v7_relativeSplatPath: true, v7_startTransition: true}} initialEntries={[path]}>
         <Location />
         <Routes>
-          <Route element={<Plinko />} path="/plinko/*" />
+          <Route element={<Plinko />} path="/lumen-switchback/*" />
           <Route element={<Casino />} path="/casino/*" />
         </Routes>
       </MemoryRouter>,
@@ -154,7 +154,7 @@ const render = async (path = '/plinko/home') => {
   );
 };
 const changeAmount = (value: string) => {
-  const input = container.querySelector('#plinko-bet-amount')!;
+  const input = container.querySelector('#lumen-bet-amount')!;
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
   input.dispatchEvent(new Event('input', {bubbles: true}));
 };
@@ -187,19 +187,19 @@ afterEach(() => {
 
 it('shows the board, full rules and funded wager limits', async () => {
   await render();
-  expect(container.querySelector('h1')).toHaveTextContent('Plinko');
+  expect(container.querySelector('h1')).toHaveTextContent('Lumen Switchback');
   expect(container).toHaveTextContent('Minimum 1 · Maximum 20 TNB');
   expect(container).toHaveTextContent('95.166015625%');
-  expect(container.querySelector('[aria-label="Plinko board"]')).not.toBeNull();
-  expect(button('Drop ball')).toBeEnabled();
+  expect(container.querySelector('[aria-label="Lumen Switchback board"]')).not.toBeNull();
+  expect(button('Launch beam')).toBeEnabled();
   act(() => changeAmount('21'));
-  expect(button('Drop ball')).toBeDisabled();
+  expect(button('Launch beam')).toBeDisabled();
   act(() => changeAmount('1.5'));
-  expect(button('Drop ball')).toBeDisabled();
+  expect(button('Launch beam')).toBeDisabled();
   expect(placeCasinoBet).not.toHaveBeenCalled();
 });
 
-it('loads the 16-row board and only permits multiples of five, including quick bets', async () => {
+it('loads the 16-turn board and only permits multiples of five, including quick bets', async () => {
   const rules = PLINKO_RULES[2];
   (getCasino as jest.Mock).mockResolvedValue({
     ...summary,
@@ -221,34 +221,38 @@ it('loads the 16-row board and only permits multiples of five, including quick b
     ],
   });
   await render();
-  expect(container).toHaveTextContent('16 rows · 17 pockets');
+  expect(container).toHaveTextContent('16 turns · 17 exits');
   expect(container).toHaveTextContent('1,000×');
-  expect(container.querySelector('#plinko-bet-amount')).toHaveValue(5);
-  expect(button('Drop ball')).toBeEnabled();
+  expect(container.querySelector('#lumen-bet-amount')).toHaveValue(5);
+  expect(button('Launch beam')).toBeEnabled();
   act(() => changeAmount('6'));
-  expect(button('Drop ball')).toBeDisabled();
+  expect(button('Launch beam')).toBeDisabled();
   act(() => changeAmount('15'));
   act(() => (container.querySelector('[aria-label="Halve bet"]') as HTMLButtonElement).click());
-  expect(container.querySelector('#plinko-bet-amount')).toHaveValue(5);
+  expect(container.querySelector('#lumen-bet-amount')).toHaveValue(5);
   act(() => button('Max').click());
-  expect(container.querySelector('#plinko-bet-amount')).toHaveValue(25);
-  expect(button('Drop ball')).toBeEnabled();
+  expect(container.querySelector('#lumen-bet-amount')).toHaveValue(25);
+  expect(button('Launch beam')).toBeEnabled();
 });
 
-it('places one server-authoritative wager and reveals its recorded pocket and receipt', async () => {
+it('places one server-authoritative wager and reveals its recorded exit and receipt', async () => {
   await render();
-  await act(async () => button('Drop ball').click());
+  await act(async () => button('Launch beam').click());
   expect(placeCasinoBet).toHaveBeenCalledTimes(1);
   expect(placeCasinoBet).toHaveBeenCalledWith(expect.objectContaining({amount: 1, game: 'plinko', rules_version: 1}));
   expect((placeCasinoBet as jest.Mock).mock.calls[0][0].selection).toBeUndefined();
-  expect(container.querySelector('[aria-label="Plinko result"]')).toHaveTextContent('Pocket 4 · 3× · Net +2 TNB');
-  expect(container.querySelector('[aria-label="Plinko board"] [data-selected="true"]')).toHaveTextContent('3×');
+  expect(container.querySelector('[aria-label="Lumen Switchback result"]')).toHaveTextContent(
+    'Exit 4 · 3× · Net +2 TNB',
+  );
+  expect(container.querySelector('[aria-label="Lumen Switchback board"] [data-selected="true"]')).toHaveTextContent(
+    '3×',
+  );
   await act(async () => button('View').click());
   expect(button('Verify receipt')).toBeEnabled();
   expect(readPendingCasinoBet(7)).toBeNull();
 });
 
-it('prevents overlapping drops while the first request is unresolved', async () => {
+it('prevents overlapping launches while the first request is unresolved', async () => {
   let resolve!: (value: CasinoBet) => void;
   (placeCasinoBet as jest.Mock).mockReturnValue(
     new Promise<CasinoBet>((done) => {
@@ -257,19 +261,20 @@ it('prevents overlapping drops while the first request is unresolved', async () 
   );
   await render();
   await act(async () => {
-    button('Drop ball').click();
-    button('Drop ball')?.click();
+    button('Launch beam').click();
+    button('Launch beam')?.click();
   });
   expect(placeCasinoBet).toHaveBeenCalledTimes(1);
   expect(button('Checking your bet')).toBeDisabled();
+  expect(button('Free puzzle')).toBeDisabled();
   await act(async () => resolve(settled));
-  expect(button('Drop ball')).toBeEnabled();
+  expect(button('Launch beam')).toBeEnabled();
 });
 
 it('retries an uncertain wager with its exact persisted identity after reload', async () => {
   (placeCasinoBet as jest.Mock).mockRejectedValueOnce(new Error('Network interrupted')).mockResolvedValueOnce(settled);
   await render();
-  await act(async () => button('Drop ball').click());
+  await act(async () => button('Launch beam').click());
   const payload = (placeCasinoBet as jest.Mock).mock.calls[0][0];
   expect(readPendingCasinoBet(7)?.payload).toEqual(payload);
   act(() => root.unmount());
@@ -281,13 +286,13 @@ it('retries an uncertain wager with its exact persisted identity after reload', 
   expect(readPendingCasinoBet(7)).toBeNull();
 });
 
-it('links back to an active Blackjack hand without trapping an unaccepted Plinko wager', async () => {
+it('links back to an active Blackjack hand without trapping an unaccepted Lumen Switchback wager', async () => {
   (placeCasinoBet as jest.Mock).mockRejectedValueOnce({
     response: {status: 409, data: {code: 'game_in_progress', detail: 'Finish the existing casino game first.'}},
   });
   (getActiveCasinoBet as jest.Mock).mockResolvedValueOnce({game: 'blackjack', status: 'open'});
   await render();
-  await act(async () => button('Drop ball').click());
+  await act(async () => button('Launch beam').click());
   expect(readPendingCasinoBet(7)).toBeNull();
   expect(container.querySelector('a[href="/blackjack/home"]')).toHaveTextContent('Resume your Blackjack hand');
   expect(button('Retry same bet')).toBeUndefined();
@@ -307,10 +312,11 @@ it('links back to an unconfirmed Video Poker deal saved on this device', async (
   });
   await render();
   expect(container.querySelector('a[href="/video-poker/home"]')).toHaveTextContent('Resume your Video Poker hand');
-  expect(container).toHaveTextContent('1 TNB video poker bet is awaiting confirmation');
+  expect(container).toHaveTextContent('1 TNB Video Poker bet is awaiting confirmation');
+  expect(button('Free puzzle')).toBeDisabled();
 });
 
-it('recovers a pending different-game bet without animating a false Plinko outcome', async () => {
+it('recovers a pending different-game bet without animating a false Lumen Switchback outcome', async () => {
   const payload = {
     amount: 1,
     client_seed: 'client',
@@ -331,8 +337,10 @@ it('recovers a pending different-game bet without animating a false Plinko outco
   await act(async () => button('Retry same bet').click());
   expect(placeCasinoBet).toHaveBeenCalledWith(payload);
   expect(createCasinoCommitment).not.toHaveBeenCalled();
-  expect(container.querySelector('[aria-label="Plinko result"]')).toHaveTextContent('Your slots bet was confirmed');
-  expect(container.querySelector('[aria-label="Plinko board"] [data-selected="true"]')).toBeNull();
+  expect(container.querySelector('[aria-label="Lumen Switchback result"]')).toHaveTextContent(
+    'Your Slots bet was confirmed',
+  );
+  expect(container.querySelector('[aria-label="Lumen Switchback board"] [data-selected="true"]')).toBeNull();
 });
 
 it('recovers a settled loss without placing another wager', async () => {
@@ -354,19 +362,21 @@ it('recovers a settled loss without placing another wager', async () => {
     result: {draw: 366, path: [0, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1, 0], slot: 6, multiplier: 0},
   });
   await render();
-  expect(container.querySelector('[aria-label="Plinko result"]')).toHaveTextContent('0 TNB returned');
-  expect(container.querySelector('[aria-label="Plinko result"]')).toHaveTextContent('Pocket 7 · 0× · Net -1 TNB');
+  expect(container.querySelector('[aria-label="Lumen Switchback result"]')).toHaveTextContent('0 TNB returned');
+  expect(container.querySelector('[aria-label="Lumen Switchback result"]')).toHaveTextContent(
+    'Exit 7 · 0× · Net -1 TNB',
+  );
   expect(placeCasinoBet).not.toHaveBeenCalled();
-  expect(mockPlayDrop).not.toHaveBeenCalled();
+  expect(mockPlayLaunch).not.toHaveBeenCalled();
   expect(mockPlayLanding).not.toHaveBeenCalled();
-  expect(mockPlayPeg).not.toHaveBeenCalled();
+  expect(mockPlayTurn).not.toHaveBeenCalled();
 });
 
 it('requires authentication and keeps admin controls hidden', async () => {
   mockAuthenticated = false;
   await render();
   expect(container).toHaveTextContent('Sign In / Create Account');
-  expect(container.querySelector('#plinko-bet-amount')).toBeNull();
+  expect(container.querySelector('#lumen-bet-amount')).toBeNull();
   expect(container).not.toHaveTextContent('Manage casino funds');
 });
 
@@ -375,15 +385,15 @@ it.each([{enabled: false}, {max_bet: 0}, {rules_version: 2}, {rows: 16}, {payout
   async (changes) => {
     (getCasino as jest.Mock).mockResolvedValue({...summary, games: [{...summary.games[0], ...changes}]});
     await render();
-    expect(button('Drop ball')).toBeDisabled();
+    expect(button('Launch beam')).toBeDisabled();
   },
 );
 
-it.each(['/plinko?source=bookmark#receipt', '/casino/plinko?source=bookmark#receipt'])(
+it.each(['/lumen-switchback?source=bookmark#receipt', '/casino/plinko?source=bookmark#receipt'])(
   'preserves context on the canonical redirect from %s',
   async (path) => {
     await render(path);
-    expect(container.querySelector('output')).toHaveTextContent('/plinko/home?source=bookmark#receipt');
+    expect(container.querySelector('output')).toHaveTextContent('/lumen-switchback/home?source=bookmark#receipt');
     expect(placeCasinoBet).not.toHaveBeenCalled();
   },
 );
@@ -393,7 +403,7 @@ it('clears a definite rejection and refreshes the fund limits', async () => {
     response: {status: 400, data: {code: 'bet_limit', detail: 'The wager exceeds the current limit.'}},
   });
   await render();
-  await act(async () => button('Drop ball').click());
+  await act(async () => button('Launch beam').click());
   expect(readPendingCasinoBet(7)).toBeNull();
   expect(container).toHaveTextContent('The wager exceeds the current limit.');
   expect(getCasino).toHaveBeenCalledTimes(2);
@@ -421,7 +431,7 @@ const enableAnimation = () => {
   };
 };
 
-it('accepts a second wager while the first ball is bouncing and reveals each receipt on its own landing', async () => {
+it('accepts a second wager while the first beam is moving and reveals each receipt on its own landing', async () => {
   const advance = enableAnimation();
   (crypto.randomUUID as jest.Mock)
     .mockReturnValueOnce('first-client')
@@ -437,59 +447,60 @@ it('accepts a second wager while the first ball is bouncing and reveals each rec
   };
   (placeCasinoBet as jest.Mock).mockResolvedValueOnce(settled).mockResolvedValueOnce(second);
   await render();
-  await act(async () => button('Drop ball').click());
+  await act(async () => button('Launch beam').click());
   advance(0);
   advance(400);
-  expect(button('Drop ball')).toBeEnabled();
-  const firstBall = container.querySelector('[data-ball-id="request-id"] circle')!;
-  const firstHeight = firstBall.getAttribute('cy');
-  await act(async () => button('Drop ball').click());
-  expect(firstBall).toHaveAttribute('cy', firstHeight);
-  expect(container.querySelectorAll('[data-ball-id]')).toHaveLength(2);
-  expect(container).toHaveTextContent('2 balls in play');
-  expect(container.querySelector('[aria-labelledby="plinko-history-heading"] tbody')).toBeNull();
+  expect(button('Launch beam')).toBeEnabled();
+  const firstBeam = container.querySelector('[data-beam-id="request-id"] circle')!;
+  const firstHeight = firstBeam.getAttribute('cy');
+  await act(async () => button('Launch beam').click());
+  expect(firstBeam).toHaveAttribute('cy', firstHeight);
+  expect(container.querySelectorAll('[data-beam-id]')).toHaveLength(2);
+  expect(container).toHaveTextContent('2 beams in play');
+  expect(button('Free puzzle')).toBeDisabled();
+  expect(container.querySelector('[aria-labelledby="lumen-history-heading"] tbody')).toBeNull();
   advance(500);
-  advance(DROP_DURATION);
-  expect(container.querySelectorAll('[data-ball-id]')).toHaveLength(1);
-  expect(container.querySelector('[aria-label="Plinko result"]')).toHaveTextContent('3 TNB returned');
-  expect(container.querySelectorAll('[aria-labelledby="plinko-history-heading"] tbody tr')).toHaveLength(1);
-  advance(DROP_DURATION + 500);
-  expect(container.querySelectorAll('[data-ball-id]')).toHaveLength(0);
-  expect(container.querySelector('[aria-label="Plinko result"]')).toHaveTextContent('50 TNB returned');
-  expect(container.querySelectorAll('[aria-labelledby="plinko-history-heading"] tbody tr')).toHaveLength(2);
-  expect(mockPlayDrop).toHaveBeenCalledTimes(2);
+  advance(BEAM_DURATION);
+  expect(container.querySelectorAll('[data-beam-id]')).toHaveLength(1);
+  expect(container.querySelector('[aria-label="Lumen Switchback result"]')).toHaveTextContent('3 TNB returned');
+  expect(container.querySelectorAll('[aria-labelledby="lumen-history-heading"] tbody tr')).toHaveLength(1);
+  advance(BEAM_DURATION + 500);
+  expect(container.querySelectorAll('[data-beam-id]')).toHaveLength(0);
+  expect(container.querySelector('[aria-label="Lumen Switchback result"]')).toHaveTextContent('50 TNB returned');
+  expect(container.querySelectorAll('[aria-labelledby="lumen-history-heading"] tbody tr')).toHaveLength(2);
+  expect(mockPlayLaunch).toHaveBeenCalledTimes(2);
   expect(mockPlayLanding).toHaveBeenNthCalledWith(1, 3);
   expect(mockPlayLanding).toHaveBeenNthCalledWith(2, 50);
 });
 
-it('caps simultaneous balls at eight and allows another only after a landing', async () => {
+it('caps simultaneous beams at eight and allows another only after a landing', async () => {
   const advance = enableAnimation();
   let sequence = 0;
   (crypto.randomUUID as jest.Mock).mockImplementation(() => {
     sequence += 1;
-    return `ball-${sequence}`;
+    return `beam-${sequence}`;
   });
   (placeCasinoBet as jest.Mock).mockImplementation(async (payload) => ({...settled, request_id: payload.request_id}));
   await render();
-  for (let index = 0; index < MAX_BALLS; index += 1) {
+  for (let index = 0; index < MAX_BEAMS; index += 1) {
     // Each wager awaits server confirmation before the next manual click.
     // eslint-disable-next-line no-await-in-loop
-    await act(async () => button('Drop ball').click());
+    await act(async () => button('Launch beam').click());
     advance(index * 100);
   }
-  expect(container.querySelectorAll('[data-ball-id]')).toHaveLength(8);
-  expect(button('Drop ball')).toBeDisabled();
-  await act(async () => button('Drop ball').click());
+  expect(container.querySelectorAll('[data-beam-id]')).toHaveLength(8);
+  expect(button('Launch beam')).toBeDisabled();
+  await act(async () => button('Launch beam').click());
   expect(placeCasinoBet).toHaveBeenCalledTimes(8);
-  advance(DROP_DURATION);
-  expect(container.querySelectorAll('[data-ball-id]')).toHaveLength(7);
-  expect(button('Drop ball')).toBeEnabled();
-  await act(async () => button('Drop ball').click());
+  advance(BEAM_DURATION);
+  expect(container.querySelectorAll('[data-beam-id]')).toHaveLength(7);
+  expect(button('Launch beam')).toBeEnabled();
+  await act(async () => button('Launch beam').click());
   expect(placeCasinoBet).toHaveBeenCalledTimes(9);
-  expect(container.querySelectorAll('[data-ball-id]')).toHaveLength(8);
+  expect(container.querySelectorAll('[data-beam-id]')).toHaveLength(8);
 });
 
-it('pauses new wagers after an uncertain response while earlier balls keep moving', async () => {
+it('pauses new wagers after an uncertain response while earlier beams keep moving', async () => {
   const advance = enableAnimation();
   (crypto.randomUUID as jest.Mock)
     .mockReturnValueOnce('first-client')
@@ -498,34 +509,71 @@ it('pauses new wagers after an uncertain response while earlier balls keep movin
     .mockReturnValueOnce('second');
   (placeCasinoBet as jest.Mock).mockResolvedValueOnce(settled).mockRejectedValueOnce(new Error('Network'));
   await render();
-  await act(async () => button('Drop ball').click());
+  await act(async () => button('Launch beam').click());
   advance(0);
-  await act(async () => button('Drop ball').click());
-  expect(button('Drop ball')).toBeUndefined();
+  await act(async () => button('Launch beam').click());
+  expect(button('Launch beam')).toBeUndefined();
   expect(button('Retry same bet')).toBeEnabled();
-  expect(container.querySelectorAll('[data-ball-id]')).toHaveLength(1);
-  advance(DROP_DURATION);
-  expect(container.querySelectorAll('[data-ball-id]')).toHaveLength(0);
+  expect(container.querySelectorAll('[data-beam-id]')).toHaveLength(1);
+  advance(BEAM_DURATION);
+  expect(container.querySelectorAll('[data-beam-id]')).toHaveLength(0);
   expect(button('Retry same bet')).toBeEnabled();
   expect(readPendingCasinoBet(7)).not.toBeNull();
 });
 
-it('does not replay a duplicate receipt and keeps mute toggles independent of running balls', async () => {
+it('does not replay a duplicate receipt and keeps mute toggles independent of running beams', async () => {
   const advance = enableAnimation();
   await render();
   expect(button('Sound off')).toHaveAttribute('aria-pressed', 'false');
   await act(async () => button('Sound off').click());
   expect(button('Sound on')).toHaveAttribute('aria-pressed', 'true');
-  await act(async () => button('Drop ball').click());
+  await act(async () => button('Launch beam').click());
   advance(0);
   advance(400);
-  const firstBall = container.querySelector('[data-ball-id] circle')!;
-  const firstHeight = firstBall.getAttribute('cy');
+  const firstBeam = container.querySelector('[data-beam-id] circle')!;
+  const firstHeight = firstBeam.getAttribute('cy');
   await act(async () => button('Sound on').click());
-  expect(firstBall).toHaveAttribute('cy', firstHeight);
-  await act(async () => button('Drop ball').click());
-  expect(container.querySelectorAll('[data-ball-id]')).toHaveLength(1);
-  expect(mockPlayDrop).toHaveBeenCalledTimes(1);
-  advance(DROP_DURATION);
+  expect(firstBeam).toHaveAttribute('cy', firstHeight);
+  await act(async () => button('Launch beam').click());
+  expect(container.querySelectorAll('[data-beam-id]')).toHaveLength(1);
+  expect(mockPlayLaunch).toHaveBeenCalledTimes(1);
+  advance(BEAM_DURATION);
   expect(mockPlayLanding).toHaveBeenCalledTimes(1);
+});
+
+it('lets guests trace a puzzle and reveal the correct exit without wagering', async () => {
+  mockAuthenticated = false;
+  await render();
+  act(() => button('Free puzzle').click());
+  expect(container.querySelector('form')).toBeNull();
+  expect(container.querySelectorAll('[aria-label="Beam turns"] li')).toHaveLength(8);
+  expect(container.querySelectorAll('[aria-label^="Choose exit"]')).toHaveLength(9);
+  const correct = container.querySelectorAll('[aria-label="Clockwise"]').length + 1;
+  const choice = (exit: number) => container.querySelector<HTMLButtonElement>(`[aria-label="Choose exit ${exit}"]`)!;
+  act(() => choice(correct).click());
+  expect(container).toHaveTextContent(`Correct! The beam reaches exit ${correct}.`);
+  expect(container.querySelector('[data-selected="true"] title')).toHaveTextContent(`Exit ${correct}`);
+  expect(choice(correct)).toBeDisabled();
+  act(() => button('Next puzzle').click());
+  expect(container.querySelector('[data-selected="true"]')).toBeNull();
+  expect(choice(correct)).toBeEnabled();
+  const next = container.querySelectorAll('[aria-label="Clockwise"]').length + 1;
+  const miss = (next % 9) + 1;
+  act(() => choice(miss).click());
+  expect(container).toHaveTextContent(`You chose exit ${miss}. The beam reaches exit ${next}.`);
+  expect(createCasinoCommitment).not.toHaveBeenCalled();
+  expect(placeCasinoBet).not.toHaveBeenCalled();
+});
+
+it('keeps paid controls and stake separate from a free puzzle', async () => {
+  await render();
+  act(() => changeAmount('12'));
+  act(() => button('Free puzzle').click());
+  expect(button('Launch beam')).toBeUndefined();
+  act(() => container.querySelector<HTMLButtonElement>('[aria-label="Choose exit 1"]')!.click());
+  act(() => button('TNB wagers').click());
+  expect(container.querySelector('#lumen-bet-amount')).toHaveValue(12);
+  expect(container.querySelector('[data-selected="true"]')).toBeNull();
+  expect(createCasinoCommitment).not.toHaveBeenCalled();
+  expect(placeCasinoBet).not.toHaveBeenCalled();
 });

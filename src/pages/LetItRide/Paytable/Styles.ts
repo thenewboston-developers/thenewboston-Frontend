@@ -1,88 +1,109 @@
 import styled, {css} from 'styled-components';
 
-import {fonts} from 'styles';
+import {plate, table, tablePanel} from '../theme';
 
-import {plate, table} from '../theme';
+export const Basis = styled.p`
+  align-items: center;
+  background: #180f1e;
+  border-radius: 9px;
+  color: ${table.mist};
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  gap: 5px;
+  justify-content: space-between;
+  margin: 18px 0 22px;
+  padding: 12px;
 
-export const Eyebrow = styled.p`
-  ${plate};
-  color: ${table.gold};
-  margin: 0 0 4px;
+  strong {
+    color: ${table.ivory};
+    font-weight: 600;
+  }
 `;
 
 export const Footnote = styled.p`
+  border-top: 1px solid ${table.line};
   color: ${table.mist};
-  font-size: 12px;
-  line-height: 1.6;
-  margin: 12px 0 0;
-`;
-
-export const Heading = styled.h3`
-  color: ${table.ivory};
-  font-size: 18px;
-  font-weight: ${fonts.weight.bold};
-  letter-spacing: -0.02em;
-  margin: 0 0 10px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  margin: 4px 0 0;
+  padding-top: 14px;
 `;
 
 export const Paytable = styled.section`
-  background: #050e2466;
-  border: 1px solid ${table.rim};
-  border-radius: 16px;
-  min-width: 0;
-  padding: 16px 16px 18px;
+  ${tablePanel};
+  display: flex;
+  flex-direction: column;
+  padding: clamp(16px, 2cqw, 24px);
 `;
 
 export const Row = styled.tr<{$held: boolean; $won: boolean}>`
   td,
   th {
     border-top: 1px solid ${table.line};
-    padding: 8px 6px;
+    padding: 10px 0;
     transition: background 0.3s ease;
   }
 
   td {
-    color: ${table.goldLight};
+    color: ${table.mist};
     font-variant-numeric: tabular-nums;
-    font-weight: ${fonts.weight.semiBold};
+    font-weight: 500;
+    padding-left: 6px;
     text-align: right;
     white-space: nowrap;
   }
 
   td:last-child {
-    color: ${table.mist};
+    color: ${table.goldLight};
+    font-weight: 650;
+    padding-left: 14px;
   }
 
   th {
     color: ${table.ivory};
-    font-weight: ${fonts.weight.semiBold};
+    font-weight: 500;
     text-align: left;
   }
 
-  ${({$held}) =>
-    $held &&
+  &:first-child th {
+    color: ${table.gold};
+    font-weight: 650;
+  }
+
+  ${({$held, $won}) =>
+    ($held || $won) &&
     css`
-      td,
+      && td,
+      && th {
+        background: ${$won ? '#7fe3b026' : table.goldSoft};
+        color: ${$won ? table.win : table.goldLight};
+      }
+
       th {
-        background: ${table.goldSoft};
+        padding-left: 6px;
+      }
+
+      td:last-child {
+        padding-right: 6px;
       }
     `}
 
-  ${({$won}) =>
-    $won &&
-    css`
-      td,
-      td:last-child,
-      th {
-        background: #7fe3b026;
-        color: ${table.win};
-      }
-    `}
+  @media (max-height: 760px), (max-width: 768px) {
+    td,
+    th {
+      padding-bottom: 8px;
+      padding-top: 8px;
+    }
+  }
 `;
 
 export const Table = styled.table`
   border-collapse: collapse;
-  font-size: 13px;
+  flex: 1;
+  font-size: clamp(12px, 1.4cqw, 14px);
+  height: 100%;
   line-height: 1.4;
   width: 100%;
 
@@ -90,31 +111,27 @@ export const Table = styled.table`
     ${plate};
     color: ${table.mist};
     font-size: 10px;
-    padding: 0 6px 7px;
+    letter-spacing: 0.08em;
+    padding: 0 0 10px;
     text-align: right;
+    white-space: nowrap;
 
     &:first-child {
       text-align: left;
     }
 
-    small {
-      display: block;
-      font-size: 9px;
-      letter-spacing: 0.08em;
-      opacity: 0.8;
+    &:last-child {
+      padding-left: 14px;
     }
+  }
+
+  @container (max-width: 810px) {
+    font-size: 13px;
   }
 `;
 
-export const Tag = styled.span<{$won: boolean}>`
-  ${plate};
-  border: 1px solid ${({$won}) => ($won ? table.win : table.gold)};
-  border-radius: 999px;
-  color: ${({$won}) => ($won ? table.win : table.goldLight)};
-  display: inline-block;
-  font-size: 8.5px;
-  margin-left: 8px;
-  padding: 2px 7px;
-  vertical-align: 1px;
-  white-space: nowrap;
+export const Tag = styled.span`
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
 `;

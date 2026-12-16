@@ -36,16 +36,18 @@ it('uses thumbnail cards and canonical game links in a separately labeled TNB wa
   expect(videoPoker.querySelector('img')).toHaveAttribute('src', 'video-poker-thumbnail.webp');
   expect(videoPoker).toHaveTextContent('JACKS OR BETTER');
   expect(videoPoker).toHaveAttribute('data-ph-capture-attribute-click_target', 'video_poker');
-  const letItRide = casino.querySelector('a[href="/let-it-ride/home"]')!;
-  expect(letItRide.querySelector('img')).toHaveAttribute('src', 'let-it-ride-thumbnail.webp');
-  expect(letItRide).toHaveTextContent('UP TO 100 TO 1');
-  expect(letItRide).toHaveAttribute('data-ph-capture-attribute-click_target', 'let_it_ride');
+  const lanternFive = casino.querySelector('a[href="/lantern-five/home"]')!;
+  expect(lanternFive).toHaveTextContent('Lantern Five');
+  expect(lanternFive.querySelector('img')).toHaveAttribute('src', 'lantern-five-thumbnail.webp');
+  expect(lanternFive).toHaveTextContent('HAND PUZZLE');
+  expect(lanternFive).toHaveAttribute('data-ph-capture-attribute-click_target', 'let_it_ride');
   const blackjack = casino.querySelector('a[href="/blackjack/home"]')!;
   expect(blackjack.querySelector('img')).toHaveAttribute('src', 'blackjack-thumbnail.webp');
   expect(blackjack).toHaveTextContent('BLACKJACK PAYS 3:2');
-  const plinko = casino.querySelector('a[href="/plinko/home"]')!;
-  expect(plinko.querySelector('img')).toHaveAttribute('src', 'plinko-thumbnail.webp');
-  expect(plinko).toHaveTextContent('UP TO 50× TOTAL RETURN');
+  const lumenSwitchback = casino.querySelector('a[href="/lumen-switchback/home"]')!;
+  expect(lumenSwitchback).toHaveTextContent('Lumen Switchback');
+  expect(lumenSwitchback.querySelector('img')).toHaveAttribute('src', 'lumen-switchback-thumbnail.webp');
+  expect(lumenSwitchback).toHaveTextContent('PATH PUZZLE');
   const slots = casino.querySelector('a[href="/slots/home"]')!;
   const roulette = casino.querySelector('a[href="/roulette/home"]')!;
   expect(slots.querySelector('img')).toHaveAttribute('src', 'slots-thumbnail.webp');
@@ -63,9 +65,11 @@ it('combines all nine games in one grid with Tribes first and keeps the reward f
   const section = container.querySelector('[aria-labelledby="featured-game-heading"]')!;
   const cards = Array.from(section.querySelectorAll('a'));
   expect(section).toHaveTextContent('9 games');
+  expect(cards[1]).toHaveTextContent('Shoal Survey');
+  expect(cards[1].querySelector('img')).toHaveAttribute('src', 'shoal-survey-thumbnail.webp');
   expect(cards.map((card) => card.getAttribute('href'))).toEqual([
     '/tribes',
-    '/battleship/home',
+    '/shoal-survey/home',
     '/backgammon/home',
     '/connect-five/home',
     '/checkers/home',

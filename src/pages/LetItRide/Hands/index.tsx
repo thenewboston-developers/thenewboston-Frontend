@@ -1,4 +1,5 @@
 import {Fragment, useState} from 'react';
+import {History} from 'lucide-react';
 
 import {LetItRideBet} from 'types/casino';
 import {getObservedCasinoCommitment} from 'utils/casino';
@@ -60,7 +61,7 @@ const Receipt = ({bet, userId}: {bet: LetItRideBet; userId: number}) => {
           <dt>Your decisions</dt>
           <dd>
             {bet.result.decisions
-              .map((decision, index) => `Bet ${index + 1}: ${decision === 'ride' ? 'let it ride' : 'pulled back'}`)
+              .map((decision, index) => `Bet ${index + 1}: ${decision === 'ride' ? 'kept' : 'banked'}`)
               .join(' · ')}
           </dd>
         </div>
@@ -88,7 +89,7 @@ const Hands = ({bets, isAuthenticated, userId}: HandsProps) => {
 
   const renderRows = () => (
     <S.Scroll>
-      <S.Table>
+      <S.Table aria-label="Recent hands in TNB">
         <thead>
           <tr>
             <th scope="col">Cards</th>
@@ -121,11 +122,17 @@ const Hands = ({bets, isAuthenticated, userId}: HandsProps) => {
                   <td>
                     {getHandLabel(bet.result.hand)}
                     <S.Riding>
-                      {bet.result.riding} of 3 riding{bet.settlement_reason === 'timeout' ? ' · timed out' : ''}
+                      {bet.result.riding} of 3 in play{bet.settlement_reason === 'timeout' ? ' · timed out' : ''}
                     </S.Riding>
                   </td>
-                  <td>{bet.total_stake.toLocaleString()}</td>
-                  <S.Returned $won={bet.profit > 0}>{bet.payout > 0 ? bet.payout.toLocaleString() : '—'}</S.Returned>
+                  <td>
+                    <S.MobileLabel>Staked </S.MobileLabel>
+                    {bet.total_stake.toLocaleString()}
+                  </td>
+                  <S.Returned $won={bet.profit > 0}>
+                    <S.MobileLabel>Returned </S.MobileLabel>
+                    {bet.payout > 0 ? bet.payout.toLocaleString() : '—'}
+                  </S.Returned>
                   <td>
                     <S.ReceiptButton
                       aria-expanded={isOpen}
@@ -152,9 +159,11 @@ const Hands = ({bets, isAuthenticated, userId}: HandsProps) => {
   );
 
   return (
-    <P.Panel aria-labelledby="let-it-ride-hands-heading">
-      <P.PanelEyebrow>Your table history</P.PanelEyebrow>
-      <P.PanelHeading id="let-it-ride-hands-heading">Recent hands</P.PanelHeading>
+    <P.Panel aria-labelledby="lantern-five-hands-heading">
+      <P.PanelHeading id="lantern-five-hands-heading">
+        <History aria-hidden size={20} />
+        Recent hands
+      </P.PanelHeading>
       {bets.length ? renderRows() : renderEmpty()}
     </P.Panel>
   );

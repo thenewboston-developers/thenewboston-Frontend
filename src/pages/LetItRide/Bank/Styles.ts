@@ -1,47 +1,36 @@
 import styled from 'styled-components';
 
-import {fonts} from 'styles';
-
 import {plate, table} from '../theme';
 
 export const Figures = styled.dl`
-  display: grid;
-  gap: 12px;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin: 20px 0 0;
+  background: #180f1e;
+  border-radius: 10px;
+  font-size: 13px;
+  margin: 16px 0 0;
+  padding: 14px;
 
   dd {
     color: ${table.ivory};
-    font-size: 19px;
     font-variant-numeric: tabular-nums;
-    font-weight: ${fonts.weight.bold};
-    letter-spacing: -0.02em;
-    margin: 6px 0 0;
+    font-weight: 600;
+    margin: 0;
     overflow-wrap: anywhere;
   }
 
   div {
-    background: #050e2473;
-    border: 1px solid ${table.rim};
-    border-radius: 12px;
-    min-width: 0;
-    padding: 12px 14px;
-  }
-
-  dt {
-    ${plate};
     color: ${table.mist};
-    font-size: 9.5px;
+    display: flex;
+    gap: 12px;
+    justify-content: space-between;
+
+    & + div {
+      margin-top: 10px;
+    }
   }
 
   small {
     color: ${table.mist};
     font-size: 11px;
-    font-weight: ${fonts.weight.regular};
-  }
-
-  @media (max-width: 520px) {
-    grid-template-columns: 1fr;
   }
 `;
 

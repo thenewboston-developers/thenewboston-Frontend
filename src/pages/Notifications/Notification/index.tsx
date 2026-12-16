@@ -48,7 +48,7 @@ interface PostPreview {
 
 const CHALLENGE_GAME_NAMES: {[type: string]: string} = {
   [NotificationType.BACKGAMMON_CHALLENGE]: 'Backgammon',
-  [NotificationType.BATTLESHIP_CHALLENGE]: 'Battleship',
+  [NotificationType.BATTLESHIP_CHALLENGE]: 'Shoal Survey',
   [NotificationType.CHECKERS_CHALLENGE]: 'Checkers',
   [NotificationType.CONNECT_FIVE_CHALLENGE]: 'Connect Five',
   [NotificationType.DOTS_AND_BOXES_CHALLENGE]: 'Dots and Boxes',

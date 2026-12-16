@@ -34,6 +34,10 @@ it.each(['backgammon', 'battleship', 'checkers', 'connect-five', 'dots-and-boxes
   },
 );
 
+it('keeps attribution on the original game identifier after the public route changes', () => {
+  expect(getGameFromPath('/shoal-survey/matches/27')).toEqual({game: 'battleship', matchId: 27, source: 'game_match'});
+});
+
 it('carries a visible guest-win offer into signup without recording a payout', () => {
   window.history.replaceState({}, '', '/checkers/matches/27');
   captureGamePage(window.location.pathname, false);

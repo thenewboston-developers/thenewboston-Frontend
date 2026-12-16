@@ -46,7 +46,7 @@ export const isLetItRideBet = (bet: CasinoBet | null | undefined): bet is LetItR
 const byNewest = (bets: LetItRideBet[]) => [...bets].sort((a, b) => b.id - a.id).slice(0, 20);
 
 /**
- * Everything a seat at the Let It Ride table needs: the casino's limits, the hand in play, and the safe way to deal
+ * Everything a seat at the Lantern Five table needs: the casino's limits, the hand in play, and the safe way to deal
  * and decide. A deal and each decision are saved before they are sent, so an uncertain response is repeated with the
  * same ID instead of charging or deciding twice, and an unfinished hand is picked up again from any device.
  */

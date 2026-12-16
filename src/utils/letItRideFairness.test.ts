@@ -103,7 +103,7 @@ it('reproduces the backend deals and pays each riding bet', async () => {
   await expect(verifyLetItRideReceipt(pulled, hash)).resolves.toContain('Verified:');
 });
 
-it('is what the shared receipt verifier uses for Let It Ride', async () => {
+it('is what the shared receipt verifier uses for Lantern Five', async () => {
   await expect(verifyCasinoReceipt(straight, hash)).resolves.toContain('Verified:');
   await expect(verifyCasinoReceipt(straight)).resolves.toContain('not saved on this device');
 });
@@ -144,7 +144,7 @@ it('rejects receipts it cannot replay', async () => {
   await expect(verifyLetItRideReceipt({...straight, total_stake: 12}, hash)).rejects.toThrow('wager');
   await expect(verifyLetItRideReceipt({...straight, selection: {type: 'red'}}, hash)).rejects.toThrow('wager');
   const short = {...straight, result: {...straight.result, decisions: ['ride']}} as CasinoBet;
-  await expect(verifyLetItRideReceipt(short, hash)).rejects.toThrow('two Let It Ride decisions');
+  await expect(verifyLetItRideReceipt(short, hash)).rejects.toThrow('two Lantern Five decisions');
   const odd = {...straight, result: {...straight.result, decisions: ['ride', 'fold']}} as unknown as CasinoBet;
-  await expect(verifyLetItRideReceipt(odd, hash)).rejects.toThrow('two Let It Ride decisions');
+  await expect(verifyLetItRideReceipt(odd, hash)).rejects.toThrow('two Lantern Five decisions');
 });

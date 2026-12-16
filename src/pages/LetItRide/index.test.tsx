@@ -16,9 +16,11 @@ import {readPendingCasinoBet, savePendingCasinoBet} from 'utils/casino';
 import {PAYTABLE, PAYTABLE_V2} from 'utils/letItRide';
 import {verifyLetItRideReceipt} from 'utils/letItRideFairness';
 
+import * as motion from './hooks';
 import LetItRide from './index';
 import {readPendingLetItRideAction, savePendingLetItRideAction} from './storage';
 import {HINTS_STORAGE_KEY} from './Table';
+import * as audio from './useSounds';
 
 jest.mock('api/casino', () => ({
   actOnCasinoBet: jest.fn(),
@@ -68,7 +70,7 @@ const game = {
   max_bet: 9,
   max_multiplier: 101,
   min_bet: 3,
-  name: 'Let It Ride',
+  name: 'Lantern Five',
   paytable: PAYTABLE.map(({hand, odds}) => ({hand, odds})),
   rules_version: 1,
   timeout_seconds: 600,
@@ -142,7 +144,7 @@ const won: LetItRideBet = {
   status: 'settled',
   wallet_balance: 2009,
 };
-// Nothing in the cards: both optional bets pulled back, the third lost
+// Nothing in the cards: both optional bets banked, the third lost
 const lost: LetItRideBet = {
   ...won,
   id: 2,
@@ -172,10 +174,10 @@ const render = async () => {
     root.render(
       <MemoryRouter
         future={{v7_relativeSplatPath: true, v7_startTransition: true}}
-        initialEntries={['/let-it-ride/home']}
+        initialEntries={['/lantern-five/home']}
       >
         <Routes>
-          <Route element={<LetItRide />} path="/let-it-ride/*" />
+          <Route element={<LetItRide />} path="/lantern-five/*" />
         </Routes>
       </MemoryRouter>,
     ),
@@ -204,23 +206,154 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+  jest.restoreAllMocks();
   jest.useRealTimers();
 });
 
 it('shows a guest the table, the paytable and the rules without asking for a wager', async () => {
   mockAuthenticated = false;
   await render();
-  expect(container.querySelector('h1')).toHaveTextContent('Let It Ride');
+  expect(container.querySelector('h1')).toHaveTextContent('Lantern Five');
   expect(container).toHaveTextContent('Sign in to take a seat');
   expect(container).toHaveTextContent('Sign in to play');
   expect(button('Deal')).toBeUndefined();
   expect(cards('Your cards')).toEqual(['Face-down card', 'Face-down card', 'Face-down card']);
   expect(container).toHaveTextContent('Royal flush');
   expect(container).toHaveTextContent('100 to 1');
-  expect(container).toHaveTextContent('When to let it ride');
+  expect(container).toHaveTextContent('When to keep a bet');
   expect(container).toHaveTextContent('Sign in to view your hands.');
   expect(getActiveCasinoBet).not.toHaveBeenCalled();
   expect(getCasinoBets).not.toHaveBeenCalled();
+});
+
+const openPuzzle = async () => {
+  const summaryElement = Array.from(container.querySelectorAll('summary')).find((item) =>
+    item.textContent?.includes('Light the lanterns'),
+  )!;
+  await act(async () => summaryElement.click());
+  return summaryElement.closest('details')!;
+};
+
+it('lets a guest solve both stages of a practice puzzle without wagering', async () => {
+  mockAuthenticated = false;
+  await render();
+  const puzzle = await openPuzzle();
+  expect(puzzle).toHaveTextContent('Free practice');
+  await act(async () => button('Royal flush')!.click());
+  expect(puzzle).toHaveTextContent('1 of 2 lit');
+  expect(puzzle).toHaveTextContent('1 of 1,176 possible draws');
+  expect(puzzle).toHaveTextContent('K♥ A♥');
+  await act(async () => button('Reveal fourth card')!.click());
+  await act(async () => button('Straight flush')!.click());
+  expect(puzzle).toHaveTextContent('The strongest finish is Straight.');
+  expect(puzzle).toHaveTextContent('8 of 48 possible draws');
+  expect(puzzle).toHaveTextContent('1 of 2 lit');
+  await act(async () => button('New puzzle')!.click());
+  expect(puzzle).toHaveTextContent('0 of 2 lit');
+  expect(puzzle).toHaveTextContent('2 to come');
+  expect(createCasinoCommitment).not.toHaveBeenCalled();
+  expect(placeCasinoBet).not.toHaveBeenCalled();
+  expect(actOnCasinoBet).not.toHaveBeenCalled();
+});
+
+it('scores guesses using only the cards showing and leaves both actual decisions to the player', async () => {
+  (getActiveCasinoBet as jest.Mock).mockResolvedValue(dealt);
+  (actOnCasinoBet as jest.Mock).mockResolvedValueOnce(turned).mockResolvedValueOnce(won);
+  await render();
+  const puzzle = await openPuzzle();
+  await act(async () => button('Four of a kind')!.click());
+  expect(puzzle).toHaveTextContent('1 of 2 lit');
+  expect(puzzle).toHaveTextContent('1 of 1,176 possible draws');
+  expect(actOnCasinoBet).not.toHaveBeenCalled();
+  expect(button('Four of a kind')).toBeUndefined();
+  await act(async () => button('Keep')!.click());
+  await act(async () => button('Three of a kind')!.click());
+  expect(puzzle).toHaveTextContent('2 of 48 possible draws');
+  expect(puzzle).toHaveTextContent('2 of 2 lit');
+  expect(actOnCasinoBet).toHaveBeenCalledTimes(1);
+  await act(async () => button('Keep')!.click());
+  expect(actOnCasinoBet).toHaveBeenCalledTimes(2);
+  expect(puzzle).toHaveTextContent('Hand complete. You lit 2 of 2 lanterns.');
+  expect(container).toHaveTextContent('12 TNB returned');
+  await act(async () => button('Free practice')!.click());
+  expect(puzzle).toHaveTextContent('0 of 2 lit');
+  expect(puzzle).toHaveTextContent('Free practice · No wager');
+});
+
+it('recognizes when no remaining card can complete a paying hand', async () => {
+  (getActiveCasinoBet as jest.Mock).mockResolvedValue({
+    ...turned,
+    result: {...turned.result, cards: ['3C', '4D', '7C'], community: ['9S', null]},
+  });
+  await render();
+  const puzzle = await openPuzzle();
+  await act(async () => button('No paying hand')!.click());
+  expect(puzzle).toHaveTextContent('Correct! No paying hand.');
+  expect(puzzle).toHaveTextContent('48 of 48 possible draws');
+  expect(actOnCasinoBet).not.toHaveBeenCalled();
+});
+
+it('starts muted, persists sound across visits and lets a guest mute again', async () => {
+  mockAuthenticated = false;
+  await render();
+  const sound = () => container.querySelector<HTMLButtonElement>('[aria-label^="Sound "]')!;
+  expect(sound()).toHaveAttribute('aria-pressed', 'false');
+  await act(async () => sound().click());
+  expect(sound()).toHaveAttribute('aria-label', 'Sound on');
+  expect(localStorage.getItem(audio.LET_IT_RIDE_SOUND_STORAGE_KEY)).toBe('true');
+  act(() => root.unmount());
+  root = createRoot(container);
+  await render();
+  expect(sound()).toHaveAttribute('aria-pressed', 'true');
+  await act(async () => sound().click());
+  expect(sound()).toHaveAttribute('aria-label', 'Sound off');
+  expect(localStorage.getItem(audio.LET_IT_RIDE_SOUND_STORAGE_KEY)).toBe('false');
+  expect(placeCasinoBet).not.toHaveBeenCalled();
+});
+
+it('plays cues for the deal and turns, then announces the result only after the last flip', async () => {
+  jest.useFakeTimers();
+  jest.spyOn(motion, 'prefersReducedMotion').mockReturnValue(false);
+  const sounds = {
+    blackjack: jest.fn(),
+    bust: jest.fn(),
+    card: jest.fn(),
+    chip: jest.fn(),
+    chips: jest.fn(),
+    flip: jest.fn(),
+    lose: jest.fn(),
+    push: jest.fn(),
+    sweep: jest.fn(),
+    win: jest.fn(),
+  };
+  jest.spyOn(audio, 'default').mockReturnValue({soundEnabled: true, sounds, toggleSound: jest.fn()});
+  (actOnCasinoBet as jest.Mock).mockResolvedValueOnce(turned).mockResolvedValueOnce(won);
+  (globalThis.crypto.randomUUID as jest.Mock).mockReturnValueOnce('first-action').mockReturnValueOnce('second-action');
+  await render();
+  expect(sounds.card).not.toHaveBeenCalled();
+  await act(async () => button('Deal · 3 TNB')!.click());
+  expect(sounds.chips).toHaveBeenCalledTimes(1);
+  expect(sounds.card).toHaveBeenCalledTimes(1);
+  expect(button('Keep')).toBeDisabled();
+  act(() => {
+    jest.advanceTimersByTime(750);
+  });
+  await act(async () => button('Keep')!.click());
+  expect(sounds.flip).toHaveBeenCalledTimes(1);
+  act(() => {
+    jest.advanceTimersByTime(750);
+  });
+  await act(async () => button('Keep')!.click());
+  expect(sounds.flip).toHaveBeenCalledTimes(2);
+  expect(sounds.win).not.toHaveBeenCalled();
+  expect(container).not.toHaveTextContent('Winner');
+  expect(container.querySelector('[data-testid="lantern-five-outcome"]')).toBeNull();
+  act(() => {
+    jest.advanceTimersByTime(750);
+  });
+  expect(sounds.win).toHaveBeenCalledTimes(1);
+  expect(container).toHaveTextContent('Winner');
+  expect(button('Deal again · 3 TNB')).toBeEnabled();
 });
 
 it('offers the standard table but keeps an old open hand on its original paytable', async () => {
@@ -232,22 +365,22 @@ it('offers the standard table but keeps an old open hand on its original paytabl
   });
   (getActiveCasinoBet as jest.Mock).mockResolvedValue(dealt);
   await render();
-  const table = container.querySelector('[aria-labelledby="let-it-ride-paytable-heading"]')!;
+  const table = container.querySelector('[aria-labelledby="lantern-five-paytable-heading"]')!;
   expect(table).toHaveTextContent('100 to 1');
   expect(table).not.toHaveTextContent('1000 to 1');
   expect(container).toHaveTextContent('New hands pay 1,000 to 1');
-  expect(container.querySelector('#let-it-ride-rules')).toHaveTextContent('a ten, jack and queen of any suits');
-  expect(button('Let it ride')).toBeEnabled();
+  expect(container.querySelector('#lantern-five-rules')).toHaveTextContent('a ten, jack and queen of any suits');
+  expect(button('Keep')).toBeEnabled();
   (actOnCasinoBet as jest.Mock).mockResolvedValueOnce(turned).mockResolvedValueOnce(won);
-  await act(async () => button('Let it ride')!.click());
-  await act(async () => button('Let it ride')!.click());
+  await act(async () => button('Keep')!.click());
+  await act(async () => button('Keep')!.click());
   expect(table).toHaveTextContent('1000 to 1');
   expect(table).toHaveTextContent('11 to 1');
-  expect(container.querySelector('#let-it-ride-rules')).not.toHaveTextContent('a ten, jack and queen of any suits');
+  expect(container.querySelector('#lantern-five-rules')).not.toHaveTextContent('a ten, jack and queen of any suits');
   expect(container).toHaveTextContent('The table now shows the payouts for your next hand.');
 });
 
-it('deals three equal bets and keeps both community cards face down', async () => {
+it('deals three equal bets and keeps both lantern cards face down', async () => {
   await render();
   expect(container).toHaveTextContent('Table open');
   expect(button('Deal · 3 TNB')).toBeEnabled();
@@ -262,50 +395,50 @@ it('deals three equal bets and keeps both community cards face down', async () =
   });
   expect(readPendingCasinoBet(7)).toBeNull();
   expect(cards('Your cards')).toEqual(['ten of clubs', 'ten of diamonds', 'two of hearts']);
-  expect(cards('Community cards')).toEqual(['Face-down card', 'Face-down card']);
+  expect(cards('Lantern cards')).toEqual(['Face-down card', 'Face-down card']);
   expect(container).toHaveTextContent('Pair of tens — it already pays');
   expect(container).toHaveTextContent('You have this');
   expect(spot('1')).toBe('Bet 1: Your call');
   expect(spot('3')).toBe('Bet 3: Always plays');
-  expect(button('Let it ride')).toBeEnabled();
-  expect(button('Pull back')).toBeEnabled();
+  expect(button('Keep')).toBeEnabled();
+  expect(button('Bank')).toBeEnabled();
   expect(button('Deal')).toBeUndefined();
 });
 
-it('turns a card after each decision and pays every riding bet at the end', async () => {
+it('turns a card after each decision and pays each active bet at the end', async () => {
   (actOnCasinoBet as jest.Mock).mockResolvedValueOnce(turned).mockResolvedValueOnce(won);
   (globalThis.crypto.randomUUID as jest.Mock).mockReturnValueOnce('first-action').mockReturnValueOnce('second-action');
   await render();
   await act(async () => button('Deal · 3 TNB')!.click());
-  await act(async () => button('Let it ride')!.click());
+  await act(async () => button('Keep')!.click());
   expect(actOnCasinoBet).toHaveBeenNthCalledWith(1, 'request-id', {
     action: 'ride',
     action_id: 'first-action',
     expected_revision: 0,
   });
-  expect(cards('Community cards')).toEqual(['three of spades', 'Face-down card']);
-  expect(spot('1')).toBe('Bet 1: Riding');
+  expect(cards('Lantern cards')).toEqual(['three of spades', 'Face-down card']);
+  expect(spot('1')).toBe('Bet 1: In play');
   expect(spot('2')).toBe('Bet 2: Your call');
-  expect(container.querySelector('[data-testid="let-it-ride-outcome"]')).toBeNull();
-  await act(async () => button('Let it ride')!.click());
+  expect(container.querySelector('[data-testid="lantern-five-outcome"]')).toBeNull();
+  await act(async () => button('Keep')!.click());
   expect(actOnCasinoBet).toHaveBeenNthCalledWith(2, 'request-id', {
     action: 'ride',
     action_id: 'second-action',
     expected_revision: 1,
   });
   expect(readPendingLetItRideAction(7)).toBeNull();
-  expect(cards('Community cards')).toEqual(['three of spades', 'ten of hearts']);
+  expect(cards('Lantern cards')).toEqual(['three of spades', 'ten of hearts']);
   expect(container).toHaveTextContent('Three of a kind — you won 9 TNB');
-  expect(container.querySelector('[data-testid="let-it-ride-outcome"]')).toHaveTextContent('12 TNB returned');
+  expect(container.querySelector('[data-testid="lantern-five-outcome"]')).toHaveTextContent('12 TNB returned');
   expect(container).toHaveTextContent('Three of a kind pays 3 to 1 on 3 bets');
   expect(container).toHaveTextContent('Winner');
   expect(spot('2')).toBe('Bet 2: +3');
   // The finished hand joins the history, and the table is ready for the same bet again
-  expect(container.querySelector('[aria-labelledby="let-it-ride-hands-heading"]')).toHaveTextContent('3 of 3 riding');
+  expect(container.querySelector('[aria-labelledby="lantern-five-hands-heading"]')).toHaveTextContent('3 of 3 in play');
   expect(button('Deal again · 3 TNB')).toBeEnabled();
 });
 
-it('returns a pulled bet and says what a losing hand kept', async () => {
+it('returns a banked bet and says what a losing hand kept', async () => {
   const bust = {...lost, request_id: 'request-id'};
   const bustDealt = {...dealt, id: 2, result: {...dealt.result, cards: bust.result.cards}};
   const bustTurned = {
@@ -325,14 +458,22 @@ it('returns a pulled bet and says what a losing hand kept', async () => {
   await render();
   await act(async () => button('Deal · 3 TNB')!.click());
   expect(container).toHaveTextContent('Decide bet 1');
-  await act(async () => button('Pull back')!.click());
+  await act(async () => button('Bank')!.click());
   expect((actOnCasinoBet as jest.Mock).mock.calls[0][1]).toMatchObject({action: 'pull', expected_revision: 0});
-  expect(spot('1')).toBe('Bet 1: Pulled back');
-  await act(async () => button('Pull back')!.click());
+  expect(spot('1')).toBe('Bet 1: Banked');
+  await act(async () => button('Bank')!.click());
   expect(container).toHaveTextContent('No paying hand — you kept 2 TNB');
-  expect(container).toHaveTextContent('No paying hand · 1 bet lost, 2 bets pulled back');
+  expect(container).toHaveTextContent('No paying hand · 1 bet lost, 2 bets banked');
   expect(spot('3')).toBe('Bet 3: Lost');
   expect(container).not.toHaveTextContent('Winner');
+  const table = container.querySelector('[aria-labelledby="lantern-five-paytable-heading"]')!;
+  expect(table).toHaveTextContent('1 bet × 1 TNB');
+  await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Raise each bet"]')!.click());
+  expect(table).toHaveTextContent('3 bets × 2 TNB');
+  expect(table).toHaveTextContent('+600');
+  expect(spot('3')).toBe('Bet 3: Always plays');
+  expect(button('Deal again · 6 TNB')).toBeEnabled();
+  expect(container.querySelector('[aria-labelledby="lantern-five-hands-heading"]')).toHaveTextContent('1 of 3 in play');
 });
 
 it('picks up an unfinished hand, and shows a hand that timed out as the casino finished it', async () => {
@@ -341,7 +482,7 @@ it('picks up an unfinished hand, and shows a hand that timed out as the casino f
   (getCasinoBet as jest.Mock).mockResolvedValue({...won, settlement_reason: 'timeout'});
   await render();
   expect(placeCasinoBet).not.toHaveBeenCalled();
-  expect(cards('Community cards')).toEqual(['three of spades', 'Face-down card']);
+  expect(cards('Lantern cards')).toEqual(['three of spades', 'Face-down card']);
   expect(spot('2')).toBe('Bet 2: Your call');
   expect(container).toHaveTextContent('Finishes on its own in');
   await act(async () => {
@@ -350,7 +491,7 @@ it('picks up an unfinished hand, and shows a hand that timed out as the casino f
   expect(getCasinoBet).toHaveBeenCalledWith('request-id');
   expect(container).toHaveTextContent('Three of a kind — you won 9 TNB');
   expect(container).toHaveTextContent('finished for you when the time ran out');
-  expect(button('Let it ride')).toBeUndefined();
+  expect(button('Keep')).toBeUndefined();
 });
 
 it('repeats an unconfirmed decision with the same ID instead of deciding again', async () => {
@@ -358,15 +499,15 @@ it('repeats an unconfirmed decision with the same ID instead of deciding again',
   (actOnCasinoBet as jest.Mock).mockRejectedValueOnce(new Error('Network')).mockResolvedValueOnce(turned);
   (globalThis.crypto.randomUUID as jest.Mock).mockReset().mockReturnValueOnce('only-action');
   await render();
-  await act(async () => button('Pull back')!.click());
+  await act(async () => button('Bank')!.click());
   const saved = {action: 'pull', action_id: 'only-action', expected_revision: 0};
   expect(readPendingLetItRideAction(7)).toEqual({payload: saved, requestId: 'request-id'});
-  expect(container).toHaveTextContent('Your decision to pull back is awaiting confirmation');
-  expect(button('Let it ride')).toBeUndefined();
+  expect(container).toHaveTextContent('Your decision to bank the bet is awaiting confirmation');
+  expect(button('Keep')).toBeUndefined();
   await act(async () => button('Retry same decision')!.click());
   expect(actOnCasinoBet).toHaveBeenNthCalledWith(2, 'request-id', saved);
   expect(readPendingLetItRideAction(7)).toBeNull();
-  expect(cards('Community cards')).toEqual(['three of spades', 'Face-down card']);
+  expect(cards('Lantern cards')).toEqual(['three of spades', 'Face-down card']);
 });
 
 it('shows the hand as the casino has it when a saved decision is refused', async () => {
@@ -383,7 +524,7 @@ it('shows the hand as the casino has it when a saved decision is refused', async
   await act(async () => button('Retry same decision')!.click());
   expect(readPendingLetItRideAction(7)).toBeNull();
   expect(container.querySelector('[role="alert"]')).toHaveTextContent('the table now shows it as the casino has it');
-  expect(button('Let it ride')).toBeEnabled();
+  expect(button('Keep')).toBeEnabled();
   expect(spot('2')).toBe('Bet 2: Your call');
 });
 
@@ -393,7 +534,7 @@ it('retries an unconfirmed deal with the same request instead of betting twice',
   await act(async () => button('Deal · 3 TNB')!.click());
   const payload = readPendingCasinoBet(7)?.payload;
   expect(payload).toMatchObject({amount: 3, game: 'let_it_ride', request_id: 'request-id'});
-  expect(container).toHaveTextContent('Your 3 TNB Let It Ride wager is awaiting confirmation');
+  expect(container).toHaveTextContent('Your 3 TNB Lantern Five wager is awaiting confirmation');
   await act(async () => button('Retry same bet')!.click());
   expect(placeCasinoBet).toHaveBeenNthCalledWith(2, payload);
   expect(createCasinoCommitment).toHaveBeenCalledTimes(1);
@@ -444,6 +585,20 @@ it('keeps each bet inside the table limits and the wallet', async () => {
   expect((placeCasinoBet as jest.Mock).mock.calls[0][0]).toMatchObject({amount: 6});
 });
 
+it('keeps an explicitly selected minimum bet when a larger previous bet loads late', async () => {
+  let resolveHistory!: (bets: LetItRideBet[]) => void;
+  (getCasinoBets as jest.Mock).mockReturnValue(
+    new Promise<LetItRideBet[]>((resolve) => {
+      resolveHistory = resolve;
+    }),
+  );
+  await render();
+  await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Bet 1 TNB on each spot"]')!.click());
+  await act(async () => resolveHistory([{...won, amount: 9, total_stake: 9}]));
+  expect(button('Deal · 3 TNB')).toBeEnabled();
+  expect(container.querySelector('[aria-label="Bet 1 TNB on each spot"]')).toHaveAttribute('aria-pressed', 'true');
+});
+
 it('starts from the size of the last hand and will not deal more than the wallet holds', async () => {
   (getCasinoBets as jest.Mock).mockResolvedValue([{...won, amount: 6, total_stake: 6}]);
   mockBalance = 5;
@@ -456,7 +611,7 @@ it('starts from the size of the last hand and will not deal more than the wallet
 
 it.each([
   ['a closed casino', {...summary, fund: {...fund, enabled: false}}, 'The casino is closed to new wagers.'],
-  ['a closed table', {...summary, games: [{...game, enabled: false}]}, 'Let It Ride is currently closed.'],
+  ['a closed table', {...summary, games: [{...game, enabled: false}]}, 'Lantern Five is currently closed.'],
   [
     'a fund too small for the minimum',
     {...summary, games: [{...game, max_bet: 0}]},
@@ -486,13 +641,13 @@ it('points out the best play only when hints are on, and remembers the choice', 
   expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await act(async () => toggle.click());
   expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  expect(container).toHaveTextContent('Best play: pull back.');
+  expect(container).toHaveTextContent('Best play is to bank.');
   expect(localStorage.getItem(HINTS_STORAGE_KEY)).toBe('true');
   act(() => root.unmount());
   root = createRoot(container);
   (getActiveCasinoBet as jest.Mock).mockResolvedValue(dealt);
   await render();
-  expect(container).toHaveTextContent('Best play: let it ride — this hand already pays and cannot lose.');
+  expect(container).toHaveTextContent('Best play is to keep — this hand already pays and cannot lose.');
 });
 
 it('verifies a finished hand against the commitment seen before the bet', async () => {
@@ -511,13 +666,13 @@ it('verifies a finished hand against the commitment seen before the bet', async 
   });
   (getCasinoBet as jest.Mock).mockResolvedValue(won);
   await render();
-  const history = container.querySelector('[aria-labelledby="let-it-ride-hands-heading"]')!;
+  const history = container.querySelector('[aria-labelledby="lantern-five-hands-heading"]')!;
   expect(history).toHaveTextContent('10♣10♦2♥3♠10♥');
   expect(history).toHaveTextContent('No paying hand');
   const receipts = Array.from(history.querySelectorAll('button')).filter((item) => item.textContent === 'Receipt');
   expect(receipts).toHaveLength(2);
   await act(async () => receipts[1].click());
-  expect(history).toHaveTextContent('Bet 1: let it ride · Bet 2: let it ride');
+  expect(history).toHaveTextContent('Bet 1: kept · Bet 2: kept');
   await act(async () => button('Verify this hand')!.click());
   expect(verifyLetItRideReceipt).toHaveBeenCalledWith(won, 'observed-hash');
   expect(history.querySelector('[role="status"]')).toHaveTextContent('Verified hand');

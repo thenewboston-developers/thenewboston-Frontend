@@ -22,7 +22,7 @@ export const verifyLetItRideReceipt = async (bet: CasinoBet, observedHash?: stri
     bet.total_stake !== bet.amount ||
     (bet.selection && Object.keys(bet.selection).length > 0)
   ) {
-    throw new Error('The receipt contains an invalid Let It Ride wager.');
+    throw new Error('The receipt contains an invalid Lantern Five wager.');
   }
   const {result} = bet;
   const {decisions}: {decisions?: string[]} = result;
@@ -31,7 +31,7 @@ export const verifyLetItRideReceipt = async (bet: CasinoBet, observedHash?: stri
     decisions.length !== BETS - 1 ||
     decisions.some((decision) => !['ride', 'pull'].includes(decision))
   ) {
-    throw new Error('The receipt is missing its two Let It Ride decisions.');
+    throw new Error('The receipt is missing its two Lantern Five decisions.');
   }
   const serverSeed = bet.fairness.server_seed;
   if (typeof serverSeed !== 'string' || !/^[0-9a-f]{64}$/.test(serverSeed)) throw new Error('Invalid server seed.');
@@ -64,7 +64,7 @@ export const verifyLetItRideReceipt = async (bet: CasinoBet, observedHash?: stri
       for (const byte of bytes.slice(0, 8)) candidate = candidate * BigInt(256) + BigInt(byte);
       if (candidate < threshold) return Number(candidate % bound);
     }
-    throw new Error('Unable to derive the Let It Ride deal.');
+    throw new Error('Unable to derive the Lantern Five deal.');
   };
 
   // Five draws without replacement from a fresh deck: three player cards, then the two community cards.
@@ -88,11 +88,11 @@ export const verifyLetItRideReceipt = async (bet: CasinoBet, observedHash?: stri
     JSON.stringify(result.available_actions) !== '[]' ||
     result.expires_at !== null
   ) {
-    throw new Error('The Let It Ride hand does not match the committed cards and recorded decisions.');
+    throw new Error('The Lantern Five hand does not match the committed cards and recorded decisions.');
   }
   const payout = getPayout(bet.amount, riding, hand, bet.rules_version);
   if (bet.payout !== payout || bet.profit !== payout - bet.total_stake) {
-    throw new Error('The Let It Ride payout does not match the verified hand.');
+    throw new Error('The Lantern Five payout does not match the verified hand.');
   }
   return observedHash
     ? 'Verified: the pre-bet commitment, all five cards, your decisions, and the payout all match.'

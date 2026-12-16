@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="280" viewBox="0 0 200 280">
+  <defs>
+    <linearGradient id="ember" x2=".62" y2="1">
+      <stop stop-color="#a33547"/><stop offset=".5" stop-color="#591630"/><stop offset="1" stop-color="#220f29"/>
+    </linearGradient>
+    <linearGradient id="foil" x2=".3" y2="1">
+      <stop stop-color="#f8d482"/><stop offset=".45" stop-color="#ffe9ac"/><stop offset="1" stop-color="#bc853d"/>
+    </linearGradient>
+    <pattern id="weave" width="24" height="24" patternUnits="userSpaceOnUse" x="4" y="8">
+      <path d="M12 0 24 12 12 24 0 12Z" fill="none" stroke="#ffbb75" stroke-width="1.5" opacity=".38"/>
+      <path d="m12 9 3 3-3 3-3-3Z" fill="#f9da92" opacity=".54"/>
+    </pattern>
+    <g id="corner" stroke="#e5c47e" fill="none" stroke-width="1.8">
+      <path d="M24 63V24h39M24 54a30 30 0 0 0 30-30M24 58a34 34 0 0 0 34-34"/>
+      <path d="m29 29 13 4-9 9Z" fill="#f8d482" stroke="none"/>
+    </g>
+    <g id="flourish" stroke="#edce8c" stroke-width="1.8" fill="none">
+      <path d="M63 35h22l15 15 15-15h22M77 68q18 0 23-18 5 18 23 18M100 50v26"/>
+      <path d="m100 27 6 8-6 8-6-8Z" fill="#fbd686"/>
+    </g>
+  </defs>
+  <rect width="200" height="280" rx="16" fill="#fffcf1"/>
+  <rect x="7" y="7" width="186" height="266" rx="11" fill="url(#ember)"/>
+  <rect x="15" y="15" width="170" height="250" rx="7" fill="url(#weave)" stroke="url(#foil)" stroke-width="3"/>
+  <rect x="20" y="20" width="160" height="240" rx="5" fill="none" stroke="#bc9d66"/>
+  <use href="#corner"/><use href="#corner" transform="translate(200 0) scale(-1 1)"/>
+  <use href="#corner" transform="translate(0 280) scale(1 -1)"/><use href="#corner" transform="rotate(180 100 140)"/>
+  <use href="#flourish"/><use href="#flourish" transform="rotate(180 100 140)"/>
+  <path d="M100 70 170 140 100 210 30 140Z" stroke="#e5c47e" stroke-width="2" fill="#491233"/>
+  <circle cx="100" cy="140" r="57" stroke="url(#foil)" stroke-width="2" fill="#260d23"/>
+  <circle cx="100" cy="140" r="51" stroke="#daa959" stroke-width="5" stroke-dasharray="1.5 4.78" fill="none"/>
+  <circle cx="100" cy="140" r="45" stroke="#e9c880" stroke-width="2" fill="url(#ember)"/>
+  <path fill="url(#foil)" d="M100 104C120 124 101 134 116 141Q122 136 121 126C144 159 118 174 100 174C79 174 61 154 78 128Q77 139 86 142C78 122 99 119 100 104Z"/>
+  <path fill="#e8522f" d="M101 131C101 143 82 148 88 162Q100 181 111 162C118 151 106 138 101 131Z"/>
+  <path fill="#fff2bc" d="M100 146C101 151 91 158 95 164Q100 171 105 164C110 157 102 154 100 146Z"/>
+</svg>

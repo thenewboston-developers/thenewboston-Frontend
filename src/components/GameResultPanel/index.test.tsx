@@ -24,7 +24,7 @@ it.each<GameResultOutcome>(['win', 'loss', 'draw', 'complete'])(
     const root = createRoot(container);
     act(() =>
       root.render(
-        <GameResultPanel description="All five ships sunk" game="Battleship" outcome={outcome} title="Alice wins">
+        <GameResultPanel description="All five shoals mapped" game="Shoal Survey" outcome={outcome} title="Alice wins">
           <p>20 TNB prize paid to Alice.</p>
           <GameResultActions>
             <button onClick={onReplay} type="button">
@@ -37,7 +37,7 @@ it.each<GameResultOutcome>(['win', 'loss', 'draw', 'complete'])(
     const heading = container.querySelector('h2')!;
     expect(container.querySelector('section')).toHaveAttribute('aria-labelledby', heading.id);
     expect(heading).toHaveTextContent('Alice wins');
-    expect(container.querySelector('[role="status"]')).toHaveTextContent('All five ships sunk');
+    expect(container.querySelector('[role="status"]')).toHaveTextContent('All five shoals mapped');
     expect(container.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     expect(container).toHaveTextContent('20 TNB prize paid to Alice.');
     expect(container.textContent?.includes('Victory')).toBe(outcome === 'win');

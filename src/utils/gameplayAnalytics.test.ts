@@ -1,3 +1,4 @@
+import {getGameSlug} from 'constants/gameRoutes';
 import {captureAnalyticsEvent} from 'utils/analytics';
 
 import {
@@ -11,7 +12,7 @@ import {
 jest.mock('utils/analytics', () => ({captureAnalyticsEvent: jest.fn()}));
 
 it.each(GAMEPLAY_GAMES)('recognizes the canonical %s game route', (game) => {
-  expect(getGameplayContext(`/${game.replace(/_/g, '-')}/home`)?.game).toBe(game);
+  expect(getGameplayContext(`/${getGameSlug(game)}/home`)?.game).toBe(game);
 });
 
 it('recognizes real Tribes sections without treating arbitrary URLs as games', () => {

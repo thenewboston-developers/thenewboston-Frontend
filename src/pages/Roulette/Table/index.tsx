@@ -510,7 +510,7 @@ const Table = () => {
       return (
         <S.Action>
           <S.ActionNote>
-            A {formatTnb(pending.payload.amount)} {pending.payload.game.replace(/_/g, ' ')} bet is awaiting
+            A {formatTnb(pending.payload.amount)} {getCasinoGameLink(pending.payload.game).name} bet is awaiting
             confirmation. Retrying uses the same wager, even after refreshing this page.
           </S.ActionNote>
           <S.SpinButton disabled={isSubmitting} onClick={handleRetry} type="button">

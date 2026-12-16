@@ -1,57 +1,93 @@
 import styled from 'styled-components';
 
-import {fonts} from 'styles';
+import {focusRing, table, tablePanel, toolButton} from '../theme';
 
-import {table, tablePanel} from '../theme';
+export const Body = styled.div`
+  color: #ebd9df;
+  font-size: 14px;
+  line-height: 1.65;
+  padding: 0 24px 18px;
 
-export const Columns = styled.div`
-  display: grid;
-  gap: 22px 34px;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin-top: 18px;
-
-  h3 {
-    color: ${table.goldLight};
-    font-size: 15px;
-    font-weight: ${fonts.weight.bold};
-    margin: 0 0 8px;
+  details {
+    border-top: 1px solid ${table.line};
   }
 
   li {
-    margin-bottom: 4px;
+    margin-bottom: 8px;
+
+    &::marker {
+      color: ${table.gold};
+      font-weight: 600;
+    }
   }
 
   ol,
   ul {
-    margin: 0 0 10px;
-    padding-left: 20px;
+    margin: 0 0 14px;
+    padding-left: 22px;
   }
 
   p {
-    margin: 0 0 10px;
+    margin: 0 0 14px;
   }
 
-  @media (max-width: 1040px) {
-    grid-template-columns: minmax(0, 1fr);
+  strong {
+    color: ${table.ivory};
+  }
+
+  summary {
+    ${focusRing};
+    color: ${table.goldLight};
+    cursor: pointer;
+    font-weight: 600;
+    padding: 13px 0;
   }
 `;
 
-export const Rules = styled.section`
-  ${tablePanel};
-  color: ${table.mist};
-  font-size: 13.5px;
-  line-height: 1.7;
-  margin-top: 24px;
-  padding: 24px 28px 18px;
-  scroll-margin-top: 20px;
+export const Close = styled.button`
+  ${toolButton};
+  padding: 0;
+`;
 
-  &:focus-visible {
-    outline: 2px solid ${table.goldLight};
-    outline-offset: 4px;
+export const Header = styled.div`
+  align-items: center;
+  background: ${table.nightSoft};
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  padding: 14px 14px 14px 24px;
+  position: sticky;
+  top: 0;
+`;
+
+export const Help = styled.button`
+  ${toolButton};
+  background: ${table.nightSoft};
+  border-color: ${table.rim};
+  margin-left: 8px;
+
+  @container (max-width: 650px) {
+    margin-left: 2px;
   }
 
-  @media (max-width: 600px) {
-    border-radius: 16px;
-    padding: 20px 18px 12px;
+  @container (max-width: 350px) {
+    span {
+      display: none;
+    }
+  }
+`;
+
+export const Rules = styled.dialog`
+  ${tablePanel};
+  box-shadow: 0 24px 96px #00081380;
+  max-height: 85dvh;
+  max-width: calc(100% - 24px);
+  overscroll-behavior: contain;
+  padding: 0;
+  width: 560px;
+
+  &::backdrop {
+    background: #020717b8;
+    backdrop-filter: blur(4px);
   }
 `;

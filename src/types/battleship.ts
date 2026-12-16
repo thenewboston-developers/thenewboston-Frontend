@@ -17,6 +17,7 @@ export interface Ship extends Cell {
 }
 
 export interface Shot extends Cell {
+  nearby?: number;
   result: 'hit' | 'miss' | 'sunk';
   ship_id?: ShipId;
 }

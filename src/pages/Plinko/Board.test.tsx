@@ -4,7 +4,7 @@ import {createRoot, Root} from 'react-dom/client';
 import {CasinoBet} from 'types/casino';
 
 import Board from './Board';
-import {boardGeometry, DROP_DURATION, POCKET_Y} from './utils';
+import {BEAM_DURATION, crystalPoint} from './utils';
 
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
 let container: HTMLDivElement;
@@ -12,7 +12,7 @@ let root: Root;
 let frames: Map<number, FrameRequestCallback>;
 let frameId: number;
 const complete = jest.fn();
-const peg = jest.fn();
+const turn = jest.fn();
 const bet = {
   game: 'plinko',
   request_id: 'first',
@@ -31,7 +31,7 @@ const advance = (time: number) => {
   act(() => current.forEach((callback) => callback(time)));
 };
 const render = (bets: CasinoBet[], animate = true, lastBet: CasinoBet | null = null) => {
-  act(() => root.render(<Board animate={animate} bets={bets} lastBet={lastBet} onComplete={complete} onPeg={peg} />));
+  act(() => root.render(<Board animate={animate} bets={bets} lastBet={lastBet} onComplete={complete} onTurn={turn} />));
 };
 
 beforeEach(() => {
@@ -57,74 +57,82 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-it('keeps independent trajectories and completion times when another ball arrives', () => {
+it('keeps independent trajectories and completion times when another beam arrives', () => {
   render([bet]);
   advance(0);
   advance(400);
-  const firstBall = container.querySelector('[data-ball-id="first"] circle')!;
-  const firstHeight = firstBall.getAttribute('cy');
+  const firstBeam = container.querySelector('[data-beam-id="first"] circle')!;
+  const firstHeight = firstBeam.getAttribute('cy');
   render([bet, secondBet]);
-  expect(firstBall).toHaveAttribute('cy', firstHeight);
-  expect(container.querySelectorAll('[data-ball-id]')).toHaveLength(2);
+  expect(firstBeam).toHaveAttribute('cy', firstHeight);
+  expect(container.querySelectorAll('[data-beam-id]')).toHaveLength(2);
   advance(500);
-  advance(DROP_DURATION);
+  advance(BEAM_DURATION);
   expect(complete).toHaveBeenCalledTimes(1);
   expect(complete).toHaveBeenCalledWith(bet);
-  expect(firstBall).toHaveAttribute('cx', '74');
-  expect(firstBall).toHaveAttribute('cy', String(POCKET_Y - 9));
+  expect(firstBeam).toHaveAttribute('cx', String(crystalPoint(12, 12, 0).x));
+  expect(firstBeam).toHaveAttribute('cy', String(crystalPoint(12, 12, 0).y));
   const requests = (window.requestAnimationFrame as jest.Mock).mock.calls.length;
   render([secondBet], true, bet);
-  advance(DROP_DURATION + 500);
+  advance(BEAM_DURATION + 500);
   expect(complete).toHaveBeenCalledTimes(2);
   expect(complete).toHaveBeenLastCalledWith(secondBet);
-  expect(container.querySelector('[data-ball-id="second"] circle')).toHaveAttribute('cx', '626');
+  expect(container.querySelector('[data-beam-id="second"] circle')).toHaveAttribute(
+    'cx',
+    String(crystalPoint(12, 12, 12).x),
+  );
   expect(window.requestAnimationFrame).toHaveBeenCalledTimes(requests);
 });
 
-it('uses new sound callbacks without restarting a ball and skips a backlog after a delayed frame', () => {
+it('uses new sound callbacks without restarting a beam and skips a backlog after a delayed frame', () => {
   render([bet]);
   advance(0);
   advance(200);
-  expect(peg).toHaveBeenCalledWith(0);
-  const updatedPeg = jest.fn();
+  expect(turn).toHaveBeenCalledWith(0);
+  const updatedTurn = jest.fn();
   const requests = (window.requestAnimationFrame as jest.Mock).mock.calls.length;
-  act(() => root.render(<Board animate bets={[bet]} lastBet={null} onComplete={complete} onPeg={updatedPeg} />));
+  act(() => root.render(<Board animate bets={[bet]} lastBet={null} onComplete={complete} onTurn={updatedTurn} />));
   expect(window.requestAnimationFrame).toHaveBeenCalledTimes(requests);
-  advance(DROP_DURATION - 100);
-  expect(updatedPeg).toHaveBeenCalledTimes(1);
-  advance(DROP_DURATION);
-  expect(updatedPeg).toHaveBeenCalledTimes(1);
+  advance(BEAM_DURATION - 100);
+  expect(updatedTurn).toHaveBeenCalledTimes(1);
+  advance(BEAM_DURATION);
+  expect(updatedTurn).toHaveBeenCalledTimes(1);
   expect(complete).toHaveBeenCalledTimes(1);
 });
 
-it('finishes reduced-motion drops once and renders recovered receipts without cues', () => {
+it('finishes reduced-motion launches once and renders recovered receipts without cues', () => {
   render([bet], false);
   expect(complete).toHaveBeenCalledTimes(1);
   expect(window.requestAnimationFrame).not.toHaveBeenCalled();
-  expect(peg).not.toHaveBeenCalled();
+  expect(turn).not.toHaveBeenCalled();
   render([], false, bet);
   expect(complete).toHaveBeenCalledTimes(1);
-  expect(peg).not.toHaveBeenCalled();
+  expect(turn).not.toHaveBeenCalled();
 });
 
 it('renders and lands a sixteen-step jackpot on the matching board', () => {
   const standard = {...bet, rules_version: 2, result: {draw: 0, path: Array(16).fill(0), slot: 0, multiplier: 1000}};
   act(() =>
-    root.render(<Board animate bets={[standard]} lastBet={null} onComplete={complete} onPeg={peg} rulesVersion={2} />),
+    root.render(
+      <Board animate bets={[standard]} lastBet={null} onComplete={complete} onTurn={turn} rulesVersion={2} />,
+    ),
   );
-  expect(container.querySelector('svg')).toHaveAttribute('aria-label', '16 rows of pegs above 17 payout pockets');
+  expect(container.querySelector('svg')).toHaveAttribute('aria-label', '16 turns through crystals to 17 payout exits');
   expect(container.querySelectorAll('title')).toHaveLength(17);
   advance(0);
-  advance(DROP_DURATION);
+  advance(BEAM_DURATION);
   expect(complete).toHaveBeenCalledWith(standard);
-  expect(container.querySelector('[data-ball-id="first"] circle')).toHaveAttribute('cx', '62');
-  expect(container.querySelector('[data-ball-id="first"] circle')).toHaveAttribute(
+  expect(container.querySelector('[data-beam-id="first"] circle')).toHaveAttribute(
+    'cx',
+    String(crystalPoint(16, 16, 0).x),
+  );
+  expect(container.querySelector('[data-beam-id="first"] circle')).toHaveAttribute(
     'cy',
-    String(boardGeometry(16).pocketY - 9),
+    String(crystalPoint(16, 16, 0).y),
   );
 });
 
-it('cancels every currently scheduled ball frame on unmount', () => {
+it('cancels every currently scheduled beam frame on unmount', () => {
   render([bet, secondBet]);
   advance(0);
   advance(200);

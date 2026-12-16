@@ -1,17 +1,17 @@
 import useGameEarnings from 'components/GameEarningsLeaderboard/useGameEarnings';
 import {GameEarningsEntry} from 'types/gameEarnings';
 
-import {AnchorInsignia, RadarScope} from '../Emblems';
+import {FishInsignia, RadarScope} from '../Emblems';
 import {FLEET} from '../utils';
 
 import * as S from './Styles';
 
 const hullCells = (length: number) => Array.from({length}, (_, index) => <i key={index} />);
 
-// The top five ranks command the fleet's five ships, from the carrier down to the destroyer
-const Command = ({rank}: {rank: number}) => {
+// The top five ranks receive a species badge matching the five shoals.
+const SpeciesBadge = ({rank}: {rank: number}) => {
   const ship = FLEET[rank - 1];
-  if (!ship) return <S.Escort>Escort</S.Escort>;
+  if (!ship) return <S.Escort>Diver</S.Escort>;
   return (
     <S.Ship>
       <S.Hull $rank={rank} aria-hidden="true">
@@ -44,7 +44,7 @@ const EarnerRow = ({entry}: {entry: GameEarningsEntry}) => {
         </S.Commander>
       </td>
       <td>
-        <Command rank={entry.rank} />
+        <SpeciesBadge rank={entry.rank} />
       </td>
       <td>
         <S.Amount>
@@ -61,15 +61,13 @@ const Leaderboard = () => {
   const entries = data?.results ?? [];
 
   return (
-    <S.Board aria-labelledby="battleship-earners-title" id="top-earners">
+    <S.Board aria-labelledby="shoal-survey-earners-title" id="top-earners">
       <S.Header>
-        <AnchorInsignia />
+        <FishInsignia />
         <S.Heading>
-          <S.Eyebrow>Fleet rewards leaderboard</S.Eyebrow>
-          <S.Title id="battleship-earners-title">Top admirals</S.Title>
-          <S.Description>
-            Real wins. Real rewards. All-time TNB paid from the community game fund for Battleship victories.
-          </S.Description>
+          <S.Eyebrow>Survey rewards</S.Eyebrow>
+          <S.Title id="shoal-survey-earners-title">Top surveyors</S.Title>
+          <S.Description>All-time TNB paid from the community game fund for Shoal Survey wins.</S.Description>
         </S.Heading>
         <S.Period>All time</S.Period>
       </S.Header>
@@ -102,14 +100,14 @@ const Leaderboard = () => {
         <>
           <S.Table>
             <caption>
-              TNB rewards paid to players in Battleship. Equal earnings share a rank, and the top five ranks command the
-              fleet’s ships.
+              TNB rewards paid to Shoal Survey players. Equal earnings share a rank. The top five ranks get a species
+              badge.
             </caption>
             <thead>
               <tr>
                 <th scope="col">Rank</th>
-                <th scope="col">Commander</th>
-                <th scope="col">Command</th>
+                <th scope="col">Surveyor</th>
+                <th scope="col">Species</th>
                 <th scope="col">TNB earned</th>
               </tr>
             </thead>

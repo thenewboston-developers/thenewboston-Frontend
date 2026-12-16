@@ -60,6 +60,9 @@ describe('the words of a gaming record', () => {
   });
 
   test('a game is known by the key the server gives it', () => {
+    expect(gameInfo('battleship')).toMatchObject({name: 'Shoal Survey', path: '/shoal-survey/home'});
+    expect(gameInfo('let_it_ride')).toMatchObject({name: 'Lantern Five', path: '/lantern-five/home'});
+    expect(gameInfo('plinko')).toMatchObject({name: 'Lumen Switchback', path: '/lumen-switchback/home'});
     expect(gameInfo('connect_five')).toMatchObject({name: 'Connect Five', path: '/connect-five/home'});
     expect(gameInfo('video_poker')).toMatchObject({name: 'Video Poker', path: '/video-poker/home'});
   });

@@ -228,7 +228,7 @@ it('settles a pending roulette bet from the slots page without spinning the reel
     }),
   );
   await render();
-  expect(container).toHaveTextContent('A 3 TNB roulette bet is awaiting confirmation');
+  expect(container).toHaveTextContent('A 3 TNB Roulette bet is awaiting confirmation');
   expect(container).toHaveTextContent('Bet3TNB');
   await act(async () => button('Retry same bet').click());
   expect(placeCasinoBet).toHaveBeenCalledWith(payload);

@@ -105,35 +105,51 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-describe('Battleship match interaction', () => {
-  it('fires immediately from a target square and does not expose the hidden fleet', async () => {
+describe('Shoal Survey match interaction', () => {
+  it('scans a square immediately without exposing hidden fish', async () => {
     await renderMatch();
-    expect(container.textContent).toContain('Click or tap an untried square to fire');
-    const target = container.querySelector('[role="group"][aria-label="Target waters"]')!;
-    expect(target.querySelectorAll('[aria-label*="ship"]')).toHaveLength(0);
+    expect(container.textContent).toContain('Choose an unscanned square');
+    const target = container.querySelector('[role="group"][aria-label="Survey area"]')!;
+    expect(target.querySelectorAll('[aria-label*="hidden fish"]')).toHaveLength(0);
     await act(async () => (target.querySelector('[aria-label="B3: water"]') as HTMLButtonElement).click());
     expect(performBattleshipAction).toHaveBeenCalledWith(match, 'fire', {row: 1, column: 2});
   });
 
-  it('disables repeat targets and prevents attacking on the opponent’s turn', async () => {
+  it('announces the fifth scan and uses the public species name when the scan maps a shoal', async () => {
+    match.board.shots = Array.from({length: 4}, (_, column) => ({column, result: 'miss' as const, row: 0}));
+    await renderMatch();
+    expect(container).toHaveTextContent('Pulse ready');
+    const scan = {row: 1, column: 0, result: 'sunk' as const, ship_id: 'battleship' as const, nearby: 2};
+    match = {
+      ...match,
+      board: {...match.board, shots: [...match.board.shots, scan]},
+      last_shot: {...scan, side: 'host'},
+    };
+    await renderMatch();
+    expect(container).toHaveTextContent('Pulse in 5 scans');
+    expect(container).toHaveTextContent('Anchovies mapped · 2 fish nearby');
+    expect(container).not.toHaveTextContent(/battleship/i);
+  });
+
+  it('disables repeated scans and prevents scanning on the opponent’s turn', async () => {
     match.board.shots = [{row: 0, column: 0, result: 'miss'}];
     await renderMatch();
-    expect(container.querySelector('[aria-label="A1: miss"]')).toBeDisabled();
+    expect(container.querySelector('[aria-label="A1: open water"]')).toBeDisabled();
     match = {...match, active_side: 'guest'};
     await renderMatch();
-    const target = container.querySelector('[role="group"][aria-label="Target waters"]')!;
+    const target = container.querySelector('[role="group"][aria-label="Survey area"]')!;
     expect(Array.from(target.querySelectorAll('button')).every((element) => element.disabled)).toBe(true);
   });
 
-  it('requires all five ships before locking and sends the selected fleet', async () => {
+  it('requires all five shoals before locking and sends the selected map', async () => {
     match.phase = 'placing';
     match.host_ready = false;
     match.board.ships = [];
     await renderMatch();
-    expect(button('Lock fleet & get ready')).toBeDisabled();
-    act(() => button('Randomize fleet').click());
-    expect(button('Lock fleet & get ready')).toBeEnabled();
-    await act(async () => button('Lock fleet & get ready').click());
+    expect(button('Lock map & get ready')).toBeDisabled();
+    act(() => button('Randomize shoals').click());
+    expect(button('Lock map & get ready')).toBeEnabled();
+    await act(async () => button('Lock map & get ready').click());
     const [snapshot, action, payload] = (performBattleshipAction as jest.Mock).mock.calls[0];
     expect(snapshot).toBe(match);
     expect(action).toBe('place');
@@ -146,12 +162,12 @@ describe('Battleship match interaction', () => {
     match.board.ships = [];
     await renderMatch();
     act(() => (container.querySelector('[aria-label="A1: water"]') as HTMLButtonElement).click());
-    expect(button('Carrier · 5 ✓')).toBeInTheDocument();
-    act(() => (container.querySelector('[aria-label="A1: ship"]') as HTMLButtonElement).click());
+    expect(button('Sardines · 5 ✓')).toBeInTheDocument();
+    act(() => (container.querySelector('[aria-label="A1: hidden fish"]') as HTMLButtonElement).click());
     expect(container.querySelector('[role="alert"]')).toHaveTextContent('overlaps');
     act(() => button('Rotate · Horizontal →').click());
     act(() => (container.querySelector('[aria-label="B1: water"]') as HTMLButtonElement).click());
-    expect(button('Battleship · 4 ✓')).toBeInTheDocument();
+    expect(button('Anchovies · 4 ✓')).toBeInTheDocument();
   });
 
   it('shows the stake and resulting prize before the invitee accepts', async () => {
@@ -166,7 +182,7 @@ describe('Battleship match interaction', () => {
     expect(performBattleshipAction).toHaveBeenCalledWith(match, 'accept', {});
   });
 
-  it('does not show a cached private fleet to another account', async () => {
+  it('does not show a cached private map to another account', async () => {
     selfId = 99;
     await renderMatch();
     expect(container.querySelector('[role="group"]')).toBeNull();
@@ -220,7 +236,7 @@ describe('Battleship match interaction', () => {
         }),
     );
     await renderMatch();
-    const targets = container.querySelector('[role="group"][aria-label="Target waters"]')!;
+    const targets = container.querySelector('[role="group"][aria-label="Survey area"]')!;
     act(() => {
       (targets.querySelector('[aria-label="A1: water"]') as HTMLButtonElement).click();
       (targets.querySelector('[aria-label="A2: water"]') as HTMLButtonElement).click();
@@ -297,24 +313,24 @@ describe('Battleship match interaction', () => {
     expect(container.querySelector('[data-outcome="win"]')).toHaveTextContent('Victory');
   });
 
-  it('says no fleet was deployed when the match ended before this player locked one', async () => {
+  it('says no shoals were placed when the match ended before this player locked one', async () => {
     match.status = 'finished';
     match.phase = 'finished';
     match.winner = 'guest';
     match.result_reason = 'placement_timeout';
     match.board.ships = [];
     await renderMatch();
-    expect(container).toHaveTextContent('No fleet deployed');
-    expect(container).not.toHaveTextContent('ships afloat');
+    expect(container).toHaveTextContent('No shoals placed');
+    expect(container).not.toHaveTextContent('shoals left to map');
   });
 
-  it('counts only the ships still afloat', async () => {
+  it('counts only the shoals still to map', async () => {
     match.board.incoming_shots = match.board.ships
       .slice(1)
       .flatMap(shipCells)
       .map((cell) => ({...cell, result: 'hit' as const}));
     await renderMatch();
-    expect(container).toHaveTextContent('1 ship afloat');
+    expect(container).toHaveTextContent('1 shoal left to map');
   });
 
   it('shows the opponent winner and payout without celebrating a viewer loss', async () => {
@@ -324,7 +340,7 @@ describe('Battleship match interaction', () => {
     match.result_reason = 'fleet_sunk';
     await renderMatch();
     const result = container.querySelector('[data-outcome="loss"]');
-    expect(result).toHaveTextContent('Bob wins the battle');
+    expect(result).toHaveTextContent('Bob wins the survey');
     expect(result).toHaveTextContent('20 TNB prize paid to Bob.');
     expect(result).not.toHaveTextContent('Victory');
     expect(button('Offer rematch')).toBeEnabled();
@@ -341,7 +357,7 @@ it('allows a guest owner to play and never requests a wallet', async () => {
   match.prize_pool_total = 0;
   match.host = {id: 0, username: 'Guest', avatar: null};
   await renderMatch();
-  const target = container.querySelector('[role="group"][aria-label="Target waters"]')!;
+  const target = container.querySelector('[role="group"][aria-label="Survey area"]')!;
   await act(async () => (target.querySelector('[aria-label="B3: water"]') as HTMLButtonElement).click());
   expect(performBattleshipAction).toHaveBeenCalledWith(match, 'fire', {row: 1, column: 2});
   expect(getAllUserWallets).not.toHaveBeenCalled();
