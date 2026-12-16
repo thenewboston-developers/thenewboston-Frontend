@@ -543,17 +543,17 @@ export const getTribesView = (
       const {countries, level, rank, score} = payload;
       let summary = (
         <>
-          {place} finished {getOrdinal(rank)} in the Great War
+          {place} finished {getOrdinal(rank)} in the tournament
         </>
       );
       if (level > 1)
         summary = (
           <>
-            {place} tied for {getOrdinal(rank)} place in the Great War
+            {place} tied for {getOrdinal(rank)} place in the tournament
           </>
         );
       if (rank === 1)
-        summary = level > 1 ? <>{place} shares first place in the Great War</> : <>{place} won the Great War</>;
+        summary = level > 1 ? <>{place} shares first place in the tournament</> : <>{place} won the tournament</>;
 
       // An award this page has no name for yet is left out
       const awards = (payload.awards ?? []).map(awardTitle).filter((title): title is string => !!title);

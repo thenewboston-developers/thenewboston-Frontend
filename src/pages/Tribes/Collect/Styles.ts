@@ -6,6 +6,28 @@ import {easing, fadeUp, palette, pulse, shadows} from '../theme';
 
 export * from '../Styles';
 
+export const Amount = styled.input`
+  background: ${palette.white};
+  border: 1px solid ${palette.line};
+  border-radius: 10px;
+  color: ${palette.text};
+  font: inherit;
+  font-size: 16px;
+  min-height: 40px;
+  min-width: 0;
+  padding: 8px;
+
+  &:focus {
+    border-color: ${palette.gold};
+    box-shadow: ${shadows.focus};
+    outline: none;
+  }
+
+  &[aria-invalid='true'] {
+    border-color: ${palette.ember};
+  }
+`;
+
 export const Close = styled.button`
   align-items: center;
   background: transparent;
@@ -46,6 +68,9 @@ export const CollectPanel = styled.div`
   border: 1px solid ${palette.line};
   border-radius: 16px;
   box-shadow: 0 24px 60px -18px rgba(13, 31, 26, 0.45);
+  max-height: min(640px, calc(100dvh - 84px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 14px 16px 16px;
   position: absolute;
   right: 0;
@@ -86,9 +111,7 @@ export const Goods = styled.ul`
   flex-direction: column;
   gap: 6px;
   list-style: none;
-  margin: 0 0 10px;
-  max-height: 260px;
-  overflow-y: auto;
+  margin: 10px 0;
   padding: 0;
 
   li {
@@ -97,7 +120,8 @@ export const Goods = styled.ul`
     border: 1px solid ${palette.lineSoft};
     border-radius: 12px;
     display: flex;
-    gap: 10px;
+    flex-wrap: wrap;
+    gap: 8px;
     padding: 8px 10px;
   }
 
@@ -125,13 +149,6 @@ export const Goods = styled.ul`
   }
 `;
 
-export const PanelActions = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
-`;
-
 export const PanelHead = styled.div`
   align-items: center;
   display: flex;
@@ -146,6 +163,24 @@ export const PanelHead = styled.div`
   }
 `;
 
+export const Quantity = styled.form`
+  align-items: center;
+  display: grid;
+  flex-basis: 100%;
+  gap: 4px;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+
+  @media (max-width: ${breakpoints.mini}) {
+    button[type='button'] {
+      padding-inline: 2px;
+    }
+
+    button[type='submit'] {
+      padding-inline: 9px;
+    }
+  }
+`;
+
 export const Room = styled.p`
   background: ${palette.goldWash};
   border-radius: 10px;
@@ -153,7 +188,7 @@ export const Room = styled.p`
   font-size: 12.5px;
   font-weight: 600;
   line-height: 1.5;
-  margin: 0 0 6px;
+  margin: 6px 0 0;
   padding: 8px 10px;
 `;
 
