@@ -9,7 +9,7 @@ import * as S from '../Styles';
 import {clock} from '../Workers/model';
 import {schedule} from '../World/Build';
 
-import {knowsRecipe, researchLevel} from './model';
+import {knowsRecipe, researchLevel, researchSeconds} from './model';
 
 const Research = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps) => {
   const [era, setEra] = useState(1);
@@ -137,7 +137,7 @@ const Research = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps)
           const prerequisites = requirements?.missing_prerequisites ?? [];
           const available = research.available.includes(item);
           const short = missing(recipe.inputs);
-          const seconds = catalog.balance?.research_seconds?.[era - 1] ?? [1, 2, 4, 6, 8, 12][era - 1] * 3600;
+          const seconds = researchSeconds(era, catalog);
           const timing = schedule(state, now, seconds).problem;
           return (
             <S.Card aria-label={`Research ${label(item)}`} key={item}>

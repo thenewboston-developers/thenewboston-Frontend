@@ -138,35 +138,76 @@ test('the room of the warehouse and the food store follows the catalog', async (
   expect(card).toHaveTextContent('grow by upgrading, up to level 4');
 });
 
-test('the guide explains who owns what and that nothing is lost for lack of room', async () => {
+test('the guide explains food transfers, storage and what happens when a building fills up', async () => {
   await render(catalog());
   const work = container.querySelector('#guide-work')!;
   const space = container.querySelector('#guide-space')!;
-  expect(container.querySelector('#guide-start')).toHaveTextContent('Meals feed your country only from its food store');
+  expect(container.querySelector('#guide-start')).toHaveTextContent(
+    'open Inventory and move the meals to the food store',
+  );
   expect(work).toHaveTextContent('Everything you gather goes into your own pack');
   expect(work).toHaveTextContent('A gather stops when your pack is full');
-  expect(work).toHaveTextContent('The finished goods always go back to that same place');
-  expect(work).toHaveTextContent(
-    'Collect at the top of every page shows what waits and collects from every building at once',
-  );
+  expect(work).toHaveTextContent('The finished goods go back to the same owner');
+  expect(work).toHaveTextContent('Use Collect to empty the fullest buildings first');
+  expect(work).toHaveTextContent('Anything that does not fit stays in the building');
   expect(work).toHaveTextContent('eaten hourly from the food store. Meals in a pack feed no one');
   expect(work.querySelector('img.harvest-art')).toHaveAttribute(
     'alt',
     'A wheat field, a farm building and a food store with sacks of grain, a barrel of fish and loaves of bread',
   );
-  expect(space).toHaveTextContent('Your town stands on the capital');
-  expect(space).toHaveTextContent(
-    'the warehouse, the food store, the treasury, the shipping depot, the marketplace and the town hall are there ' +
-      'from kickoff. Click any of the six on the map to open it.',
-  );
-  expect(space).toHaveTextContent(
-    'Everyone trades at the marketplace, and the country votes and decides who joins at the town hall.',
-  );
-  expect(space).toHaveTextContent('goods leave for another country from the shipping depot');
+  expect(space).toHaveTextContent('warehouse, food store, treasury, shipping depot, marketplace and town hall');
+  expect(space).toHaveTextContent('If space is tight, look on other home plots too');
+  expect(space).toHaveTextContent('Send goods abroad from the shipping depot');
   expect(space).toHaveTextContent('Goods move between a pack and a store only when a citizen moves them');
-  expect(space).toHaveTextContent('Nothing is ever lost or passed on for lack of room');
-  expect(space).toHaveTextContent('never a house, the warehouse, the food store, the treasury or the shipping depot');
+  expect(space).toHaveTextContent('Houses, the school or university and all six town buildings are permanent');
+  expect(space).toHaveTextContent('Buy orders set aside TNB');
+  expect(space).toHaveTextContent('Unpaid rewards return to the original wallet or treasury');
   expect(container).not.toHaveTextContent(/goes to the worker|fits in neither|Deliver meals|demolishing storage|silo/i);
+});
+
+test('the map examples match the tournament’s work areas and wagon reach', async () => {
+  await render({...catalog(), work_reach: 2, haul_reach: 4});
+  expect(container).toHaveTextContent('A 2 × 2 mine can work up to 36 tiles and a 3 × 3 farm up to 49');
+  expect(container).toHaveTextContent('within 4 tiles of its walls');
+  expect(container).toHaveTextContent('Compare the map’s output estimates before building');
+  await render({...catalog(), work_reach: null});
+  expect(container).toHaveTextContent('This tournament uses the older map');
+  expect(container).not.toHaveTextContent(/Compare the map’s output|Compare the highlighted work areas/);
+});
+
+test('the handbook uses tournament research times, school costs and the correct building requirements', async () => {
+  const rules = catalog();
+  rules.balance = {
+    research_seconds: [1800, 5400, 7200, 10800, 14400, 18000],
+    school_costs: {'1': {timber: 37, stone: 42}},
+  };
+  rules.buildings.school = {resource: null, size: 3};
+  rules.buildings.factory = {resource: null, size: 3, upgrades_from: 'workshop'};
+  rules.buildings.shipyard = {resource: null, size: 3, coast_only: true};
+  const building = {inputs: {timber: 20, stone: 20}, seconds: 3600, facility: null};
+  rules.recipes.school = building;
+  rules.recipes.factory = {...building, research_level: 4};
+  rules.recipes.shipyard = {...building, research_level: 3};
+  await render();
+  expect(container).toHaveTextContent('1h, 2h, 4h for School 1–3');
+  await render(rules);
+  expect(container).toHaveTextContent('30m, 1h 30m, 2h for School 1–3 and 3h, 4h, 5h for University 1–3');
+  const recipes = container.querySelector('[aria-label="Recipe reference"]')!;
+  expect(recipes).toHaveTextContent('37 timber + 42 stone');
+  expect(recipes).toHaveTextContent('Upgrade the workshop · Research at University 1');
+  expect(recipes).toHaveTextContent('On coastal land · Research at School 3');
+});
+
+test('membership distinguishes funded applications from invitations and explains who shares the treasury', async () => {
+  await render({...catalog(), immigration_per_member: 30});
+  const citizens = container.querySelector('#guide-citizens')!;
+  expect(citizens).toHaveTextContent('Joining a country of 5 costs 150 TNB');
+  expect(citizens).toHaveTextContent('If you apply, you pay from your wallet on approval');
+  expect(citizens).toHaveTextContent('If you’re invited, the leader or the treasury pays instead');
+  expect(citizens).toHaveTextContent('you must agree to the higher price');
+  expect(citizens).toHaveTextContent('If removed, you stay enrolled');
+  expect(container).toHaveTextContent('The highest score at the deadline wins');
+  expect(container).toHaveTextContent('Unfilled buy orders and unpaid job rewards are refunded first');
 });
 
 test('weapons and defenses are built where they stand and nothing mentions an armory', async () => {

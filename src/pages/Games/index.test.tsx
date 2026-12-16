@@ -65,6 +65,8 @@ it('combines all nine games in one grid with Tribes first and keeps the reward f
   const section = container.querySelector('[aria-labelledby="featured-game-heading"]')!;
   const cards = Array.from(section.querySelectorAll('a'));
   expect(section).toHaveTextContent('9 games');
+  expect(cards[0]).toHaveTextContent('Defend your country');
+  expect(cards[0]).not.toHaveTextContent('final battle');
   expect(cards[1]).toHaveTextContent('Shoal Survey');
   expect(cards[1].querySelector('img')).toHaveAttribute('src', 'shoal-survey-thumbnail.webp');
   expect(cards.map((card) => card.getAttribute('href'))).toEqual([
