@@ -685,7 +685,7 @@ describe('news from a country tournament', () => {
     it('says where the country finished', async () => {
       await show(finished);
 
-      expect(linkName()).toBe('United States finished 2nd in the Great War | See the report');
+      expect(linkName()).toBe('United States finished 2nd in the tournament | See the report');
       expect(details()).toEqual(['Tribes · Winter War', 'Place 2 of 4', 'Score 1,240']);
       expect(link()).toHaveAttribute('href', '/tribes/tournaments/2/home');
     });
@@ -704,13 +704,13 @@ describe('news from a country tournament', () => {
 
     it('tells a win from a shared place', async () => {
       await show({...finished, rank: 1});
-      expect(linkName()).toBe('United States won the Great War | See the report');
+      expect(linkName()).toBe('United States won the tournament | See the report');
 
       await show({...finished, level: 2, rank: 1});
-      expect(linkName()).toBe('United States shares first place in the Great War | See the report');
+      expect(linkName()).toBe('United States shares first place in the tournament | See the report');
 
       await show({...finished, level: 2, rank: 3});
-      expect(linkName()).toBe('United States tied for 3rd place in the Great War | See the report');
+      expect(linkName()).toBe('United States tied for 3rd place in the tournament | See the report');
     });
   });
 
