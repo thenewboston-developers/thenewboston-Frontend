@@ -182,7 +182,8 @@ export const CancelGood = styled.b`
 `;
 
 // What cancelling a job would do, opened under it. Like the price of finishing one early, it takes the whole width of
-// the job's row, of the card of the job under way, and of a site's card beside the plot map.
+// the job's row, of the card of the job under way, and of a site's card beside the plot map. It scrolls clear of the
+// bar that phones keep along the bottom of the page.
 export const CancelWork = styled.div`
   animation: ${fadeUp} 0.25s ${easing.out} both;
   background: ${palette.paper};
@@ -240,6 +241,10 @@ export const CancelWork = styled.div`
     color: ${palette.muted};
     font-size: 12.5px;
     font-weight: 600;
+  }
+
+  @media (max-width: ${breakpoints.mobile}) {
+    scroll-margin-bottom: 84px;
   }
 
   ${still};

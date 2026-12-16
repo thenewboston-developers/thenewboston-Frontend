@@ -367,8 +367,12 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
               <ul>
                 <li>
                   Reorder work that has not started. Cancel your own work to keep what is already made and get the
-                  unused materials back where they came from. The work behind it moves up, as it does when construction
-                  is finished early for TNB.
+                  unused materials back where they came from. Cancel shows exactly what comes back before you confirm.
+                  The work behind it moves up, as it does when construction is finished early for TNB.
+                </li>
+                <li>
+                  Under construction lists what every citizen is building, who queued it and when it will be done. Find
+                  it on Work and between the two maps on World.
                 </li>
                 <li>
                   Any citizen can pay TNB to finish construction, upgrades, repairs and re-arming early. Choose Finish
@@ -525,6 +529,10 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
             </div>
             <Detail title="Placement, resources and expansion">
               <ul>
+                <li>
+                  Choose a resource or a kind of building above the world map to light up the plots that have it. A
+                  darker plot holds more of the resource.
+                </li>
                 <li>
                   Every plot has 16 × 16 tiles. Leave enough room for the entire footprint. Buildings, weapons and
                   defenses cannot overlap, even during construction.
