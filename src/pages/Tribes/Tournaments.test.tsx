@@ -185,6 +185,7 @@ test.each([
   expect(container).toHaveTextContent('No tournaments yet');
   const link = container.querySelector<HTMLAnchorElement>('a[href="/tribes/guide"]')!;
   expect(link).toHaveTextContent('How to play');
+  expect(container).not.toHaveTextContent(/one decisive battle|final battle/i);
   await act(async () => link.click());
   expect(container.querySelector('h1')).toHaveTextContent('How to play');
   expect(container.querySelector('#guide-intro')).toHaveTextContent(/Build a country\s*together\./);
@@ -223,7 +224,7 @@ test('signed-out visitors can read country rules even when the catalog is unavai
   for (const rule of [
     'Nobody sees the running totals',
     'population',
-    'never a house, the warehouse, the food store, the treasury or the shipping depot',
+    'Houses, the school or university and all six town buildings are permanent',
     'Reserved ingredients and sell listings still occupy their original storage',
     'unused personal reservations are lost',
     'shared computer-game win rewards',
