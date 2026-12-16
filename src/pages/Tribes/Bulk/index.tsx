@@ -14,7 +14,7 @@ import {Cell} from '../mapGeometry';
 import {recipeSeconds} from '../Workers/model';
 import {PlanRoom, schedule} from '../World/Build';
 
-import {canDemolish, canMove, mixesSeaAndLand, ownSites, workAt} from './model';
+import {canDemolish, canMove, mixesSeaAndLand, ownSites, refundText, workAt} from './model';
 import * as B from './Styles';
 
 // What is selected, named by kind
@@ -162,12 +162,19 @@ export const GroupBar = ({
     : [];
   const mixed = mixesSeaAndLand(weapons);
   const doomedKey = doomed.map((building) => building.id).join(',');
+  const refund = refundText(state, sites);
 
-  // What cannot be done with the selection, where its buttons leave that unsaid
+  // What cancelling gives back, and what cannot be done with the selection where its buttons leave that unsaid
   const noteFor = () => {
     if (!buildings.length) return 'Choose things on the map or in the list, or drag a box round them.';
-    if (buildings.length >= limit) return `${count(limit)} is the most at a time.`;
-    if (doomed.length || sites.length || weapons.length) return mixed ? 'Ships and land weapons move separately.' : '';
+    if (buildings.length >= limit || doomed.length || sites.length || weapons.length)
+      return [
+        buildings.length >= limit ? `${count(limit)} is the most at a time.` : '',
+        mixed ? 'Ships and land weapons move separately.' : '',
+        refund ? `Cancelling gives back ${refund}.` : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
     return leader
       ? 'Nothing here can be moved, cancelled or demolished.'
       : 'You can cancel construction you started. Only the leader moves weapons and demolishes.';

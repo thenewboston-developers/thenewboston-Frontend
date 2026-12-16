@@ -18,16 +18,18 @@ import {Tribe, TribesPlotDetail, TribesState} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
 import Health from '../Combat/Health';
-import {count, hasLevels, label, plural} from '../common';
+import {count, duration, hasLevels, label, memberAvatar, memberName, plural} from '../common';
+import PlayerAvatar from '../components/PlayerAvatar';
 import {pluralName} from '../Inventory/model';
 import IsoViewport, {MapDrawing, MapLabel, MapPick, MapPin} from '../IsoMap/IsoViewport';
 import {PickGrid} from '../IsoMap/picking';
 import {anchorAt, covers, footprintCells, PLOT_TILES} from '../IsoMap/placement';
-import {Bounds} from '../IsoMap/projection';
+import {Bounds, PlotViews} from '../IsoMap/projection';
 import {PlotGhost, PlotMarks, REACH_COLOR, Rect, WORK_COLOR} from '../IsoMap/scenes/types';
 import * as M from '../IsoMap/Styles';
 import {Cell, FrameSize} from '../mapGeometry';
 import {palette} from '../theme';
+import {workText} from '../Workers/model';
 
 import {
   boxBetween,
@@ -181,6 +183,7 @@ const PlotMap = ({
   placing = null,
   selection = null,
   state,
+  views,
 }: {
   // The top-left tile the thing being placed is pinned to: where a finger put it, or where an order on its way to the
   // server will build it
@@ -220,6 +223,8 @@ const PlotMap = ({
   placing?: Placing | null;
   selection?: PlotSelection | null;
   state: TribesState;
+  // Where the page keeps how each plot was last looked at
+  views?: PlotViews;
 }) => {
   // The corner of the map the placing bar covers
   const [avoid, setAvoid] = useState<FrameSize | null>(null);
@@ -438,9 +443,16 @@ const PlotMap = ({
   const fractions = detail.buildings.map((building) => {
     if (building.status !== 'constructing' && building.status !== 'upgrading') return null;
     const job = workOn(jobs, building.id);
-    return {fraction: job ? Math.round(jobFraction(job, now) * 500) / 500 : null, id: building.id};
+    return {
+      builder: job?.user_id,
+      fraction: job ? Math.round(jobFraction(job, now) * 500) / 500 : null,
+      id: building.id,
+      left: job ? duration(Math.max(0, Date.parse(job.end_at) - now) / 1000) : null,
+    };
   });
-  const progressKey = fractions.map((entry) => (entry ? `${entry.id}:${entry.fraction}` : '')).join(',');
+  const progressKey = fractions
+    .map((entry) => (entry ? `${entry.id}:${entry.fraction}:${entry.left}:${entry.builder}` : ''))
+    .join(',');
   const progress = useMemo(() => {
     const result: Record<number, number> = {};
     fractions.forEach((entry) => {
@@ -468,14 +480,25 @@ const PlotMap = ({
           };
           const entry = fractions.find((fraction) => fraction?.id === building.id);
           if (entry) {
-            const text = entry.fraction === null ? label(building.status) : `${Math.floor(entry.fraction * 100)}%`;
+            // Whose work it is and how long it has left. Another country's work is private, so its site only says that
+            // it is under way.
+            const known = entry.fraction !== null && entry.builder !== undefined;
             return [
               {
                 ...at,
-                content: (
+                content: known ? (
+                  <>
+                    <PlayerAvatar
+                      avatar={memberAvatar(state, entry.builder!)}
+                      name={memberName(state, entry.builder!)}
+                      size={16}
+                    />
+                    {Math.floor(entry.fraction! * 100)}% · {entry.left}
+                  </>
+                ) : (
                   <>
                     <Hammer aria-hidden size={11} />
-                    {text}
+                    {label(building.status)}
                   </>
                 ),
                 id: `work-${building.id}`,
@@ -533,7 +556,7 @@ const PlotMap = ({
             })),
         ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [catalog.buildings, detail.buildings, inUse, progressKey],
+    [catalog.buildings, detail.buildings, inUse, progressKey, state.tribes],
   );
 
   const describe = useCallback(
@@ -713,6 +736,7 @@ const PlotMap = ({
         {status}
         <Health entity={entity} name={label(entity.item)} />
         {job ? ` · ${Math.floor(jobFraction(job, now) * 100)}%` : ''}
+        {job && <div>{workText(state, job, now)}</div>}
         {entity.rate > 0 && <div>{count(entity.rate)} per hour</div>}
         {entity.worked !== undefined && entity.work_area !== undefined && (
           <div>
@@ -821,6 +845,7 @@ const PlotMap = ({
         progress={progress}
         tooltip={renderTooltip}
         viewKey={`plot:${detail.plot.id}`}
+        views={views}
       />
       {item && (
         <M.Placing $wide={!!several} ref={bar}>

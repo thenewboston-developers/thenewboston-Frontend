@@ -30,6 +30,7 @@ const Dialog = ({
   onDismiss,
   onEscape,
   returnTo,
+  side,
 }: {
   children: ReactNode;
   // A form-sized dialog in the middle of the screen, rather than one that takes most of it
@@ -42,6 +43,8 @@ const Dialog = ({
   onEscape: () => void;
   // Where the focus goes afterwards when what opened the dialog is no longer on the page
   returnTo?: () => HTMLElement | null;
+  // A panel along the right edge of the screen, which leaves the page beside it in sight
+  side?: boolean;
 }) => {
   const dialog = useRef<HTMLDivElement>(null);
   // The latest callbacks, so the listeners below are set up once
@@ -105,6 +108,7 @@ const Dialog = ({
   return createPortal(
     <S.Overlay
       $compact={compact}
+      $side={side}
       data-tribes-dialog=""
       onClick={handleClick}
       onPointerDown={(event) => {
@@ -113,6 +117,7 @@ const Dialog = ({
     >
       <S.Dialog
         $compact={compact}
+        $side={side}
         aria-labelledby={labelledBy}
         aria-modal="true"
         onKeyDown={handleKeyDown}

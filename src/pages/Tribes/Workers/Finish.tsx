@@ -71,7 +71,10 @@ const Finish = ({
   }, []);
 
   const handleKeyDown = (event: KeyboardEvent) => {
-    if (event.key === 'Escape') onClose();
+    if (event.key !== 'Escape') return;
+    // The price answers it, rather than a panel the queue is shown in
+    event.stopPropagation();
+    onClose();
   };
 
   const handleMove = () => {

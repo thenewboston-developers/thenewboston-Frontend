@@ -193,7 +193,8 @@ export interface TribesPlot {
   price: number;
   country_code?: string | null;
   buildings: string[];
-  // How many of the plot's tiles hold each resource. Sent only for the viewer's own country's plots.
+  // How many of the plot's tiles hold each resource. Public for every plot; an older server sends it only for the
+  // viewer's own country's plots.
   resources?: TribesInventory;
   gathering?: Record<string, TribesGathering>;
   claim_costs?: TribesInventory;
@@ -219,6 +220,9 @@ export interface TribesJob extends TribesChance {
   // Set on a gather that ended early because the gatherer's pack had no room. It keeps what it gathered, counts as
   // completed and does not resume.
   stopped?: 'pack_full';
+  // What cancelling the work now gives back: the unused materials, to its `source`, and a land claim's TNB, to the
+  // treasury. Sent only for the viewer's own unfinished work, as nobody else can cancel it.
+  refund?: {items: TribesInventory; tnb: number};
   speed_up_price?: number;
   // Where the work happens: the plot gathered from or built on, or the plot of the furnace or workshop. Null for
   // crafts done by hand.

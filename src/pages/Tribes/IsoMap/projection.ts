@@ -26,6 +26,10 @@ export interface IsoView {
   rotation: Rotation;
 }
 
+// How each map was last looked at, by its view key, for a page that shows the same maps again. A view the player never
+// moved is fitted again, as the frame may have another size by then, and keeps only its turn.
+export type PlotViews = Map<string, {moved: boolean; view: IsoView}>;
+
 export interface GroundPoint {
   x: number;
   y: number;

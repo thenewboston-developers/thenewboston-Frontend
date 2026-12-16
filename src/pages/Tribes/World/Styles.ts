@@ -151,6 +151,14 @@ const GAUGE_TONES: Record<GaugeTone, {fill: string; text: string; wash: string}>
 
 type GaugeTone = 'full' | 'high' | 'normal';
 
+// Who is working on an entry of the list, and when it is due
+export const EntityWho = styled.small`
+  align-items: center;
+  display: flex;
+  gap: 5px;
+  margin-top: 2px;
+`;
+
 export const Gauge = styled.div<{$tone: GaugeTone}>`
   background: ${({$tone}) => GAUGE_TONES[$tone].wash};
   border: 1px solid ${({$tone}) => ($tone === 'full' ? '#f3cdc2' : palette.line)};
@@ -791,6 +799,150 @@ export const Unlocks = styled.div`
 `;
 
 // The crafting queued or under way at a furnace or workshop, one line for each citizen's batch
+// Who put a site's work in the queue and when it is due, beside their picture
+export const Who = styled.div`
+  align-items: center;
+  display: flex;
+  font: 500 13px/1.45 ${fonts.ui};
+  gap: 8px;
+  margin: 2px 0 8px;
+
+  b {
+    font-weight: 650;
+  }
+
+  small {
+    color: ${palette.muted};
+    display: block;
+    font-size: 12.5px;
+  }
+`;
+
+// The line of work between the two maps. Its two halves keep their height whatever they say, so the maps stay put.
+export const WorkBar = styled.div`
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  @media (max-width: ${breakpoints.mobile}) {
+    gap: 8px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+`;
+
+export const WorkBody = styled.div`
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px 20px 24px;
+
+  @media (max-width: ${breakpoints.mini}) {
+    padding: 12px 12px 24px;
+  }
+`;
+
+export const WorkButton = styled.button`
+  align-items: center;
+  background: ${palette.white};
+  border: 1px solid ${palette.line};
+  border-radius: 14px;
+  box-shadow: ${shadows.card};
+  color: ${palette.muted};
+  cursor: pointer;
+  display: flex;
+  font: 500 13px/1.35 ${fonts.ui};
+  gap: 12px;
+  height: 60px;
+  min-width: 0;
+  padding: 0 14px;
+  text-align: left;
+  touch-action: manipulation;
+  transition: border-color 0.15s ease;
+
+  > span {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  > svg {
+    flex-shrink: 0;
+  }
+
+  small,
+  strong {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  small {
+    font-size: 12.5px;
+  }
+
+  strong {
+    color: ${palette.text};
+    font-size: 14px;
+    font-weight: 650;
+  }
+
+  &:hover {
+    border-color: #cfc6ae;
+  }
+
+  &:focus-visible {
+    box-shadow: ${shadows.focus};
+    outline: none;
+  }
+`;
+
+export const WorkClose = styled.button`
+  align-items: center;
+  background: none;
+  border: 0;
+  border-radius: 999px;
+  color: ${palette.muted};
+  cursor: pointer;
+  display: flex;
+  height: 44px;
+  justify-content: center;
+  margin: -6px -10px -6px auto;
+  padding: 0;
+  width: 44px;
+
+  &:hover {
+    background: ${palette.sand};
+    color: ${palette.text};
+  }
+
+  &:focus-visible {
+    box-shadow: ${shadows.focus};
+    outline: none;
+  }
+`;
+
+export const WorkHead = styled.header`
+  align-items: center;
+  background: ${palette.white};
+  border-bottom: 1px solid ${palette.line};
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 16px 20px 12px;
+
+  h2 {
+    color: ${palette.text};
+    font: 700 21px/1.2 ${fonts.display};
+    margin: 0;
+  }
+
+  @media (max-width: ${breakpoints.mini}) {
+    padding: 12px 16px 10px;
+  }
+`;
+
 export const Works = styled.ul`
   display: flex;
   flex-direction: column;
@@ -815,5 +967,67 @@ export const Works = styled.ul`
   small {
     color: ${palette.muted};
     font-size: 12px;
+  }
+`;
+
+export const WorkTab = styled.button`
+  align-items: center;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: ${palette.muted};
+  cursor: pointer;
+  display: inline-flex;
+  flex-shrink: 0;
+  font: 650 13px/1 ${fonts.ui};
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  touch-action: manipulation;
+
+  > span {
+    background: ${palette.sand};
+    border-radius: 999px;
+    color: ${palette.text};
+    font-size: 11.5px;
+    padding: 3px 7px;
+  }
+
+  &:hover {
+    color: ${palette.text};
+  }
+
+  &:focus-visible {
+    box-shadow: ${shadows.focus};
+    outline: none;
+  }
+
+  &[aria-pressed='true'] {
+    background: ${palette.forest};
+    color: ${palette.white};
+  }
+
+  @media (max-width: ${breakpoints.mini}) {
+    padding: 0 10px;
+  }
+
+  @media (pointer: coarse) {
+    height: 44px;
+  }
+`;
+
+// The panel's choices of what to show, on one line that scrolls sideways where a phone has no room for all of them
+export const WorkTabs = styled.div`
+  display: flex;
+  flex: 1 0 100%;
+  gap: 4px;
+  margin: 0 -6px;
+  max-width: calc(100% + 12px);
+  overflow-x: auto;
+  padding: 3px;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
   }
 `;

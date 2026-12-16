@@ -3,7 +3,8 @@
 
 import {TribesBuilding, TribesJob, TribesState, TribesUnit} from 'types/tribes';
 
-import {isTown} from '../common';
+import {goodsPlace, isTown} from '../common';
+import {goodsName, listText} from '../Inventory/model';
 import {SEA_ITEMS} from '../IsoMap/placement';
 
 const OPEN = ['queued', 'working'];
@@ -27,6 +28,32 @@ export const ownSites = (state: TribesState, buildings: TribesBuilding[]): Tribe
       job.building_id != null &&
       ids.has(job.building_id) &&
       OPEN.includes(job.status),
+  );
+};
+
+// What calling these constructions off together gives back and where it goes, in the server's own figures: "40 timber and
+// 20 stone to the warehouse". Empty where nothing comes back, or where the server does not say.
+export const refundText = (state: TribesState, jobs: TribesJob[]) => {
+  if (jobs.some((job) => !job.refund)) return '';
+  const stores = new Map<TribesJob['source'], Map<string, number>>();
+  jobs.forEach((job) => {
+    const goods = stores.get(job.source) ?? new Map<string, number>();
+    Object.entries(job.refund!.items).forEach(([item, amount]) => {
+      if (amount > 0) goods.set(item, (goods.get(item) ?? 0) + amount);
+    });
+    if (goods.size) stores.set(job.source, goods);
+  });
+  return listText(
+    Array.from(stores, ([source, goods]) => {
+      const held = Array.from(goods).sort((a, b) => b[1] - a[1]);
+      const names = held.map(([item, amount]) => goodsName(item, amount));
+      const place = goodsPlace(
+        state.catalog,
+        source,
+        held.map(([item]) => item),
+      );
+      return `${listText(names)} to ${place}`;
+    }),
   );
 };
 

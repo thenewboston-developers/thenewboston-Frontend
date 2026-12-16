@@ -36,6 +36,7 @@ import {
   GroundPoint,
   IsoView,
   panBy,
+  PlotViews,
   project,
   Rotation,
   screenBox,
@@ -135,6 +136,8 @@ export interface IsoViewportProps {
   tooltip?: (cell: Cell) => ReactNode;
   // A new key starts the map afresh and fits the view again, such as opening another plot
   viewKey: string;
+  // Where the page keeps how each map was last looked at. A map it knows opens the way the player left it.
+  views?: PlotViews;
 }
 
 // Keys the browser keeps for itself: ⌘ or Ctrl with + or - zooms the page, ⌘ with [, ] or an arrow goes back or
@@ -187,6 +190,7 @@ const IsoViewport = (props: IsoViewportProps) => {
     progress,
     tooltip,
     viewKey,
+    views,
   } = props;
   const [announcement, setAnnouncement] = useState('');
   const [cursor, setCursor] = useState<Cell | null>(null);
@@ -662,10 +666,22 @@ const IsoViewport = (props: IsoViewportProps) => {
       return;
     }
     fittedKey.current = key;
-    untouched.current = true;
-    setView((current) => settle(fitBounds(viewport, bounds, 28, current?.rotation ?? 0, inset)));
+    const known = fresh ? views?.get(viewKey) : undefined;
+    untouched.current = !known?.moved;
+    if (known?.moved) setView(settle(known.view));
+    else
+      setView((current) =>
+        settle(fitBounds(viewport, bounds, 28, known?.view.rotation ?? current?.rotation ?? 0, inset)),
+      );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [boundsKey, inset, viewKey, viewport]);
+
+  // Remember how the map is looked at. Only a new view is remembered: while another plot opens, the view on hand is
+  // still the last plot's until the fit above has replaced it.
+  useEffect(() => {
+    if (view) views?.set(viewKey, {moved: !untouched.current, view});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view]);
 
   // Another map in the same frame, such as the next plot, starts with nothing hovered and the keyboard cursor put
   // away. The renderer and the turn of the view stay.

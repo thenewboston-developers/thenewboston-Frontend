@@ -1,5 +1,5 @@
-import {KeyboardEvent, PointerEvent, useLayoutEffect, useRef, useState} from 'react';
-import {ArrowDown, ArrowRight, ArrowUp, GripVertical, Timer, TriangleAlert, Users} from 'lucide-react';
+import {KeyboardEvent, PointerEvent, useEffect, useLayoutEffect, useRef, useState} from 'react';
+import {ArrowDown, ArrowRight, ArrowUp, ChevronsUp, GripVertical, Timer, TriangleAlert, Users} from 'lucide-react';
 
 import {TribesAccount, TribesJob, TribesMember, TribesPanelProps} from 'types/tribes';
 
@@ -12,6 +12,7 @@ import TnbButton from '../components/TnbButton';
 import {packStep} from '../Inventory/model';
 import {easing} from '../theme';
 
+import CancelWork from './CancelWork';
 import Finish from './Finish';
 import {
   canSpeedUp,
@@ -35,8 +36,13 @@ import * as S from './Styles';
 import Timeline from './Timeline';
 
 const HOUR = 3600;
+// How close to the edge of what scrolls a held job has to come before the list scrolls under it, the most it scrolls
+// in one frame, and what the bar along the top of the page covers
+const EDGE = 84;
+const EDGE_SPEED = 15;
+const TOP_BAR = 76;
 
-type Control = 'down' | 'grip' | 'up';
+type Control = 'down' | 'first' | 'grip' | 'up';
 
 // A job being dragged by its handle. Sizes are measured once, when the drag starts.
 interface Drag {
@@ -52,15 +58,27 @@ interface Drag {
   tops: number[];
 }
 
+// What scrolls the queue: the panel it is shown in, or else the page
+const scrollerOf = (element: HTMLElement | null) => {
+  let parent = element?.parentElement ?? null;
+  while (parent && parent !== document.body) {
+    if (/auto|scroll/.test(window.getComputedStyle(parent).overflowY) && parent.scrollHeight > parent.clientHeight)
+      return parent;
+    parent = parent.parentElement;
+  }
+  return null;
+};
+
 const rank = (order: number[], id: number) => (order.includes(id) ? order.indexOf(id) : order.length);
 
 // The player's own work: the job being done now with its clock, what waits behind it, and how much of the queue's
 // length is taken. A player does one job at a time, so the order is the plan: a waiting job is dragged by its handle,
-// or moved with the arrows, and the jobs it passes slide out of its way. On the overview the queue stands away from
-// the forms that fill it, so it links to them. Whatever is built on the map (a building, an upgrade, a defense or a
-// weapon) can be finished at once for TNB: its button opens the price under the job, and nothing is paid until the
-// price is confirmed there. A gather that a full pack ended early has left the queue, so the foot of the card says
-// what became of it. Nothing above it moves when it appears.
+// or moved with the arrows, and the jobs it passes slide out of its way. A job held near the top or the bottom of the
+// screen scrolls the list under it, so a finger reaches every place in a long queue. On the overview the queue stands
+// away from the forms that fill it, so it links to them. Whatever is built on the map (a building, an upgrade, a
+// defense or a weapon) can be finished at once for TNB: its button opens the price under the job, and nothing is paid
+// until the price is confirmed there. A gather that a full pack ended early has left the queue, so the foot of the card
+// says what became of it. Nothing above it moves when it appears.
 //
 // On the Work tab the citizens of the country are named above the queue, each with how much work they have lined up,
 // and choosing one shows their queue instead. Another citizen's queue is only looked at: it has no controls.
@@ -74,8 +92,10 @@ const Queue = ({act, busy, canPlay, go, now, overview, state, tribe}: TribesPane
   const [speedAccount, setSpeedAccount] = useState<TribesAccount>('personal');
   // The citizen whose queue is shown, or nobody for the viewer's own
   const [who, setWho] = useState<number | null>(null);
+  const card = useRef<HTMLElement>(null);
   const flipFrom = useRef<Map<number, number> | null>(null);
   const focusAfter = useRef<{control: Control; id: number} | null>(null);
+  const held = drag?.id;
   const list = useRef<HTMLOListElement>(null);
   const mates = overview ? [] : (tribe?.members ?? []).filter((member) => member.id !== state.viewer?.id);
   const mate = mates.find((member) => member.id === who);
@@ -86,6 +106,8 @@ const Queue = ({act, busy, canPlay, go, now, overview, state, tribe}: TribesPane
   const length = state.catalog.queue_seconds;
   const live = drag?.key === key ? drag : null;
   const playing = canPlay && !mate;
+  // Where the pointer that holds a job is, for a list that scrolls while the pointer rests
+  const pointerY = useRef(0);
   const locked = busy || !playing;
   const movable = playing && shown.length > 1;
   const paid = playing && jobs.some(canSpeedUp);
@@ -113,17 +135,38 @@ const Queue = ({act, busy, canPlay, go, now, overview, state, tribe}: TribesPane
     });
   };
 
-  const handleCancel = async (job: TribesJob) => {
-    await act('cancel_job', {job_id: job.id});
-    setConfirming(null);
-  };
+  // Puts the held job where the pointer is
+  const follow = () =>
+    setDrag((value) => {
+      if (!value || !list.current) return value;
+      const {from, heights, tops} = value;
+      const total = heights.reduce((sum, height) => sum + height, 0);
+      // The page may scroll under a held job, so the pointer is measured against the list and not the window
+      const scrolled = list.current.getBoundingClientRect().top - value.listTop;
+      const dy = Math.min(
+        total - heights[from] - tops[from],
+        Math.max(-tops[from], pointerY.current - value.startY - scrolled),
+      );
+      const top = tops[from] + dy;
+      // A neighbour gives way once the held job's leading edge passes its middle
+      let to = from;
+      tops.forEach((entryTop, index) => {
+        const middle = entryTop + heights[index] / 2;
+        if (index > from && top + heights[from] > middle) to = Math.max(to, index);
+        if (index < from && top < middle) to = Math.min(to, index);
+      });
+      return {...value, dy, to};
+    });
 
   const handleConfirm = (job: TribesJob) => {
     setFinishing(null);
-    setConfirming(job.id);
+    setConfirming((value) => (value === job.id ? null : job.id));
   };
 
-  const handleFinish = (job: TribesJob) => setFinishing((value) => (value === job.id ? null : job.id));
+  const handleFinish = (job: TribesJob) => {
+    setConfirming(null);
+    setFinishing((value) => (value === job.id ? null : job.id));
+  };
 
   const handleGripCancel = () => {
     if (!drag) return;
@@ -142,6 +185,7 @@ const Queue = ({act, busy, canPlay, go, now, overview, state, tribe}: TribesPane
     } catch {
       // Without it the drag still follows the pointer while it is over the handle
     }
+    pointerY.current = event.clientY;
     setDrag({
       dy: 0,
       from,
@@ -156,31 +200,19 @@ const Queue = ({act, busy, canPlay, go, now, overview, state, tribe}: TribesPane
   };
 
   const handleGripKeyDown = (event: KeyboardEvent<HTMLButtonElement>, id: number, index: number) => {
-    if (event.key === 'Escape') handleGripCancel();
+    if (event.key === 'Escape' && drag) {
+      event.stopPropagation();
+      handleGripCancel();
+    }
     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
     event.preventDefault();
     if (!drag) commit(id, index + (event.key === 'ArrowUp' ? -1 : 1), 'grip');
   };
 
   const handleGripMove = (event: PointerEvent<HTMLButtonElement>) => {
-    if (!drag || !list.current) return;
-    const {from, heights, tops} = drag;
-    const total = heights.reduce((sum, height) => sum + height, 0);
-    // The page may scroll under a held job, so the pointer is measured against the list and not the window
-    const scrolled = list.current.getBoundingClientRect().top - drag.listTop;
-    const dy = Math.min(
-      total - heights[from] - tops[from],
-      Math.max(-tops[from], event.clientY - drag.startY - scrolled),
-    );
-    const top = tops[from] + dy;
-    // A neighbour gives way once the held job's leading edge passes its middle
-    let to = from;
-    tops.forEach((entryTop, index) => {
-      const middle = entryTop + heights[index] / 2;
-      if (index > from && top + heights[from] > middle) to = Math.max(to, index);
-      if (index < from && top < middle) to = Math.min(to, index);
-    });
-    setDrag({...drag, dy, to});
+    if (!drag) return;
+    pointerY.current = event.clientY;
+    follow();
   };
 
   const handleGripUp = () => {
@@ -190,6 +222,12 @@ const Queue = ({act, busy, canPlay, go, now, overview, state, tribe}: TribesPane
     setDrag(null);
     if (live) commit(id, to, 'grip');
     else if (to !== from) setAnnouncement('The queue changed while you were dragging. Nothing was moved.');
+  };
+
+  // The question closes, and the focus goes back to the button that asked it
+  const handleKeep = (job: TribesJob) => {
+    setConfirming(null);
+    card.current?.querySelector<HTMLElement>(`[data-work="${job.id}"] [data-control="cancel"]`)?.focus();
   };
 
   const handleWho = (id: number | null) => {
@@ -237,25 +275,49 @@ const Queue = ({act, busy, canPlay, go, now, overview, state, tribe}: TribesPane
     });
   });
 
+  // A job held at the top or the bottom of what scrolls brings the rest of the list to it, faster the closer it gets
+  useEffect(() => {
+    if (held === undefined) return undefined;
+    const scroller = scrollerOf(list.current);
+    const box = scroller?.getBoundingClientRect();
+    const bottom = Math.min(box?.bottom ?? Infinity, window.innerHeight);
+    const top = box ? Math.max(0, box.top) : TOP_BAR;
+    const target = scroller ?? document.scrollingElement;
+    let frame = 0;
+    const step = () => {
+      const seen = list.current?.getBoundingClientRect();
+      const up = (top + EDGE - pointerY.current) / EDGE;
+      const down = (pointerY.current - bottom + EDGE) / EDGE;
+      let speed = 0;
+      if (seen && up > 0 && seen.top < top) speed = -Math.min(1, up) * EDGE_SPEED;
+      if (seen && down > 0 && seen.bottom > bottom) speed = Math.min(1, down) * EDGE_SPEED;
+      if (speed && target) {
+        target.scrollTop += speed;
+        follow();
+      }
+      frame = window.requestAnimationFrame(step);
+    };
+    frame = window.requestAnimationFrame(step);
+    return () => window.cancelAnimationFrame(frame);
+  }, [held]);
+
   const renderActions = (job: TribesJob) => {
     const title = jobTitle(state, job).toLowerCase();
     const position = shown.indexOf(job);
-    if (confirming === job.id)
-      return (
-        <S.Confirm>
-          <span>Cancel this work?</span>
-          <S.Button $secondary $size="small" onClick={() => setConfirming(null)} type="button">
-            Keep
-          </S.Button>
-          <S.Button $size="small" $variant="danger" disabled={busy} onClick={() => handleCancel(job)} type="button">
-            Cancel work
-          </S.Button>
-        </S.Confirm>
-      );
     return (
       <S.NextActions>
         {position >= 0 && movable && (
-          <>
+          <S.Moves>
+            <S.IconButton
+              aria-label={`Do ${title} next`}
+              data-control="first"
+              disabled={busy || position === 0}
+              onClick={() => commit(job.id, 0, 'first')}
+              title="Do this next"
+              type="button"
+            >
+              <ChevronsUp size={16} />
+            </S.IconButton>
             <S.IconButton
               aria-label={`Move ${title} earlier`}
               data-control="up"
@@ -274,7 +336,7 @@ const Queue = ({act, busy, canPlay, go, now, overview, state, tribe}: TribesPane
             >
               <ArrowDown size={16} />
             </S.IconButton>
-          </>
+          </S.Moves>
         )}
         {canSpeedUp(job) && (
           <TnbButton
@@ -287,12 +349,34 @@ const Queue = ({act, busy, canPlay, go, now, overview, state, tribe}: TribesPane
             Finish now
           </TnbButton>
         )}
-        <S.Button $secondary $size="small" disabled={busy} onClick={() => handleConfirm(job)} type="button">
+        <S.Button
+          $secondary
+          $size="small"
+          aria-expanded={confirming === job.id}
+          data-control="cancel"
+          disabled={busy}
+          onClick={() => handleConfirm(job)}
+          type="button"
+        >
           Cancel
         </S.Button>
       </S.NextActions>
     );
   };
+
+  const renderCancel = (job: TribesJob) =>
+    playing && confirming === job.id ? (
+      <CancelWork
+        act={act}
+        busy={busy}
+        job={job}
+        now={now}
+        onCancelled={() => setConfirming(null)}
+        onKeep={() => handleKeep(job)}
+        queue={queue}
+        state={state}
+      />
+    ) : null;
 
   const renderEmpty = () =>
     mate ? (
@@ -338,6 +422,7 @@ const Queue = ({act, busy, canPlay, go, now, overview, state, tribe}: TribesPane
         $lifted={live?.from === index}
         $sliding={!!live && live.from !== index}
         data-job={job.id}
+        data-work={job.id}
         key={job.id}
         style={shift ? {transform: `translateY(${shift}px)`} : undefined}
       >
@@ -370,6 +455,7 @@ const Queue = ({act, busy, canPlay, go, now, overview, state, tribe}: TribesPane
           </div>
         </S.NextBody>
         {playing && renderActions(job)}
+        {renderCancel(job)}
         {renderFinish(job)}
       </S.Next>
     );
@@ -381,7 +467,7 @@ const Queue = ({act, busy, canPlay, go, now, overview, state, tribe}: TribesPane
     const progress = jobProgress(job, now);
     const title = jobTitle(state, job);
     return (
-      <S.Now $kind={job.kind}>
+      <S.Now $kind={job.kind} data-work={job.id}>
         <S.NowIcon $kind={job.kind}>
           <ItemIcon item={jobIcon(state, job)} size={40} />
         </S.NowIcon>
@@ -411,6 +497,7 @@ const Queue = ({act, busy, canPlay, go, now, overview, state, tribe}: TribesPane
           <span>{jobOutput(job, true) ?? `${Math.floor(progress * 100)}% done`}</span>
           {playing && renderActions(job)}
         </S.NowFoot>
+        {renderCancel(job)}
         {renderFinish(job)}
       </S.Now>
     );
@@ -483,7 +570,7 @@ const Queue = ({act, busy, canPlay, go, now, overview, state, tribe}: TribesPane
   };
 
   return (
-    <S.Card>
+    <S.Card ref={card}>
       <S.QueueHead>
         <div>
           <S.Eyebrow>
@@ -517,9 +604,9 @@ const Queue = ({act, busy, canPlay, go, now, overview, state, tribe}: TribesPane
       {shown.length > 0 && renderUpNext()}
       {jobs.length > 0 && !mate && (
         <S.QueueHint>
-          Cancelling keeps what was already made or gathered and returns the unused materials to where they came from.
-          When a job is cancelled, finished early or stopped by a full pack, the work behind it moves up. Materials set
-          aside for queued work keep their space in storage until they are used.
+          Cancel shows what comes back before anything is cancelled. When a job is cancelled, finished early or stopped
+          by a full pack, the work behind it moves up. Materials set aside for queued work keep their space in storage
+          until they are used.
           {paid &&
             ' Construction, upgrades, repairs and re-arming can be finished at once for 1 TNB for each minute until it would be done, its wait in your queue included. Finish now shows what the price covers, and nothing is paid until you confirm it.'}
         </S.QueueHint>

@@ -9,6 +9,7 @@ import {testState} from '../testState';
 
 import {planRoom} from './Build';
 import World from './index';
+import {forgetWorld} from './memory';
 
 jest.mock('api/tribes', () => ({getTribesPlot: jest.fn()}));
 jest.mock('../useTribes', () => ({errorMessage: () => 'Could not load plot.'}));
@@ -77,6 +78,7 @@ const startPlan = async () => {
 };
 
 beforeEach(() => {
+  forgetWorld();
   action.mockReset().mockResolvedValue(true);
   go.mockReset();
   state = testState();
@@ -264,6 +266,35 @@ describe('several things on a plot', () => {
     await click(entry(13));
     await click(button('Cancel 1 construction'));
     expect(action).toHaveBeenCalledWith('cancel_builds', {job_ids: [70]});
+  });
+
+  it('say what calling them off gives back before it is done', async () => {
+    const under = state.jobs.find((job) => job.id === 70)!;
+    state.jobs = [{...under, refund: {items: {stone: 10}, tnb: 0}}];
+    await render();
+    await click(button('Select several'));
+    await click(entry(12));
+    expect(bar()).not.toHaveTextContent('gives back');
+    await click(entry(13));
+    expect(bar()).toHaveTextContent('Cancelling gives back 10 stone to the warehouse.');
+    expect(action).not.toHaveBeenCalled();
+  });
+
+  it('stay selected while Escape puts the work panel over the map away', async () => {
+    await render();
+    await click(button('Select several'));
+    await click(entry(12));
+    await click(container.querySelector('[role="group"][aria-label="Work"] button'));
+    const panel = document.querySelector('[role="dialog"]')!;
+    await act(async () => {
+      panel.dispatchEvent(new KeyboardEvent('keydown', {bubbles: true, key: 'Escape'}));
+    });
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(bar()).toHaveTextContent('1 stone wall selected');
+    await act(async () => {
+      document.body.dispatchEvent(new KeyboardEvent('keydown', {bubbles: true, key: 'Escape'}));
+    });
+    expect(bar()).toBeNull();
   });
 
   it('take weapons to the Military page in hand', async () => {

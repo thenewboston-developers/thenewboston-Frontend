@@ -1,5 +1,6 @@
 import styled, {css} from 'styled-components';
 
+import {breakpoints} from 'styles';
 import {TribesJob} from 'types/tribes';
 
 import {Hint as UHint} from '../Styles';
@@ -152,29 +153,109 @@ export const AmountButton = styled.button`
   ${still};
 `;
 
+export const CancelFoot = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+
+  @media (pointer: coarse) {
+    button {
+      flex: 1 1 130px;
+      min-height: 44px;
+    }
+  }
+`;
+
+export const CancelGood = styled.b`
+  align-items: center;
+  background: ${palette.white};
+  border: 1px solid ${palette.line};
+  border-radius: 999px;
+  color: ${palette.text};
+  display: inline-flex;
+  font-size: 12.5px;
+  font-weight: 650;
+  gap: 5px;
+  padding: 3px 10px 3px 5px;
+  white-space: nowrap;
+`;
+
+// What cancelling a job would do, opened under it. Like the price of finishing one early, it takes the whole width of
+// the job's row, of the card of the job under way, and of a site's card beside the plot map. It scrolls clear of the
+// bar that phones keep along the bottom of the page.
+export const CancelWork = styled.div`
+  animation: ${fadeUp} 0.25s ${easing.out} both;
+  background: ${palette.paper};
+  border: 1px solid ${palette.line};
+  border-radius: 14px;
+  color: ${palette.text};
+  display: grid;
+  flex: 1 1 100%;
+  font-size: 13px;
+  gap: 10px;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr);
+  line-height: 1.45;
+  min-width: 0;
+  padding: 14px 16px;
+  scroll-margin: 96px 0 16px;
+
+  > strong {
+    font-size: 14px;
+    font-weight: 650;
+  }
+
+  > small {
+    color: ${palette.muted};
+    font-size: 12.5px;
+  }
+
+  dd {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px 6px;
+    margin: 0;
+    min-width: 0;
+  }
+
+  dl {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+  }
+
+  dl > div {
+    align-items: baseline;
+    display: grid;
+    gap: 4px 12px;
+    grid-template-columns: 88px minmax(0, 1fr);
+
+    @media (max-width: ${breakpoints.mini}) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  dt {
+    color: ${palette.muted};
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+
+  @media (max-width: ${breakpoints.mobile}) {
+    scroll-margin-bottom: 84px;
+  }
+
+  ${still};
+`;
+
 export const Composer = styled.div`
   align-items: start;
   display: grid;
   gap: 18px;
   grid-template-columns: repeat(auto-fit, minmax(min(400px, 100%), 1fr));
   min-width: 0;
-`;
-
-export const Confirm = styled.div`
-  align-items: center;
-  animation: ${fadeUp} 0.25s ${easing.out} both;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  justify-content: flex-end;
-
-  > span {
-    color: ${palette.muted};
-    font-size: 12.5px;
-    font-weight: 600;
-  }
-
-  ${still};
 `;
 
 // The price of finishing construction at once, opened under the job it belongs to. It takes the whole width of the
@@ -414,6 +495,15 @@ export const Grip = styled.button<{$held: boolean}>`
     color: ${palette.moss};
   }
 
+  @media (pointer: coarse) {
+    background: ${({$held}) => ($held ? SELECTED.wash : palette.sand)};
+    border-radius: 10px;
+    color: ${({$held}) => ($held ? palette.moss : palette.muted)};
+    height: 52px;
+    margin: -4px 0;
+    width: 44px;
+  }
+
   &:disabled {
     cursor: not-allowed;
     opacity: 0.45;
@@ -455,6 +545,11 @@ export const IconButton = styled.button`
   &:disabled {
     cursor: not-allowed;
     opacity: 0.4;
+  }
+
+  @media (pointer: coarse) {
+    height: 44px;
+    width: 44px;
   }
 
   ${still};
@@ -663,6 +758,16 @@ export const PlotRecommendation = styled.div`
   }
 `;
 
+// The buttons that move a waiting job: to the front, one place up or one place down
+export const Moves = styled.div`
+  display: flex;
+  gap: 6px;
+
+  @media (pointer: coarse) {
+    margin-right: auto;
+  }
+`;
+
 // A job waiting its turn. One held by its handle lifts off the list and follows the pointer, and the jobs it passes
 // slide out of its way.
 export const Next = styled.li<{$lifted?: boolean; $sliding?: boolean}>`
@@ -705,6 +810,12 @@ export const NextActions = styled.div`
   gap: 6px;
   justify-content: flex-end;
   margin-left: auto;
+
+  @media (pointer: coarse) {
+    > button {
+      min-height: 44px;
+    }
+  }
 `;
 
 export const NextBody = styled.div`
@@ -1322,6 +1433,93 @@ export const RecipeTime = styled(RecipePart)`
 
 // What a building keeps making by itself, and what it is doing about it right now. It is as tall with nothing set as
 // with something, so setting or stopping the work moves nothing under it.
+// One piece of the country's construction: what it is, whose it is and when it is due
+export const Site = styled.li`
+  align-items: center;
+  border-top: 1px solid ${palette.lineSoft};
+  display: flex;
+  gap: 12px;
+  padding: 12px 0;
+
+  &:first-child {
+    border-top: 0;
+  }
+
+  &:last-child {
+    padding-bottom: 2px;
+  }
+
+  > button {
+    flex-shrink: 0;
+  }
+`;
+
+export const SiteBody = styled.div`
+  flex: 1 1 auto;
+  min-width: 0;
+
+  small {
+    color: ${palette.muted};
+    display: block;
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1.45;
+  }
+
+  strong {
+    align-items: center;
+    color: ${palette.text};
+    display: flex;
+    flex-wrap: wrap;
+    font-size: 14px;
+    font-weight: 650;
+    gap: 4px 8px;
+    line-height: 1.3;
+  }
+`;
+
+export const Sites = styled.ul`
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+`;
+
+export const SiteTrack = styled.div`
+  background: #ebe4d2;
+  border-radius: 999px;
+  height: 5px;
+  margin-top: 7px;
+  overflow: hidden;
+
+  i {
+    border-radius: inherit;
+    display: block;
+    height: 100%;
+    transition: width 0.8s ${easing.out};
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    i {
+      transition: none;
+    }
+  }
+`;
+
+export const SiteWho = styled.div`
+  align-items: center;
+  color: ${palette.muted};
+  display: flex;
+  font-size: 13px;
+  gap: 6px;
+  line-height: 1.4;
+  margin: 4px 0 1px;
+
+  b {
+    color: ${palette.text};
+    font-weight: 650;
+  }
+`;
+
 export const Standing = styled.div`
   align-items: center;
   background: ${palette.paper};

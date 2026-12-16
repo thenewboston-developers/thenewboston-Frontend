@@ -4,14 +4,17 @@ import {ITEM_ICON_KEYS} from '../art/ItemIcon';
 import {testState} from '../testState';
 
 import {
+  cancelPreview,
   canSpeedUp,
   cheaperFinish,
   clock,
+  constructionJobs,
   craftGroups,
   craftItems,
   craftLimit,
   craftRoom,
   defaultSource,
+  dueText,
   facilityReady,
   facilitySite,
   finishQuote,
@@ -38,6 +41,7 @@ import {
   supplyShades,
   timelineAt,
   workQueue,
+  workText,
 } from './model';
 
 // The test tournament's server time. Its work queue is 24 hours long.
@@ -733,5 +737,85 @@ describe('jobs in words', () => {
     state.jobs = [bread, house];
     const idle = Date.parse(bread.start_at) - 30 * 60000;
     expect(cheaperFinish(workQueue(state, idle), house, idle)).toEqual({before: bread, saving: 90, total: 60});
+  });
+});
+
+describe('construction', () => {
+  const build = (values: Partial<TribesJob> = {}) =>
+    job({building_id: 4, destination: null, item: 'farm', kind: 'build', plot_id: 1, ...values});
+
+  it('lists what every citizen has under way on the map, the next to finish first', () => {
+    const state = testState();
+    state.jobs = [
+      build({end_at: '2026-12-10T16:00:00Z', id: 1}),
+      job({id: 2}),
+      build({end_at: '2026-12-10T14:00:00Z', id: 3, kind: 'upgrade', user_id: 2}),
+      build({id: 4, status: 'completed'}),
+      build({end_at: '2026-12-10T15:00:00Z', id: 5, kind: 'settle', status: 'queued'}),
+    ];
+    expect(constructionJobs(state).map((entry) => entry.id)).toEqual([3, 5, 1]);
+  });
+
+  it('says who queued it, when it starts if it still waits, and when it is done', () => {
+    const state = testState();
+    const at = (time: string) => clock(Date.parse(time), NOW);
+    expect(workText(state, build(), NOW)).toBe(`Queued by you · done around ${at('2026-12-10T13:00:00Z')}`);
+    const later = build({end_at: '2026-12-10T15:00:00Z', start_at: '2026-12-10T14:00:00Z', user_id: 2});
+    expect(workText(state, later, NOW)).toBe(
+      `Queued by alex · starts around ${at('2026-12-10T14:00:00Z')}, done around ${at('2026-12-10T15:00:00Z')}`,
+    );
+    expect(dueText(build(), Date.parse('2026-12-10T13:00:00Z'))).toBe('finishing any moment now');
+  });
+});
+
+describe('cancelPreview', () => {
+  const preview = (jobs: TribesJob[], id: number) => {
+    const state = {...testState(), jobs};
+    return cancelPreview(state, workQueue(state, NOW), jobs.find((entry) => entry.id === id)!, NOW);
+  };
+
+  it('names what comes back from the work under way, what is lost, and the work that moves up', () => {
+    const jobs = [
+      job({
+        building_id: 4,
+        item: 'farm',
+        kind: 'build',
+        plot_id: 1,
+        refund: {items: {bread: 0, timber: 15}, tnb: 0},
+      }),
+      gathering({id: 2}),
+    ];
+    const {ends, keeps, lost, refund, sooner} = preview(jobs, 1);
+    expect(refund).toEqual({items: [['timber', 15]], tnb: 0});
+    expect(ends).toBe('Its site is cleared from the plot.');
+    expect(keeps).toBeNull();
+    expect(lost).toBeCloseTo(0.5);
+    // With the farm gone, the gathering behind it starts right away
+    expect(sooner).toEqual({job: jobs[1], startsAt: NOW});
+  });
+
+  it('keeps what a craft has made already, and moves nothing when no work waits behind it', () => {
+    const {keeps, lost, sooner} = preview([job({completed: 2, quantity: 4})], 1);
+    expect(keeps).toBe('The 2 bread already made');
+    expect(lost).toBe(0);
+    expect(sooner).toBeNull();
+  });
+
+  it('loses nothing on work that has not started, and knows no refund from a server that sends none', () => {
+    const upgrade = job({
+      end_at: '2026-12-10T18:00:00Z',
+      id: 2,
+      item: 'farm',
+      kind: 'upgrade',
+      start_at: '2026-12-10T17:00:00Z',
+      status: 'queued',
+    });
+    expect(preview([gathering(), upgrade], 2)).toEqual({
+      ends: 'The farm stays at the level it has.',
+      keeps: null,
+      lost: 0,
+      refund: null,
+      sooner: null,
+    });
   });
 });

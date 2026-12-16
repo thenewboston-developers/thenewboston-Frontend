@@ -9,11 +9,14 @@ import {Tribe, TribesPlot} from 'types/tribes';
 import {Cell} from '../mapGeometry';
 import {palette} from '../theme';
 
+import {SITE_GROUPS, SiteGroup} from './filters';
 import {COAST, Ground, outline, SEA, squares} from './terrain';
 
 export const INK = '#0d1f1a';
 const NEUTRAL = '#46634a';
 const TARGET = '#e2553f';
+// The blue that work on construction has in the queue too
+const WORK = '#4a86ad';
 
 export interface BoardMarks {
   // Unclaimed plots next to the viewer's country
@@ -48,6 +51,60 @@ const WEAPON_PAINT: Record<WeaponKind, {fill: string; stroke: string}> = {
 const CAPITAL_PAINT = {
   other: {fill: '#fbf6e8', stroke: '#4d3f27'},
   own: {fill: palette.goldBright, stroke: INK},
+};
+
+// A marker for each kind of building, told apart by its shape first and its colour second. None of them is gold, which
+// on this map belongs to the viewer's own country.
+const SITE_PAINT: Record<SiteGroup, string> = {
+  crafting: '#8fc7e6',
+  defense: '#cfd6dc',
+  production: '#9ad6a3',
+  town: '#fbf6e8',
+  weapons: '#f09a84',
+};
+const SITE_STROKE = '#24332c';
+
+// How strongly a country's colour washes over its ground. The viewer's own stands out from the rest.
+const WASH = {other: 0.34, own: 0.52};
+
+// Where a plot's markers go, by how many kinds of building stand on it: their middles and how far each one reaches,
+// in plots
+const SITE_SPOTS: Record<number, {at: [number, number][]; reach: number}> = {
+  1: {at: [[0.5, 0.5]], reach: 0.23},
+  2: {
+    at: [
+      [0.28, 0.5],
+      [0.72, 0.5],
+    ],
+    reach: 0.18,
+  },
+  3: {
+    at: [
+      [0.28, 0.3],
+      [0.72, 0.3],
+      [0.5, 0.73],
+    ],
+    reach: 0.17,
+  },
+  4: {
+    at: [
+      [0.28, 0.28],
+      [0.72, 0.28],
+      [0.28, 0.72],
+      [0.72, 0.72],
+    ],
+    reach: 0.17,
+  },
+  5: {
+    at: [
+      [0.22, 0.24],
+      [0.78, 0.24],
+      [0.5, 0.5],
+      [0.22, 0.76],
+      [0.78, 0.76],
+    ],
+    reach: 0.14,
+  },
 };
 
 // Whether a cell is one of the given cells
@@ -86,13 +143,34 @@ const membership = (cells: Cell[], columns: number, rows: number, edge = true) =
   return (x: number, y: number) => (x < 0 || y < 0 || x >= columns || y >= rows ? edge : keys.has(y * columns + x));
 };
 
+// Numbers in a path need no more than this, and a shorter path draws the same
+const round = (value: number) => Math.round(value * 1000) / 1000;
+
+// A kind of building's marker around a middle: a house, a drop, a hexagon, a shield or an arrowhead
+const sitePath = (kind: SiteGroup, x: number, y: number, reach: number) => {
+  const at = (dx: number, dy: number) => `${round(x + dx * reach)} ${round(y + dy * reach)}`;
+  switch (kind) {
+    case 'crafting':
+      return `M${[0, 1, 2, 3, 4, 5]
+        .map((side) => at(Math.cos((Math.PI / 3) * side), Math.sin((Math.PI / 3) * side)))
+        .join('L')}z`;
+    case 'defense':
+      return `M${at(-0.85, -0.85)}L${at(0.85, -0.85)}L${at(0.85, 0.1)}Q${at(0.8, 0.7)} ${at(0, 1)}Q${at(-0.8, 0.7)} ${at(-0.85, 0.1)}z`;
+    case 'production':
+      return `M${at(0, -1.05)}C${at(0.55, -0.35)} ${at(0.85, 0)} ${at(0.8, 0.4)}C${at(0.75, 1.15)} ${at(-0.75, 1.15)} ${at(-0.8, 0.4)}C${at(-0.85, 0)} ${at(-0.55, -0.35)} ${at(0, -1.05)}z`;
+    case 'weapons':
+      return `M${at(0, -1)}L${at(0.9, 0.9)}L${at(0, 0.4)}L${at(-0.9, 0.9)}z`;
+    default:
+      return `M${at(-1, 0.05)}L${at(0, -0.95)}L${at(1, 0.05)}L${at(0.75, 0.05)}L${at(0.75, 0.9)}L${at(-0.75, 0.9)}L${at(-0.75, 0.05)}z`;
+  }
+};
+
 // A five-pointed star that reaches `reach` plots from its middle, one point straight up. It is drawn a little low, as
 // its lower points stop short of its reach, so it looks centred on the middle it is given.
 const starPath = (x: number, y: number, reach: number) => {
   const points = Array.from({length: 10}, (_, index) => {
     const turn = (Math.PI / 5) * index - Math.PI / 2;
     const length = index % 2 ? reach * 0.46 : reach;
-    const round = (value: number) => Math.round(value * 1000) / 1000;
     return `${round(x + length * Math.cos(turn))} ${round(y + reach * 0.09 + length * Math.sin(turn))}`;
   });
   return `M${points.join('L')}z`;
@@ -149,6 +227,7 @@ export const Land = memo(
     plots,
     ripples,
     rows,
+    viewerId,
   }: {
     columns: number;
     ground: Ground[];
@@ -156,6 +235,7 @@ export const Land = memo(
     plots: TribesPlot[];
     ripples?: string;
     rows: number;
+    viewerId?: number;
   }) => {
     const land = ground.filter((cell) => !cell.sea);
     const coast = outline(land, membership(land, columns, rows));
@@ -171,7 +251,7 @@ export const Land = memo(
           <path
             d={squares(cells)}
             fill={owners.get(Number(id))?.color ?? NEUTRAL}
-            fillOpacity={0.42}
+            fillOpacity={id === viewerId ? WASH.own : WASH.other}
             key={id}
             shapeRendering="crispEdges"
           />
@@ -295,6 +375,122 @@ export const CapitalSample = ({own}: {own: boolean}) => (
       strokeWidth={1.2}
       vectorEffect="non-scaling-stroke"
     />
+  </svg>
+);
+
+// What the map lights up, over everything else washed pale. Plots that hold a resource are drawn in its colour, darker
+// where they hold more, as on the gathering form's map. Plots with a kind of building keep their own look.
+export const Spotlight = memo(
+  ({
+    cells,
+    columns,
+    rows,
+    shades,
+  }: {
+    cells: (Cell & {shade?: number})[];
+    columns: number;
+    rows: number;
+    shades?: string[];
+  }) => (
+    <g data-spotlight={cells.length} shapeRendering="crispEdges">
+      <path
+        d={`M${-columns} ${-rows}H${columns * 2}V${rows * 2}H${-columns}z${squares(cells)}`}
+        fill="#f1ecdd"
+        fillOpacity={0.74}
+        fillRule="evenodd"
+      />
+      {shades &&
+        group(cells, (cell) => cell.shade ?? null).map(([shade, lit]) => (
+          <path d={squares(lit)} data-shade={shade} fill={shades[Number(shade) - 1]} fillOpacity={0.94} key={shade} />
+        ))}
+    </g>
+  ),
+);
+
+// What stands on each plot, one marker for each kind of building. With `only`, a single larger marker says where that
+// kind is, at every zoom. A capital shows its star instead, except where it is one of the plots being looked for.
+export const Sites = memo(
+  ({
+    capitals,
+    only,
+    plots,
+    zoom,
+  }: {
+    capitals: Cell[];
+    only?: SiteGroup;
+    plots: (Cell & {groups: SiteGroup[]})[];
+    zoom: number;
+  }) => {
+    const capital = among(capitals);
+    const marks: Partial<Record<SiteGroup, string[]>> = {};
+    plots.forEach(({groups, x, y}) => {
+      if (only) {
+        if (groups.includes(only))
+          marks[only] = [...(marks[only] ?? []), sitePath(only, x + 0.5, y + 0.5, Math.max(0.28, 5 / zoom))];
+        return;
+      }
+      const spots = SITE_SPOTS[groups.length];
+      if (!spots || capital(x, y)) return;
+      groups.forEach((kind, index) => {
+        const [dx, dy] = spots.at[index];
+        marks[kind] = [...(marks[kind] ?? []), sitePath(kind, x + dx, y + dy, spots.reach)];
+      });
+    });
+    return (
+      <g strokeLinejoin="round">
+        {SITE_GROUPS.filter((kind) => marks[kind]).map((kind) => (
+          <path
+            d={marks[kind]!.join('')}
+            data-sites={kind}
+            fill={SITE_PAINT[kind]}
+            key={kind}
+            stroke={SITE_STROKE}
+            strokeWidth={1.1}
+            vectorEffect="non-scaling-stroke"
+          />
+        ))}
+      </g>
+    );
+  },
+);
+
+// The sample of a kind of building's marker, for the buttons that light it up
+export const SiteSample = ({group: kind, size = 15}: {group: SiteGroup; size?: number}) => (
+  <svg aria-hidden height={size} viewBox="0 0 1 1" width={size}>
+    <path
+      d={sitePath(kind, 0.5, 0.5, 0.42)}
+      fill={SITE_PAINT[kind]}
+      stroke={SITE_STROKE}
+      strokeLinejoin="round"
+      strokeWidth={1.2}
+      vectorEffect="non-scaling-stroke"
+    />
+  </svg>
+);
+
+// A blue dot in the corner of every plot where the viewer's country has work under way
+export const Works = memo(({plots, zoom}: {plots: Cell[]; zoom: number}) => {
+  const reach = Math.max(0.13, 3.4 / zoom);
+  return (
+    <g fill={WORK} stroke="#ffffff" strokeWidth={1.3}>
+      {plots.map(({x, y}) => (
+        <circle
+          cx={x + 1 - reach * 1.15}
+          cy={y + reach * 1.15}
+          data-work=""
+          key={`${x}:${y}`}
+          r={reach}
+          vectorEffect="non-scaling-stroke"
+        />
+      ))}
+    </g>
+  );
+});
+
+// The map key's sample of that dot
+export const WorkSample = () => (
+  <svg aria-hidden height={14} viewBox="0 0 14 14" width={14}>
+    <circle cx={7} cy={7} fill={WORK} r={5} stroke="#ffffff" strokeWidth={1.5} />
   </svg>
 );
 

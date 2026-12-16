@@ -2,7 +2,7 @@ import {TribesBuilding, TribesJob, TribesState, TribesUnit} from 'types/tribes';
 
 import {testState} from '../testState';
 
-import {bulkLimit, canDemolish, canMove, mixesSeaAndLand, ownSites, workAt} from './model';
+import {bulkLimit, canDemolish, canMove, mixesSeaAndLand, ownSites, refundText, workAt} from './model';
 
 let state: TribesState;
 const building = (id: number, item: string, values: Partial<TribesBuilding> = {}): TribesBuilding => ({
@@ -82,4 +82,18 @@ it('lists the work at a place that makes things, the soonest done first', () => 
 it('tells ships and land weapons apart', () => {
   expect(mixesSeaAndLand([{item: 'catapult'}, {item: 'battering_ram'}])).toBe(false);
   expect(mixesSeaAndLand([{item: 'catapult'}, {item: 'war_galley'}])).toBe(true);
+});
+
+it('adds up what several constructions give back, by the store it goes to', () => {
+  const back = (items: Record<string, number>) => ({refund: {items, tnb: 0}});
+  expect(
+    refundText(state, [
+      job(1, {source: 'tribe', ...back({stone: 10, timber: 15})}),
+      job(2, {source: 'tribe', ...back({stone: 10})}),
+      job(3, {source: 'personal', ...back({axe: 1})}),
+    ]),
+  ).toBe('20 stone and 15 timber to the warehouse and 1 axe to your pack');
+  expect(refundText(state, [job(1, {source: 'tribe', ...back({})})])).toBe('');
+  // A server that does not say what comes back is not guessed for
+  expect(refundText(state, [job(1, {source: 'tribe', ...back({stone: 10})}), job(2, {source: 'tribe'})])).toBe('');
 });

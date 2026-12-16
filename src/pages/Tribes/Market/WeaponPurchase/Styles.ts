@@ -1,4 +1,4 @@
-import styled, {keyframes} from 'styled-components';
+import styled, {css, keyframes} from 'styled-components';
 
 import {breakpoints} from 'styles';
 
@@ -13,6 +13,19 @@ const rise = keyframes`
   from {
     opacity: 0;
     transform: translateY(10px) scale(0.985);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+`;
+
+// A panel at the side comes in from its edge
+const slide = keyframes`
+  from {
+    opacity: 0;
+    transform: translateX(28px);
   }
 
   to {
@@ -109,8 +122,8 @@ export const Column = styled.section`
   }
 `;
 
-export const Dialog = styled.div<{$compact?: boolean}>`
-  animation: ${rise} 0.24s ${easing.out} both;
+export const Dialog = styled.div<{$compact?: boolean; $side?: boolean}>`
+  animation: ${({$side}) => ($side ? slide : rise)} 0.24s ${easing.out} both;
   background: ${palette.paper};
   border-radius: 20px;
   box-shadow: 0 30px 80px -20px rgba(13, 31, 26, 0.6);
@@ -128,6 +141,18 @@ export const Dialog = styled.div<{$compact?: boolean}>`
     height: 100%;
     width: 100%;
   }
+
+  ${({$side}) =>
+    $side &&
+    css`
+      border-radius: 20px 0 0 20px;
+      height: 100%;
+      width: min(560px, 100%);
+
+      @media (max-width: ${COMPACT_NARROW}) {
+        border-radius: 0;
+      }
+    `}
 
   @media (prefers-reduced-motion: reduce) {
     animation: none;
@@ -181,7 +206,7 @@ export const HeadText = styled.div`
 `;
 
 // The dimmed page behind the dialog. It sits over everything on the page and under the game's floating messages.
-export const Overlay = styled.div<{$compact?: boolean}>`
+export const Overlay = styled.div<{$compact?: boolean; $side?: boolean}>`
   align-items: center;
   animation: ${fadeIn} 0.2s ease-out both;
   backdrop-filter: blur(3px);
@@ -196,6 +221,15 @@ export const Overlay = styled.div<{$compact?: boolean}>`
   @media (max-width: ${({$compact}) => ($compact ? COMPACT_NARROW : NARROW)}) {
     padding: 0;
   }
+
+  ${({$side}) =>
+    $side &&
+    css`
+      backdrop-filter: none;
+      background: rgba(13, 31, 26, 0.4);
+      justify-content: flex-end;
+      padding: 0;
+    `}
 
   @media (prefers-reduced-motion: reduce) {
     animation: none;
