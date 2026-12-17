@@ -18,11 +18,20 @@ const comments = createSlice({
         state[comment.id] = comment;
       });
     },
+    // Brings the loaded comments of some posts in line with the API, including the ones that were deleted there
+    syncComments: (state: Comments, {payload}: PayloadAction<{comments: Comment[]; removedIds: number[]}>) => {
+      payload.removedIds.forEach((id) => {
+        delete state[id];
+      });
+      payload.comments.forEach((comment) => {
+        state[comment.id] = comment;
+      });
+    },
     unsetComment: (state: Comments, {payload: id}: PayloadAction<number>) => {
       delete state[id];
     },
   },
 });
 
-export const {setComment, setComments, unsetComment} = comments.actions;
+export const {setComment, setComments, syncComments, unsetComment} = comments.actions;
 export default comments.reducer;

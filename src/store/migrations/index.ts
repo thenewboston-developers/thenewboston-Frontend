@@ -1,3 +1,4 @@
+import omit from 'lodash/omit';
 import {MigrationManifest} from 'redux-persist';
 
 const migrations: MigrationManifest = {
@@ -31,6 +32,8 @@ const migrations: MigrationManifest = {
       },
     };
   },
+  // Posts and comments are no longer stored. What earlier versions stored would otherwise be shown one more time.
+  4: (state) => state && (omit(state, ['comments', 'posts']) as typeof state),
 };
 
 export default migrations;

@@ -30,15 +30,17 @@ const NavigateCapture = () => {
   return null;
 };
 
-const render = async () => {
+const render = async (state?: object) => {
   await act(async () =>
     root.render(
       <MemoryRouter
         future={{v7_relativeSplatPath: true, v7_startTransition: true}}
-        initialEntries={[`/posts/${POST_ID}?comment=3710`]}
+        initialEntries={['/', {pathname: `/posts/${POST_ID}`, search: '?comment=3710', state}]}
       >
         <NavigateCapture />
         <Routes>
+          <Route element="Home feed" path="/" />
+          <Route element="Notification list" path="/notifications" />
           <Route element={<PostDetail />} path="/posts/:postId" />
         </Routes>
       </MemoryRouter>,
@@ -62,6 +64,24 @@ afterEach(() => {
 });
 
 describe('PostDetail', () => {
+  it('leads back to where the reader came from', async () => {
+    posts = [{id: POST_ID}];
+    await render();
+    const button = container.querySelector('button')!;
+    expect(button).toHaveTextContent('Back to Notifications');
+    await act(async () => button.click());
+    expect(container).toHaveTextContent('Notification list');
+  });
+
+  it('leads back to the conversation for a post that was opened there', async () => {
+    posts = [{id: POST_ID}];
+    await render({fromFeed: true});
+    const button = container.querySelector('button')!;
+    expect(button).toHaveTextContent('Back to Home');
+    await act(async () => button.click());
+    expect(container).toHaveTextContent('Home feed');
+  });
+
   it('says that the post was deleted when the API no longer has it', async () => {
     dispatch.mockRejectedValue({response: {status: 404}});
 

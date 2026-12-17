@@ -1,11 +1,15 @@
 import {NotificationType, SocketDataType} from 'enums';
 import {hideChatBubble, hideChatBubblesOf, showChatBubble, updateChatBubble} from 'store/chatBubbles';
+import {setComment, unsetComment} from 'store/comments';
 import {setNotification, setTotalUnreadCount, unsetNotification} from 'store/notifications';
+import {unsetOutgoingPost} from 'store/outgoingPosts';
+import {receivePost, unsetPost, updatePostLikeStatus} from 'store/posts';
 import {onTribesMessage, setReadingConversation} from 'utils/tribesChat';
 
 import rootRouter from './rootRouter';
 
 let mockState: object = {};
+jest.mock('dispatchers/posts', () => ({updateTipAmounts: (postId: number) => ({tipsOf: postId})}));
 jest.mock('store', () => ({store: {getState: () => mockState}}));
 
 const NOW = new Date('2026-12-08T12:00:00Z').getTime();
@@ -183,5 +187,54 @@ describe('Tribes chat bubbles', () => {
   it('shows no mention that was read already', () => {
     expect(created(mention({is_read: true}))).not.toContainEqual(expect.objectContaining({type: showChatBubble.type}));
     expect(announced).toEqual([]);
+  });
+});
+
+describe('the home feed', () => {
+  const post = {content: 'Hello there', id: 5, like_count: 0, owner: {id: 8}};
+  const comment = {content: 'Nice', id: 3, owner: {id: 8}, post: 5, price_amount: null};
+
+  beforeEach(() => {
+    mockState = {
+      comments: {},
+      outgoingPosts: [{content: ' Hello there', key: 'a'}],
+      posts: {posts: [post]},
+      self: {id: 1},
+    };
+  });
+
+  it('adds new posts, changes loaded ones and removes deleted ones', () => {
+    const payload = {...post, comments: [comment]};
+    expect(receive({post: payload, type: SocketDataType.CREATE_POST})).toEqual([
+      receivePost({isNew: true, post} as any),
+    ]);
+    expect(receive({post: payload, type: SocketDataType.UPDATE_POST})).toEqual([
+      receivePost({isNew: false, post} as any),
+    ]);
+    expect(receive({post_id: 5, type: SocketDataType.DELETE_POST})).toEqual([unsetPost(5)]);
+  });
+
+  it('replaces the stand-in of a post that its author is still sending', () => {
+    const own = {...post, owner: {id: 1}};
+    expect(receive({post: own, type: SocketDataType.CREATE_POST})).toEqual([
+      receivePost({isNew: true, post: own} as any),
+      unsetOutgoingPost('a'),
+    ]);
+  });
+
+  it('keeps the comments of loaded posts current, along with the tips that come with them', () => {
+    const tip = {...comment, price_amount: 20};
+    expect(receive({comment, type: SocketDataType.CREATE_COMMENT})).toEqual([setComment(comment as any)]);
+    expect(receive({comment: tip, type: SocketDataType.CREATE_COMMENT})).toEqual([setComment(tip as any), {tipsOf: 5}]);
+    expect(receive({comment: {...comment, post: 6}, type: SocketDataType.CREATE_COMMENT})).toEqual([]);
+    expect(receive({comment_id: 3, post_id: 5, type: SocketDataType.DELETE_COMMENT})).toEqual([unsetComment(3)]);
+  });
+
+  it('changes whether the viewer likes a post only when the viewer did', () => {
+    const likes = {is_liked: true, like_count: 4, post_id: 5, type: SocketDataType.UPDATE_POST_LIKES};
+    expect(receive({...likes, user_id: 8})).toEqual([
+      updatePostLikeStatus({isLiked: undefined, likeCount: 4, postId: 5}),
+    ]);
+    expect(receive({...likes, user_id: 1})).toEqual([updatePostLikeStatus({isLiked: true, likeCount: 4, postId: 5})]);
   });
 });

@@ -27,7 +27,6 @@ export interface PostReadSerializer extends CreatedModified {
 }
 
 export interface GetPostsParams {
-  after_id?: number;
   before_id?: number;
   has_image?: boolean;
   is_transfer?: boolean;

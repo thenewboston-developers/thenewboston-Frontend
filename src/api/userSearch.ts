@@ -5,13 +5,13 @@ import {authorizationHeaders} from 'utils/authentication';
 
 const BASE_URL = `${process.env.REACT_APP_API_URL}/api/users`;
 
-export type DirectoryMember = Pick<UserReadSerializer, 'avatar' | 'id' | 'username'> & {is_online: boolean};
-export type DirectoryPage = PaginatedResponse<DirectoryMember> & {online_count: number};
+export type OnlineMember = Pick<UserReadSerializer, 'avatar' | 'avatar_thumbnail' | 'id' | 'username'>;
+export type OnlineMembers = PaginatedResponse<OnlineMember>;
 
-export const getMembers = async (offset: number, limit: number, signal: AbortSignal): Promise<DirectoryPage> => {
-  const response = await axios.get<DirectoryPage>(`${BASE_URL}/directory`, {
+export const getOnlineMembers = async (limit: number, signal: AbortSignal): Promise<OnlineMembers> => {
+  const response = await axios.get<OnlineMembers>(`${BASE_URL}/directory`, {
     ...authorizationHeaders(),
-    params: {limit, offset},
+    params: {limit, online: true},
     signal,
   });
   return response.data;

@@ -41,7 +41,7 @@ const PostImages: SFC<PostImagesProps> = ({className, images}) => {
             onClick={() => setOpenImageIndex(index)}
             type="button"
           >
-            <S.TileImage alt="" src={image.image} />
+            <S.TileImage alt="" decoding="async" loading="lazy" src={image.preview || image.image} />
             {hiddenCount > 0 && index === visibleImages.length - 1 && <S.HiddenCount>+{hiddenCount}</S.HiddenCount>}
           </S.Tile>
         ))}
@@ -49,18 +49,25 @@ const PostImages: SFC<PostImagesProps> = ({className, images}) => {
     );
   };
 
-  const renderSingleImage = () => (
-    <S.SingleImage
-      {...analyticsTarget('image')}
-      alt="Post image"
-      aria-label="View image full screen"
-      onClick={() => setOpenImageIndex(0)}
-      onKeyDown={handleSingleImageKeyDown}
-      role="button"
-      src={images[0].image}
-      tabIndex={0}
-    />
-  );
+  const renderSingleImage = () => {
+    const {height, image, preview, width} = images[0];
+
+    return (
+      <S.SingleImage
+        {...analyticsTarget('image')}
+        $size={height && width ? {height, width} : undefined}
+        alt="Post image"
+        aria-label="View image full screen"
+        decoding="async"
+        loading="lazy"
+        onClick={() => setOpenImageIndex(0)}
+        onKeyDown={handleSingleImageKeyDown}
+        role="button"
+        src={preview || image}
+        tabIndex={0}
+      />
+    );
+  };
 
   if (!images.length) return null;
 

@@ -1,13 +1,14 @@
 import {ClipboardEvent, KeyboardEvent, useRef, useState} from 'react';
-import {useDispatch} from 'react-redux';
+import {useDispatch, useSelector} from 'react-redux';
 import {Form, Formik, FormikHelpers} from 'formik';
 import {ImagePlus, Send} from 'lucide-react';
 
 import EmojiPicker from 'components/EmojiPicker';
 import Loader from 'components/Loader';
 import {MAX_POST_IMAGES} from 'constants/general';
-import {createPost} from 'dispatchers/posts';
+import {createPost, sendPost} from 'dispatchers/posts';
 import usePostImages from 'hooks/usePostImages';
+import {getSelf} from 'selectors/state';
 import {AppDispatch} from 'types';
 import {analyticsArea, analyticsTarget} from 'utils/analyticsAttributes';
 import {handleFormikAPIError} from 'utils/forms';
@@ -26,12 +27,32 @@ interface FormValues {
 
 interface DraftProps {
   autoFocus: boolean;
+  // Where the text is kept until it is sent, so a reload or a look at another page does not lose it
+  storageKey: string;
   onSent(restoreFocus: boolean): void;
 }
 
-const Draft = ({autoFocus, onSent}: DraftProps) => {
+const loadText = (storageKey: string): string => {
+  try {
+    return sessionStorage.getItem(storageKey) ?? '';
+  } catch {
+    return '';
+  }
+};
+
+const saveText = (storageKey: string, text: string) => {
+  try {
+    if (text) sessionStorage.setItem(storageKey, text);
+    else sessionStorage.removeItem(storageKey);
+  } catch {
+    // The text is only kept while the page is open then
+  }
+};
+
+const Draft = ({autoFocus, onSent, storageKey}: DraftProps) => {
   const {addImages, failedImageKey, images, moveImage, removeImage, uploadImages, uploadedImageKeys, uploadProgress} =
     usePostImages();
+  const [initialValues] = useState<FormValues>(() => ({content: loadText(storageKey)}));
   const dispatch = useDispatch<AppDispatch>();
   const field = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -62,8 +83,20 @@ const Draft = ({autoFocus, onSent}: DraftProps) => {
     if (!event.currentTarget.readOnly) addImages(files);
   };
 
+  const handleSent = () => {
+    saveText(storageKey, '');
+    onSent(document.activeElement === field.current || document.activeElement === document.body);
+  };
+
   const handleSubmit = async ({content}: FormValues, helpers: FormikHelpers<FormValues>) => {
     if (!content.trim() && !images.length) return;
+
+    // Text is on its way right after Enter, the conversation shows it and what becomes of it
+    if (!images.length) {
+      dispatch(sendPost(content));
+      handleSent();
+      return;
+    }
 
     try {
       const imageIds = await uploadImages();
@@ -76,15 +109,20 @@ const Draft = ({autoFocus, onSent}: DraftProps) => {
       else handleFormikAPIError(error, helpers, 'Error creating post');
       return;
     }
-    if (field.current) onSent(document.activeElement === field.current || document.activeElement === document.body);
+    if (field.current) handleSent();
   };
 
   const openPicker = () => picker.current?.click();
 
   return (
-    <Formik initialValues={{content: ''}} onSubmit={handleSubmit}>
+    <Formik initialValues={initialValues} onSubmit={handleSubmit}>
       {({errors, isSubmitting, setFieldValue, submitForm, touched, values}) => {
         const canSend = !isSubmitting && (!!values.content.trim() || !!images.length);
+
+        const setContent = (_field: string, content: string) => {
+          saveText(storageKey, content);
+          setFieldValue('content', content);
+        };
 
         return (
           <Form
@@ -139,7 +177,7 @@ const Draft = ({autoFocus, onSent}: DraftProps) => {
                 autoGrow
                 errors={errors}
                 name="content"
-                onChange={(event) => setFieldValue('content', event.target.value)}
+                onChange={(event) => setContent('content', event.target.value)}
                 onPaste={handlePaste}
                 placeholder="Post in #general"
                 readOnly={isSubmitting}
@@ -153,7 +191,7 @@ const Draft = ({autoFocus, onSent}: DraftProps) => {
                 displayMode="toolbar"
                 field="content"
                 inputRef={field}
-                setFieldValue={setFieldValue}
+                setFieldValue={setContent}
                 value={values.content}
               />
               <S.Send
@@ -176,13 +214,14 @@ const Draft = ({autoFocus, onSent}: DraftProps) => {
 // Each successful post starts a fresh draft, releasing previews, upload state and mention suggestions together.
 const Composer = ({onSent}: ComposerProps) => {
   const [draft, setDraft] = useState({autoFocus: false, id: 0});
+  const self = useSelector(getSelf);
 
   const handleSent = (autoFocus: boolean) => {
     setDraft(({id}) => ({autoFocus, id: id + 1}));
     onSent();
   };
 
-  return <Draft autoFocus={draft.autoFocus} key={draft.id} onSent={handleSent} />;
+  return <Draft autoFocus={draft.autoFocus} key={draft.id} onSent={handleSent} storageKey={`feedDraft:${self.id}`} />;
 };
 
 export default Composer;

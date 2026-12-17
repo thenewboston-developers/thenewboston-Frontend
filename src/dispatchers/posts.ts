@@ -9,20 +9,40 @@ import {
   updatePost as _updatePost,
 } from 'api/posts';
 import {store} from 'store';
-import {setComments} from 'store/comments';
+import {setComments, syncComments} from 'store/comments';
+import {setOutgoingPost, unsetOutgoingPost} from 'store/outgoingPosts';
 import {
   resetPosts as _resetPosts,
   setPost,
   setPosts,
   startLoading,
   stopLoading,
+  syncPosts,
   unsetPost,
   updatePostLikeStatus,
   updatePostTipAmounts,
 } from 'store/posts';
-import {AppDispatch, CreatePostRequest, GetPostsParams, UpdatePostRequest} from 'types';
+import {
+  AppDispatch,
+  CreatePostRequest,
+  GetPostsParams,
+  PaginatedResponse,
+  Post,
+  PostReadSerializer,
+  UpdatePostRequest,
+} from 'types';
 import {isCancellationError} from 'utils/errors';
+import {extractErrorMessage} from 'utils/forms';
 import {getNextUrlFromState} from 'utils/urls';
+
+// The posts that are sent one after another arrive in that order
+let previousSend: Promise<unknown> = Promise.resolve();
+
+// The API sends the comments along with each post, the store keeps them apart
+const separateComments = ({results}: PaginatedResponse<PostReadSerializer>) => ({
+  comments: results.flatMap((post) => post.comments ?? []),
+  posts: results.map(({comments, ...post}): Post => post),
+});
 
 export const createPost = (data: CreatePostRequest) => async (dispatch: AppDispatch) => {
   const responseData = await _createPost(data);
@@ -52,33 +72,19 @@ export const getPost = (postId: number) => async (dispatch: AppDispatch) => {
 };
 
 export const getPosts = (params?: GetPostsParams, abortSignal?: AbortSignal) => async (dispatch: AppDispatch) => {
-  // Catching up at the bottom must not replace the paging state for older posts at the top.
-  const catchingUp = params?.after_id !== undefined;
-  if (!catchingUp) dispatch(startLoading());
+  dispatch(startLoading());
 
   try {
-    const nextURL = catchingUp || params?.before_id !== undefined ? '' : getNextUrlFromState(store.getState().posts);
+    const nextURL = params?.before_id !== undefined ? '' : getNextUrlFromState(store.getState().posts);
     const responseData = await _getPosts(nextURL, params, abortSignal);
     if (abortSignal?.aborted) return;
 
-    for (const post of responseData.results) {
-      const comments = post.comments || [];
-      if (comments.length) dispatch(setComments(comments));
-      delete post.comments;
-    }
-
-    if (catchingUp) {
-      // A post sent from this tab is already in the store, possibly with later local edits.
-      const existing = new Set(store.getState().posts.posts.map(({id}) => id));
-      for (const post of responseData.results) {
-        if (!existing.has(post.id)) dispatch(setPost(post));
-      }
-    } else {
-      dispatch(setPosts(responseData));
-    }
+    const {comments, posts} = separateComments(responseData);
+    if (comments.length) dispatch(setComments(comments));
+    dispatch(setPosts({...responseData, results: posts}));
     return responseData;
   } catch (error: any) {
-    if (!catchingUp && !abortSignal?.aborted) dispatch(stopLoading());
+    if (!abortSignal?.aborted) dispatch(stopLoading());
 
     // Don't throw if the request was aborted
     if (!isCancellationError(error)) {
@@ -86,6 +92,72 @@ export const getPosts = (params?: GetPostsParams, abortSignal?: AbortSignal) => 
     }
   }
 };
+
+/**
+ * Brings the loaded posts of the home feed in line with its latest page: new, changed and deleted posts and comments.
+ * The socket reports the same changes as they happen, this makes up for the ones it missed. Posts and comments that
+ * appeared while the request was on its way are left alone, since the response may be older than they are.
+ */
+export const refreshFeed = (abortSignal: AbortSignal) => async (dispatch: AppDispatch) => {
+  const before = store.getState();
+  const page = await _getPosts('', {is_transfer: false}, abortSignal);
+  if (abortSignal.aborted) return;
+
+  const {comments, posts} = separateComments(page);
+  const commentIds = new Set(comments.map(({id}) => id));
+  const postIds = new Set(posts.map(({id}) => id));
+  const oldestId = page.next ? Math.min(...Array.from(postIds)) : 0;
+  const knownPosts = before.posts.posts.filter(({recipient}) => !recipient);
+
+  dispatch(
+    syncComments({
+      comments,
+      removedIds: Object.values(before.comments)
+        .filter(({id, post}) => postIds.has(post) && !commentIds.has(id))
+        .map(({id}) => id),
+    }),
+  );
+
+  if (page.next && knownPosts.length && knownPosts.every(({id}) => id < oldestId)) {
+    // More was posted in the meantime than fits on a page. Start over instead of leaving a hole in the conversation.
+    dispatch(_resetPosts());
+    dispatch(setPosts({...page, results: posts}));
+    return;
+  }
+
+  dispatch(
+    syncPosts({
+      posts,
+      removedIds: knownPosts.filter(({id}) => id >= oldestId && !postIds.has(id)).map(({id}) => id),
+    }),
+  );
+};
+
+/**
+ * Sends a text post in the background. Until it has arrived, and when it fails, it is listed as an outgoing post.
+ * The key of a failed post sends that one again.
+ */
+export const sendPost =
+  (content: string, key: string = `${Date.now()}-${Math.random()}`) =>
+  async (dispatch: AppDispatch) => {
+    const outgoingPost = {content, created_date: new Date().toISOString(), error: null, key};
+    dispatch(setOutgoingPost(outgoingPost));
+
+    const send = previousSend.then(() => dispatch(createPost({content, image_ids: []})));
+    previousSend = send.catch(() => undefined);
+
+    try {
+      await send;
+      dispatch(unsetOutgoingPost(key));
+    } catch (error: any) {
+      // Gone when the post did arrive after all, or when its author signed out
+      if (!store.getState().outgoingPosts.some((post) => post.key === key)) return;
+
+      const data = error?.response?.data;
+      const reason = extractErrorMessage(data?.content) ?? extractErrorMessage(data?.detail);
+      dispatch(setOutgoingPost({...outgoingPost, error: reason ?? 'Check your connection.'}));
+    }
+  };
 
 export const updatePost = (id: number, data: UpdatePostRequest) => async (dispatch: AppDispatch) => {
   const responseData = await _updatePost(id, data);

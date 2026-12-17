@@ -68,7 +68,19 @@ import {Mint, Mints} from 'types/mints';
 import {Notification, NotificationPaginatedResponse, Notifications, NotificationsState} from 'types/notifications';
 import {OrderBookState} from 'types/orderBook';
 import {PaginatedResponse} from 'types/pagination';
-import {Post, PostImage, PostImageDraft, PostImageUploadProgress, PostLike, Posts, TipAmount} from 'types/posts';
+import {
+  FeedPosition,
+  OutgoingPost,
+  PopularPost,
+  Post,
+  PostImage,
+  PostImageDraft,
+  PostImageUploadProgress,
+  PostLike,
+  Posts,
+  RememberedFeed,
+  TipAmount,
+} from 'types/posts';
 import {Self} from 'types/self';
 import {AppDispatch, RootState} from 'types/store';
 import {Trade, Trades} from 'types/trades';
@@ -126,6 +138,7 @@ export {
   ExchangeOrderPaginatedResponse,
   ExchangeOrders,
   ExchangeOrdersState,
+  FeedPosition,
   FollowerReadSerializer,
   FrontendDeployment,
   FrontendDeploymentStatus,
@@ -163,7 +176,9 @@ export {
   NotificationsState,
   OrderBookResponse,
   OrderBookState,
+  OutgoingPost,
   PaginatedResponse,
+  PopularPost,
   Post,
   PostImage,
   PostImageDraft,
@@ -171,6 +186,7 @@ export {
   PostLike,
   PostReadSerializer,
   Posts,
+  RememberedFeed,
   RootState,
   SelectOption,
   Self,

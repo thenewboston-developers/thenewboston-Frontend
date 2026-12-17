@@ -1,6 +1,6 @@
 import {useEffect, useState} from 'react';
 import {useDispatch, useSelector} from 'react-redux';
-import {useNavigate, useParams, useSearchParams} from 'react-router-dom';
+import {useLocation, useNavigate, useParams, useSearchParams} from 'react-router-dom';
 import {mdiArrowLeft} from '@mdi/js';
 
 import LeavesEmptyState from 'assets/leaves-empty-state.png';
@@ -26,8 +26,11 @@ const PostDetail: SFC = ({className}) => {
   const dispatch = useDispatch<AppDispatch>();
   const highlightedCommentId = Number(searchParams.get(POST_DETAIL_COMMENT_PARAM)) || null;
   const isAuthenticated = useIsAuthenticated();
+  const location = useLocation();
   const navigate = useNavigate();
   const {postId} = useParams<{postId: string}>();
+  // Set by the links in the home feed
+  const isFromFeed = Boolean(location.state?.fromFeed);
   const postIdNumber = postId ? parseInt(postId, 10) : null;
   const posts = useSelector(getPosts);
   const post = postIdNumber ? posts.find((currentPost) => currentPost.id === postIdNumber) || null : null;
@@ -61,7 +64,9 @@ const PostDetail: SFC = ({className}) => {
 
   // Members usually arrive from their notifications, signed-out visitors have none to go back to
   const handleBackClick = () => {
-    navigate(isAuthenticated ? PATH_NOTIFICATIONS : PATH_HOME);
+    // Going back in history returns to the same place in the conversation
+    if (isFromFeed) navigate(-1);
+    else navigate(isAuthenticated ? PATH_NOTIFICATIONS : PATH_HOME);
   };
 
   const renderContent = () => {
@@ -93,7 +98,7 @@ const PostDetail: SFC = ({className}) => {
       <S.Header>
         <S.BackButton onClick={handleBackClick} type="button">
           <Icon icon={mdiArrowLeft} size={20} />
-          <span>{isAuthenticated ? 'Back to Notifications' : 'Back to Home'}</span>
+          <span>{isAuthenticated && !isFromFeed ? 'Back to Notifications' : 'Back to Home'}</span>
         </S.BackButton>
       </S.Header>
       {renderContent()}

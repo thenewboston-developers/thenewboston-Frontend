@@ -4,6 +4,7 @@ import {
   CreatePostRequest,
   GetPostsParams,
   PaginatedResponse,
+  PopularPost,
   PostLike,
   PostReadSerializer,
   TipAmount,
@@ -28,6 +29,11 @@ export const deletePost = async (id: number): Promise<void> => {
   } catch (error) {
     throw error;
   }
+};
+
+export const getPopularPosts = async (signal: AbortSignal): Promise<PopularPost[]> => {
+  const response = await axios.get<PopularPost[]>(`${BASE_URL}/popular`, {...authorizationHeaders(), signal});
+  return response.data;
 };
 
 export const getPost = async (id: number): Promise<PostReadSerializer> => {
