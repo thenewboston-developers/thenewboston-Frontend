@@ -75,6 +75,7 @@ const API_OPERATIONS: Record<string, string> = {
   'GET /transfers': 'transfers_load',
   'GET /user-wallets/:id': 'user_wallets_load',
   'GET /users/:id': 'profile_load',
+  'GET /users/discover': 'user_search',
   'GET /users/search': 'user_search',
   'GET /wallets': 'wallets_load',
   'GET /wallets/:id/deposit-balance': 'deposit_balance_load',

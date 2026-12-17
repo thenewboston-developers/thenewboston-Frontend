@@ -14,6 +14,7 @@ import {AppDispatch, SFC} from 'types';
 import {isCancellationError} from 'utils/errors';
 import {displayErrorToast} from 'utils/toasts';
 
+import PeopleSearch from './PeopleSearch';
 import * as S from './Styles';
 import Welcome from './Welcome';
 
@@ -62,45 +63,41 @@ const Feed: SFC = ({className}) => {
   const renderContent = () => {
     if (isLoading && !postList.length) {
       return (
-        <S.PostContainer>
-          <S.PostsWrapper>
-            {renderWelcome()}
-            <PostSkeleton dataLength={3} />
-          </S.PostsWrapper>
-        </S.PostContainer>
+        <S.PostsWrapper>
+          {renderWelcome()}
+          <PostSkeleton dataLength={3} />
+        </S.PostsWrapper>
       );
     }
 
     if (postList.length) {
       return (
-        <S.PostContainer>
-          <InfiniteScrollComponent
-            dataLength={postList.length}
-            endMessage={
-              <S.EndMessageContainer>
-                <EmptyText>No more posts to show.</EmptyText>
-              </S.EndMessageContainer>
-            }
-            hasMore={hasMore}
-            loader={
-              <S.LoaderContainer>
-                <S.SkeletonContainer>
-                  <PostSkeleton dataLength={1} />
-                </S.SkeletonContainer>
-              </S.LoaderContainer>
-            }
-            next={fetchMorePosts}
-            scrollThreshold={0.9}
-            scrollableTarget="main-scrollable-area"
-          >
-            <S.PostsWrapper>
-              {renderWelcome()}
-              {postList.map((post) => (
-                <Post key={post.id} post={post} />
-              ))}
-            </S.PostsWrapper>
-          </InfiniteScrollComponent>
-        </S.PostContainer>
+        <InfiniteScrollComponent
+          dataLength={postList.length}
+          endMessage={
+            <S.EndMessageContainer>
+              <EmptyText>No more posts to show.</EmptyText>
+            </S.EndMessageContainer>
+          }
+          hasMore={hasMore}
+          loader={
+            <S.LoaderContainer>
+              <S.SkeletonContainer>
+                <PostSkeleton dataLength={1} />
+              </S.SkeletonContainer>
+            </S.LoaderContainer>
+          }
+          next={fetchMorePosts}
+          scrollThreshold={0.9}
+          scrollableTarget="main-scrollable-area"
+        >
+          <S.PostsWrapper>
+            {renderWelcome()}
+            {postList.map((post) => (
+              <Post key={post.id} post={post} />
+            ))}
+          </S.PostsWrapper>
+        </InfiniteScrollComponent>
       );
     }
 
@@ -122,7 +119,14 @@ const Feed: SFC = ({className}) => {
     return <Welcome />;
   };
 
-  return <S.Container className={className}>{renderContent()}</S.Container>;
+  return (
+    <S.Container className={className}>
+      <S.FeedColumn>
+        <PeopleSearch />
+        {renderContent()}
+      </S.FeedColumn>
+    </S.Container>
+  );
 };
 
 export default Feed;
