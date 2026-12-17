@@ -6,7 +6,7 @@ import {getOnlineMembers, OnlineMembers} from 'api/userSearch';
 const PAGE_SIZE = 100;
 const REFRESH_INTERVAL = 45000;
 
-const useOnlineMembers = () => {
+const useOnlineMembers = (enabled: boolean) => {
   const [failed, setFailed] = useState(false);
   const [online, setOnline] = useState<OnlineMembers | null>(null);
   const controller = useRef<AbortController | null>(null);
@@ -27,6 +27,8 @@ const useOnlineMembers = () => {
   }, []);
 
   useEffect(() => {
+    if (!enabled) return;
+
     const refresh = () => {
       if (!document.hidden) load();
     };
@@ -39,7 +41,7 @@ const useOnlineMembers = () => {
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, [load]);
+  }, [enabled, load]);
 
   return {count: online?.count ?? null, failed: failed && !online, members: online?.results ?? [], retry: load};
 };

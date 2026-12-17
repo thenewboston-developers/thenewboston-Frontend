@@ -5,6 +5,7 @@ import {MemoryRouter, NavigateFunction, Route, Routes, useNavigate} from 'react-
 import {configureStore} from '@reduxjs/toolkit';
 
 import {getPopularPosts, getPosts} from 'api/posts';
+import {getOnlineMembers} from 'api/userSearch';
 import {useIsAuthenticated, useWindowSize} from 'hooks';
 import commentsReducer from 'store/comments';
 import outgoingPostsReducer, {setOutgoingPost} from 'store/outgoingPosts';
@@ -22,10 +23,7 @@ interface FakeSocket {
 }
 
 jest.mock('api/posts', () => ({getPopularPosts: jest.fn(), getPosts: jest.fn()}));
-jest.mock('api/userSearch', () => ({
-  getOnlineMembers: async () => ({count: 0, results: []}),
-  searchProfiles: jest.fn(),
-}));
+jest.mock('api/userSearch', () => ({getOnlineMembers: jest.fn(), searchProfiles: jest.fn()}));
 jest.mock('hooks', () => ({useIsAuthenticated: jest.fn(), useWindowSize: jest.fn()}));
 jest.mock(
   'reconnecting-websocket',
@@ -118,6 +116,10 @@ const scrollTo = async (scrollTop: number) => {
 
 beforeEach(() => {
   jest.useFakeTimers();
+  jest
+    .mocked(getOnlineMembers)
+    .mockReset()
+    .mockResolvedValue({count: 0, results: []} as any);
   jest.mocked(getPopularPosts).mockReset().mockResolvedValue([]);
   jest.mocked(getPosts).mockReset();
   jest.mocked(useIsAuthenticated).mockReturnValue(true);
@@ -175,6 +177,42 @@ it('requests only regular posts, and older ones as the reader gets close to the 
 
   await scrollTo(400);
   expect(getPosts).toHaveBeenCalledTimes(2);
+});
+
+it('loads the posts before anything next to them', async () => {
+  let finish!: (value: any) => void;
+  jest.mocked(getPosts).mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = resolve;
+    }),
+  );
+  await mount();
+  expect(getOnlineMembers).not.toHaveBeenCalled();
+  expect(getPopularPosts).not.toHaveBeenCalled();
+  await act(async () => finish(page([message(1)])));
+  expect(getOnlineMembers).toHaveBeenCalledTimes(1);
+  expect(getPopularPosts).toHaveBeenCalledTimes(1);
+});
+
+it('keeps following the conversation when a tab from the background gets its real size', async () => {
+  await render([message(1)]);
+  // Unlike jsdom, a browser does not scroll beyond the end
+  let position = 0;
+  Object.defineProperty(viewport(), 'scrollTop', {
+    get: () => position,
+    set: (value: number) => {
+      position = Math.min(value, viewport().scrollHeight - viewport().clientHeight);
+    },
+  });
+  await scrollTo(4500);
+  await receive({post: message(2), type: 'create.post'});
+  // The window is less tall than before, and the zoom level of the page moved the position by about a pixel
+  Object.defineProperty(viewport(), 'clientHeight', {configurable: true, value: 430});
+  viewport().scrollTop -= 1.25;
+  await act(async () => {
+    viewport().dispatchEvent(new Event('scroll'));
+  });
+  expect(byText('Jump to latest')).toBeUndefined();
 });
 
 it('keeps tipped posts visible and leaves out transfers, also the ones sent from elsewhere', async () => {
