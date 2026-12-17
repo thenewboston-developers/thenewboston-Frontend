@@ -1,4 +1,4 @@
-import {useLayoutEffect, useRef, useState} from 'react';
+import {useCallback, useLayoutEffect, useRef, useState} from 'react';
 
 interface Anchor {
   element: Element;
@@ -13,19 +13,19 @@ const useFeedScroll = (latestId: number | undefined, ownLatest: boolean) => {
   const list = useRef<HTMLDivElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
 
-  const pinToBottom = () => {
+  const pinToBottom = useCallback(() => {
     const area = viewport.current;
     if (!area) return;
     area.scrollTop = area.scrollHeight;
     lastBottom.current = area.scrollTop;
-  };
+  }, []);
 
-  const jumpToLatest = () => {
+  const jumpToLatest = useCallback(() => {
     following.current = true;
     anchor.current = null;
     setShowJump(false);
     pinToBottom();
-  };
+  }, [pinToBottom]);
 
   // Keep an actual message in the same spot when older pages arrive or their images finish loading.
   // The browser's automatic scroll anchoring is disabled so it cannot compensate a second time.
@@ -42,11 +42,11 @@ const useFeedScroll = (latestId: number | undefined, ownLatest: boolean) => {
     observer.observe(area);
     observer.observe(content);
     return () => observer.disconnect();
-  }, []);
+  }, [pinToBottom]);
 
   useLayoutEffect(() => {
     if (following.current || ownLatest) jumpToLatest();
-  }, [latestId, ownLatest]);
+  }, [jumpToLatest, latestId, ownLatest]);
 
   const trackScroll = () => {
     const area = viewport.current;
