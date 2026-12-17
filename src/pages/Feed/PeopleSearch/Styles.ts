@@ -51,11 +51,15 @@ export const Clear = styled.button`
 `;
 
 export const Container = styled.div`
+  flex: 1;
+  margin-left: auto;
+  max-width: 360px;
+  min-width: 0;
   position: relative;
   z-index: 5;
 
   @media (max-width: ${breakpoints.mini}) {
-    margin: 12px 16px;
+    max-width: none;
   }
 `;
 
@@ -65,8 +69,10 @@ export const Details = styled.div`
 `;
 
 export const Field = styled.div`
-  ${cardStyle};
   align-items: center;
+  background: ${colors.whiteHover};
+  border: 1px solid transparent;
+  border-radius: ${radii.medium};
   color: ${colors.secondary};
   display: flex;
   position: relative;
@@ -75,7 +81,7 @@ export const Field = styled.div`
     box-shadow 0.15s;
 
   > svg {
-    left: 18px;
+    left: 12px;
     pointer-events: none;
     position: absolute;
   }
@@ -85,6 +91,7 @@ export const Field = styled.div`
   }
 
   &:focus-within {
+    background: ${colors.white};
     border-color: ${colors.palette.blue[500]};
     box-shadow: ${shadows.focusRing};
     color: ${colors.palette.blue[500]};
@@ -98,11 +105,11 @@ export const Input = styled.input`
   color: ${colors.primary};
   flex: 1;
   font-family: ${fonts.family.default};
-  font-size: 15px;
-  height: 50px;
+  font-size: 14px;
+  height: 38px;
   min-width: 0;
   outline: none;
-  padding: 0 10px 0 50px;
+  padding: 0 8px 0 40px;
 
   &::placeholder {
     color: ${colors.secondary};
@@ -115,7 +122,6 @@ export const Input = styled.input`
 
   @media (max-width: ${breakpoints.mobile}) {
     font-size: 16px;
-    height: 46px;
   }
 `;
 
@@ -181,7 +187,7 @@ export const Retry = styled.button`
 `;
 
 export const Shortcut = styled.kbd`
-  background: ${colors.background};
+  background: ${colors.white};
   border: 1px solid ${colors.borderSubtle};
   border-radius: 6px;
   color: ${colors.secondary};
@@ -189,9 +195,8 @@ export const Shortcut = styled.kbd`
   font-size: 12px;
   font-weight: ${fonts.weight.medium};
   padding: 3px 7px;
+  margin-right: 9px;
   pointer-events: none;
-  position: absolute;
-  right: 14px;
   white-space: nowrap;
 
   @media (max-width: ${breakpoints.mobile}), (pointer: coarse) {

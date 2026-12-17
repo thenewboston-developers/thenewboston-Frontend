@@ -42,7 +42,7 @@ describe('private user WebSockets', () => {
 
     expect((WebSocket as jest.Mock).mock.calls.map(([props]) => props)).toEqual([
       {accessToken: 'current-token', url: `${process.env.REACT_APP_WS_URL}/ws/connect-five/5`},
-      {accessToken: 'current-token', url: `${process.env.REACT_APP_WS_URL}/ws/notifications/5`},
+      {accessToken: 'current-token', reportPresence: true, url: `${process.env.REACT_APP_WS_URL}/ws/notifications/5`},
       {accessToken: 'current-token', url: `${process.env.REACT_APP_WS_URL}/ws/wallet/5`},
     ]);
   });

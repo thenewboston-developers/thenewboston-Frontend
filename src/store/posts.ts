@@ -32,7 +32,9 @@ const posts = createSlice({
       state.hasMore = !!payload.next;
       state.isLoading = false;
       state.next = payload.next;
-      state.posts = [...state.posts, ...payload.results];
+      // A post can arrive locally while a page containing it is in flight.
+      const existing = new Set(state.posts.map(({id}) => id));
+      state.posts.push(...payload.results.filter(({id}) => !existing.has(id)));
     },
     startLoading: (state) => {
       state.isLoading = true;

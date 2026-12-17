@@ -23,13 +23,14 @@ export interface CommentsProps {
   highlightedCommentId?: number | null;
   isPostOwner: boolean;
   postId: number;
+  startTipping?: boolean;
 }
 
 const COMMENTS_PER_PAGE = 4;
 
-const Comments: SFC<CommentsProps> = ({className, highlightedCommentId, isPostOwner, postId}) => {
+const Comments: SFC<CommentsProps> = ({className, highlightedCommentId, isPostOwner, postId, startTipping = false}) => {
   const [commentDetails, setCommentDetails] = useState<TComment[]>([]);
-  const [currencySelectModalIsOpen, toggleCurrencySelectModal] = useToggle(false);
+  const [currencySelectModalIsOpen, toggleCurrencySelectModal] = useToggle(startTipping);
   const [mentionedUsers, setMentionedUsers] = useState<UserReadSerializer[]>([]);
   const [startIndex, setStartIndex] = useState<number>(0);
   const comments = useSelector(getComments);

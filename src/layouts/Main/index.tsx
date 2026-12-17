@@ -2,7 +2,6 @@ import {useEffect} from 'react';
 import {useDispatch, useSelector} from 'react-redux';
 import {useLocation} from 'react-router-dom';
 
-import {PATH_HOME} from 'constants/paths';
 import {checkForDeploymentUpdate} from 'dispatchers/frontendDeployments';
 import {getNotifications} from 'dispatchers/notifications';
 import {useIsAuthenticated, useIsMobile} from 'hooks';
@@ -29,9 +28,8 @@ const Main: SFC = ({className}) => {
   const location = useLocation();
   const self = useSelector(getSelf);
 
-  const isOnHome = location.pathname === PATH_HOME;
   const isOnOwnProfile = location.pathname === `/profile/${self.id}`;
-  const shouldShowFloatingButton = isAuthenticated && isMobile && (isOnHome || isOnOwnProfile);
+  const shouldShowFloatingButton = isAuthenticated && isMobile && isOnOwnProfile;
 
   useEffect(() => {
     (async () => {

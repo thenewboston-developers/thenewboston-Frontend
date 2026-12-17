@@ -52,21 +52,33 @@ export const getPost = (postId: number) => async (dispatch: AppDispatch) => {
 };
 
 export const getPosts = (params?: GetPostsParams, abortSignal?: AbortSignal) => async (dispatch: AppDispatch) => {
-  dispatch(startLoading());
+  // Catching up at the bottom must not replace the paging state for older posts at the top.
+  const catchingUp = params?.after_id !== undefined;
+  if (!catchingUp) dispatch(startLoading());
 
   try {
-    const nextURL = getNextUrlFromState(store.getState().posts);
+    const nextURL = catchingUp || params?.before_id !== undefined ? '' : getNextUrlFromState(store.getState().posts);
     const responseData = await _getPosts(nextURL, params, abortSignal);
+    if (abortSignal?.aborted) return;
 
     for (const post of responseData.results) {
       const comments = post.comments || [];
-      dispatch(setComments(comments));
+      if (comments.length) dispatch(setComments(comments));
       delete post.comments;
     }
 
-    dispatch(setPosts(responseData));
+    if (catchingUp) {
+      // A post sent from this tab is already in the store, possibly with later local edits.
+      const existing = new Set(store.getState().posts.posts.map(({id}) => id));
+      for (const post of responseData.results) {
+        if (!existing.has(post.id)) dispatch(setPost(post));
+      }
+    } else {
+      dispatch(setPosts(responseData));
+    }
+    return responseData;
   } catch (error: any) {
-    dispatch(stopLoading());
+    if (!catchingUp && !abortSignal?.aborted) dispatch(stopLoading());
 
     // Don't throw if the request was aborted
     if (!isCancellationError(error)) {

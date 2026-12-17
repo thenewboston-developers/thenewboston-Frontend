@@ -1,7 +1,8 @@
 import {useState} from 'react';
 import {useDispatch, useSelector} from 'react-redux';
 import {useNavigate} from 'react-router-dom';
-import {mdiCommentTextOutline, mdiDotsVertical, mdiHeart, mdiHeartOutline} from '@mdi/js';
+import {mdiCommentTextOutline, mdiDotsHorizontal, mdiDotsVertical, mdiHeart, mdiHeartOutline} from '@mdi/js';
+import {Coins} from 'lucide-react';
 
 import ContentWithMentions from 'components/ContentWithMentions';
 import {deletePost, likePost, unlikePost} from 'dispatchers/posts';
@@ -17,6 +18,7 @@ import {displayErrorToast, displayToast} from 'utils/toasts';
 import {extractYouTubeVideoId} from 'utils/youtube';
 
 import Comments from './Comments';
+import Message from './Message';
 import PostImages from './PostImages';
 import * as S from './Styles';
 import TransferInfo from './TransferInfo';
@@ -24,17 +26,19 @@ import TransferInfo from './TransferInfo';
 export interface PostProps {
   // The comment a notification points to, which is scrolled into view and highlighted
   highlightedCommentId?: number | null;
+  inFeed?: boolean;
   post: TPost;
 }
 
 const CONTENT_PREVIEW_LENGTH = 400;
 
-const Post: SFC<PostProps> = ({className, highlightedCommentId, post}) => {
+const Post: SFC<PostProps> = ({className, highlightedCommentId, inFeed = false, post}) => {
   const [animateLike, setAnimateLike] = useState(false);
-  const [isOpenCommentBox, setIsOpenCommentBox] = useState(true);
+  const [isOpenCommentBox, setIsOpenCommentBox] = useState(!inFeed);
   const [likesModalIsOpen, toggleLikesModal] = useToggle(false);
   const [postModalIsOpen, togglePostModal] = useToggle(false);
   const [showFullContent, setShowFullContent] = useState(false);
+  const [startTipping, setStartTipping] = useState(false);
   const comments = useSelector(getComments);
   const dispatch = useDispatch<AppDispatch>();
   const navigate = useNavigate();
@@ -58,12 +62,18 @@ const Post: SFC<PostProps> = ({className, highlightedCommentId, post}) => {
   const isLongContent = content.length > CONTENT_PREVIEW_LENGTH;
   const isTransferPost = !!(recipient && price_amount && price_currency);
   const isOwner = owner.id === self.id;
+  const commentAction = isOpenCommentBox ? 'Hide Comments' : 'Comment';
   const youtubeVideoId = extractYouTubeVideoId(content);
   const commentsForPost = Object.values(comments)
     .filter((comment) => comment.post === id)
     .sort((a, b) => new Date(a.created_date).getTime() - new Date(b.created_date).getTime());
+  const Container = inFeed ? Message : S.Container;
+  const commentLabel =
+    commentsForPost.length === 1 ? '1 comment' : `${commentsForPost.length.toLocaleString()} comments`;
+  const likeLabel = `${like_count.toLocaleString()} ${like_count === 1 ? 'like' : 'likes'}`;
 
   const handleCommentToggleClick = () => {
+    setStartTipping(false);
     setIsOpenCommentBox(!isOpenCommentBox);
   };
 
@@ -139,17 +149,22 @@ const Post: SFC<PostProps> = ({className, highlightedCommentId, post}) => {
 
   const renderDropdownMenu = () => {
     if (menuOptions.length === 0) return null;
-    return <S.DropdownMenu icon={mdiDotsVertical} options={menuOptions} />;
+    return <S.DropdownMenu icon={inFeed ? mdiDotsHorizontal : mdiDotsVertical} options={menuOptions} />;
   };
 
   return (
     <>
-      <S.Container {...analyticsArea('post')} className={className}>
+      <Container {...analyticsArea('post')} className={className}>
         <S.Top>
           <S.UserLabel
             avatar={owner.avatar}
             avatarSize="40px"
-            description={shortDate(created_date, true)}
+            description={
+              inFeed
+                ? new Date(created_date).toLocaleTimeString(undefined, {timeStyle: 'short'})
+                : shortDate(created_date, true)
+            }
+            fallbackName={inFeed ? owner.username : undefined}
             id={owner.id}
             username={owner.username}
           />
@@ -216,8 +231,13 @@ const Post: SFC<PostProps> = ({className, highlightedCommentId, post}) => {
                   totalSize="unset"
                 />
               </S.LikeButton>
-              <S.LikeCount {...analyticsTarget('like_count')} onClick={toggleLikesModal} type="button">
-                {like_count.toLocaleString()} {like_count === 1 ? 'like' : 'likes'}
+              <S.LikeCount
+                {...analyticsTarget('like_count')}
+                aria-label={likeLabel}
+                onClick={toggleLikesModal}
+                type="button"
+              >
+                {likeLabel}
               </S.LikeCount>
             </S.LikeWrapper>
             <S.CommentToggle
@@ -227,17 +247,34 @@ const Post: SFC<PostProps> = ({className, highlightedCommentId, post}) => {
               type="button"
             >
               <S.ActionIcon icon={mdiCommentTextOutline} size={18} totalSize="unset" />
-              {isOpenCommentBox ? 'Hide Comments' : 'Comment'}
+              {inFeed && !isOpenCommentBox && commentsForPost.length ? commentLabel : commentAction}
             </S.CommentToggle>
+            {inFeed && self.id && !isOwner && !isOpenCommentBox && (
+              <S.CommentToggle
+                {...analyticsTarget('tip')}
+                onClick={() => {
+                  setStartTipping(true);
+                  setIsOpenCommentBox(true);
+                }}
+                type="button"
+              >
+                <Coins aria-hidden size={16} /> Tip
+              </S.CommentToggle>
+            )}
           </S.ActionsLeft>
           {coin_transfer_amounts && coin_transfer_amounts.length > 0 && (
             <S.TipAmounts tipAmounts={coin_transfer_amounts} />
           )}
         </S.ActionsContainer>
         {isOpenCommentBox && (
-          <Comments highlightedCommentId={highlightedCommentId} isPostOwner={isOwner} postId={post.id} />
+          <Comments
+            highlightedCommentId={highlightedCommentId}
+            isPostOwner={isOwner}
+            postId={post.id}
+            startTipping={startTipping}
+          />
         )}
-      </S.Container>
+      </Container>
       {likesModalIsOpen ? (
         <PostLikesModal
           close={toggleLikesModal}

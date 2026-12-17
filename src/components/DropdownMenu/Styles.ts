@@ -18,8 +18,10 @@ const menuEnter = keyframes`
 export const MENU_VIEWPORT_MARGIN = 8;
 
 export const Menu = styled(UMenu)`
+  max-height: calc(100dvh - ${MENU_VIEWPORT_MARGIN * 2}px);
   max-width: calc(100vw - ${MENU_VIEWPORT_MARGIN * 2}px);
   min-width: 168px;
+  overflow-y: auto;
   z-index: 1101;
 
   @media (prefers-reduced-motion: no-preference) {

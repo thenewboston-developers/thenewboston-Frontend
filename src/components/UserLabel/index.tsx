@@ -9,6 +9,7 @@ export interface UserLabelProps {
   avatarSize?: string;
   clickable?: boolean;
   description: string;
+  fallbackName?: string;
   id: number | null;
   username: string;
 }
@@ -19,6 +20,7 @@ const UserLabel: SFC<UserLabelProps> = ({
   className,
   clickable = true,
   description,
+  fallbackName,
   id,
   username,
 }) => {
@@ -26,11 +28,11 @@ const UserLabel: SFC<UserLabelProps> = ({
   const profilePath = `/profile/${id}`;
 
   const renderAvatar = () => {
-    if (!isClickable) return <S.Avatar size={avatarSize} src={avatar} />;
+    if (!isClickable) return <S.Avatar fallbackName={fallbackName} size={avatarSize} src={avatar} />;
 
     return (
       <S.AvatarLink aria-hidden="true" tabIndex={-1} to={profilePath}>
-        <S.Avatar size={avatarSize} src={avatar} />
+        <S.Avatar fallbackName={fallbackName} size={avatarSize} src={avatar} />
       </S.AvatarLink>
     );
   };
