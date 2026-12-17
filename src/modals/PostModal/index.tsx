@@ -7,7 +7,6 @@ import Button, {ButtonType} from 'components/Button';
 import EmojiPicker from 'components/EmojiPicker';
 import PostImagesInput from 'components/PostImagesInput';
 import {MAX_POST_IMAGES} from 'constants/general';
-import {PATH_HOME} from 'constants/paths';
 import {createPost, updatePost} from 'dispatchers/posts';
 import {ToastType} from 'enums';
 import {usePostImages} from 'hooks';
@@ -246,11 +245,6 @@ const PostModal: SFC<PostModalProps> = ({className, close, post}) => {
       } else {
         await dispatch(createPost(requestData));
         displayToast('Post created!', ToastType.SUCCESS);
-
-        // The new post is the first one of the feed
-        if (window.location.pathname === PATH_HOME) {
-          document.getElementById('main-scrollable-area')?.scrollTo?.({behavior: 'smooth', top: 0});
-        }
       }
 
       closeForm();

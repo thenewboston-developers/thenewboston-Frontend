@@ -40,6 +40,24 @@ describe('WebSocket', () => {
 
   afterEach(() => {
     act(() => root.unmount());
+    jest.useRealTimers();
+  });
+
+  it('reports presence only on an open connection for the current session and stops on cleanup', () => {
+    jest.useFakeTimers();
+    render({accessToken: 'token-1', reportPresence: true, url: URL});
+    const socket = sockets()[0];
+    socket.readyState = window.WebSocket.CONNECTING;
+    jest.advanceTimersByTime(45000);
+    expect(socket.send).not.toHaveBeenCalled();
+    socket.readyState = window.WebSocket.OPEN;
+    jest.advanceTimersByTime(45000);
+    expect(socket.send).toHaveBeenCalledWith(JSON.stringify({type: 'heartbeat'}));
+    currentAccessToken = null;
+    jest.advanceTimersByTime(45000);
+    act(() => root.unmount());
+    expect(socket.send).toHaveBeenCalledTimes(1);
+    expect(jest.getTimerCount()).toBe(0);
   });
 
   it('offers the access token as a subprotocol', () => {

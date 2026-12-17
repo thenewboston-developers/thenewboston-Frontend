@@ -42,7 +42,11 @@ const App = () => {
       <>
         <FrontendDeploymentWebSocket />
         <WebSocket accessToken={accessToken} url={`${process.env.REACT_APP_WS_URL}/ws/connect-five/${self.id}`} />
-        <WebSocket accessToken={accessToken} url={`${process.env.REACT_APP_WS_URL}/ws/notifications/${self.id}`} />
+        <WebSocket
+          accessToken={accessToken}
+          reportPresence
+          url={`${process.env.REACT_APP_WS_URL}/ws/notifications/${self.id}`}
+        />
         <WebSocket accessToken={accessToken} url={`${process.env.REACT_APP_WS_URL}/ws/wallet/${self.id}`} />
       </>
     );

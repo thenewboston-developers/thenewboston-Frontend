@@ -1,130 +1,167 @@
-import {useEffect, useMemo, useRef} from 'react';
-import InfiniteScrollComponent from 'react-infinite-scroll-component';
-import {useDispatch, useSelector} from 'react-redux';
+import {Fragment, useEffect, useRef} from 'react';
+import {useSelector} from 'react-redux';
+import {ArrowDown, Hash, Users, X} from 'lucide-react';
 
-import LeavesEmptyState from 'assets/leaves-empty-state.png';
-import EmptyPage from 'components/EmptyPage';
-import EmptyText from 'components/EmptyText';
+import Loader from 'components/Loader';
 import Post from 'components/Post';
-import PostSkeleton from 'components/Post/PostSkeleton';
-import {getPosts as _getPosts, resetPosts as _resetPosts} from 'dispatchers/posts';
-import {useIsAuthenticated} from 'hooks';
-import {getPosts, hasMorePosts, isLoadingPosts} from 'selectors/state';
-import {AppDispatch, SFC} from 'types';
-import {isCancellationError} from 'utils/errors';
-import {displayErrorToast} from 'utils/toasts';
+import {useIsAuthenticated, useWindowSize} from 'hooks';
+import {getSelf} from 'selectors/state';
+import {SFC} from 'types';
+import {analyticsScrollRoot} from 'utils/analyticsAttributes';
+import {getDateStr, isToday} from 'utils/dates';
 
+import Composer from './Composer';
+import Members from './Members';
 import PeopleSearch from './PeopleSearch';
 import * as S from './Styles';
+import useFeed from './useFeed';
+import useFeedScroll from './useFeedScroll';
 import Welcome from './Welcome';
 
 const Feed: SFC = ({className}) => {
-  const abortControllerRef = useRef<AbortController | null>(null);
-  const dispatch = useDispatch<AppDispatch>();
-  const hasMore = useSelector(hasMorePosts);
+  const {failed, hasMore, isLoading, loadOlder, messages, ready, retry} = useFeed();
+  const {width} = useWindowSize();
+  const compact = width <= 960;
+  const conversation = useRef<HTMLDivElement>(null);
+  const drawer = useRef<HTMLDialogElement>(null);
   const isAuthenticated = useIsAuthenticated();
-  const isLoading = useSelector(isLoadingPosts);
-  const posts = useSelector(getPosts);
+  const latest = messages[messages.length - 1];
+  const self = useSelector(getSelf);
+  const {jumpToLatest, list, showJump, trackScroll, viewport} = useFeedScroll(
+    ready ? latest?.id : undefined,
+    isAuthenticated && !!latest && latest.owner.id === self.id,
+  );
 
-  const postList = useMemo(() => Object.values(posts).filter((post) => !post.recipient), [posts]);
-
+  // Keep the composer above the software keyboard on browsers that resize only the visual viewport.
   useEffect(() => {
-    const abortController = new AbortController();
-    abortControllerRef.current = abortController;
-
-    (async () => {
-      try {
-        dispatch(_resetPosts());
-        await dispatch(_getPosts({is_transfer: false}, abortController.signal));
-      } catch (error: any) {
-        if (!isCancellationError(error)) {
-          displayErrorToast('Error fetching posts');
-        }
-      }
-    })();
-
-    return () => {
-      abortController.abort();
+    const visual = window.visualViewport;
+    const panel = conversation.current;
+    if (!visual || !panel || !compact) return;
+    const update = () => {
+      const overlap = Math.max(0, panel.getBoundingClientRect().bottom - visual.height - visual.offsetTop);
+      panel.style.paddingBottom = visual.scale === 1 ? `${overlap}px` : '';
     };
-  }, [dispatch]);
+    update();
+    visual.addEventListener('resize', update);
+    visual.addEventListener('scroll', update);
+    return () => {
+      visual.removeEventListener('resize', update);
+      visual.removeEventListener('scroll', update);
+      panel.style.paddingBottom = '';
+    };
+  }, [compact]);
 
-  const fetchMorePosts = async () => {
-    if (!isLoading && abortControllerRef.current) {
-      try {
-        await dispatch(_getPosts({is_transfer: false}, abortControllerRef.current.signal));
-      } catch (error: any) {
-        if (!isCancellationError(error)) {
-          displayErrorToast('Error fetching more posts');
-        }
-      }
-    }
+  const handleScroll = () => {
+    trackScroll();
+    if (ready && !failed && viewport.current && viewport.current.scrollTop < 100) loadOlder();
   };
 
-  const renderContent = () => {
-    if (isLoading && !postList.length) {
+  const renderHistory = () => {
+    if (failed) {
       return (
-        <S.PostsWrapper>
-          {renderWelcome()}
-          <PostSkeleton dataLength={3} />
-        </S.PostsWrapper>
+        <S.Status role="alert">
+          Couldn’t load {ready ? 'older ' : ''}posts.
+          <S.Action onClick={retry} type="button">
+            Try again
+          </S.Action>
+        </S.Status>
       );
     }
-
-    if (postList.length) {
+    if (isLoading || !ready) {
       return (
-        <InfiniteScrollComponent
-          dataLength={postList.length}
-          endMessage={
-            <S.EndMessageContainer>
-              <EmptyText>No more posts to show.</EmptyText>
-            </S.EndMessageContainer>
-          }
-          hasMore={hasMore}
-          loader={
-            <S.LoaderContainer>
-              <S.SkeletonContainer>
-                <PostSkeleton dataLength={1} />
-              </S.SkeletonContainer>
-            </S.LoaderContainer>
-          }
-          next={fetchMorePosts}
-          scrollThreshold={0.9}
-          scrollableTarget="main-scrollable-area"
-        >
-          <S.PostsWrapper>
-            {renderWelcome()}
-            {postList.map((post) => (
-              <Post key={post.id} post={post} />
-            ))}
-          </S.PostsWrapper>
-        </InfiniteScrollComponent>
+        <S.Status aria-label="Loading posts" role="status">
+          <Loader size={20} />
+        </S.Status>
       );
     }
-
+    if (!messages.length) return <S.Status>No posts yet. Start the conversation!</S.Status>;
+    if (!hasMore) return null;
     return (
-      <EmptyPage
-        bottomText={
-          isAuthenticated
-            ? 'Try following some users to see their posts here!'
-            : 'Posts from the community will show up here.'
-        }
-        graphic={LeavesEmptyState}
-        topText="Nothing here!"
-      />
+      <S.Status>
+        <S.Action onClick={loadOlder} type="button">
+          Load older posts
+        </S.Action>
+      </S.Status>
     );
   };
 
-  const renderWelcome = () => {
-    if (isAuthenticated) return null;
-    return <Welcome />;
-  };
+  const renderMessages = () =>
+    messages.map((post, index) => {
+      const date = new Date(post.created_date);
+      const startsDay =
+        index === 0 || new Date(messages[index - 1].created_date).toDateString() !== date.toDateString();
+      return (
+        <Fragment key={post.id}>
+          {startsDay && <S.Day>{isToday(date) ? 'Today' : getDateStr(date)}</S.Day>}
+          <div data-message={post.id}>
+            <Post inFeed post={post} />
+          </div>
+        </Fragment>
+      );
+    });
 
   return (
     <S.Container className={className}>
-      <S.FeedColumn>
-        <PeopleSearch />
-        {renderContent()}
-      </S.FeedColumn>
+      <S.Conversation ref={conversation}>
+        <S.Header>
+          <S.Title>
+            <Hash aria-hidden size={23} /> general
+          </S.Title>
+          <S.Topic>Community chat</S.Topic>
+          <PeopleSearch />
+          {compact && (
+            <S.IconButton
+              aria-haspopup="dialog"
+              aria-label="Show members"
+              onClick={() => drawer.current?.showModal()}
+              type="button"
+            >
+              <Users aria-hidden size={21} />
+            </S.IconButton>
+          )}
+        </S.Header>
+        <S.Timeline>
+          <S.Viewport
+            {...analyticsScrollRoot}
+            aria-label="Community posts"
+            onScroll={handleScroll}
+            ref={viewport}
+            role="region"
+            tabIndex={0}
+          >
+            <S.List ref={list}>
+              {renderHistory()}
+              {ready && renderMessages()}
+            </S.List>
+          </S.Viewport>
+          {showJump && (
+            <S.Jump onClick={jumpToLatest} type="button">
+              <ArrowDown aria-hidden size={16} /> Jump to latest
+            </S.Jump>
+          )}
+        </S.Timeline>
+        <S.Footer>
+          <S.FooterContent>{isAuthenticated ? <Composer onSent={jumpToLatest} /> : <Welcome />}</S.FooterContent>
+        </S.Footer>
+      </S.Conversation>
+      {compact ? (
+        <S.Drawer
+          aria-label="Members"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) drawer.current?.close();
+          }}
+          ref={drawer}
+        >
+          <S.Close aria-label="Close members" onClick={() => drawer.current?.close()} type="button">
+            <X aria-hidden size={20} />
+          </S.Close>
+          <Members />
+        </S.Drawer>
+      ) : (
+        <S.Sidebar aria-label="Members">
+          <Members />
+        </S.Sidebar>
+      )}
     </S.Container>
   );
 };

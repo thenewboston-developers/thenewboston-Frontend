@@ -55,7 +55,8 @@ const PeopleSearch = () => {
       if (event.key.toLowerCase() !== 'k' || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) {
         return;
       }
-      if (event.defaultPrevented || document.querySelector('[aria-modal="true"], #modal-root > *')) return;
+      if (event.defaultPrevented || document.querySelector('dialog[open], [aria-modal="true"], #modal-root > *'))
+        return;
       if (event.target instanceof HTMLElement && event.target.closest('textarea, select, [contenteditable], input')) {
         return;
       }
@@ -151,7 +152,7 @@ const PeopleSearch = () => {
           onClick={() => setOpen(true)}
           onFocus={() => setOpen(true)}
           onKeyDown={handleKeyDown}
-          placeholder="Search people by username"
+          placeholder="Search people"
           ref={input}
           role="combobox"
           spellCheck={false}

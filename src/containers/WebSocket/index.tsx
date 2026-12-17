@@ -8,10 +8,11 @@ import {authorizationProtocols} from 'utils/authentication';
 
 export interface WebSocketProps {
   accessToken?: string;
+  reportPresence?: boolean;
   url: string;
 }
 
-const WebSocket: FC<WebSocketProps> = ({accessToken, url}) => {
+const WebSocket: FC<WebSocketProps> = ({accessToken, reportPresence, url}) => {
   const dispatch = useDispatch<AppDispatch>();
   const store = useStore<RootState>();
 
@@ -20,6 +21,18 @@ const WebSocket: FC<WebSocketProps> = ({accessToken, url}) => {
     // all of its reconnects; abandoned renders and StrictMode cannot leave an unowned socket running.
     const socket = new ReconnectingWebSocket(url, accessToken ? authorizationProtocols(accessToken) : undefined);
     let active = true;
+
+    // Only the notifications connection maintains presence. Never queue a heartbeat during reconnects.
+    const heartbeat = reportPresence
+      ? window.setInterval(() => {
+          if (
+            socket.readyState === window.WebSocket.OPEN &&
+            store.getState().authentication.accessToken === accessToken
+          ) {
+            socket.send(JSON.stringify({type: 'heartbeat'}));
+          }
+        }, 45000)
+      : undefined;
 
     socket.onmessage = (event) => {
       // Redux logout or token replacement takes effect before React runs passive-effect cleanup. Reject queued
@@ -30,10 +43,11 @@ const WebSocket: FC<WebSocketProps> = ({accessToken, url}) => {
 
     return () => {
       active = false;
+      window.clearInterval(heartbeat);
       socket.onmessage = null;
       socket.close();
     };
-  }, [accessToken, dispatch, store, url]);
+  }, [accessToken, dispatch, reportPresence, store, url]);
 
   return null;
 };

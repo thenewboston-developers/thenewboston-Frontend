@@ -90,16 +90,17 @@ const DropdownMenu: SFC<DropdownMenuProps> = ({className, icon, options}) => {
     };
   }, [isOpen, toggleIsOpen]);
 
-  // The menu opens leftwards from the trigger, so a trigger close to the left edge would push it off screen. The
-  // rendered width is measured before the first paint and the menu is shifted right just enough to stay in view.
+  // The last post sits just above the composer. Open upward if there isn't room below its trigger.
   useLayoutEffect(() => {
     if (!isOpen || !menuPosition || !menuRef.current) return;
 
-    const {width: menuWidth} = menuRef.current.getBoundingClientRect();
-    const maxRight = window.innerWidth - menuWidth - S.MENU_VIEWPORT_MARGIN;
-    if (menuPosition.right <= maxRight) return;
-
-    setMenuPosition({...menuPosition, right: maxRight});
+    const {height, width} = menuRef.current.getBoundingClientRect();
+    const right = Math.min(menuPosition.right, window.innerWidth - width - S.MENU_VIEWPORT_MARGIN);
+    const top =
+      menuPosition.top + height + S.MENU_VIEWPORT_MARGIN > window.innerHeight
+        ? Math.max(S.MENU_VIEWPORT_MARGIN, menuPosition.top - height)
+        : menuPosition.top;
+    if (right !== menuPosition.right || top !== menuPosition.top) setMenuPosition({right, top});
   }, [isOpen, menuPosition]);
 
   const focusOption = (index: number): void => {
