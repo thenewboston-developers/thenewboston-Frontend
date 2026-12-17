@@ -1,20 +1,23 @@
 import {act, ReactNode} from 'react';
 import {createRoot, Root} from 'react-dom/client';
 import {Provider} from 'react-redux';
+import {MemoryRouter} from 'react-router-dom';
 import {configureStore} from '@reduxjs/toolkit';
 
 import {getPosts} from 'dispatchers/posts';
-import postsReducer, {setPost, setPosts} from 'store/posts';
+import {useIsAuthenticated} from 'hooks';
+import postsReducer, {setPost, setPosts, startLoading} from 'store/posts';
 import {Post} from 'types';
 
 import Feed from '.';
 
+jest.mock('api/userSearch', () => ({searchProfiles: jest.fn()}));
 jest.mock('components/Post', () => ({post}: {post: Post}) => <article>{post.content}</article>);
 jest.mock('dispatchers/posts', () => ({
   getPosts: jest.fn(() => ({type: 'test/getPosts'})),
   resetPosts: () => ({type: 'test/resetPosts'}),
 }));
-jest.mock('hooks', () => ({useIsAuthenticated: () => true}));
+jest.mock('hooks', () => ({useIsAuthenticated: jest.fn()}));
 jest.mock('react-infinite-scroll-component', () => ({children, next}: {children: ReactNode; next: () => void}) => (
   <div>
     {children}
@@ -49,7 +52,9 @@ const render = async (posts: Post[]) => {
   await act(async () =>
     root.render(
       <Provider store={store}>
-        <Feed />
+        <MemoryRouter future={{v7_relativeSplatPath: true, v7_startTransition: true}}>
+          <Feed />
+        </MemoryRouter>
       </Provider>,
     ),
   );
@@ -57,6 +62,7 @@ const render = async (posts: Post[]) => {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  jest.mocked(useIsAuthenticated).mockReturnValue(true);
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -66,6 +72,19 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+});
+
+it.each([false, true])('keeps search available across feed states (signed in: %s)', async (signedIn) => {
+  jest.mocked(useIsAuthenticated).mockReturnValue(signedIn);
+  await render([]);
+  const input = container.querySelector('input[role="combobox"]');
+  expect(input).toHaveAccessibleName('Search people');
+
+  act(() => store.dispatch(startLoading()));
+  expect(container.querySelector('input[role="combobox"]')).toBe(input);
+
+  act(() => store.dispatch(setPost(regularPost)));
+  expect(container.querySelector('input[role="combobox"]')).toBe(input);
 });
 
 it('requests only regular posts on the first page and every subsequent page', async () => {

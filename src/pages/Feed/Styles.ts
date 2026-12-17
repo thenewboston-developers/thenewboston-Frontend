@@ -17,25 +17,30 @@ export const EndMessageContainer = styled.div`
   margin: 16px 0 32px;
 `;
 
+export const FeedColumn = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0 auto;
+  max-width: ${FEED_COLUMN_MAX_WIDTH};
+  min-height: 100%;
+  padding: 24px 0 16px;
+
+  @media (max-width: ${breakpoints.mobile}) {
+    padding-top: 16px;
+  }
+
+  @media (max-width: ${breakpoints.mini}) {
+    gap: 0;
+    padding: 0;
+  }
+`;
+
 export const LoaderContainer = styled.div`
   margin: 16px 0 32px;
 
   @media (max-width: ${breakpoints.mini}) {
     margin: 0;
-  }
-`;
-
-export const PostContainer = styled.div`
-  margin: 24px auto 16px;
-  max-width: ${FEED_COLUMN_MAX_WIDTH};
-
-  @media (max-width: ${breakpoints.mobile}) {
-    margin: 16px auto;
-  }
-
-  @media (max-width: ${breakpoints.mini}) {
-    margin: 0;
-    max-width: 100%;
   }
 `;
 

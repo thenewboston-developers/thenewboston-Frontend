@@ -16,3 +16,15 @@ export const searchUsers = async (query: string): Promise<UserReadSerializer[]> 
     throw error;
   }
 };
+
+export type ProfileMatch = Pick<UserReadSerializer, 'avatar' | 'bio' | 'id' | 'username'>;
+
+// This public lookup returns only the fields needed for a profile preview.
+export const searchProfiles = async (query: string, signal: AbortSignal): Promise<ProfileMatch[]> => {
+  const response = await axios.get<ProfileMatch[]>(`${BASE_URL}/discover`, {
+    ...authorizationHeaders(),
+    params: {q: query},
+    signal,
+  });
+  return response.data;
+};

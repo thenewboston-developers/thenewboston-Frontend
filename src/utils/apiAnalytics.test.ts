@@ -162,23 +162,26 @@ describe('API analytics', () => {
     expect(captureAnalyticsEvent).not.toHaveBeenCalled();
   });
 
-  it('tracks search completion without search terms or returned users', () => {
-    const {onRequest, onResponse} = getInterceptors();
-    const config = onRequest({
-      method: 'get',
-      params: {q: 'private-query'},
-      url: `${API_URL}/api/users/search?q=private-query`,
-    });
-    onResponse({config, data: [{username: 'private-user'}], status: 200});
+  it.each(['/users/search', '/users/discover'])(
+    'tracks %s completion without search terms or returned users',
+    (endpoint) => {
+      const {onRequest, onResponse} = getInterceptors();
+      const config = onRequest({
+        method: 'get',
+        params: {q: 'private-query'},
+        url: `${API_URL}/api${endpoint}?q=private-query`,
+      });
+      onResponse({config, data: [{username: 'private-user'}], status: 200});
 
-    expect(captureAnalyticsEvent).toHaveBeenLastCalledWith('api_operation_succeeded', {
-      duration_ms: expect.any(Number),
-      endpoint: '/users/search',
-      method: 'GET',
-      operation: 'user_search',
-      status: 200,
-    });
-  });
+      expect(captureAnalyticsEvent).toHaveBeenLastCalledWith('api_operation_succeeded', {
+        duration_ms: expect.any(Number),
+        endpoint,
+        method: 'GET',
+        operation: 'user_search',
+        status: 200,
+      });
+    },
+  );
 
   it.each([
     'https://other.example.test/api/posts',
