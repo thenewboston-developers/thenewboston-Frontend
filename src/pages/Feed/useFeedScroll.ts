@@ -41,8 +41,10 @@ const useFeedScroll = (latestId: number | undefined, ownLatest: boolean, initial
     const area = viewport.current;
     const content = list.current;
     if (!area || !content) return;
-    // A late image can increase the height before the scroll event from our last pin is delivered.
-    if (following.current && area.scrollTop === lastBottom.current) return;
+    // The reader is still where our last pin left them. How far that is from the bottom by now says nothing about them:
+    // a late image can have made the content taller, or a tab from the background can have got its real size just now,
+    // which moves the position a bit as well.
+    if (following.current && Math.abs(area.scrollTop - lastBottom.current) < FOLLOW_DISTANCE) return;
     // The same goes for a correction: measuring again by now would take the next shift for the reader's own scrolling
     if (!following.current && area.scrollTop === lastAdjustment.current) return;
     lastAdjustment.current = null;

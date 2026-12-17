@@ -33,12 +33,14 @@ const Feed: SFC = ({className}) => {
   const [drawerRequested, setDrawerRequested] = useState(false);
   const [missedIsAbove, setMissedIsAbove] = useState(false);
   const isAuthenticated = useIsAuthenticated();
-  const online = useOnlineMembers();
   const outgoingPosts = useSelector(getOutgoingPosts);
   const self = useSelector(getSelf);
   const {failed, hasMore, initialPosition, isRefreshing, loadOlder, messages, ready, remember, retry} = useFeed(
     self.id,
   );
+  // The posts go first, since every other request at the same time makes them take longer
+  const canLoadSidebar = ready || failed;
+  const online = useOnlineMembers(canLoadSidebar);
   const {width} = useWindowSize();
   const compact = width <= 960;
   const conversation = useRef<HTMLDivElement>(null);
@@ -204,7 +206,7 @@ const Feed: SFC = ({className}) => {
   const renderSidebar = () => (
     <S.SidebarContent>
       <Members count={online.count} failed={online.failed} members={online.members} retry={online.retry} />
-      <Popular onSelect={handlePopularSelect} />
+      {canLoadSidebar && <Popular onSelect={handlePopularSelect} />}
     </S.SidebarContent>
   );
 

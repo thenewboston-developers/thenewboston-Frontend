@@ -25,7 +25,7 @@ const button = () => container.querySelector('button');
 const links = () => Array.from(container.querySelectorAll('a'));
 const refresh = async () => act(async () => jest.advanceTimersByTime(45000));
 
-const OnlineList = () => <Members {...useOnlineMembers()} />;
+const OnlineList = () => <Members {...useOnlineMembers(true)} />;
 
 const render = async (selfId: number | null = null) => {
   (useSelector as unknown as jest.Mock).mockImplementation((selector) => selector({self: {id: selfId}}));
