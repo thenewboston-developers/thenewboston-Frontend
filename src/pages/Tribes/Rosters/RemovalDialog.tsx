@@ -44,7 +44,7 @@ const RemovalDialog = ({busy, check, country, member, onClose, onConfirm, state}
         Also changes for {country.name}
       </S.RemovalHeading>
       <S.RemovalEffects>
-        {removalEffects(state, country).map((effect) => (
+        {removalEffects(state, country, member).map((effect) => (
           <div key={effect.label}>
             <dt>{effect.label}</dt>
             <dd>
@@ -170,8 +170,8 @@ const RemovalDialog = ({busy, check, country, member, onClose, onConfirm, state}
         <S.RemovalLead>
           <PlayerAvatar avatar={member.avatar} name={name} size={40} />
           <p>
-            <strong>{name}</strong> stops being a citizen of {country.name} right away. To come back, {name} must apply
-            again and pay the joining fee from their wallet on approval.
+            <strong>{name}</strong> stops being a citizen of {country.name} right away. {name} can rejoin for free while
+            the tournament is open.
           </p>
         </S.RemovalLead>
         {check ? (

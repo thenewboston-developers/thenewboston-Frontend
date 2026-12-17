@@ -118,7 +118,7 @@ const Members = () => {
         to={`/profile/${id}`}
       >
         <S.Portrait>
-          <Avatar fallbackName={username} size="32px" src={avatar} />
+          <Avatar fallbackName={username} loading="lazy" size="32px" src={avatar} />
           {is_online && <S.OnlineDot />}
         </S.Portrait>
         <S.Username>{username}</S.Username>

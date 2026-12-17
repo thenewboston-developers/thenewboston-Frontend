@@ -266,13 +266,12 @@ export interface TribesInvitationAnsweredPayload extends TribesNoticePayload {
   status: TribesRequestStatus;
 }
 
-// A leader invited this player to their country. The status follows the invitation. `payer` is who pays the joining
-// fee for them: the invited player never does.
+// Pending invitations are free. Older notices may still include who would have paid.
 export interface TribesInvitationReceivedPayload extends TribesNoticePayload {
   application_id: number;
   inviter: TribesPerson;
   notification_type: NotificationType.TRIBES_INVITATION_RECEIVED;
-  payer: 'inviter' | 'tribe';
+  payer?: 'inviter' | 'tribe';
   status: TribesRequestStatus;
 }
 

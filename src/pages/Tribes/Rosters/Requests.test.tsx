@@ -61,76 +61,32 @@ test('is left out when nothing is open, unless there is something to say about t
   await render();
   expect(container).toBeEmptyDOMElement();
   await render('Nothing is waiting.');
-  expect(container).toHaveTextContent('Membership requests');
+  expect(container).toHaveTextContent('Invitations');
   expect(container).toHaveTextContent('Nothing is waiting.');
   expect(container).not.toHaveTextContent('open');
 });
 
-test('a leader answers applications first and can withdraw an invitation', async () => {
-  state.applications = [
-    invitation(),
-    invitation({id: 7, inviter_id: null, kind: 'application', payer: 'personal', username: 'nova'}),
-  ];
+test('the leader can withdraw invitations but sees no legacy applications', async () => {
+  state.applications = [invitation(), invitation({id: 7, kind: 'application', username: 'nova'})];
   await render();
-  expect(container).toHaveTextContent('2 open');
-  expect(rows()).toEqual(['nova wants to join United States', 'kai is invited to United States']);
-  expect(container).toHaveTextContent('Fee now 40 TNB, paid from nova’s wallet');
-  await act(async () => button('Approve').click());
-  expect(action).toHaveBeenLastCalledWith('approve_join', {application_id: 7, max_fee: 40});
-  await act(async () => button('Decline').click());
-  expect(action).toHaveBeenLastCalledWith('reject_join', {application_id: 7});
+  expect(rows()).toEqual(['kai is invited to United States']);
   await act(async () => button('Withdraw').click());
-  expect(action).toHaveBeenLastCalledWith('withdraw_invite', {application_id: 5});
-  expect(button('Withdraw')).toHaveAccessibleName('Withdraw: kai is invited to United States');
+  expect(action).toHaveBeenCalledWith('withdraw_invite', {application_id: 5});
 });
-
-test('an applicant who pays agrees to a fee that rose before anything is charged', async () => {
-  state.viewer = {...state.viewer!, id: 99, is_participant: false, tribe_id: null, username: 'kai'};
-  state.applications = [invitation({inviter_id: null, kind: 'application', max_fee: 20, payer: 'personal'})];
-  await render();
-  expect(container).toHaveTextContent(
-    'The fee rose to 40 TNB. You agreed to 20 TNB, so nothing is charged until you agree to the new fee.',
-  );
-  await act(async () => button('Agree to 40 TNB').click());
-  expect(action).toHaveBeenCalledWith('confirm_fee', {application_id: 5, max_fee: 40});
-});
-
-test('an invited player sees the country and can still accept after the fee rose', async () => {
-  state.viewer = {...state.viewer!, id: 99, is_participant: false, tribe_id: null, username: 'kai'};
+test('a player can accept for free or decline without a house or room in the old tournament limit', async () => {
   state.applications = [invitation()];
+  state.viewer = {...state.viewer!, id: 99, is_participant: false, tribe_id: null, wallet_balance: 0};
+  state.tribes[0].shelter = 0;
+  state.tournament.player_count = 100;
   await render();
   expect(rows()).toEqual(['United States invited you']);
-  expect(container).toHaveTextContent(
-    'Invited by maya · Free for you: the 40 TNB fee is paid from United States’ treasury',
-  );
+  expect(container).not.toHaveTextContent('fee');
   await act(async () => button('Accept').click());
-  expect(action).toHaveBeenLastCalledWith('accept_invite', {application_id: 5, max_fee: 40});
+  expect(action).toHaveBeenCalledWith('accept_invite', {application_id: 5});
   await act(async () => button('Decline').click());
-  expect(action).toHaveBeenLastCalledWith('decline_invite', {application_id: 5});
-  // Sent at 20 TNB before the country grew: the invitation keeps that fee and nobody has to agree again
-  state.applications = [invitation({max_fee: 20})];
-  await render();
-  expect(container).toHaveTextContent('Free for you: the 20 TNB fee is paid from United States’ treasury');
-  expect(container).not.toHaveTextContent('The fee rose');
-  await act(async () => button('Accept').click());
-  expect(action).toHaveBeenLastCalledWith('accept_invite', {application_id: 5, max_fee: 20});
-});
-
-test('nothing can be answered once the tournament is over', async () => {
+  expect(action).toHaveBeenCalledWith('decline_invite', {application_id: 5});
   active = false;
-  state.applications = [invitation({inviter_id: null, kind: 'application', payer: 'personal'})];
   await render();
-  expect(button('Approve')).toBeDisabled();
+  expect(button('Accept')).toBeDisabled();
   expect(button('Decline')).toBeDisabled();
-});
-
-test('a leader cannot approve an applicant whose wallet no longer covers the fee', async () => {
-  state.applications = [
-    invitation({can_pay: false, id: 7, inviter_id: null, kind: 'application', payer: 'personal', username: 'nova'}),
-  ];
-  await render();
-  expect(container).toHaveTextContent('nova’s wallet no longer covers the fee. You can approve once they add TNB.');
-  expect(container).not.toHaveTextContent('from the treasury');
-  expect(button('Approve')).toBeDisabled();
-  expect(button('Decline')).not.toBeDisabled();
 });

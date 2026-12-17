@@ -27,13 +27,6 @@ const GROUPS: {status: TribesTournament['status']; title: string; label: string}
 // How often the time left on each card is worked out again
 const TICK = 10000;
 
-const capacity = (tournament: TribesTournament) => {
-  if (tournament.status === 'finished') return 'Completed';
-  if (tournament.status === 'active') return 'Open to new citizens';
-  if (tournament.player_count >= tournament.max_players) return 'Full';
-  return `${plural(tournament.max_players - tournament.player_count, 'place')} available`;
-};
-
 const Tournaments = () => {
   const [now, setNow] = useState(Date.now);
   const self = useSelector(getSelf);
@@ -45,14 +38,15 @@ const Tournaments = () => {
   }, []);
 
   const renderAction = (entry: TribesTournament) => {
-    let text = entry.is_participant ? 'Enter tournament' : 'View tournament';
+    const choosing = !entry.is_participant && entry.status !== 'finished';
+    let text = choosing ? 'Choose a country' : 'Enter tournament';
     if (entry.status === 'finished') text = 'View results';
     return (
       <S.Button
         $block
-        $secondary={!entry.is_participant || entry.status === 'finished'}
+        $secondary={entry.status === 'finished'}
         as={Link}
-        to={`/tribes/tournaments/${entry.id}/home`}
+        to={`/tribes/tournaments/${entry.id}/${choosing ? 'rosters' : 'home'}`}
       >
         {text} <ArrowRight size={16} />
       </S.Button>
@@ -113,18 +107,9 @@ const Tournaments = () => {
         {renderSchedule(entry)}
         <S.Capacity>
           <div>
-            <strong>
-              {entry.player_count} / {entry.max_players} players
-            </strong>
-            <span>{capacity(entry)}</span>
+            <strong>{plural(entry.player_count, 'player')}</strong>
+            <span>{entry.status === 'finished' ? 'Completed' : 'Open to new citizens'}</span>
           </div>
-          <S.CapacityTrack aria-hidden>
-            <S.CapacityFill
-              $full={entry.player_count >= entry.max_players}
-              $quiet={entry.status === 'finished'}
-              style={{width: `${Math.min(100, (entry.player_count / Math.max(1, entry.max_players)) * 100)}%`}}
-            />
-          </S.CapacityTrack>
         </S.Capacity>
         {renderAction(entry)}
       </S.TournamentDetails>
@@ -171,8 +156,8 @@ const Tournaments = () => {
         <S.Banner $tone="sky">
           <Users size={18} />
           <div>
-            Explore any tournament. The organizer places starting players in their real countries. You can play in
-            multiple tournaments, with one country in each.
+            Join any country for free before kickoff or during play. There’s no player limit. Choose one country per
+            tournament and vote while its election is open.
           </div>
         </S.Banner>
         {error && (

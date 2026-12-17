@@ -206,6 +206,7 @@ const Post: SFC<PostProps> = ({className, highlightedCommentId, inFeed = false, 
             <S.VideoPlayer
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
               allowFullScreen
+              loading="lazy"
               src={`https://www.youtube.com/embed/${youtubeVideoId}`}
               title="YouTube video player"
             />

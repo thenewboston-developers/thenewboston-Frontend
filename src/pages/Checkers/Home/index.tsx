@@ -1,21 +1,19 @@
-import {FormEvent, useCallback, useEffect, useRef, useState} from 'react';
-import {useDispatch, useSelector} from 'react-redux';
-import {useNavigate} from 'react-router-dom';
+import {FormEvent, useEffect, useState} from 'react';
+import {useSelector} from 'react-redux';
 import {mdiPlay, mdiSwordCross} from '@mdi/js';
 import Icon from '@mdi/react';
 
-import {createCheckersMatch, getCheckersMatches} from 'api/checkers';
-import {getAllUserWallets} from 'dispatchers/wallets';
+import {getCheckersMatches} from 'api/checkers';
 import {useIsAuthenticated} from 'hooks';
 import {getSelf} from 'selectors/state';
-import {upsertCheckersMatch} from 'store/checkers';
-import {AppDispatch, UserReadSerializer} from 'types';
+import {UserReadSerializer} from 'types';
 import {CheckersDifficulty, CheckersMatch, CheckersMode, CheckersStatus} from 'types/checkers';
 import {isCancellationError} from 'utils/errors';
 
 import {HopLoader, JumpScene, JumpTile, Matchup, MoveTile} from '../Emblems';
 import Hero from '../Hero';
 import Leaderboard from '../Leaderboard';
+import useCreateCheckersMatch from '../useCreateCheckersMatch';
 import {getErrorMessage, getPlayerName} from '../utils';
 
 import * as S from './Styles';
@@ -146,8 +144,6 @@ const TimeOptions = ({prefix}: {prefix: string}) => (
 );
 
 const Home = () => {
-  const [createError, setCreateError] = useState('');
-  const [creatingMode, setCreatingMode] = useState<CheckersMode | null>(null);
   const [error, setError] = useState('');
   const [history, setHistory] = useState<CheckersMatch[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -155,28 +151,11 @@ const Home = () => {
   const [opponent, setOpponent] = useState<UserReadSerializer | null>(null);
   const [retryKey, setRetryKey] = useState(0);
   const [stake, setStake] = useState('0');
-  const activeViewer = useRef<{authenticated: boolean; userId?: number | null}>({authenticated: false});
-  const creationLock = useRef(false);
-  const creationRequest = useRef<{id: string; signature: string} | null>(null);
-  const dispatch = useDispatch<AppDispatch>();
+  const {createError, createMatch, creatingMode} = useCreateCheckersMatch();
   const isAuthenticated = useIsAuthenticated();
-  const live = useRef(true);
-  const navigate = useNavigate();
   const self = useSelector(getSelf);
-  activeViewer.current = {authenticated: isAuthenticated, userId: self.id};
 
   useEffect(() => {
-    live.current = true;
-    return () => {
-      live.current = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    creationLock.current = false;
-    creationRequest.current = null;
-    setCreatingMode(null);
-    setCreateError('');
     setMine([]);
     setHistory([]);
     setOpponent(null);
@@ -241,55 +220,17 @@ const Home = () => {
     };
   }, [isAuthenticated, retryKey, self.id]);
 
-  const handleCreate = useCallback(
-    async (event: FormEvent<HTMLFormElement> | null, mode: CheckersMode) => {
-      event?.preventDefault();
-      if ((!isAuthenticated && mode !== 'computer') || creationLock.current) return;
-      const isCurrent = () =>
-        live.current &&
-        activeViewer.current.authenticated === isAuthenticated &&
-        activeViewer.current.userId === self.id;
-      setCreateError('');
-      if (mode === 'human' && (!opponent || opponent.id === self.id)) {
-        setCreateError(opponent ? 'Choose another member to challenge.' : 'Choose a member to challenge.');
-        return;
-      }
-      const form = event ? new FormData(event.currentTarget) : new FormData();
-      const amount = mode === 'human' ? Number(stake) : 0;
-      if (!Number.isSafeInteger(amount) || amount < 0 || amount > 1000000000) {
-        setCreateError('Enter a whole-number stake from 0 to 1,000,000,000 TNB.');
-        return;
-      }
-      creationLock.current = true;
-      setCreatingMode(mode);
-      try {
-        const data = {
-          difficulty: (form.get('difficulty') ?? 'normal') as CheckersDifficulty,
-          mode,
-          opponent_id: mode === 'human' ? opponent!.id : undefined,
-          stake_amount: amount,
-          time_limit_seconds: Number(form.get('time_limit_seconds') ?? 900),
-        };
-        const signature = JSON.stringify(data);
-        if (creationRequest.current?.signature !== signature)
-          creationRequest.current = {id: crypto.randomUUID(), signature};
-        const match = await createCheckersMatch({...data, request_id: creationRequest.current.id});
-        if (!isCurrent()) return;
-        creationRequest.current = null;
-        dispatch(upsertCheckersMatch(match));
-        if (amount) dispatch(getAllUserWallets()).catch(() => undefined);
-        navigate(`/checkers/matches/${match.id}`);
-      } catch (actionError) {
-        if (isCurrent()) setCreateError(getErrorMessage(actionError));
-      } finally {
-        if (isCurrent()) {
-          creationLock.current = false;
-          setCreatingMode(null);
-        }
-      }
-    },
-    [dispatch, isAuthenticated, navigate, opponent, self.id, stake],
-  );
+  const handleCreate = (event: FormEvent<HTMLFormElement>, mode: CheckersMode) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    createMatch({
+      difficulty: (form.get('difficulty') ?? 'normal') as CheckersDifficulty,
+      mode,
+      opponent_id: mode === 'human' ? opponent?.id : undefined,
+      stake_amount: mode === 'human' ? Number(stake) : 0,
+      time_limit_seconds: Number(form.get('time_limit_seconds') ?? 900),
+    });
+  };
 
   const activeMatches = mine.filter((match) => match.status !== 'pending');
   const challenges = mine.filter((match) => match.status === 'pending');
@@ -300,7 +241,7 @@ const Home = () => {
         <S.TextLink to="/games">← All games</S.TextLink>
         <S.Badge>Classic strategy · Think a move ahead</S.Badge>
       </S.Navigation>
-      <Hero isCreating={!!creatingMode} onPlay={() => handleCreate(null, 'computer')} />
+      <Hero isCreating={!!creatingMode} onPlay={() => createMatch()} />
       {createError && <S.Alert role="alert">{createError}</S.Alert>}
       <S.Boards>
         <S.Panel id="checkers-computer" tabIndex={-1}>

@@ -315,16 +315,18 @@ export const CreateListing = ({
             )}
           </S.PriceGuide>
         )}
-        <AccountField
-          country={selling ? countryStore(state.catalog, [item]) : undefined}
-          label={selling ? 'Sell from' : 'Pay from'}
-          mode={selling ? 'goods' : 'tnb'}
-          onChange={(next) => {
-            blockerRemedy('insufficient_materials', 'switch_material_source');
-            onAccount(next);
-          }}
-          value={account}
-        />
+        {state.viewer?.has_asset_access !== false && (
+          <AccountField
+            country={selling ? countryStore(state.catalog, [item]) : undefined}
+            label={selling ? 'Sell from' : 'Pay from'}
+            mode={selling ? 'goods' : 'tnb'}
+            onChange={(next) => {
+              blockerRemedy('insufficient_materials', 'switch_material_source');
+              onAccount(next);
+            }}
+            value={account}
+          />
+        )}
         <S.Total>
           <span>{selling ? 'You receive when it sells' : 'Set aside now'}</span>
           <strong>{total ? `${count(total)} TNB` : '—'}</strong>

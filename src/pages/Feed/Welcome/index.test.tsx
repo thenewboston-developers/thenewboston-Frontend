@@ -1,11 +1,17 @@
 import {act} from 'react';
 import {createRoot, Root} from 'react-dom/client';
-import {MemoryRouter, useLocation} from 'react-router-dom';
+import {Provider} from 'react-redux';
+import {MemoryRouter, Route, Routes, useLocation} from 'react-router-dom';
+import {configureStore} from '@reduxjs/toolkit';
 
+import {createCheckersMatch} from 'api/checkers';
+import checkers from 'store/checkers';
 import {captureAnalyticsEvent} from 'utils/analytics';
 
 import Welcome from '.';
 
+jest.mock('api/checkers', () => ({createCheckersMatch: jest.fn()}));
+jest.mock('axios', () => ({isAxiosError: () => false}));
 jest.mock('utils/analytics', () => ({captureAnalyticsEvent: jest.fn()}));
 jest.mock('utils/gameAnalytics', () => ({captureGameSignupClick: jest.fn()}));
 jest.mock('store', () => ({store: {getState: jest.fn()}}));
@@ -14,23 +20,48 @@ jest.mock('store', () => ({store: {getState: jest.fn()}}));
 
 let container: HTMLDivElement;
 let root: Root;
+let store: ReturnType<typeof createStore>;
+
+const createStore = () =>
+  configureStore({reducer: {authentication: () => ({accessToken: null}), checkers, self: () => ({id: null})}});
+const match = {guest_mode: true, id: 123, version: 1};
+const playButton = () =>
+  container.querySelector<HTMLButtonElement>('[data-ph-capture-attribute-click_target="play_checkers"]')!;
+const randomUUID = jest.fn();
 
 const Location = () => {
   const location = useLocation();
   return <output>{location.pathname + location.search}</output>;
 };
 
+const originalObserver = window.IntersectionObserver;
+const disconnect = jest.fn();
+const observe = jest.fn();
+let visibility: (entries: {isIntersecting: boolean}[]) => void;
+
 beforeEach(() => {
+  window.IntersectionObserver = jest.fn((callback) => {
+    visibility = callback;
+    return {disconnect, observe};
+  }) as unknown as typeof IntersectionObserver;
   jest.clearAllMocks();
+  randomUUID.mockReturnValue('6cee70ee-0bbd-444f-a997-8037953c7fc0');
+  Object.defineProperty(window, 'crypto', {configurable: true, value: {randomUUID}});
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
+  store = createStore();
   act(() =>
     root.render(
-      <MemoryRouter future={{v7_relativeSplatPath: true, v7_startTransition: true}}>
-        <Welcome />
-        <Location />
-      </MemoryRouter>,
+      <Provider store={store}>
+        <MemoryRouter future={{v7_relativeSplatPath: true, v7_startTransition: true}}>
+          <Routes>
+            <Route element={<Welcome />} path="/" />
+            <Route element={<div />} path="*" />
+          </Routes>
+          <Location />
+        </MemoryRouter>
+      </Provider>,
     ),
   );
 });
@@ -38,17 +69,73 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+  window.IntersectionObserver = originalObserver;
 });
 
-it('lets a visitor discover free games before creating an account', () => {
+it('records a guest offer when the shortcut becomes visible', () => {
+  expect(observe).toHaveBeenCalledWith(playButton());
+  visibility([{isIntersecting: false}]);
+  expect(captureAnalyticsEvent).not.toHaveBeenCalled();
+  visibility([{isIntersecting: true}]);
+  expect(captureAnalyticsEvent).toHaveBeenCalledWith('welcome_game_shown', {game: 'checkers'});
+  expect(disconnect).toHaveBeenCalledTimes(1);
+});
+
+it('opens a free guest board directly from home with the lobby defaults', async () => {
+  (createCheckersMatch as jest.Mock).mockResolvedValueOnce(match);
+  expect(playButton()).toHaveTextContent('Play Checkers');
+  expect(playButton()).toHaveTextContent('Free vs. computer');
+  await act(async () => playButton().click());
+
+  expect(createCheckersMatch).toHaveBeenCalledWith({
+    difficulty: 'normal',
+    mode: 'computer',
+    request_id: '6cee70ee-0bbd-444f-a997-8037953c7fc0',
+    stake_amount: 0,
+    time_limit_seconds: 900,
+  });
+  expect(store.getState().checkers.matchesById[123]).toEqual(match);
+  expect(container.querySelector('output')).toHaveTextContent('/checkers/matches/123');
+  expect(captureAnalyticsEvent).toHaveBeenCalledWith('welcome_action_clicked', {action: 'play_checkers'});
+  expect(captureAnalyticsEvent).toHaveBeenCalledWith('game_selected', {game: 'checkers', source: 'welcome'});
+});
+
+it('shows a recoverable error and retries a lost response without starting a second match', async () => {
+  (createCheckersMatch as jest.Mock).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(match);
+  await act(async () => playButton().click());
+  expect(container.querySelector('[role="alert"]')).toHaveTextContent('Please try again');
+  expect(playButton()).toBeEnabled();
+  await act(async () => playButton().click());
+  expect(randomUUID).toHaveBeenCalledTimes(1);
+  expect(container.querySelector('output')).toHaveTextContent('/checkers/matches/123');
+});
+
+it('locks a pending start and ignores a late response after the visitor navigates away', async () => {
+  let finish!: (value: typeof match) => void;
+  (createCheckersMatch as jest.Mock).mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = resolve;
+    }),
+  );
+  act(() => playButton().click());
+  expect(playButton()).toBeDisabled();
+  act(() => playButton().click());
+  expect(createCheckersMatch).toHaveBeenCalledTimes(1);
+  act(() => container.querySelector<HTMLAnchorElement>('a[href="/games"]')!.click());
+  await act(async () => finish(match));
+  expect(container.querySelector('output')).toHaveTextContent('/games');
+  expect(store.getState().checkers.matchesById).toEqual({});
+});
+
+it('keeps browsing the directory separate from starting Checkers', () => {
   const link = container.querySelector<HTMLAnchorElement>('a[href="/games"]')!;
 
-  expect(link).toHaveTextContent('Play free games');
-  expect(container).toHaveTextContent('No account needed to play against the computer.');
+  expect(link).toHaveTextContent('Browse games');
 
   act(() => link.click());
 
   expect(container.querySelector('output')).toHaveTextContent('/games');
+  expect(createCheckersMatch).not.toHaveBeenCalled();
   expect(captureAnalyticsEvent).toHaveBeenCalledWith('welcome_action_clicked', {action: 'play_free_games'});
 });
 

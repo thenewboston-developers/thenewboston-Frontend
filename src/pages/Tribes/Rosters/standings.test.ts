@@ -46,8 +46,8 @@ const stateWith = (battle: TribesState['battle'] = null) =>
 test('sets every country’s public strength and size side by side', () => {
   const rows = compareCountries(stateWith());
   expect(rows.map(({country: _, ...row}) => row)).toEqual([
-    {attack: 30, buildings: 3, citizens: 2, defense: 10, free: 1, land: 2, score: null},
-    {attack: 50, buildings: 1, citizens: 1, defense: 20, free: 0, land: 1, score: null},
+    {attack: 30, buildings: 3, citizens: 2, defense: 10, land: 2, score: null},
+    {attack: 50, buildings: 1, citizens: 1, defense: 20, land: 1, score: null},
   ]);
   expect(measuresFor(rows).map(({key}) => key)).toEqual(['attack', 'defense', 'land', 'buildings', 'citizens']);
 });

@@ -6,7 +6,7 @@
 //
 // Two places are whole pages, and open for anyone who clicks them. A marketplace opens the market, which is the same
 // one in every country. A town hall opens its country's government to a citizen, and the country's card to a visitor,
-// who applies to join there.
+// who can join there.
 
 import {MouseEvent, useEffect, useRef} from 'react';
 import {X} from 'lucide-react';
@@ -37,17 +37,15 @@ import * as W from './Styles';
 type Catalog = TribesState['catalog'];
 
 const NOTES: Record<string, string> = {
-  food_store:
-    'The country’s wheat, fish and meals. Citizens eat only the meals kept here. Move goods between it and your pack.',
+  food_store: 'The country’s wheat, fish and meals. Citizens eat only the meals kept here.',
   furnace:
     'Iron ingots are made here. Any number of citizens can work at it at once, and it can keep making them by itself.',
   marketplace:
     'Buy, sell and list goods and weapons. Every country’s marketplace opens the same market, with every listing in the world.',
-  shipping_depot:
-    'Goods sent to another country leave from here, out of your pack or out of the warehouse or the food store.',
-  treasury: 'The country’s TNB. Every citizen can deposit into it, and spend or withdraw what it holds.',
-  town_hall: 'Where your country is governed: its election, its citizens, and who is invited or allowed to join.',
-  warehouse: 'The country’s materials and tools. Move goods between it and your pack.',
+  shipping_depot: 'Send goods to another country from here.',
+  treasury: 'Citizens with access can deposit, spend or withdraw the country’s TNB.',
+  town_hall: 'Where your country is governed. See its citizens, elections and invitations.',
+  warehouse: 'The country’s materials and tools.',
   workshop:
     'Tools are made here. Any number of citizens can work at it at once, and it can keep making them by itself.',
 };
@@ -108,7 +106,8 @@ const Place = ({
   const page = isPage(item);
   const pickInput = usePickInput();
   const section = useRef<HTMLElement>(null);
-  const unlocks = unlockedBy(catalog, item);
+  const shared = state.viewer?.has_asset_access !== false;
+  const unlocks = shared ? unlockedBy(catalog, item) : [];
 
   const unlocked = unlocks.filter((entry) => choices.includes(entry));
   useBlockerTracking({
@@ -162,7 +161,7 @@ const Place = ({
   };
 
   const renderBody = () => {
-    if (item === 'school') return <Research {...panel} />;
+    if (item === 'school') return <Research {...panel} canPlay={canPlay && shared} />;
     if (item === 'treasury')
       return (
         <Coins act={act} busy={busy} closed={closedReason(state, tribe, canPlay, now)} state={state} tribe={tribe} />
@@ -177,7 +176,7 @@ const Place = ({
     if (isTown(catalog, item)) return null;
     return (
       <>
-        {own && building.status !== 'constructing' && (
+        {own && shared && building.status !== 'constructing' && (
           <Standing
             act={act}
             building={building}
@@ -202,10 +201,10 @@ const Place = ({
     );
   };
 
-  // Another country's town hall is where a visitor reads about that country and applies to join it
+  // Visitors can see a country's leadership and citizens before joining.
   const note =
     item === 'town_hall' && !own
-      ? `Where ${owner?.name ?? 'this country'} is governed. Its card says who leads it, who its citizens are and what joining costs.`
+      ? `Where ${owner?.name ?? 'this country'} is governed. See its leader, its citizens and how to join.`
       : NOTES[item];
 
   return (

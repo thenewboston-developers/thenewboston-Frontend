@@ -12,8 +12,6 @@ export interface CountryRow {
   citizens: number;
   country: Tribe;
   defense: number;
-  // Houses nobody lives in, which is what lets another player join
-  free: number;
   land: number;
   score: number | null;
 }
@@ -24,7 +22,7 @@ export const MEASURES: {key: Measure; name: string; note: string}[] = [
   {key: 'defense', name: 'Defense', note: 'Combined strength of the country’s defenses at full health'},
   {key: 'land', name: 'Land', note: 'Plots the country holds'},
   {key: 'buildings', name: 'Buildings', note: 'Buildings standing or being built, besides houses and the town'},
-  {key: 'citizens', name: 'Citizens', note: 'Citizens, out of the houses the country has'},
+  {key: 'citizens', name: 'Citizens', note: 'Number of citizens'},
 ];
 
 export const compareCountries = (state: TribesState): CountryRow[] => {
@@ -47,7 +45,6 @@ export const compareCountries = (state: TribesState): CountryRow[] => {
       citizens: country.members.length,
       country,
       defense: units.reduce((total, unit) => total + (catalog.defenses[unit.item] ?? 0) * unit.quantity, 0),
-      free: Math.max(0, country.shelter - country.members.length),
       land: plots.length,
       score: standings.get(country.id) ?? null,
     };

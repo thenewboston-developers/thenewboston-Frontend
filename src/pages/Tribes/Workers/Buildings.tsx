@@ -3,6 +3,7 @@
 // wagons reach needs nobody, and the rest wait for a citizen. A country with nothing built yet is shown how production
 // works instead.
 
+import {memo} from 'react';
 import {ArrowRight, CircleAlert, Factory, Hammer, Hand, Map, Moon, Pause, Repeat2, Sun, Truck} from 'lucide-react';
 
 import {TribesOutput, TribesPanelProps, TribesStandingOrder} from 'types/tribes';
@@ -259,4 +260,4 @@ const Buildings = ({go, state, tribe}: Pick<TribesPanelProps, 'go' | 'state' | '
   );
 };
 
-export default Buildings;
+export default memo(Buildings);

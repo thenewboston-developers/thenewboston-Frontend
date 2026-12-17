@@ -36,9 +36,16 @@ export const SingleImage = styled.img`
   border-radius: ${radii.medium};
   cursor: pointer;
   display: block;
+  height: auto;
   max-height: 600px;
   max-width: 100%;
-  object-fit: cover;
+  object-fit: contain;
+
+  /* The API may still be collecting the dimensions of an older upload. */
+  &:not([width]) {
+    aspect-ratio: auto 4 / 3;
+    width: 100%;
+  }
 
   &:focus-visible {
     box-shadow: ${shadows.focusRing};

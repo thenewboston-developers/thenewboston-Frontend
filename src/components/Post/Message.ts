@@ -96,8 +96,7 @@ const Message = styled.div`
 
   ${SingleImage} {
     max-height: 360px;
-    object-fit: contain;
-    width: auto;
+    object-position: left;
   }
 
   ${ActionsContainer} {

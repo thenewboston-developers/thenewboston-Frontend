@@ -79,6 +79,21 @@ afterEach(async () => {
   jest.useRealTimers();
 });
 
+test('the clock pauses in the background and catches up as soon as the tab is visible', async () => {
+  const hidden = jest.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+  await render();
+  const initial = api.now;
+  await act(async () => {
+    jest.advanceTimersByTime(5200);
+  });
+  expect(api.now).toBe(initial);
+  hidden.mockReturnValue(false);
+  await act(async () => {
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  expect(api.now).toBe(initial + 5200);
+});
+
 test('a rapid double click sends one payment request', async () => {
   await render();
   const response = deferred<TribesState>();

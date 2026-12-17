@@ -1,6 +1,6 @@
 import {Tribe, TribesInventory, TribesRemoval, TribesRemovalWork, TribesState} from 'types/tribes';
 
-import {count, label, sum} from '../common';
+import {count, label, participatingCitizens, sum} from '../common';
 import {placeName} from '../places';
 
 // A fact about the country that changes when one citizen leaves
@@ -28,31 +28,27 @@ export const goodsList = (catalog: TribesState['catalog'], goods: TribesInventor
       return (first < 0 ? Infinity : first) - (second < 0 ? Infinity : second) || a.item.localeCompare(b.item);
     });
 
-// What changes for the country besides the work: one citizen fewer changes the free houses, the fee, the meals and how the
-// treasury is shared out when the tournament ends
-export const removalEffects = (state: TribesState, country: Tribe): RemovalEffect[] => {
+// Removing a citizen changes food consumption and shares in the final treasury.
+export const removalEffects = (
+  state: TribesState,
+  country: Tribe,
+  member: Tribe['members'][number],
+): RemovalEffect[] => {
   const {catalog} = state;
   const citizens = country.members.length;
-  const left = Math.max(0, citizens - 1);
+  const eligible = participatingCitizens(country);
+  const left = Math.max(0, eligible - 1);
   const share = (value: number) => (value > 1 ? `1/${count(value)} each` : 'All of it');
+  const change = {after: count(citizens - 1), before: count(citizens), label: 'Citizens'};
+  if (member.has_asset_access === false) return [change];
   return [
-    {after: count(left), before: count(citizens), label: 'Citizens'},
-    {
-      after: count(Math.max(0, country.shelter - left)),
-      before: count(Math.max(0, country.shelter - citizens)),
-      label: 'Free houses',
-    },
-    {
-      after: `${count(left * catalog.immigration_per_member)} TNB`,
-      before: `${count(citizens * catalog.immigration_per_member)} TNB`,
-      label: 'Fee to join',
-    },
+    change,
     {
       after: count(left * catalog.food_per_member_day),
-      before: count(citizens * catalog.food_per_member_day),
+      before: count(eligible * catalog.food_per_member_day),
       label: 'Meals eaten a day',
     },
-    {after: share(left), before: share(citizens), label: 'Share of the treasury at the end'},
+    {after: share(left), before: share(eligible), label: 'Share of the treasury at the end'},
   ];
 };
 

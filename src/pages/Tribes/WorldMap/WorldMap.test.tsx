@@ -1,7 +1,7 @@
 import {act, ComponentProps} from 'react';
 import {createRoot, Root} from 'react-dom/client';
 
-import {TribesPlot, TribesState} from 'types/tribes';
+import {TribesFlight, TribesPlot, TribesState} from 'types/tribes';
 
 import {testState} from '../testState';
 import {palette} from '../theme';
@@ -197,6 +197,30 @@ afterEach(() => {
   act(() => root.unmount());
   container.remove();
   jest.restoreAllMocks();
+});
+
+test('the countdown updates without looking up plots again when only time changes', async () => {
+  const state = world();
+  const now = Date.parse(state.server_time);
+  state.attacks = [
+    {
+      id: 42,
+      attacker_id: 2,
+      lands_at: new Date(now + 120000).toISOString(),
+      status: 'in_flight',
+      target_item: 'farm',
+      target_plot_id: idAt(31, 13),
+      target_tribe_id: 1,
+    } as TribesFlight,
+  ];
+  await render({now}, state);
+  expect(container).toHaveTextContent('2m until landing');
+  const lookup = jest.spyOn(state.plots, 'find');
+  await render({now: now + 60000}, state);
+  expect(container).toHaveTextContent('1m until landing');
+  expect(lookup).not.toHaveBeenCalled();
+  await render({now: now + 60000, selectedId: idAt(31, 13)}, state);
+  expect(lookup).toHaveBeenCalled();
 });
 
 test('leaves vertical swipes to the page while every row of the world is in view', async () => {

@@ -447,8 +447,8 @@ const Military = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps)
             ) : (
               <>
                 <EmptyState scene="range" title="No weapons yet">
-                  Any citizen can build one on the country&apos;s land. The leader chooses a rival weapon or production
-                  building on the world map to attack.
+                  Citizens with shared access can build one on the country&apos;s land. The leader chooses a rival
+                  weapon or production building on the world map to attack.
                 </EmptyState>
                 {building && (
                   <S.Button $block onClick={() => go('world?build=weapons')} type="button">
@@ -588,8 +588,8 @@ const Military = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps)
         </S.Eyebrow>
         <h2>Build together. Strike when ready.</h2>
         <M.Lead>
-          Every citizen can build, repair and re-arm. The leader chooses one rival weapon or production building and
-          sees the exact forecast before launching. Attacks take two hours per plot.
+          Citizens with shared access can build, repair and re-arm. The leader chooses one rival weapon or production
+          building and sees the exact forecast before launching. Attacks take two hours per plot.
         </M.Lead>
       </S.Card>
       {!!state.nuclear_projects?.length && (

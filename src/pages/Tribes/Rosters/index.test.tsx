@@ -142,6 +142,31 @@ const citizens = () =>
     return [link.getAttribute('href'), link.textContent];
   });
 
+test('the leader can confirm access for new citizens even while voting is open', async () => {
+  const country = state.tribes[0];
+  country.members[1].has_asset_access = false;
+  country.elections = [{id: 1, closed: false, opens_at: '2026-12-09T00:00:00Z', closes_at: '2026-12-11T00:00:00Z'}];
+  await render();
+  const grant = () => container.querySelector<HTMLButtonElement>('[aria-label="Grant access to alex"]');
+  expect(container).toHaveTextContent('They can withdraw shared goods and TNB');
+  expect(removeButton('alex')).toBeDisabled();
+  await click(grant()!);
+  expect(action).not.toHaveBeenCalled();
+  await click(
+    Array.from(container.querySelectorAll('button')).find(
+      (element) => element.textContent === 'Confirm access for alex',
+    )!,
+  );
+  expect(action).toHaveBeenCalledWith('grant_asset_access', {user_id: 2});
+  country.members[1].has_asset_access = true;
+  await render();
+  expect(grant()).toBeNull();
+  country.members[1].has_asset_access = false;
+  country.leader_id = 4;
+  await render();
+  expect(grant()).toBeNull();
+});
+
 test('puts each citizen on a row that opens their profile, with the TNB they hold now', async () => {
   state.tribes[0].members = [
     {id: 2, username: 'alex', wallet_balance: 1250},
@@ -200,7 +225,7 @@ test('a removal is put to the leader with what stops, returns and is lost before
   expect(lost).toHaveTextContent('Lost for good');
   expect(Array.from(lost.querySelectorAll('li')).map((row) => row.textContent)).toEqual(['20 Timber', '20 Stone']);
   expect(effects).toHaveTextContent('Also changes for United States');
-  expect(effects).toHaveTextContent('Fee to join60 TNB40 TNB');
+  expect(effects).not.toHaveTextContent('Fee to join');
   expect(document.activeElement).toBe(dialogButton('Keep alex'));
 
   await click(dialogButton('Remove alex'));

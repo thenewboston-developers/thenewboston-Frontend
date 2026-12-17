@@ -485,7 +485,7 @@ const Jobs = (props: TribesPanelProps) => {
               <Landmark aria-hidden size={18} />
               <span>
                 <strong>Government jobs</strong> are paid from a country’s treasury, and the goods go to its warehouse
-                or food store. Any citizen can post or take down one.
+                or food store. Citizens with shared access can post or take down a government job.
               </span>
             </li>
             <li>

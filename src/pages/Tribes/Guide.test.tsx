@@ -200,13 +200,13 @@ test('the handbook uses tournament research times, school costs and the correct 
   expect(recipes).toHaveTextContent('On coastal land · Research at School 3');
 });
 
-test('membership distinguishes funded applications from invitations and explains who shares the treasury', async () => {
+test('membership explains open enrollment and voting, even with an old catalog', async () => {
   await render({...catalog(), immigration_per_member: 30});
   const citizens = container.querySelector('#guide-citizens')!;
-  expect(citizens).toHaveTextContent('Joining a country of 5 costs 150 TNB');
-  expect(citizens).toHaveTextContent('If you apply, you pay from your wallet on approval');
-  expect(citizens).toHaveTextContent('If you’re invited, the leader or the treasury pays instead');
-  expect(citizens).toHaveTextContent('you must agree to the higher price');
+  expect(citizens).toHaveTextContent('Every country is open, with no limit on citizens.');
+  expect(citizens).toHaveTextContent('When a ballot is open, any citizen can vote');
+  expect(citizens).not.toHaveTextContent('150 TNB');
+  expect(citizens).toHaveTextContent('Grant access beside your name');
   expect(citizens).toHaveTextContent('If removed, you stay enrolled');
   expect(container).toHaveTextContent('The highest score at the deadline wins');
   expect(container).toHaveTextContent('Unfilled buy orders and unpaid job rewards are refunded first');
@@ -215,7 +215,7 @@ test('membership distinguishes funded applications from invitations and explains
 test('weapons and defenses are built where they stand and nothing mentions an armory', async () => {
   await render(catalog());
   const battle = container.querySelector('#guide-battle')!;
-  expect(battle).toHaveTextContent('Any citizen can build, repair and re-arm');
+  expect(battle).toHaveTextContent('Citizens with shared access can build, repair and re-arm');
   expect(battle).toHaveTextContent('Weapons and defenses are built where they stand');
   expect(battle).toHaveTextContent('pick one from Weapons or Defense and place it on a tile');
   expect(battle).toHaveTextContent('Like a building, it can be finished at once with TNB while it is being built');

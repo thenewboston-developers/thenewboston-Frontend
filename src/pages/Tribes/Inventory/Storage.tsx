@@ -4,7 +4,7 @@ import {AlertTriangle, ArrowDownToLine, Info, Layers, Soup, UserRound} from 'luc
 import {Tribe, TribesAction, TribesStore} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
-import {count, label as itemLabel, plural} from '../common';
+import {count, label as itemLabel, participatingCitizens, plural} from '../common';
 import AnimatedNumber from '../components/AnimatedNumber';
 import Flag from '../components/Flag';
 import useBarTip, {BarPointer} from '../useBarTip';
@@ -200,7 +200,7 @@ const PlaceNote = ({
     return (
       <S.PlaceNote>
         <Soup aria-hidden size={14} />
-        {plural(tribe.food ?? 0, 'meal')} feed {plural(tribe.members.length, 'citizen')} for {daysText(days)}.
+        {plural(tribe.food ?? 0, 'meal')} feed {plural(participatingCitizens(tribe), 'citizen')} for {daysText(days)}.
       </S.PlaceNote>
     );
   let text = 'Stays with you if you change countries.';
