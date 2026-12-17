@@ -25,7 +25,8 @@ import Welcome from './Welcome';
 // Older posts are requested this far ahead of the reader, in pixels, so they are usually there on arrival
 const LOAD_AHEAD = 900;
 
-const getCountLabel = (count: number): string => `${count.toLocaleString()} new ${count === 1 ? 'post' : 'posts'}`;
+const getCountLabel = (count: number, isPartial = false): string =>
+  `${count.toLocaleString()}${isPartial ? '+' : ''} new ${count === 1 && !isPartial ? 'post' : 'posts'}`;
 
 const Feed: SFC = ({className}) => {
   const [missedIsAbove, setMissedIsAbove] = useState(false);
@@ -44,13 +45,15 @@ const Feed: SFC = ({className}) => {
   const unreadLine = useRef<HTMLDivElement>(null);
   const {getPosition, highlightedId, isFollowing, jumpToLatest, list, showMessage, trackScroll, viewport} =
     useFeedScroll(ready ? latest?.id : undefined, isAuthenticated && latest?.owner.id === self.id, initialPosition);
-  const {clearMissed, firstUnreadId, missedCount, newCount} = useUnread({
+  const {clearMissed, firstUnreadId, missed, newCount} = useUnread({
+    hasMore,
     isFollowing,
     isRefreshing,
     messages,
     ready,
     userId: self.id,
   });
+  const hasMissed = missed.count > 0;
   const days = useMemo(() => groupMessages(messages, firstUnreadId), [firstUnreadId, messages]);
 
   // In a layout effect, so the feed is remembered before the next page replaces its posts
@@ -66,8 +69,10 @@ const Feed: SFC = ({className}) => {
 
   // Only offer a way up when the unread posts reach beyond the top of the view. The line above them will do otherwise.
   useLayoutEffect(() => {
-    setMissedIsAbove(missedCount > 0 && !!unreadLine.current && !isInView(unreadLine.current));
-  }, [isInView, missedCount]);
+    const isAbove = hasMissed && !!unreadLine.current && !isInView(unreadLine.current);
+    setMissedIsAbove(isAbove);
+    if (hasMissed && !isAbove) clearMissed();
+  }, [clearMissed, hasMissed, isInView]);
 
   const loadAhead = useCallback(() => {
     const area = viewport.current;
@@ -114,7 +119,7 @@ const Feed: SFC = ({className}) => {
     trackScroll();
     loadAhead();
     // Nothing is missed anymore once the line that marks where it starts has come into view
-    if (missedCount && unreadLine.current && isInView(unreadLine.current)) clearMissed();
+    if (hasMissed && unreadLine.current && isInView(unreadLine.current)) clearMissed();
   };
 
   const renderHistory = () => {
@@ -173,7 +178,7 @@ const Feed: SFC = ({className}) => {
     if (!missedIsAbove) return null;
     return (
       <S.Missed {...analyticsTarget('jump_to_unread')} onClick={handleMissedClick} type="button">
-        <ArrowUp aria-hidden size={16} /> {getCountLabel(missedCount)} since your last visit
+        <ArrowUp aria-hidden size={16} /> {getCountLabel(missed.count, missed.isPartial)} since your last visit
       </S.Missed>
     );
   };

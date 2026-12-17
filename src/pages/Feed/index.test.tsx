@@ -174,15 +174,17 @@ it('keeps tipped posts visible and leaves out transfers, also the ones sent from
 it('applies changes as they happen, and loads the latest page only to make up for a lost connection', async () => {
   await render([message(2), message(1)]);
   expect(mockSocket.url).toContain('/ws/feed');
+  // Something can have been posted between loading the page and being connected
+  jest.mocked(getPosts).mockResolvedValueOnce(page([message(2), message(1)], '/next'));
   await act(async () => mockSocket.onopen!());
-  expect(getPosts).toHaveBeenCalledTimes(1);
+  expect(getPosts).toHaveBeenCalledTimes(2);
 
   await receive({post: message(3), type: 'create.post'});
   await receive({post: message(1, {content: 'Edited'}), type: 'update.post'});
   await receive({post_id: 2, type: 'delete.post'});
   expect(order()).toEqual(['Edited', 'Post 3']);
   await act(async () => jest.advanceTimersByTime(60000));
-  expect(getPosts).toHaveBeenCalledTimes(1);
+  expect(getPosts).toHaveBeenCalledTimes(2);
 
   await act(async () => mockSocket.onclose!());
   jest.mocked(getPosts).mockResolvedValueOnce(page([message(4), message(3)]));
@@ -191,6 +193,56 @@ it('applies changes as they happen, and loads the latest page only to make up fo
   jest.mocked(getPosts).mockResolvedValueOnce(page([message(5), message(4), message(3)]));
   await act(async () => mockSocket.onopen!());
   expect(order()).toEqual(['Post 3', 'Post 4', 'Post 5']);
+});
+
+it('loads the latest page once when the connection is there first', async () => {
+  let finish!: (value: any) => void;
+  jest.mocked(getPosts).mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = resolve;
+    }),
+  );
+  await mount();
+  await act(async () => mockSocket.onopen!());
+  await act(async () => finish(page([message(1)])));
+  expect(order()).toEqual(['Post 1']);
+  expect(getPosts).toHaveBeenCalledTimes(1);
+});
+
+it('still catches up when the connection returns during a request that fails, without leaving a hole', async () => {
+  await render([message(2), message(1)]);
+  jest.mocked(getPosts).mockResolvedValueOnce(page([message(2), message(1)], '/next'));
+  await act(async () => mockSocket.onopen!());
+
+  await act(async () => mockSocket.onclose!());
+  let fail!: (error: Error) => void;
+  jest.mocked(getPosts).mockReturnValueOnce(
+    new Promise((_resolve, reject) => {
+      fail = reject;
+    }),
+  );
+  await act(async () => jest.advanceTimersByTime(30000));
+  await act(async () => mockSocket.onopen!());
+  await receive({post: message(50), type: 'create.post'});
+  jest.mocked(getPosts).mockRejectedValueOnce(new Error('offline'));
+  await act(async () => fail(new Error('offline')));
+  expect(getPosts).toHaveBeenCalledTimes(4);
+  expect(order()).toEqual(['Post 1', 'Post 2', 'Post 50']);
+
+  jest.mocked(getPosts).mockResolvedValueOnce(page([message(50), message(49)], '/next'));
+  await act(async () => jest.advanceTimersByTime(30000));
+  expect(order()).toEqual(['Post 49', 'Post 50']);
+});
+
+it('works in a browser that does not let the site store anything', async () => {
+  jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+    throw new Error('Access denied');
+  });
+  jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new Error('Access denied');
+  });
+  await render([message(1)]);
+  expect(order()).toEqual(['Post 1']);
 });
 
 it('retries a failed first page, and aborts pending requests on navigation', async () => {
@@ -248,6 +300,23 @@ it('marks where the reader left off, and counts what arrives while they read fur
   expect(localStorage.getItem('feedLastRead:22')).toBe('6');
   expect(byText('new posts')).toBeUndefined();
   expect(container.querySelector('[role="separator"]')!.nextElementSibling).toHaveTextContent('Post 5');
+});
+
+it('tells how much was missed, and keeps the line in place while older posts are loading', async () => {
+  localStorage.setItem('feedLastRead:22', '2');
+  jest.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function rect(this: Element) {
+    const isLine = this.getAttribute('role') === 'separator';
+    // The line is above what is in view
+    return {bottom: isLine ? -100 : 500, height: 20, top: isLine ? -120 : 0} as DOMRect;
+  });
+  await render([message(5), message(4)]);
+  expect(byText('2+ new posts since your last visit')).toBeInTheDocument();
+  expect(container.querySelector('[role="separator"]')!.nextElementSibling).toHaveTextContent('Post 4');
+
+  jest.mocked(getPosts).mockResolvedValueOnce(page([message(3), message(2), message(1)]));
+  await scrollTo(400);
+  expect(container.querySelector('[role="separator"]')!.nextElementSibling).toHaveTextContent('Post 3');
+  expect(byText('3 new posts since your last visit')).toBeInTheDocument();
 });
 
 it('shows the number of new posts in the title of a tab in the background', async () => {

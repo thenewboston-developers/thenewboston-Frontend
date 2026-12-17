@@ -14,9 +14,12 @@ import {authorizationHeaders} from 'utils/authentication';
 
 const BASE_URL = `${process.env.REACT_APP_API_URL}/api/posts`;
 
-export const createPost = async (data: CreatePostRequest): Promise<PostReadSerializer> => {
+export const createPost = async (data: CreatePostRequest, timeout?: number): Promise<PostReadSerializer> => {
   try {
-    const response = await axios.post<PostReadSerializer>(BASE_URL, data, authorizationHeaders());
+    const response = await axios.post<PostReadSerializer>(BASE_URL, data, {
+      ...authorizationHeaders(),
+      timeout,
+    });
     return response.data;
   } catch (error) {
     throw error;

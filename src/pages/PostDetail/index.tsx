@@ -40,6 +40,8 @@ const PostDetail: SFC = ({className}) => {
   const isDeleted = !post && (loadStatus === 'notFound' || loadStatus === 'loaded');
 
   useEffect(() => {
+    const controller = new AbortController();
+
     (async () => {
       if (!postIdNumber) {
         displayErrorToast('Invalid post ID');
@@ -47,9 +49,12 @@ const PostDetail: SFC = ({className}) => {
       }
 
       try {
-        await dispatch(getPost(postIdNumber));
+        await dispatch(getPost(postIdNumber, controller.signal));
+        if (controller.signal.aborted) return;
         setLoadResult({postId: postIdNumber, status: 'loaded'});
       } catch (error) {
+        if (controller.signal.aborted) return;
+
         // Notifications and shared links can outlive the post they point to
         if (isNotFoundError(error)) {
           setLoadResult({postId: postIdNumber, status: 'notFound'});
@@ -60,6 +65,8 @@ const PostDetail: SFC = ({className}) => {
         displayErrorToast('Failed to load post');
       }
     })();
+
+    return () => controller.abort();
   }, [dispatch, postIdNumber]);
 
   // Members usually arrive from their notifications, signed-out visitors have none to go back to

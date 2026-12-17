@@ -35,8 +35,13 @@ import {isCancellationError} from 'utils/errors';
 import {extractErrorMessage} from 'utils/forms';
 import {getNextUrlFromState} from 'utils/urls';
 
+// Posts that are sent in the background wait for each other, so one that hangs must not hold up the rest for good
+const SEND_TIMEOUT = 30 * 1000;
+
 // The posts that are sent one after another arrive in that order
 let previousSend: Promise<unknown> = Promise.resolve();
+
+const getLatestId = (posts: {id: number}[]): number => Math.max(0, ...posts.map(({id}) => id));
 
 // The API sends the comments along with each post, the store keeps them apart
 const separateComments = ({results}: PaginatedResponse<PostReadSerializer>) => ({
@@ -44,8 +49,8 @@ const separateComments = ({results}: PaginatedResponse<PostReadSerializer>) => (
   posts: results.map(({comments, ...post}): Post => post),
 });
 
-export const createPost = (data: CreatePostRequest) => async (dispatch: AppDispatch) => {
-  const responseData = await _createPost(data);
+export const createPost = (data: CreatePostRequest, timeout?: number) => async (dispatch: AppDispatch) => {
+  const responseData = await _createPost(data, timeout);
   delete responseData.comments;
   dispatch(setPost(responseData));
 };
@@ -59,9 +64,11 @@ export const resetPosts = () => (dispatch: AppDispatch) => {
   dispatch(_resetPosts());
 };
 
-export const getPost = (postId: number) => async (dispatch: AppDispatch) => {
+export const getPost = (postId: number, abortSignal?: AbortSignal) => async (dispatch: AppDispatch) => {
   const responseData = await _getPost(postId);
   const {comments = [], ...postDetails} = responseData;
+  // By now the store may hold the posts of another page, which this one is not a part of
+  if (abortSignal?.aborted) return postDetails;
 
   if (comments.length) {
     dispatch(setComments(comments));
@@ -93,45 +100,60 @@ export const getPosts = (params?: GetPostsParams, abortSignal?: AbortSignal) => 
   }
 };
 
+// What was added, changed or removed during a request is more recent than the response, so it stays the way it is
+const isUntouched = <T>(before: T | undefined, now: T | undefined) => before === now;
+
 /**
  * Brings the loaded posts of the home feed in line with its latest page: new, changed and deleted posts and comments.
- * The socket reports the same changes as they happen, this makes up for the ones it missed. Posts and comments that
- * appeared while the request was on its way are left alone, since the response may be older than they are.
+ * The socket reports the same changes as they happen, this makes up for the ones it missed. `completeUntilId` is the
+ * last post before the time in which it may have missed some. Returns the latest post that the API knows about.
  */
-export const refreshFeed = (abortSignal: AbortSignal) => async (dispatch: AppDispatch) => {
-  const before = store.getState();
-  const page = await _getPosts('', {is_transfer: false}, abortSignal);
-  if (abortSignal.aborted) return;
+export const refreshFeed =
+  (abortSignal: AbortSignal, completeUntilId: number | null = null) =>
+  async (dispatch: AppDispatch): Promise<number | undefined> => {
+    const before = store.getState();
+    const page = await _getPosts('', {is_transfer: false}, abortSignal);
+    if (abortSignal.aborted) return;
 
-  const {comments, posts} = separateComments(page);
-  const commentIds = new Set(comments.map(({id}) => id));
-  const postIds = new Set(posts.map(({id}) => id));
-  const oldestId = page.next ? Math.min(...Array.from(postIds)) : 0;
-  const knownPosts = before.posts.posts.filter(({recipient}) => !recipient);
+    const now = store.getState();
+    const {comments, posts} = separateComments(page);
+    const commentIds = new Set(comments.map(({id}) => id));
+    const postIds = new Set(posts.map(({id}) => id));
+    const latestId = getLatestId(posts);
+    const oldestId = page.next ? Math.min(...Array.from(postIds)) : 0;
+    const postsBefore = new Map(before.posts.posts.map((post) => [post.id, post]));
+    const postsNow = new Map(now.posts.posts.map((post) => [post.id, post]));
+    const knownPosts = before.posts.posts.filter(({recipient}) => !recipient);
 
-  dispatch(
-    syncComments({
-      comments,
-      removedIds: Object.values(before.comments)
-        .filter(({id, post}) => postIds.has(post) && !commentIds.has(id))
-        .map(({id}) => id),
-    }),
-  );
+    dispatch(
+      syncComments({
+        comments: comments.filter(({id}) => isUntouched(before.comments[id], now.comments[id])),
+        removedIds: Object.values(before.comments)
+          .filter(({id, post}) => postIds.has(post) && !commentIds.has(id))
+          .map(({id}) => id),
+      }),
+    );
 
-  if (page.next && knownPosts.length && knownPosts.every(({id}) => id < oldestId)) {
-    // More was posted in the meantime than fits on a page. Start over instead of leaving a hole in the conversation.
-    dispatch(_resetPosts());
-    dispatch(setPosts({...page, results: posts}));
-    return;
-  }
+    const results = posts.filter(({id}) => isUntouched(postsBefore.get(id), postsNow.get(id)));
+    const isComplete = completeUntilId === null || completeUntilId >= oldestId;
+    if (page.next && knownPosts.length && (!isComplete || knownPosts.every(({id}) => id < oldestId))) {
+      // More was posted in the meantime than fits on a page. Start over instead of leaving a hole in the conversation.
+      dispatch(_resetPosts());
+      const touched = now.posts.posts.filter(
+        (post) => post.id >= oldestId && !isUntouched(postsBefore.get(post.id), post),
+      );
+      dispatch(setPosts({...page, results: [...touched, ...results]}));
+      return latestId;
+    }
 
-  dispatch(
-    syncPosts({
-      posts,
-      removedIds: knownPosts.filter(({id}) => id >= oldestId && !postIds.has(id)).map(({id}) => id),
-    }),
-  );
-};
+    dispatch(
+      syncPosts({
+        posts: results,
+        removedIds: knownPosts.filter(({id}) => id >= oldestId && !postIds.has(id)).map(({id}) => id),
+      }),
+    );
+    return latestId;
+  };
 
 /**
  * Sends a text post in the background. Until it has arrived, and when it fails, it is listed as an outgoing post.
@@ -143,7 +165,11 @@ export const sendPost =
     const outgoingPost = {content, created_date: new Date().toISOString(), error: null, key};
     dispatch(setOutgoingPost(outgoingPost));
 
-    const send = previousSend.then(() => dispatch(createPost({content, image_ids: []})));
+    const isListed = () => store.getState().outgoingPosts.some((post) => post.key === key);
+    const send = previousSend.then(async () => {
+      // Signing out empties the list, and the next user must not send what is left of it
+      if (isListed()) await dispatch(createPost({content, image_ids: []}, SEND_TIMEOUT));
+    });
     previousSend = send.catch(() => undefined);
 
     try {
@@ -151,7 +177,7 @@ export const sendPost =
       dispatch(unsetOutgoingPost(key));
     } catch (error: any) {
       // Gone when the post did arrive after all, or when its author signed out
-      if (!store.getState().outgoingPosts.some((post) => post.key === key)) return;
+      if (!isListed()) return;
 
       const data = error?.response?.data;
       const reason = extractErrorMessage(data?.content) ?? extractErrorMessage(data?.detail);

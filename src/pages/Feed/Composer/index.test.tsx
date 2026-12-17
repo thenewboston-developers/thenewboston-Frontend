@@ -155,6 +155,29 @@ describe('Feed composer', () => {
     expect(anotherField).toHaveFocus();
   });
 
+  it('forgets the draft of a post with an image that is published after its author left', async () => {
+    (createPostImage as jest.Mock).mockResolvedValue({id: 42});
+    const leaveWhileSending = async (nextDraft: string) => {
+      let finish!: () => void;
+      dispatch.mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+      );
+      await act(async () => root.render(<Composer onSent={onSent} />));
+      await type('Published');
+      await pasteImage();
+      await pressEnter();
+      await act(async () => root.render(null));
+      if (nextDraft) sessionStorage.setItem('feedDraft:5', nextDraft);
+      await act(async () => finish());
+      return sessionStorage.getItem('feedDraft:5') ?? '';
+    };
+    expect(await leaveWhileSending('')).toBe('');
+    expect(await leaveWhileSending('Something else')).toBe('Something else');
+    expect(onSent).not.toHaveBeenCalled();
+  });
+
   it('keeps a dropped image when its upload fails', async () => {
     (createPostImage as jest.Mock).mockRejectedValueOnce(new Error('Network error'));
     const drop = Object.assign(new Event('drop', {bubbles: true, cancelable: true}), {

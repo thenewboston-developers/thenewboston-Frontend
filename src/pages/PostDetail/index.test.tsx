@@ -91,6 +91,19 @@ describe('PostDetail', () => {
     expect(displayErrorToast).not.toHaveBeenCalled();
   });
 
+  it('stays silent about a post that fails to load after it was left', async () => {
+    let fail!: (error: Error) => void;
+    dispatch.mockReturnValue(
+      new Promise((_resolve, reject) => {
+        fail = reject;
+      }),
+    );
+    await render();
+    await act(async () => navigate('/'));
+    await act(async () => fail(new Error('offline')));
+    expect(displayErrorToast).not.toHaveBeenCalled();
+  });
+
   it('reports other failures without saying that the post was deleted', async () => {
     dispatch.mockRejectedValue({response: {status: 500}});
 

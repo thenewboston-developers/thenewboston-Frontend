@@ -25,15 +25,22 @@ const REMEMBERED_MESSAGES = 40;
 const useFeed = (userId: number | null) => {
   const [failed, setFailed] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(true);
+  // The last attempt to bring the loaded posts up to date failed
+  const [isStale, setIsStale] = useState(false);
   const [ready, setReady] = useState(false);
+  // The last post up to which none can be missing, or null when the socket has reported every one since
+  const completeUntilId = useRef<number | null>(null);
   const controller = useRef<AbortController | null>(null);
   const dispatch = useDispatch<AppDispatch>();
   const hasMore = useSelector(hasMorePosts);
   const isLoading = useSelector(isLoadingPosts);
   const isReturning = useNavigationType() === 'POP';
+  const isOnline = useRef(false);
   const isReady = useRef(false);
+  const isRefreshWanted = useRef(false);
   const isRequesting = useRef(false);
   const lastRefresh = useRef(0);
+  const latestId = useRef(0);
   const posts = useSelector(selectPosts);
   const rememberedFeed = useSelector(getRememberedFeed);
   const [initialFeed] = useState(() => {
@@ -53,28 +60,56 @@ const useFeed = (userId: number | null) => {
     const signal = controller.current?.signal;
     if (!signal || signal.aborted || isRequesting.current) return;
     isRequesting.current = true;
+    isRefreshWanted.current = false;
     setFailed(false);
     setIsRefreshing(true);
 
     try {
-      if (isReady.current) await dispatch(refreshFeed(signal));
-      else await dispatch(getPosts({is_transfer: false}, signal));
+      let loadedId: number | undefined;
+      if (isReady.current) loadedId = await dispatch(refreshFeed(signal, completeUntilId.current));
+      else {
+        const page = await dispatch(getPosts({is_transfer: false}, signal));
+        loadedId = page?.results[0]?.id;
+      }
       if (signal.aborted) return;
+
+      completeUntilId.current = isOnline.current && !isRefreshWanted.current ? null : (loadedId ?? 0);
       isReady.current = true;
       lastRefresh.current = Date.now();
+      setIsStale(false);
       setReady(true);
     } catch {
-      // Without a connection the loaded conversation can still be read, and the next refresh tries again
-      if (!signal.aborted && !isReady.current) setFailed(true);
+      if (signal.aborted) return;
+      // Without a connection the loaded conversation can still be read
+      if (isReady.current) setIsStale(true);
+      else setFailed(true);
     } finally {
       if (!signal.aborted) {
         isRequesting.current = false;
         setIsRefreshing(false);
       }
     }
+
+    if (isRefreshWanted.current) await refresh();
   }, [dispatch]);
 
-  const isConnected = useFeedSocket(refresh);
+  const isConnected = useFeedSocket({
+    onClose: () => {
+      isOnline.current = false;
+      completeUntilId.current ??= latestId.current;
+    },
+    onOpen: (isFirst) => {
+      isOnline.current = true;
+      // The response to a request that is on its way may be from before the connection. That is taken for granted the
+      // first time, when the two start together, to not load everything twice on each visit.
+      if (isRequesting.current) isRefreshWanted.current = !isFirst;
+      else refresh();
+    },
+  });
+
+  useLayoutEffect(() => {
+    latestId.current = messages[messages.length - 1]?.id ?? 0;
+  }, [messages]);
 
   // Before anything is drawn: the store may still hold the posts of another page
   useLayoutEffect(() => {
@@ -83,6 +118,7 @@ const useFeed = (userId: number | null) => {
       return;
     }
     dispatch(restoreFeed(isReturning ? Infinity : REMEMBERED_MESSAGES));
+    completeUntilId.current = Math.max(0, ...initialFeed.posts.map(({id}) => id));
     isReady.current = true;
     setReady(true);
     // Only the arrival counts
@@ -106,7 +142,7 @@ const useFeed = (userId: number | null) => {
       () => {
         if (!document.hidden && isReady.current) refresh();
       },
-      isConnected ? REFRESH_INTERVAL.connected : REFRESH_INTERVAL.disconnected,
+      isConnected && !isStale ? REFRESH_INTERVAL.connected : REFRESH_INTERVAL.disconnected,
     );
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
@@ -114,7 +150,7 @@ const useFeed = (userId: number | null) => {
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [isConnected, refresh]);
+  }, [isConnected, isStale, refresh]);
 
   const loadOlder = useCallback(async () => {
     const signal = controller.current?.signal;

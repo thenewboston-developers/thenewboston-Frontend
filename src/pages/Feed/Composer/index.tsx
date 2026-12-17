@@ -110,6 +110,8 @@ const Draft = ({autoFocus, onSent, storageKey}: DraftProps) => {
       return;
     }
     if (field.current) handleSent();
+    // The page was left in the meantime, where it can have been opened again to write something else
+    else if (loadText(storageKey) === content) saveText(storageKey, '');
   };
 
   const openPicker = () => picker.current?.click();
