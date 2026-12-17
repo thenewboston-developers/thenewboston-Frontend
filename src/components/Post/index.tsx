@@ -234,7 +234,9 @@ const Post: SFC<PostProps> = ({className, highlightedCommentId, post}) => {
             <S.TipAmounts tipAmounts={coin_transfer_amounts} />
           )}
         </S.ActionsContainer>
-        {isOpenCommentBox && <Comments highlightedCommentId={highlightedCommentId} postId={post.id} />}
+        {isOpenCommentBox && (
+          <Comments highlightedCommentId={highlightedCommentId} isPostOwner={isOwner} postId={post.id} />
+        )}
       </S.Container>
       {likesModalIsOpen ? (
         <PostLikesModal

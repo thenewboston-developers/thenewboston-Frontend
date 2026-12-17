@@ -3,12 +3,14 @@ import {createRoot, Root} from 'react-dom/client';
 import {useDispatch, useSelector} from 'react-redux';
 import {MemoryRouter} from 'react-router-dom';
 
-import Comments from '.';
+import {createComment} from 'dispatchers/comments';
+
+import Comments, {CommentsProps} from '.';
 
 jest.mock('axios', () => ({}));
+jest.mock('dispatchers/comments', () => ({createComment: jest.fn()}));
 jest.mock('hooks', () => ({
   ...jest.requireActual('hooks'),
-  useIsAuthenticated: () => false,
   useRequireAuthentication: () => jest.fn(),
 }));
 jest.mock('react-redux', () => ({useDispatch: jest.fn(), useSelector: jest.fn()}));
@@ -16,6 +18,7 @@ jest.mock('react-redux', () => ({useDispatch: jest.fn(), useSelector: jest.fn()}
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
 
 const POST_ID = 4;
+const currency = {id: 2, logo: '/tnb.png', ticker: 'TNB'};
 const owner = {avatar: null, id: 3, username: 'demo_maya'};
 const comments = Object.fromEntries(
   Array.from({length: 11}, (_, index) => {
@@ -41,21 +44,43 @@ let container: HTMLDivElement;
 let root: Root;
 let scrollIntoView: jest.Mock;
 
-const render = async (highlightedCommentId?: number) => {
-  await act(async () =>
-    root.render(
-      <MemoryRouter future={{v7_relativeSplatPath: true, v7_startTransition: true}}>
-        <Comments highlightedCommentId={highlightedCommentId} postId={POST_ID} />
-      </MemoryRouter>,
-    ),
-  );
-  // Images never load here, so the scroll waits for the longest wait for images above the comment
+const edit = async (name: string, value: string) => {
+  const field = container.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[name="${name}"]`)!;
+  const prototype = field instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
   await act(async () => {
-    jest.advanceTimersByTime(1500);
+    Object.getOwnPropertyDescriptor(prototype, 'value')!.set!.call(field, value);
+    field.dispatchEvent(new Event('input', {bubbles: true}));
   });
 };
 
+const render = async ({highlightedCommentId, isPostOwner = false}: Partial<CommentsProps> = {}) => {
+  if (highlightedCommentId) jest.useFakeTimers();
+  await act(async () =>
+    root.render(
+      <MemoryRouter future={{v7_relativeSplatPath: true, v7_startTransition: true}}>
+        <Comments highlightedCommentId={highlightedCommentId} isPostOwner={isPostOwner} postId={POST_ID} />
+      </MemoryRouter>,
+    ),
+  );
+  if (highlightedCommentId) {
+    // Images never load here, so the scroll waits for the longest wait for images above the comment
+    await act(async () => {
+      jest.advanceTimersByTime(1500);
+    });
+  }
+};
+
 const scrolledElements = () => scrollIntoView.mock.instances as unknown as HTMLElement[];
+
+const signIn = (activeCommentCurrency: typeof currency | null) => {
+  (useSelector as unknown as jest.Mock).mockImplementation((selector) =>
+    selector({authentication: {accessToken: 'token'}, comments, manager: {activeCommentCurrency}, self: {id: 1}}),
+  );
+};
+
+const submit = async () => {
+  await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Post comment"]')!.click());
+};
 
 const shownComments = () =>
   Array.from(container.querySelectorAll('a[href="/profile/3"]:not([aria-hidden])')).map(
@@ -63,7 +88,6 @@ const shownComments = () =>
   );
 
 beforeEach(() => {
-  jest.useFakeTimers();
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -71,7 +95,7 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = scrollIntoView;
   (useDispatch as unknown as jest.Mock).mockReturnValue(jest.fn());
   (useSelector as unknown as jest.Mock).mockImplementation((selector) =>
-    selector({comments, manager: {activeCommentCurrency: null}, self: {id: 1}}),
+    selector({authentication: {}, comments, manager: {activeCommentCurrency: null}, self: {id: 1}}),
   );
 });
 
@@ -79,6 +103,49 @@ afterEach(() => {
   act(() => root.unmount());
   container.remove();
   jest.useRealTimers();
+});
+
+it("only offers to select a tip currency on other people's posts", async () => {
+  signIn(null);
+  await render({isPostOwner: true});
+  expect(container).not.toHaveTextContent('Tip Currency');
+
+  await render();
+  expect(container).toHaveTextContent('Tip Currency');
+});
+
+it('lets the author comment without sending a previously entered tip', async () => {
+  signIn(currency);
+  await render();
+  await edit('price_amount', '25');
+  await render({isPostOwner: true});
+  expect(container.querySelector('[aria-label="Change tip currency"]')).toBeNull();
+  expect(container.querySelector('[name="price_amount"]')).toBeNull();
+
+  await edit('content', 'Update');
+  await submit();
+  expect(createComment).toHaveBeenCalledWith({
+    content: 'Update',
+    mentioned_user_ids: [],
+    post: POST_ID,
+    price_amount: null,
+    price_currency: null,
+  });
+});
+
+it("still sends the selected tip on someone else's post", async () => {
+  signIn(currency);
+  await render();
+  await edit('content', 'Thanks');
+  await edit('price_amount', '25');
+  await submit();
+  expect(createComment).toHaveBeenCalledWith({
+    content: 'Thanks',
+    mentioned_user_ids: [],
+    post: POST_ID,
+    price_amount: 25,
+    price_currency: currency.id,
+  });
 });
 
 it('shows the first comments and scrolls nowhere without a highlighted comment', async () => {
@@ -90,7 +157,7 @@ it('shows the first comments and scrolls nowhere without a highlighted comment',
 });
 
 it('shows comments up to the highlighted one and scrolls it into view', async () => {
-  await render(6);
+  await render({highlightedCommentId: 6});
 
   expect(shownComments()).toEqual(['Comment 1', 'Comment 2', 'Comment 3', 'Comment 4', 'Comment 5', 'Comment 6']);
   expect(container).toHaveTextContent('Show 4 more comments');
@@ -100,7 +167,7 @@ it('shows comments up to the highlighted one and scrolls it into view', async ()
 });
 
 it('shows every comment when the highlighted one is the last', async () => {
-  await render(11);
+  await render({highlightedCommentId: 11});
 
   expect(shownComments()).toHaveLength(11);
   expect(container).not.toHaveTextContent('more comments');

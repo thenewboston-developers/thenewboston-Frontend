@@ -21,12 +21,13 @@ import * as S from './Styles';
 
 export interface CommentsProps {
   highlightedCommentId?: number | null;
+  isPostOwner: boolean;
   postId: number;
 }
 
 const COMMENTS_PER_PAGE = 4;
 
-const Comments: SFC<CommentsProps> = ({className, highlightedCommentId, postId}) => {
+const Comments: SFC<CommentsProps> = ({className, highlightedCommentId, isPostOwner, postId}) => {
   const [commentDetails, setCommentDetails] = useState<TComment[]>([]);
   const [currencySelectModalIsOpen, toggleCurrencySelectModal] = useToggle(false);
   const [mentionedUsers, setMentionedUsers] = useState<UserReadSerializer[]>([]);
@@ -34,6 +35,7 @@ const Comments: SFC<CommentsProps> = ({className, highlightedCommentId, postId})
   const comments = useSelector(getComments);
   const dispatch = useDispatch<AppDispatch>();
   const isAuthenticated = useIsAuthenticated();
+  const canTip = isAuthenticated && !isPostOwner;
   const manager = useSelector(getManager);
   const requireAuthentication = useRequireAuthentication();
 
@@ -82,7 +84,7 @@ const Comments: SFC<CommentsProps> = ({className, highlightedCommentId, postId})
 
   const handleSubmit = async (values: FormValues, {resetForm}: FormikHelpers<FormValues>): Promise<void> => {
     try {
-      let price_amount = values.price_amount === '' ? null : parseInt(values.price_amount, 10);
+      let price_amount = canTip && values.price_amount !== '' ? parseInt(values.price_amount, 10) : null;
       let price_currency = manager.activeCommentCurrency?.id || null;
 
       if (price_amount && !price_currency) {
@@ -191,7 +193,7 @@ const Comments: SFC<CommentsProps> = ({className, highlightedCommentId, postId})
               </S.MentionTextareaWrapper>
               <S.ControlsWrapper>
                 <EmojiPicker field="content" setFieldValue={setFieldValue} value={values.content} />
-                {renderTipCurrencyControl(errors, touched)}
+                {canTip && renderTipCurrencyControl(errors, touched)}
                 <S.SendButton aria-label="Post comment" disabled={!dirty || isSubmitting || !isValid} type="submit">
                   {isSubmitting ? <Loader size={12} /> : <MdiIcon path={mdiSend} size="18px" />}
                 </S.SendButton>
@@ -219,7 +221,9 @@ const Comments: SFC<CommentsProps> = ({className, highlightedCommentId, postId})
           </S.Content>
         )}
       </S.Container>
-      {currencySelectModalIsOpen ? <CurrencySelectModal close={() => toggleCurrencySelectModal(false)} /> : null}
+      {canTip && currencySelectModalIsOpen ? (
+        <CurrencySelectModal close={() => toggleCurrencySelectModal(false)} />
+      ) : null}
     </>
   );
 };
