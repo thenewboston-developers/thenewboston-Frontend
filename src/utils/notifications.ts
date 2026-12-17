@@ -1,7 +1,7 @@
 import {NotificationType} from 'enums';
 import {Notification} from 'types';
 import {NotificationPayload} from 'types/notifications';
-import {getPostDetailPath} from 'utils/urls';
+import {getBountyPath, getPostDetailPath} from 'utils/urls';
 
 const MATCH_PATHS: {[type: string]: string} = {
   [NotificationType.BACKGAMMON_CHALLENGE]: '/backgammon/matches',
@@ -43,6 +43,18 @@ export const getNotificationPath = (payload: NotificationPayload): string | null
       return payload.challenge_id ? `/connect-five/challenges/${payload.challenge_id}` : '/connect-five/home';
     case NotificationType.EXCHANGE_ORDER_FILLED:
       return '/exchange/orders';
+    case NotificationType.MARKETPLACE_APPLICATION_ACCEPTED:
+    case NotificationType.MARKETPLACE_APPLICATION_RECEIVED:
+    case NotificationType.MARKETPLACE_APPLICATION_REJECTED:
+    case NotificationType.MARKETPLACE_ASSIGNMENT_ABANDONED:
+    case NotificationType.MARKETPLACE_BOUNTY_CLOSED:
+    case NotificationType.MARKETPLACE_BOUNTY_COMPLETED:
+    case NotificationType.MARKETPLACE_BOUNTY_EXPIRED:
+    case NotificationType.MARKETPLACE_DISPUTE_OPENED:
+    case NotificationType.MARKETPLACE_DISPUTE_RESOLVED:
+    case NotificationType.MARKETPLACE_REVISION_REQUESTED:
+    case NotificationType.MARKETPLACE_WORK_SUBMITTED:
+      return getBountyPath(payload.bounty.id);
     case NotificationType.POST_COMMENT:
       return getPostDetailPath(payload.post_id, typeof payload.comment === 'object' ? payload.comment?.id : null);
     case NotificationType.POST_COIN_TRANSFER:

@@ -25,6 +25,7 @@ import {getNotificationPath} from 'utils/notifications';
 import {splitMentions} from 'utils/strings';
 import {displayErrorToast} from 'utils/toasts';
 
+import {getMarketplaceView} from './marketplace';
 import * as S from './Styles';
 import {getTribesView} from './tribes';
 import {NotificationView} from './types';
@@ -225,6 +226,18 @@ const Notification: SFC<NotificationProps> = ({className, notification}) => {
           badge: {icon: mdiAccountPlus, kind: 'neutral'},
           summary: 'started following you',
         };
+      case NotificationType.MARKETPLACE_APPLICATION_ACCEPTED:
+      case NotificationType.MARKETPLACE_APPLICATION_RECEIVED:
+      case NotificationType.MARKETPLACE_APPLICATION_REJECTED:
+      case NotificationType.MARKETPLACE_ASSIGNMENT_ABANDONED:
+      case NotificationType.MARKETPLACE_BOUNTY_CLOSED:
+      case NotificationType.MARKETPLACE_BOUNTY_COMPLETED:
+      case NotificationType.MARKETPLACE_BOUNTY_EXPIRED:
+      case NotificationType.MARKETPLACE_DISPUTE_OPENED:
+      case NotificationType.MARKETPLACE_DISPUTE_RESOLVED:
+      case NotificationType.MARKETPLACE_REVISION_REQUESTED:
+      case NotificationType.MARKETPLACE_WORK_SUBMITTED:
+        return getMarketplaceView(payload);
       case NotificationType.TRIBES_APPLICATION_ANSWERED:
       case NotificationType.TRIBES_APPLICATION_RECEIVED:
       case NotificationType.TRIBES_ATTACK_INCOMING:

@@ -17,6 +17,7 @@ import {
   PATH_LEGACY_FEED,
   PATH_LUMEN_SWITCHBACK,
   PATH_MANCALA,
+  PATH_MARKETPLACE,
   PATH_NOTIFICATIONS,
   PATH_POST_DETAIL,
   PATH_PROFILE,
@@ -63,6 +64,10 @@ const PAGE_TITLES: [string, string][] = [
   ['/currencies/learn-more', 'Learn More | Currencies'],
   ['/exchange/learn-more', 'Learn More | Exchange'],
   ['/exchange/orders', 'Orders | Exchange'],
+  ['/marketplace/bounties', 'Bounties | Marketplace'],
+  ['/marketplace/create', 'Create Bounty | Marketplace'],
+  ['/marketplace/my-bounties', 'My Bounties | Marketplace'],
+  ['/marketplace/my-work', 'My Work | Marketplace'],
   ['/wallets/learn-more', 'Learn More | Wallets'],
   ['/tribes/guide', 'How to Play | Tribes'],
 ];
@@ -95,6 +100,7 @@ const SECTION_TITLES: [string, string][] = [
   [PATH_CASINO, 'Casino'],
   [PATH_CURRENCIES, 'Currencies'],
   [PATH_EXCHANGE, 'Exchange'],
+  [PATH_MARKETPLACE, 'Marketplace'],
   [PATH_TRIBES, 'Tournaments | Tribes'],
   [PATH_WALLETS, 'Wallets'],
 ];
@@ -126,6 +132,9 @@ const getTitle = (pathname: string, search: string, state: RootState): string | 
     const pair = state.assetPairs[trade.params.assetPairId];
     return pair ? `${pair.primary_currency.ticker} / ${pair.secondary_currency.ticker} | Exchange` : 'Trade | Exchange';
   }
+
+  const bounty = matchPath('/marketplace/bounties/:bountyId/*', pathname);
+  if (bounty) return `Bounty #${bounty.params.bountyId} | Marketplace`;
 
   const post = matchPath(PATH_POST_DETAIL, pathname);
   if (post) return `Post #${post.params.postId}`;

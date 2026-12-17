@@ -1,4 +1,4 @@
-import {POST_DETAIL_COMMENT_PARAM} from 'constants/paths';
+import {PATH_MARKETPLACE_ROOT, POST_DETAIL_COMMENT_PARAM} from 'constants/paths';
 import {Pagination} from 'types/pagination';
 
 /**
@@ -16,3 +16,8 @@ export const getNextUrlFromState = <T extends Pagination>(statePart: T): string 
 export const getPostDetailPath = (postId: number, commentId?: number | null): string => {
   return commentId ? `/posts/${postId}?${POST_DETAIL_COMMENT_PARAM}=${commentId}` : `/posts/${postId}`;
 };
+
+/**
+ * Gets the path of a marketplace bounty.
+ */
+export const getBountyPath = (bountyId: number): string => `${PATH_MARKETPLACE_ROOT}/bounties/${bountyId}`;

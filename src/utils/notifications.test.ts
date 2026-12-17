@@ -35,6 +35,25 @@ describe('getNotificationPath', () => {
     expect(path({notification_type: NotificationType.POST_COIN_TRANSFER, owner: user, post_id: 8})).toBe('/posts/8');
   });
 
+  it('opens the bounty of every marketplace notification', () => {
+    const bounty = {id: 31, reward: 250, title: 'Fix the login form'};
+    [
+      NotificationType.MARKETPLACE_APPLICATION_ACCEPTED,
+      NotificationType.MARKETPLACE_APPLICATION_RECEIVED,
+      NotificationType.MARKETPLACE_APPLICATION_REJECTED,
+      NotificationType.MARKETPLACE_ASSIGNMENT_ABANDONED,
+      NotificationType.MARKETPLACE_BOUNTY_CLOSED,
+      NotificationType.MARKETPLACE_BOUNTY_COMPLETED,
+      NotificationType.MARKETPLACE_BOUNTY_EXPIRED,
+      NotificationType.MARKETPLACE_DISPUTE_OPENED,
+      NotificationType.MARKETPLACE_DISPUTE_RESOLVED,
+      NotificationType.MARKETPLACE_REVISION_REQUESTED,
+      NotificationType.MARKETPLACE_WORK_SUBMITTED,
+    ].forEach((notificationType) => {
+      expect(path({actor: user, bounty, notification_type: notificationType})).toBe('/marketplace/bounties/31');
+    });
+  });
+
   it('opens the profile of a new follower', () => {
     expect(path({follower: user, notification_type: NotificationType.PROFILE_FOLLOW})).toBe('/profile/7');
   });

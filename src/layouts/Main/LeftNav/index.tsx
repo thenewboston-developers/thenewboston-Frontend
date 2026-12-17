@@ -1,9 +1,19 @@
 import {useSelector} from 'react-redux';
 import {useLocation} from 'react-router-dom';
-import {Bell, ChartCandlestick, Gamepad2, House, LogIn, LogOut, UserRound, Wallet} from 'lucide-react';
+import {
+  Bell,
+  BriefcaseBusiness,
+  ChartCandlestick,
+  Gamepad2,
+  House,
+  LogIn,
+  LogOut,
+  UserRound,
+  Wallet,
+} from 'lucide-react';
 
 import logo from 'assets/logo192.png';
-import {PATH_AUTHENTICATION, PATH_GAMES, PATH_HOME} from 'constants/paths';
+import {PATH_AUTHENTICATION, PATH_GAMES, PATH_HOME, PATH_MARKETPLACE_ROOT} from 'constants/paths';
 import {useIsAuthenticated} from 'hooks';
 import {Coins} from 'layouts/Main/icons';
 import {getSelf} from 'selectors/state';
@@ -78,6 +88,12 @@ const LeftNav: SFC = ({className}) => {
         )}
         <MenuLink icon={ChartCandlestick} rootPath="/exchange" text="Exchange" to="/exchange" />
         <MenuLink icon={Coins} rootPath="/currencies" text="Currencies" to="/currencies" />
+        <MenuLink
+          icon={BriefcaseBusiness}
+          rootPath={PATH_MARKETPLACE_ROOT}
+          text="Marketplace"
+          to={PATH_MARKETPLACE_ROOT}
+        />
         {isAuthenticated && <MenuLink icon={UserRound} rootPath={profilePath} text="Profile" to={profilePath} />}
         {isAuthenticated && <MenuLink icon={Wallet} rootPath="/wallets" text="Wallets" to="/wallets" />}
       </S.Menu>

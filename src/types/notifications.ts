@@ -361,6 +361,79 @@ export type TribesNotificationPayload =
   | TribesQueueEmptyPayload
   | TribesTournamentFinishedPayload;
 
+// Marketplace notifications name the bounty they are about. `actor` is null when the system or staff acted.
+interface MarketplaceNoticePayload {
+  actor: {avatar: string | null; id: number; username: string} | null;
+  bounty: {id: number; reward: number; title: string};
+}
+
+export interface MarketplaceApplicationAcceptedPayload extends MarketplaceNoticePayload {
+  notification_type: NotificationType.MARKETPLACE_APPLICATION_ACCEPTED;
+  work_deadline: string;
+}
+
+export interface MarketplaceApplicationReceivedPayload extends MarketplaceNoticePayload {
+  application_id: number;
+  estimated_days: number;
+  notification_type: NotificationType.MARKETPLACE_APPLICATION_RECEIVED;
+}
+
+export interface MarketplaceApplicationRejectedPayload extends MarketplaceNoticePayload {
+  notification_type: NotificationType.MARKETPLACE_APPLICATION_REJECTED;
+}
+
+export interface MarketplaceAssignmentAbandonedPayload extends MarketplaceNoticePayload {
+  notification_type: NotificationType.MARKETPLACE_ASSIGNMENT_ABANDONED;
+  refunded_amount: number;
+}
+
+export interface MarketplaceBountyClosedPayload extends MarketplaceNoticePayload {
+  notification_type: NotificationType.MARKETPLACE_BOUNTY_CLOSED;
+  status: 'cancelled' | 'expired';
+}
+
+export interface MarketplaceBountyCompletedPayload extends MarketplaceNoticePayload {
+  amount: number;
+  notification_type: NotificationType.MARKETPLACE_BOUNTY_COMPLETED;
+}
+
+export interface MarketplaceBountyExpiredPayload extends MarketplaceNoticePayload {
+  notification_type: NotificationType.MARKETPLACE_BOUNTY_EXPIRED;
+  refunded_amount: number;
+}
+
+export interface MarketplaceDisputeOpenedPayload extends MarketplaceNoticePayload {
+  notification_type: NotificationType.MARKETPLACE_DISPUTE_OPENED;
+}
+
+export interface MarketplaceDisputeResolvedPayload extends MarketplaceNoticePayload {
+  amount: number;
+  notification_type: NotificationType.MARKETPLACE_DISPUTE_RESOLVED;
+  resolution: 'refund' | 'release';
+}
+
+export interface MarketplaceRevisionRequestedPayload extends MarketplaceNoticePayload {
+  notification_type: NotificationType.MARKETPLACE_REVISION_REQUESTED;
+}
+
+export interface MarketplaceWorkSubmittedPayload extends MarketplaceNoticePayload {
+  notification_type: NotificationType.MARKETPLACE_WORK_SUBMITTED;
+  number: number;
+}
+
+export type MarketplaceNotificationPayload =
+  | MarketplaceApplicationAcceptedPayload
+  | MarketplaceApplicationReceivedPayload
+  | MarketplaceApplicationRejectedPayload
+  | MarketplaceAssignmentAbandonedPayload
+  | MarketplaceBountyClosedPayload
+  | MarketplaceBountyCompletedPayload
+  | MarketplaceBountyExpiredPayload
+  | MarketplaceDisputeOpenedPayload
+  | MarketplaceDisputeResolvedPayload
+  | MarketplaceRevisionRequestedPayload
+  | MarketplaceWorkSubmittedPayload;
+
 export type NotificationPayload =
   | BackgammonChallengePayload
   | BattleshipChallengePayload
@@ -371,6 +444,7 @@ export type NotificationPayload =
   | ExchangeOrderFilledPayload
   | HexChallengePayload
   | MancalaChallengePayload
+  | MarketplaceNotificationPayload
   | PostCoinTransferPayload
   | PostCommentPayload
   | PostLikePayload
