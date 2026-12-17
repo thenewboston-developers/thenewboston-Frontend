@@ -28,10 +28,16 @@ beforeEach(() => {
 
 test('the public catalog needs neither authentication headers nor a tournament', async () => {
   const {signal} = new AbortController();
-  const catalog = {land: {}, recipes: {}};
+  const catalog = {buildings: {}, defenses: {}, land: {}, recipes: {}, units: {}};
   jest.mocked(axios.get).mockResolvedValueOnce({data: catalog});
   expect(await getTribesCatalog(signal)).toEqual(catalog);
   expect(axios.get).toHaveBeenCalledWith(expect.stringMatching(/\/tribes\/catalog$/), {signal});
+});
+
+test.each(['recipes', 'buildings', 'units', 'defenses'])('the guide can retry a catalog missing %s', async (key) => {
+  const catalog = {buildings: {}, defenses: {}, recipes: {}, units: {}, [key]: undefined};
+  jest.mocked(axios.get).mockResolvedValueOnce({data: catalog, status: 200});
+  await expect(getTribesCatalog()).rejects.toThrow('Invalid Tribes catalog');
 });
 
 test('game reads and private pagination always carry the selected tournament ID', async () => {

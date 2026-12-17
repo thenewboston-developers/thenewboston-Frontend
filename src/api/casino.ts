@@ -14,8 +14,19 @@ const BASE_URL = `${process.env.REACT_APP_API_URL}/api/casino`;
 const config = () => ({...authorizationHeaders(), timeout: 15000});
 
 export const getCasino = async (signal?: AbortSignal): Promise<CasinoSummary> => {
-  const response = await axios.get<CasinoSummary>(BASE_URL, {...config(), signal});
-  return response.data;
+  const {data} = await axios.get<CasinoSummary>(BASE_URL, {...config(), signal});
+  // A bad refresh must leave the previous summary intact and pause new wagers.
+  if (
+    !Array.isArray(data?.games) ||
+    !data.games.every((game) => typeof game?.id === 'string') ||
+    typeof data.fund?.enabled !== 'boolean' ||
+    !Number.isFinite(data.fund.available) ||
+    !Number.isFinite(data.fund.balance) ||
+    !Number.isFinite(data.fund.reserved)
+  ) {
+    throw new Error('Invalid casino summary');
+  }
+  return data;
 };
 
 export const createCasinoCommitment = async (): Promise<CasinoCommitment> => {

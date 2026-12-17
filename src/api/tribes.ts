@@ -20,8 +20,12 @@ import {authorizationHeaders} from 'utils/authentication';
 const BASE_URL = `${process.env.REACT_APP_API_URL}/api/tribes`;
 
 export const getTribesCatalog = async (signal?: AbortSignal): Promise<TribesState['catalog']> => {
-  const response = await axios.get(`${BASE_URL}/catalog`, {signal});
-  return response.data;
+  const {data} = await axios.get<TribesState['catalog']>(`${BASE_URL}/catalog`, {signal});
+  const tables = [data?.recipes, data?.buildings, data?.units, data?.defenses];
+  if (tables.some((table) => !table || typeof table !== 'object' || Array.isArray(table))) {
+    throw new Error('Invalid Tribes catalog');
+  }
+  return data;
 };
 
 export const getTribesTournaments = async (signal?: AbortSignal, before?: number): Promise<TribesTournament[]> => {
