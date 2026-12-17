@@ -38,71 +38,10 @@ const STANDING = {
   rest: '#a8a293',
 };
 
-// A country card's apply button and the form it opens
-export const Apply = styled.div`
+export const Join = styled.div`
   display: grid;
   gap: 8px;
   margin-top: 16px;
-
-  > button svg {
-    transition: transform 0.2s ${easing.out};
-  }
-
-  > button[aria-expanded='true'] svg {
-    transform: rotate(180deg);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    > button svg {
-      transition: none;
-    }
-  }
-`;
-
-export const ApplyForm = styled.div`
-  background: ${palette.paper};
-  border: 1px solid ${palette.lineSoft};
-  border-radius: 12px;
-  padding: 0 14px 14px;
-
-  > form {
-    margin-top: 14px;
-  }
-`;
-
-// What joining costs, said on one line above what the player agrees to
-export const ApplyFee = styled.p`
-  align-items: baseline;
-  color: ${palette.muted};
-  display: flex;
-  font-size: 13px;
-  gap: 12px;
-  justify-content: space-between;
-  margin: 0;
-
-  > strong {
-    color: ${palette.text};
-    font-size: 15px;
-    font-variant-numeric: tabular-nums;
-    font-weight: 700;
-  }
-`;
-
-// What applying leads to, said inside the form the player is about to send
-export const ApplyNote = styled.p`
-  align-items: flex-start;
-  color: ${palette.muted};
-  display: flex;
-  font-size: 12.5px;
-  gap: 7px;
-  line-height: 1.5;
-  margin: 0;
-
-  > svg {
-    color: ${palette.faint};
-    flex-shrink: 0;
-    margin-top: 2px;
-  }
 `;
 
 export const Ballot = styled.fieldset`
@@ -590,6 +529,17 @@ export const Citizen = styled(Link)`
 `;
 
 // Says the row opens somewhere, and only shows on the row being pointed at
+export const CitizenActions = styled.div`
+  display: grid;
+  gap: 6px;
+  max-width: 48%;
+  button {
+    height: auto;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+`;
+
 export const CitizenGo = styled(ChevronRight)`
   color: ${palette.faint};
   flex-shrink: 0;
@@ -1050,24 +1000,6 @@ export const Facts = styled.div`
   margin-top: 18px;
 `;
 
-// A rule that holds for every country card below, said once under the section title
-export const GroupNote = styled.p`
-  align-items: flex-start;
-  color: ${palette.muted};
-  display: flex;
-  flex-basis: 100%;
-  font-size: 13px;
-  gap: 8px;
-  line-height: 1.55;
-  margin: 0;
-
-  > svg {
-    color: ${palette.faint};
-    flex-shrink: 0;
-    margin-top: 3px;
-  }
-`;
-
 export const GroupTitle = styled.div`
   align-items: baseline;
   display: flex;
@@ -1153,49 +1085,6 @@ export const Invite = styled.form`
     margin: 0;
     min-width: 0;
     padding: 0;
-  }
-`;
-
-// What the invitation will say. Every row is always there, so picking a player or a payer never changes its size.
-export const InviteSummary = styled.dl`
-  background: ${palette.paper};
-  border: 1px solid ${palette.lineSoft};
-  border-radius: 12px;
-  display: grid;
-  font-size: 13px;
-  gap: 9px 14px;
-  grid-template-columns: max-content minmax(0, 1fr);
-  margin: 0;
-  padding: 13px 14px;
-
-  dt {
-    color: ${palette.muted};
-    font-size: 10.5px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    padding-top: 2px;
-    text-transform: uppercase;
-  }
-
-  dd {
-    color: ${palette.text};
-    font-weight: 650;
-    margin: 0;
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-
-  dd small {
-    color: ${palette.muted};
-    display: block;
-    font-size: 12px;
-    font-weight: 500;
-    line-height: 1.45;
-  }
-
-  dd[data-tone='warn'],
-  dd[data-tone='warn'] small {
-    color: ${palette.goldDeep};
   }
 `;
 
@@ -1795,25 +1684,6 @@ export const RequestHead = styled.div`
   }
 `;
 
-export const RequestNote = styled.p`
-  align-items: flex-start;
-  background: ${palette.goldWash};
-  border-radius: 10px;
-  color: ${palette.goldDeep};
-  display: flex;
-  font-size: 12.5px;
-  font-weight: 600;
-  gap: 7px;
-  line-height: 1.5;
-  margin: 0;
-  padding: 8px 10px;
-
-  > svg {
-    flex-shrink: 0;
-    margin-top: 2px;
-  }
-`;
-
 export const Requests = styled.ul`
   list-style: none;
   margin: 0;
@@ -2067,51 +1937,6 @@ export const Split = styled.div`
   @media (max-width: 1100px) {
     grid-template-columns: minmax(0, 1fr);
   }
-`;
-
-// How a player gets into a tournament, one stage per row
-export const Stage = styled.li<{$now?: boolean}>`
-  align-items: flex-start;
-  display: flex;
-  gap: 12px;
-
-  > span:first-child {
-    align-items: center;
-    background: ${({$now}) => ($now ? palette.moss : palette.sand)};
-    border: 1px solid ${({$now}) => ($now ? palette.moss : palette.line)};
-    border-radius: 50%;
-    color: ${({$now}) => ($now ? palette.white : palette.muted)};
-    display: inline-flex;
-    flex-shrink: 0;
-    font-size: 12px;
-    font-weight: 700;
-    height: 26px;
-    justify-content: center;
-    width: 26px;
-  }
-
-  strong {
-    color: ${palette.text};
-    display: block;
-    font-size: 13.5px;
-    line-height: 1.4;
-  }
-
-  small {
-    color: ${palette.muted};
-    display: block;
-    font-size: 12.5px;
-    line-height: 1.55;
-    margin-top: 1px;
-  }
-`;
-
-export const Stages = styled.ol`
-  display: grid;
-  gap: 12px;
-  list-style: none;
-  margin: 16px 0;
-  padding: 0;
 `;
 
 export const Status = styled.span<{$tone: StatusTone}>`
@@ -2572,8 +2397,7 @@ export const Winner = styled.div`
   }
 `;
 
-// Another country's card. Its parts share rows with the cards beside it, so the Apply buttons sit level even when one
-// country has fewer citizens to list, and opening one card's form or results never moves another card's button.
+// Line up the join buttons before the citizen lists, whatever the size of each country.
 export const OtherCountry = styled(UCard)`
   display: grid;
   grid-row: span 5;
@@ -2593,15 +2417,15 @@ export const OtherCountry = styled(UCard)`
     grid-row: 2;
   }
 
-  > ${Citizens} {
+  > ${Join} {
     grid-row: 3;
   }
 
-  > ${Disclosure} {
+  > [data-citizens] {
     grid-row: 4;
   }
 
-  > ${Apply} {
+  > ${Disclosure} {
     grid-row: 5;
   }
 `;

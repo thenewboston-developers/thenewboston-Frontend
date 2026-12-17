@@ -3,7 +3,7 @@
 
 import {Tribe, TribesPlot, TribesState} from 'types/tribes';
 
-import {distance, isFacility} from '../common';
+import {isFacility} from '../common';
 
 type Catalog = TribesState['catalog'];
 
@@ -54,13 +54,28 @@ export const siteGroups = (catalog: Catalog, plot: TribesPlot): SiteGroup[] => {
 // leaves the map without resource filters, and so does one that says it only for the viewer's own plots: a map that
 // left out the rest of the world would look as if there were none there.
 export const worldResources = (state: TribesState) => {
-  if (!state.plots.length || !state.plots.every((plot) => plot.resources)) return [];
-  const found = new Set(
-    state.plots.flatMap((plot) =>
-      Object.entries(plot.resources ?? {}).flatMap(([item, tiles]) => (tiles > 0 ? [item] : [])),
-    ),
-  );
+  const found = new Set<string>();
+  for (const plot of state.plots) {
+    if (!plot.resources) return [];
+    Object.entries(plot.resources).forEach(([item, tiles]) => {
+      if (tiles > 0) found.add(item);
+    });
+  }
   return state.catalog.items.filter((item) => found.has(item));
+};
+
+// Index the eight neighbours of each owned plot once, instead of scanning the entire
+// country for every unclaimed square on the map and again for each resource filter.
+export const claimablePlots = (plots: TribesPlot[], tribe?: Tribe) => {
+  if (!tribe) return [];
+  const neighbours = new Set<string>();
+  plots.forEach((plot) => {
+    if (plot.tribe_id !== tribe.id) return;
+    for (let x = plot.x - 1; x <= plot.x + 1; x += 1) {
+      for (let y = plot.y - 1; y <= plot.y + 1; y += 1) neighbours.add(`${x}:${y}`);
+    }
+  });
+  return plots.filter((plot) => plot.tribe_id === null && !plot.claim && neighbours.has(`${plot.x}:${plot.y}`));
 };
 
 export const matchesFilter = (catalog: Catalog, filter: MapFilter, plot: TribesPlot) =>
@@ -70,12 +85,12 @@ export const matchesFilter = (catalog: Catalog, filter: MapFilter, plot: TribesP
 
 export const findMatches = (state: TribesState, filter: MapFilter, tribe?: Tribe): MapMatches => {
   const found = state.plots.filter((plot) => matchesFilter(state.catalog, filter, plot));
-  const mine = tribe ? state.plots.filter((plot) => plot.tribe_id === tribe.id) : [];
+  const ids = new Set(found.map((plot) => plot.id));
   const open = found.filter((plot) => plot.tribe_id === null);
   const own = tribe ? found.filter((plot) => plot.tribe_id === tribe.id).length : 0;
   return {
-    available: open.filter((plot) => !plot.claim && mine.some((entry) => distance(entry, plot) === 1)).length,
-    ids: new Set(found.map((plot) => plot.id)),
+    available: claimablePlots(state.plots, tribe).filter((plot) => ids.has(plot.id)).length,
+    ids,
     others: found.length - open.length - own,
     own,
     unclaimed: open.length,

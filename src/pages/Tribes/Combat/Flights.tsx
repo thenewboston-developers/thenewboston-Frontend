@@ -42,7 +42,8 @@ const Flights = ({
                 {needed
                   ? `Build or repair defenses for ${count(needed)} more health before it lands to keep the target untouched.`
                   : 'They currently stop the whole attack.'}{' '}
-                Any citizen can build defenses or queue repairs. The target stays put until every incoming attack lands.
+                Citizens with shared access can build defenses or queue repairs. The target stays put until every
+                incoming attack lands.
               </S.Hint>
             )}
             {go && (

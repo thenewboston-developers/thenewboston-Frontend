@@ -61,7 +61,7 @@ const CraftForm = ({act, asked: given, busy, canPlay, facility, go, now, state, 
   const asked = useAsked('craft', items, given);
   const [item, setItem] = useState<string | null>(asked.item);
   // Where the materials come from, once the player has said
-  const [picked, setPicked] = useState<TribesAccount | null>(null);
+  const [choice, setPicked] = useState<TribesAccount | null>(null);
   const [quantity, setQuantity] = useState('');
   // Feeding the country comes first, so the form opens on a meal
   const first = items.find((entry) => isMeal(state.catalog, entry)) ?? items[0];
@@ -72,6 +72,8 @@ const CraftForm = ({act, asked: given, busy, canPlay, facility, go, now, state, 
   const queue = workQueue(state, now);
   const seconds = recipeSeconds(state.catalog, tribe, chosen);
   // Until the player chooses, the country supplies the materials, unless only the pack holds enough of them
+  const shared = state.viewer?.has_asset_access !== false;
+  const picked = shared ? choice : 'personal';
   const source = picked ?? defaultSource(state, tribe, chosen, amount);
   const limit = craftLimit(state, tribe, chosen, source, queue);
   const name = label(chosen).toLowerCase();
@@ -177,7 +179,7 @@ const CraftForm = ({act, asked: given, busy, canPlay, facility, go, now, state, 
         </S.Note>
       );
     // Citizens eat from the food store only, and nothing moves a meal there from a pack but its owner
-    if (room.store === 'pack' && isMeal(state.catalog, chosen))
+    if (shared && room.store === 'pack' && isMeal(state.catalog, chosen))
       return (
         <S.Note $tone="warn" role="status">
           <TriangleAlert size={14} />
@@ -291,21 +293,23 @@ const CraftForm = ({act, asked: given, busy, canPlay, facility, go, now, state, 
             </S.RecipeTime>
           </S.Recipe>
         </S.Step>
-        <PlaceField
-          country={countryStore(state.catalog, materials)}
-          label="Take materials from"
-          name="source"
-          notes={{personal: renderHolds('personal'), tribe: renderHolds('tribe')}}
-          onChange={(next) => {
-            remedy('insufficient_materials', 'switch_material_source');
-            setPicked(next);
-          }}
-          short={{
-            personal: enough('personal') < Math.max(1, amount),
-            tribe: enough('tribe') < Math.max(1, amount),
-          }}
-          value={source}
-        />
+        {shared && (
+          <PlaceField
+            country={countryStore(state.catalog, materials)}
+            label="Take materials from"
+            name="source"
+            notes={{personal: renderHolds('personal'), tribe: renderHolds('tribe')}}
+            onChange={(next) => {
+              remedy('insufficient_materials', 'switch_material_source');
+              setPicked(next);
+            }}
+            short={{
+              personal: enough('personal') < Math.max(1, amount),
+              tribe: enough('tribe') < Math.max(1, amount),
+            }}
+            value={source}
+          />
+        )}
         <S.Step>
           <S.StepLabel>
             How many

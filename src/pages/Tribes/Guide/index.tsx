@@ -17,7 +17,6 @@ import {
   Shield,
   Sprout,
   Swords,
-  UserRound,
   Users,
   Vote,
   Warehouse,
@@ -128,7 +127,6 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
   const dailyFood = catalog?.food_per_member_day ?? 3;
   const fishRecipe = catalog?.recipes.smoked_fish ?? {inputs: {fish: 4}, seconds: 180, facility: null};
   const foodRoom = catalog?.store_room?.food_store ?? 5000;
-  const immigration = catalog?.immigration_per_member ?? 20;
   const legacyMap = catalog?.work_reach === null;
   const levels = catalog?.max_building_level ?? 5;
   const mealRecipe = catalog?.recipes.bread ?? {inputs: {wheat: 4}, seconds: 180, facility: null};
@@ -194,16 +192,17 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
         <div className="section-label">
           <span className="eyebrow">Start here</span>
           <h2 id="guide-start-title">Your first four moves</h2>
-          <p>
-            Before kickoff, the organizer assigns starting players for free. Joining later? Open Countries to apply.
-          </p>
+          <p>Choose any country for free before kickoff or while the tournament is running.</p>
         </div>
         <ol className="first-steps">
           <li>
             <span className="step-number">01</span>
             <Vote aria-hidden size={25} />
             <h3>Meet your country</h3>
-            <p>Vote in Countries before kickoff. Once play starts, check Overview for your country’s food supply.</p>
+            <p>
+              Vote in an open election on the Countries page or at the town hall. Check Overview for your country’s food
+              supply.
+            </p>
           </li>
           <li>
             <span className="step-number">02</span>
@@ -322,9 +321,9 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                   your country how to make it.
                 </li>
                 <li>
-                  Any citizen can start a project using their pack or the country’s stores. Research consumes one
-                  prototype’s ingredients and unlocks the recipe for everyone. Make the item separately once you know
-                  it.
+                  Citizens with shared access can start a project using their pack or the country’s stores. Research
+                  consumes one prototype’s ingredients and unlocks the recipe for everyone. Make the item separately
+                  once you know it.
                 </li>
                 <li>
                   Only one research project can be queued or running per country. It uses your personal queue and cannot
@@ -375,8 +374,8 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                   it on Work and between the two maps on World.
                 </li>
                 <li>
-                  Any citizen can pay TNB to finish construction, upgrades, repairs and re-arming early. Choose Finish
-                  now on the plot map or in the work queue.
+                  Citizens with shared access can pay TNB to finish construction, upgrades, repairs and re-arming early.
+                  Choose Finish now on the plot map or in the work queue.
                 </li>
                 <li>
                   Finish now costs 1 TNB per remaining minute, rounded up. Time waiting in the queue counts. Check the
@@ -498,7 +497,7 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 <li>
                   <i className="legend-house" />
                   <strong>House</strong>
-                  <small>2 × 2 · home for one citizen</small>
+                  <small>2 × 2 · permanent home</small>
                 </li>
                 <li>
                   <i className="legend-farm" />
@@ -672,8 +671,8 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                   before it can feed anyone.
                 </li>
                 <li>
-                  Use Inventory to see your pack and both country stores together. Any citizen can withdraw country
-                  goods or treasury TNB. The country records each transfer.
+                  Use Inventory to see your pack and both country stores together. Citizens with shared access can
+                  withdraw country goods or treasury TNB. The country records each transfer.
                 </li>
               </ul>
             </Detail>
@@ -690,8 +689,8 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 </li>
                 <li>
                   Buy orders set aside TNB. Sell listings reserve goods in their original storage. Use My listings to
-                  cancel your own orders. Any citizen can cancel country goods listings. Only the leader manages country
-                  weapon listings.
+                  cancel your own orders. Citizens with shared access can cancel country goods listings. Only the leader
+                  manages country weapon listings.
                 </li>
               </ul>
             </Detail>
@@ -712,8 +711,9 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                   its stores.
                 </li>
                 <li>
-                  Only you can take down your personal job. Any citizen can take down a job for their country. Unpaid
-                  rewards return to the original wallet or treasury at cancellation or when the tournament ends.
+                  Only you can take down your personal job. Citizens with shared access can take down a job for their
+                  country. Unpaid rewards return to the original wallet or treasury at cancellation or when the
+                  tournament ends.
                 </li>
               </ul>
             </Detail>
@@ -722,7 +722,7 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
       </section>
       <section className="guide-chapter" id="guide-citizens">
         <ChapterHeading number="03" title="A country is its citizens.">
-          More hands help you grow. Houses, food and trust keep everyone together.
+          Choose a country, elect a leader and work together to keep everyone fed.
         </ChapterHeading>
         <div className="citizen-board">
           <div className="election-story">
@@ -767,37 +767,22 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
               <span className="fact-icon">
                 <House aria-hidden size={24} />
               </span>
-              <span className="eyebrow">Make room first</span>
-              <h3>
-                One house.
-                <br /> One citizen.
-              </h3>
-              <div aria-label="One house holds one citizen" className="house-citizen" role="img">
-                <House aria-hidden size={22} />
-                <span aria-hidden>=</span>
-                <UserRound aria-hidden size={22} />
-              </div>
+              <span className="eyebrow">Getting started</span>
+              <h3>Join for free</h3>
               <p>
-                You start with one house per citizen. Build a spare house before accepting another player, and plan for
-                the extra meals.
+                Every country is open, with no limit on citizens. You need neither a spare house nor an invitation.
+                Citizens with shared access eat from the food store and share the final payout.
               </p>
             </article>
             <article>
               <span className="fact-icon">
                 <Crown aria-hidden size={24} />
               </span>
-              <span className="eyebrow">The joining fee</span>
-              <div className="immigration-formula">
-                <strong>{immigration}</strong>
-                <span>
-                  × population
-                  <br />
-                  of the receiving country
-                </span>
-              </div>
+              <span className="eyebrow">Citizenship</span>
+              <h3>Vote as soon as you join</h3>
               <p>
-                Joining a country of 5 costs <strong>{5 * immigration} TNB</strong>. If you apply, you pay from your
-                wallet on approval. If you’re invited, the leader or the treasury pays instead.
+                When a ballot is open, any citizen can vote, including someone who just joined. You can belong to one
+                country per tournament and play in several tournaments at once.
               </p>
             </article>
           </div>
@@ -806,20 +791,20 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
           <Detail title="Leader powers and election rules">
             <ul>
               <li>
-                The organizer assigns starting citizens to real countries for free. Starting countries have a house for
-                each of those citizens and three days of meals for them in the food store.
+                Select a country before kickoff to vote in the first election. If you join during play, look for an open
+                ballot at the town hall or on the Countries page.
               </li>
               <li>
-                Some tournaments have only the kickoff election. Check the schedule for later votes. Only current
-                citizens’ votes for current citizens count at close.
+                Check the schedule for later votes. Joining a country without a leader during play opens a ballot if
+                needed. Only current citizens’ votes for current citizens count at close.
               </li>
               <li>
-                Ties choose randomly among tied candidates. With no votes, a current citizen is selected at random.
+                A random draw breaks ties. If nobody votes, a random citizen wins, except in an extra enrollment
+                election where a sitting leader keeps the role.
               </li>
               <li>
-                The leader reviews applications, invites and removes citizens, manages demolition and directs attacks.
-                Any citizen can build. Leaders cannot remove citizens during an election or move countries until a
-                successor takes over.
+                The leader invites and removes citizens, manages demolition and directs attacks. Leaders cannot remove
+                citizens during an election or move countries until a successor takes over.
               </li>
               <li>
                 Any citizen can propose a replacement at the town hall. More than half of all citizens must vote in
@@ -831,17 +816,18 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
           <Detail title="Joining, moving and leaving">
             <ul>
               <li>
-                After kickoff, open Countries and choose Apply to join or Apply to move here. You stay in your current
-                country while you wait. You can have only one pending application or invitation.
+                Select Choose a country on the tournament card, then Join on the country you want. You become a citizen
+                immediately. Leaders can also send free invitations.
               </li>
               <li>
-                Have enough TNB in your wallet before you apply. If the fee rises while you wait, you must agree to the
-                higher price before the leader can approve you. If it falls, you pay the lower fee.
+                Joining before kickoff, accepting an invitation or becoming leader gives you access to shared assets.
+                Otherwise, ask the leader to select Grant access beside your name at the town hall. Until then you can
+                vote, chat, gather, craft from your pack and trade with your own goods and wallet.
               </li>
+              <li>During play the last citizen must wait for someone else to join before moving away.</li>
               <li>
-                Leaders can invite players who are not enrolled in the tournament. The fee cannot exceed the amount
-                quoted in the invitation. Joining requires a free house, funds and room in the tournament for a new
-                player.
+                To switch countries, select Move to on another country’s card and confirm. Your vote in the old
+                country’s open election is withdrawn. You can vote in your new country’s open election.
               </li>
               <li>
                 A move or removal ends your unfinished work. Unused country materials and land funds go back to the
@@ -849,7 +835,7 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
               </li>
               <li>
                 You keep your wallet, pack and personal listings. Country property stays behind. If removed, you stay
-                enrolled and can apply to join a country again.
+                enrolled and can join a country again for free.
               </li>
             </ul>
           </Detail>
@@ -857,8 +843,8 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
       </section>
       <section className="guide-chapter" id="guide-battle">
         <ChapterHeading number="04" title="Choose when to strike.">
-          Any citizen can build, repair and re-arm. The leader chooses a rival weapon or production building and
-          launches an attack.
+          Citizens with shared access can build, repair and re-arm. The leader chooses a rival weapon or production
+          building and launches an attack.
         </ChapterHeading>
         <div className="battle-board">
           <div className="battle-intro">
@@ -958,9 +944,9 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 countries it would reach.
               </li>
               <li>
-                Any citizen can build one, with materials from their pack or the warehouse. It belongs to the country.
-                Cancelling returns the materials. Like a building, it can be finished at once with TNB while it is being
-                built.
+                Citizens with shared access can build one, with materials from their pack or the warehouse. It belongs
+                to the country. Cancelling returns the materials. Like a building, it can be finished at once with TNB
+                while it is being built.
               </li>
               <li>
                 Check the recipe’s research level and required facility first. A workshop is enough for some recipes.
@@ -1005,10 +991,11 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
               <li>
                 Damaged equipment works at full strength until its health reaches zero. Then weapons cannot fire,
                 defenses stop nothing and production buildings stop producing, but stored goods can still be collected.
-                Nothing is destroyed and knocked-out targets cannot be attacked again until repaired. Any citizen can
-                queue a repair. From zero it costs half the ingredients and time, using the latest upgrade for a
-                building above level one. Partial damage costs that share, rounded up. Re-arming costs half a weapon’s
-                ingredients and build time. Both jobs can be finished early with TNB. Repairs never happen on their own.
+                Nothing is destroyed and knocked-out targets cannot be attacked again until repaired. Citizens with
+                shared access can queue a repair. From zero it costs half the ingredients and time, using the latest
+                upgrade for a building above level one. Partial damage costs that share, rounded up. Re-arming costs
+                half a weapon’s ingredients and build time. Both jobs can be finished early with TNB. Repairs never
+                happen on their own.
               </li>
               <li>
                 You must belong to a country at the end to qualify for awards. The results name the top gatherer,
@@ -1016,11 +1003,11 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
               </li>
               <li>
                 Unfilled buy orders and unpaid job rewards are refunded first. Each country splits its remaining
-                treasury among its current citizens regardless of rank.
+                treasury among current citizens with shared access, regardless of rank.
               </li>
               <li>
-                Land, opening-market purchases, immigration and speed-ups fund shared computer-game win rewards.
-                Tournament goods expire at the end.
+                Land, opening-market purchases and speed-ups fund shared computer-game win rewards. Tournament goods
+                expire at the end.
               </li>
             </ul>
           </Detail>

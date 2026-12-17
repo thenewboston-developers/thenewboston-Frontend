@@ -73,7 +73,11 @@ const Transfer = ({
   const amountInput = useRef<HTMLInputElement>(null);
   const formId = useId();
 
-  const {from, item} = selection;
+  const {item} = selection;
+  // A link from a country stack can outlive the player's access to it.
+  const restricted = !!tribe && state.viewer?.has_asset_access === false;
+  const unavailable = restricted ? 'Access required' : 'No country';
+  const from = restricted ? 'pack' : selection.from;
   const amount = Number(quantity) || 0;
   const countries = state.tribes.filter((entry) => entry.id !== tribe?.id).sort(byName((entry) => entry.name));
   const country = countries.find((entry) => entry.id === countryId);
@@ -202,9 +206,10 @@ const Transfer = ({
     <S.Card aria-labelledby={`${formId}-title`}>
       <h2 id={`${formId}-title`}>Send goods to another country</h2>
       <S.Muted>
-        {tribe
+        {tribe && !restricted
           ? `From your pack or ${possessive(tribe.name)} storage to another country's warehouse or food store.`
           : "From your pack to another country's warehouse or food store."}
+        {restricted && ' Ask your leader for access to send goods from shared storage.'}
       </S.Muted>
       <S.Composer noValidate onSubmit={handleSubmit}>
         <S.ComposerGrid>
@@ -255,7 +260,7 @@ const Transfer = ({
                 <S.Option $place={store}>
                   <input
                     checked={from === 'country'}
-                    disabled={!!closed || !tribe}
+                    disabled={!!closed || !tribe || restricted}
                     name={`${formId}-from`}
                     onChange={() => handleSelect({from: 'country', item})}
                     type="radio"
@@ -265,7 +270,7 @@ const Transfer = ({
                     <ItemIcon item={store} size={26} />
                     <span>
                       {PLACE_NAMES[store]}
-                      <small>{tribe ? `${count(good?.country)} free` : 'No country'}</small>
+                      <small>{tribe && !restricted ? `${count(good?.country)} free` : unavailable}</small>
                     </span>
                   </span>
                 </S.Option>

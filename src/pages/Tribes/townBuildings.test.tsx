@@ -231,7 +231,7 @@ describe('the marketplace', () => {
 describe('the town hall', () => {
   const application = {
     id: 5,
-    kind: 'application' as const,
+    kind: 'invitation' as const,
     payer: 'personal' as const,
     status: 'pending',
     tribe_id: 1,
@@ -239,7 +239,7 @@ describe('the town hall', () => {
     username: 'newcomer',
   };
 
-  test('holds the country’s election, its citizens and the leader’s invitations and requests', async () => {
+  test('holds the country’s election, its citizens and the leader’s invitations', async () => {
     withTowns();
     state.applications = [application];
     state.tribes[0].elections = [open];
@@ -251,7 +251,7 @@ describe('the town hall', () => {
     expect(hall).toHaveTextContent('2 citizens');
     expect(hall.querySelector('button[aria-label="Remove alex"]')).not.toBeNull();
     expect(hall.querySelector('[role="combobox"]')).not.toBeNull();
-    expect(hall).toHaveTextContent('Membership requests');
+    expect(hall).toHaveTextContent('Invitations');
     expect(hall).toHaveTextContent('newcomer');
     expect(menuCards()).toHaveLength(0);
   });
@@ -275,20 +275,20 @@ describe('the town hall', () => {
     // The count stays on the tab a player looks for their country under
     expect(tab('Countries')!.querySelector('[role="status"]')).toHaveAttribute(
       'aria-label',
-      '1 request to join waiting for your answer, your vote in the election is needed',
+      'your vote in the election is needed',
     );
     expect(container).toHaveTextContent('Voting is open: your vote is needed');
-    expect(container).toHaveTextContent('1 request to join waits for your answer');
+    expect(container).not.toHaveTextContent('request to join');
     // The election, the citizens and the requests themselves are at the town hall
     expect(container.querySelector('#election')).toBeNull();
     expect(container.querySelector('button[aria-label="Remove alex"]')).toBeNull();
     expect(container.querySelector('[role="combobox"]')).toBeNull();
-    expect(container).not.toHaveTextContent('Membership requests');
+    expect(container).not.toHaveTextContent('Invitations');
     // Every other country is still listed here
     expect(container).toHaveTextContent('Other countries');
     expect(container).toHaveTextContent('India');
 
-    await act(async () => button('Open the town hall').click());
+    await act(async () => button('Vote now').click());
     expect(address).toBe('/tribes/tournaments/1/world?plot=1&place=town_hall');
     expect(place('Town hall')!.querySelector('#election')).not.toBeNull();
   });
@@ -333,7 +333,7 @@ describe('the town hall', () => {
     state.tribes[0].leader_id = 2;
     state.applications = [{...application, inviter_id: 3, kind: 'invitation', payer: 'tribe', tribe_id: 2, user_id: 1}];
     await render('rosters');
-    expect(container).toHaveTextContent('Membership requests');
+    expect(container).toHaveTextContent('Invitations');
     expect(button('Open the town hall')).toBeDefined();
   });
 
@@ -357,20 +357,20 @@ describe('the town hall', () => {
     expect(place('Town hall')).toHaveTextContent('2 citizens');
   });
 
-  test('of another country shows a visitor that country, with the way to apply', async () => {
+  test('of another country shows a visitor that country, with the way to move there', async () => {
     withTowns();
-    // A citizen who does not lead may apply to move
+    // A citizen who does not lead may move
     state.tribes[0].leader_id = 2;
     await render('world?plot=5');
     await act(async () => entity('Town hall').click());
     const hall = place('Town hall')!;
     expect(hall).toHaveTextContent('Where India is governed.');
-    expect(hall).toHaveTextContent('Fee to join');
+    expect(hall).not.toHaveTextContent('Fee to join');
     expect(hall).toHaveTextContent('sam');
-    expect(hall.querySelector('button[aria-expanded]')).not.toBeNull();
+    expect(button('Move to India')).toBeDefined();
     // Nothing of the visitor's own country is here
     expect(hall.querySelector('#election')).toBeNull();
-    expect(hall).not.toHaveTextContent('Membership requests');
+    expect(hall).not.toHaveTextContent('Invitations');
 
     await act(async () => button('See every country').click());
     expect(address).toBe('/tribes/tournaments/1/rosters');

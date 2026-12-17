@@ -1,4 +1,4 @@
-import {Fragment, useEffect, useRef} from 'react';
+import {Fragment, useEffect, useRef, useState} from 'react';
 import {useSelector} from 'react-redux';
 import {ArrowDown, Hash, Users, X} from 'lucide-react';
 
@@ -19,6 +19,7 @@ import useFeedScroll from './useFeedScroll';
 import Welcome from './Welcome';
 
 const Feed: SFC = ({className}) => {
+  const [membersRequested, setMembersRequested] = useState(false);
   const {failed, hasMore, isLoading, loadOlder, messages, ready, retry} = useFeed();
   const {width} = useWindowSize();
   const compact = width <= 960;
@@ -113,7 +114,10 @@ const Feed: SFC = ({className}) => {
             <S.IconButton
               aria-haspopup="dialog"
               aria-label="Show members"
-              onClick={() => drawer.current?.showModal()}
+              onClick={() => {
+                setMembersRequested(true);
+                drawer.current?.showModal();
+              }}
               type="button"
             >
               <Users aria-hidden size={21} />
@@ -155,7 +159,7 @@ const Feed: SFC = ({className}) => {
           <S.Close aria-label="Close members" onClick={() => drawer.current?.close()} type="button">
             <X aria-hidden size={20} />
           </S.Close>
-          <Members />
+          {membersRequested && <Members />}
         </S.Drawer>
       ) : (
         <S.Sidebar aria-label="Members">

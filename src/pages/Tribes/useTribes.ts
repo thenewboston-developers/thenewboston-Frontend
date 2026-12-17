@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {startTransition, useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import axios from 'axios';
 
 import {
@@ -459,8 +459,16 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
   }, [accountMatches, pending, unconfirmed]);
 
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now() + offset.current), 1000);
-    return () => window.clearInterval(timer);
+    // A one-second countdown should yield to a tap, drag or keystroke on a busy map.
+    const tick = () => {
+      if (!document.hidden) startTransition(() => setNow(Date.now() + offset.current));
+    };
+    const timer = window.setInterval(tick, 1000);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', tick);
+    };
   }, []);
 
   // The server counts an election on its first read after voting closes, and ends a vote on the leader on its first

@@ -124,6 +124,38 @@ test('opens on the goods a stack handed over, ready for the amount', async () =>
   expect(radio('from', 'pack').checked).toBe(true);
 });
 
+test('a shared storage link cannot send country goods without access, but the pack remains available', async () => {
+  const state = testState();
+  state.viewer!.has_asset_access = false;
+  const props = await render({start: {from: 'country', item: 'timber'}, state});
+  expect(container).toHaveTextContent('Ask your leader for access');
+  expect(radio('from', 'country')).toBeDisabled();
+  expect(radio('from', 'pack')).toBeChecked();
+  await chooseIndia();
+  await type('3');
+  await settle();
+  expect(checkTribesTransfer).toHaveBeenCalledWith(
+    expect.objectContaining({source: 'personal'}),
+    expect.any(AbortSignal),
+  );
+  await click(submitButton());
+  expect(props.act).toHaveBeenCalledWith('transfer_items', expect.objectContaining({source: 'personal'}));
+});
+
+test('discards the amount rather than switching an open transfer to another source on an access change', async () => {
+  const state = testState();
+  state.viewer!.has_asset_access = true;
+  await render({start: {from: 'country', item: 'timber'}, state});
+  await chooseIndia();
+  await type('3');
+  expect(submitButton()).toBeEnabled();
+  state.viewer!.has_asset_access = false;
+  await render({state});
+  expect(amountInput().value).toBe('');
+  expect(radio('from', 'country')).toBeDisabled();
+  expect(submitButton()).toBeDisabled();
+});
+
 test('asks the server whether the amount fits before sending', async () => {
   jest.mocked(checkTribesTransfer).mockImplementation(async (payload) => (payload.quantity === 5 ? FULL : FITS));
   const props = await render();

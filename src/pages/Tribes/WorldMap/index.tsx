@@ -3,9 +3,12 @@
 // keyboard picks the plot drawn under it, through the same view math that draws it.
 
 import {
+  createContext,
   FocusEvent as ReactFocusEvent,
   KeyboardEvent as ReactKeyboardEvent,
+  memo,
   useCallback,
+  useContext,
   useEffect,
   useId,
   useLayoutEffect,
@@ -50,7 +53,7 @@ import {
   Works,
   WorkSample,
 } from './Board';
-import {GROUP_LABELS, MapFilter, matchesFilter, resourceShades, siteGroups} from './filters';
+import {claimablePlots, GROUP_LABELS, MapFilter, matchesFilter, resourceShades, siteGroups} from './filters';
 import * as W from './Styles';
 import {capitalOf, groundOf, worldSize} from './terrain';
 import {
@@ -133,14 +136,25 @@ const sameCell = (a: Cell | null, b: Cell | null) => a === b || (!!a && !!b && a
 const sameView = (a: FlatView, b: FlatView) =>
   Math.abs(a.x - b.x) < 1e-9 && Math.abs(a.y - b.y) < 1e-9 && Math.abs(a.zoom - b.zoom) < 1e-9;
 
-const WorldMap = ({
+// Only a construction tooltip and incoming attacks need the clock. Keep each tick out of
+// the map's geometry, labels, gesture handlers and accessibility tree.
+const MapTime = createContext(0);
+const LandingTime = ({at}: {at: string}) => {
+  const now = useContext(MapTime);
+  return <>{duration(Math.max(0, Date.parse(at) - now) / 1000)}</>;
+};
+const WorkTime = ({job}: {job: TribesJob}) => {
+  const now = useContext(MapTime);
+  return <>{dueText(job, now)}</>;
+};
+
+const MapContent = ({
   available = false,
   compact = false,
   countries = true,
   filter = null,
   focusId,
   memory,
-  now,
   onSelect,
   ranges = NONE,
   selectedId,
@@ -162,7 +176,6 @@ const WorldMap = ({
   focusId?: number | null;
   // Where the page keeps the view, so the map opens again the way the player left it
   memory?: {current: WorldView | null};
-  now?: number;
   onSelect?: (id: number) => void;
   ranges?: MapRange[];
   selectedId?: number | null;
@@ -252,19 +265,14 @@ const WorldMap = ({
     [capitals, owners, tribe?.id],
   );
 
+  const adjacent = useMemo(() => (available ? claimablePlots(plots, tribe) : []), [available, plots, tribe]);
   const marks: BoardMarks = useMemo(() => {
-    const own = tribe ? plots.filter((plot) => plot.tribe_id === tribe.id) : [];
     const origins = ranges.flatMap(({plotId, radius}) => {
       const origin = plots.find((plot) => plot.id === plotId);
       return origin ? [{radius, x: origin.x, y: origin.y}] : [];
     });
     return {
-      available:
-        available && tribe
-          ? plots.filter(
-              (plot) => plot.tribe_id === null && !plot.claim && own.some((mine) => distance(mine, plot) === 1),
-            )
-          : [],
+      available: adjacent,
       claims: plots.flatMap((plot) => {
         const claimant = plot.claim ? owners.get(plot.claim.tribe_id) : undefined;
         return claimant ? [{color: claimant.color, x: plot.x, y: plot.y}] : [];
@@ -280,7 +288,7 @@ const WorldMap = ({
           origins.some((origin) => distance(origin, plot) <= origin.radius),
       ),
     };
-  }, [available, owners, plots, ranges, targets, tribe, state.attacks]);
+  }, [adjacent, owners, plots, ranges, targets, state.attacks]);
 
   const pins = useMemo(
     () =>
@@ -699,7 +707,7 @@ const WorldMap = ({
             <WorkSample />
             {jobTitle(state, job)}, {memberName(state, job.user_id)}
             <br />
-            {dueText(job, now ?? Date.parse(state.server_time))}
+            <WorkTime job={job} />
           </W.TipWork>
         ))}
         {building.length > 2 && <div>and {plural(building.length - 2, 'more site')}</div>}
@@ -984,9 +992,7 @@ const WorldMap = ({
             <S.Row key={attack.id}>
               <span>
                 {tribeName(state, attack.attacker_id)} → {tribeName(state, attack.target_tribe_id)} ·{' '}
-                {itemLabel(attack.target_item)} ·{' '}
-                {duration(Math.max(0, Date.parse(attack.lands_at) - (now ?? Date.parse(state.server_time))) / 1000)}{' '}
-                until landing
+                {itemLabel(attack.target_item)} · <LandingTime at={attack.lands_at} /> until landing
               </span>
               {onSelect && (
                 <S.Button $secondary $size="small" onClick={() => onSelect(attack.target_plot_id)} type="button">
@@ -1000,5 +1006,12 @@ const WorldMap = ({
     </div>
   );
 };
+
+const Board = memo(MapContent);
+const WorldMap = ({now, ...props}: Parameters<typeof MapContent>[0] & {now?: number}) => (
+  <MapTime.Provider value={now ?? Date.parse(props.state.server_time)}>
+    <Board {...props} />
+  </MapTime.Provider>
+);
 
 export default WorldMap;

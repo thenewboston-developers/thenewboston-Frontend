@@ -67,7 +67,7 @@ const PURPOSES: Record<string, string> = {
   furnace: 'Where iron ingots are made.',
   school: 'Research new recipes for the whole country. Grows into a university.',
   factory: 'Upgrade your workshop to make modern goods and vehicles.',
-  house: 'A home for one more citizen.',
+  house: 'A permanent home. Citizenship does not require a house.',
   wagon_yard: 'Its wagons collect what nearby farms, camps and mines make, so nobody has to.',
   workshop: 'Where tools are made. Heavy weapons and the fortress need one.',
 };

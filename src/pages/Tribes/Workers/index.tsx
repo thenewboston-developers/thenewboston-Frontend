@@ -55,7 +55,7 @@ const Workers = (props: TribesPanelProps) => {
       )}
       {tribe && <Queue {...props} />}
       {tribe && <Construction go={go} now={now} state={state} />}
-      {tribe && <Research {...props} />}
+      {tribe && <Research {...props} canPlay={canPlay && state.viewer?.has_asset_access !== false} />}
       {canPlay && (
         <S.Composer>
           <Gather {...props} />

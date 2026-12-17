@@ -145,13 +145,18 @@ describe('Posts in the home feed', () => {
   it('keeps profile links, mentions, clickable URLs, videos and the full-screen image viewer', async () => {
     await render({
       content: 'Thanks @omar https://youtu.be/abc123',
-      images: [{id: 5, image: '/picture.png'}],
+      images: [{height: 600, id: 5, image: '/picture.png', thumbnail: '/picture-thumb.webp', width: 800}],
       mentioned_users: [viewer],
     });
     expect(container.querySelector('a[href="/profile/1"]:not([aria-hidden])')).toHaveTextContent('maya');
     expect(container.querySelector('a[href="/profile/2"]')).toHaveTextContent('@omar');
     expect(container.querySelector('a[href="https://youtu.be/abc123"]')).toHaveAttribute('target', '_blank');
     expect(container.querySelector('iframe')).toHaveAttribute('src', 'https://www.youtube.com/embed/abc123');
+    expect(container.querySelector('iframe')).toHaveAttribute('loading', 'lazy');
+    expect(container.querySelector('[aria-label="View image full screen"]')).toHaveAttribute(
+      'src',
+      '/picture-thumb.webp',
+    );
     await click(container.querySelector<HTMLElement>('[aria-label="View image full screen"]')!);
     expect(modal.querySelector('img')).toHaveAttribute('src', '/picture.png');
   });

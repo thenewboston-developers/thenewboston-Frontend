@@ -1,20 +1,15 @@
 import {FormEvent, useCallback, useEffect, useRef, useState} from 'react';
-import {CircleCheck, Info, MailPlus, Send, TriangleAlert} from 'lucide-react';
+import {CircleCheck, MailPlus, Send} from 'lucide-react';
 
 import {getTribesInviteCandidates} from 'api/tribes';
 import {Tribe, TribesAction, TribesInviteCandidate, TribesState} from 'types/tribes';
 
-import {count, plural} from '../common';
-import Flag from '../components/Flag';
 import {prefersReducedMotion} from '../IsoMap/support';
 
-import {feeSum, freeHouses, InvitePayer, joinFee, payerNote, tournamentFull} from './membership';
 import PlayerSearch from './PlayerSearch';
 import * as S from './Styles';
 
-// A leader invites a player who is not in the tournament yet. The player is found by username, and the card says
-// what the invitation costs, who pays and whether there is a free house, before anything is sent. The invited player
-// never pays: the fee comes from the treasury or from the leader's own wallet.
+// Invitations let a leader send a direct way into their country.
 const Invite = ({
   act,
   busy,
@@ -30,15 +25,10 @@ const Invite = ({
   reveal?: boolean;
   state: TribesState;
 }) => {
-  const card = useRef<HTMLElement>(null);
-  const [payer, setPayer] = useState<InvitePayer>('tribe');
   const [player, setPlayer] = useState<TribesInviteCandidate | null>(null);
   // Who the last invitation went to. Said under the button while it is still waiting for their answer.
   const [sent, setSent] = useState<TribesInviteCandidate | null>(null);
-  const free = freeHouses(country);
-  const fee = joinFee(state, country);
-  const full = tournamentFull(state);
-  const funds = payerNote(payer, fee, state, country);
+  const card = useRef<HTMLElement>(null);
   const tournamentId = state.tournament.id;
   const waiting =
     !!sent &&
@@ -49,11 +39,6 @@ const Invite = ({
     (query: string, signal: AbortSignal) => getTribesInviteCandidates(tournamentId, query, signal),
     [tournamentId],
   );
-
-  const payers: {text: string; value: InvitePayer}[] = [
-    {text: 'Treasury pays', value: 'tribe'},
-    {text: 'I pay', value: 'inviter'},
-  ];
 
   useEffect(() => {
     if (!reveal) return undefined;
@@ -73,36 +58,10 @@ const Invite = ({
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy || !player?.eligible) return;
-    // The fee on screen travels with the invitation, which keeps it: accepting never costs more
-    const success = await act('invite', {max_fee: fee, payer, user_id: player.id});
+    const success = await act('invite', {user_id: player.id});
     if (!success) return;
     setSent(player);
     setPlayer(null);
-  };
-
-  const renderHouses = () => {
-    if (full)
-      return (
-        <dd data-tone="warn">
-          Tournament is full
-          <small>
-            All {plural(state.tournament.max_players, 'place')} are taken, so nobody new can accept an invitation.
-          </small>
-        </dd>
-      );
-    if (!free)
-      return (
-        <dd data-tone="warn">
-          No free house
-          <small>They can accept once {country.name} builds another.</small>
-        </dd>
-      );
-    return (
-      <dd>
-        {count(free)} of {count(country.shelter)} free
-        <small>A new citizen takes one house and eats from the food store.</small>
-      </dd>
-    );
   };
 
   return (
@@ -116,57 +75,12 @@ const Invite = ({
         </div>
       </S.PanelTitle>
       <S.Muted>
-        For players who are not in this tournament yet. They become a citizen of {country.name} when they accept, and
-        joining costs them nothing.
+        Invite players you trust. When they join {country.name}, they get access to shared goods, treasury funds and the
+        final payout. Joining is free.
       </S.Muted>
       <S.Invite aria-label="Invite a player" onSubmit={handleSubmit}>
         <fieldset disabled={busy}>
           <PlayerSearch disabled={busy} find={find} onChange={handlePick} value={player} />
-          <S.FieldGroup aria-label="Who pays the fee" role="radiogroup">
-            Who pays the fee
-            <S.Segmented>
-              {payers.map((option) => (
-                <S.Segment key={option.value}>
-                  <input
-                    checked={payer === option.value}
-                    name="payer"
-                    onChange={() => setPayer(option.value)}
-                    type="radio"
-                    value={option.value}
-                  />
-                  <span>{option.text}</span>
-                </S.Segment>
-              ))}
-            </S.Segmented>
-            <S.Note $tone={funds.tone} aria-live="polite">
-              {funds.tone === 'warn' ? <TriangleAlert aria-hidden size={14} /> : <Info aria-hidden size={14} />}
-              <span>{funds.text}</span>
-            </S.Note>
-          </S.FieldGroup>
-          <S.InviteSummary aria-label="What this invitation means">
-            <dt>Joins</dt>
-            <dd>
-              <S.LeaderName>
-                <Flag code={country.country_code} decorative name={country.name} size={22} />
-                <span>{country.name}</span>
-              </S.LeaderName>
-            </dd>
-            <dt>Fee now</dt>
-            <dd>
-              {count(fee)} TNB
-              <small>{feeSum(state, country)}</small>
-            </dd>
-            <dt>Charged</dt>
-            <dd>
-              When they accept
-              <small>
-                Never more than {count(fee)} TNB. The invitation keeps this fee if {country.name} grows before they
-                accept.
-              </small>
-            </dd>
-            <dt>Houses</dt>
-            {renderHouses()}
-          </S.InviteSummary>
           <S.Button $block disabled={busy || !player?.eligible} type="submit">
             <Send aria-hidden size={15} />
             {player ? `Invite ${player.username}` : 'Send invitation'}

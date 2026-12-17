@@ -164,6 +164,32 @@ test('shows the pack beside the food store alone', async () => {
   expect(container.textContent).toContain('8 meals feed 2 citizens for about 1 day.');
 });
 
+test('keeps deposits available while preventing withdrawals and shipments from shared storage', async () => {
+  const state = townState();
+  state.viewer!.has_asset_access = false;
+  state.tribes[0].members[0].has_asset_access = false;
+  const props = await render('food_store', {state});
+  expect(container).toHaveTextContent('8 meals feed 1 citizen for about 2 days.');
+  expect(buttonWith(container, 'Collect from all')).toBeUndefined();
+  expect(quick('country:bread')).toBeNull();
+  await click(stack('country:bread')!);
+  expect(status(panelForm())).toContain('Ask your leader for access');
+  expect(submitButton(panelForm())).toBeDisabled();
+  expect(buttonWith(panel()!, 'Send to another country')).toBeUndefined();
+  await click(quick('pack:bread')!);
+  expect(props.act).toHaveBeenCalledWith('transfer_items', {
+    destination: 'tribe',
+    item: 'bread',
+    quantity: 3,
+    source: 'personal',
+  });
+
+  state.viewer!.has_asset_access = true;
+  await render('food_store', {state});
+  expect(quick('country:bread')).toBeEnabled();
+  expect(buttonWith(container, 'Collect from all')).toBeDefined();
+});
+
 test('moves a stack between the pack and the store with its arrow', async () => {
   const props = await render('warehouse');
 
@@ -367,6 +393,21 @@ describe('upgrading the pack', () => {
     expect(terms()).toBe('10 leather Paid from the warehouse.');
     await click(upgrade());
     expect(props.act).toHaveBeenCalledWith('upgrade_pack', {level: 2, source: 'tribe'});
+  });
+
+  test('upgrades from personal goods only until the leader grants access', async () => {
+    const state = levelled(4, 35);
+    state.viewer!.has_asset_access = false;
+    const blocked = await render('warehouse', {state});
+    expect(terms()).toContain('Only goods in your pack can pay for this upgrade.');
+    expect(upgrade()).toBeDisabled();
+    await click(upgrade());
+    expect(blocked.act).not.toHaveBeenCalled();
+    const stocked = levelled(10, 35);
+    stocked.viewer!.has_asset_access = false;
+    const allowed = await render('warehouse', {state: stocked});
+    await click(upgrade());
+    expect(allowed.act).toHaveBeenCalledWith('upgrade_pack', {level: 2, source: 'personal'});
   });
 
   test('asks more for each level and draws a bigger pack', async () => {
@@ -993,6 +1034,15 @@ describe('carrying a stack across with the mouse', () => {
 
   afterEach(() => {
     delete (document as {elementFromPoint?: unknown}).elementFromPoint;
+  });
+
+  test('prevents dragging shared goods into a pack without access', async () => {
+    const state = townState();
+    state.viewer!.has_asset_access = false;
+    const props = await render('warehouse', {state});
+    await carry(stack('country:timber')!, stack('pack:timber'));
+    await drop();
+    expect(props.act).not.toHaveBeenCalled();
   });
 
   test('stores the stack where it is dropped', async () => {

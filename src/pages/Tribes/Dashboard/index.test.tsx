@@ -25,7 +25,7 @@ const vital = (name: string) =>
   Array.from(container.querySelectorAll('article')).find((card) => card.querySelector('h3')?.textContent === name)!;
 // What the button of each of the four cards says, and the address it opens
 const moves = () =>
-  ['Houses', 'Meals', 'Land', 'Army'].map((name) => {
+  ['Citizens', 'Meals', 'Land', 'Army'].map((name) => {
     const button = vital(name).querySelector('button')!;
     act(() => button.click());
     return [button.textContent, go.mock.calls[go.mock.calls.length - 1][0]];
@@ -99,15 +99,13 @@ afterEach(async () => {
   container.remove();
 });
 
-test('shows houses, meals, land and army, each with a button for the move that follows from it', async () => {
+test('shows citizens, meals, land and army, each with a button for the move that follows from it', async () => {
   const state = testState();
   state.plots[0].buildings = ['house', 'farm'];
   await render(state);
 
-  expect(vital('Houses').textContent).toContain('2of 4 taken');
-  expect(vital('Houses').textContent).toContain('2 houses free for new citizens.');
-  expect(meter('Houses').getAttribute('aria-valuetext')).toBe('2 of 4 houses taken, 2 free');
-  expect(meter('Houses').children).toHaveLength(4);
+  expect(vital('Citizens')).toHaveTextContent('Every citizen can vote in an open election.');
+  expect(vital('Citizens').querySelector('[aria-label="Citizens of your country"]')!.children).toHaveLength(2);
   expect(vital('Meals').textContent).toContain('8in the food store');
   expect(meter('Meals').getAttribute('aria-valuetext')).toBe(
     'Meals last about 1 day. The tournament ends in about 6 days.',
@@ -147,9 +145,8 @@ test('names the move a figure calls for on its button, and opens the place it is
   ];
   await render(state);
 
-  expect(vital('Houses').textContent).toContain('Every house is taken. Build another to welcome a new citizen.');
   expect(moves()).toEqual([
-    ['Build a house', 'world?build=housing'],
+    ['Invite a player', 'rosters?invite=1'],
     // Meals are stored at the food store, which opens on the map
     ['Store your meals', 'world?plot=1&place=food_store'],
     ['Add a building', 'world?build=any'],
@@ -157,10 +154,10 @@ test('names the move a figure calls for on its button, and opens the place it is
   ]);
   // A card is not a link: pressing anywhere on it but its button goes nowhere
   go.mockClear();
-  act(() => vital('Houses').click());
-  act(() => vital('Houses').querySelector('h3')!.click());
+  act(() => vital('Citizens').click());
+  act(() => vital('Citizens').querySelector('h3')!.click());
   expect(go).not.toHaveBeenCalled();
-  expect(vital('Houses').querySelectorAll('button')).toHaveLength(1);
+  expect(vital('Citizens').querySelectorAll('button')).toHaveLength(1);
 });
 
 test('only offers a look around to someone who cannot play', async () => {
@@ -176,7 +173,25 @@ test('only offers a look around to someone who cannot play', async () => {
   ]);
 });
 
-test('draws a large country as one bar and sums up a long list of buildings', async () => {
+test('new citizens without shared access see personal work and voting without prompts to build or collect', async () => {
+  const state = withTown(testState());
+  state.viewer!.has_asset_access = false;
+  state.tribes[0].leader_id = 2;
+  state.tribes[0].members[0].has_asset_access = false;
+  state.tribes[0].hungry = true;
+  await render(state);
+  expect(container).toHaveTextContent('Gather or craft using your own pack.');
+  expect(container).not.toHaveTextContent('Gather, craft or build.');
+  expect(container).toHaveTextContent('Every citizen can vote');
+  expect(moves().map(([text]) => text)).toEqual([
+    'See citizens',
+    'See the food store',
+    'Open the map',
+    'Open Military',
+  ]);
+});
+
+test('previews a large roster and sums up a long list of buildings', async () => {
   const state = testState();
   state.catalog.buildings = Object.fromEntries(
     ['house', 'farm', 'dock', 'food_store', 'quarry', 'furnace', 'workshop'].map((item) => [
@@ -185,11 +200,12 @@ test('draws a large country as one bar and sums up a long list of buildings', as
     ]),
   );
   state.plots[0].buildings = Object.keys(state.catalog.buildings);
-  state.tribes[0].shelter = 40;
+  state.tribes[0].members.push(...Array.from({length: 5}, (_, id) => ({id: id + 10, username: 'citizen' + id})));
   await render(state);
 
-  const houses = vital('Houses').querySelector('[role="progressbar"]')!;
-  expect(houses.getAttribute('aria-label')).toBe('Houses: 2 of 40 houses taken, 38 free');
+  const citizens = vital('Citizens').querySelector('[aria-label="Citizens of your country"]')!;
+  expect(citizens.children).toHaveLength(5);
+  expect(citizens.lastElementChild).toHaveTextContent('+3');
   const buildings = vital('Land').querySelector('[aria-label="Buildings on your land"]')!;
   expect(buildings.children).toHaveLength(5);
   expect(buildings.lastElementChild!.textContent).toBe('+3and 3 more kinds');
@@ -332,16 +348,12 @@ test('keeps three lines when nothing needs the player, and says when more than t
   state.jobs[0].status = 'completed';
   state.tribes[0].hungry = true;
   state.tribes[0].storage!.materials = {capacity: 100, used: 100};
-  state.applications = [
-    {id: 1, kind: 'application', payer: 'personal', status: 'pending', tribe_id: 1, user_id: 9, username: 'ana'},
-  ];
+  state.viewer!.storage = {capacity: 100, used: 100};
   await render({...state});
   expect(container.querySelector('h2')!.textContent).toBe('United States · 4 things need you');
   expect(container.textContent).toContain('Top 3 shown');
   expect(lines()).toHaveLength(3);
-  expect(lines()[1]).toBe('2Needs you now: ana wants to join. 1 request waiting.Review');
-  await act(async () => buttonWith('Review').click());
-  expect(go).toHaveBeenLastCalledWith('rosters');
+  expect(container).toHaveTextContent('Your pack is full.');
 });
 
 test('welcomes a citizen on their first visit with three first steps', async () => {
@@ -444,7 +456,7 @@ test('invites a player without a country to find one', async () => {
   expect(go).toHaveBeenLastCalledWith('world');
 });
 
-test('leads a player without a country to the invitation or application that is waiting', async () => {
+test('leads a player without a country to an invitation and ignores a retired application', async () => {
   const state = testState();
   state.viewer = {...state.viewer!, id: 99, is_participant: false, tribe_id: null, username: 'kai'};
   state.applications = [
@@ -463,7 +475,7 @@ test('leads a player without a country to the invitation or application that is 
   await render(state, {canPlay: false, tribe: undefined});
   expect(container.textContent).toContain('United States invited you');
   expect(container.textContent).toContain(
-    'Invited by maya · Free for you: the 40 TNB fee is paid from United States’ treasury. Accept or decline it on the Countries page.',
+    'Invited by maya. Accept the invitation on the Countries page or choose any other country for free.',
   );
   expect(container.textContent).not.toContain('Join a country');
   await act(async () => buttonWith('Answer the invitation').click());
@@ -473,8 +485,7 @@ test('leads a player without a country to the invitation or application that is 
     {...state.applications[0], inviter_id: null, kind: 'application', payer: 'personal', tribe_id: 2},
   ];
   await render(state, {canPlay: false, tribe: undefined});
-  expect(container.textContent).toContain('You applied to India');
-  expect(container.textContent).toContain('Fee now 20 TNB, paid from your wallet. The country’s leader answers it.');
-  await act(async () => buttonWith('See your application').click());
+  expect(container.textContent).not.toContain('You applied to India');
+  await act(async () => buttonWith('View countries').click());
   expect(go).toHaveBeenLastCalledWith('rosters');
 });

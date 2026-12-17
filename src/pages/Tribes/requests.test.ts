@@ -15,11 +15,11 @@ const request = (details: Partial<TribesApplication>): TribesApplication => ({
 });
 
 describe('requestsWaiting', () => {
-  it('counts the applications to the country the player leads', () => {
+  it('ignores legacy applications even for the leader', () => {
     const state = testState();
     state.applications = [request({id: 1}), request({id: 2, user_id: 8}), request({id: 3, status: 'accepted'})];
 
-    expect(requestsWaiting(state)).toBe(2);
+    expect(requestsWaiting(state)).toBe(0);
   });
 
   it('leaves the applications to a country to its leader', () => {

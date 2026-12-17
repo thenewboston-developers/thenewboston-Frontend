@@ -170,6 +170,7 @@ const Stores = ({
   const pockets = pocketCount(packed.length, pack?.level);
   // The pockets the pack was drawn with before it last grew. The ones an upgrade adds past them pop in.
   const pocketsBefore = useRef(pockets);
+  const restricted = state.viewer?.has_asset_access === false;
   // The outline the shingles are cut to. A page can show more than one roof, so each names its own.
   const roofId = `${id.replace(/[^\w-]/g, '')}-roof`;
   const sequence = useRef(0);
@@ -261,6 +262,7 @@ const Stores = ({
 
   const handleMove = useCallback(
     async (stack: Stack, quantity: number) => {
+      if (restricted && stack.side === 'country') return false;
       const success = await act(
         'transfer_items',
         transferData({from: stack.side, item: stack.item, quantity, to: otherSide(stack.side)}),
@@ -268,13 +270,13 @@ const Stores = ({
       if (success) handleLaunch(stack, quantity);
       return success;
     },
-    [act, handleLaunch],
+    [act, handleLaunch, restricted],
   );
 
   // A stack dropped on the other side, or sent with its arrow, moves whole, or as far as the other side has room
   const handleCarry = (stack: Stack) => {
     const good = byItem.get(stack.item);
-    if (!good || busy) return;
+    if (!good || busy || (restricted && stack.side === 'country')) return;
     if (closed) {
       alert(closed);
       return;
@@ -401,7 +403,7 @@ const Stores = ({
         </S.PlaceInside>
         <PlaceFoot days={days} level={level} store={store} tribe={tribe}>
           {level && <PlaceLevel level={level} />}
-          {!closed && <Collect act={act} busy={busy} free={store.free} store={place} tribe={tribe} />}
+          {!closed && !restricted && <Collect act={act} busy={busy} free={store.free} store={place} tribe={tribe} />}
         </PlaceFoot>
       </S.PlaceFrame>
     );
@@ -419,11 +421,9 @@ const Stores = ({
   // What the page shows, in a line. Beside a store the place that embeds this names the store, so the line only says
   // how to move a stack.
   const renderGuide = () => {
-    if (!tribe)
-      return (
-        'Your pack is yours alone. Join a country to share its warehouse, food store and treasury with its ' +
-        'citizens.'
-      );
+    if (!tribe) return 'Your pack is yours alone. Join a country to contribute goods to its warehouse and food store.';
+    if (restricted)
+      return 'You can store goods from your pack. Ask your leader for access before taking goods from shared storage.';
     if (alone)
       return (
         "What you carry. Goods move in and out of your pack at your country's buildings on the map. Pick a stack to " +
@@ -476,7 +476,7 @@ const Stores = ({
           {!packed.length && (
             <S.EmptyNote $place="pack">
               Your pack is empty. Goods you gather or buy for yourself land here
-              {tribe ? ', and you can take anything out of the warehouse or food store.' : '.'}
+              {tribe && !restricted ? ', and you can take goods from the warehouse or food store.' : '.'}
             </S.EmptyNote>
           )}
         </S.PlaceInside>
@@ -594,7 +594,7 @@ const Stores = ({
         good={good}
         key={good.item}
         onPick={handlePick}
-        onPress={drag.handlePress}
+        onPress={restricted && side === 'country' ? undefined : drag.handlePress}
         onQuick={handleCarry}
         picked={!!picked && stackKey(picked) === stackKey(stack)}
         place={place}

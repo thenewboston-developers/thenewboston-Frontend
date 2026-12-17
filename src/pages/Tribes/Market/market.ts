@@ -116,7 +116,7 @@ export const isOwn = (state: TribesState, tribe: Tribe | undefined, listing: Tri
 export const isManaged = (state: TribesState, tribe: Tribe | undefined, listing: TribesListing) =>
   listing.account === 'personal'
     ? listing.user_id !== null && listing.user_id === state.viewer?.id
-    : listing.user_id !== null && !!tribe && listing.tribe_id === tribe.id;
+    : state.viewer?.has_asset_access !== false && listing.user_id !== null && !!tribe && listing.tribe_id === tribe.id;
 
 export const holdings = (state: TribesState, tribe: Tribe | undefined, account: TribesAccount) =>
   (account === 'personal' ? state.viewer?.inventory : tribe?.inventory) ?? {};

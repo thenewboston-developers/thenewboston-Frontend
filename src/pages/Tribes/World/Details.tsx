@@ -680,7 +680,7 @@ export const EntityCard = ({
         </W.Confirm>
       )}
       {building.item === 'house' && building.status === 'ready' && (
-        <S.Hint>A permanent home for one citizen. This house cannot be demolished.</S.Hint>
+        <S.Hint>A permanent home. This house cannot be demolished.</S.Hint>
       )}
       {town && <S.Hint>{TOWN_NOTES[building.item]}</S.Hint>}
     </S.Card>

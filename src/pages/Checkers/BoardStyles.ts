@@ -105,6 +105,12 @@ export const BoardTitle = styled.div`
   gap: 12px;
   justify-content: space-between;
   padding: 0 0 14px;
+
+  @media (max-width: 360px) {
+    font-size: 12px;
+    gap: 4px;
+    padding-bottom: 8px;
+  }
 `;
 
 export const Cell = styled.button<{

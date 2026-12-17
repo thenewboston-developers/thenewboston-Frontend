@@ -44,21 +44,6 @@ const submit = async (text: string) =>
       .closest('form')!
       .dispatchEvent(new Event('submit', {bubbles: true, cancelable: true})),
   );
-// The section that lists the countries other than the viewer's
-const countries = () =>
-  Array.from(container.querySelectorAll('h2'))
-    .find((heading) => ['Countries', 'Other countries'].includes(heading.textContent ?? ''))!
-    .closest('section')!;
-// A country card in that section, found by the country's name
-const card = (country: string) =>
-  Array.from(countries().querySelectorAll('section')).find(
-    (entry) => entry.querySelector('h2')?.textContent === country,
-  )!;
-// A country card's apply button, which opens the fee choice
-const apply = (country: string) => card(country).querySelector('button[aria-expanded]') as HTMLButtonElement;
-// The facts a country card lists, by label
-const terms = (country: string) => Array.from(card(country).querySelectorAll('dt'), (term) => term.textContent);
-const occurrences = (text: string) => container.textContent!.split(text).length - 1;
 const candidate = (value: string) =>
   container.querySelector(`[name="candidate_id"][value="${value}"]`) as HTMLInputElement;
 const choose = async (value: string) => act(async () => candidate(value).click());
@@ -261,7 +246,7 @@ test('keeps tournament navigation and shows country food, houses and storage', a
   state.jobs = [fullQueue];
   await render();
   expect(container).toHaveTextContent('United States · All caught up');
-  expect(container).toHaveTextContent('Houses2of 4 taken');
+  expect(container).toHaveTextContent('Every citizen can vote in an open election.');
   expect(container).toHaveTextContent('Lasts 10 days at 6 a day, past the end of the tournament.');
   expect(container).toHaveTextContent('Warehouse');
   expect(container).toHaveTextContent('20 of 100 used');
@@ -548,81 +533,79 @@ test('publishes the result and every counted ballot, naming citizens who have si
   expect(container).not.toHaveTextContent('Player 7');
 });
 
-test('shows the shared election schedule once and the setup rule once above the country cards', async () => {
-  state.tournament.status = 'upcoming';
-  state.tournament.starts_at = '2026-12-11T00:00:00Z';
-  state.tribes.forEach((country) => {
-    country.leader_id = null;
-    country.elections = [{id: 1, closed: false, opens_at: '2026-12-09T00:00:00Z', closes_at: '2026-12-11T00:00:00Z'}];
-  });
+test.each(['upcoming', 'active'] as const)(
+  'a new player can join any country and vote for free during an %s tournament',
+  async (status) => {
+    state.tournament.status = status;
+    if (status === 'upcoming') state.tournament.starts_at = '2026-12-11T00:00:00Z';
+    state.tournament.player_count = 200;
+    state.viewer = {...state.viewer!, id: 99, is_participant: false, tribe_id: null, wallet_balance: 0};
+    state.tribes.forEach((country) => {
+      country.leader_id = null;
+      country.shelter = 0;
+      country.elections = [{id: 1, closed: false, opens_at: '2026-12-09T00:00:00Z', closes_at: '2026-12-11T00:00:00Z'}];
+    });
+    await render('rosters');
+    expect(button('Join United States')).toBeEnabled();
+    expect(button('Join India')).toBeEnabled();
+    expect(container).not.toHaveTextContent('Fee to join');
+    expect(container).toHaveTextContent(
+      status === 'upcoming' ? 'Every country votes on this schedule.' : 'Voting open',
+    );
+    await act(async () => button('Join India').click());
+    expect(action).toHaveBeenCalledWith('join_country', {tribe_id: 2});
+    state.viewer = {...state.viewer, is_participant: true, tribe_id: 2, has_asset_access: status === 'upcoming'};
+    state.tribes[1].members.push({id: 99, username: 'newcomer'});
+    await render('rosters');
+    await choose('3');
+    await submit('Cast vote for sam');
+    expect(action).toHaveBeenCalledWith('vote', {candidate_id: 3});
+  },
+);
+test('a citizen confirms the consequences of switching and a leader cannot switch', async () => {
   await render('rosters');
-  // A citizen follows the schedule on their own ballot, so the other countries' cards do not repeat it
-  expect(terms('India')).toEqual(['Houses', 'Fee to join']);
-  expect(countries()).not.toHaveTextContent(/Voting open|Not elected yet|Only the organizer can add/);
-  expect(occurrences('Applications open at kickoff, ')).toBe(1);
-  expect(occurrences('once each country has elected its leader. Until then, the organizer places players.')).toBe(1);
-  expect(button('Apply to move here')).toBeUndefined();
-  state.viewer!.id = 99;
-  state.viewer!.tribe_id = null;
+  expect(button('Move to India')).toBeUndefined();
+  state.tribes[0].leader_id = 2;
   await render('rosters');
-  // Someone without a country is told how players get one at each stage, and that this stage has no sign-up form
-  expect(container.querySelector('[aria-label="How to become a citizen"]')).toHaveTextContent(
-    'Before kickoff: the organizer places players',
-  );
-  expect(occurrences('The organizer places you before kickoff.')).toBe(1);
-  expect(container).toHaveTextContent('From kickoff: apply yourself, or be invited');
-  // Without a ballot of their own, the viewer sees the schedule once, above the cards
-  expect(occurrences('Voting open')).toBe(1);
-  expect(occurrences('Voting closes at kickoff')).toBe(1);
-  expect(container).toHaveTextContent('Every country votes on this schedule.');
-  expect(countries()).not.toHaveTextContent(/Voting open|Not elected yet/);
+  await act(async () => button('Move to India').click());
+  expect(container).toHaveTextContent('stops your unfinished work and withdraws your vote');
+  expect(action).not.toHaveBeenCalled();
+  await act(async () => button('Confirm move to India').click());
+  expect(action).toHaveBeenCalledWith('join_country', {tribe_id: 2});
+});
+test('guests can sign in to join, and finished tournaments are closed to everyone', async () => {
+  const viewer = state.viewer!;
+  state.viewer = null;
+  await render('rosters');
+  expect(button('Join India')).toBeUndefined();
+  expect(container).toHaveTextContent('Sign in to join');
+  state.viewer = {...viewer, is_participant: false, tribe_id: null};
+  state.tournament.status = 'finished';
+  await render('rosters');
+  expect(button('Join India')).toBeUndefined();
+  expect(container).not.toHaveTextContent('Sign in to join');
 });
 
-test('opens the application form for one country at a time and closes it once the application is sent', async () => {
-  state.viewer!.id = 99;
-  state.viewer!.tribe_id = null;
+test('an extra election with no votes keeps the sitting leader', async () => {
+  const country = state.tribes[0];
+  const election = {id: 3, open_citizenship: true, opens_at: '2026-12-09T00:00:00Z'};
+  country.elections = [{...election, closed: false, closes_at: '2026-12-11T00:00:00Z'}];
   await render('rosters');
-  // The leader is marked in the list of citizens, so the summary leaves them out
-  expect(terms('United States')).toEqual(['Houses', 'Fee to join']);
-  expect(apply('United States')).toHaveTextContent('Apply to join');
-  expect(container.querySelector('form')).toBeNull();
-  await act(async () => apply('United States').click());
-  expect(apply('United States')).toHaveAttribute('aria-expanded', 'true');
-  await act(async () => apply('India').click());
-  expect(apply('United States')).toHaveAttribute('aria-expanded', 'false');
-  expect(apply('India')).toHaveAttribute('aria-expanded', 'true');
-  const forms = container.querySelectorAll('form');
-  expect(forms).toHaveLength(1);
-  expect(document.getElementById(apply('India').getAttribute('aria-controls')!)).toContainElement(forms[0]);
-  // Whoever applies pays, so the form says what it costs and offers nobody else to pay
-  expect(forms[0]).toHaveTextContent('Fee, paid from your wallet20 TNB');
-  expect(container.querySelector('[name="payer"]')).toBeNull();
-  await submit('Send application');
-  // The fee on screen travels with the application, so the applicant is never charged more without agreeing again
-  expect(action).toHaveBeenCalledWith('apply_join', {max_fee: 20, tribe_id: 2});
-  expect(container.querySelector('form')).toBeNull();
-  expect(apply('India')).toHaveAttribute('aria-expanded', 'false');
-});
-
-test('says once why the viewer cannot apply, and on a card only when that country is full', async () => {
-  state.viewer!.id = 2;
-  await render('rosters');
-  expect(button('Apply to move here')).not.toBeDisabled();
-  state.tribes[1].shelter = 1;
-  await render('rosters');
-  expect(button('Apply to move here')).toBeDisabled();
-  expect(countries()).toHaveTextContent('No free houses right now.');
-  state.applications = [
-    {id: 9, user_id: 2, username: 'alex', tribe_id: 2, payer: 'personal', status: 'pending', kind: 'application'},
+  expect(container).toHaveTextContent('If nobody votes, the current leader stays in office.');
+  country.elections = [
+    {
+      ...election,
+      closed: true,
+      closes_at: '2026-12-10T00:00:00Z',
+      outcome: 'incumbent',
+      tied: [],
+      usernames: {1: 'maya'},
+      votes: {},
+      winner_id: 1,
+    },
   ];
   await render('rosters');
-  expect(button('Apply to move here')).toBeUndefined();
-  expect(occurrences('You have an open application to India. Cancel it to apply somewhere else.')).toBe(1);
-  state.viewer!.id = 1;
-  state.applications = [];
-  await render('rosters');
-  expect(button('Apply to move here')).toBeUndefined();
-  expect(occurrences('until another citizen leads it')).toBe(1);
+  expect(container).toHaveTextContent('No ballots counted, so maya stayed on as leader.');
 });
 
 test('explains a tie in another country’s published results', async () => {
@@ -755,15 +738,13 @@ describe('a citizen whose vote is needed', () => {
 
   it('is counted with the requests that wait on the same tab', async () => {
     state.tribes[0].elections = [open];
-    state.applications = [
-      {id: 5, kind: 'application', payer: 'personal', status: 'pending', tribe_id: 1, user_id: 9, username: 'newcomer'},
-    ];
+    state.applications = [{id: 5, kind: 'invitation', status: 'pending', tribe_id: 2, user_id: 1, username: 'maya'}];
     await render('work');
     const count = tab('Countries').querySelector('[role="status"]')!;
     expect(count).toHaveTextContent('2');
     expect(count).toHaveAttribute(
       'aria-label',
-      '1 request to join waiting for your answer, your vote in the election is needed',
+      '1 invitation waiting for your answer, your vote in the election is needed',
     );
   });
 
@@ -876,7 +857,7 @@ test('shows a citizen the Military page without the leader’s orders', async ()
   await render('military');
   // A citizen sees what is missing and who can settle it, with nothing to aim, move or sell
   expect(container).toHaveTextContent('Only the leader, maya, launches attacks, moves and sells weapons.');
-  expect(container).toHaveTextContent('Every citizen can build, repair and re-arm.');
+  expect(container).toHaveTextContent('Citizens with shared access can build, repair and re-arm.');
   expect(button('Aim at India')).toBeUndefined();
   expect(button('Move')).toBeUndefined();
   expect(action).not.toHaveBeenCalled();
@@ -1029,7 +1010,7 @@ test('builds nothing over what stands there, and offers no demolition for a comp
   await pick('Plot map', [...repeat('ArrowLeft', 8), ...repeat('ArrowUp', 8)]);
   expect(container).toHaveTextContent('Tile 1, 1: Grass, House');
   expect(button('Demolish · no refund')).toBeUndefined();
-  expect(container).toHaveTextContent('A permanent home for one citizen. This house cannot be demolished.');
+  expect(container).toHaveTextContent('A permanent home. This house cannot be demolished.');
   // The open house has taken the build menu's place, and closing it brings the menu back
   expect(menuCards()).toHaveLength(0);
   await act(async () => button('Close').click());
@@ -1352,7 +1333,7 @@ test('says on a card why it cannot be built yet, and why an upgrade cannot be qu
   expect(menuNote()).toHaveTextContent(
     'The warehouse is short of stone and lumber for 2 of the 4 here. 1 option requires a finished workshop.',
   );
-  expect(menuCard('House')).toHaveTextContent('A home for one more citizen.');
+  expect(menuCard('House')).toHaveTextContent('A permanent home. Citizenship does not require a house.');
   expect(menuCard('House')).not.toHaveTextContent('Short of');
   // Such a card puts nothing in hand
   await act(async () => menuCard('House').click());
@@ -1666,9 +1647,7 @@ test('opens the treasury, the warehouse and the food store from the plot map, an
   expect(place('Treasury')).toBeNull();
   // The treasury opens the form that deposits and withdraws TNB, under the map it was clicked on
   await act(async () => entity('Treasury').click());
-  expect(place('Treasury')).toHaveTextContent(
-    'Every citizen can deposit into it, and spend or withdraw what it holds.',
-  );
+  expect(place('Treasury')).toHaveTextContent('Citizens with access can deposit, spend or withdraw the country’s TNB.');
   expect(place('Treasury')!.querySelector('input[type="radio"][value="deposit"]')).not.toBeNull();
   expect(container).toHaveTextContent('It cannot be upgraded or demolished.');
   // The treasury holds TNB, not goods, so its card counts no spaces
@@ -1708,9 +1687,7 @@ test('opens the shipping depot on the form that sends goods to another country',
   expect(menu()).not.toContain('Shipping depot');
   await act(async () => entity('Shipping depot').click());
   const depot = place('Shipping depot')!;
-  expect(depot).toHaveTextContent(
-    'Goods sent to another country leave from here, out of your pack or out of the warehouse or the food store.',
-  );
+  expect(depot).toHaveTextContent('Send goods to another country from here.');
   expect(depot).toHaveTextContent('Send goods to another country');
   expect(depot.querySelector('select')).toHaveValue('timber');
   // Nothing is filled in for the player
@@ -1749,6 +1726,22 @@ test('opens the shipping depot on the stack a link handed it', async () => {
   expect(depot.querySelector('select')).toHaveValue('bread');
   expect(depot.querySelector<HTMLInputElement>('input[name$="-from"][value="country"]')).toBeChecked();
   expect(depot.querySelector<HTMLInputElement>('input[inputmode="numeric"]')).toHaveValue('');
+});
+
+test('keeps personal crafting available without allowing country builds or standing orders before approval', async () => {
+  withTown();
+  state.viewer!.has_asset_access = false;
+  state.catalog.recipes.pickaxe = {inputs: {timber: 2}, seconds: 600, facility: 'workshop'};
+  state.catalog.items = [...state.catalog.items, 'pickaxe'];
+  state.catalog.standing_orders = {workshop: ['pickaxe']};
+  state.tribes[0].sites = {...NO_SITES, workshop: site(30)};
+  servePlots({1: [standing('workshop', 30)]});
+  await render('world');
+  await act(async () => entity('Workshop').click());
+  const workshop = place('Workshop')!;
+  expect(workshop.querySelector('input[name="item"][value="pickaxe"]')).not.toBeNull();
+  expect(workshop).not.toHaveTextContent('Standing work');
+  expect(workshop).not.toHaveTextContent('Built with the workshop');
 });
 
 test('opens the workshop on what is made there and what it lets the country build, and hands over a weapon to place', async () => {
@@ -1859,7 +1852,7 @@ test('leaves the player where they are when a slow demolition comes back after t
   await finish(true);
   // The house stays open with the focus where the player put it, and the plot is read again
   expect(openBuilding('House')).toHaveFocus();
-  expect(container).toHaveTextContent('A permanent home for one citizen. This house cannot be demolished.');
+  expect(container).toHaveTextContent('A permanent home. This house cannot be demolished.');
   expect(getTribesPlot).toHaveBeenCalledTimes(2);
 });
 
@@ -2223,7 +2216,7 @@ test('names the citizens a finished tournament recognizes and the awards the rea
   expect(container.querySelector('[aria-label="Awards you won"]')).toBeNull();
 });
 
-test('shows a nonmember applicant’s supplied username to the receiving leader', async () => {
+test('shows the invited player to their inviting leader', async () => {
   state.applications = [
     {
       id: 9,
@@ -2232,18 +2225,18 @@ test('shows a nonmember applicant’s supplied username to the receiving leader'
       tribe_id: 1,
       payer: 'personal',
       status: 'pending',
-      kind: 'application',
+      kind: 'invitation',
     },
   ];
   await render('rosters');
-  expect(container).toHaveTextContent('new-player wants to join United States');
-  expect(container).toHaveTextContent('Fee now 40 TNB, paid from new-player’s wallet');
+  expect(container).toHaveTextContent('new-player is invited to United States');
+  expect(container).not.toHaveTextContent('Fee now');
   // A leader finds players by username. The numeric user ID field is gone.
   expect(container.querySelector('[role="combobox"]')).toHaveAttribute('placeholder', 'Search by username');
   expect(container.querySelector('[name="user_id"]')).toBeNull();
 });
 
-describe('requests to join that wait for the player', () => {
+describe('membership notifications', () => {
   const application = {
     id: 5,
     kind: 'application' as const,
@@ -2256,13 +2249,11 @@ describe('requests to join that wait for the player', () => {
   const tab = (text: string) =>
     Array.from(container.querySelectorAll('nav button')).find((entry) => entry.textContent?.startsWith(text))!;
 
-  it('are counted on the Countries tab of their leader', async () => {
+  it('ignore legacy applications even for leaders', async () => {
     state.applications = [application, {...application, id: 6, user_id: 8, username: 'second'}];
     await render('work');
 
-    const count = tab('Countries').querySelector('[role="status"]')!;
-    expect(count).toHaveTextContent('2');
-    expect(count).toHaveAttribute('aria-label', '2 requests to join waiting for your answer');
+    expect(tab('Countries').querySelector('[role="status"]')).toBeNull();
     expect(tab('Overview').querySelector('[role="status"]')).toBeNull();
   });
 
@@ -2282,10 +2273,7 @@ describe('requests to join that wait for the player', () => {
 
     const count = tab('Overview').querySelector('[role="status"]')!;
     expect(count).toHaveTextContent('4');
-    expect(count).toHaveAttribute(
-      'aria-label',
-      '3 unread diplomacy messages, 1 request to join waiting for your answer',
-    );
+    expect(count).toHaveAttribute('aria-label', '3 unread diplomacy messages, 1 invitation waiting for your answer');
   });
 });
 

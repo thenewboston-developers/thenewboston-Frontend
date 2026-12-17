@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useMemo, useState} from 'react';
 import {CircleCheck, Info, TriangleAlert} from 'lucide-react';
 
 import {TribesPanelProps} from 'types/tribes';
@@ -58,16 +58,16 @@ const Gather = ({
   const [hours, setHours] = useState('');
   const [item, setItem] = useState<string | null>(asked.item);
   const [plotId, setPlotId] = useState<number | null>(null);
-  const plots = ownedPlots(state, tribe);
+  const plots = useMemo(() => ownedPlots(state, tribe), [state, tribe]);
   const chosen = item ?? items.find((entry) => plotsFor(plots, entry).length > 0) ?? items[0];
   const known = knowsResources(plots);
   const name = label(chosen).toLowerCase();
-  const places = plotsFor(plots, chosen);
+  const places = useMemo(() => plotsFor(plots, chosen), [chosen, plots]);
   const plot = places.find((entry) => entry.id === plotId) ?? places[0];
   const gathering = plot?.gathering?.[chosen];
   const recommended = places[0]?.gathering?.[chosen] ? places[0] : undefined;
   // How much of the resource each plot holds, for the map
-  const shades = known ? supplyShades(plots, chosen) : null;
+  const shades = useMemo(() => (known ? supplyShades(plots, chosen) : null), [chosen, known, plots]);
   const shaded = S.supplyColors(chosen);
   const queue = workQueue(state, now);
   // Says what a resource's 2× or ½ mark means, for the one pointed at
@@ -100,8 +100,27 @@ const Gather = ({
     workKind: 'gather',
   });
 
-  const describePlot = (entry: (typeof places)[number]) =>
-    `${placeName(state, entry)}${entry.id === recommended?.id ? ' · Best estimate' : ''} · ${gatheringDescription(entry, chosen)}`;
+  // Queue countdowns update every second, but the resource map only changes on a selection or a new snapshot.
+  const picker = useMemo(() => {
+    const describePlot = (entry: (typeof places)[number]) =>
+      `${placeName(state, entry)}${entry.id === recommended?.id ? ' · Best estimate' : ''} · ${gatheringDescription(entry, chosen)}`;
+    return (
+      <PlotPicker
+        chosen={plot?.id}
+        item={chosen}
+        known={known}
+        labels={Object.fromEntries(
+          places.map((entry) => [entry.id, recommended ? describePlot(entry) : placeName(state, entry)]),
+        )}
+        names={placeNames(state)}
+        onChoose={setPlotId}
+        open={places.map((entry) => entry.id)}
+        plots={plots}
+        recommended={recommended?.id}
+        shades={shades}
+      />
+    );
+  }, [chosen, known, places, plot?.id, plots, recommended, shades, state]);
 
   // Room is made in a pack at the country's store that takes its goods, which opens on the map
   const renderRoomLink = (text: string) =>
@@ -371,20 +390,7 @@ const Gather = ({
   // The country's plots, where the plot to gather on is chosen, and the key to the map
   const renderMap = () => (
     <>
-      <PlotPicker
-        chosen={plot?.id}
-        item={chosen}
-        known={known}
-        labels={Object.fromEntries(
-          places.map((entry) => [entry.id, recommended ? describePlot(entry) : placeName(state, entry)]),
-        )}
-        names={placeNames(state)}
-        onChoose={setPlotId}
-        open={places.map((entry) => entry.id)}
-        plots={plots}
-        recommended={recommended?.id}
-        shades={shades}
-      />
+      {picker}
       <S.Legend aria-hidden>
         <span>
           <i

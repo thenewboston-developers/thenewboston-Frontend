@@ -1,4 +1,4 @@
-import {KeyboardEvent, useState} from 'react';
+import {ImgHTMLAttributes, KeyboardEvent, useState} from 'react';
 
 import FullScreenImageModal from 'modals/FullScreenImageModal';
 import {PostImage, SFC} from 'types';
@@ -11,6 +11,18 @@ export interface PostImagesProps {
 }
 
 const MAX_VISIBLE_IMAGES = 4;
+
+// Previews are generated separately from the original. Keep older uploads and missing previews viewable.
+const previewProps = ({height, image, thumbnail, width}: PostImage): ImgHTMLAttributes<HTMLImageElement> => ({
+  decoding: 'async',
+  height: height && width ? height : undefined,
+  loading: 'lazy',
+  onError: ({currentTarget}) => {
+    if (currentTarget.getAttribute('src') !== image) currentTarget.src = image;
+  },
+  src: thumbnail || image,
+  width: height && width ? width : undefined,
+});
 
 const PostImages: SFC<PostImagesProps> = ({className, images}) => {
   const [openImageIndex, setOpenImageIndex] = useState<number | null>(null);
@@ -41,7 +53,7 @@ const PostImages: SFC<PostImagesProps> = ({className, images}) => {
             onClick={() => setOpenImageIndex(index)}
             type="button"
           >
-            <S.TileImage alt="" src={image.image} />
+            <S.TileImage {...previewProps(image)} alt="" />
             {hiddenCount > 0 && index === visibleImages.length - 1 && <S.HiddenCount>+{hiddenCount}</S.HiddenCount>}
           </S.Tile>
         ))}
@@ -52,12 +64,12 @@ const PostImages: SFC<PostImagesProps> = ({className, images}) => {
   const renderSingleImage = () => (
     <S.SingleImage
       {...analyticsTarget('image')}
+      {...previewProps(images[0])}
       alt="Post image"
       aria-label="View image full screen"
       onClick={() => setOpenImageIndex(0)}
       onKeyDown={handleSingleImageKeyDown}
       role="button"
-      src={images[0].image}
       tabIndex={0}
     />
   );

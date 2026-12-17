@@ -22,12 +22,14 @@ interface PostProps extends TribesPanelProps {
 }
 
 const PostJob = ({act, busy, canPlay, onClose, returnTo, state, tribe}: PostProps) => {
-  const [account, setAccount] = useState<TribesAccount>('personal');
+  const [choice, setAccount] = useState<TribesAccount>('personal');
   const [drafts, setDrafts] = useState<Draft[]>([
     {item: state.catalog.trade_items[0], key: 0, quantity: '', reward: ''},
   ]);
   const [title, setTitle] = useState('');
   const sequence = useRef(0);
+  const shared = state.viewer?.has_asset_access !== false;
+  const account = shared ? choice : 'personal';
   const available = funds(state, tribe, account);
   const items = state.catalog.trade_items;
   const {max_lines: mostLines, title_length: titleLength} = limits(state);
@@ -152,7 +154,7 @@ const PostJob = ({act, busy, canPlay, onClose, returnTo, state, tribe}: PostProp
             </S.AddLine>
           )}
         </S.Drafts>
-        <AccountField label="Pay from" mode="tnb" onChange={setAccount} value={account} />
+        {shared && <AccountField label="Pay from" mode="tnb" onChange={setAccount} value={account} />}
         <S.Field>
           Name of the job (optional)
           <input

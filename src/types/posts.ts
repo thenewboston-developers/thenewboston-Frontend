@@ -10,8 +10,11 @@ export interface TipAmount {
 }
 
 export interface PostImage {
+  height?: number | null;
   id: number;
   image: string;
+  thumbnail?: string | null;
+  width?: number | null;
 }
 
 // An image in the post form: one the post already has (id) or a file that is uploaded when the form is submitted

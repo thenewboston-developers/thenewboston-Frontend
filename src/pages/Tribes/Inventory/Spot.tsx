@@ -30,7 +30,7 @@ const Spot = ({
   carried: boolean;
   good: Good;
   onPick: (stack: Stack) => void;
-  onPress: (event: PointerEvent<HTMLElement>, stack: Stack) => void;
+  onPress?: (event: PointerEvent<HTMLElement>, stack: Stack) => void;
   onQuick: (stack: Stack) => void;
   picked: boolean;
   place: Place;
@@ -61,7 +61,7 @@ const Spot = ({
         aria-haspopup="dialog"
         aria-label={`${name}: ${summary}`}
         onClick={() => onPick(stack)}
-        onPointerDown={free > 0 ? (event) => onPress(event, stack) : undefined}
+        onPointerDown={free > 0 && onPress ? (event) => onPress(event, stack) : undefined}
         type="button"
       >
         <S.TileBox $empty={empty} $picked={picked} $place={place}>

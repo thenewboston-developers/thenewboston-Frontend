@@ -63,6 +63,7 @@ it('places online members first, with group totals and accessible links to profi
   expect(links()[0]).toHaveAccessibleName('Jo, online');
   expect(links()[0]).toHaveAttribute('href', '/profile/7');
   expect(links()[0].querySelector('img')).toHaveAttribute('src', '/avatar.jpg');
+  expect(links()[0].querySelector('img')).toHaveAttribute('loading', 'lazy');
   expect(links()[1]).toHaveAccessibleName('Alex, offline');
 });
 

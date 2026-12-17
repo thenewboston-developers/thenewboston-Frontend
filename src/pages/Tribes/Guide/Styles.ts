@@ -924,35 +924,6 @@ export const FieldGuide = styled.article`
     top: 25px;
   }
 
-  .house-citizen {
-    align-items: center;
-    color: #678b68;
-    display: flex;
-    font-size: 18px;
-    font-weight: 700;
-    gap: 10px;
-  }
-
-  .immigration-formula {
-    align-items: center;
-    display: flex;
-    gap: 16px;
-    margin-top: 6px;
-  }
-
-  .immigration-formula strong {
-    color: ${palette.forest};
-    font-family: ${fonts.display};
-    font-size: 47px;
-    line-height: 1.2;
-  }
-
-  .immigration-formula span {
-    color: #827453;
-    font-size: 12px;
-    line-height: 1.45;
-  }
-
   .compact-details {
     align-items: start;
   }

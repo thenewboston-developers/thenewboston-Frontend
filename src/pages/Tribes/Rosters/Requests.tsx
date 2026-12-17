@@ -1,4 +1,4 @@
-import {Inbox, TriangleAlert} from 'lucide-react';
+import {Inbox} from 'lucide-react';
 
 import {TribesAction, TribesApplication, TribesState} from 'types/tribes';
 
@@ -6,10 +6,10 @@ import {count} from '../common';
 import Flag from '../components/Flag';
 import PlayerAvatar from '../components/PlayerAvatar';
 
-import {requestView, sortRequests} from './membership';
+import {invitationView} from './membership';
 import * as S from './Styles';
 
-// Every open invitation and application the viewer has a part in: what it costs now, who pays, and what they can do
+// A player can join directly whether or not they have an invitation.
 const Requests = ({
   act,
   active,
@@ -26,13 +26,13 @@ const Requests = ({
   empty?: string;
   state: TribesState;
 }) => {
-  if (!applications.length && !empty) return null;
+  const invitations = applications.filter((entry) => entry.kind === 'invitation' && entry.status === 'pending');
+  if (!invitations.length && !empty) return null;
 
   const renderRequest = (application: TribesApplication) => {
-    const view = requestView(state, application);
+    const view = invitationView(state, application);
     const locked = busy || !active;
-    // The fee on screen travels with every answer, so nobody agrees to a price they were not shown
-    const data = {application_id: application.id, max_fee: view.fee};
+    const data = {application_id: application.id};
     return (
       <S.Request key={application.id}>
         <S.RequestHead>
@@ -45,41 +45,35 @@ const Requests = ({
             <strong>{view.title}</strong>
             <small>{view.detail}</small>
           </div>
-          <S.Badge $tone={application.kind === 'invitation' ? 'sky' : 'neutral'}>{view.kind}</S.Badge>
         </S.RequestHead>
-        {view.notes.map((note) => (
-          <S.RequestNote key={note.text}>
-            <TriangleAlert aria-hidden size={14} />
-            <span>{note.text}</span>
-          </S.RequestNote>
-        ))}
         <S.Actions>
-          {view.answer && (
-            <S.Button
-              aria-label={`${view.answer.text}: ${view.title}`}
-              disabled={locked || view.answer.blocked}
-              onClick={() => act(view.answer!.action, data)}
-            >
-              {view.answer.text}
-            </S.Button>
+          {view.mine && (
+            <>
+              <S.Button
+                aria-label={`Accept: ${view.title}`}
+                disabled={locked}
+                onClick={() => act('accept_invite', data)}
+              >
+                Accept
+              </S.Button>
+              <S.Button
+                $secondary
+                aria-label={`Decline: ${view.title}`}
+                disabled={locked}
+                onClick={() => act('decline_invite', data)}
+              >
+                Decline
+              </S.Button>
+            </>
           )}
-          {view.confirm && (
-            <S.Button
-              aria-label={`Agree to ${count(view.fee)} TNB: ${view.title}`}
-              disabled={locked}
-              onClick={() => act('confirm_fee', data)}
-            >
-              Agree to {count(view.fee)} TNB
-            </S.Button>
-          )}
-          {view.refuse && (
+          {view.canWithdraw && (
             <S.Button
               $secondary
-              aria-label={`${view.refuse.text}: ${view.title}`}
+              aria-label={`Withdraw: ${view.title}`}
               disabled={locked}
-              onClick={() => act(view.refuse!.action, {application_id: application.id})}
+              onClick={() => act('withdraw_invite', data)}
             >
-              {view.refuse.text}
+              Withdraw
             </S.Button>
           )}
         </S.Actions>
@@ -94,12 +88,12 @@ const Requests = ({
           <S.Eyebrow>
             <Inbox aria-hidden size={14} /> Membership
           </S.Eyebrow>
-          <h2>Membership requests</h2>
+          <h2>Invitations</h2>
         </div>
-        {!!applications.length && <S.Badge $tone="gold">{count(applications.length)} open</S.Badge>}
+        {!!invitations.length && <S.Badge $tone="gold">{count(invitations.length)} open</S.Badge>}
       </S.PanelTitle>
-      {applications.length ? (
-        <S.Requests>{sortRequests(state, applications).map(renderRequest)}</S.Requests>
+      {invitations.length ? (
+        <S.Requests>{invitations.map(renderRequest)}</S.Requests>
       ) : (
         <S.Muted style={{marginBottom: 0}}>{empty}</S.Muted>
       )}

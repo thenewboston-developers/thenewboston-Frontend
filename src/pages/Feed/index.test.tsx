@@ -5,7 +5,7 @@ import {MemoryRouter} from 'react-router-dom';
 import {configureStore} from '@reduxjs/toolkit';
 
 import {getPosts} from 'api/posts';
-import {useIsAuthenticated} from 'hooks';
+import {useIsAuthenticated, useWindowSize} from 'hooks';
 import postsReducer, {setPost, startLoading} from 'store/posts';
 import {Post} from 'types';
 
@@ -14,7 +14,7 @@ import Feed from '.';
 jest.mock('api/posts', () => ({getPosts: jest.fn()}));
 jest.mock('api/userSearch', () => ({searchProfiles: jest.fn()}));
 jest.mock('components/Post', () => ({post}: {post: Post}) => <article>{post.content}</article>);
-jest.mock('hooks', () => ({useIsAuthenticated: jest.fn(), useWindowSize: () => ({width: 1280})}));
+jest.mock('hooks', () => ({useIsAuthenticated: jest.fn(), useWindowSize: jest.fn()}));
 jest.mock('store', () => ({store: {getState: () => mockStore.getState()}}));
 jest.mock('./Composer', () => () => <textarea aria-label="Write a post" />);
 jest.mock('./Members', () => () => 'Member directory');
@@ -64,6 +64,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(getPosts).mockReset();
   jest.mocked(useIsAuthenticated).mockReturnValue(true);
+  jest.mocked(useWindowSize).mockReturnValue({height: 800, width: 1280});
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -89,6 +90,17 @@ it.each([false, true])('keeps search available across feed states (signed in: %s
 
   act(() => mockStore.dispatch(setPost(regularPost)));
   expect(container.querySelector('input[role="combobox"]')).toBe(input);
+});
+
+it('defers the mobile member list and its avatars until the drawer opens', async () => {
+  jest.mocked(useWindowSize).mockReturnValue({height: 800, width: 375});
+  await render([regularPost]);
+  const drawer = container.querySelector('dialog')!;
+  drawer.showModal = jest.fn();
+  expect(drawer).not.toHaveTextContent('Member directory');
+  act(() => container.querySelector<HTMLButtonElement>('[aria-label="Show members"]')!.click());
+  expect(drawer.showModal).toHaveBeenCalledTimes(1);
+  expect(drawer).toHaveTextContent('Member directory');
 });
 
 it('requests only regular posts on the first page and every subsequent page', async () => {

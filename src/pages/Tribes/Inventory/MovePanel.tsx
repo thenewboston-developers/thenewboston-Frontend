@@ -53,7 +53,7 @@ const MovePanel = ({
   aboutOpen,
   anchor,
   busy,
-  closed,
+  closed: unavailable,
   good,
   onAbout,
   onClose,
@@ -99,6 +99,9 @@ const MovePanel = ({
   const placed = !!anchor;
   const storeName = PLACE_NAMES[good.store].toLowerCase();
   const toPack = stack.side === 'country';
+  const restricted = state.viewer?.has_asset_access === false;
+  const closed =
+    unavailable ?? (toPack && restricted ? 'Ask your leader for access to take goods from shared storage.' : null);
   const destination = toPack ? 'your pack' : `the ${storeName}`;
   const source = toPack ? `the ${storeName}` : 'your pack';
   const typed = Number(quantity) || 0;
@@ -138,7 +141,7 @@ const MovePanel = ({
       tone: 'info',
     };
   }
-  const shown = result ?? status;
+  const shown = closed ? status : (result ?? status);
   const invalid = !result && status.tone === 'error';
   const submitText = toPack
     ? `Take ${whole ? 'all ' : ''}${what} into my pack`
@@ -309,8 +312,8 @@ const MovePanel = ({
           <S.Status $tone="info">
             {TONE_ICONS.info}
             <span>
-              Your country keeps this in the {storeName}. Open it on the map to store yours there, or to take more into
-              your pack.
+              Your country keeps this in the {storeName}. Open it on the map to store yours there
+              {restricted ? '.' : ', or to take more into your pack.'}
             </span>
           </S.Status>
           <S.Button $block onClick={() => onOpen(good.store)} ref={submit} type="button">

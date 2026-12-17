@@ -169,10 +169,6 @@ export const MatchBoard = styled.div`
   grid-column: 1;
   grid-row: 1;
   min-width: 0;
-
-  @media (max-width: 1050px) {
-    grid-row: 2;
-  }
 `;
 
 export const MatchContainer = styled(Container)`
@@ -328,6 +324,7 @@ export const MatchSidebar = styled.aside`
 
   @media (max-width: 1050px) {
     grid-column: 1;
+    grid-row: 2;
   }
 `;
 
@@ -343,6 +340,23 @@ export const Navigation = styled.nav`
 export const MatchNavigation = styled(Navigation)`
   align-items: end;
   margin-bottom: 22px;
+
+  @media (max-width: 1050px) {
+    margin-bottom: 12px;
+  }
+
+  @media (max-width: 400px) {
+    ${Actions} {
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    ${Badge} {
+      background: transparent;
+      border: 0;
+      padding: 0;
+    }
+  }
 
   ${GameSound.Button} {
     background: ${board.pale};

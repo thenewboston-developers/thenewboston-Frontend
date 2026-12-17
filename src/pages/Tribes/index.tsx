@@ -106,13 +106,10 @@ const CONFIRMATIONS: Record<string, string> = {
   collect_building: 'Collected.',
   collect_resource: 'Collected.',
   vote: 'Vote saved.',
-  apply_join: 'Application sent.',
-  approve_join: 'Citizen welcomed.',
+  grant_asset_access: 'Access to shared assets granted.',
+  join_country: 'You joined the country.',
   accept_invite: 'Invitation accepted.',
-  cancel_application: 'Application cancelled.',
-  confirm_fee: 'New fee agreed.',
   decline_invite: 'Invitation declined.',
-  reject_join: 'Application rejected.',
   withdraw_invite: 'Invitation withdrawn.',
   speed_up: 'Construction completed.',
   transfer_items: 'Goods moved.',
@@ -199,6 +196,7 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
   const startsAt = state ? new Date(state.tournament.starts_at).getTime() : 0;
   const endsAt = state ? new Date(state.tournament.ends_at).getTime() : 0;
   const active = status === 'active' && now < endsAt;
+  const hasAssetAccess = state?.viewer?.has_asset_access !== false;
   // The lobby is the overview while tribes form, and the final standings is the overview once a tournament is over
   let selected = tab;
   if (tab === 'home' && status === 'upcoming') selected = 'rosters';
@@ -214,8 +212,7 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
       (entry.id !== 'market' || marketTab) &&
       (entry.id !== 'jobs' || !!state?.contracts),
   );
-  // Requests to join are counted on the Countries tab, which is the overview while countries form. A leader answers
-  // them at the town hall, which that page opens.
+  // Personal invitations appear on the Countries tab, or the overview before kickoff.
   const requests = state ? requestsWaiting(state) : 0;
   const requestsTab = status === 'upcoming' ? 'home' : 'rosters';
   // The viewer's country is voting and the viewer has no vote in it that counts
@@ -489,14 +486,14 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
     const chat = id === 'home' ? unreadChat : 0;
     const letters = id === 'home' ? unreadLetters : 0;
     const waiting = id === requestsTab ? requests : 0;
-    // The ballot is counted with the requests: both are at the town hall, as the vote on the leader is
+    // The ballot and invitations share a tab badge
     const ballot = id === requestsTab && voteNeeded ? 1 : 0;
     const leaderVote = id === requestsTab && leaderVoteNeeded ? 1 : 0;
     if (!chat && !letters && !waiting && !ballot && !leaderVote) return null;
     const label = [
       chat ? `${plural(chat, 'unread message')} in your country’s chat` : '',
       letters ? `${letters} unread diplomacy messages` : '',
-      waiting ? `${plural(waiting, 'request')} to join waiting for your answer` : '',
+      waiting ? `${plural(waiting, 'invitation')} waiting for your answer` : '',
       ballot ? 'your vote in the election is needed' : '',
       leaderVote ? 'your vote on replacing the leader is needed' : '',
     ]
@@ -550,7 +547,11 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
       case 'jobs':
         return waiting ? <Locked {...props} section="jobs" /> : <Jobs {...props} />;
       case 'military':
-        return waiting ? <Locked {...props} section="military" /> : <Military {...props} />;
+        return waiting ? (
+          <Locked {...props} section="military" />
+        ) : (
+          <Military {...props} canPlay={props.canPlay && hasAssetAccess} />
+        );
       case 'history':
         return (
           <>
@@ -738,11 +739,23 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
             ))}
           </S.NavScroller>
           {/* Goods waiting in production buildings can be collected from any page */}
-          {state && tribe && active && (
+          {state && tribe && active && hasAssetAccess && (
             <Collect act={handleAct} busy={busy} go={handleGo} state={state} tribe={tribe} />
           )}
           {state?.viewer && <SoundToggle onToggle={toggleSound} soundEnabled={soundEnabled} />}
         </S.Nav>
+        {active && tribe && !hasAssetAccess && (
+          <S.Banner $tone="sky">
+            <Info size={18} />
+            <div>
+              You can vote in {tribe.name}, gather, craft and trade from your pack. Ask your leader for access to shared
+              stores, the treasury and payouts.
+            </div>
+            <S.Button $size="small" onClick={handleVote} type="button">
+              Election
+            </S.Button>
+          </S.Banner>
+        )}
         {unreadLetters > 0 && (
           <S.Banner $tone="sky">
             <Info size={18} />
@@ -768,12 +781,13 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
             </div>
           </S.Banner>
         )}
-        {state?.tournament.status === 'active' && !tribe && (
+        {active && !tribe && !['home', 'rosters'].includes(selected) && (
           <S.Banner>
             <Info size={18} />
-            <div>
-              You have no country in this tournament. Open Countries to apply for a place or accept an invitation.
-            </div>
+            <div>Join any country for free to become a citizen and vote in open elections.</div>
+            <S.Button $size="small" onClick={() => handleGo('rosters')} type="button">
+              Choose a country
+            </S.Button>
           </S.Banner>
         )}
         {state?.tournament.status === 'active' && !active && (

@@ -1,8 +1,6 @@
-// One country as everyone sees it: who leads it, how many of its houses are free, what joining costs, its citizens
-// and how its last election went. The Countries page shows one for every country, and a country's town hall shows
-// its own to a visitor. A player who may apply gets the button for it at the bottom.
+// A country's public card appears on the Countries page and in its town hall.
 
-import {ReactNode} from 'react';
+import {ReactNode, useState} from 'react';
 import {ChevronDown, Crown} from 'lucide-react';
 
 import tnbLogo from 'assets/tnb-logo.svg';
@@ -12,11 +10,10 @@ import {count, memberAvatar, memberName} from '../common';
 import Flag from '../components/Flag';
 import PlayerAvatar from '../components/PlayerAvatar';
 
-import Apply from './Apply';
 import CapitalLink from './CapitalLink';
 import {Results} from './ElectionCard';
-import {electionSchedule} from './elections';
-import {freeHouses, joinFee} from './membership';
+import {electionPhase, electionSchedule} from './elections';
+import {membershipOpen} from './membership';
 import * as S from './Styles';
 
 // The leader first, then everyone else by name
@@ -109,30 +106,79 @@ export const Citizens = ({
 
 const CountryCard = ({
   act,
-  applying,
   busy,
-  canApply,
   country,
   from,
-  onSent,
-  onToggle,
+  now,
   state,
 }: {
   act: TribesAction;
-  // The form that applies to this country is open
-  applying: boolean;
   busy: boolean;
-  // The viewer may apply somewhere. A country without a leader takes no applications yet.
-  canApply: boolean;
   country: Tribe;
-  // The country the viewer would leave
   from?: Tribe;
-  onSent: () => void;
-  onToggle: () => void;
+  now: number;
   state: TribesState;
 }) => {
-  // The schedule is the same in every country, so a card shows only what differs between countries
-  const {latest, ordered} = electionSchedule(country.elections);
+  const [confirmFrom, setConfirmFrom] = useState<number | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const soleCitizen = from?.members.length === 1 && state.tournament.status === 'active';
+  const canJoin = state.viewer && membershipOpen(state, now) && from?.leader_id !== state.viewer.id && !soleCitizen;
+  const {current, latest, ordered} = electionSchedule(country.elections);
+  const voting = current && electionPhase(current, now) === 'open';
+
+  const handleJoin = async () => {
+    if (await act('join_country', {tribe_id: country.id})) setConfirmFrom(null);
+  };
+
+  const renderCitizens = () => {
+    // Keep long rosters out of the DOM until requested, especially when comparing many countries.
+    if (country.members.length <= 8) return <Citizens country={country} state={state} />;
+    return (
+      <S.Disclosure onToggle={(event) => setExpanded(event.currentTarget.open)}>
+        <summary>
+          View citizens <ChevronDown aria-hidden size={15} />
+        </summary>
+        {expanded && <Citizens country={country} state={state} />}
+      </S.Disclosure>
+    );
+  };
+
+  const renderJoin = () => {
+    if (!canJoin) return null;
+    if (!from)
+      return (
+        <S.Join>
+          <S.Button $block disabled={busy} onClick={handleJoin} type="button">
+            Join {country.name}
+          </S.Button>
+        </S.Join>
+      );
+    return (
+      <S.Join>
+        {confirmFrom === from.id ? (
+          <>
+            <S.Hint>
+              Moving from {from.name} stops your unfinished work and withdraws your vote in its open election. You keep
+              your wallet, pack and listings. Goods from your pack set aside for unfinished work are lost.
+              {state.tournament.status === 'active' &&
+                ' You give up your old country’s payout. Access to shared assets and payouts in your new country requires an invitation or a grant from its leader.'}
+            </S.Hint>
+            <S.Button $block disabled={busy} onClick={handleJoin} type="button">
+              Confirm move to {country.name}
+            </S.Button>
+            <S.Button $secondary disabled={busy} onClick={() => setConfirmFrom(null)} type="button">
+              Cancel
+            </S.Button>
+          </>
+        ) : (
+          <S.Button $block $secondary disabled={busy} onClick={() => setConfirmFrom(from.id)} type="button">
+            Move to {country.name}
+          </S.Button>
+        )}
+      </S.Join>
+    );
+  };
+
   return (
     <S.OtherCountry $accent={country.color}>
       <S.CountryTitle>
@@ -144,14 +190,21 @@ const CountryCard = ({
         </div>
       </S.CountryTitle>
       <S.Summary>
-        <dt>Houses</dt>
+        <dt>Citizens</dt>
+        <dd>{count(country.members.length)}</dd>
+        <dt>Leader</dt>
         <dd>
-          {country.members.length} of {count(country.shelter)} taken · {freeHouses(country)} free
+          <LeaderName country={country} state={state} />
         </dd>
-        <dt>Fee to join</dt>
-        <dd>{count(joinFee(state, country))} TNB</dd>
+        {voting && state.tournament.status === 'active' && (
+          <>
+            <dt>Election</dt>
+            <dd>Voting open</dd>
+          </>
+        )}
       </S.Summary>
-      {!!country.members.length && <Citizens country={country} state={state} />}
+      {renderJoin()}
+      {!!country.members.length && <div data-citizens>{renderCitizens()}</div>}
       {latest && (
         <S.Disclosure>
           <summary>
@@ -161,18 +214,6 @@ const CountryCard = ({
             <Results election={latest} state={state} />
           </div>
         </S.Disclosure>
-      )}
-      {canApply && !!country.leader_id && (
-        <Apply
-          act={act}
-          busy={busy}
-          country={country}
-          expanded={applying}
-          from={from}
-          onSent={onSent}
-          onToggle={onToggle}
-          state={state}
-        />
       )}
     </S.OtherCountry>
   );
