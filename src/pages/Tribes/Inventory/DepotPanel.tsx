@@ -42,6 +42,7 @@ const DepotPanel = ({
         busy={busy}
         closed={closedReason(state, tribe, canPlay, now)}
         goods={list}
+        key={state.viewer.has_asset_access === false ? 'pack' : 'all'}
         onSelect={setSelection}
         request={request}
         selection={selection}

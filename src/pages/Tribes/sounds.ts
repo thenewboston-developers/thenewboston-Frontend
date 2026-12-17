@@ -4,9 +4,7 @@ import {TribesActionData, TribesState} from 'types/tribes';
 // What a player hears when the server confirms an action. Actions that are not listed are silent.
 const ACTION_SOUNDS: Record<string, ArcadeSound> = {
   accept_invite: 'welcome',
-  apply_join: 'send',
-  approve_join: 'welcome',
-  cancel_application: 'cancel',
+  join_country: 'welcome',
   cancel_builds: 'cancel',
   cancel_contract: 'cancel',
   cancel_job: 'cancel',
@@ -14,7 +12,6 @@ const ACTION_SOUNDS: Record<string, ArcadeSound> = {
   collect_all: 'collect',
   collect_building: 'collect',
   collect_resource: 'collect',
-  confirm_fee: 'coins',
   create_listing: 'trade',
   decline_invite: 'cancel',
   deliver_contract: 'coins',
@@ -32,7 +29,6 @@ const ACTION_SOUNDS: Record<string, ArcadeSound> = {
   purchase_land: 'claim',
   queue_builds: 'build',
   react_message: 'tick',
-  reject_join: 'cancel',
   remove_member: 'cancel',
   speed_up: 'coins',
   transfer_items: 'stow',

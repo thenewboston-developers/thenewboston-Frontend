@@ -121,7 +121,8 @@ export const WeaponCard = ({
         <strong>{statusOf(unit)}</strong>
         <Health entity={unit} name={label(unit.item)} />
         <S.Hint>
-          A weapon works at full strength while it has health. Firing spends its ammunition; any citizen can re-arm it.
+          A weapon works at full strength while it has health. Firing spends its ammunition. Citizens with shared access
+          can re-arm it.
         </S.Hint>
         {unit.targeted && (
           <S.Hint>

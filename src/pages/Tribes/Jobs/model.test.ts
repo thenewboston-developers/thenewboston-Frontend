@@ -59,6 +59,18 @@ beforeEach(() => {
   state = testState();
 });
 
+test('a citizen without shared access can still post and deliver personal jobs', () => {
+  const tribe = state.tribes[0];
+  state.viewer!.has_asset_access = false;
+  const country = contract({account: 'tribe', id: 1, tribe_id: tribe.id});
+  const personal = contract({id: 2, user_id: state.viewer!.id});
+  expect(canCancel(state, tribe, country)).toBe(false);
+  expect(canCancel(state, tribe, personal)).toBe(true);
+  expect(sources(state, tribe, personal)).toEqual([]);
+  expect(sources(state, tribe, country)).toEqual(['personal']);
+  expect(sources(state, tribe, contract({id: 3}))).toEqual(['personal']);
+});
+
 test('pays each delivery its share of the reward, rounded down, and the last one the rest', () => {
   expect(payment(line(), 120)).toBe(60);
   expect(payment(line({quantity: 3, reward: 10}), 1)).toBe(3);

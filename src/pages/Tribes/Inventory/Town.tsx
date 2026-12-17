@@ -15,7 +15,7 @@ const NOTES: Record<string, string> = {
   food_store: 'Wheat, fish and meals',
   marketplace: 'Buys and sells goods for TNB',
   shipping_depot: 'Sends goods to another country',
-  treasury: 'The TNB every citizen shares',
+  treasury: 'Your country’s TNB',
   warehouse: 'Materials and tools',
 };
 
@@ -43,7 +43,7 @@ const Town = ({
         <S.TownLocked>
           <Lock aria-hidden size={22} />
           <h3 id={id}>Warehouse, food store and treasury</h3>
-          <p>Join a country to store materials and food with its citizens and draw on its treasury.</p>
+          <p>Join a country to share materials and food with its citizens.</p>
           {onFind && (
             <S.Button $secondary $size="small" onClick={onFind} type="button">
               Find a country
@@ -80,7 +80,7 @@ const Town = ({
       </S.Eyebrow>
       <h3 id={id}>Your country&apos;s buildings</h3>
       <S.Muted>
-        Open your country&apos;s buildings on the map to upgrade storage, manage TNB, trade or send goods abroad.
+        Open your country&apos;s buildings on the map to see storage and treasury balances, trade or send goods abroad.
       </S.Muted>
       <S.TownList>
         {places.map((name) => {

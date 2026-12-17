@@ -15,7 +15,7 @@ const about = (state: TribesState, good: Good, facts: ItemFacts) => {
   const lines = ITEM_NOTES[good.item] ? [ITEM_NOTES[good.item]] : [];
   if (good.kind === 'meal')
     lines.push(
-      `Citizens eat ${state.catalog.food_per_member_day} meals each a day, and only from the food store. Meals in a ` +
+      `Citizens with access eat ${state.catalog.food_per_member_day} meals each a day, and only from the food store. Meals in a ` +
         'pack feed no one. With none in the food store, gathering anything but wheat and fish slows to half speed.',
     );
   if (good.kind === 'food') {

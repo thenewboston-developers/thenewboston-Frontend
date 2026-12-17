@@ -321,17 +321,17 @@ describe('news from a country tournament', () => {
 
       await show({...answer, status: 'rejected'});
       expect(linkName()).toBe('demo_maya declined your application to join United States | See countries');
-      expect(container).toHaveTextContent('You can apply to another country.');
+      expect(container).toHaveTextContent('You can join another country.');
       expect(link()).toHaveAttribute('href', '/tribes/tournaments/2/rosters');
     });
 
-    it('says who pays the fee of an invitation that waits for an answer', async () => {
+    it('shows how to accept an invitation for free', async () => {
       await show(invitation);
       expect(linkName()).toBe('demo_maya invited you to join United States | Answer');
-      expect(container).toHaveTextContent('Free for you: demo_maya pays the joining fee.');
+      expect(container).toHaveTextContent('Accept to join for free, or choose any other country.');
 
       await show({...invitation, payer: 'tribe'});
-      expect(container).toHaveTextContent('Free for you: United States pays the joining fee from its treasury.');
+      expect(container).toHaveTextContent('Accept to join for free, or choose any other country.');
 
       await show({...invitation, status: 'declined'});
       expect(linkName()).toBe('demo_maya invited you to join United States | Declined');
@@ -356,7 +356,7 @@ describe('news from a country tournament', () => {
       await show({leader: commenter, notification_type: NotificationType.TRIBES_MEMBER_REMOVED});
 
       expect(linkName()).toBe('demo_maya removed you from United States | See countries');
-      expect(container).toHaveTextContent('You can apply to another country or accept an invitation.');
+      expect(container).toHaveTextContent('You can join any country or accept an invitation.');
     });
   });
 

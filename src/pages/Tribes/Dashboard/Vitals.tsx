@@ -6,14 +6,12 @@ import {Tribe, TribesState} from 'types/tribes';
 import ItemIcon from '../art/ItemIcon';
 import {count, label, plural} from '../common';
 import AnimatedNumber from '../components/AnimatedNumber';
-import Progress from '../components/Progress';
+import PlayerAvatar from '../components/PlayerAvatar';
 import {daysText} from '../Inventory/model';
 
-import {armyVital, housesVital, landVital, mealsVital, Note, Tally, VitalAction} from './model';
+import {armyVital, citizensVital, landVital, mealsVital, Note, Tally, VitalAction} from './model';
 import * as S from './Styles';
 
-// More houses than this are drawn as one bar. Up to here every house is its own block.
-const HOUSES_DRAWN = 24;
 // The kinds pictured before the rest are summed up as "+3"
 const LINEUP_SHOWN = 5;
 
@@ -96,7 +94,7 @@ const Vital = ({
   );
 };
 
-// The country's housing, food, land and army at a glance.
+// The country's citizens, food, land and army at a glance.
 const Vitals = ({
   canPlay,
   go,
@@ -113,27 +111,8 @@ const Vitals = ({
   const army = armyVital(state, tribe, canPlay);
   const land = landVital(state, tribe, canPlay);
   const meals = mealsVital(state, tribe, now, canPlay);
-  const homes = housesVital(state, tribe, canPlay);
-
-  const renderHouses = () => {
-    const text = `${count(homes.citizens)} of ${plural(homes.houses, 'house')} taken, ${count(homes.free)} free`;
-    if (homes.houses > HOUSES_DRAWN || homes.houses === 0)
-      return <Progress color="#a4673a" label={`Houses: ${text}`} max={homes.houses} thick value={homes.citizens} />;
-    return (
-      <S.Houses
-        aria-label="Houses"
-        aria-valuemax={homes.houses}
-        aria-valuemin={0}
-        aria-valuenow={Math.min(homes.citizens, homes.houses)}
-        aria-valuetext={text}
-        role="meter"
-      >
-        {Array.from({length: homes.houses}, (_, index) => (
-          <S.House $taken={index < homes.citizens} key={index} />
-        ))}
-      </S.Houses>
-    );
-  };
+  const population = citizensVital(state, tribe, canPlay);
+  const shown = tribe.members.length > LINEUP_SHOWN ? LINEUP_SHOWN - 1 : LINEUP_SHOWN;
 
   const renderRunway = () => {
     let text = meals.days === null ? 'Nobody to feed' : `Meals last ${daysText(meals.days)}`;
@@ -163,20 +142,22 @@ const Vitals = ({
   return (
     <S.Vitals aria-label="Your country at a glance" role="group">
       <Vital
-        action={homes.action}
+        action={population.action}
         go={go}
-        hue="houses"
+        hue="citizens"
         icon="house"
-        name="Houses"
-        note={homes.note}
-        value={
-          <>
-            <AnimatedNumber value={homes.citizens} />
-            <small>of {count(homes.houses)} taken</small>
-          </>
-        }
+        name="Citizens"
+        note={{signal: 'plain', text: 'Every citizen can vote in an open election.'}}
+        value={<AnimatedNumber value={population.citizens} />}
       >
-        {renderHouses()}
+        <S.Lineup aria-label="Citizens of your country">
+          {tribe.members.slice(0, shown).map((member) => (
+            <li key={member.id}>
+              <PlayerAvatar avatar={member.avatar} name={member.username} size={28} title={member.username} />
+            </li>
+          ))}
+          {population.citizens > shown && <S.LineupItem>+{count(population.citizens - shown)}</S.LineupItem>}
+        </S.Lineup>
       </Vital>
       <Vital
         action={meals.action}

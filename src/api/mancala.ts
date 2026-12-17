@@ -22,6 +22,7 @@ export const getMancalaMatches = async (
   signal?: AbortSignal,
 ): Promise<MancalaPage> => {
   const response = await axios.get<MancalaPage>(BASE_URL, {...authorizationHeaders(), params, signal});
+  if (!Array.isArray(response.data?.results)) throw new Error('Invalid Mancala match list');
   return response.data;
 };
 

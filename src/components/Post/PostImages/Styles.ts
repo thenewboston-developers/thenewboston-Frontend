@@ -39,6 +39,7 @@ export const SingleImage = styled.img<{$size?: {height: number; width: number}}>
   border-radius: ${radii.medium};
   cursor: pointer;
   display: block;
+  height: auto;
   max-height: ${MAX_HEIGHT};
   max-width: 100%;
   object-fit: cover;

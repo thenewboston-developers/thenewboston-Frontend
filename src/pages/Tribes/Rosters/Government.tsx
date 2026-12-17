@@ -1,10 +1,8 @@
-// What a country's town hall holds for its own citizens: the election, the vote that replaces a leader between
-// elections, the country's card, its citizens, and for the leader the card that invites a player beside the requests
-// to join. No town hall stands before kickoff, and none in a game that ended before they were founded, so the
-// Countries page shows the same thing then.
+// Elections, the leader's tools and the roster appear together at the town hall.
 
+import {useState} from 'react';
 import {useLocation} from 'react-router-dom';
-import {Home, Info, LoaderCircle, Users} from 'lucide-react';
+import {Info, LoaderCircle, Users} from 'lucide-react';
 
 import {Tribe, TribesMember, TribesPanelProps} from 'types/tribes';
 
@@ -16,7 +14,7 @@ import {Citizens, LeaderName} from './CountryCard';
 import Election from './ElectionCard';
 import {electionPhase, electionSchedule} from './elections';
 import Invite from './Invite';
-import {joinFee} from './membership';
+import {membershipOpen, pendingInvitations} from './membership';
 import {overthrowVotes} from './overthrow';
 import Overthrow from './OverthrowCard';
 import RemovalDialog from './RemovalDialog';
@@ -25,14 +23,11 @@ import * as S from './Styles';
 import {useRemoval} from './useRemoval';
 
 const Government = ({act, busy, now, state, tribe, uploadEmblem}: TribesPanelProps & {tribe: Tribe}) => {
-  const active = state.tournament.status !== 'finished';
-  // What the country has to answer and what it sent: players who applied to join it, and players it invited. The
-  // viewer's own application or invitation is about another country, and is answered on the Countries page.
-  const applications = (state.applications ?? []).filter(
-    (entry) => entry.status === 'pending' && entry.user_id !== state.viewer?.id,
-  );
+  const active = membershipOpen(state, now);
+  const applications = pendingInvitations(state).filter((entry) => entry.user_id !== state.viewer?.id);
   const election = electionSchedule(tribe.elections).current;
   // A link can ask for the card a leader invites a player with, as the overview's "Invite a player" does
+  const [granting, setGranting] = useState<number | null>(null);
   const inviting = new URLSearchParams(useLocation().search).has('invite');
   const leader = tribe.leader_id === state.viewer?.id;
   const phase = election ? electionPhase(election, now) : null;
@@ -64,10 +59,6 @@ const Government = ({act, busy, now, state, tribe, uploadEmblem}: TribesPanelPro
           </S.Eyebrow>
           <h2>{plural(tribe.members.length, 'citizen')}</h2>
         </div>
-        <S.Badge>
-          <Home aria-hidden size={14} />
-          {tribe.members.length} / {plural(tribe.shelter, 'house')}
-        </S.Badge>
       </S.PanelTitle>
       {leader && active && (voting || replacing) && (
         <S.Hint>
@@ -77,7 +68,13 @@ const Government = ({act, busy, now, state, tribe, uploadEmblem}: TribesPanelPro
             : 'Removals are paused while the citizens vote on the leader.'}
         </S.Hint>
       )}
-      <Citizens country={tribe} renderAction={renderRemove} state={state} title={null} />
+      {leader && active && tribe.members.some((member) => member.has_asset_access === false) && (
+        <S.Hint>
+          Grant access only to citizens you trust. They can withdraw shared goods and TNB, eat from the food store and
+          share the final payout. Everyone can already vote.
+        </S.Hint>
+      )}
+      <Citizens country={tribe} renderAction={renderActions} state={state} title={null} />
     </S.Card>
   );
 
@@ -92,7 +89,7 @@ const Government = ({act, busy, now, state, tribe, uploadEmblem}: TribesPanelPro
         <S.CountryName>
           <S.Eyebrow>Your country</S.Eyebrow>
           <h2>{tribe.name}</h2>
-          <S.Hint>Citizens elect a leader, build houses and decide who can join.</S.Hint>
+          <S.Hint>Every citizen can vote while an election is open.</S.Hint>
         </S.CountryName>
         {tribe.emblem_image && (
           <S.EmblemImage $color={tribe.color} $size={48} title="Country emblem">
@@ -109,13 +106,11 @@ const Government = ({act, busy, now, state, tribe, uploadEmblem}: TribesPanelPro
         </S.Fact>
         <S.Fact>
           <span>Houses</span>
-          <strong>
-            {tribe.members.length} of {count(tribe.shelter)} taken
-          </strong>
+          <strong>{count(tribe.shelter)}</strong>
         </S.Fact>
         <S.Fact>
-          <span>Fee to join</span>
-          <strong>{count(joinFee(state, tribe))} TNB</strong>
+          <span>Citizens</span>
+          <strong>{count(tribe.members.length)}</strong>
         </S.Fact>
       </S.Facts>
       {leader && (
@@ -132,30 +127,59 @@ const Government = ({act, busy, now, state, tribe, uploadEmblem}: TribesPanelPro
   );
 
   // The leader removes any other citizen while the tournament runs, never during an election or a vote on the leader
-  const renderRemove = (member: TribesMember) =>
+  const renderActions = (member: TribesMember) =>
     leader &&
     member.id !== tribe.leader_id &&
     active && (
-      <S.Button
-        $size="small"
-        $variant="danger"
-        aria-busy={removing.checking === member.id}
-        aria-haspopup="dialog"
-        aria-label={`Remove ${member.username}`}
-        disabled={busy || voting || replacing || removing.checking !== null}
-        onClick={() => removing.begin(member)}
-      >
-        <S.RemovalLabel $busy={removing.checking === member.id}>Remove</S.RemovalLabel>
-        {removing.checking === member.id && (
-          <S.RemovalWaiting aria-hidden>
-            <LoaderCircle size={14} />
-          </S.RemovalWaiting>
-        )}
-      </S.Button>
+      <S.CitizenActions>
+        {member.has_asset_access === false &&
+          (granting === member.id ? (
+            <>
+              <S.Button
+                $size="small"
+                disabled={busy}
+                onClick={async () => {
+                  if (await act('grant_asset_access', {user_id: member.id})) setGranting(null);
+                }}
+                type="button"
+              >
+                Confirm access for {member.username}
+              </S.Button>
+              <S.Button $size="small" $secondary disabled={busy} onClick={() => setGranting(null)} type="button">
+                Cancel
+              </S.Button>
+            </>
+          ) : (
+            <S.Button
+              $size="small"
+              aria-label={`Grant access to ${member.username}`}
+              disabled={busy}
+              onClick={() => setGranting(member.id)}
+              type="button"
+            >
+              Grant access
+            </S.Button>
+          ))}
+        <S.Button
+          $size="small"
+          $variant="danger"
+          aria-busy={removing.checking === member.id}
+          aria-haspopup="dialog"
+          aria-label={`Remove ${member.username}`}
+          disabled={busy || voting || replacing || removing.checking !== null}
+          onClick={() => removing.begin(member)}
+        >
+          <S.RemovalLabel $busy={removing.checking === member.id}>Remove</S.RemovalLabel>
+          {removing.checking === member.id && (
+            <S.RemovalWaiting aria-hidden>
+              <LoaderCircle size={14} />
+            </S.RemovalWaiting>
+          )}
+        </S.Button>
+      </S.CitizenActions>
     );
 
-  // The leader invites and answers. Everyone else sees only what is open, as the leader who sent an invitation does
-  // after another citizen is elected.
+  // Leaders may invite players. Anyone who sent a pending invitation can withdraw it.
   const renderRequests = () =>
     leader && active ? (
       <S.Grid $even>
@@ -165,7 +189,7 @@ const Government = ({act, busy, now, state, tribe, uploadEmblem}: TribesPanelPro
           active={active}
           applications={applications}
           busy={busy}
-          empty={`Nothing is waiting. Invitations you send and players who apply to join ${tribe.name} show up here.`}
+          empty={`Invitations to ${tribe.name} will appear here.`}
           state={state}
         />
       </S.Grid>

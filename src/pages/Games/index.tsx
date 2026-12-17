@@ -215,6 +215,7 @@ const Games: SFC = ({className}) => (
             <S.Artwork>
               <S.Cover
                 alt="A sunlit stone-and-timber settlement with an open gateway and golden banner overlooking a turquoise river valley"
+                fetchPriority="high"
                 height={600}
                 src={tribesThumbnail}
                 width={900}
@@ -249,7 +250,14 @@ const Games: SFC = ({className}) => (
               to={`/${game.path}/home`}
             >
               <S.Artwork>
-                <S.Cover alt={game.imageDescription} height={800} src={game.art} width={1200} />
+                <S.Cover
+                  alt={game.imageDescription}
+                  decoding="async"
+                  height={800}
+                  loading="lazy"
+                  src={game.art}
+                  width={1200}
+                />
                 <S.FeaturedBadge>{game.badge}</S.FeaturedBadge>
               </S.Artwork>
               <S.GameDetails>
@@ -291,7 +299,14 @@ const Games: SFC = ({className}) => (
               to={`/${game.path}/home`}
             >
               <S.Artwork>
-                <S.Cover alt={game.imageDescription} height={600} src={game.art} width={900} />
+                <S.Cover
+                  alt={game.imageDescription}
+                  decoding="async"
+                  height={600}
+                  loading="lazy"
+                  src={game.art}
+                  width={900}
+                />
                 <S.FeaturedBadge>{game.badge}</S.FeaturedBadge>
               </S.Artwork>
               <S.GameDetails>

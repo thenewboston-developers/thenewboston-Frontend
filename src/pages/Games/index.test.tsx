@@ -29,6 +29,17 @@ afterEach(() => {
   container.remove();
 });
 
+it('prioritizes the first cover and reserves space for the remaining artwork while it loads on demand', () => {
+  const [featured, ...covers] = Array.from(container.querySelectorAll('img'));
+  expect(featured).toHaveAttribute('fetchpriority', 'high');
+  expect(featured).not.toHaveAttribute('loading', 'lazy');
+  expect(covers).toHaveLength(14);
+  for (const cover of covers) {
+    expect(cover).toHaveAttribute('loading', 'lazy');
+    expect(cover.width / cover.height).toBe(1.5);
+  }
+});
+
 it('uses thumbnail cards and canonical game links in a separately labeled TNB wager section', () => {
   const casino = container.querySelector('[aria-labelledby="casino-games-heading"]')!;
   expect(casino).toHaveTextContent('6 games · TNB wagers');

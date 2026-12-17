@@ -32,7 +32,7 @@ export interface TribesTournament {
   cover_image?: string | null;
   id: number;
   title: string;
-  max_players: number;
+  max_players: number | null;
   player_count: number;
   is_participant: boolean;
   status: 'upcoming' | 'active' | 'finished';
@@ -40,6 +40,7 @@ export interface TribesTournament {
   ends_at: string;
 }
 export interface TribesMember {
+  has_asset_access?: boolean;
   id: number;
   username: string;
   avatar?: string | null;
@@ -66,7 +67,7 @@ export interface Tribe {
   motto: string;
   leader_id: number | null;
   country_code: string;
-  // The number of houses the country has. One house holds one citizen.
+  // The number of physical houses. Membership is unlimited.
   shelter: number;
   hungry: boolean;
   food: number | null;
@@ -587,7 +588,7 @@ export interface TribesState {
     max_pack_level?: number;
     pack_upgrade?: TribesInventory;
     food_items: string[];
-    immigration_per_member: number;
+    immigration_per_member?: number;
     food_per_member_day: number;
     currency: string;
     gather_rate: number;
@@ -601,6 +602,7 @@ export interface TribesState {
     pinned_messages?: number;
   };
   viewer: null | {
+    has_asset_access?: boolean;
     id: number;
     username: string;
     avatar?: string | null;
@@ -716,6 +718,7 @@ export interface TribesRemoval {
 // Only the leader who can remove the member gets the answer. Anyone else gets the reason the removal is refused.
 export type TribesRemovalCheck = TribesRemoval | {detail: string; ok: false};
 interface TribesElectionTimes {
+  open_citizenship?: boolean;
   id: number;
   opens_at: string;
   closes_at: string;
@@ -729,7 +732,7 @@ export interface TribesOpenElection extends TribesElectionTimes {
 // Once voting closes, the server publishes every counted ballot and records how the leader was chosen
 export interface TribesClosedElection extends TribesElectionTimes {
   closed: true;
-  outcome: 'most_votes' | 'no_votes' | 'tie' | 'vacant';
+  outcome: 'incumbent' | 'most_votes' | 'no_votes' | 'tie' | 'vacant';
   // The citizens who shared the most votes. When there are several, a random draw picked the winner.
   tied: number[];
   // Citizens' names when voting closed, by ID, so the result still reads after people move away
@@ -781,10 +784,10 @@ export interface TribesApplication {
   avatar?: string | null;
   tribe_id: number;
   inviter_id?: number | null;
-  payer: 'personal' | 'tribe' | 'inviter';
+  payer?: 'personal' | 'tribe' | 'inviter';
   status: string;
   kind: 'application' | 'invitation';
-  // The most that is charged until whoever pays agrees to more. Requests sent before fees were capped lack it.
+  // Legacy invitations may still report the old fee. Joining is always free.
   max_fee?: number;
   // When it was sent. Older requests lack it.
   created_at?: string;

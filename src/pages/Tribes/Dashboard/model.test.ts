@@ -2,7 +2,7 @@ import {TribesJob, TribesState, TribesUnit} from 'types/tribes';
 
 import {testState} from '../testState';
 
-import {armyVital, briefing, firstSteps, housesVital, isNewcomer, landVital, mealsVital} from './model';
+import {armyVital, briefing, citizensVital, firstSteps, isNewcomer, landVital, mealsVital} from './model';
 
 // The test tournament ends six and a half days after this moment, and its two citizens eat six meals a day
 const NOW = Date.parse('2026-12-10T12:00:00Z');
@@ -92,61 +92,26 @@ const keys = (state: TribesState, now = NOW, canPlay = true) =>
   brief(state, now, canPlay).items.map((item) => item.key);
 const line = (state: TribesState, key: string, now = NOW) => brief(state, now).items.find((item) => item.key === key);
 
-describe('houses', () => {
-  const houses = (change: (state: TribesState) => void = () => undefined, canPlay = true) => {
-    const state = testState();
-    change(state);
-    return housesVital(state, state.tribes[0], canPlay);
-  };
-
-  test('counts the houses left for new citizens, one citizen to a house', () => {
-    expect(houses()).toEqual({
-      action: {primary: false, section: 'rosters?invite=1', text: 'Invite a player'},
-      citizens: 2,
-      free: 2,
-      houses: 4,
-      note: {signal: 'good', text: '2 houses free for new citizens.'},
-    });
-    const one = houses((state) => {
-      state.tribes[0].shelter = 3;
-    });
-    expect(one.note).toEqual({signal: 'good', text: '1 house free for a new citizen.'});
+test('a leader can invite regardless of how many houses stand, others can see citizens', () => {
+  const state = testState();
+  const country = state.tribes[0];
+  country.shelter = 0;
+  expect(citizensVital(state, country, true)).toEqual({
+    action: {primary: false, section: 'rosters?invite=1', text: 'Invite a player'},
+    citizens: 2,
   });
-
-  test('says how to make room once every house is taken, and opens the build menu on the house', () => {
-    const full = houses((state) => {
-      state.tribes[0].shelter = 2;
-    });
-    expect(full.note).toEqual({
-      signal: 'warn',
-      text: 'Every house is taken. Build another to welcome a new citizen.',
-    });
-    expect(full.action).toEqual({primary: true, section: 'world?build=housing', text: 'Build a house'});
-    const crowded = houses((state) => {
-      state.tribes[0].shelter = 1;
-    });
-    expect(crowded.free).toBe(0);
-  });
-
-  test('lets any citizen build a house, and only the leader invite a player to a free one', () => {
-    const citizen = (shelter: number) =>
-      houses((state) => {
-        state.tribes[0].leader_id = 2;
-        state.tribes[0].shelter = shelter;
-      }).action;
-    expect(citizen(2)).toEqual({primary: true, section: 'world?build=housing', text: 'Build a house'});
-    expect(citizen(4)).toEqual({primary: false, section: 'rosters', text: 'See citizens'});
-  });
-
-  test('only shows the citizens to someone who cannot play', () => {
-    const watching = houses((state) => {
-      state.tribes[0].shelter = 2;
-    }, false);
-    expect(watching.action).toEqual({primary: false, section: 'rosters', text: 'See citizens'});
-  });
+  expect(citizensVital(state, country, false).action.text).toBe('See citizens');
+  country.leader_id = 2;
+  expect(citizensVital(state, country, true).action.text).toBe('See citizens');
 });
 
 describe('meals', () => {
+  test('a citizen without shared access does not consume meals', () => {
+    const state = testState();
+    state.tribes[0].members[1].has_asset_access = false;
+    expect(mealsVital(state, state.tribes[0], NOW, true).daily).toBe(state.catalog.food_per_member_day);
+  });
+
   const meals = (food: number, change: (state: TribesState) => void = () => undefined, now = NOW, canPlay = true) => {
     const state = testState();
     state.tribes[0].food = food;
@@ -416,7 +381,7 @@ describe('briefing', () => {
       {section: 'world?plot=1&place=marketplace', text: 'Open the marketplace'},
     ]);
     // The leader invites a player at the town hall, which opens on the card for it
-    expect(housesVital(state, state.tribes[0], true).action).toEqual({
+    expect(citizensVital(state, state.tribes[0], true).action).toEqual({
       primary: false,
       section: 'world?plot=1&place=town_hall&invite=1',
       text: 'Invite a player',
@@ -617,7 +582,7 @@ describe('briefing', () => {
     });
   });
 
-  test('shows the leader a player waiting to join ahead of a full store', () => {
+  test('does not ask the leader to review legacy applications', () => {
     const state = settled();
     state.tribes[0].storage!.materials = {capacity: 100, used: 100};
     state.applications = [
@@ -625,29 +590,7 @@ describe('briefing', () => {
       applicant(8, 'ben', {kind: 'invitation', payer: 'tribe'}),
       applicant(7, 'cy', {tribe_id: 2}),
     ];
-    expect(keys(state).slice(0, 2)).toEqual(['applicants', 'stores']);
-    expect(brief(state).items[0]).toMatchObject({
-      action: {section: 'rosters', text: 'Review'},
-      detail: '1 request waiting.',
-      headline: 'ana wants to join.',
-      signal: 'alert',
-    });
-
-    state.applications.push(applicant(6, 'bo'), applicant(5, 'di'), applicant(4, 'ed'));
-    expect(line(state, 'applicants')).toMatchObject({
-      detail: 'ana, bo and 2 more.',
-      headline: '4 players want to join.',
-    });
-
-    // Nobody can be welcomed without a free house, so the request can wait behind the store
-    state.tribes[0].shelter = 2;
-    expect(keys(state).slice(0, 2)).toEqual(['stores', 'applicants']);
-    expect(line(state, 'applicants')).toMatchObject({
-      detail: 'Every house is taken. Build another first.',
-      signal: 'warn',
-    });
-
-    state.tribes[0].leader_id = 2;
+    expect(keys(state)[0]).toBe('stores');
     expect(keys(state)).not.toContain('applicants');
   });
 
@@ -722,10 +665,9 @@ describe('briefing', () => {
     state.jobs[0].status = 'completed';
     state.tribes[0].hungry = true;
     state.tribes[0].storage!.materials = {capacity: 100, used: 100};
-    state.applications = [applicant(9, 'ana')];
     state.units = [unit('catapult')];
-    expect(brief(state).needs).toBe(5);
-    expect(keys(state)).toEqual(['hungry', 'applicants', 'stores']);
+    expect(brief(state).needs).toBe(4);
+    expect(keys(state)).toEqual(['hungry', 'stores', 'idle']);
   });
 });
 

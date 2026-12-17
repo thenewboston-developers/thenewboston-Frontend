@@ -34,7 +34,7 @@ const Members = ({count, failed, members, retry}: MembersProps) => {
     <li key={member.id}>
       <S.Profile {...analyticsTarget('open_profile')} title={member.username} to={`/profile/${member.id}`}>
         <S.Portrait>
-          <Avatar fallbackName={member.username} size="32px" src={getSmallAvatar(member)} />
+          <Avatar fallbackName={member.username} loading="lazy" size="32px" src={getSmallAvatar(member)} />
           <S.OnlineDot />
         </S.Portrait>
         <S.Username>{member.username}</S.Username>

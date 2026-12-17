@@ -29,6 +29,8 @@ const getCountLabel = (count: number, isPartial = false): string =>
   `${count.toLocaleString()}${isPartial ? '+' : ''} new ${count === 1 && !isPartial ? 'post' : 'posts'}`;
 
 const Feed: SFC = ({className}) => {
+  // What the drawer of small screens shows is only loaded for those who open it
+  const [drawerRequested, setDrawerRequested] = useState(false);
   const [missedIsAbove, setMissedIsAbove] = useState(false);
   const isAuthenticated = useIsAuthenticated();
   const online = useOnlineMembers();
@@ -103,6 +105,11 @@ const Feed: SFC = ({className}) => {
       panel.style.paddingBottom = '';
     };
   }, [compact]);
+
+  const handleDrawerOpen = () => {
+    setDrawerRequested(true);
+    drawer.current?.showModal();
+  };
 
   const handleMissedClick = () => {
     if (firstUnreadId) showMessage(firstUnreadId);
@@ -214,7 +221,7 @@ const Feed: SFC = ({className}) => {
             <S.OnlineButton
               aria-haspopup="dialog"
               aria-label={online.count === null ? 'Show who is online' : `Show who is online, ${online.count} now`}
-              onClick={() => drawer.current?.showModal()}
+              onClick={handleDrawerOpen}
               type="button"
             >
               <Users aria-hidden size={20} />
@@ -255,7 +262,7 @@ const Feed: SFC = ({className}) => {
           <S.Close aria-label="Close" onClick={() => drawer.current?.close()} type="button">
             <X aria-hidden size={20} />
           </S.Close>
-          {renderSidebar()}
+          {drawerRequested && renderSidebar()}
         </S.Drawer>
       ) : (
         <S.Sidebar aria-label="Community">{renderSidebar()}</S.Sidebar>

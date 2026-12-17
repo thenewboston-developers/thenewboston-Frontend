@@ -2,6 +2,7 @@
 // markers the map draws, so they are the key to them as well. The line under them says what was found, and keeps its
 // place while nothing is being looked for, so the map under it never moves.
 
+import {memo, useMemo} from 'react';
 import {X} from 'lucide-react';
 
 import {Tribe, TribesState} from 'types/tribes';
@@ -30,7 +31,7 @@ const FilterBar = ({
   state: TribesState;
   tribe?: Tribe;
 }) => {
-  const resources = worldResources(state);
+  const resources = useMemo(() => worldResources(state), [state]);
 
   // Pressing the one that is lit puts it out again
   const handleFilter = (next: MapFilter) => onFilter(same(filter, next) ? null : next);
@@ -121,4 +122,4 @@ const FilterBar = ({
   );
 };
 
-export default FilterBar;
+export default memo(FilterBar);

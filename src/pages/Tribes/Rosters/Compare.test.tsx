@@ -71,7 +71,7 @@ it('shows where the player’s country stands and sorts the countries by any mea
   expect(names()).toEqual(['Brazil', 'Canada', 'Kenya']);
   expect(container.querySelector('tbody tr:nth-child(2)')).toHaveTextContent('Your country');
   expect(container.querySelector('tbody tr:nth-child(1)')).toHaveTextContent('Hungry');
-  expect(container.querySelector('tbody tr:nth-child(2)')).toHaveTextContent('2 of 31 free house');
+  expect(container.querySelector('tbody tr:nth-child(2) td:last-child')).toHaveTextContent('2');
   // The leader of each column carries a trophy, so first place does not rest on color alone
   const columns = Array.from(container.querySelectorAll('thead th')).map((cell) => cell.textContent);
   const leads = (row: number) =>
@@ -97,7 +97,7 @@ it('says nobody has anything yet rather than giving everyone first place', async
   // Someone without a country sees the table alone
   await render(empty);
   expect(container.querySelector('[aria-label^="Where"]')).toBeNull();
-  expect(container).toHaveTextContent('A country with a free house can take a new citizen.');
+  expect(container).toHaveTextContent('Compare the strength and size of each country.');
 });
 
 it('opens each capital from the country name, including when viewing as a spectator', async () => {

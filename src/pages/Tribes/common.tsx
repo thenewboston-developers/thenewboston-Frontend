@@ -59,6 +59,9 @@ export const plotName = (plot: Pick<TribesPlot, 'terrain' | 'x' | 'y'>) =>
   `${label(plot.terrain)} (${plot.x + 1}, ${plot.y + 1})`;
 export const tribeName = (state: TribesState, id: number | null | undefined) =>
   state.tribes.find((tribe) => tribe.id === id)?.name ?? 'Unassigned';
+// Only citizens with access to shared assets eat from the food store and share the final treasury.
+export const participatingCitizens = (tribe: Tribe) =>
+  tribe.members.filter((member) => member.has_asset_access !== false).length;
 export const memberName = (state: TribesState, id: number) =>
   state.tribes.flatMap((tribe) => tribe.members).find((member) => member.id === id)?.username ?? `Player ${id}`;
 // A citizen's own picture. The viewer's comes with the viewer, so it is found for a player with no country too.
@@ -102,7 +105,7 @@ export const siteLink = (tribe: Tribe | undefined, name: TribesSiteName, query =
   return site ? `world?plot=${site.plot_id}&place=${name}${query}` : 'world';
 };
 
-// The way to the town hall, where a country votes, keeps its citizens and decides who joins. `query` adds what it
+// The way to the town hall, where a country votes, sees its citizens and invites others. `query` adds what it
 // should open with. A country without one, as before kickoff, has all of that on the Countries page.
 export const hallLink = (tribe: Tribe | undefined, query = '') => {
   if (tribe?.sites?.town_hall) return siteLink(tribe, 'town_hall', query);
@@ -154,7 +157,7 @@ export const ITEM_NOTES: Record<string, string> = {
   pickaxe: 'Speeds up ore, coal and stone gathering while carried in your pack.',
   bread: 'A meal, made by hand from four wheat. Citizens eat only the meals kept in the food store.',
   smoked_fish: 'A meal, made by hand from four fish. Citizens eat only the meals kept in the food store.',
-  house: 'A permanent home for one citizen. Finished houses cannot be demolished.',
+  house: 'A permanent home. Houses do not limit citizenship and cannot be demolished.',
   oil: 'A finite resource for fire throwers, bombards and war galleys.',
 };
 

@@ -1,6 +1,6 @@
 import {Tribe, TribesState, TribesStore} from 'types/tribes';
 
-import {count, hallLink, label, marketLink, ownedPlots, plural, siteLink} from '../common';
+import {count, hallLink, label, marketLink, ownedPlots, participatingCitizens, plural, siteLink} from '../common';
 import {
   daysText,
   fullness,
@@ -98,24 +98,13 @@ const daysToEnd = (state: TribesState, now: number) =>
 
 const leads = (state: TribesState, tribe: Tribe) => !!state.viewer && tribe.leader_id === state.viewer.id;
 
-// One house holds one citizen, so a country takes a new citizen only while a house stands free
-export const housesVital = (state: TribesState, tribe: Tribe, canPlay: boolean) => {
-  const houses = Math.max(0, tribe.shelter);
-  const citizens = tribe.members.length;
-  const free = Math.max(0, houses - citizens);
-  const note: Note = free
-    ? {
-        signal: 'good',
-        text: free === 1 ? '1 house free for a new citizen.' : `${count(free)} houses free for new citizens.`,
-      }
-    : {signal: 'warn', text: 'Every house is taken. Build another to welcome a new citizen.'};
-  // Any citizen can build a house, and the build menu opens on it. Only the leader invites a player to a free one,
-  // at the town hall, where the citizens are listed too.
-  let action: VitalAction = {primary: false, section: hallLink(tribe), text: 'See citizens'};
-  if (canPlay && !free) action = {primary: true, section: 'world?build=housing', text: 'Build a house'};
-  else if (canPlay && leads(state, tribe))
-    action = {primary: false, section: hallLink(tribe, '&invite=1'), text: 'Invite a player'};
-  return {action, citizens, free, houses, note};
+// Citizenship is open regardless of how many houses stand in the country.
+export const citizensVital = (state: TribesState, tribe: Tribe, canPlay: boolean) => {
+  const action: VitalAction =
+    canPlay && leads(state, tribe)
+      ? {primary: false, section: hallLink(tribe, '&invite=1'), text: 'Invite a player'}
+      : {primary: false, section: hallLink(tribe), text: 'See citizens'};
+  return {action, citizens: tribe.members.length};
 };
 
 // The quickest way to put meals in the food store. Meals in the viewer's pack feed no one, so storing them comes
@@ -131,7 +120,7 @@ const feedStep = (state: TribesState, tribe: Tribe, stray: number) => {
 // store, so meals in packs are not counted. `fill` and `mark` place the stock and deadline on one bar, as shares of
 // its width.
 export const mealsVital = (state: TribesState, tribe: Tribe, now: number, canPlay: boolean) => {
-  const daily = tribe.members.length * state.catalog.food_per_member_day;
+  const daily = participatingCitizens(tribe) * state.catalog.food_per_member_day;
   const days = mealDays(state, tribe);
   const left = daysToEnd(state, now);
   const stock = Math.max(0, tribe.food ?? 0);
@@ -356,31 +345,12 @@ const outputNeed = (state: TribesState, tribe: Tribe): BriefingItem | null => {
   };
 };
 
-// The leader decides who becomes a citizen. Someone waiting on that answer is pressing while there is a house to
-// give them, and can wait while there is none.
-const applicantsNeed = (state: TribesState, tribe: Tribe): BriefingItem | null => {
-  const names = (state.applications ?? [])
-    .filter((entry) => entry.kind === 'application' && entry.status === 'pending' && entry.tribe_id === tribe.id)
-    .map((entry) => entry.username);
-  if (!names.length) return null;
-  const house = tribe.members.length < tribe.shelter;
-  let detail = 'Every house is taken. Build another first.';
-  if (house) detail = names.length === 1 ? '1 request waiting.' : `${listed(names)}.`;
-  return {
-    action: {section: hallLink(tribe), text: 'Review'},
-    detail,
-    headline: names.length === 1 ? `${names[0]} wants to join.` : `${plural(names.length, 'player')} want to join.`,
-    key: 'applicants',
-    signal: house ? 'alert' : 'warn',
-  };
-};
-
 // Everything that needs this player now, the most pressing first. A line only appears for someone who can act on it.
 const needs = (state: TribesState, tribe: Tribe, now: number): BriefingItem[] => {
+  if (state.viewer?.has_asset_access === false) return [];
   const leader = leads(state, tribe);
   const left = daysToEnd(state, now);
   const army = leader ? armyNeed(state, tribe, left > 0 && left < 1) : null;
-  const applicants = leader ? applicantsNeed(state, tribe) : null;
   const meals = mealsVital(state, tribe, now, true);
   const pack = packNeed(state, tribe, now);
   const stray = packMeals(goods(state, tribe));
@@ -423,7 +393,6 @@ const needs = (state: TribesState, tribe: Tribe, now: number): BriefingItem[] =>
     // What costs the country or keeps someone waiting right now
     incomingNeed(state, tribe),
     hungry,
-    when(applicants, 'alert'),
     when(pack, 'alert'),
     outputNeed(state, tribe),
     // What is worth a look soon
@@ -432,7 +401,6 @@ const needs = (state: TribesState, tribe: Tribe, now: number): BriefingItem[] =>
     when(pack, 'warn'),
     idle,
     when(army, 'warn'),
-    when(applicants, 'warn'),
   ].filter((entry): entry is BriefingItem => !!entry);
 };
 
@@ -486,8 +454,17 @@ const nextMoves = (state: TribesState, tribe: Tribe, now: number, canPlay: boole
       key: 'queue',
       signal: 'plain',
     });
+  if (state.viewer?.has_asset_access === false) {
+    if (!moves.length)
+      moves.push({
+        action: {section: 'work', text: 'Queue work'},
+        detail: 'Gather or craft using your own pack.',
+        headline: 'Plan your next job.',
+        key: 'queue',
+        signal: 'plain',
+      });
+  } else moves.push(buildingsMove(tribe));
   moves.push(
-    buildingsMove(tribe),
     {
       // Without a town hall, as before kickoff, the Countries page holds what it would
       action: {section: hallLink(tribe), text: tribe.sites?.town_hall ? 'Open the town hall' : 'Country and elections'},
@@ -534,7 +511,10 @@ export const firstSteps = (state: TribesState, guideRead: boolean): FirstStep[] 
   return [
     {
       action: {section: 'work', text: 'Queue work'},
-      detail: 'Gather, craft or build. You do one job at a time.',
+      detail:
+        state.viewer?.has_asset_access === false
+          ? 'Gather or craft using your own pack.'
+          : 'Gather, craft or build. You do one job at a time.',
       done: state.jobs.some((job) => job.user_id === id),
       headline: 'Queue some work.',
       key: 'work',

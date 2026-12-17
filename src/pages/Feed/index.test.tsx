@@ -5,7 +5,7 @@ import {MemoryRouter, NavigateFunction, Route, Routes, useNavigate} from 'react-
 import {configureStore} from '@reduxjs/toolkit';
 
 import {getPopularPosts, getPosts} from 'api/posts';
-import {useIsAuthenticated} from 'hooks';
+import {useIsAuthenticated, useWindowSize} from 'hooks';
 import commentsReducer from 'store/comments';
 import outgoingPostsReducer, {setOutgoingPost} from 'store/outgoingPosts';
 import postsReducer, {setPost} from 'store/posts';
@@ -26,7 +26,7 @@ jest.mock('api/userSearch', () => ({
   getOnlineMembers: async () => ({count: 0, results: []}),
   searchProfiles: jest.fn(),
 }));
-jest.mock('hooks', () => ({useIsAuthenticated: jest.fn(), useWindowSize: () => ({width: 1280})}));
+jest.mock('hooks', () => ({useIsAuthenticated: jest.fn(), useWindowSize: jest.fn()}));
 jest.mock(
   'reconnecting-websocket',
   () =>
@@ -121,6 +121,7 @@ beforeEach(() => {
   jest.mocked(getPopularPosts).mockReset().mockResolvedValue([]);
   jest.mocked(getPosts).mockReset();
   jest.mocked(useIsAuthenticated).mockReturnValue(true);
+  jest.mocked(useWindowSize).mockReturnValue({height: 800, width: 1280});
   localStorage.clear();
   container = document.createElement('div');
   document.body.appendChild(container);
@@ -146,6 +147,18 @@ it.each([false, true])('keeps search available across feed states (signed in: %s
 
   act(() => mockStore.dispatch(setPost(message(1))));
   expect(container.querySelector('input[role="combobox"]')).toBe(input);
+});
+
+it('loads what the drawer of a small screen shows once it is opened', async () => {
+  jest.mocked(useWindowSize).mockReturnValue({height: 800, width: 375});
+  await render([message(1)]);
+  const drawer = container.querySelector('dialog')!;
+  drawer.showModal = jest.fn();
+  expect(getPopularPosts).not.toHaveBeenCalled();
+  await act(async () => drawer.parentElement!.querySelector<HTMLElement>('[aria-haspopup="dialog"]')!.click());
+  expect(drawer.showModal).toHaveBeenCalledTimes(1);
+  expect(drawer).toHaveTextContent('Online');
+  expect(getPopularPosts).toHaveBeenCalledTimes(1);
 });
 
 it('requests only regular posts, and older ones as the reader gets close to the first', async () => {

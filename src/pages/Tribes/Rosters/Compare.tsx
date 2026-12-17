@@ -6,7 +6,7 @@ import {ArrowDown, Trophy, Utensils} from 'lucide-react';
 
 import {Tribe, TribesState} from 'types/tribes';
 
-import {count, plural} from '../common';
+import {count} from '../common';
 import Flag from '../components/Flag';
 import {ordinal} from '../History/awardKinds';
 
@@ -56,7 +56,6 @@ const Compare = ({state, tribe}: {state: TribesState; tribe?: Tribe}) => {
       <S.CompareValue $top={leads}>
         <span>
           {count(value)}
-          {key === 'citizens' && <small> of {count(row.country.shelter)}</small>}
           {leads && (
             <S.Lead aria-label="The most of any country" role="img" title="The most of any country">
               <Trophy aria-hidden size={12} />
@@ -66,7 +65,6 @@ const Compare = ({state, tribe}: {state: TribesState; tribe?: Tribe}) => {
         <S.CompareBar aria-hidden>
           <span style={{width: `${top > 0 ? Math.max(value > 0 ? 4 : 0, (value / top) * 100) : 0}%`}} />
         </S.CompareBar>
-        {key === 'citizens' && row.free > 0 && <small>{plural(row.free, 'free house')}</small>}
       </S.CompareValue>
     );
   };
@@ -80,7 +78,7 @@ const Compare = ({state, tribe}: {state: TribesState; tribe?: Tribe}) => {
       <S.Muted>
         {own
           ? `Where ${own.country.name} stands among ${count(rows.length)} countries. Sort by any column.`
-          : 'Every country’s strength and size. A country with a free house can take a new citizen.'}
+          : 'Compare the strength and size of each country. Sort by any column.'}
       </S.Muted>
       {own && renderStanding(own)}
       <S.CompareScroll>

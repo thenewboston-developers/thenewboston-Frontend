@@ -92,7 +92,7 @@ afterEach(async () => {
   jest.useRealTimers();
 });
 
-test('the public landing page lists scheduled, active and finished tournaments with capacity and participation', async () => {
+test('the public landing page lists scheduled, active and finished tournaments with uncapped player counts and participation', async () => {
   jest
     .mocked(getTribesTournaments)
     .mockResolvedValue([
@@ -106,15 +106,14 @@ test('the public landing page lists scheduled, active and finished tournaments w
   expect(container).toHaveTextContent('Active tournaments');
   expect(container).toHaveTextContent('Finished tournaments');
   expect(container).toHaveTextContent('You are enrolled');
-  expect(container).toHaveTextContent('12 / 16 players');
-  expect(container).toHaveTextContent('4 places available');
-  expect(container).toHaveTextContent('Full');
+  expect(container).toHaveTextContent('12 players');
+  expect(container).not.toHaveTextContent('places available');
+  expect(container).not.toHaveTextContent('Full');
   expect(container).toHaveTextContent('Starts');
   expect(container).toHaveTextContent('Ends');
   expect(container.querySelectorAll('a[href="/tribes/tournaments/3/home"]')[1]).toHaveTextContent('View results');
-  // A player who is in a tournament is sent into it. Everyone else is invited to look.
   expect(container.querySelectorAll('a[href="/tribes/tournaments/1/home"]')[1]).toHaveTextContent('Enter tournament');
-  expect(container.querySelectorAll('a[href="/tribes/tournaments/4/home"]')[1]).toHaveTextContent('View tournament');
+  expect(container.querySelector('a[href="/tribes/tournaments/4/rosters"]')).toHaveTextContent('Choose a country');
   expect(
     container.querySelector('section[aria-label="Upcoming tournaments"]')!.querySelectorAll('article'),
   ).toHaveLength(2);
@@ -223,7 +222,7 @@ test('signed-out visitors can read country rules even when the catalog is unavai
   await render('/tribes/guide');
   for (const rule of [
     'Nobody sees the running totals',
-    'population',
+    'no limit on citizens',
     'Houses, the school or university and all six town buildings are permanent',
     'Reserved ingredients and sell listings still occupy their original storage',
     'unused personal reservations are lost',
@@ -278,7 +277,7 @@ test('covers load lazily and missing or failed artwork leaves readable tournamen
   await act(async () => cover.dispatchEvent(new Event('error')));
   expect(cards[0].querySelector('img')).toBeNull();
   expect(cards[0]).toHaveTextContent('Cup 1');
-  expect(cards[0]).toHaveTextContent('12 / 16 players');
+  expect(cards[0]).toHaveTextContent('12 players');
   expect(cards[0].querySelector('a')).toHaveAttribute('href', '/tribes/tournaments/1/home');
   expect(cards[1].querySelector('img')).toBeNull();
   expect(cards[2].querySelector('img')).toBeNull();

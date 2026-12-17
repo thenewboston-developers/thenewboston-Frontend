@@ -14,7 +14,7 @@ export interface PostImage {
   height?: number | null;
   id: number;
   image: string;
-  preview?: string | null;
+  thumbnail?: string | null;
   width?: number | null;
 }
 

@@ -199,7 +199,7 @@ export const getTribesView = (
         action: {text: isApproved ? 'Open' : 'See countries'},
         actor: payload.leader,
         badge: isApproved ? {icon: mdiCheckBold, kind: 'tribes'} : {icon: mdiClose, kind: 'neutral'},
-        body: renderNote(isApproved ? 'You are a citizen now.' : 'You can apply to another country.'),
+        body: renderNote(isApproved ? 'You are a citizen now.' : 'You can join another country.'),
         details: getDetails(payload),
         summary: (
           <>
@@ -394,19 +394,14 @@ export const getTribesView = (
       };
     }
     case NotificationType.TRIBES_INVITATION_RECEIVED: {
-      const {inviter, payer, status, tribe} = payload;
+      const {inviter, status} = payload;
       const isPending = status === 'pending';
-      // An invited player never pays the joining fee
-      const fee =
-        payer === 'inviter'
-          ? `Free for you: ${inviter.username} pays the joining fee.`
-          : `Free for you: ${tribe.name} pays the joining fee from its treasury.`;
 
       return {
         action: isPending ? {isPrimary: true, text: 'Answer'} : undefined,
         actor: inviter,
         badge: {icon: mdiEmail, kind: 'tribes'},
-        body: isPending ? renderNote(fee) : undefined,
+        body: isPending ? renderNote('Accept to join for free, or choose any other country.') : undefined,
         details: getDetails(payload),
         outcome: getRequestOutcome(status, 'Accepted'),
         summary: <>invited you to join {country}</>,
@@ -417,7 +412,7 @@ export const getTribesView = (
         action: {text: 'See countries'},
         actor: payload.leader,
         badge: {icon: mdiAccountRemove, kind: 'alert'},
-        body: renderNote('You can apply to another country or accept an invitation.'),
+        body: renderNote('You can join any country or accept an invitation.'),
         details: getDetails(payload),
         summary: <>removed you from {country}</>,
       };

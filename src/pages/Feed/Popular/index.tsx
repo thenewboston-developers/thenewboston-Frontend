@@ -53,7 +53,7 @@ const Popular = ({onSelect}: PopularProps) => {
             >
               <S.Details>
                 <S.Author>
-                  <Avatar fallbackName={owner.username} size="18px" src={getSmallAvatar(owner)} />
+                  <Avatar fallbackName={owner.username} loading="lazy" size="18px" src={getSmallAvatar(owner)} />
                   <S.Username>{owner.username}</S.Username>
                 </S.Author>
                 <S.Excerpt>{content || 'Shared a photo'}</S.Excerpt>
@@ -71,7 +71,7 @@ const Popular = ({onSelect}: PopularProps) => {
                 </S.Responses>
               </S.Details>
               {cover_image && (
-                <S.Cover alt="" decoding="async" loading="lazy" src={cover_image.preview || cover_image.image} />
+                <S.Cover alt="" decoding="async" loading="lazy" src={cover_image.thumbnail || cover_image.image} />
               )}
             </S.Item>
           </li>

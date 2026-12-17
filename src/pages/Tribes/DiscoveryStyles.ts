@@ -58,32 +58,6 @@ export const Capacity = styled.div`
   }
 `;
 
-export const CapacityFill = styled.span<{$full?: boolean; $quiet?: boolean}>`
-  background: ${({$full}) => ($full ? palette.gold : palette.leaf)};
-  border-radius: inherit;
-  display: block;
-  height: 100%;
-  min-width: 6px;
-  transition: width 0.6s ${easing.out};
-
-  ${({$quiet}) =>
-    $quiet &&
-    css`
-      background: #c9c2ad;
-    `}
-
-  @media (prefers-reduced-motion: reduce) {
-    transition: none;
-  }
-`;
-
-export const CapacityTrack = styled.div`
-  background: #ece6d6;
-  border-radius: 999px;
-  height: 6px;
-  overflow: hidden;
-`;
-
 // Stands where a tournament card is about to appear, at about a card's height
 export const CardSkeleton = styled.div`
   animation: ${shimmer} 1.6s linear infinite;

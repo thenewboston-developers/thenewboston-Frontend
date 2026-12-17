@@ -55,9 +55,9 @@ export const poster = (state: TribesState, contract: TribesContract) => {
 export const isManaged = (state: TribesState, tribe: Tribe | undefined, contract: TribesContract) =>
   contract.account === 'personal'
     ? contract.user_id === state.viewer?.id
-    : !!state.viewer && !!tribe && contract.tribe_id === tribe.id;
+    : !!state.viewer && state.viewer.has_asset_access !== false && !!tribe && contract.tribe_id === tribe.id;
 
-// A player takes down their own job, and any citizen takes down a job of their country
+// A player takes down their own job, and shared access allows managing jobs of their country
 export const canCancel = (state: TribesState, tribe: Tribe | undefined, contract: TribesContract) =>
   isOpen(contract) && isManaged(state, tribe, contract);
 
@@ -65,7 +65,9 @@ export const canCancel = (state: TribesState, tribe: Tribe | undefined, contract
 // but its citizens may work for it from their packs.
 export const sources = (state: TribesState, tribe: Tribe | undefined, contract: TribesContract): TribesAccount[] => {
   if (!state.viewer || !tribe) return [];
-  if (contract.account === 'personal') return contract.user_id === state.viewer.id ? [] : ['personal', 'tribe'];
+  if (contract.account === 'personal' && contract.user_id === state.viewer.id) return [];
+  if (state.viewer.has_asset_access === false) return ['personal'];
+  if (contract.account === 'personal') return ['personal', 'tribe'];
   return contract.tribe_id === tribe.id ? ['personal'] : ['personal', 'tribe'];
 };
 

@@ -78,7 +78,7 @@ interface Section {
 }
 
 const Market = (props: TribesPanelProps) => {
-  const [account, setAccount] = useState<TribesAccount>('personal');
+  const [choice, setAccount] = useState<TribesAccount>('personal');
   const [amounts, setAmounts] = useState<Record<number, string>>({});
   const [category, setCategory] = useState<Category>('all');
   // The good whose price chart is open
@@ -102,6 +102,8 @@ const Market = (props: TribesPanelProps) => {
   const {act, busy, canPlay, go, now, state, tribe} = props;
   const closed = state.tournament.status !== 'active' || now >= new Date(state.tournament.ends_at).getTime();
   const items = state.catalog.market_items ?? state.catalog.trade_items;
+  const shared = state.viewer?.has_asset_access !== false;
+  const account = shared ? choice : 'personal';
   const leader = !!tribe && tribe.leader_id === state.viewer?.id;
   const logging = view === 'log';
   const prices = usePrices(state);
@@ -148,7 +150,7 @@ const Market = (props: TribesPanelProps) => {
   const check = checkOrder(state, tribe, account, lines);
   const other: TribesAccount = account === 'personal' ? 'tribe' : 'personal';
   // The other account is offered only when it can take the whole order: pay for it and store every good
-  const canSwitch = !!check.short && !!tribe && !checkOrder(state, tribe, other, lines).problem;
+  const canSwitch = shared && !!check.short && !!tribe && !checkOrder(state, tribe, other, lines).problem;
   const goods = lines.reduce((sum, line) => sum + line.quantity, 0);
   const otherBlocker = check.problem ? undefined : false;
   const blockerRemedy = useBlockerTracking({
@@ -534,41 +536,43 @@ const Market = (props: TribesPanelProps) => {
     if (!trading) return null;
     return (
       <S.Trading>
-        <S.FieldGroup aria-label="Trading as" role="radiogroup">
-          Trading as
-          <S.Segmented>
-            <S.Segment>
-              <input
-                checked={account === 'personal'}
-                name="market-account"
-                onChange={() => handleAccount('personal')}
-                type="radio"
-                value="personal"
-              />
-              <span>
-                {state.viewer ? (
-                  <PlayerAvatar avatar={state.viewer.avatar} name={state.viewer.username} size={18} />
-                ) : (
-                  <UserRound aria-hidden size={16} />
-                )}
-                Personal
-              </span>
-            </S.Segment>
-            <S.Segment>
-              <input
-                checked={account === 'tribe'}
-                name="market-account"
-                onChange={() => handleAccount('tribe')}
-                type="radio"
-                value="tribe"
-              />
-              <span>
-                <Flag code={tribe?.country_code} decorative name={tribe?.name} size={18} />
-                {tribe?.name}
-              </span>
-            </S.Segment>
-          </S.Segmented>
-        </S.FieldGroup>
+        {shared && (
+          <S.FieldGroup aria-label="Trading as" role="radiogroup">
+            Trading as
+            <S.Segmented>
+              <S.Segment>
+                <input
+                  checked={account === 'personal'}
+                  name="market-account"
+                  onChange={() => handleAccount('personal')}
+                  type="radio"
+                  value="personal"
+                />
+                <span>
+                  {state.viewer ? (
+                    <PlayerAvatar avatar={state.viewer.avatar} name={state.viewer.username} size={18} />
+                  ) : (
+                    <UserRound aria-hidden size={16} />
+                  )}
+                  Personal
+                </span>
+              </S.Segment>
+              <S.Segment>
+                <input
+                  checked={account === 'tribe'}
+                  name="market-account"
+                  onChange={() => handleAccount('tribe')}
+                  type="radio"
+                  value="tribe"
+                />
+                <span>
+                  <Flag code={tribe?.country_code} decorative name={tribe?.name} size={18} />
+                  {tribe?.name}
+                </span>
+              </S.Segment>
+            </S.Segmented>
+          </S.FieldGroup>
+        )}
         {renderBalances()}
       </S.Trading>
     );
@@ -605,7 +609,7 @@ const Market = (props: TribesPanelProps) => {
         flag: tribe ? {code: tribe.country_code, name: tribe.name} : undefined,
         id: 'country',
         listings: shown.filter((listing) => listing.account === 'tribe'),
-        note: 'Any citizen can cancel goods listings. The leader manages weapons.',
+        note: 'Citizens with shared access can cancel goods listings. The leader manages weapons.',
         title: tribe?.name ?? 'Your country',
       },
     ];
@@ -798,8 +802,8 @@ const Market = (props: TribesPanelProps) => {
             <li>
               <ItemIcon item="treasury" size={22} />
               <span>
-                <strong>Country trades</strong> use the treasury, warehouse and food store. Any citizen can cancel
-                country goods listings; the leader manages weapons.
+                <strong>Country trades</strong> use the treasury, warehouse and food store. Citizens with shared access
+                can cancel country goods listings. The leader manages weapons.
               </span>
             </li>
             <li>
@@ -827,8 +831,8 @@ const Market = (props: TribesPanelProps) => {
             <li>
               <Globe aria-hidden size={18} />
               <span>
-                <strong>Opening-market</strong> sales, like land, immigration and speed-up payments, go to the game
-                rewards fund when the tournament ends.
+                <strong>Opening-market</strong> sales, like land and speed-up payments, go to the game rewards fund when
+                the tournament ends.
               </span>
             </li>
           </S.Notes>

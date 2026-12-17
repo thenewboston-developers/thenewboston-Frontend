@@ -95,6 +95,28 @@ test('deposits into and withdraws from the treasury', async () => {
   expect(status()).toBe('Withdrew 100 TNB to your wallet.');
 });
 
+test('shows balances but disables both directions until the leader grants access', async () => {
+  const state = testState();
+  state.viewer!.has_asset_access = false;
+  const blocked = await render({state});
+  expect(form()).toHaveTextContent('My wallet');
+  expect(form()).toHaveTextContent('Treasury');
+  expect(status()).toContain('Ask your leader for access');
+  expect(radio('deposit')).toBeDisabled();
+  expect(radio('withdraw')).toBeDisabled();
+  expect(amountInput()).toBeDisabled();
+  expect(submitButton()).toBeDisabled();
+  await click(submitButton());
+  expect(blocked).not.toHaveBeenCalled();
+
+  state.viewer!.has_asset_access = true;
+  const allowed = await render({state});
+  await click(radio('withdraw'));
+  await type('20');
+  await click(submitButton());
+  expect(allowed).toHaveBeenCalledWith('treasury_withdraw', {amount: 20});
+});
+
 test('keeps the amount when the server refuses', async () => {
   const action = await render();
   action.mockResolvedValue(false);

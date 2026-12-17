@@ -23,13 +23,11 @@ const TONE_ICONS: Record<Tone, ReactNode> = {
   warning: <AlertCircle aria-hidden size={15} />,
 };
 
-// The player's wallet beside their country's treasury, and the form that moves TNB between them. TNB never takes
-// storage space, and every citizen can spend or withdraw what is in the treasury. It is what the treasury shows when
-// it is opened on the map.
+// Wallet and treasury balances stay visible even when the player cannot move funds.
 const Coins = ({
   act,
   busy,
-  closed,
+  closed: unavailable,
   state,
   tribe,
 }: {
@@ -46,6 +44,11 @@ const Coins = ({
 
   const amount = Number(quantity) || 0;
   const amountText = amount ? `${count(amount)} TNB` : 'TNB';
+  const closed =
+    unavailable ??
+    (state.viewer?.has_asset_access === false
+      ? 'Ask your leader for access before depositing or withdrawing TNB.'
+      : null);
   const deposit = direction === 'deposit';
   const held = buyOrderEscrow(state, tribe);
   const treasury = tribe?.treasury ?? 0;
@@ -66,7 +69,7 @@ const Coins = ({
   else if (!amount)
     status = {
       text: deposit
-        ? `Up to ${count(wallet)} TNB. Once deposited, every citizen can spend or withdraw it.`
+        ? `Up to ${count(wallet)} TNB. Citizens with access can spend or withdraw it.`
         : `Up to ${count(treasury)} TNB can come out to your wallet.`,
       tone: 'info',
     };
@@ -79,7 +82,7 @@ const Coins = ({
       tone: 'info',
     };
   }
-  const shown = result ?? status;
+  const shown = closed ? status : (result ?? status);
   const invalid = !result && status.tone === 'error';
 
   const handleAmount = (value: string) => {
@@ -221,8 +224,7 @@ const Coins = ({
         </S.Button>
         <S.Reason>
           <Info aria-hidden size={14} />
-          Every citizen can spend or withdraw country funds. Whatever is left in the treasury when the tournament ends
-          is shared among its citizens at that time.
+          When the tournament ends, citizens with treasury access share the remaining TNB.
         </S.Reason>
       </S.Coins>
     </S.Card>

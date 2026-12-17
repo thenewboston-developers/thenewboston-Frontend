@@ -1,6 +1,6 @@
 import {Tribe, TribesAccount, TribesActionData, TribesCapacity, TribesState, TribesStore} from 'types/tribes';
 
-import {count, label, plural, siteLink, storeOf, storesOf} from '../common';
+import {count, label, participatingCitizens, plural, siteLink, storeOf, storesOf} from '../common';
 import {availableRoom} from '../economy';
 
 // Where goods can sit. A player's pack is theirs alone; the warehouse (materials) and the food store (food) belong
@@ -338,9 +338,9 @@ export const itemFacts = (catalog: TribesState['catalog'], item: string): ItemFa
   };
 };
 
-// How long the meals in the food store feed every citizen, in days
+// Only citizens with access to shared goods consume meals from the food store.
 export const mealDays = (state: TribesState, tribe: Tribe) => {
-  const daily = tribe.members.length * state.catalog.food_per_member_day;
+  const daily = participatingCitizens(tribe) * state.catalog.food_per_member_day;
   return daily > 0 ? Math.max(0, tribe.food ?? 0) / daily : null;
 };
 
@@ -466,7 +466,8 @@ export const moveAmount = (item: string, quantity: number, available: number) =>
 export const ownMove = (state: TribesState, tribe: Tribe | undefined, good: Good, from: Side) => {
   const available = stackCounts(good, from).free;
   const room = availableRoom(state, tribe, from === 'pack' ? 'tribe' : 'personal', good.item);
-  return {available, limit: Math.min(available, room), room};
+  const restricted = from === 'country' && state.viewer?.has_asset_access === false;
+  return {available, limit: restricted ? 0 : Math.min(available, room), room};
 };
 
 // The level of the player's pack and what the next one costs: the catalog's price once for each level the pack
@@ -502,10 +503,13 @@ export const packOffer = (state: TribesState, tribe: Tribe | undefined, pack: Pa
   const held = (inventory?: Record<string, number> | null) =>
     !!inventory && pack.cost.every(([item, amount]) => (inventory[item] ?? 0) >= amount);
   if (held(state.viewer?.inventory)) return {blocked: null, source: 'personal'};
-  if (held(tribe?.inventory)) return {blocked: null, source: 'tribe'};
+  const restricted = state.viewer?.has_asset_access === false;
+  if (!restricted && held(tribe?.inventory)) return {blocked: null, source: 'tribe'};
   const have = (inventory?: Record<string, number> | null) =>
     listText(pack.cost.map(([item]) => goodsName(item, Math.max(0, inventory?.[item] ?? 0))));
   const pocket = `Your pack has ${have(state.viewer?.inventory)}`;
+  if (restricted && tribe)
+    return {blocked: `${pocket}. Only goods in your pack can pay for this upgrade.`, source: null};
   return {
     blocked: tribe?.inventory
       ? `${pocket} and the ${costStore(state.catalog, pack.cost)} has ${have(tribe.inventory)}.`

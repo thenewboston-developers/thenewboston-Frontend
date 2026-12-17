@@ -232,7 +232,7 @@ describe('the buildings on the map', () => {
     expect(building('Food store').textContent).toContain(
       'Wheat, fish and meals · 492 of 500 spaces free · meals for about 1 day',
     );
-    expect(building('Treasury').textContent).toContain('The TNB every citizen shares · 200 TNB');
+    expect(building('Treasury').textContent).toContain('Your country’s TNB · 200 TNB');
     expect(building('Shipping depot').textContent).toContain('Sends goods to another country');
     expect(town().textContent).toContain("Open your country's buildings");
   });

@@ -143,6 +143,7 @@ export const Results = ({election, state}: {election: TribesClosedElection; stat
   );
   let reason = `${winner} won with ${tally.winnerVotes} of ${plural(tally.ballots, 'vote')}.`;
   if (election.outcome === 'vacant') reason = 'The country had no citizens when voting closed, so nobody was elected.';
+  if (election.outcome === 'incumbent') reason = `No ballots counted, so ${winner} stayed on as leader.`;
   if (election.outcome === 'no_votes')
     reason = `No ballots counted, so ${winner} was picked at random from the citizens.`;
   if (election.outcome === 'tie')
@@ -470,7 +471,7 @@ const BallotForm = ({
   );
 };
 
-const Rules = () => (
+const Rules = ({retainLeader}: {retainLeader: boolean}) => (
   <S.Disclosure>
     <summary>
       How voting works <ChevronDown aria-hidden size={15} />
@@ -480,8 +481,10 @@ const Rules = () => (
       <li>You can change your vote as often as you like until voting closes. Only your last vote counts.</li>
       <li>Ballots are secret while voting is open. When it closes, everyone sees who voted for whom.</li>
       <li>
-        Most votes wins. A tie is settled by a random draw between the tied citizens. If nobody votes, the leader is
-        picked at random.
+        Most votes wins. A tie is settled by a random draw between the tied citizens.{' '}
+        {retainLeader
+          ? 'If nobody votes, the current leader stays in office.'
+          : 'If nobody votes, the leader is picked at random.'}
       </li>
       <li>A vote counts only if both the voter and the chosen candidate are citizens when voting closes.</li>
       <li>
@@ -712,7 +715,7 @@ const Election = ({
           ))}
         </S.Disclosure>
       )}
-      {phase !== 'closed' && <Rules />}
+      {phase !== 'closed' && <Rules retainLeader={!!featured.open_citizenship && !!leader} />}
     </>
   );
 

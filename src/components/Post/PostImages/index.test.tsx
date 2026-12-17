@@ -48,19 +48,47 @@ describe('PostImages', () => {
     expect(container.innerHTML).toBe('');
   });
 
-  it('shows a single image at its own size', () => {
+  it('keeps legacy uploads without a preview or dimensions viewable', () => {
     renderImages(1);
 
     expect(container.querySelectorAll('button')).toHaveLength(0);
     expect(container.querySelector('img[role="button"]')?.getAttribute('src')).toBe('https://example.test/1.png');
+    expect(container.querySelector('img')).not.toHaveAttribute('width');
+    expect(container.querySelector('img')).not.toHaveAttribute('height');
+  });
+
+  it('reserves the original proportions and falls back to the original if the preview fails', () => {
+    const image = {height: 1024, id: 4, image: '/full.jpg', thumbnail: '/small.webp', width: 1536};
+    act(() => root.render(<PostImages images={[image]} />));
+    const preview = container.querySelector('img')!;
+    expect(preview).toHaveAttribute('width', '1536');
+    expect(preview).toHaveAttribute('height', '1024');
+    expect(preview).toHaveAttribute('loading', 'lazy');
+    expect(preview).toHaveAttribute('src', '/small.webp');
+    act(() => {
+      preview.dispatchEvent(new Event('error'));
+    });
+    expect(preview).toHaveAttribute('src', '/full.jpg');
+  });
+
+  it('defers grid previews and opens the originals in the viewer', () => {
+    const images = makeImages(3).map((image) => ({...image, thumbnail: `/preview-${image.id}.webp`}));
+    act(() => root.render(<PostImages images={images} />));
+    const tile = container.querySelectorAll('button')[1];
+    expect(tile.querySelector('img')).toHaveAttribute('src', '/preview-2.webp');
+    expect(tile.querySelector('img')).toHaveAttribute('loading', 'lazy');
+    act(() => tile.click());
+    expect(mockFullScreenImageModal).toHaveBeenLastCalledWith(
+      expect.objectContaining({images: images.map(({image}) => image), initialIndex: 1}),
+    );
   });
 
   it('shows the preview at the size of the picture, and the original full screen', () => {
-    const image = {...makeImages(1)[0], height: 600, preview: 'https://example.test/preview.webp', width: 800};
+    const image = {...makeImages(1)[0], height: 600, thumbnail: 'https://example.test/preview.webp', width: 800};
     act(() => root.render(<PostImages images={[image]} />));
 
     const picture = container.querySelector('img')!;
-    expect(picture.getAttribute('src')).toBe(image.preview);
+    expect(picture.getAttribute('src')).toBe(image.thumbnail);
     act(() => picture.click());
     expect(mockFullScreenImageModal).toHaveBeenLastCalledWith(expect.objectContaining({images: [image.image]}));
   });

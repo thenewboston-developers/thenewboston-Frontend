@@ -1,4 +1,4 @@
-import {useEffect, useId, useMemo, useRef, useState} from 'react';
+import {useCallback, useEffect, useId, useMemo, useRef, useState} from 'react';
 import {useLocation, useNavigate} from 'react-router-dom';
 import {Hourglass, MapPin, RefreshCw, SquareDashedMousePointer} from 'lucide-react';
 
@@ -158,7 +158,8 @@ const World = (props: TribesPanelProps) => {
     state.plots.some((entry) => entry.tribe_id === tribe?.id && distance(entry, plot) === 1);
   const choices = useMemo(() => buildChoices(catalog, plot?.terrain), [catalog, plot?.terrain]);
   const own = !!plot && !!tribe && plot.tribe_id === tribe.id;
-  const building = own && canPlay;
+  const canBuild = canPlay && state.viewer?.has_asset_access !== false;
+  const building = own && canBuild;
   const owner = state.tribes.find((entry) => entry.id === plot?.tribe_id);
   // The open plot's error, whose Retry button goes away with it
   const plotAlert = useRef<HTMLDivElement>(null);
@@ -258,7 +259,7 @@ const World = (props: TribesPanelProps) => {
     screen: 'world',
     scope: `${state.viewer?.id}:${plot?.id}`,
     tournamentId: state.tournament.id,
-    visible: !!shown && !inside && adjacent && canPlay && !plot?.claim,
+    visible: !!shown && !inside && adjacent && canBuild && !plot?.claim,
     workKind: 'claim',
   });
   // A weapon in hand shows on the world map how far it would reach from this plot and which countries lie within
@@ -434,10 +435,13 @@ const World = (props: TribesPanelProps) => {
     setSelection(null);
   };
 
-  const handleFilter = (next: MapFilter | null) => {
-    memory.filter = next;
-    setFilter(next);
-  };
+  const handleFilter = useCallback(
+    (next: MapFilter | null) => {
+      memory.filter = next;
+      setFilter(next);
+    },
+    [memory],
+  );
 
   // Work a player is sent to from here, such as gathering the timber an upgrade is short of, opens over the map, so
   // they never lose their place on it. Everything else opens its own page.
@@ -466,11 +470,14 @@ const World = (props: TribesPanelProps) => {
     setSelection({id, kind: 'entity'});
   };
 
-  const handleSelectPlot = (id: number) => {
-    reveal.current = true;
-    setPlotId(id);
-    navigate({search: `?plot=${id}`}, {replace: true});
-  };
+  const handleSelectPlot = useCallback(
+    (id: number) => {
+      reveal.current = true;
+      setPlotId(id);
+      navigate({search: `?plot=${id}`}, {replace: true});
+    },
+    [navigate],
+  );
 
   const handleStopPlacing = () => {
     pinned.current = false;
@@ -785,7 +792,7 @@ const World = (props: TribesPanelProps) => {
                       act={act}
                       building={inside}
                       busy={busy}
-                      canPlay={canPlay}
+                      canPlay={canBuild}
                       detail={shown}
                       go={go}
                       key={inside.id}
@@ -832,7 +839,7 @@ const World = (props: TribesPanelProps) => {
                     />
                   )}
                   <S.Stack>
-                    {adjacent && canPlay && renderExpand()}
+                    {adjacent && canBuild && renderExpand()}
                     {!item && selection?.kind === 'tile' && selectedTerrain && (
                       <TileCard catalog={catalog} reach={shown.work_reach} terrain={selectedTerrain} tile={selection} />
                     )}

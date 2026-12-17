@@ -56,8 +56,9 @@ const Research = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps)
         )}
       </S.PanelTitle>
       <S.Hint>
-        Any citizen can choose the next discovery. One research runs at a time for the country, using one prototype’s
-        ingredients. Finished research is public and unlocks the recipe for everyone for this tournament.
+        Citizens with shared access can choose the next discovery. One research runs at a time for the country, using
+        one prototype’s ingredients. Finished research is public and unlocks the recipe for everyone for this
+        tournament.
       </S.Hint>
       {!school && (
         <S.Hint>

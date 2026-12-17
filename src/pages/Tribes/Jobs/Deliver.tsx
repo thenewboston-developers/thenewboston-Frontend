@@ -25,11 +25,12 @@ interface DeliverProps extends TribesPanelProps {
 const DeliverJob = ({act, busy, canPlay, contract, line, onClose, returnTo, state, tribe}: DeliverProps) => {
   const allowed = sources(state, tribe, contract);
   // The form opens on a place that holds the goods: the pack, or the country's stores when the pack has none
-  const [account, setAccount] = useState<TribesAccount>(
+  const [choice, setAccount] = useState<TribesAccount>(
     () => allowed.find((entry) => (holdings(state, tribe, entry)[line.item] ?? 0) > 0) ?? allowed[0] ?? 'personal',
   );
   const [quantity, setQuantity] = useState('');
   const amount = Number(quantity) || 0;
+  const account = allowed.includes(choice) ? choice : 'personal';
   const held = holdings(state, tribe, account)[line.item] ?? 0;
   const most = Math.min(held, left(line));
   const name = label(line.item).toLowerCase();
