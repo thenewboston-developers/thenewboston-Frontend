@@ -1,4 +1,4 @@
-import styled from 'styled-components';
+import styled, {css} from 'styled-components';
 
 import {breakpoints, colors, fonts, radii, shadows} from 'styles';
 
@@ -32,20 +32,25 @@ export const HiddenCount = styled.span`
   position: absolute;
 `;
 
-export const SingleImage = styled.img`
+// How tall a single image can be. A page that shows posts in less room sets its own.
+const MAX_HEIGHT = 'var(--post-image-max-height, 600px)';
+
+export const SingleImage = styled.img<{$size?: {height: number; width: number}}>`
   border-radius: ${radii.medium};
   cursor: pointer;
   display: block;
   height: auto;
-  max-height: 600px;
+  max-height: ${MAX_HEIGHT};
   max-width: 100%;
-  object-fit: contain;
+  object-fit: cover;
 
-  /* The API may still be collecting the dimensions of an older upload. */
-  &:not([width]) {
-    aspect-ratio: auto 4 / 3;
-    width: 100%;
-  }
+  /* Takes up its final size before the image has loaded, so nothing below it moves */
+  ${({$size}) =>
+    $size &&
+    css`
+      aspect-ratio: ${$size.width} / ${$size.height};
+      width: min(100%, ${$size.width}px, calc(${MAX_HEIGHT} * ${$size.width / $size.height}));
+    `}
 
   &:focus-visible {
     box-shadow: ${shadows.focusRing};

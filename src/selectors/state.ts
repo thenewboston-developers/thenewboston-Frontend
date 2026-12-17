@@ -1,4 +1,6 @@
-import {RootState} from 'types';
+import {createSelector} from '@reduxjs/toolkit';
+
+import {Comment, RootState} from 'types';
 
 export const getAssetPairs = (state: RootState) => state.assetPairs;
 export const getAuthPrompt = (state: RootState) => state.authPrompt;
@@ -21,7 +23,9 @@ export const getMints = (state: RootState) => state.mints;
 export const getNotifications = (state: RootState) => state.notifications.notifications || {};
 export const getOrderBookBuyOrders = (state: RootState) => state.orderBook.buyOrders;
 export const getOrderBookSellOrders = (state: RootState) => state.orderBook.sellOrders;
+export const getOutgoingPosts = (state: RootState) => state.outgoingPosts;
 export const getPosts = (state: RootState) => state.posts.posts;
+export const getRememberedFeed = (state: RootState) => state.posts.feed;
 export const getSelf = (state: RootState) => state.self;
 export const getTotalUnreadNotificationCount = (state: RootState) => state.notifications.totalUnreadCount;
 export const getTradePriceChartData = (state: RootState) => state.tradePriceChartData;
@@ -38,3 +42,23 @@ export const isLoadingNotifications = (state: RootState) => state.notifications.
 export const isLoadingOrderBook = (state: RootState) => state.orderBook.isLoading;
 export const isLoadingPosts = (state: RootState) => state.posts.isLoading;
 export const isLoadingWallets = (state: RootState) => state.wallets.pagination.isLoading;
+
+// Grouped once per change, so a page full of posts does not go through every loaded comment for each of them
+const getCommentsByPost = createSelector([getComments], (comments) => {
+  const commentsByPost = new Map<number, Comment[]>();
+  Object.values(comments).forEach((comment) => {
+    const commentsOfPost = commentsByPost.get(comment.post);
+    if (commentsOfPost) commentsOfPost.push(comment);
+    else commentsByPost.set(comment.post, [comment]);
+  });
+  commentsByPost.forEach((commentsOfPost) => {
+    commentsOfPost.sort((a, b) => +new Date(a.created_date) - +new Date(b.created_date) || a.id - b.id);
+  });
+  return commentsByPost;
+});
+
+const NO_COMMENTS: Comment[] = [];
+
+// Oldest first. The list is new after a change to any comment, so compare its items (with shallowEqual).
+export const getCommentsOfPost = (state: RootState, postId: number): Comment[] =>
+  getCommentsByPost(state).get(postId) ?? NO_COMMENTS;

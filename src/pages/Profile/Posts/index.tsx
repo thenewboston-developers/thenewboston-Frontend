@@ -24,8 +24,9 @@ const Posts: SFC = ({className}) => {
   const userId = id ? parseInt(id, 10) : null;
 
   const postList = useMemo(() => {
-    return Object.values(posts);
-  }, [posts]);
+    // A post that was sent just before opening this page is added to the same posts once it is created
+    return posts.filter(({owner, recipient}) => owner.id === userId || recipient?.id === userId);
+  }, [posts, userId]);
 
   useEffect(() => {
     if (!userId) return;

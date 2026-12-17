@@ -74,7 +74,7 @@ const render = async (overrides: Partial<PostData> = {}) => {
     root.render(
       <MemoryRouter future={{v7_relativeSplatPath: true, v7_startTransition: true}}>
         <Routes>
-          <Route element={<Post inFeed post={{...post, ...overrides}} />} path="/" />
+          <Route element={<Post post={{...post, ...overrides}} />} path="/" />
           <Route element={<div>Post details</div>} path="/posts/12" />
         </Routes>
       </MemoryRouter>,
@@ -114,103 +114,26 @@ afterAll(() => {
   modal.remove();
 });
 
-describe('Posts in the home feed', () => {
-  it('shows existing replies and tipping inline, and lets a member collapse and reopen the thread', async () => {
-    (getWallets as jest.Mock).mockResolvedValue({count: 0, results: []});
-    await render();
+describe('Post', () => {
+  it('shows the content, the comments and the controls', async () => {
+    await render({content: 'Watch https://youtu.be/abc123', images: [{id: 5, image: '/picture.png'}]});
+    expect(container.querySelector('a[href="/profile/1"]:not([aria-hidden])')).toHaveTextContent('maya');
+    expect(container.querySelector('a[href="https://youtu.be/abc123"]')).toBeInTheDocument();
+    expect(button('Play YouTube video')).toBeInTheDocument();
     await openComments();
     expect(container).toHaveTextContent(reply.content);
     expect(container).not.toHaveTextContent('Unrelated reply');
-    expect(container.querySelector('textarea[placeholder="Add a comment..."]')).toBeInTheDocument();
-    expect(button('Post comment')).toBeDisabled();
     expect(container.querySelector('[title="20 TNB in tips"]')).toHaveAttribute('href', '/currencies/8');
-    await click(commentToggle());
-    expect(commentToggle()).toHaveAttribute('aria-expanded', 'false');
-    expect(container).not.toHaveTextContent(reply.content);
-    await click(commentToggle());
-    expect(container).toHaveTextContent(reply.content);
-    await click(button('Tip Currency'));
-    expect(modal).toHaveTextContent('Select a Currency');
-  });
-
-  it('opens the currency selector directly from the Tip shortcut on a collapsed thread', async () => {
-    (getWallets as jest.Mock).mockResolvedValue({count: 0, results: []});
-    await render();
-    if (commentToggle().getAttribute('aria-expanded') === 'true') await click(commentToggle());
-    await click(button('Tip'));
-    expect(modal).toHaveTextContent('Select a Currency');
-    expect(commentToggle()).toHaveAttribute('aria-expanded', 'true');
-  });
-
-  it('keeps profile links, mentions, clickable URLs, videos and the full-screen image viewer', async () => {
-    await render({
-      content: 'Thanks @omar https://youtu.be/abc123',
-      images: [{height: 600, id: 5, image: '/picture.png', thumbnail: '/picture-thumb.webp', width: 800}],
-      mentioned_users: [viewer],
-    });
-    expect(container.querySelector('a[href="/profile/1"]:not([aria-hidden])')).toHaveTextContent('maya');
-    expect(container.querySelector('a[href="/profile/2"]')).toHaveTextContent('@omar');
-    expect(container.querySelector('a[href="https://youtu.be/abc123"]')).toHaveAttribute('target', '_blank');
-    expect(container.querySelector('iframe')).toHaveAttribute('src', 'https://www.youtube.com/embed/abc123');
-    expect(container.querySelector('iframe')).toHaveAttribute('loading', 'lazy');
-    expect(container.querySelector('[aria-label="View image full screen"]')).toHaveAttribute(
-      'src',
-      '/picture-thumb.webp',
-    );
     await click(container.querySelector<HTMLElement>('[aria-label="View image full screen"]')!);
     expect(modal.querySelector('img')).toHaveAttribute('src', '/picture.png');
   });
 
-  it('expands and collapses long posts', async () => {
-    await render({content: 'Long post '.repeat(45) + 'Last line'});
-    expect(container).not.toHaveTextContent('Last line');
-    await click(button('See more'));
-    expect(container).toHaveTextContent('Last line');
-    await click(button('See less'));
-    expect(container).not.toHaveTextContent('Last line');
-  });
-
-  it('likes and unlikes, and opens the list of people who liked this post', async () => {
-    (getPostLikes as jest.Mock).mockResolvedValue({count: 1, results: [{id: 7, user: viewer}]});
-    await render();
-    await click(button('Like'));
-    expect(likePost).toHaveBeenCalledWith(post.id);
-    await render({is_liked: true});
-    expect(button('Like')).toHaveAttribute('aria-pressed', 'true');
-    await click(button('Like'));
-    expect(unlikePost).toHaveBeenCalledWith(post.id);
-    await click(button('1 like'));
-    expect(getPostLikes).toHaveBeenCalledWith({page: 1, post: post.id});
-    expect(modal.querySelector('a[href="/profile/2"]')).toHaveTextContent('omar');
-  });
-
-  it('opens the post from the menu and keeps editing and deletion private to its author', async () => {
-    await render();
-    await click(button('Open menu'));
-    expect(menuItem('Edit')).toBeUndefined();
-    expect(menuItem('Delete')).toBeUndefined();
-    const writeText = jest.fn();
-    Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText}});
-    await click(menuItem('Copy as JSON')!);
-    expect(JSON.parse(writeText.mock.calls[0][0])).toMatchObject({comments: [{id: reply.id}], id: post.id});
-    await click(button('Open menu'));
-    await click(menuItem('Go to post')!);
-    expect(container).toHaveTextContent('Post details');
-  });
-
-  it('lets the author edit or delete the post and reply without tipping themselves', async () => {
+  it('asks before it deletes a post', async () => {
     await render({owner: viewer});
-    expect(button('Tip')).toBeUndefined();
-    await openComments();
-    expect(container).not.toHaveTextContent('Tip Currency');
-    expect(button('Post comment')).toBeInTheDocument();
-    await click(button('Open menu'));
-    await click(menuItem('Edit')!);
-    expect(modal).toHaveTextContent('Edit post');
-    expect(modal.querySelector('textarea')).toHaveValue(post.content);
-    await click(modal.querySelector<HTMLButtonElement>('[aria-label="Close"]')!);
     await click(button('Open menu'));
     await click(menuItem('Delete')!);
+    expect(deletePost).not.toHaveBeenCalled();
+    await click(Array.from(modal.querySelectorAll('button')).find((element) => element.textContent === 'Delete')!);
     expect(deletePost).toHaveBeenCalledWith(post.id);
   });
 });

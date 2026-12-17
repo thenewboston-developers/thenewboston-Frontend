@@ -53,12 +53,17 @@ const edit = async (name: string, value: string) => {
   });
 };
 
-const render = async ({highlightedCommentId, isPostOwner = false}: Partial<CommentsProps> = {}) => {
+const render = async ({highlightedCommentId, isPostOwner = false, request}: Partial<CommentsProps> = {}) => {
   if (highlightedCommentId) jest.useFakeTimers();
   await act(async () =>
     root.render(
       <MemoryRouter future={{v7_relativeSplatPath: true, v7_startTransition: true}}>
-        <Comments highlightedCommentId={highlightedCommentId} isPostOwner={isPostOwner} postId={POST_ID} />
+        <Comments
+          highlightedCommentId={highlightedCommentId}
+          isPostOwner={isPostOwner}
+          postId={POST_ID}
+          request={request}
+        />
       </MemoryRouter>,
     ),
   );
@@ -148,29 +153,40 @@ it("still sends the selected tip on someone else's post", async () => {
   });
 });
 
-it('shows the first comments and scrolls nowhere without a highlighted comment', async () => {
+it('shows the latest comments, and the ones before them on request, without scrolling', async () => {
   await render();
 
-  expect(shownComments()).toEqual(['Comment 1', 'Comment 2', 'Comment 3', 'Comment 4']);
-  expect(container).toHaveTextContent('Show 4 more comments');
+  expect(shownComments()).toEqual(['Comment 8', 'Comment 9', 'Comment 10', 'Comment 11']);
+  expect(container.querySelector('button')).toHaveTextContent('View 7 earlier comments');
+  await act(async () => container.querySelector('button')!.click());
+  expect(shownComments()).toHaveLength(8);
+  expect(container.querySelector('button')).toHaveTextContent('View 3 earlier comments');
   expect(scrollIntoView).not.toHaveBeenCalled();
 });
 
-it('shows comments up to the highlighted one and scrolls it into view', async () => {
+it('puts the reader in the field when the comments were opened to write one', async () => {
+  signIn(null);
+  await render();
+  expect(document.body).toHaveFocus();
+  await render({request: {action: 'comment'}});
+  expect(container.querySelector('textarea')).toHaveFocus();
+});
+
+it('shows everything from the highlighted comment on and scrolls it into view', async () => {
   await render({highlightedCommentId: 6});
 
-  expect(shownComments()).toEqual(['Comment 1', 'Comment 2', 'Comment 3', 'Comment 4', 'Comment 5', 'Comment 6']);
-  expect(container).toHaveTextContent('Show 4 more comments');
+  expect(shownComments()).toEqual([6, 7, 8, 9, 10, 11].map((id) => `Comment ${id}`));
+  expect(container).toHaveTextContent('View 5 earlier comments');
   expect(scrollIntoView).toHaveBeenCalledTimes(1);
   expect(scrollIntoView).toHaveBeenCalledWith({behavior: 'smooth', block: 'center'});
   expect(scrolledElements()[0]).toHaveTextContent('Comment 6');
 });
 
-it('shows every comment when the highlighted one is the last', async () => {
-  await render({highlightedCommentId: 11});
+it('shows every comment when the highlighted one is the first', async () => {
+  await render({highlightedCommentId: 1});
 
   expect(shownComments()).toHaveLength(11);
-  expect(container).not.toHaveTextContent('more comments');
+  expect(container).not.toHaveTextContent('earlier comments');
   expect(scrollIntoView).toHaveBeenCalledTimes(1);
-  expect(scrolledElements()[0]).toHaveTextContent('Comment 11');
+  expect(scrolledElements()[0]).toHaveTextContent('Comment 1');
 });

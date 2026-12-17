@@ -61,18 +61,23 @@ const PostImages: SFC<PostImagesProps> = ({className, images}) => {
     );
   };
 
-  const renderSingleImage = () => (
-    <S.SingleImage
-      {...analyticsTarget('image')}
-      {...previewProps(images[0])}
-      alt="Post image"
-      aria-label="View image full screen"
-      onClick={() => setOpenImageIndex(0)}
-      onKeyDown={handleSingleImageKeyDown}
-      role="button"
-      tabIndex={0}
-    />
-  );
+  const renderSingleImage = () => {
+    const {height, width} = images[0];
+
+    return (
+      <S.SingleImage
+        {...analyticsTarget('image')}
+        {...previewProps(images[0])}
+        $size={height && width ? {height, width} : undefined}
+        alt="Post image"
+        aria-label="View image full screen"
+        onClick={() => setOpenImageIndex(0)}
+        onKeyDown={handleSingleImageKeyDown}
+        role="button"
+        tabIndex={0}
+      />
+    );
+  };
 
   if (!images.length) return null;
 

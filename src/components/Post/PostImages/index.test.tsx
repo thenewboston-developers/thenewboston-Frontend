@@ -83,6 +83,16 @@ describe('PostImages', () => {
     );
   });
 
+  it('shows the preview at the size of the picture, and the original full screen', () => {
+    const image = {...makeImages(1)[0], height: 600, thumbnail: 'https://example.test/preview.webp', width: 800};
+    act(() => root.render(<PostImages images={[image]} />));
+
+    const picture = container.querySelector('img')!;
+    expect(picture.getAttribute('src')).toBe(image.thumbnail);
+    act(() => picture.click());
+    expect(mockFullScreenImageModal).toHaveBeenLastCalledWith(expect.objectContaining({images: [image.image]}));
+  });
+
   it('shows up to four images as tiles and counts the rest on the last tile', () => {
     renderImages(3);
     expect(container.querySelectorAll('button')).toHaveLength(3);

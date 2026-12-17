@@ -1,5 +1,7 @@
 export interface UserReadSerializer {
   avatar: string | null;
+  // A small version of the avatar, where the API provides one
+  avatar_thumbnail?: string | null;
   banner: string | null;
   bio: string;
   connect_five_elo: number | null;

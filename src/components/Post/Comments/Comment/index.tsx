@@ -10,6 +10,7 @@ import {useToggle} from 'hooks';
 import CommentEditModal from 'modals/CommentEditModal';
 import {getSelf} from 'selectors/state';
 import {AppDispatch, Comment as TComment, SFC} from 'types';
+import {getSmallAvatar} from 'utils/avatars';
 import {shortDate} from 'utils/dates';
 import {displayErrorToast, displayToast} from 'utils/toasts';
 
@@ -119,7 +120,7 @@ const Comment: SFC<CommentProps> = ({className, comment, isFirst = false, isHigh
     <>
       <S.Container $isFirst={isFirst} className={className} ref={containerRef}>
         <S.AvatarLink aria-hidden="true" tabIndex={-1} to={profilePath}>
-          <Avatar size="32px" src={owner.avatar} />
+          <Avatar fallbackName={owner.username} size="32px" src={getSmallAvatar(owner)} />
         </S.AvatarLink>
         <S.Main>
           <S.BubbleRow>

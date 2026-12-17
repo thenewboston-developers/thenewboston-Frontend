@@ -4,6 +4,7 @@ import {
   CreatePostRequest,
   GetPostsParams,
   PaginatedResponse,
+  PopularPost,
   PostLike,
   PostReadSerializer,
   TipAmount,
@@ -13,9 +14,12 @@ import {authorizationHeaders} from 'utils/authentication';
 
 const BASE_URL = `${process.env.REACT_APP_API_URL}/api/posts`;
 
-export const createPost = async (data: CreatePostRequest): Promise<PostReadSerializer> => {
+export const createPost = async (data: CreatePostRequest, timeout?: number): Promise<PostReadSerializer> => {
   try {
-    const response = await axios.post<PostReadSerializer>(BASE_URL, data, authorizationHeaders());
+    const response = await axios.post<PostReadSerializer>(BASE_URL, data, {
+      ...authorizationHeaders(),
+      timeout,
+    });
     return response.data;
   } catch (error) {
     throw error;
@@ -28,6 +32,11 @@ export const deletePost = async (id: number): Promise<void> => {
   } catch (error) {
     throw error;
   }
+};
+
+export const getPopularPosts = async (signal: AbortSignal): Promise<PopularPost[]> => {
+  const response = await axios.get<PopularPost[]>(`${BASE_URL}/popular`, {...authorizationHeaders(), signal});
+  return response.data;
 };
 
 export const getPost = async (id: number): Promise<PostReadSerializer> => {

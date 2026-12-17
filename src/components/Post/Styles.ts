@@ -129,19 +129,6 @@ export const Container = styled.div`
   }
 `;
 
-export const Content = styled.div`
-  color: ${colors.primary};
-  font-size: 15px;
-  line-height: 1.55;
-  margin-top: 12px;
-  overflow-wrap: break-word;
-  word-wrap: break-word;
-
-  @media (max-width: ${breakpoints.mini}) {
-    padding: 0 16px;
-  }
-`;
-
 export const DropdownMenu = styled(UDropdownMenu)`
   margin-right: -8px;
 `;
@@ -226,37 +213,6 @@ export const LikeWrapper = styled.div`
   display: flex;
 `;
 
-export const TextContent = styled.div`
-  overflow-wrap: break-word;
-  white-space: pre-wrap;
-  word-wrap: break-word;
-`;
-
-export const TextLink = styled.button`
-  background: none;
-  border: none;
-  border-radius: 4px;
-  color: ${colors.palette.blue[600]};
-  cursor: pointer;
-  display: block;
-  font-family: ${fonts.family.default};
-  font-size: 14px;
-  font-weight: ${fonts.weight.medium};
-  margin-top: 4px;
-  padding: 0;
-
-  &:focus-visible {
-    box-shadow: ${shadows.focusRing};
-    outline: none;
-  }
-
-  @media (hover: hover) {
-    &:hover {
-      text-decoration: underline;
-    }
-  }
-`;
-
 export const TipAmounts = styled(UTipAmounts)`
   margin-left: auto;
 `;
@@ -279,27 +235,5 @@ export const UserLabel = styled(UUserLabel)`
 
   ${UserLabelUsername} {
     font-size: 15px;
-  }
-`;
-
-export const VideoPlayer = styled.iframe`
-  border: none;
-  height: 100%;
-  left: 0;
-  position: absolute;
-  top: 0;
-  width: 100%;
-`;
-
-export const VideoWrapper = styled.div`
-  background: ${colors.black};
-  border-radius: 12px;
-  margin-top: 16px;
-  overflow: hidden;
-  padding-top: 56.25%;
-  position: relative;
-
-  @media (max-width: ${breakpoints.mini}) {
-    border-radius: 0;
   }
 `;

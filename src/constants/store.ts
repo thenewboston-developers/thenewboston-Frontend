@@ -13,6 +13,7 @@ export const MANAGER = 'manager';
 export const MINTS = 'mints';
 export const NOTIFICATIONS = 'notifications';
 export const ORDER_BOOK = 'orderBook';
+export const OUTGOING_POSTS = 'outgoingPosts';
 export const POSTS = 'posts';
 export const SELF = 'self';
 export const TRADES = 'trades';

@@ -1,18 +1,21 @@
 import {DEPLOYMENT_TIMESTAMP} from 'constants/localStorage';
+import {updateTipAmounts} from 'dispatchers/posts';
 import {NotificationType, SocketDataType} from 'enums';
 import {getTradePriceChartData} from 'selectors/state';
 import {store} from 'store';
 import {hideChatBubble, hideChatBubblesOf, showChatBubble, updateChatBubble} from 'store/chatBubbles';
-import {setComment} from 'store/comments';
+import {setComment, unsetComment} from 'store/comments';
 import {upsertChallenge, upsertMatch} from 'store/connectFive';
 import {setExchangeOrder} from 'store/exchangeOrders';
 import {setCurrentDeployment, setUpdateAvailable} from 'store/frontendDeployments';
 import {setNotification, setTotalUnreadCount, unsetNotification} from 'store/notifications';
 import {updateOrderBookOrder} from 'store/orderBook';
+import {unsetOutgoingPost} from 'store/outgoingPosts';
+import {receivePost, unsetPost, updatePostLikeStatus} from 'store/posts';
 import {processTrade} from 'store/tradePriceChartData';
 import {setTrade} from 'store/trades';
 import {setWallet} from 'store/wallets';
-import {AppDispatch, Notification, RootState} from 'types';
+import {AppDispatch, Comment, Notification, Post, RootState} from 'types';
 import {FrontendDeployment} from 'types/frontendDeployment';
 import {announceTribesMessage, getConversationKey, isReadingConversation} from 'utils/tribesChat';
 
@@ -65,6 +68,14 @@ const handleTribesMessage = (dispatch: AppDispatch, notification: Notification, 
   return false;
 };
 
+// A comment matters only where its post is loaded, and the author of a tip has updated the total already
+const handleComment = (dispatch: AppDispatch, comment: Comment) => {
+  const {posts, self} = store.getState() as RootState;
+  if (!posts.posts.some(({id}) => id === comment.post)) return;
+  dispatch(setComment(comment));
+  if (comment.price_amount && comment.owner.id !== self.id) updateTips(dispatch, comment.post);
+};
+
 const handleCreateNotification = (dispatch: AppDispatch, socketData: any) => {
   const {notification, total_unread_count} = socketData;
   const {notifications} = store.getState() as RootState;
@@ -108,6 +119,12 @@ const handleCreateTrade = (dispatch: AppDispatch, socketData: any) => {
   }
 };
 
+const handleDeleteComment = (dispatch: AppDispatch, {comment_id, post_id}: {comment_id: number; post_id: number}) => {
+  const comment = (store.getState() as RootState).comments[comment_id];
+  dispatch(unsetComment(comment_id));
+  if (comment?.price_amount) updateTips(dispatch, post_id);
+};
+
 const handleDeleteNotification = (dispatch: AppDispatch, socketData: any) => {
   const {notification_id, total_unread_count} = socketData;
   dispatch(unsetNotification(notification_id));
@@ -130,6 +147,43 @@ const handleDeploymentUpdate = (dispatch: AppDispatch, deployment: FrontendDeplo
   }
 };
 
+const handlePost = (
+  dispatch: AppDispatch,
+  {post, type}: {post: Post & {comments?: Comment[]}; type: SocketDataType},
+) => {
+  const {comments, ...postDetails} = post;
+  const {outgoingPosts, self} = store.getState() as RootState;
+  dispatch(receivePost({isNew: type === SocketDataType.CREATE_POST, post: postDetails}));
+
+  // This can arrive before the response to the request that created the post
+  if (type === SocketDataType.CREATE_POST && post.owner.id === self.id) {
+    const outgoingPost = outgoingPosts.find(({content}) => content.trim() === post.content.trim());
+    if (outgoingPost) dispatch(unsetOutgoingPost(outgoingPost.key));
+  }
+};
+
+const handlePostLikes = (
+  dispatch: AppDispatch,
+  socketData: {is_liked: boolean; like_count: number; post_id: number; user_id: number},
+) => {
+  const {self} = store.getState() as RootState;
+  dispatch(
+    updatePostLikeStatus({
+      isLiked: socketData.user_id === self.id ? socketData.is_liked : undefined,
+      likeCount: socketData.like_count,
+      postId: socketData.post_id,
+    }),
+  );
+};
+
+const updateTips = async (dispatch: AppDispatch, postId: number) => {
+  try {
+    await dispatch(updateTipAmounts(postId));
+  } catch {
+    // The total corrects itself the next time the posts are loaded
+  }
+};
+
 const rootRouter = (dispatch: AppDispatch, event: MessageEvent) => {
   const socketData = JSON.parse(event.data);
   const {type} = socketData;
@@ -149,6 +203,16 @@ const rootRouter = (dispatch: AppDispatch, event: MessageEvent) => {
       const selfId = state.self.id;
       dispatch(upsertMatch({match: socketData.match, selfId}));
     }
+  } else if ([SocketDataType.CREATE_COMMENT, SocketDataType.UPDATE_COMMENT].includes(type)) {
+    handleComment(dispatch, socketData.comment);
+  } else if ([SocketDataType.CREATE_POST, SocketDataType.UPDATE_POST].includes(type)) {
+    handlePost(dispatch, socketData);
+  } else if (type === SocketDataType.DELETE_COMMENT) {
+    handleDeleteComment(dispatch, socketData);
+  } else if (type === SocketDataType.DELETE_POST) {
+    dispatch(unsetPost(socketData.post_id));
+  } else if (type === SocketDataType.UPDATE_POST_LIKES) {
+    handlePostLikes(dispatch, socketData);
   } else if (type === SocketDataType.CREATE_NOTIFICATION) {
     handleCreateNotification(dispatch, socketData);
   } else if (type === SocketDataType.CREATE_TRADE) {

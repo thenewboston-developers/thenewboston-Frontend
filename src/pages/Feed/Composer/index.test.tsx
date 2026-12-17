@@ -1,10 +1,10 @@
 import {act} from 'react';
 import {createRoot, Root} from 'react-dom/client';
-import {useDispatch} from 'react-redux';
+import {useDispatch, useSelector} from 'react-redux';
 
 import {createPostImage} from 'api/postImages';
 import {searchUsers} from 'api/userSearch';
-import {createPost} from 'dispatchers/posts';
+import {createPost, sendPost} from 'dispatchers/posts';
 import {displayErrorToast} from 'utils/toasts';
 
 import Composer from '.';
@@ -12,8 +12,8 @@ import Composer from '.';
 jest.mock('axios', () => ({}));
 jest.mock('api/postImages', () => ({createPostImage: jest.fn()}));
 jest.mock('api/userSearch', () => ({searchUsers: jest.fn()}));
-jest.mock('dispatchers/posts', () => ({createPost: jest.fn()}));
-jest.mock('react-redux', () => ({useDispatch: jest.fn()}));
+jest.mock('dispatchers/posts', () => ({createPost: jest.fn(), sendPost: jest.fn()}));
+jest.mock('react-redux', () => ({useDispatch: jest.fn(), useSelector: jest.fn()}));
 jest.mock('utils/toasts', () => ({displayErrorToast: jest.fn()}));
 
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
@@ -34,6 +34,16 @@ const pressEnter = async (options: KeyboardEventInit = {}) => {
   return event;
 };
 
+const pasteImage = async () => {
+  const paste = Object.assign(new Event('paste', {bubbles: true, cancelable: true}), {
+    clipboardData: {files: [new File(['image'], 'photo.png', {type: 'image/png'})]},
+  });
+  await act(async () => {
+    field().dispatchEvent(paste);
+  });
+  return paste;
+};
+
 const type = async (value: string) => {
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(field(), value);
@@ -49,7 +59,9 @@ beforeEach(async () => {
   root = createRoot(container);
   dispatch = jest.fn().mockResolvedValue(undefined);
   onSent = jest.fn();
+  sessionStorage.clear();
   (useDispatch as unknown as jest.Mock).mockReturnValue(dispatch);
+  (useSelector as unknown as jest.Mock).mockImplementation((selector) => selector({self: {id: 5}}));
   (searchUsers as jest.Mock).mockResolvedValue([]);
   await act(async () => root.render(<Composer onSent={onSent} />));
 });
@@ -68,11 +80,11 @@ describe('Feed composer', () => {
     await type('Hi');
     expect((await pressEnter({shiftKey: true})).defaultPrevented).toBe(false);
     expect((await pressEnter({isComposing: true})).defaultPrevented).toBe(false);
-    expect(createPost).not.toHaveBeenCalled();
+    expect(sendPost).not.toHaveBeenCalled();
 
     await type('Hi\nthere');
     expect((await pressEnter()).defaultPrevented).toBe(true);
-    expect(createPost).toHaveBeenCalledWith({content: 'Hi\nthere', image_ids: []});
+    expect(sendPost).toHaveBeenCalledWith('Hi\nthere');
     expect(onSent).toHaveBeenCalledTimes(1);
     expect(field()).toHaveValue('');
     expect(field()).toHaveFocus();
@@ -86,13 +98,41 @@ describe('Feed composer', () => {
       jest.advanceTimersByTime(300);
     });
     await pressEnter();
-    expect(createPost).not.toHaveBeenCalled();
+    expect(sendPost).not.toHaveBeenCalled();
     expect(field()).toHaveValue('Hello @bucky ');
     await pressEnter();
-    expect(createPost).toHaveBeenCalledWith({content: 'Hello @bucky ', image_ids: []});
+    expect(sendPost).toHaveBeenCalledWith('Hello @bucky ');
   });
 
-  it('blocks duplicate sends while a post is in flight', async () => {
+  it('is ready for the next post while the last one is still on its way', async () => {
+    dispatch.mockReturnValue(new Promise(() => {}));
+    await type('One');
+    await pressEnter();
+    await type('Two');
+    await pressEnter();
+    expect(jest.mocked(sendPost).mock.calls).toEqual([['One'], ['Two']]);
+    expect(onSent).toHaveBeenCalledTimes(2);
+    expect(field()).toHaveValue('');
+  });
+
+  it('remembers an unfinished post for its author until it is sent', async () => {
+    const reopen = async (userId: number) => {
+      await act(async () => root.render(null));
+      (useSelector as unknown as jest.Mock).mockImplementation((selector) => selector({self: {id: userId}}));
+      await act(async () => root.render(<Composer onSent={onSent} />));
+    };
+    await type('Not done yet');
+    await reopen(6);
+    expect(field()).toHaveValue('');
+    await reopen(5);
+    expect(field()).toHaveValue('Not done yet');
+    await pressEnter();
+    await reopen(5);
+    expect(field()).toHaveValue('');
+  });
+
+  it('blocks duplicate sends while a post with an image is in flight', async () => {
+    (createPostImage as jest.Mock).mockResolvedValue({id: 42});
     let finish!: () => void;
     dispatch.mockReturnValueOnce(
       new Promise<void>((resolve) => {
@@ -100,6 +140,7 @@ describe('Feed composer', () => {
       }),
     );
     await type('One post');
+    await pasteImage();
     await pressEnter();
     expect(field()).toHaveAttribute('readonly');
     expect(sendButton()).toBeDisabled();
@@ -112,6 +153,29 @@ describe('Feed composer', () => {
     await act(async () => finish());
     expect(onSent).toHaveBeenCalledTimes(1);
     expect(anotherField).toHaveFocus();
+  });
+
+  it('forgets the draft of a post with an image that is published after its author left', async () => {
+    (createPostImage as jest.Mock).mockResolvedValue({id: 42});
+    const leaveWhileSending = async (nextDraft: string) => {
+      let finish!: () => void;
+      dispatch.mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+      );
+      await act(async () => root.render(<Composer onSent={onSent} />));
+      await type('Published');
+      await pasteImage();
+      await pressEnter();
+      await act(async () => root.render(null));
+      if (nextDraft) sessionStorage.setItem('feedDraft:5', nextDraft);
+      await act(async () => finish());
+      return sessionStorage.getItem('feedDraft:5') ?? '';
+    };
+    expect(await leaveWhileSending('')).toBe('');
+    expect(await leaveWhileSending('Something else')).toBe('Something else');
+    expect(onSent).not.toHaveBeenCalled();
   });
 
   it('keeps a dropped image when its upload fails', async () => {
@@ -133,14 +197,8 @@ describe('Feed composer', () => {
   it('keeps a failed draft for retry and reuses a previously uploaded image', async () => {
     (createPostImage as jest.Mock).mockResolvedValue({id: 42});
     dispatch.mockRejectedValueOnce(new Error('Network error'));
-    const paste = Object.assign(new Event('paste', {bubbles: true, cancelable: true}), {
-      clipboardData: {files: [new File(['image'], 'photo.png', {type: 'image/png'})]},
-    });
     await type('Photo');
-    await act(async () => {
-      field().dispatchEvent(paste);
-    });
-    expect(paste.defaultPrevented).toBe(true);
+    expect((await pasteImage()).defaultPrevented).toBe(true);
     await act(async () => sendButton().click());
     expect(displayErrorToast).toHaveBeenCalledWith('Error creating post');
     expect(onSent).not.toHaveBeenCalled();

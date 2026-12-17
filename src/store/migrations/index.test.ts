@@ -58,3 +58,23 @@ describe('post cache migration', () => {
     expect(await createMigrate(migrations)(undefined, 3)).toBeUndefined();
   });
 });
+
+describe('migration to posts and comments that are not stored', () => {
+  it('drops what earlier versions stored while preserving the session and other data', async () => {
+    const previousState = {
+      _persist: {rehydrated: true, version: 3},
+      authentication: {accessToken: 'local-test-token'},
+      comments: {1: {content: 'Nice', id: 1, post: 7}},
+      posts: {hasMore: true, isLoading: false, next: null, posts: [{content: 'Hello', id: 7, images: []}]},
+    };
+
+    expect(await createMigrate(migrations)(previousState, 4)).toEqual({
+      _persist: previousState._persist,
+      authentication: previousState.authentication,
+    });
+  });
+
+  it('leaves a fresh browser without persisted state alone', async () => {
+    expect(await createMigrate(migrations)(undefined, 4)).toBeUndefined();
+  });
+});

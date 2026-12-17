@@ -1,5 +1,5 @@
-import {useCallback, useEffect, useMemo, useState} from 'react';
-import {useDispatch, useSelector} from 'react-redux';
+import {useEffect, useMemo, useRef, useState} from 'react';
+import {shallowEqual, useDispatch, useSelector} from 'react-redux';
 import {mdiSend} from '@mdi/js';
 import MdiIcon from '@mdi/react';
 import {Form, Formik, FormikHelpers} from 'formik';
@@ -7,36 +7,44 @@ import {Form, Formik, FormikHelpers} from 'formik';
 import EmojiPicker from 'components/EmojiPicker';
 import Loader from 'components/Loader';
 import MentionTextarea from 'components/MentionTextarea';
-import OutlineButton from 'components/OutlineButton';
 import {createComment} from 'dispatchers/comments';
 import {useIsAuthenticated, useRequireAuthentication, useToggle} from 'hooks';
 import CurrencySelectModal from 'modals/CurrencySelectModal';
-import {getComments, getManager} from 'selectors/state';
-import {AppDispatch, Comment as TComment, SFC, UserReadSerializer} from 'types';
+import {getCommentsOfPost, getManager} from 'selectors/state';
+import {AppDispatch, RootState, SFC, UserReadSerializer} from 'types';
+import {analyticsTarget} from 'utils/analyticsAttributes';
 import {displayErrorToast} from 'utils/toasts';
 import yup from 'utils/yup';
 
 import Comment from './Comment';
 import * as S from './Styles';
 
+export interface CommentsRequest {
+  action: 'comment' | 'tip';
+}
+
 export interface CommentsProps {
   highlightedCommentId?: number | null;
   isPostOwner: boolean;
   postId: number;
-  startTipping?: boolean;
+  // What the reader opened the comments for. A new object asks for it again.
+  request?: CommentsRequest | null;
 }
 
 const COMMENTS_PER_PAGE = 4;
 
-const Comments: SFC<CommentsProps> = ({className, highlightedCommentId, isPostOwner, postId, startTipping = false}) => {
-  const [commentDetails, setCommentDetails] = useState<TComment[]>([]);
-  const [currencySelectModalIsOpen, toggleCurrencySelectModal] = useToggle(startTipping);
+const Comments: SFC<CommentsProps> = ({className, highlightedCommentId, isPostOwner, postId, request}) => {
+  const comments = useSelector((state: RootState) => getCommentsOfPost(state, postId), shallowEqual);
+  const [currencySelectModalIsOpen, toggleCurrencySelectModal] = useToggle(false);
+  const [earlierCount, setEarlierCount] = useState(() => Math.max(0, comments.length - COMMENTS_PER_PAGE));
   const [mentionedUsers, setMentionedUsers] = useState<UserReadSerializer[]>([]);
-  const [startIndex, setStartIndex] = useState<number>(0);
-  const comments = useSelector(getComments);
   const dispatch = useDispatch<AppDispatch>();
   const isAuthenticated = useIsAuthenticated();
   const canTip = isAuthenticated && !isPostOwner;
+  const fieldRef = useRef<HTMLTextAreaElement>(null);
+  const highlightedIndex = comments.findIndex(({id}) => id === highlightedCommentId);
+  // The latest comments are on display, along with everything from the one a notification points to
+  const hiddenCount = Math.min(earlierCount, comments.length, highlightedIndex < 0 ? Infinity : highlightedIndex);
   const manager = useSelector(getManager);
   const requireAuthentication = useRequireAuthentication();
 
@@ -47,41 +55,16 @@ const Comments: SFC<CommentsProps> = ({className, highlightedCommentId, isPostOw
 
   type FormValues = typeof initialValues;
 
-  const commentList = useMemo(() => {
-    const _comments = Object.values(comments);
-    return _comments.filter(({post}) => post === postId);
-  }, [comments, postId]);
-
-  const highlightedCommentIndex = useMemo(() => {
-    return commentList.findIndex(({id}) => id === highlightedCommentId);
-  }, [commentList, highlightedCommentId]);
-
   const validationSchema = useMemo(() => {
     return yup.object().shape({
       content: yup.string().required('Content is required'),
     });
   }, []);
 
-  const handleComment = useCallback(() => {
-    const nextIndex = startIndex + COMMENTS_PER_PAGE;
-    if (nextIndex < commentList.length) {
-      setStartIndex(nextIndex);
-      setCommentDetails((prevDetails) => {
-        const nextComments = commentList.slice(startIndex, nextIndex);
-        return [...prevDetails, ...nextComments];
-      });
-    }
-  }, [commentList, startIndex]);
-
   useEffect(() => {
-    const arr = commentList.slice(0, startIndex + COMMENTS_PER_PAGE);
-    setCommentDetails(arr);
-  }, [commentList, startIndex]);
-
-  // Shows enough comments to include the one a notification points to
-  useEffect(() => {
-    setStartIndex((current) => Math.max(current, highlightedCommentIndex - COMMENTS_PER_PAGE + 1));
-  }, [highlightedCommentIndex]);
+    if (request?.action === 'comment') fieldRef.current?.focus();
+    if (request?.action === 'tip') toggleCurrencySelectModal(true);
+  }, [request, toggleCurrencySelectModal]);
 
   const handleSubmit = async (values: FormValues, {resetForm}: FormikHelpers<FormValues>): Promise<void> => {
     try {
@@ -131,14 +114,16 @@ const Comments: SFC<CommentsProps> = ({className, highlightedCommentId, isPostOw
   };
 
   const renderComments = () => {
-    return commentDetails.map((comment, index) => (
-      <Comment
-        comment={comment}
-        isFirst={index === 0}
-        isHighlighted={comment.id === highlightedCommentId}
-        key={index}
-      />
-    ));
+    return comments
+      .slice(hiddenCount)
+      .map((comment, index) => (
+        <Comment
+          comment={comment}
+          isFirst={index === 0}
+          isHighlighted={comment.id === highlightedCommentId}
+          key={comment.id}
+        />
+      ));
   };
 
   const renderTipCurrencyControl = (errors: {[field: string]: string}, touched: {[field: string]: boolean}) => {
@@ -188,6 +173,7 @@ const Comments: SFC<CommentsProps> = ({className, highlightedCommentId, isPostOw
                   onChange={(e) => setFieldValue('content', e.target.value)}
                   onMentionedUsersChange={setMentionedUsers}
                   placeholder="Add a comment..."
+                  textareaRef={fieldRef}
                   touched={touched}
                   value={values.content}
                 />
@@ -209,18 +195,17 @@ const Comments: SFC<CommentsProps> = ({className, highlightedCommentId, isPostOw
   return (
     <>
       <S.Container className={className}>
-        {renderComposer()}
-        {renderComments()}
-        {commentList.length > commentDetails.length && (
-          <S.Content>
-            <S.Divider />
-            <OutlineButton
-              onClick={handleComment}
-              text={`Show ${Math.min(COMMENTS_PER_PAGE, commentList.length - commentDetails.length)} more comments`}
-            />
-            <S.Divider />
-          </S.Content>
+        {hiddenCount > 0 && (
+          <S.EarlierButton
+            {...analyticsTarget('earlier_comments')}
+            onClick={() => setEarlierCount(Math.max(0, hiddenCount - COMMENTS_PER_PAGE))}
+            type="button"
+          >
+            View {hiddenCount === 1 ? '1 earlier comment' : `${hiddenCount.toLocaleString()} earlier comments`}
+          </S.EarlierButton>
         )}
+        {renderComments()}
+        <S.Composer $isAlone={!comments.length}>{renderComposer()}</S.Composer>
       </S.Container>
       {canTip && currencySelectModalIsOpen ? (
         <CurrencySelectModal close={() => toggleCurrencySelectModal(false)} />

@@ -36,6 +36,7 @@ import migrations from 'store/migrations';
 import mintsReducer from 'store/mints';
 import notificationsReducer from 'store/notifications';
 import orderBookReducer from 'store/orderBook';
+import outgoingPostsReducer from 'store/outgoingPosts';
 import postsReducer from 'store/posts';
 import reversiReducer from 'store/reversi';
 import selfReducer from 'store/self';
@@ -69,6 +70,7 @@ const rootReducer = combineReducers({
   mints: mintsReducer,
   notifications: notificationsReducer,
   orderBook: orderBookReducer,
+  outgoingPosts: outgoingPostsReducer,
   posts: postsReducer,
   reversi: reversiReducer,
   self: selfReducer,
@@ -89,7 +91,7 @@ const persistConfig = {
   key: 'thenewboston',
   migrate: createMigrate(migrations, {debug: false}),
   storage,
-  version: 3,
+  version: 4,
   blacklist: [
     'authPrompt',
     'backgammon',
@@ -97,10 +99,14 @@ const persistConfig = {
     // A bubble is news of the moment, not worth showing again after a reload
     'chatBubbles',
     'checkers',
+    // Every page fetches its posts again, so storing them (and all comments ever loaded) only slowed the browser down
+    'comments',
     'dotsAndBoxes',
     'frontendDeployments',
     'hex',
     'mancala',
+    'outgoingPosts',
+    'posts',
     'reversi',
   ],
 };

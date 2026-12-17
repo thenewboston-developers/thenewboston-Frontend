@@ -21,20 +21,16 @@ export const CommentForm = styled.div`
   }
 `;
 
+export const Composer = styled.div<{$isAlone: boolean}>`
+  margin-top: ${({$isAlone}) => ($isAlone ? 0 : '14px')};
+`;
+
 export const Container = styled.div`
   margin-top: 12px;
 
   @media (max-width: ${breakpoints.mini}) {
     padding: 0 16px 16px;
   }
-`;
-
-export const Content = styled.div`
-  align-items: center;
-  display: flex;
-  flex-direction: row;
-  justify-content: center;
-  margin: 16px 0 4px;
 `;
 
 export const ControlsWrapper = styled.div`
@@ -50,11 +46,28 @@ export const ControlsWrapper = styled.div`
   }
 `;
 
-export const Divider = styled.div`
-  border: 0;
-  border-top: 1px solid ${colors.borderSubtle};
-  flex: 1;
-  margin: 0 16px;
+export const EarlierButton = styled.button`
+  background: none;
+  border: none;
+  border-radius: ${radii.small};
+  color: ${colors.palette.blue[600]};
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: ${fonts.weight.semiBold};
+  margin-top: 8px;
+  padding: 4px 0;
+
+  &:focus-visible {
+    box-shadow: ${shadows.focusRing};
+    outline: none;
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      text-decoration: underline;
+    }
+  }
 `;
 
 // Stands in for the composer for signed-out visitors, so it keeps the look of the comment field

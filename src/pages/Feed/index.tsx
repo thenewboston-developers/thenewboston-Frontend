@@ -1,37 +1,91 @@
-import {Fragment, useEffect, useRef, useState} from 'react';
+import {Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {useSelector} from 'react-redux';
-import {ArrowDown, Hash, Users, X} from 'lucide-react';
+import {ArrowDown, ArrowUp, Hash, Users, X} from 'lucide-react';
 
-import Loader from 'components/Loader';
-import Post from 'components/Post';
 import {useIsAuthenticated, useWindowSize} from 'hooks';
-import {getSelf} from 'selectors/state';
+import {getOutgoingPosts, getSelf} from 'selectors/state';
 import {SFC} from 'types';
-import {analyticsScrollRoot} from 'utils/analyticsAttributes';
-import {getDateStr, isToday} from 'utils/dates';
+import {analyticsScrollRoot, analyticsTarget} from 'utils/analyticsAttributes';
 
 import Composer from './Composer';
+import FeedSkeleton from './FeedSkeleton';
 import Members from './Members';
+import Message from './Message';
+import {getDayLabel, groupMessages} from './messages';
+import OutgoingMessage from './OutgoingMessage';
 import PeopleSearch from './PeopleSearch';
+import Popular from './Popular';
 import * as S from './Styles';
 import useFeed from './useFeed';
 import useFeedScroll from './useFeedScroll';
+import useOnlineMembers from './useOnlineMembers';
+import useUnread from './useUnread';
 import Welcome from './Welcome';
 
+// Older posts are requested this far ahead of the reader, in pixels, so they are usually there on arrival
+const LOAD_AHEAD = 900;
+
+const getCountLabel = (count: number, isPartial = false): string =>
+  `${count.toLocaleString()}${isPartial ? '+' : ''} new ${count === 1 && !isPartial ? 'post' : 'posts'}`;
+
 const Feed: SFC = ({className}) => {
-  const [membersRequested, setMembersRequested] = useState(false);
-  const {failed, hasMore, isLoading, loadOlder, messages, ready, retry} = useFeed();
+  // What the drawer of small screens shows is only loaded for those who open it
+  const [drawerRequested, setDrawerRequested] = useState(false);
+  const [missedIsAbove, setMissedIsAbove] = useState(false);
+  const isAuthenticated = useIsAuthenticated();
+  const online = useOnlineMembers();
+  const outgoingPosts = useSelector(getOutgoingPosts);
+  const self = useSelector(getSelf);
+  const {failed, hasMore, initialPosition, isRefreshing, loadOlder, messages, ready, remember, retry} = useFeed(
+    self.id,
+  );
   const {width} = useWindowSize();
   const compact = width <= 960;
   const conversation = useRef<HTMLDivElement>(null);
   const drawer = useRef<HTMLDialogElement>(null);
-  const isAuthenticated = useIsAuthenticated();
   const latest = messages[messages.length - 1];
-  const self = useSelector(getSelf);
-  const {jumpToLatest, list, showJump, trackScroll, viewport} = useFeedScroll(
-    ready ? latest?.id : undefined,
-    isAuthenticated && !!latest && latest.owner.id === self.id,
+  const unreadLine = useRef<HTMLDivElement>(null);
+  const {getPosition, highlightedId, isFollowing, jumpToLatest, list, showMessage, trackScroll, viewport} =
+    useFeedScroll(ready ? latest?.id : undefined, isAuthenticated && latest?.owner.id === self.id, initialPosition);
+  const {clearMissed, firstUnreadId, missed, newCount} = useUnread({
+    hasMore,
+    isFollowing,
+    isRefreshing,
+    messages,
+    ready,
+    userId: self.id,
+  });
+  const hasMissed = missed.count > 0;
+  const days = useMemo(() => groupMessages(messages, firstUnreadId), [firstUnreadId, messages]);
+
+  // In a layout effect, so the feed is remembered before the next page replaces its posts
+  useLayoutEffect(() => {
+    return () => remember(getPosition());
+  }, [getPosition, remember]);
+
+  const isInView = useCallback(
+    (element: HTMLElement) =>
+      !!viewport.current && element.getBoundingClientRect().top >= viewport.current.getBoundingClientRect().top,
+    [viewport],
   );
+
+  // Only offer a way up when the unread posts reach beyond the top of the view. The line above them will do otherwise.
+  useLayoutEffect(() => {
+    const isAbove = hasMissed && !!unreadLine.current && !isInView(unreadLine.current);
+    setMissedIsAbove(isAbove);
+    if (hasMissed && !isAbove) clearMissed();
+  }, [clearMissed, hasMissed, isInView]);
+
+  const loadAhead = useCallback(() => {
+    const area = viewport.current;
+    if (ready && !failed && area?.clientHeight && area.scrollTop < LOAD_AHEAD) loadOlder();
+  }, [failed, loadOlder, ready, viewport]);
+
+  // A page of short posts can leave a tall window without anything to scroll. Waits for the scroll position to settle.
+  useEffect(() => {
+    const timer = window.setTimeout(loadAhead, 150);
+    return () => window.clearTimeout(timer);
+  }, [loadAhead]);
 
   // Keep the composer above the software keyboard on browsers that resize only the visual viewport.
   useEffect(() => {
@@ -52,9 +106,27 @@ const Feed: SFC = ({className}) => {
     };
   }, [compact]);
 
+  const handleDrawerOpen = () => {
+    setDrawerRequested(true);
+    drawer.current?.showModal();
+  };
+
+  const handleMissedClick = () => {
+    if (firstUnreadId) showMessage(firstUnreadId);
+    clearMissed();
+  };
+
+  const handlePopularSelect = (postId: number) => {
+    const isShown = showMessage(postId);
+    if (isShown) drawer.current?.close();
+    return isShown;
+  };
+
   const handleScroll = () => {
     trackScroll();
-    if (ready && !failed && viewport.current && viewport.current.scrollTop < 100) loadOlder();
+    loadAhead();
+    // Nothing is missed anymore once the line that marks where it starts has come into view
+    if (hasMissed && unreadLine.current && isInView(unreadLine.current)) clearMissed();
   };
 
   const renderHistory = () => {
@@ -62,44 +134,79 @@ const Feed: SFC = ({className}) => {
       return (
         <S.Status role="alert">
           Couldn’t load {ready ? 'older ' : ''}posts.
-          <S.Action onClick={retry} type="button">
+          <S.TextButton onClick={retry} type="button">
             Try again
-          </S.Action>
+          </S.TextButton>
         </S.Status>
       );
     }
-    if (isLoading || !ready) {
-      return (
-        <S.Status aria-label="Loading posts" role="status">
-          <Loader size={20} />
-        </S.Status>
-      );
-    }
-    if (!messages.length) return <S.Status>No posts yet. Start the conversation!</S.Status>;
-    if (!hasMore) return null;
+    if (!ready) return <FeedSkeleton count={8} />;
+    if (hasMore) return <FeedSkeleton count={3} />;
     return (
-      <S.Status>
-        <S.Action onClick={loadOlder} type="button">
-          Load older posts
-        </S.Action>
-      </S.Status>
+      <S.Intro>
+        <S.IntroIcon>
+          <Hash aria-hidden size={26} />
+        </S.IntroIcon>
+        <S.IntroTitle>Welcome to #general</S.IntroTitle>
+        {messages.length ? 'This is where the conversation started.' : 'No posts yet. Start the conversation!'}
+      </S.Intro>
+    );
+  };
+
+  const renderJump = () => {
+    if (isFollowing || !ready) return null;
+    return (
+      <S.Jump {...analyticsTarget('jump_to_latest')} $isNew={newCount > 0} onClick={jumpToLatest} type="button">
+        <ArrowDown aria-hidden size={16} /> {newCount ? getCountLabel(newCount) : 'Jump to latest'}
+      </S.Jump>
     );
   };
 
   const renderMessages = () =>
-    messages.map((post, index) => {
-      const date = new Date(post.created_date);
-      const startsDay =
-        index === 0 || new Date(messages[index - 1].created_date).toDateString() !== date.toDateString();
-      return (
-        <Fragment key={post.id}>
-          {startsDay && <S.Day>{isToday(date) ? 'Today' : getDateStr(date)}</S.Day>}
-          <div data-message={post.id}>
-            <Post inFeed post={post} />
-          </div>
-        </Fragment>
-      );
-    });
+    days.map(({date, key, messages: dayMessages}) => (
+      <S.DaySection key={key}>
+        <S.Day>
+          <S.DayLabel>{getDayLabel(date)}</S.DayLabel>
+        </S.Day>
+        {dayMessages.map(({isContinuation, post}) => (
+          <Fragment key={post.id}>
+            {post.id === firstUnreadId && (
+              <S.UnreadLine ref={unreadLine} role="separator">
+                New
+              </S.UnreadLine>
+            )}
+            <Message isContinuation={isContinuation} isHighlighted={post.id === highlightedId} post={post} />
+          </Fragment>
+        ))}
+      </S.DaySection>
+    ));
+
+  const renderMissed = () => {
+    if (!missedIsAbove) return null;
+    return (
+      <S.Missed {...analyticsTarget('jump_to_unread')} onClick={handleMissedClick} type="button">
+        <ArrowUp aria-hidden size={16} /> {getCountLabel(missed.count, missed.isPartial)} since your last visit
+      </S.Missed>
+    );
+  };
+
+  const renderOutgoing = () => {
+    const isRecent = !!latest && Date.now() - new Date(latest.created_date).getTime() < 10 * 60 * 1000;
+    return outgoingPosts.map((post, index) => (
+      <OutgoingMessage
+        isContinuation={index > 0 || (isRecent && latest.owner.id === self.id)}
+        key={post.key}
+        post={post}
+      />
+    ));
+  };
+
+  const renderSidebar = () => (
+    <S.SidebarContent>
+      <Members count={online.count} failed={online.failed} members={online.members} retry={online.retry} />
+      <Popular onSelect={handlePopularSelect} />
+    </S.SidebarContent>
+  );
 
   return (
     <S.Container className={className}>
@@ -111,17 +218,15 @@ const Feed: SFC = ({className}) => {
           <S.Topic>Community chat</S.Topic>
           <PeopleSearch />
           {compact && (
-            <S.IconButton
+            <S.OnlineButton
               aria-haspopup="dialog"
-              aria-label="Show members"
-              onClick={() => {
-                setMembersRequested(true);
-                drawer.current?.showModal();
-              }}
+              aria-label={online.count === null ? 'Show who is online' : `Show who is online, ${online.count} now`}
+              onClick={handleDrawerOpen}
               type="button"
             >
-              <Users aria-hidden size={21} />
-            </S.IconButton>
+              <Users aria-hidden size={20} />
+              {online.count !== null && <S.OnlineCount>{online.count.toLocaleString()}</S.OnlineCount>}
+            </S.OnlineButton>
           )}
         </S.Header>
         <S.Timeline>
@@ -136,13 +241,11 @@ const Feed: SFC = ({className}) => {
             <S.List ref={list}>
               {renderHistory()}
               {ready && renderMessages()}
+              {ready && renderOutgoing()}
             </S.List>
           </S.Viewport>
-          {showJump && (
-            <S.Jump onClick={jumpToLatest} type="button">
-              <ArrowDown aria-hidden size={16} /> Jump to latest
-            </S.Jump>
-          )}
+          {renderMissed()}
+          {renderJump()}
         </S.Timeline>
         <S.Footer>
           <S.FooterContent>{isAuthenticated ? <Composer onSent={jumpToLatest} /> : <Welcome />}</S.FooterContent>
@@ -150,21 +253,19 @@ const Feed: SFC = ({className}) => {
       </S.Conversation>
       {compact ? (
         <S.Drawer
-          aria-label="Members"
+          aria-label="Community"
           onClick={(event) => {
             if (event.target === event.currentTarget) drawer.current?.close();
           }}
           ref={drawer}
         >
-          <S.Close aria-label="Close members" onClick={() => drawer.current?.close()} type="button">
+          <S.Close aria-label="Close" onClick={() => drawer.current?.close()} type="button">
             <X aria-hidden size={20} />
           </S.Close>
-          {membersRequested && <Members />}
+          {drawerRequested && renderSidebar()}
         </S.Drawer>
       ) : (
-        <S.Sidebar aria-label="Members">
-          <Members />
-        </S.Sidebar>
+        <S.Sidebar aria-label="Community">{renderSidebar()}</S.Sidebar>
       )}
     </S.Container>
   );
