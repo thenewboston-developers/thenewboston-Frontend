@@ -1,4 +1,5 @@
 import {act} from 'react';
+import {preload} from 'react-dom';
 import {createRoot, Root} from 'react-dom/client';
 import {Provider} from 'react-redux';
 import {MemoryRouter, NavigateFunction, Route, Routes, useNavigate} from 'react-router-dom';
@@ -22,6 +23,7 @@ interface FakeSocket {
   url: string;
 }
 
+jest.mock('react-dom', () => ({...jest.requireActual('react-dom'), preload: jest.fn()}));
 jest.mock('api/posts', () => ({getPopularPosts: jest.fn(), getPosts: jest.fn()}));
 jest.mock('api/userSearch', () => ({getOnlineMembers: jest.fn(), searchProfiles: jest.fn()}));
 jest.mock('hooks', () => ({useIsAuthenticated: jest.fn(), useWindowSize: jest.fn()}));
@@ -116,6 +118,7 @@ const scrollTo = async (scrollTop: number) => {
 
 beforeEach(() => {
   jest.useFakeTimers();
+  jest.mocked(preload).mockClear();
   jest
     .mocked(getOnlineMembers)
     .mockReset()
@@ -177,6 +180,44 @@ it('requests only regular posts, and older ones as the reader gets close to the 
 
   await scrollTo(400);
   expect(getPosts).toHaveBeenCalledTimes(2);
+});
+
+it('starts one recent thumbnail without preloading more media when older posts arrive', async () => {
+  const photo = {images: [{id: 5, image: '/original.png', thumbnail: '/preview.webp'}]};
+  await render([message(4), message(3, photo), message(2, {content: 'https://youtu.be/old'})]);
+  expect(preload).toHaveBeenCalledWith('/preview.webp', {as: 'image', fetchPriority: 'high'});
+
+  jest.mocked(getPosts).mockResolvedValueOnce(page([message(1, photo)]));
+  await scrollTo(400);
+  expect(preload).toHaveBeenCalledTimes(1);
+});
+
+it('preloads only the still of a recent video', async () => {
+  await render([message(1, {content: 'https://youtu.be/abc123'})]);
+  expect(preload).toHaveBeenCalledWith('https://i.ytimg.com/vi/abc123/hqdefault.jpg', {
+    as: 'image',
+    fetchPriority: 'high',
+  });
+});
+
+it('leaves distant media lazy', async () => {
+  await render([message(4), message(3), message(2), message(1, {content: 'https://youtu.be/old'})]);
+  expect(preload).not.toHaveBeenCalled();
+});
+
+it('fetches popular posts in parallel but puts the links in place only when the list above settles', async () => {
+  let finish!: (value: any) => void;
+  jest.mocked(getOnlineMembers).mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = resolve;
+    }),
+  );
+  jest.mocked(getPopularPosts).mockResolvedValue([message(1, {owner: {id: 1, username: 'maya'}})] as any);
+  await render([message(1)]);
+  expect(getPopularPosts).toHaveBeenCalledTimes(1);
+  expect(container.querySelector('#popular-posts')).toBeNull();
+  await act(async () => finish({count: 0, results: []}));
+  expect(container.querySelector('#popular-posts')).toBeInTheDocument();
 });
 
 it('loads the posts before anything next to them', async () => {

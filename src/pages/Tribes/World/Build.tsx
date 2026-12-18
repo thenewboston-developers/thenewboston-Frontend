@@ -3,7 +3,7 @@
 // it is put on. Every card says what the thing is for. What keeps most of them from being built, such as a store
 // short of timber, is said once above the cards, with the button that helps.
 
-import {MouseEvent, useEffect, useId, useMemo} from 'react';
+import {memo, useEffect, useId, useMemo} from 'react';
 import {Check, CircleCheck, Lock, TriangleAlert} from 'lucide-react';
 
 import {TribesAccount, TribesInventory, TribesSiteName, TribesState} from 'types/tribes';
@@ -131,13 +131,17 @@ export const hasFacility = (state: TribesState, facility: string) => {
   return !!site && site.status !== 'constructing';
 };
 
-// When new work of `seconds` would finish: it waits for the viewer's own queued and running work. The server refuses
-// work that would end after the tournament or further ahead than one queue's length.
-export const schedule = (state: TribesState, now: number, seconds: number) => {
+// New work waits for the viewer's own queued and running work.
+const nextStart = (state: TribesState, now: number) => {
   const waiting = state.jobs.filter(
     (job) => job.user_id === state.viewer?.id && (job.status === 'queued' || job.status === 'working'),
   );
-  const finish = Math.max(now, ...waiting.map((job) => Date.parse(job.end_at))) + seconds * 1000;
+  return Math.max(now, ...waiting.map((job) => Date.parse(job.end_at)));
+};
+
+// The server refuses work that would end after the tournament or further ahead than one queue's length.
+export const schedule = (state: TribesState, now: number, seconds: number, start = nextStart(state, now)) => {
+  const finish = start + seconds * 1000;
   let problem: 'end' | 'queue' | null = null;
   if (finish > Date.parse(state.tournament.ends_at)) problem = 'end';
   else if (finish - now > state.catalog.queue_seconds * 1000) problem = 'queue';
@@ -233,12 +237,14 @@ export const buildProblem = ({
   item,
   now,
   source,
+  start,
   state,
 }: {
   ground?: Record<string, string>;
   item: string;
   now: number;
   source: TribesAccount;
+  start?: number;
   state: TribesState;
 }): BuildProblem | null => {
   const recipe = state.catalog.recipes[item];
@@ -251,29 +257,42 @@ export const buildProblem = ({
   if (recipe.facility && !hasFacility(state, recipe.facility))
     return {kind: 'facility', text: `Needs a finished ${label(recipe.facility).toLowerCase()}.`};
   // A weapon that needs the workshop is built faster at each of its levels
-  const {problem} = schedule(state, now, recipeSeconds(state.catalog, countryOf(state), item));
+  const {problem} = schedule(state, now, recipeSeconds(state.catalog, countryOf(state), item), start);
   if (problem === 'end') return {kind: 'end', text: 'Would finish after the tournament.'};
   if (problem === 'queue') return {kind: 'queue', text: 'Your work queue is too full.'};
   const missing = shortfall(recipe.inputs, stockOf(state, source));
   return missing.length ? {kind: 'materials', text: `Short of ${listWords(missing)}.`} : null;
 };
 
-// A hidden lower-priority reason is unknown, not cleared. Only explicit underlying clearance resolves it.
-export const buildBlockerConditions = ({
-  choices,
-  ground,
-  now,
-  source,
-  state,
-}: {
+interface BuildOptions {
   choices: string[];
   ground?: Record<string, string>;
   now: number;
   source: TribesAccount;
   state: TribesState;
-}): Partial<Record<BlockerReason, boolean>> => {
+}
+
+// The cards, the advice above them and the blocker tracker all need the same answers. Read the queue once
+// for the entire menu and keep each card's reason in priority order, even when another blocker is hidden.
+const assessOptions = ({choices, ground, now, source, state}: BuildOptions) => {
+  const start = nextStart(state, now);
+  const problems = new Map(choices.map((item) => [item, buildProblem({ground, item, now, source, start, state})]));
+  const queueClear = choices.every((item) => {
+    if (!state.catalog.recipes[item]) return true;
+    const seconds = recipeSeconds(state.catalog, countryOf(state), item);
+    return schedule(state, now, seconds, start).finish - now <= state.catalog.queue_seconds * 1000;
+  });
+  return {problems, queueClear};
+};
+
+// A hidden lower-priority reason is unknown, not cleared. Only explicit underlying clearance resolves it.
+export const buildBlockerConditions = (
+  options: BuildOptions,
+  {problems, queueClear} = assessOptions(options),
+): Partial<Record<BlockerReason, boolean>> => {
+  const {choices, source, state} = options;
   const eligible = choices.filter((item) => state.catalog.recipes[item]);
-  const shown = eligible.map((item) => buildProblem({ground, item, now, source, state})?.kind);
+  const shown = eligible.map((item) => problems.get(item)?.kind);
   const stock = stockOf(state, source);
   const materialsClear = eligible.every((item) =>
     Object.entries(state.catalog.recipes[item].inputs).every(([good, amount]) => (stock?.[good] ?? 0) >= amount),
@@ -281,10 +300,6 @@ export const buildBlockerConditions = ({
   const facilityClear = eligible.every((item) => {
     const {facility} = state.catalog.recipes[item];
     return !facility || hasFacility(state, facility);
-  });
-  const queueClear = eligible.every((item) => {
-    const seconds = recipeSeconds(state.catalog, countryOf(state), item);
-    return schedule(state, now, seconds).finish - now <= state.catalog.queue_seconds * 1000;
   });
   const conditions: Partial<Record<BlockerReason, boolean>> = {};
   if (shown.includes('materials') || materialsClear) conditions.insufficient_materials = shown.includes('materials');
@@ -316,22 +331,13 @@ const scope = (items: string[], choices: string[]) => {
 // What the menu says once, above the cards. Most of what cannot be built is usually held back by one thing: the store
 // is short of a material every building needs, or the viewer's queue is full. Saying so once leaves each card free to
 // say what it is for, and gives room for the button that helps.
-export const shelfNote = ({
-  choices,
-  now,
-  source,
-  state,
-}: {
-  choices: string[];
-  now: number;
-  source: TribesAccount;
-  state: TribesState;
-}): ShelfNote => {
+export const shelfNote = (options: BuildOptions, {problems} = assessOptions(options)): ShelfNote => {
+  const {choices, source, state} = options;
   const {catalog} = state;
   const place = PLACES[source];
   const stock = stockOf(state, source);
   const inputsOf = (item: string) => catalog.recipes[item]?.inputs ?? {};
-  const kindOf = (item: string) => buildProblem({item, now, source, state})?.kind;
+  const kindOf = (item: string) => problems.get(item)?.kind;
   // The work does not fit, which the server refuses before it looks at the materials
   const late = choices.filter((item) => kindOf(item) === 'end' || kindOf(item) === 'queue');
   // Count every visible option's materials, even when another requirement also prevents building it.
@@ -418,6 +424,100 @@ const purposeOf = (catalog: Catalog, item: string) => {
   return PURPOSES[item] ?? '';
 };
 
+// Switching stores changes every cost check, but each recipe keeps the same artwork.
+const BuildIcon = memo(ItemIcon);
+
+// Clock ticks can change individual deadlines. Only redraw a card when its actual message or selection changes.
+const BuildOption = memo(
+  ({
+    choices,
+    index,
+    onPick,
+    picked,
+    problem,
+    ruled,
+    showProblem,
+    state,
+    stock,
+  }: {
+    choices: string[];
+    index: number;
+    onPick: (item: string, input: string) => void;
+    picked: boolean;
+    problem?: string;
+    ruled: boolean;
+    showProblem: boolean;
+    state: TribesState;
+    stock?: TribesInventory | null;
+  }) => {
+    const {catalog} = state;
+    const entry = choices[index];
+    const pickInput = usePickInput();
+    const group = buildGroup(catalog, entry);
+    const recipe = catalog.recipes[entry];
+    const needs = Object.entries(recipe?.inputs ?? {});
+    const seconds = recipeSeconds(catalog, countryOf(state), entry);
+    const size = footprintSize(catalog, entry);
+    // A stone wall covers one tile, which is not "1 by 1 tiles"
+    const spoken = size === 1 ? '1 tile' : `${size} by ${size} tiles`;
+    const costs = listWords(needs.map(([good, amount]) => goodsName(good, amount)));
+    // The first card of a group carries the group's name, and the group's line stops at its last card
+    const first = index === 0 || buildGroup(catalog, choices[index - 1]) !== group;
+    const last = index === choices.length - 1 || buildGroup(catalog, choices[index + 1]) !== group;
+    return (
+      <W.Slot>
+        {ruled && (
+          <W.Rail $last={last} aria-hidden>
+            {first ? GROUP_NAMES[group] : ''}
+          </W.Rail>
+        )}
+        <W.Option
+          $blocked={!!problem}
+          aria-disabled={!!problem}
+          aria-label={`${label(entry)}: ${spoken}, ${duration(seconds)}${
+            costs ? `, costs ${costs}` : ''
+          }.${problem ? ` ${problem}` : ''}`}
+          aria-pressed={picked}
+          data-group={group}
+          onClick={(event) => {
+            if (!problem) onPick(entry, pickInput.inputOf(event));
+          }}
+          onPointerDownCapture={pickInput.onPointerDownCapture}
+          type="button"
+        >
+          <W.OptionMark $ready={!problem} aria-hidden>
+            {problem ? <Lock size={11} strokeWidth={2.5} /> : <Check size={12} strokeWidth={3} />}
+          </W.OptionMark>
+          <W.OptionTop>
+            <BuildIcon item={entry} size={34} />
+            <W.OptionName>
+              <strong>{label(entry)}</strong>
+              <small>
+                {footprintLabel(size)} · {duration(seconds)}
+              </small>
+            </W.OptionName>
+          </W.OptionTop>
+          <W.OptionNote>
+            {purposeOf(catalog, entry)}
+            {catalog.recipes[entry]?.research_level ? (
+              <small>{researchLabel(catalog, countryOf(state), entry)}</small>
+            ) : null}
+            {showProblem && <W.OptionProblem>{problem}</W.OptionProblem>}
+          </W.OptionNote>
+          <W.Costs>
+            {needs.map(([good, amount]) => (
+              <W.Cost $short={(stock?.[good] ?? 0) < amount} data-part={`${entry} ${good}`} key={good}>
+                <BuildIcon item={good} size={16} />
+                {count(amount)}
+              </W.Cost>
+            ))}
+          </W.Costs>
+        </W.Option>
+      </W.Slot>
+    );
+  },
+);
+
 const Build = ({
   choices,
   go,
@@ -452,9 +552,16 @@ const Build = ({
   const {catalog} = state;
   const headingId = useId();
   // What the menu says above the cards is about what this plot has a place for
-  const placeable = useMemo(() => choices.filter((entry) => !ground?.[entry]), [choices, ground]);
-  const note = shelfNote({choices: placeable, now, source, state});
-  const pickInput = usePickInput();
+  const {conditions, note, problems} = useMemo(() => {
+    const options = {choices, ground, now, source, state};
+    const assessment = assessOptions(options);
+    const placeable = choices.filter((entry) => !ground?.[entry]);
+    return {
+      conditions: buildBlockerConditions(options, assessment),
+      note: shelfNote({...options, choices: placeable}, assessment),
+      problems: assessment.problems,
+    };
+  }, [choices, ground, now, source, state]);
   // A menu with one group, as on the sea, needs no group names
   const ruled = new Set(choices.map((entry) => buildGroup(catalog, entry))).size > 1;
   const stock = stockOf(state, source);
@@ -462,13 +569,14 @@ const Build = ({
   const tip = useBarTip({anchor: 'part'});
   const shelf = tip.bar.ref;
   // Every material something here is built from, in the order the catalog lists goods
-  const materials = catalog.items.filter((good) =>
-    choices.some((entry) => catalog.recipes[entry]?.inputs[good] !== undefined),
+  const materials = useMemo(
+    () => catalog.items.filter((good) => choices.some((entry) => catalog.recipes[entry]?.inputs[good] !== undefined)),
+    [catalog, choices],
   );
 
   const remedy = useBlockerTracking({
     action: 'queue_job',
-    conditions: buildBlockerConditions({choices, ground, now, source, state}),
+    conditions,
     screen: 'world',
     scope: `${state.viewer?.id}:${choices.join(',')}:${Object.keys(ground ?? {})
       .sort()
@@ -490,10 +598,6 @@ const Build = ({
     }
   };
 
-  const handlePick = (event: MouseEvent<HTMLButtonElement>, entry: string, blocked: boolean) => {
-    if (!blocked) onPick(entry, pickInput.inputOf(event));
-  };
-
   // The material a cost stands for, in full color even on a dimmed card, with what the store holds of it. A cost
   // names itself as the card's thing and the material, such as "house timber".
   const renderCostTip = ({part = ''}: BarPointer) => {
@@ -501,80 +605,13 @@ const Build = ({
     return (
       <>
         <S.TipTitle>
-          <ItemIcon item={good} size={18} />
+          <BuildIcon item={good} size={18} />
           {label(good)}
         </S.TipTitle>
         <S.TipLine>
           Costs {count(catalog.recipes[entry]?.inputs[good] ?? 0)} · {PLACES[source]} has {count(stock?.[good] ?? 0)}
         </S.TipLine>
       </>
-    );
-  };
-
-  const renderOption = (entry: string, index: number) => {
-    const group = buildGroup(catalog, entry);
-    const problem = buildProblem({ground, item: entry, now, source, state});
-    const recipe = catalog.recipes[entry];
-    const needs = Object.entries(recipe?.inputs ?? {});
-    const seconds = recipeSeconds(catalog, countryOf(state), entry);
-    const size = footprintSize(catalog, entry);
-    // A stone wall covers one tile, which is not "1 by 1 tiles"
-    const spoken = size === 1 ? '1 tile' : `${size} by ${size} tiles`;
-    const costs = listWords(needs.map(([good, amount]) => goodsName(good, amount)));
-    // The first card of a group carries the group's name, and the group's line stops at its last card
-    const first = index === 0 || buildGroup(catalog, choices[index - 1]) !== group;
-    const last = index === choices.length - 1 || buildGroup(catalog, choices[index + 1]) !== group;
-    // What the line above the cards already says is not said again here. A late finish and a full queue are one
-    // matter there.
-    const said = problem?.kind === 'end' ? 'queue' : problem?.kind;
-    const own = problem && said !== (note.kind === 'end' ? 'queue' : note.kind) ? problem.text : null;
-    return (
-      <W.Slot key={entry}>
-        {ruled && (
-          <W.Rail $last={last} aria-hidden>
-            {first ? GROUP_NAMES[group] : ''}
-          </W.Rail>
-        )}
-        <W.Option
-          $blocked={!!problem}
-          aria-disabled={!!problem}
-          aria-label={`${label(entry)}: ${spoken}, ${duration(seconds)}${
-            costs ? `, costs ${costs}` : ''
-          }.${problem ? ` ${problem.text}` : ''}`}
-          aria-pressed={entry === item}
-          data-group={group}
-          onClick={(event) => handlePick(event, entry, !!problem)}
-          type="button"
-        >
-          <W.OptionMark $ready={!problem} aria-hidden>
-            {problem ? <Lock size={11} strokeWidth={2.5} /> : <Check size={12} strokeWidth={3} />}
-          </W.OptionMark>
-          <W.OptionTop>
-            <ItemIcon item={entry} size={34} />
-            <W.OptionName>
-              <strong>{label(entry)}</strong>
-              <small>
-                {footprintLabel(size)} · {duration(seconds)}
-              </small>
-            </W.OptionName>
-          </W.OptionTop>
-          <W.OptionNote>
-            {purposeOf(catalog, entry)}
-            {catalog.recipes[entry]?.research_level ? (
-              <small>{researchLabel(catalog, countryOf(state), entry)}</small>
-            ) : null}
-            {own && <W.OptionProblem>{own}</W.OptionProblem>}
-          </W.OptionNote>
-          <W.Costs>
-            {needs.map(([good, amount]) => (
-              <W.Cost $short={(stock?.[good] ?? 0) < amount} data-part={`${entry} ${good}`} key={good}>
-                <ItemIcon item={good} size={16} />
-                {count(amount)}
-              </W.Cost>
-            ))}
-          </W.Costs>
-        </W.Option>
-      </W.Slot>
     );
   };
 
@@ -614,7 +651,7 @@ const Build = ({
       <W.Stock aria-label={`In ${PLACES[source].toLowerCase()}`} role="group">
         {materials.map((good) => (
           <W.Cost $short={false} key={good}>
-            <ItemIcon item={good} size={16} />
+            <BuildIcon item={good} size={16} />
             <small>{label(good)}</small>
             {count(stock?.[good] ?? 0)}
           </W.Cost>
@@ -651,13 +688,26 @@ const Build = ({
           )}
         </W.ShelfActions>
       </W.ShelfNote>
-      <W.Shelf
-        {...tip.bar}
-        aria-labelledby={headingId}
-        onPointerDownCapture={pickInput.onPointerDownCapture}
-        role="group"
-      >
-        {choices.map(renderOption)}
+      <W.Shelf {...tip.bar} aria-labelledby={headingId} role="group">
+        {choices.map((entry, index) => {
+          const problem = problems.get(entry);
+          // The line above the cards already mentions the main problem. A late finish and a full queue are one matter there.
+          const said = problem?.kind === 'end' ? 'queue' : problem?.kind;
+          return (
+            <BuildOption
+              choices={choices}
+              index={index}
+              key={entry}
+              onPick={onPick}
+              picked={entry === item}
+              problem={problem?.text}
+              ruled={ruled}
+              showProblem={!!problem && said !== (note.kind === 'end' ? 'queue' : note.kind)}
+              state={state}
+              stock={stock}
+            />
+          );
+        })}
       </W.Shelf>
       {tip.renderTip(renderCostTip)}
     </W.Menu>

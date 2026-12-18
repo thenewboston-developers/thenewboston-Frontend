@@ -1,6 +1,6 @@
 import {ReactNode, useId} from 'react';
 
-import * as S from '../Styles';
+import * as S from './FlagStyles';
 
 // Every flag is drawn on the same 3:2 canvas, so flags line up wherever countries are listed together. Shapes follow
 // each country's official construction, simplified only where a detail would be smaller than a pixel on screen.

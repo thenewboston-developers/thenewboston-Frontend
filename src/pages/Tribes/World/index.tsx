@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useId, useMemo, useRef, useState} from 'react';
+import {ComponentProps, useCallback, useEffect, useId, useMemo, useRef, useState} from 'react';
 import {useLocation, useNavigate} from 'react-router-dom';
 import {Hourglass, MapPin, RefreshCw, SquareDashedMousePointer} from 'lucide-react';
 
@@ -36,7 +36,7 @@ import {capitalOf} from '../WorldMap/terrain';
 
 import Build, {buildBlocker, buildChoices, BuildGroup, listWords, planRoom, schedule, workBlocker} from './Build';
 import {EntityCard, EntityList, TileCard} from './Details';
-import {worldMemory} from './memory';
+import {WorldMemory, worldMemory} from './memory';
 import Place, {isPage, opensPlace} from './Place';
 import PlotStage, {revealStage} from './PlotStage';
 import * as W from './Styles';
@@ -96,6 +96,28 @@ const withSites = (detail: TribesPlotDetail, sites: (Cell & {item: string; size:
   ],
 });
 
+// A filter changes only the world map. Keep the open plot and its build menu out of that update.
+const FilteredMap = ({
+  memory,
+  ...props
+}: Omit<ComponentProps<typeof WorldMap>, 'filter' | 'memory'> & {memory: WorldMemory}) => {
+  const [filter, setFilter] = useState(memory.filter);
+  const handleFilter = useCallback(
+    (next: MapFilter | null) => {
+      memory.filter = next;
+      setFilter(next);
+    },
+    [memory],
+  );
+
+  return (
+    <>
+      <FilterBar filter={filter} onFilter={handleFilter} state={props.state} tribe={props.tribe} />
+      <WorldMap {...props} filter={filter} memory={memory.world} />
+    </>
+  );
+};
+
 const World = (props: TribesPanelProps) => {
   const {act, busy, canPlay, go: onGo, now, state, tribe, uploadEmblem} = props;
   // A plot opened from a link, such as from the overview's map. Without one, a player starts where they left the map,
@@ -121,8 +143,6 @@ const World = (props: TribesPanelProps) => {
   const [anchor, setAnchor] = useState<Cell | null>(null);
   // Where the player left the maps, which outlives this page
   const memory = worldMemory(state.tournament.id, state.viewer?.id, tribe?.id);
-  // What the world map lights up
-  const [filter, setFilter] = useState<MapFilter | null>(memory.filter);
   const [focusId] = useState(linked);
   // Everything selected together, or null while one thing is selected at a time
   const [together, setGroup] = useState<number[] | null>(null);
@@ -386,27 +406,37 @@ const World = (props: TribesPanelProps) => {
     reload();
   };
 
+  const handleStopPlacing = useCallback(() => {
+    pinned.current = false;
+    setAnchor(null);
+    setInHand(null);
+    setPlan(null);
+  }, []);
+
   // Picking a card puts that building in hand, and picking the card in hand puts it back. A mouse then carries it over
   // the plot map and the keyboard moves it with the arrow keys, so the map takes the focus. A finger has no pointer to
   // carry it with, so it is pinned to a spot that suits it, ready to be dragged and built.
-  const handlePickItem = (next: string, input: string) => {
-    if (!shown) return;
-    if (next === item) {
-      handleStopPlacing();
-      return;
-    }
-    pinned.current = input === 'touch';
-    setAnchor(
-      input === 'touch'
-        ? suggestSpot({catalog, detail: shown, item: next, near: anchor, size: footprintSize(catalog, next)})
-        : null,
-    );
-    setGroup(null);
-    setInHand(next);
-    setPlan(null);
-    setSelection(null);
-    revealStage(mapStage.current, input);
-  };
+  const handlePickItem = useCallback(
+    (next: string, input: string) => {
+      if (!shown) return;
+      if (next === item) {
+        handleStopPlacing();
+        return;
+      }
+      pinned.current = input === 'touch';
+      setAnchor(
+        input === 'touch'
+          ? suggestSpot({catalog, detail: shown, item: next, near: anchor, size: footprintSize(catalog, next)})
+          : null,
+      );
+      setGroup(null);
+      setInHand(next);
+      setPlan(null);
+      setSelection(null);
+      revealStage(mapStage.current, input);
+    },
+    [anchor, catalog, handleStopPlacing, item, shown],
+  );
 
   // Choosing several spots takes the pin away, as each spot shows its own piece. Back to one at a time, a finger gets
   // its pin again.
@@ -434,14 +464,6 @@ const World = (props: TribesPanelProps) => {
     toList.current = inside?.id ?? true;
     setSelection(null);
   };
-
-  const handleFilter = useCallback(
-    (next: MapFilter | null) => {
-      memory.filter = next;
-      setFilter(next);
-    },
-    [memory],
-  );
 
   // Work a player is sent to from here, such as gathering the timber an upgrade is short of, opens over the map, so
   // they never lose their place on it. Everything else opens its own page.
@@ -478,13 +500,6 @@ const World = (props: TribesPanelProps) => {
     },
     [navigate],
   );
-
-  const handleStopPlacing = () => {
-    pinned.current = false;
-    setAnchor(null);
-    setInHand(null);
-    setPlan(null);
-  };
 
   useEffect(() => {
     if (linked) setPlotId(linked);
@@ -533,7 +548,7 @@ const World = (props: TribesPanelProps) => {
       setSelection({id: askedTarget, kind: 'entity'});
       answered.current = location.key;
     }
-  }, [askedTarget, location.key, shown]);
+  }, [askedTarget, handleStopPlacing, location.key, shown]);
 
   useEffect(() => {
     if (!askedPlace || !shown || answered.current === location.key) return;
@@ -546,12 +561,12 @@ const World = (props: TribesPanelProps) => {
     answered.current = location.key;
     handleStopPlacing();
     setSelection({id: place.id, kind: 'entity'});
-  }, [askedPlace, location.key, shown, tribe]);
+  }, [askedPlace, handleStopPlacing, location.key, shown, tribe]);
 
   // The building in hand is put back once it can no longer be built, and its card says why
   useEffect(() => {
     if (refused && !sending) handleStopPlacing();
-  }, [refused, sending]);
+  }, [handleStopPlacing, refused, sending]);
 
   // Escape puts the building in hand back from anywhere on the page, as it does on the plot map, and lets go of what is
   // selected together. While the work panel is over the map, Escape is the panel's alone.
@@ -564,7 +579,7 @@ const World = (props: TribesPanelProps) => {
     };
     document.addEventListener('keydown', handleKey);
     return () => document.removeEventListener('keydown', handleKey);
-  }, [group, item, work]);
+  }, [group, handleStopPlacing, item, work]);
 
   useEffect(() => {
     const card = plotCard.current;
@@ -703,12 +718,10 @@ const World = (props: TribesPanelProps) => {
           Click a plot to open it below. Claim a neighboring one to grow; land is never captured. Houses need land, and
           the sea supports fishing and war galleys.
         </S.Muted>
-        <FilterBar filter={filter} onFilter={handleFilter} state={state} tribe={tribe} />
-        <WorldMap
+        <FilteredMap
           available
-          filter={filter}
           focusId={focusId}
-          memory={memory.world}
+          memory={memory}
           now={now}
           onSelect={handleSelectPlot}
           ranges={ranges}

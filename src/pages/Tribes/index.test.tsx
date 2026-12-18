@@ -389,6 +389,32 @@ test('keeps the page header quiet until the tournament is known, without a name 
   expect(container.querySelector('header')).toHaveTextContent('TribesMultiplayer strategy tournaments');
 });
 
+test('scrolling or resizing the section bar leaves the mounted game alone', async () => {
+  await render('inventory');
+  const tab = button('Inventory');
+  const bar = tab.parentElement!;
+  const indicator = bar.firstElementChild as HTMLElement;
+  Object.defineProperties(bar, {clientWidth: {value: 350}, scrollWidth: {value: 900}});
+  Object.defineProperties(tab, {offsetLeft: {value: 280}, offsetWidth: {value: 110}});
+  const reads = jest.mocked(useTribes);
+  reads.mockClear();
+  await act(async () => {
+    window.dispatchEvent(new Event('resize'));
+  });
+  expect(indicator.style.transform).toBe('translateX(280px)');
+  expect(indicator.style.width).toBe('110px');
+  await act(async () => {
+    bar.scrollLeft = 100;
+    bar.dispatchEvent(new Event('scroll'));
+  });
+  expect(reads).not.toHaveBeenCalled();
+  await act(async () => button('Work').click());
+  expect(button('Work')).toHaveAttribute('aria-current', 'page');
+  expect(tab).not.toHaveAttribute('aria-current');
+  expect(bar.querySelector('[aria-busy="true"]')).toBeNull();
+  expect(container.querySelector('[aria-label="Resource to gather"]')).not.toBeNull();
+});
+
 test('holds the pinned navigation still when the section changes, and starts at the top when the header changes height', async () => {
   const scrolled: Element[] = [];
   const {scrollIntoView} = HTMLElement.prototype;

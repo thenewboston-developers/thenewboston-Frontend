@@ -16,6 +16,8 @@ import {captureGameplayEvent, createGameplayStateTracker, getGameplayFailureReas
 // How often the game state is read while a tournament is open
 const POLL = 15000;
 
+type Mutation = {generation: number; refreshRequested: boolean; requestId: string};
+
 // A new namespace deliberately excludes receipts saved by the retired game model.
 const pendingKey = (userId: number, tournamentId: number) => `tribes:tournaments:pending:${userId}:${tournamentId}`;
 // Structured receipts are limited to market orders, uploaded image IDs, selected attack weapon IDs, and the tiles,
@@ -124,11 +126,12 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
   const account = useRef(scope);
   const accountMatches = account.current === scope;
   const generation = useRef(0);
-  const inflight = useRef<{generation: number; requestId: string} | null>(null);
+  const inflight = useRef<Mutation | null>(null);
   const notice = useRef<string | null>(null);
   const offset = useRef(0);
   const optimistic = useRef<{key: string; message: TribesMessage} | null>(null);
   const readSequence = useRef(0);
+  const skipPollForRead = useRef<number | null>(null);
   const telemetry = useRef(createGameplayStateTracker('tribes'));
   // The pictures uploaded on this visit, by id: a message on its way is drawn with them before its receipt arrives
   const uploads = useRef(new Map<number, TribesMessageImage>());
@@ -136,24 +139,36 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
   const activeMessageScope = useRef(messageScope);
   activeMessageScope.current = messageScope;
 
+  // GET, action receipts and emblem uploads all carry the full server snapshot, including the clock.
+  const applySnapshot = useCallback(
+    (snapshot: TribesState) => {
+      if (snapshot.tournament.id !== tournamentId) return false;
+      const serverTime = Date.parse(snapshot.server_time);
+      offset.current = serverTime - Date.now();
+      setNow(serverTime);
+      setState(snapshot);
+      setReadError('');
+      setLoading(false);
+      return true;
+    },
+    [tournamentId],
+  );
+
   const refresh = useCallback(
     async (signal?: AbortSignal) => {
-      if (inflight.current?.generation === generation.current) return;
+      if (inflight.current?.generation === generation.current) {
+        // A message or election result may have arrived after the server took the snapshot.
+        inflight.current.refreshRequested = true;
+        return;
+      }
       const version = generation.current;
       readSequence.current += 1;
       const sequence = readSequence.current;
+      skipPollForRead.current = sequence;
       try {
         const snapshot = await getTribesState(tournamentId, signal);
-        if (
-          version !== generation.current ||
-          sequence !== readSequence.current ||
-          signal?.aborted ||
-          snapshot.tournament.id !== tournamentId
-        )
-          return;
-        offset.current = new Date(snapshot.server_time).getTime() - Date.now();
-        setNow(Date.now() + offset.current);
-        setState(snapshot);
+        if (version !== generation.current || sequence !== readSequence.current || signal?.aborted) return;
+        if (!applySnapshot(snapshot)) return;
         // Seeing the exact send receipt in a poll proves delivery even if the POST response was lost.
         const saved = readPending(userId, tournamentId);
         if (
@@ -166,16 +181,26 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
           setUnconfirmed(false);
           setError('');
         }
-        setReadError('');
-        setLoading(false);
       } catch (failure) {
         if (version === generation.current && sequence === readSequence.current && !isCancellationError(failure)) {
           setReadError(errorMessage(failure));
           setLoading(false);
         }
+      } finally {
+        if (skipPollForRead.current === sequence) skipPollForRead.current = null;
       }
     },
-    [tournamentId, userId],
+    [applySnapshot, tournamentId, userId],
+  );
+
+  const finishMutation = useCallback(
+    (request: Mutation, receivedSnapshot: boolean) => {
+      if (inflight.current === request) inflight.current = null;
+      if (request.generation !== generation.current) return;
+      setBusy(false);
+      if (!receivedSnapshot || request.refreshRequested) refresh();
+    },
+    [refresh],
   );
 
   const markMessagesRead = useCallback(
@@ -233,7 +258,8 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
         return false;
       }
       const version = generation.current;
-      const request = {generation: version, requestId: String(payload.request_id)};
+      let receivedSnapshot = false;
+      const request = {generation: version, refreshRequested: false, requestId: String(payload.request_id)};
       inflight.current = request;
       readSequence.current += 1; // Reads begun before a mutation must never overwrite its result.
       setBusy(true);
@@ -279,7 +305,7 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
         setPending(null);
         setUnconfirmed(false);
         if (retry) telemetry.current('game_recovery_state_changed', {recovery_state: 'recovered'});
-        if (snapshot.tournament.id === tournamentId) setState(snapshot);
+        receivedSnapshot = applySnapshot(snapshot);
         notice.current = snapshot.notice ?? null;
         return true;
       } catch (failure) {
@@ -305,14 +331,10 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
         }
         return false;
       } finally {
-        if (inflight.current === request) inflight.current = null;
-        if (version === generation.current) {
-          setBusy(false);
-          refresh();
-        }
+        finishMutation(request, receivedSnapshot);
       }
     },
-    [refresh, scope, tournamentId, userId],
+    [applySnapshot, finishMutation, scope, tournamentId, userId],
   );
 
   // What the server said the last action did, handed over once to whoever confirms the action to the player
@@ -348,7 +370,8 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
       )
         return false;
       const version = generation.current;
-      const request = {generation: version, requestId: `emblem:${crypto.randomUUID()}`};
+      let receivedSnapshot = false;
+      const request = {generation: version, refreshRequested: false, requestId: `emblem:${crypto.randomUUID()}`};
       inflight.current = request;
       readSequence.current += 1; // Reads begun before the upload must never overwrite its result.
       setBusy(true);
@@ -358,7 +381,7 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
       try {
         const snapshot = await uploadTribeEmblem(state.tournament.id, image);
         if (version !== generation.current || account.current !== scope) return false;
-        if (snapshot.tournament.id === tournamentId) setState(snapshot);
+        receivedSnapshot = applySnapshot(snapshot);
         return true;
       } catch (failure) {
         if (version !== generation.current || account.current !== scope) return false;
@@ -369,14 +392,10 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
         setError(errorMessage(failure));
         return false;
       } finally {
-        if (inflight.current === request) inflight.current = null;
-        if (version === generation.current) {
-          setBusy(false);
-          refresh();
-        }
+        finishMutation(request, receivedSnapshot);
       }
     },
-    [refresh, scope, tournamentId, state, userId],
+    [applySnapshot, finishMutation, scope, tournamentId, state, userId],
   );
 
   // A picture is a file, so it travels on its own request before the message that lists it. Nothing in the game
@@ -411,6 +430,12 @@ export const useTribes = (userId: number | null, tournamentId: number) => {
     setUnconfirmed(!!readPending(userId, tournamentId));
     refresh(controller.signal);
     const timer = window.setInterval(() => {
+      // Don't supersede a valid read just because a poll came due. Skip at most one tick per read
+      // so a stalled connection still gets a retry. Event-driven refreshes always go through.
+      if (skipPollForRead.current === readSequence.current) {
+        skipPollForRead.current = null;
+        return;
+      }
       refresh(controller.signal);
     }, POLL);
     return () => {

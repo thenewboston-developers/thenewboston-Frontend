@@ -1,3 +1,6 @@
+export const getYouTubeThumbnail = (videoId: string) =>
+  `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/hqdefault.jpg`;
+
 /**
  * The id of the first YouTube video that a text links to, which a post shows as a player.
  */

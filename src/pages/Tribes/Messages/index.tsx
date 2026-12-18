@@ -1,6 +1,7 @@
 import {
   DragEvent,
   Fragment,
+  memo,
   useCallback,
   useEffect,
   useId,
@@ -46,7 +47,22 @@ const NO_REACTIONS: string[] = [];
 
 const dragsFiles = (event: DragEvent) => Array.from(event.dataTransfer?.types ?? []).includes('Files');
 
-const Messages = ({act, busy, markMessagesRead, now, state, tribe, uploadMessageImage}: TribesPanelProps) => {
+// The clock only changes the conversation when the tournament becomes read-only.
+const Messages = ({now, ...props}: TribesPanelProps) => {
+  const {tournament} = props.state;
+  const finished = tournament.status === 'finished' || now >= Date.parse(tournament.ends_at);
+  return <Conversations {...props} finished={finished} />;
+};
+
+const ConversationList = ({
+  act,
+  busy,
+  finished,
+  markMessagesRead,
+  state,
+  tribe,
+  uploadMessageImage,
+}: Omit<TribesPanelProps, 'now'> & {finished: boolean}) => {
   // A notification led the player here: the address it opened, and whether they asked to reply
   const [arrival, setArrival] = useState<{key: string; reply: boolean} | null>(null);
   const [atBottom, setAtBottom] = useState(true);
@@ -111,7 +127,6 @@ const Messages = ({act, busy, markMessagesRead, now, state, tribe, uploadMessage
     ? older.before !== null
     : state.messages.filter((message) => !message.delivery_status).length >= 200;
   const recipientId = recipient === 'tribe' ? tribe?.id : Number(recipient);
-  const finished = state.tournament.status === 'finished' || now >= new Date(state.tournament.ends_at).getTime();
   const canMessage = !!tribe && !finished;
   const disabledMessage = finished
     ? 'This tournament has ended. Its correspondence is read-only.'
@@ -835,5 +850,7 @@ const Messages = ({act, busy, markMessagesRead, now, state, tribe, uploadMessage
     </S.ChatCard>
   );
 };
+
+const Conversations = memo(ConversationList);
 
 export default Messages;
