@@ -2,19 +2,72 @@ import {act} from 'react';
 import {createRoot, Root} from 'react-dom/client';
 import {MemoryRouter} from 'react-router-dom';
 
+import {getGamesHub} from 'api/gamesHub';
+import {getTribesTournaments} from 'api/tribes';
+import {GamesHub, GamesHubMatch} from 'types/gamesHub';
+import {TribesTournament} from 'types/tribes';
+import {captureAnalyticsEvent} from 'utils/analytics';
+
 import Games from './index';
 
-jest.mock('components/GameFund', () => () => <section>Board-game reward fund</section>);
+const mockCreateMatch = jest.fn();
+let mockIsAuthenticated = false;
+let mockReward: number | null = null;
+
+jest.mock('api/gamesHub', () => ({getGamesHub: jest.fn()}));
+jest.mock('api/tribes', () => ({getTribesTournaments: jest.fn()}));
+jest.mock('components/GameFund', () => {
+  const {useEffect} = jest.requireActual('react');
+  return ({onRewardChange}: {onRewardChange(reward: number | null): void}) => {
+    useEffect(() => onRewardChange(mockReward), [onRewardChange]);
+    return <section>Board-game reward fund</section>;
+  };
+});
+jest.mock('hooks', () => ({useIsAuthenticated: () => mockIsAuthenticated}));
+jest.mock('pages/Checkers/useCreateCheckersMatch', () => () => ({
+  createError: '',
+  createMatch: mockCreateMatch,
+  creatingMode: null,
+}));
 jest.mock('utils/analytics', () => ({captureAnalyticsEvent: jest.fn()}));
 
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
 let container: HTMLDivElement;
 let root: Root;
 
-beforeEach(async () => {
-  container = document.createElement('div');
-  document.body.appendChild(container);
-  root = createRoot(container);
+const MINUTE = 60000;
+const DAY = 1440 * MINUTE;
+const ago = (milliseconds: number) => new Date(Date.now() - milliseconds).toISOString();
+const ada = {avatar: 'https://example.com/ada.png', id: 7, username: 'ada'};
+const linus = {avatar: null, id: 8, username: 'linus'};
+
+const match = (fields: Partial<GamesHubMatch>): GamesHubMatch => ({
+  game: 'hex',
+  id: 1,
+  mode: 'human',
+  needs_response: false,
+  opponent: ada,
+  started_at: ago(MINUTE),
+  status: 'active',
+  your_turn: false,
+  ...fields,
+});
+
+const emptyHub: GamesHub = {latest_wins: [], open_casino_game: null, plays: {}, top_earners: [], your_matches: []};
+
+const tournament = (fields: Partial<TribesTournament>): TribesTournament => ({
+  ends_at: new Date(Date.now() + 5 * DAY).toISOString(),
+  id: 1,
+  is_participant: false,
+  max_players: null,
+  player_count: 0,
+  starts_at: ago(DAY),
+  status: 'active',
+  title: 'World Open',
+  ...fields,
+});
+
+const render = async () => {
   await act(async () =>
     root.render(
       <MemoryRouter future={{v7_relativeSplatPath: true, v7_startTransition: true}}>
@@ -22,66 +75,92 @@ beforeEach(async () => {
       </MemoryRouter>,
     ),
   );
+};
+
+const section = (heading: string) => container.querySelector<HTMLElement>(`[aria-labelledby="${heading}"]`)!;
+const link = (scope: Element, href: string) => scope.querySelector<HTMLAnchorElement>(`a[href="${href}"]`)!;
+const hrefs = (scope: Element) => Array.from(scope.querySelectorAll('a'), (anchor) => anchor.getAttribute('href'));
+
+beforeEach(() => {
+  container = document.createElement('div');
+  document.body.appendChild(container);
+  root = createRoot(container);
+  localStorage.clear();
+  mockIsAuthenticated = false;
+  mockReward = null;
+  (getGamesHub as jest.Mock).mockResolvedValue(emptyHub);
+  (getTribesTournaments as jest.Mock).mockResolvedValue([]);
 });
 
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+  jest.clearAllMocks();
 });
 
-it('prioritizes the first cover and reserves space for the remaining artwork while it loads on demand', () => {
-  const [featured, ...covers] = Array.from(container.querySelectorAll('img'));
-  expect(featured).toHaveAttribute('fetchpriority', 'high');
-  expect(featured).not.toHaveAttribute('loading', 'lazy');
+it('loads the billboard picture first and reserves space for every cover that loads on demand', async () => {
+  await render();
+  const picture = container.querySelector('img')!;
+  expect(picture).toHaveAttribute('src', 'tribes-hero.webp');
+  expect(picture).toHaveAttribute('srcset', 'tribes-hero-mobile.webp 960w, tribes-hero.webp 1672w');
+  expect(picture).toHaveAttribute('fetchpriority', 'high');
+  expect(picture).not.toHaveAttribute('loading');
+  const covers = [section('board-games-heading'), section('casino-games-heading')].flatMap((games) =>
+    Array.from(games.querySelectorAll('img')),
+  );
   expect(covers).toHaveLength(14);
   for (const cover of covers) {
     expect(cover).toHaveAttribute('loading', 'lazy');
     expect(cover.width / cover.height).toBe(1.5);
+    expect(cover.alt).not.toBe('');
   }
 });
 
-it('uses thumbnail cards and canonical game links in a separately labeled TNB wager section', () => {
-  const casino = container.querySelector('[aria-labelledby="casino-games-heading"]')!;
-  expect(casino).toHaveTextContent('6 games · TNB wagers');
-  const videoPoker = casino.querySelector('a[href="/video-poker/home"]')!;
-  expect(videoPoker.querySelector('img')).toHaveAttribute('src', 'video-poker-thumbnail.webp');
-  expect(videoPoker).toHaveTextContent('JACKS OR BETTER');
-  expect(videoPoker).toHaveAttribute('data-ph-capture-attribute-click_target', 'video_poker');
-  const lanternFive = casino.querySelector('a[href="/lantern-five/home"]')!;
-  expect(lanternFive).toHaveTextContent('Lantern Five');
-  expect(lanternFive.querySelector('img')).toHaveAttribute('src', 'lantern-five-thumbnail.webp');
-  expect(lanternFive).toHaveTextContent('HAND PUZZLE');
-  expect(lanternFive).toHaveAttribute('data-ph-capture-attribute-click_target', 'let_it_ride');
-  const blackjack = casino.querySelector('a[href="/blackjack/home"]')!;
-  expect(blackjack.querySelector('img')).toHaveAttribute('src', 'blackjack-thumbnail.webp');
-  expect(blackjack).toHaveTextContent('BLACKJACK PAYS 3:2');
-  const lumenSwitchback = casino.querySelector('a[href="/lumen-switchback/home"]')!;
-  expect(lumenSwitchback).toHaveTextContent('Lumen Switchback');
-  expect(lumenSwitchback.querySelector('img')).toHaveAttribute('src', 'lumen-switchback-thumbnail.webp');
-  expect(lumenSwitchback).toHaveTextContent('PATH PUZZLE');
-  const slots = casino.querySelector('a[href="/slots/home"]')!;
-  const roulette = casino.querySelector('a[href="/roulette/home"]')!;
-  expect(slots.querySelector('img')).toHaveAttribute('src', 'slots-thumbnail.webp');
-  expect(roulette.querySelector('img')).toHaveAttribute('src', 'roulette-thumbnail.webp');
-  expect(slots.querySelector('img')).toHaveAttribute('width', '900');
-  expect(roulette.querySelector('img')).toHaveAttribute('height', '600');
-  expect(slots).toHaveTextContent('UP TO 100× TOTAL RETURN');
-  expect(slots).toHaveTextContent('TNB wagers');
-  expect(roulette).toHaveTextContent('TNB wagers');
-  expect(casino).not.toHaveTextContent('Free');
-  expect(casino).not.toHaveTextContent('Multiplayer');
+it('opens Tribes from the billboard and says what kind of game it is', async () => {
+  await render();
+  const billboard = section('tribes-billboard-title');
+  expect(container.querySelector('a[href^="/"]')).toBe(link(billboard, '/tribes'));
+  expect(billboard).toHaveTextContent('Team strategy tournaments');
+  expect(billboard).toHaveTextContent('Defend your country');
+  expect(billboard).toHaveTextContent('Scheduled tournaments');
+  expect(billboard).toHaveTextContent('Uses your app wallet');
+  expect(billboard).not.toHaveTextContent('Free');
+  expect(link(billboard, '/tribes')).toHaveAttribute('data-ph-capture-attribute-click_target', 'tribes');
+  expect(link(billboard, '/tribes/guide')).toHaveTextContent('How it works');
+  act(() => link(billboard, '/tribes').click());
+  expect(captureAnalyticsEvent).toHaveBeenCalledWith('game_selected', {game: 'tribes', source: 'games_hub'});
+  // Without a schedule the billboard still stands
+  expect(billboard).not.toHaveTextContent('Live now');
+  expect(billboard).toHaveTextContent('New tournaments are announced here first.');
 });
 
-it('combines all nine games in one grid with Tribes first and keeps the reward fund distinct', () => {
-  const section = container.querySelector('[aria-labelledby="featured-game-heading"]')!;
-  const cards = Array.from(section.querySelectorAll('a'));
-  expect(section).toHaveTextContent('9 games');
-  expect(cards[0]).toHaveTextContent('Defend your country');
-  expect(cards[0]).not.toHaveTextContent('final battle');
-  expect(cards[1]).toHaveTextContent('Shoal Survey');
-  expect(cards[1].querySelector('img')).toHaveAttribute('src', 'shoal-survey-thumbnail.webp');
-  expect(cards.map((card) => card.getAttribute('href'))).toEqual([
-    '/tribes',
+it('puts the tournament being played first and sends a newcomer to pick a country', async () => {
+  (getTribesTournaments as jest.Mock).mockResolvedValue([
+    tournament({ends_at: ago(20 * DAY), id: 1, status: 'finished', title: 'Founders Cup'}),
+    tournament({
+      id: 2,
+      player_count: 12,
+      starts_at: new Date(Date.now() + 3 * DAY).toISOString(),
+      status: 'upcoming',
+      title: 'Winter Open',
+    }),
+    tournament({id: 3, is_participant: true, title: 'USA vs Palestine'}),
+  ]);
+  await render();
+  const billboard = section('tribes-billboard-title');
+  const schedule = billboard.querySelector('[aria-label="Tribes tournaments"]')!;
+  expect(hrefs(schedule)).toEqual(['/tribes/tournaments/3/home', '/tribes/tournaments/2/rosters']);
+  expect(schedule.children[0]).toHaveTextContent('Live now · ends in 5 daysUSA vs Palestine');
+  expect(schedule.children[1]).toHaveTextContent('Starts in 3 days · 12 playersWinter Open');
+  expect(schedule).not.toHaveTextContent('Founders Cup');
+  expect(billboard.querySelector('p')).toHaveTextContent('Team strategy tournamentsLive now');
+});
+
+it('lists the eight board games as free, in order, with their own links', async () => {
+  await render();
+  const games = section('board-games-heading');
+  expect(games).toHaveTextContent('Board games 8 games');
+  expect(hrefs(games)).toEqual([
     '/shoal-survey/home',
     '/backgammon/home',
     '/connect-five/home',
@@ -91,18 +170,236 @@ it('combines all nine games in one grid with Tribes first and keeps the reward f
     '/dots-and-boxes/home',
     '/hex/home',
   ]);
-  expect(cards.every((card) => card.parentElement === cards[0].parentElement)).toBe(true);
-  expect(cards.slice(1).every((card) => card.textContent?.includes('Free'))).toBe(true);
-  expect(container).not.toHaveTextContent('Build something together');
+  const tiles = Array.from(games.querySelectorAll('a'));
+  expect(tiles.every((tile) => tile.textContent?.includes('Free to play'))).toBe(true);
+  expect(tiles.every((tile) => tile.parentElement === tiles[0].parentElement)).toBe(true);
+  const shoalSurvey = link(games, '/shoal-survey/home');
+  expect(shoalSurvey.querySelector('img')).toHaveAttribute('src', 'shoal-survey-thumbnail.webp');
+  expect(shoalSurvey).toHaveAttribute('data-ph-capture-attribute-click_target', 'battleship');
+  expect(shoalSurvey).toHaveAttribute('aria-label', 'Shoal Survey, play now');
+  act(() => shoalSurvey.click());
+  expect(captureAnalyticsEvent).toHaveBeenCalledWith('game_selected', {game: 'battleship', source: 'games_hub'});
   expect(container).toHaveTextContent('Board-game reward fund');
 });
 
-it('offers Tribes first as scheduled tournaments with an actual TNB economy', () => {
-  const section = container.querySelector('[aria-labelledby="featured-game-heading"]')!;
-  const card = section.querySelector('a[href="/tribes"]')!;
-  expect(container.querySelector('a')).toBe(card);
-  expect(card).toHaveTextContent('Scheduled tournaments');
-  expect(card).toHaveTextContent('Uses your app wallet');
-  expect(card).not.toHaveTextContent('vs. Computer');
-  expect(card).not.toHaveTextContent('Free');
+it('keeps casino games apart as TNB wagers with the rule that matters on each cover', async () => {
+  await render();
+  const casino = section('casino-games-heading');
+  expect(casino).toHaveTextContent('6 games · TNB wagers');
+  expect(hrefs(casino)).toEqual([
+    '/blackjack/home',
+    '/lantern-five/home',
+    '/video-poker/home',
+    '/lumen-switchback/home',
+    '/slots/home',
+    '/roulette/home',
+  ]);
+  const videoPoker = link(casino, '/video-poker/home');
+  expect(videoPoker.querySelector('img')).toHaveAttribute('src', 'video-poker-thumbnail.webp');
+  expect(videoPoker).toHaveTextContent('Jacks or better');
+  expect(videoPoker).toHaveTextContent('Sign in to play');
+  expect(videoPoker).toHaveAttribute('data-ph-capture-attribute-click_target', 'video_poker');
+  expect(videoPoker).toHaveAttribute('aria-label', 'Video Poker, play with TNB');
+  const lanternFive = link(casino, '/lantern-five/home');
+  expect(lanternFive).toHaveTextContent('Hand puzzle');
+  expect(lanternFive).toHaveTextContent('Try a puzzle as a guest');
+  expect(lanternFive).toHaveAttribute('data-ph-capture-attribute-click_target', 'let_it_ride');
+  expect(link(casino, '/blackjack/home')).toHaveTextContent('Blackjack pays 3:2');
+  expect(link(casino, '/lumen-switchback/home')).toHaveTextContent('Path puzzle');
+  expect(link(casino, '/slots/home')).toHaveTextContent('Returns up to 100×');
+  expect(link(casino, '/roulette/home')).toHaveTextContent('Single-zero wheel');
+  expect(Array.from(casino.querySelectorAll('a')).every((tile) => tile.textContent?.includes('TNB wagers'))).toBe(true);
+  expect(casino).not.toHaveTextContent('Free');
+  expect(casino).not.toHaveTextContent('players');
+});
+
+it('fills the panel beside the billboard before anything loads, so nothing moves when the answer arrives', async () => {
+  (getGamesHub as jest.Mock).mockReturnValue(new Promise(() => {}));
+  await render();
+  const panel = section('jump-back-in-title');
+  expect(panel).toHaveTextContent('Start playing');
+  expect(hrefs(panel)).toEqual(['/dots-and-boxes/home', '/checkers/home', '/reversi/home', '/shoal-survey/home']);
+  expect(panel).not.toHaveTextContent('Your move');
+  // The rankings keep their rows open too
+  const earners = section('top-earners-title');
+  expect(earners.querySelectorAll('ol li')).toHaveLength(0);
+  expect(earners.querySelector('[aria-hidden="true"]')!.children).toHaveLength(5);
+  expect(earners).toHaveTextContent('Latest wins');
+});
+
+it('brings a returning visitor back to the games this browser opened last', async () => {
+  localStorage.setItem(
+    'tnb-recent-games',
+    JSON.stringify([
+      {at: Date.now() - 2 * 60 * MINUTE, game: 'plinko'},
+      {at: Date.now() - 3 * DAY, game: 'tribes'},
+    ]),
+  );
+  await render();
+  const panel = section('jump-back-in-title');
+  expect(panel).toHaveTextContent('Jump back in');
+  expect(hrefs(panel)).toEqual(['/lumen-switchback/home', '/tribes', '/dots-and-boxes/home', '/checkers/home']);
+  expect(link(panel, '/lumen-switchback/home')).toHaveTextContent('Lumen SwitchbackPlayed 2 hours agoPlay');
+  act(() => link(panel, '/tribes').click());
+  expect(captureAnalyticsEvent).toHaveBeenCalledWith('game_selected', {game: 'tribes', source: 'games_hub_recent'});
+});
+
+it('leads a member straight back to the matches that wait for them', async () => {
+  mockIsAuthenticated = true;
+  (getGamesHub as jest.Mock).mockResolvedValue({
+    ...emptyHub,
+    open_casino_game: 'blackjack',
+    plays: {
+      checkers: {total: 40, week: 2},
+      dots_and_boxes: {total: 1312, week: 9},
+      hex: {total: 99, week: 4},
+    },
+    your_matches: [
+      match({game: 'reversi', id: 7, your_turn: true}),
+      match({game: 'connect_five', id: 3, needs_response: true, opponent: linus, status: 'pending'}),
+      match({game: 'checkers', id: 5, mode: 'computer', opponent: null, your_turn: true}),
+      match({game: 'reversi', id: 9}),
+      match({game: 'mancala', id: 2, opponent: linus}),
+    ],
+  });
+  await render();
+
+  const panel = section('jump-back-in-title');
+  expect(panel).toHaveTextContent('Jump back in');
+  expect(hrefs(panel)).toEqual([
+    '/reversi/matches/7',
+    '/connect-five/challenges/3',
+    '/checkers/matches/5',
+    '/reversi/matches/9',
+  ]);
+  expect(link(panel, '/reversi/matches/7')).toHaveTextContent('ReversiYour moveAgainst adaResume');
+  expect(link(panel, '/connect-five/challenges/3')).toHaveTextContent(
+    'Connect FiveInvitationlinus invited you to playAnswer',
+  );
+  expect(link(panel, '/checkers/matches/5')).toHaveTextContent('CheckersYour moveAgainst the computerResume');
+  expect(link(panel, '/reversi/matches/9')).toHaveTextContent('ReversiTheir moveAgainst adaOpen');
+  act(() => link(panel, '/reversi/matches/7').click());
+  expect(captureAnalyticsEvent).toHaveBeenCalledWith('game_selected', {game: 'reversi', source: 'games_hub_resume'});
+
+  // A game's own tile goes to the match that needs the member the most
+  const games = section('board-games-heading');
+  expect(link(games, '/reversi/matches/7')).toHaveTextContent('Your move');
+  expect(link(games, '/reversi/matches/7')).toHaveAttribute('aria-label', 'Reversi, resume your game');
+  expect(link(games, '/connect-five/challenges/3')).toHaveTextContent('Invitation');
+  expect(link(games, '/connect-five/challenges/3')).toHaveTextContent('Answer');
+  expect(link(games, '/mancala/matches/2')).toHaveTextContent('In progress');
+  expect(link(games, '/hex/home')).toHaveTextContent('Play');
+  expect(link(games, '/hex/home')).not.toHaveTextContent('Most played');
+  // Only a count large enough to mean something is shown
+  expect(link(games, '/dots-and-boxes/home')).toHaveTextContent('Most played');
+  expect(link(games, '/dots-and-boxes/home')).toHaveTextContent('1,312 games played');
+  expect(link(games, '/hex/home')).toHaveTextContent('1 or 2 players');
+  act(() => link(games, '/reversi/matches/7').click());
+  expect(captureAnalyticsEvent).toHaveBeenLastCalledWith('game_selected', {
+    game: 'reversi',
+    source: 'games_hub_resume',
+  });
+
+  const blackjack = link(section('casino-games-heading'), '/blackjack/home');
+  const casino = section('casino-games-heading');
+  expect(blackjack).toHaveTextContent('In progress');
+  expect(blackjack).toHaveTextContent('Resume');
+  // An open game needs no terms, only the way back
+  expect(blackjack).not.toHaveTextContent('TNB wagers');
+  expect(link(games, '/reversi/matches/7')).not.toHaveTextContent('Free to play');
+  expect(link(casino, '/slots/home')).toHaveTextContent('TNB wagersVerifiable results');
+  expect(casino).not.toHaveTextContent('Sign in');
+});
+
+it('does not call a game the most played on a handful of games', async () => {
+  (getGamesHub as jest.Mock).mockResolvedValue({...emptyHub, plays: {hex: {total: 12, week: 2}}});
+  await render();
+  expect(container).not.toHaveTextContent('Most played');
+  expect(container).not.toHaveTextContent('games played');
+});
+
+it('starts a game against the computer in one click', async () => {
+  await render();
+  const panel = section('jump-back-in-title');
+  const quickGame = panel.querySelector('button')!;
+  expect(quickGame).toHaveTextContent('Play a quick gameCheckers against the computer. No account needed.');
+  act(() => quickGame.click());
+  expect(mockCreateMatch).toHaveBeenCalledTimes(1);
+  expect(captureAnalyticsEvent).toHaveBeenCalledWith('game_selected', {
+    game: 'checkers',
+    source: 'games_hub_quick_game',
+  });
+});
+
+it('ranks the members the reward pool has paid the most, with first place marked without gold', async () => {
+  (getGamesHub as jest.Mock).mockResolvedValue({
+    ...emptyHub,
+    latest_wins: [
+      {amount: 100, created_date: ago(4 * MINUTE), game: 'dots_and_boxes', user: linus},
+      {amount: 100, created_date: ago(3 * 60 * MINUTE), game: 'hex', user: ada},
+      {amount: 100, created_date: ago(2 * DAY), game: 'battleship', user: ada},
+      {amount: 100, created_date: ago(9 * DAY), game: 'hex', user: ada},
+    ],
+    top_earners: [
+      {rank: 1, rewarded_wins: 14, total_earned: 1400, user: ada},
+      {rank: 2, rewarded_wins: 1, total_earned: 100, user: linus},
+    ],
+  });
+  await render();
+  const earners = section('top-earners-title');
+  const rows = Array.from(earners.querySelectorAll('ol li'));
+  expect(rows).toHaveLength(2);
+  expect(rows[0]).toHaveTextContent('ada14 rewarded wins1,400 TNB');
+  expect(rows[0].querySelector('[aria-label="Place 1"] svg')).not.toBeNull();
+  expect(rows[0].querySelector('img')).toHaveAttribute('src', 'https://example.com/ada.png');
+  expect(link(rows[0], '/profile/7')).toHaveTextContent('ada');
+  expect(rows[1]).toHaveTextContent('2linus1 rewarded win100 TNB');
+  expect(rows[1].querySelector('[aria-label="Place 2"] svg')).toBeNull();
+  // A member without a picture gets their initial
+  expect(rows[1].querySelector('[data-initial="L"]')).not.toBeNull();
+  const wins = Array.from(earners.querySelectorAll('ul li'), (win) => win.textContent);
+  expect(wins).toEqual([
+    'linuswon 100 TNB at Dots and Boxes4m',
+    'adawon 100 TNB at Hex3h',
+    'adawon 100 TNB at Shoal Survey2d',
+  ]);
+});
+
+it('says so plainly when nobody has been paid or the rankings cannot be read', async () => {
+  await render();
+  expect(section('top-earners-title')).toHaveTextContent('Nobody has won a reward yet');
+  expect(section('top-earners-title')).not.toHaveTextContent('Latest wins');
+  act(() => root.unmount());
+  root = createRoot(container);
+  (getGamesHub as jest.Mock).mockRejectedValue(new Error('Offline'));
+  await render();
+  expect(section('top-earners-title')).toHaveTextContent('The rankings could not be loaded');
+  expect(section('top-earners-title')).not.toHaveTextContent('Latest wins');
+  // The rest of the page does not depend on them
+  expect(hrefs(section('board-games-heading'))).toHaveLength(8);
+  expect(hrefs(section('jump-back-in-title'))).toHaveLength(4);
+});
+
+it('promises a reward only once the fund says a win pays, and tells a guest what it takes', async () => {
+  await render();
+  const games = section('board-games-heading');
+  expect(games).not.toHaveTextContent('TNB');
+  act(() => root.unmount());
+  root = createRoot(container);
+  mockReward = 100;
+  await render();
+  expect(section('board-games-heading')).toHaveTextContent('Sign in to win 100 TNB a game');
+  act(() => root.unmount());
+  root = createRoot(container);
+  mockIsAuthenticated = true;
+  mockReward = 1250;
+  await render();
+  expect(section('board-games-heading')).toHaveTextContent('Beat the computer, win 1,250 TNB');
+});
+
+it('offers a way to every part of the page', async () => {
+  await render();
+  const jump = container.querySelector('nav[aria-label="Jump to a section"]')!;
+  expect(hrefs(jump)).toEqual(['#board-games-heading', '#casino-games-heading', '#rewards']);
+  for (const href of hrefs(jump)) expect(container.querySelector(href!)).not.toBeNull();
 });
