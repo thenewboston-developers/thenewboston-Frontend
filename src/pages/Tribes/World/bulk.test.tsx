@@ -53,7 +53,7 @@ const press = async (...keys: KeyboardEventInit[]) =>
       ),
     Promise.resolve(),
   );
-const render = async () =>
+const render = async (now = Date.parse(state.server_time)) =>
   act(async () => {
     root.render(
       <MemoryRouter future={{v7_relativeSplatPath: true, v7_startTransition: true}}>
@@ -62,7 +62,7 @@ const render = async () =>
           busy={false}
           canPlay
           go={go}
-          now={Date.parse(state.server_time)}
+          now={now}
           state={state}
           tribe={state.tribes[0]}
           uploadEmblem={jest.fn()}
@@ -105,6 +105,59 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
+});
+
+describe('world map filters and the build menu', () => {
+  it('updates the map without rescanning the queue or losing the selected card', async () => {
+    state.plots[0].resources = {wheat: 6};
+    state.plots[1].resources = {};
+    await render();
+    const wall = container.querySelector('button[aria-label^="Stone wall: "]');
+    await click(wall);
+    const scan = jest.spyOn(state.jobs, 'filter');
+    const filter = button('Wheat', container.querySelector('[aria-label="Light up the map"]')!);
+    await click(filter);
+    expect(filter).toHaveAttribute('aria-pressed', 'true');
+    expect(wall).toHaveAttribute('aria-pressed', 'true');
+    expect(scan).not.toHaveBeenCalled();
+    scan.mockRestore();
+  });
+
+  it('updates a card as soon as work fits, then blocks it when it would finish too late', async () => {
+    const now = Date.parse(state.server_time);
+    const duration = state.catalog.recipes.stone_wall.seconds * 1000;
+    const end = now + state.catalog.queue_seconds * 1000 - duration + 1000;
+    state.jobs = [
+      {
+        id: 1,
+        user_id: 1,
+        tribe_id: 1,
+        completed: 0,
+        destination: 'tribe',
+        item: 'bread',
+        kind: 'craft',
+        plot_id: null,
+        quantity: 1,
+        source: 'tribe',
+        status: 'queued',
+        start_at: state.server_time,
+        end_at: new Date(end).toISOString(),
+      },
+    ];
+    await render(now);
+    const wall = container.querySelector('button[aria-label^="Stone wall: "]');
+    expect(wall).toHaveAttribute('aria-disabled', 'true');
+    await render(now + 1000);
+    expect(wall).toHaveAttribute('aria-disabled', 'false');
+    await click(wall);
+    expect(wall).toHaveAttribute('aria-pressed', 'true');
+    await render(Date.parse(state.tournament.ends_at) - duration + 1);
+    expect(wall).toHaveAttribute('aria-disabled', 'true');
+    expect(wall).toHaveAttribute('aria-pressed', 'false');
+    expect(wall).toHaveAccessibleName(/after the tournament/);
+    await click(wall);
+    expect(wall).toHaveAttribute('aria-pressed', 'false');
+  });
 });
 
 describe('several of the same thing', () => {

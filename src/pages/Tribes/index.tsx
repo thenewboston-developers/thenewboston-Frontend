@@ -1,4 +1,14 @@
-import {memo, useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
+import {
+  memo,
+  RefObject,
+  startTransition,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useOptimistic,
+  useRef,
+  useState,
+} from 'react';
 import {useSelector} from 'react-redux';
 import {Link, useLocation, useNavigate} from 'react-router-dom';
 import {
@@ -134,11 +144,155 @@ const MESSAGE_READ_DELAY = 250;
 // The landscape changes with country membership or tournament phase, not with the clock.
 const Scene = memo(CountryHero);
 
+// Moving the highlight or fading the edges during a swipe must not render the tournament panel again before paint.
+const SectionTabs = memo(
+  ({
+    current,
+    jobs,
+    leaderVoteNeeded,
+    marketTab,
+    navigation,
+    onSelect,
+    requests,
+    unreadChat,
+    unreadLetters,
+    upcoming,
+    voteNeeded,
+  }: {
+    current: string;
+    jobs: boolean;
+    leaderVoteNeeded: boolean;
+    marketTab: boolean;
+    navigation: RefObject<HTMLDivElement | null>;
+    onSelect: (id: string) => void;
+    requests: number;
+    unreadChat: number;
+    unreadLetters: number;
+    upcoming: boolean;
+    voteNeeded: boolean;
+  }) => {
+    const [edges, setEdges] = useState({left: false, right: false});
+    const [indicator, setIndicator] = useState<{left: number; width: number} | null>(null);
+    const [pending, setPending] = useOptimistic<string | null>(null);
+    const requestsTab = upcoming ? 'home' : 'rosters';
+    // The job board has a tab once the server keeps one
+    const sections = SECTIONS.filter(
+      (entry) =>
+        !(upcoming && entry.id === 'rosters') && (entry.id !== 'market' || marketTab) && (entry.id !== 'jobs' || jobs),
+    );
+
+    // Places the sliding highlight under the current section and notes which edges of the navigation are cut off
+    const handleMeasure = useCallback(() => {
+      const scroller = navigation.current;
+      if (!scroller) return;
+      const item = scroller.querySelector<HTMLElement>('[aria-current="page"]');
+      if (item) {
+        const {offsetLeft: left, offsetWidth: width} = item;
+        setIndicator((value) => (value?.left === left && value.width === width ? value : {left, width}));
+      }
+      const left = scroller.scrollLeft > 4;
+      const right = scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 4;
+      setEdges((value) => (value.left === left && value.right === right ? value : {left, right}));
+    }, [navigation]);
+
+    // Give the pressed button immediate feedback. React can yield to input while mounting a large section.
+    // Keep aria-current and the scroll position on the displayed section until navigation commits.
+    const handleSelect = (id: string) => {
+      startTransition(() => {
+        setPending(id);
+        onSelect(id);
+      });
+    };
+
+    // Slide the highlight under the current section and keep that section in view on narrow screens
+    useLayoutEffect(() => {
+      handleMeasure();
+      const scroller = navigation.current;
+      const item = scroller?.querySelector<HTMLElement>('[aria-current="page"]');
+      if (scroller && item && scroller.scrollWidth > scroller.clientWidth) {
+        scroller.scrollTo?.({
+          behavior: 'smooth',
+          left: item.offsetLeft - (scroller.clientWidth - item.offsetWidth) / 2,
+        });
+      }
+    }, [
+      current,
+      handleMeasure,
+      leaderVoteNeeded,
+      navigation,
+      requests,
+      sections.length,
+      unreadChat,
+      unreadLetters,
+      voteNeeded,
+    ]);
+
+    // Labels change width when the window resizes or the interface font finishes loading
+    useEffect(() => {
+      window.addEventListener('resize', handleMeasure);
+      document.fonts?.ready.then(handleMeasure).catch(() => undefined);
+      return () => window.removeEventListener('resize', handleMeasure);
+    }, [handleMeasure]);
+
+    // What waits for the player in a section, counted on its tab
+    const renderCount = (id: string) => {
+      // The conversations are on the overview
+      const chat = id === 'home' ? unreadChat : 0;
+      const letters = id === 'home' ? unreadLetters : 0;
+      const waiting = id === requestsTab ? requests : 0;
+      // The ballot and invitations share a tab badge
+      const ballot = id === requestsTab && voteNeeded ? 1 : 0;
+      const leaderVote = id === requestsTab && leaderVoteNeeded ? 1 : 0;
+      if (!chat && !letters && !waiting && !ballot && !leaderVote) return null;
+      const label = [
+        chat ? `${plural(chat, 'unread message')} in your country’s chat` : '',
+        letters ? `${letters} unread diplomacy messages` : '',
+        waiting ? `${plural(waiting, 'invitation')} waiting for your answer` : '',
+        ballot ? 'your vote in the election is needed' : '',
+        leaderVote ? 'your vote on replacing the leader is needed' : '',
+      ]
+        .filter(Boolean)
+        .join(', ');
+      return (
+        <UnreadBadge aria-label={label} role="status">
+          {chat + letters + waiting + ballot + leaderVote}
+        </UnreadBadge>
+      );
+    };
+
+    return (
+      <S.NavScroller $fadeLeft={edges.left} $fadeRight={edges.right} onScroll={handleMeasure} ref={navigation}>
+        {indicator && <S.NavIndicator style={{transform: `translateX(${indicator.left}px)`, width: indicator.width}} />}
+        {sections.map(({icon: Icon, id, text}) => (
+          <S.NavItem
+            {...analyticsTarget(id)}
+            $active={current === id}
+            $plain={!indicator}
+            aria-busy={pending === id || undefined}
+            aria-current={current === id ? 'page' : undefined}
+            key={id}
+            onClick={() => handleSelect(id)}
+          >
+            {pending === id ? (
+              <S.Spinner aria-hidden>
+                <LoaderCircle size={16} />
+              </S.Spinner>
+            ) : (
+              <Icon size={16} strokeWidth={2.2} />
+            )}
+            {text}
+            {renderCount(id)}
+          </S.NavItem>
+        ))}
+      </S.NavScroller>
+    );
+  },
+);
+SectionTabs.displayName = 'SectionTabs';
+
 const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?: string}) => {
   const [alerts, setAlerts] = useState<{id: number; text: string}[]>([]);
   const [dismissed, setDismissed] = useState('');
-  const [edges, setEdges] = useState({left: false, right: false});
-  const [indicator, setIndicator] = useState<{left: number; width: number} | null>(null);
   const [slow, setSlow] = useState(false);
   const [toast, setToast] = useState<{id: number; text: string} | null>(null);
   const lastViewedSection = useRef('');
@@ -205,16 +359,8 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
   if (status === 'upcoming' && tab === 'rosters') current = 'home';
   // The market has a tab only where it is a section: once the game runs and no marketplace stands in it
   const marketTab = marketPath === 'market' && status !== 'upcoming';
-  // The job board has a tab once the server keeps one
-  const sections = SECTIONS.filter(
-    (entry) =>
-      !(status === 'upcoming' && entry.id === 'rosters') &&
-      (entry.id !== 'market' || marketTab) &&
-      (entry.id !== 'jobs' || !!state?.contracts),
-  );
   // Personal invitations appear on the Countries tab, or the overview before kickoff.
   const requests = state ? requestsWaiting(state) : 0;
-  const requestsTab = status === 'upcoming' ? 'home' : 'rosters';
   // The viewer's country is voting and the viewer has no vote in it that counts
   const ownElection = tribe ? electionSchedule(tribe.elections).current : undefined;
   const voteNeeded =
@@ -289,22 +435,6 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
     },
     [act, playSound, takeNotice],
   );
-
-  // Places the sliding highlight under the current section and notes which edges of the navigation are cut off
-  const handleMeasure = useCallback(() => {
-    const scroller = navigation.current;
-    if (!scroller) return;
-    const item = scroller.querySelector<HTMLElement>('[aria-current="page"]');
-    if (item)
-      setIndicator((value) =>
-        value?.left === item.offsetLeft && value.width === item.offsetWidth
-          ? value
-          : {left: item.offsetLeft, width: item.offsetWidth},
-      );
-    const left = scroller.scrollLeft > 4;
-    const right = scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 4;
-    setEdges((value) => (value.left === left && value.right === right ? value : {left, right}));
-  }, []);
 
   const handleGo = useCallback(
     (next: string) => {
@@ -420,23 +550,6 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
     [],
   );
 
-  // Slide the highlight under the current section and keep that section in view on narrow screens
-  useLayoutEffect(() => {
-    handleMeasure();
-    const scroller = navigation.current;
-    const item = scroller?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (scroller && item && scroller.scrollWidth > scroller.clientWidth) {
-      scroller.scrollTo?.({behavior: 'smooth', left: item.offsetLeft - (scroller.clientWidth - item.offsetWidth) / 2});
-    }
-  }, [current, handleMeasure, requests, sections.length, unreadChat, unreadLetters]);
-
-  // Labels change width when the window resizes or the interface font finishes loading
-  useEffect(() => {
-    window.addEventListener('resize', handleMeasure);
-    document.fonts?.ready.then(handleMeasure).catch(() => undefined);
-    return () => window.removeEventListener('resize', handleMeasure);
-  }, [handleMeasure]);
-
   // Changing section keeps the player's place on the screen. With the navigation pinned to the top, the new section
   // starts right below it and the navigation stays under the pointer. With the header in view, the page stays at its
   // top when the header changes height between the overview and the other sections.
@@ -479,32 +592,6 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
     if (section !== TOWN_HALL || !hallPath) return;
     navigate(`/tribes/tournaments/${tournamentId}/${hallPath}`, {replace: true});
   }, [hallPath, navigate, section, tournamentId]);
-
-  // What waits for the player in a section, counted on its tab
-  const renderCount = (id: string) => {
-    // The conversations are on the overview
-    const chat = id === 'home' ? unreadChat : 0;
-    const letters = id === 'home' ? unreadLetters : 0;
-    const waiting = id === requestsTab ? requests : 0;
-    // The ballot and invitations share a tab badge
-    const ballot = id === requestsTab && voteNeeded ? 1 : 0;
-    const leaderVote = id === requestsTab && leaderVoteNeeded ? 1 : 0;
-    if (!chat && !letters && !waiting && !ballot && !leaderVote) return null;
-    const label = [
-      chat ? `${plural(chat, 'unread message')} in your country’s chat` : '',
-      letters ? `${letters} unread diplomacy messages` : '',
-      waiting ? `${plural(waiting, 'invitation')} waiting for your answer` : '',
-      ballot ? 'your vote in the election is needed' : '',
-      leaderVote ? 'your vote on replacing the leader is needed' : '',
-    ]
-      .filter(Boolean)
-      .join(', ');
-    return (
-      <UnreadBadge aria-label={label} role="status">
-        {chat + letters + waiting + ballot + leaderVote}
-      </UnreadBadge>
-    );
-  };
 
   const renderPanel = () => {
     if (tab === 'guide') return <Guide catalog={state?.catalog} />;
@@ -719,25 +806,19 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
           </S.TournamentBar>
         )}
         <S.Nav aria-label="Tribes sections">
-          <S.NavScroller $fadeLeft={edges.left} $fadeRight={edges.right} onScroll={handleMeasure} ref={navigation}>
-            {indicator && (
-              <S.NavIndicator style={{transform: `translateX(${indicator.left}px)`, width: indicator.width}} />
-            )}
-            {sections.map(({icon: Icon, id, text}) => (
-              <S.NavItem
-                {...analyticsTarget(id)}
-                $active={current === id}
-                $plain={!indicator}
-                aria-current={current === id ? 'page' : undefined}
-                key={id}
-                onClick={() => handleGo(id)}
-              >
-                <Icon size={16} strokeWidth={2.2} />
-                {text}
-                {renderCount(id)}
-              </S.NavItem>
-            ))}
-          </S.NavScroller>
+          <SectionTabs
+            current={current}
+            jobs={!!state?.contracts}
+            leaderVoteNeeded={leaderVoteNeeded}
+            marketTab={marketTab}
+            navigation={navigation}
+            onSelect={handleGo}
+            requests={requests}
+            unreadChat={unreadChat}
+            unreadLetters={unreadLetters}
+            upcoming={status === 'upcoming'}
+            voteNeeded={voteNeeded}
+          />
           {/* Goods waiting in production buildings can be collected from any page */}
           {state && tribe && active && hasAssetAccess && (
             <Collect act={handleAct} busy={busy} go={handleGo} state={state} tribe={tribe} />
