@@ -34,6 +34,19 @@ const aboveCardLink = css`
   z-index: 1;
 `;
 
+// On a phone a notification is a row instead of a card: it runs from edge to edge of the screen and a thin line
+// parts it from the next one, so the width of the screen goes to what the notification says
+export const rowOnMobile = css`
+  @media (max-width: ${breakpoints.mobile}) {
+    border: 0;
+    border-bottom: 1px solid ${colors.borderSubtle};
+    border-radius: 0;
+    box-shadow: none;
+    gap: 12px;
+    padding: 12px 16px;
+  }
+`;
+
 // Looks like a button and names the step the card leads to. The link that covers the card lies over it, so a click on
 // it opens the card like a click anywhere else, and the card has one link instead of two to the same place.
 export const Action = styled.span<{$isPrimary: boolean}>`
@@ -124,6 +137,13 @@ export const CardLink = styled(ULink)`
     box-shadow: ${shadows.focusRing};
     outline: none;
   }
+
+  /* A ring around a row would be cut off by the edges of the screen and by the rows next to it */
+  @media (max-width: ${breakpoints.mobile}) {
+    &:focus-visible {
+      box-shadow: inset ${shadows.focusRing};
+    }
+  }
 `;
 
 // Same shape and color as a comment under a post, with the corner next to the avatar of the commenter left square
@@ -173,9 +193,22 @@ export const Container = styled.article<{$isRead: boolean}>`
     }
   }
 
-  @media (max-width: ${breakpoints.mini}) {
-    gap: 12px;
-    padding: 14px 16px 14px 12px;
+  ${rowOnMobile};
+
+  /* A row has no shadow to lift, so the unread bar is all that is left of it */
+  @media (max-width: ${breakpoints.mobile}) {
+    &,
+    &:hover {
+      box-shadow: ${({$isRead}) => ($isRead ? 'none' : `inset 3px 0 0 ${UNREAD_COLOR}`)};
+    }
+  }
+
+  @media (max-width: ${breakpoints.mobile}) and (hover: hover) {
+    transition: background 0.15s ease;
+
+    &:hover {
+      background: ${colors.palette.gray[50]};
+    }
   }
 `;
 
