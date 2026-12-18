@@ -206,8 +206,13 @@ export const List = styled.div`
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
-  margin-top: auto;
+  min-height: 100%;
   padding-block: 18px 16px;
+
+  /* Bottom-align short conversations without moving the list itself when the first page arrives. */
+  > :first-child {
+    margin-top: auto;
+  }
 `;
 
 export const Missed = styled.button`
@@ -224,6 +229,7 @@ export const Missed = styled.button`
 export const OnlineButton = styled.button`
   ${buttonStyle};
   height: 40px;
+  min-width: 80px;
   padding: 0 10px;
 `;
 

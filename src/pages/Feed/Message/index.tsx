@@ -105,6 +105,7 @@ const Message = ({isContinuation, isHighlighted, post}: MessageProps) => {
               <Avatar
                 fallbackName={commenter.username}
                 key={commenter.id}
+                loading="lazy"
                 size="20px"
                 src={getSmallAvatar(commenter)}
               />
@@ -163,7 +164,7 @@ const Message = ({isContinuation, isHighlighted, post}: MessageProps) => {
       ) : (
         <>
           <S.AvatarLink aria-hidden tabIndex={-1} to={profilePath}>
-            <Avatar fallbackName={owner.username} size="40px" src={getSmallAvatar(owner)} />
+            <Avatar fallbackName={owner.username} loading="lazy" size="40px" src={getSmallAvatar(owner)} />
           </S.AvatarLink>
           <S.Heading>
             <S.Username to={profilePath}>{owner.username}</S.Username>

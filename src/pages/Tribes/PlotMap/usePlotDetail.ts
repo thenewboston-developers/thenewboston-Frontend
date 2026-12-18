@@ -65,8 +65,12 @@ export const usePlotDetail = ({
   reload: () => void;
   setDetail: Dispatch<SetStateAction<TribesPlotDetail | null>>;
 } => {
+  const {viewer} = state;
+  const tournamentId = state.tournament.id;
+  const scope = `${tournamentId}:${viewer?.id}:${viewer?.tribe_id}:${viewer?.is_participant}:${viewer?.has_asset_access}`;
   const [attempt, setAttempt] = useState(0);
   const [detail, setDetail] = useState<TribesPlotDetail | null>(null);
+  const [detailScope, setDetailScope] = useState(scope);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   // The latest callbacks, so that a new one never starts a reading by itself
@@ -75,18 +79,38 @@ export const usePlotDetail = ({
   const known = state.plots.some((entry) => entry.id === plotId);
   // A new minute reads the open plot again
   const minute = Math.floor(Date.parse(state.server_time) / REFRESH);
+  const pending = useRef<{controller: AbortController; started: number} | null>(null);
   const reload = useCallback(() => setAttempt((value) => value + 1), []);
   const signature = plotSignature(plotId, state.plots, state.jobs, state.units, state.attacks);
-  const tournamentId = state.tournament.id;
+
+  // A plot can include private supplies and orders. Never keep them on screen across an access change.
+  if (detailScope !== scope) {
+    setDetailScope(scope);
+    setDetail(null);
+  }
+
+  // A new selection, permission change, game update or explicit retry supersedes the previous request.
+  // A minute tick alone can let it finish.
+  useEffect(
+    () => () => {
+      pending.current?.controller.abort();
+      pending.current = null;
+    },
+    [attempt, known, plotId, scope, signature],
+  );
 
   // Read the plot when it is opened, after an action here changes it, when the snapshot shows a change there, and
   // once a minute
   useEffect(() => {
     if (plotId === null || !known) {
       setLoading(false);
-      return undefined;
+      return;
     }
+    // Keep the next regular refresh available for a stalled connection.
+    if (pending.current && performance.now() - pending.current.started < REFRESH) return;
+    pending.current?.controller.abort();
     const controller = new AbortController();
+    pending.current = {controller, started: performance.now()};
     callbacks.current.onStart?.();
     setLoading(true);
     setError('');
@@ -100,10 +124,11 @@ export const usePlotDetail = ({
         if (!controller.signal.aborted) setError(errorMessage(failure));
       })
       .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
+        if (controller.signal.aborted) return;
+        pending.current = null;
+        setLoading(false);
       });
-    return () => controller.abort();
-  }, [attempt, known, minute, plotId, signature, tournamentId]);
+  }, [attempt, known, minute, plotId, scope, signature, tournamentId]);
 
   return {detail, error, loading, reload, setDetail};
 };
