@@ -1,11 +1,13 @@
 import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
+import {preload} from 'react-dom';
 import {useDispatch, useSelector} from 'react-redux';
 import {useNavigationType} from 'react-router-dom';
 
 import {getPosts, refreshFeed, resetPosts} from 'dispatchers/posts';
 import {getPosts as selectPosts, getRememberedFeed, hasMorePosts, isLoadingPosts} from 'selectors/state';
 import {rememberFeed, restoreFeed} from 'store/posts';
-import {AppDispatch, FeedPosition} from 'types';
+import {AppDispatch, FeedPosition, PostReadSerializer} from 'types';
+import {extractYouTubeVideoId, getYouTubeThumbnail} from 'utils/youtube';
 
 import useFeedSocket from './useFeedSocket';
 
@@ -21,6 +23,20 @@ const MEMORY_DURATION = 10 * 60 * 1000;
 
 // How many of the latest messages are shown right away on a new visit. Returning shows everything that was loaded.
 const REMEMBERED_MESSAGES = 40;
+
+// A fresh feed opens at the bottom. Start just one likely visible preview before React lays out the whole thread.
+// Keep history, refreshes, the video player and full-size originals with thumbnails out of this path.
+const preloadLatestPreview = (posts: PostReadSerializer[]) => {
+  for (const post of posts.slice(0, 3).filter(({recipient}) => !recipient)) {
+    const image = post.images?.[0];
+    const video = extractYouTubeVideoId(post.content);
+    const src = image?.thumbnail || image?.image || (video && getYouTubeThumbnail(video));
+    if (src) {
+      preload(src, {as: 'image', fetchPriority: 'high'});
+      return;
+    }
+  }
+};
 
 const useFeed = (userId: number | null) => {
   const [failed, setFailed] = useState(false);
@@ -69,6 +85,7 @@ const useFeed = (userId: number | null) => {
       if (isReady.current) loadedId = await dispatch(refreshFeed(signal, completeUntilId.current));
       else {
         const page = await dispatch(getPosts({is_transfer: false}, signal));
+        if (page && !signal.aborted) preloadLatestPreview(page.results);
         loadedId = page?.results[0]?.id;
       }
       if (signal.aborted) return;

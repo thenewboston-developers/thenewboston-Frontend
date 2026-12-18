@@ -46,11 +46,17 @@ export const SingleImage = styled.img<{$size?: {height: number; width: number}}>
 
   /* Takes up its final size before the image has loaded, so nothing below it moves */
   ${({$size}) =>
-    $size &&
-    css`
-      aspect-ratio: ${$size.width} / ${$size.height};
-      width: min(100%, ${$size.width}px, calc(${MAX_HEIGHT} * ${$size.width / $size.height}));
-    `}
+    $size
+      ? css`
+          aspect-ratio: ${$size.width} / ${$size.height};
+          width: min(100%, ${$size.width}px, calc(${MAX_HEIGHT} * ${$size.width / $size.height}));
+        `
+      : css`
+          /* Legacy and still-processing uploads have no dimensions. Fit the whole picture in a stable frame. */
+          aspect-ratio: 4 / 3;
+          object-fit: contain;
+          width: min(100%, calc(${MAX_HEIGHT} * 4 / 3));
+        `}
 
   &:focus-visible {
     box-shadow: ${shadows.focusRing};

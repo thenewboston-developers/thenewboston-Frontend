@@ -1,6 +1,6 @@
 // A country's public card appears on the Countries page and in its town hall.
 
-import {ReactNode, useState} from 'react';
+import {memo, ReactNode, useState} from 'react';
 import {ChevronDown, Crown} from 'lucide-react';
 
 import tnbLogo from 'assets/tnb-logo.svg';
@@ -106,27 +106,40 @@ export const Citizens = ({
   );
 };
 
-const CountryCard = ({
-  act,
-  busy,
-  country,
-  from,
-  now,
-  state,
-}: {
+interface CountryProps {
   act: TribesAction;
   busy: boolean;
   country: Tribe;
   from?: Tribe;
   now: number;
   state: TribesState;
+}
+
+// Keep membership and election deadlines live without rebuilding every citizen row on each tick.
+const CountryCard = ({now, ...props}: CountryProps) => {
+  const {country, from, state} = props;
+  const {current} = electionSchedule(country.elections);
+  const soleCitizen = from?.members.length === 1 && state.tournament.status === 'active';
+  const canJoin = !!state.viewer && membershipOpen(state, now) && from?.leader_id !== state.viewer.id && !soleCitizen;
+  const voting = !!current && electionPhase(current, now) === 'open';
+  return <Country {...props} canJoin={canJoin} voting={voting} />;
+};
+
+const CountryDetails = ({
+  act,
+  busy,
+  canJoin,
+  country,
+  from,
+  state,
+  voting,
+}: Omit<CountryProps, 'now'> & {
+  canJoin: boolean;
+  voting: boolean;
 }) => {
   const [confirmFrom, setConfirmFrom] = useState<number | null>(null);
   const [expanded, setExpanded] = useState(false);
-  const soleCitizen = from?.members.length === 1 && state.tournament.status === 'active';
-  const canJoin = state.viewer && membershipOpen(state, now) && from?.leader_id !== state.viewer.id && !soleCitizen;
-  const {current, latest, ordered} = electionSchedule(country.elections);
-  const voting = current && electionPhase(current, now) === 'open';
+  const {latest, ordered} = electionSchedule(country.elections);
 
   const handleJoin = async () => {
     if (await act('join_country', {tribe_id: country.id})) setConfirmFrom(null);
@@ -220,5 +233,7 @@ const CountryCard = ({
     </S.OtherCountry>
   );
 };
+
+const Country = memo(CountryDetails);
 
 export default CountryCard;

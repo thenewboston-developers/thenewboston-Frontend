@@ -31,11 +31,11 @@ const stateFor = (userId = 7, tournamentId = 1, tribeId = 1) =>
       created_at: '2026-11-26T12:00:00Z',
     })),
   }) as unknown as TribesState;
-const render = async (state: TribesState) =>
+const render = async (state: TribesState, clock = now) =>
   act(async () =>
     root.render(
       <MemoryRouter future={{v7_relativeSplatPath: true, v7_startTransition: true}}>
-        <Activity now={now} state={state} />
+        <Activity now={clock} state={state} />
       </MemoryRouter>,
     ),
   );
@@ -52,6 +52,30 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+});
+
+it('keeps the record still on clock ticks but refreshes its headings at local midnight', async () => {
+  const state = stateFor();
+  const evening = new Date(2026, 10, 27, 23, 59, 58);
+  state.activity = [
+    {
+      ...state.activity[0],
+      get created_at() {
+        return evening.toISOString();
+      },
+    },
+  ];
+  await render(state, evening.getTime());
+  expect(container).toHaveTextContent('Today');
+  const read = jest.spyOn(state.activity[0], 'created_at', 'get');
+  try {
+    await render(state, evening.getTime() + 1000);
+    expect(read).not.toHaveBeenCalled();
+    await render(state, evening.getTime() + 2000);
+    expect(container).toHaveTextContent('Yesterday');
+  } finally {
+    read.mockRestore();
+  }
 });
 
 it('loads older permanent records with the oldest cursor and avoids duplicating overlapping events', async () => {

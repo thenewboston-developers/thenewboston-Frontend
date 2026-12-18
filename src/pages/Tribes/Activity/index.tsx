@@ -1,4 +1,4 @@
-import {Fragment, useEffect, useMemo, useRef, useState} from 'react';
+import {Fragment, memo, useEffect, useMemo, useRef, useState} from 'react';
 import {
   Anvil,
   ArrowDownToLine,
@@ -32,7 +32,7 @@ import PlayerAvatar from '../components/PlayerAvatar';
 import {useAlert} from '../notices';
 import {jobFraction} from '../PlotMap/model';
 
-import {Deed, describe, haul, parts, Topic, vocabulary} from './describe';
+import {Deed, describe, Entry, haul, Line, parts, Topic, Vocabulary, vocabulary} from './describe';
 import * as S from './Styles';
 
 const jobDoing = (job: TribesJob) => `${label(job.kind)} ${label(job.item).toLowerCase()}`;
@@ -134,8 +134,9 @@ const Activity = ({now, state}: Pick<TribesPanelProps, 'now' | 'state'>) => {
   const canLoad = before !== null && before > activityStartId;
   const members = state.tribes?.find((tribe) => tribe.id === state.viewer?.tribe_id)?.members ?? [];
   const playing = state.tournament.status === 'active';
-  const shown = lines.filter(
-    ({entry, line}) => (!topic || line.topic === topic) && (who === null || entry.user_id === who),
+  const shown = useMemo(
+    () => lines.filter(({entry, line}) => (!topic || line.topic === topic) && (who === null || entry.user_id === who)),
+    [lines, topic, who],
   );
   const topics = TOPICS.filter(([id]) => lines.some(({line}) => line.topic === id));
 
@@ -174,33 +175,6 @@ const Activity = ({now, state}: Pick<TribesPanelProps, 'now' | 'state'>) => {
         setLoading(false);
       }
     }
-  };
-
-  // The heading over a day, with what the country brought in that day by gathering, crafting and collecting, as far as
-  // the entries shown tell it
-  const renderDay = (day: string) => {
-    const goods = haul(
-      shown.filter(({entry}) => dayName(entry.created_at, now) === day),
-      words,
-    );
-    const rest = goods.length - HAUL_SHOWN;
-    return (
-      <S.Day>
-        <span>{day}</span>
-        {!!goods.length && (
-          <S.Haul aria-label={`Brought in ${day.toLowerCase()}`}>
-            <S.HaulLabel>Brought in</S.HaulLabel>
-            {goods.slice(0, HAUL_SHOWN).map(({item, quantity}) => (
-              <S.HaulGood key={item} title={`${count(quantity)} ${label(item).toLowerCase()}`}>
-                <ItemIcon item={item} size={16} title={label(item)} />
-                {count(quantity)}
-              </S.HaulGood>
-            ))}
-            {rest > 0 && <S.HaulMore>+{rest} more</S.HaulMore>}
-          </S.Haul>
-        )}
-      </S.Day>
-    );
   };
 
   return (
@@ -271,62 +245,7 @@ const Activity = ({now, state}: Pick<TribesPanelProps, 'now' | 'state'>) => {
         </S.Filters>
       )}
       {!!lines.length && !shown.length && <S.Quiet>Nothing like that in the entries loaded so far.</S.Quiet>}
-      {!!shown.length && (
-        <S.Feed>
-          {shown.map(({entry, line}, index) => {
-            const day = dayName(entry.created_at, now);
-            const first = index === 0 || day !== dayName(shown[index - 1].entry.created_at, now);
-            const mark = DEEDS[line.deed];
-            const Mark = mark.icon;
-            return (
-              <Fragment key={entry.id}>
-                {first && renderDay(day)}
-                <S.Entry>
-                  <S.Who>
-                    {entry.user_id ? (
-                      <S.AvatarLink aria-hidden="true" tabIndex={-1} to={`/profile/${entry.user_id}`}>
-                        <PlayerAvatar avatar={entry.avatar} name={entry.username} size={32} />
-                      </S.AvatarLink>
-                    ) : (
-                      <S.Avatar $color="#9a6a17" $size={32} aria-hidden>
-                        ★
-                      </S.Avatar>
-                    )}
-                    {!!entry.user_id && (
-                      <S.Deed $deed={line.deed} aria-label={mark.name} role="img" title={mark.name}>
-                        <Mark aria-hidden size={10} strokeWidth={2.6} />
-                      </S.Deed>
-                    )}
-                  </S.Who>
-                  {/* What a player did follows their name. News nobody caused is a sentence of its own. */}
-                  <p>
-                    {!!entry.user_id && (
-                      <>
-                        <S.ProfileLink to={`/profile/${entry.user_id}`}>
-                          <strong>{entry.username}</strong>
-                        </S.ProfileLink>{' '}
-                      </>
-                    )}
-                    {parts(line.text, words).map((part, at) =>
-                      typeof part === 'string' ? (
-                        <Fragment key={at}>{part}</Fragment>
-                      ) : (
-                        <S.Good key={at}>
-                          <ItemIcon item={part.item} size={18} />
-                          <strong>{part.words}</strong>
-                        </S.Good>
-                      ),
-                    )}
-                  </p>
-                  <time dateTime={entry.created_at} title={date(entry.created_at)}>
-                    {time(entry.created_at)}
-                  </time>
-                </S.Entry>
-              </Fragment>
-            );
-          })}
-        </S.Feed>
-      )}
+      {!!shown.length && <ActivityFeed shown={shown} today={new Date(now).setHours(0, 0, 0, 0)} words={words} />}
       {canLoad && (
         <S.Button $secondary $size="small" disabled={loading} onClick={handleLoad} style={{marginTop: 14}}>
           {loading ? 'Loading activity…' : 'Load earlier activity'}
@@ -335,5 +254,100 @@ const Activity = ({now, state}: Pick<TribesPanelProps, 'now' | 'state'>) => {
     </S.Card>
   );
 };
+
+// Only the teammates' progress needs a one-second clock. The record's relative dates change at local midnight.
+const ActivityFeed = memo(function ActivityFeed({
+  shown,
+  today,
+  words,
+}: {
+  shown: {entry: Entry; line: Line}[];
+  today: number;
+  words: Vocabulary;
+}) {
+  // The heading over a day, with what the country brought in that day by gathering, crafting and collecting, as far as
+  // the entries shown tell it
+  const renderDay = (day: string) => {
+    const goods = haul(
+      shown.filter(({entry}) => dayName(entry.created_at, today) === day),
+      words,
+    );
+    const rest = goods.length - HAUL_SHOWN;
+    return (
+      <S.Day>
+        <span>{day}</span>
+        {!!goods.length && (
+          <S.Haul aria-label={`Brought in ${day.toLowerCase()}`}>
+            <S.HaulLabel>Brought in</S.HaulLabel>
+            {goods.slice(0, HAUL_SHOWN).map(({item, quantity}) => (
+              <S.HaulGood key={item} title={`${count(quantity)} ${label(item).toLowerCase()}`}>
+                <ItemIcon item={item} size={16} title={label(item)} />
+                {count(quantity)}
+              </S.HaulGood>
+            ))}
+            {rest > 0 && <S.HaulMore>+{rest} more</S.HaulMore>}
+          </S.Haul>
+        )}
+      </S.Day>
+    );
+  };
+
+  return (
+    <S.Feed>
+      {shown.map(({entry, line}, index) => {
+        const day = dayName(entry.created_at, today);
+        const first = index === 0 || day !== dayName(shown[index - 1].entry.created_at, today);
+        const mark = DEEDS[line.deed];
+        const Mark = mark.icon;
+        return (
+          <Fragment key={entry.id}>
+            {first && renderDay(day)}
+            <S.Entry>
+              <S.Who>
+                {entry.user_id ? (
+                  <S.AvatarLink aria-hidden="true" tabIndex={-1} to={`/profile/${entry.user_id}`}>
+                    <PlayerAvatar avatar={entry.avatar} name={entry.username} size={32} />
+                  </S.AvatarLink>
+                ) : (
+                  <S.Avatar $color="#9a6a17" $size={32} aria-hidden>
+                    ★
+                  </S.Avatar>
+                )}
+                {!!entry.user_id && (
+                  <S.Deed $deed={line.deed} aria-label={mark.name} role="img" title={mark.name}>
+                    <Mark aria-hidden size={10} strokeWidth={2.6} />
+                  </S.Deed>
+                )}
+              </S.Who>
+              {/* What a player did follows their name. News nobody caused is a sentence of its own. */}
+              <p>
+                {!!entry.user_id && (
+                  <>
+                    <S.ProfileLink to={`/profile/${entry.user_id}`}>
+                      <strong>{entry.username}</strong>
+                    </S.ProfileLink>{' '}
+                  </>
+                )}
+                {parts(line.text, words).map((part, at) =>
+                  typeof part === 'string' ? (
+                    <Fragment key={at}>{part}</Fragment>
+                  ) : (
+                    <S.Good key={at}>
+                      <ItemIcon item={part.item} size={18} />
+                      <strong>{part.words}</strong>
+                    </S.Good>
+                  ),
+                )}
+              </p>
+              <time dateTime={entry.created_at} title={date(entry.created_at)}>
+                {time(entry.created_at)}
+              </time>
+            </S.Entry>
+          </Fragment>
+        );
+      })}
+    </S.Feed>
+  );
+});
 
 export default Activity;

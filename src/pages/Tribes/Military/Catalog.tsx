@@ -2,7 +2,7 @@
 // deals, how far it reaches, which countries it could be aimed at from the country's own ground, what it costs and how
 // long it takes, and every defense with what it blocks. Both are built from the build menu in World.
 
-import {useMemo} from 'react';
+import {memo, useMemo} from 'react';
 import {Hammer} from 'lucide-react';
 
 import {Tribe, TribesPanelProps, TribesSiteName, TribesState} from 'types/tribes';
@@ -208,4 +208,4 @@ const Catalog = ({
   );
 };
 
-export default Catalog;
+export default memo(Catalog);

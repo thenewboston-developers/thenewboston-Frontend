@@ -120,11 +120,97 @@ test('a rapid double click sends one payment request', async () => {
   expect(api.unconfirmed).toBe(false);
 });
 
+test('successful actions and an emblem upload supply the full state until the next poll', async () => {
+  await render();
+  const deposit = async (balance: number) => {
+    postAction.mockResolvedValueOnce(snapshot(balance));
+    await act(async () => {
+      expect(await api.act('treasury_deposit', {amount: 100})).toBe(true);
+    });
+  };
+  await deposit(900);
+  await deposit(800);
+  await deposit(700);
+  postEmblem.mockResolvedValueOnce({...snapshot(700), server_time: '2026-11-26T13:00:04Z'});
+  await act(async () => {
+    expect(await api.uploadEmblem(new File(['picture'], 'emblem.png'))).toBe(true);
+  });
+  expect(getState).toHaveBeenCalledTimes(1);
+  expect(api.state?.viewer?.wallet_balance).toBe(700);
+  expect(api.now).toBe(Date.parse('2026-11-26T13:00:04Z'));
+  getState.mockResolvedValueOnce(snapshot(750));
+  await act(async () => {
+    jest.advanceTimersByTime(15000);
+  });
+  expect(getState).toHaveBeenCalledTimes(2);
+  expect(api.state?.viewer?.wallet_balance).toBe(750);
+});
+
+test('refreshes requested during an action still read once after it completes', async () => {
+  await render();
+  const response = deferred<TribesState>();
+  postAction.mockReturnValueOnce(response.promise);
+  getState.mockResolvedValueOnce(snapshot(850));
+  await act(async () => {
+    const payment = api.act('treasury_deposit', {amount: 100});
+    await api.refresh();
+    await api.refresh();
+    expect(getState).toHaveBeenCalledTimes(1);
+    response.resolve(snapshot(900));
+    await payment;
+  });
+  expect(getState).toHaveBeenCalledTimes(2);
+  expect(api.state?.viewer?.wallet_balance).toBe(850);
+});
+
+test('an interrupted action still reads state immediately to reconcile its receipt', async () => {
+  await render();
+  postAction.mockRejectedValueOnce({isAxiosError: true});
+  getState.mockResolvedValueOnce(snapshot(900));
+  await act(async () => {
+    await api.act('treasury_deposit', {amount: 100});
+  });
+  expect(getState).toHaveBeenCalledTimes(2);
+  expect(api.state?.viewer?.wallet_balance).toBe(900);
+  expect(api.unconfirmed).toBe(true);
+});
+
+test('a poll does not discard a slow first read or keep retrying while it loads', async () => {
+  const response = deferred<TribesState>();
+  getState.mockReturnValueOnce(response.promise);
+  await render();
+  await act(async () => {
+    jest.advanceTimersByTime(16000);
+    response.resolve(snapshot(900));
+  });
+  expect(getState).toHaveBeenCalledTimes(1);
+  expect(api.state?.viewer?.wallet_balance).toBe(900);
+  expect(api.loading).toBe(false);
+  await act(async () => {
+    jest.advanceTimersByTime(14000);
+  });
+  expect(getState).toHaveBeenCalledTimes(2);
+});
+
+test('an unanswered read cannot block polling indefinitely', async () => {
+  const stalled = deferred<TribesState>();
+  getState.mockReturnValueOnce(stalled.promise);
+  await render();
+  await act(async () => {
+    jest.advanceTimersByTime(30000);
+  });
+  expect(getState).toHaveBeenCalledTimes(2);
+  expect(api.state?.viewer?.wallet_balance).toBe(1000);
+  await act(async () => {
+    stalled.resolve(snapshot(500));
+  });
+  expect(api.state?.viewer?.wallet_balance).toBe(1000);
+});
+
 test('a read begun before a payment cannot overwrite its completed result', async () => {
   await render();
   const oldRead = deferred<TribesState>();
-  const afterPayment = deferred<TribesState>();
-  getState.mockReturnValueOnce(oldRead.promise).mockReturnValueOnce(afterPayment.promise);
+  getState.mockReturnValueOnce(oldRead.promise);
   let refresh!: Promise<void>;
   await act(async () => {
     refresh = api.refresh();
@@ -138,9 +224,7 @@ test('a read begun before a payment cannot overwrite its completed result', asyn
     await refresh;
   });
   expect(api.state?.viewer?.wallet_balance).toBe(900);
-  await act(async () => {
-    afterPayment.resolve(snapshot(900));
-  });
+  expect(getState).toHaveBeenCalledTimes(2);
 });
 
 test('out-of-order polls keep the newer response', async () => {
@@ -476,8 +560,6 @@ test('an emblem upload shows the state it returns and never leaves a receipt beh
   });
   expect(postEmblem).toHaveBeenCalledTimes(1);
   expect(postAction).not.toHaveBeenCalled();
-  // The follow-up read is left unanswered, so what shows is the state the upload itself returned
-  getState.mockReturnValue(deferred<TribesState>().promise);
   await act(async () => {
     response.resolve(snapshot(750));
     expect(await upload).toBe(true);
