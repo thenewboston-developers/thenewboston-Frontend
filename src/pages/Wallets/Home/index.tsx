@@ -10,9 +10,8 @@ import {
 } from '@mdi/js';
 import MdiIcon from '@mdi/react';
 
-import {getAssetPairs} from 'api/assetPairs';
+import {getAssetPairMarkets} from 'api/assetPairs';
 import {getCurrencies} from 'api/currencies';
-import {getTradeHistoryItems} from 'api/tradeHistoryItems';
 import Skeleton from 'components/Skeleton';
 import Tab from 'components/Tab';
 import Tabs from 'components/Tabs';
@@ -86,12 +85,8 @@ const Home: SFC = ({className}) => {
 
     (async () => {
       try {
-        const [assetPairs, tradeHistoryItems] = await Promise.all([
-          getAllPages((page) => getAssetPairs({page, page_size: 100})),
-          getAllPages((page) => getTradeHistoryItems('-market_cap', page)),
-        ]);
-
-        if (!isCancelled) setMarkets(getMarkets(assetPairs, tradeHistoryItems));
+        const marketItems = await getAllPages(getAssetPairMarkets);
+        if (!isCancelled) setMarkets(getMarkets(marketItems));
       } catch (error) {
         // The page works without the exchange: estimates and the link to the trading desk are simply left out
       }

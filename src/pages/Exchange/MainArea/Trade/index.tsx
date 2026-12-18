@@ -36,19 +36,15 @@ const Trade: SFC = ({className}) => {
         await dispatch(_getAssetPair(assetPairId));
       } catch (error) {
         displayErrorToast('Error fetching asset pair');
+        // A missing pair can still be replaced from the selector when markets exist.
+        try {
+          await dispatch(_getAssetPairs());
+        } catch (listError) {
+          displayErrorToast('Error fetching asset pairs');
+        }
       }
     })();
   }, [assetPairId, dispatch]);
-
-  useEffect(() => {
-    (async () => {
-      try {
-        await dispatch(_getAssetPairs());
-      } catch (error) {
-        displayErrorToast('Error fetching asset pairs');
-      }
-    })();
-  }, [dispatch]);
 
   const renderPageContent = () => {
     if (!!assetPairList.length) {
