@@ -34,6 +34,7 @@ import {
   PATH_WALLETS,
 } from 'constants/paths';
 import Feed from 'pages/Feed';
+import {preloadLobbyHero} from 'pages/Tribes/art/HeroScene';
 import {SFC} from 'types';
 
 import lazyPage from './lazyPage';
@@ -62,7 +63,10 @@ const Roulette = lazyPage(() => import('pages/Roulette'));
 const Slots = lazyPage(() => import('pages/Slots'));
 const Tribes = lazyPage(() => import('pages/Tribes'));
 // The lobby can load its hero and tournament list without downloading the game, maps and guide.
-const TribesLobby = lazyPage(() => import('pages/Tribes/Tournaments'));
+const TribesLobby = lazyPage(() => {
+  preloadLobbyHero();
+  return import('pages/Tribes/Tournaments');
+});
 const VideoPoker = lazyPage(() => import('pages/VideoPoker'));
 const Wallets = lazyPage(() => import('pages/Wallets'));
 

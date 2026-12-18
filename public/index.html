@@ -6,19 +6,13 @@
     <!-- The first thing every page needs after its scripts -->
     <link rel="preconnect" href="%REACT_APP_API_URL%" crossorigin />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <!-- Use the same hashed assets as the CSS and the lobby picture. Start discovery before React boots. -->
-    <link rel="preload" href="<%= require('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') %>" as="font" type="font/woff2" crossorigin />
-    <script>
-      if (/^\/tribes\/?$/i.test(location.pathname)) {
-        var hero = document.createElement('link');
-        hero.rel = 'preload';
-        hero.as = 'image';
-        hero.href = matchMedia('(max-width: 768px)').matches
-          ? "<%= require('../src/assets/tribes-hero-mobile.webp') %>"
-          : "<%= require('../src/assets/tribes-hero.webp') %>";
-        document.head.appendChild(hero);
-      }
-    </script>
+    <link
+      rel="preload"
+      href="<%= require('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') %>"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <meta name="theme-color" content="#000000" />
     <meta name="description" content="Keep building." />
     <!-- Google tag (gtag.js) -->

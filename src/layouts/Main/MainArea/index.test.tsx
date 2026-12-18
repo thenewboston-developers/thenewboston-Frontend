@@ -1,12 +1,15 @@
 import {act} from 'react';
+import {preload} from 'react-dom';
 import {createRoot} from 'react-dom/client';
 import {MemoryRouter, useLocation, useNavigationType} from 'react-router-dom';
 
+import {preloadLobbyHero} from 'pages/Tribes/art/HeroScene';
 import {RootState} from 'types';
 import {getPageTitle} from 'utils/pageTitles';
 
 import MainArea from './index';
 
+jest.mock('react-dom', () => ({...jest.requireActual('react-dom'), preload: jest.fn()}));
 jest.mock('components/Logout', () => () => null);
 jest.mock('components/RequireAuthentication', () => () => null);
 jest.mock('pages/Feed', () => () => null);
@@ -61,6 +64,7 @@ it.each([
   ['/tribes/guide', 'Full game'],
   ['/tribes/tournaments/12/world', 'Full game'],
 ])('routes %s to its own lazy entry', async (path, expected) => {
+  window.matchMedia = jest.fn().mockReturnValue({matches: true});
   const container = document.createElement('div');
   const root = createRoot(container);
   await act(async () =>
@@ -72,4 +76,15 @@ it.each([
   );
   expect(container).toHaveTextContent(expected);
   act(() => root.unmount());
+});
+
+it.each([
+  {matches: true, src: 'tribes-hero-mobile.webp'},
+  {matches: false, src: 'tribes-hero.webp'},
+])('starts just the matching lobby picture ($src)', ({matches, src}) => {
+  jest.mocked(preload).mockClear();
+  window.matchMedia = jest.fn().mockReturnValue({matches});
+  preloadLobbyHero();
+  expect(preload).toHaveBeenCalledTimes(1);
+  expect(preload).toHaveBeenCalledWith(src, {as: 'image', fetchPriority: 'high'});
 });
