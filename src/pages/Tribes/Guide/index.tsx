@@ -1,8 +1,8 @@
 // The player handbook: how a country works and eats, where its goods are kept, who its citizens are and how the
 // country is defended. It is shown inside a tournament and on the public guide page.
 
-import {ReactNode, useState} from 'react';
-import {Link} from 'react-router-dom';
+import {Fragment, memo, ReactNode, useMemo, useState} from 'react';
+import {Link, useSearchParams} from 'react-router-dom';
 import {
   ArrowDown,
   ArrowRight,
@@ -30,11 +30,13 @@ import {TribesState} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
 import Category from '../Combat/Category';
-import {count, duration, isPlaced, isTown, label} from '../common';
+import {count, duration, isTown, label} from '../common';
 import {haulReach, workArea} from '../PlotMap/layout';
 import {footprintSize, footprintText} from '../PlotMap/model';
 import {researchLevel, researchSeconds} from '../Research/model';
 
+import {guideItems, madeWhere, recipeInputs} from './crafting';
+import {ItemFinder, itemLink, ItemPage} from './Items';
 import {FieldGuide} from './Styles';
 
 const CHAPTERS = [
@@ -64,16 +66,6 @@ const Detail = ({children, title}: {children: ReactNode; title: string}) => (
     <div className="detail-content">{children}</div>
   </details>
 );
-
-const madeWhere = (catalog: TribesState['catalog'], item: string) => {
-  const upgrade = catalog.buildings[item]?.upgrades_from;
-  if (upgrade) return `Upgrade the ${label(upgrade).toLowerCase()}`;
-  if (catalog.buildings[item]?.coast_only) return 'On coastal land';
-  const {facility} = catalog.recipes[item];
-  const building = facility ? label(facility).toLowerCase() : '';
-  if (!isPlaced(catalog, item)) return facility ? `At the ${building}` : 'By hand';
-  return facility ? `On its own tiles, needs a finished ${building}` : 'On its own tiles';
-};
 
 const PlotDiagram = () => (
   <div className="plot-canvas">
@@ -124,10 +116,13 @@ const PlotDiagram = () => (
 
 const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
   const [citizens, setCitizens] = useState(8);
+  const [query, setQuery] = useState<string | null>(null);
+  const [search] = useSearchParams();
   const [storage, setStorage] = useState<'personal' | 'country'>('personal');
   const dailyFood = catalog?.food_per_member_day ?? 3;
   const fishRecipe = catalog?.recipes.smoked_fish ?? {inputs: {fish: 4}, seconds: 180, facility: null};
   const foodRoom = catalog?.store_room?.food_store ?? 5000;
+  const items = useMemo(() => (catalog ? guideItems(catalog) : []), [catalog]);
   const legacyMap = catalog?.work_reach === null;
   const levels = catalog?.max_building_level ?? 5;
   const mealRecipe = catalog?.recipes.bread ?? {inputs: {wheat: 4}, seconds: 180, facility: null};
@@ -145,10 +140,19 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
     return seconds % 3600 === 0 ? `${seconds / 3600}h` : duration(seconds, seconds % 60 !== 0);
   });
   const recipeSeconds = mealRecipe.seconds;
+  const selectedItem = search.get('item');
   const warehouseRoom = catalog?.store_room?.warehouse ?? 10000;
   const storageCapacity = storage === 'personal' ? packRoom : warehouseRoom;
   const wheat = mealRecipe.inputs.wheat ?? 4;
   const workReach = catalog?.work_reach ?? 1;
+
+  if (catalog && selectedItem && items.includes(selectedItem)) {
+    return (
+      <FieldGuide>
+        <ItemPage catalog={catalog} item={selectedItem} key={selectedItem} />
+      </FieldGuide>
+    );
+  }
 
   return (
     <FieldGuide>
@@ -189,6 +193,7 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
           </a>
         ))}
       </nav>
+      {catalog && <ItemFinder items={items} missing={!!selectedItem} onQuery={setQuery} query={query} />}
       <section aria-labelledby="guide-start-title" className="quick-start" id="guide-start">
         <div className="section-label">
           <span className="eyebrow">Start here</span>
@@ -1055,17 +1060,20 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                   {recipes.map(([item, recipe]) => (
                     <tr key={item}>
                       <td>
-                        <span className="table-item">
+                        <Link className="table-item" to={itemLink(item)}>
                           <ItemIcon item={item} size={28} />
                           {label(item)}
-                        </span>
+                        </Link>
                       </td>
                       <td>
-                        {Object.entries(
-                          item === 'school' ? (catalog.balance?.school_costs?.['1'] ?? recipe.inputs) : recipe.inputs,
-                        )
-                          .map(([good, amount]) => `${count(amount)} ${label(good).toLowerCase()}`)
-                          .join(' + ')}
+                        {Object.entries(recipeInputs(catalog, item)).map(([good, amount], index) => (
+                          <Fragment key={good}>
+                            {index > 0 && ' + '}
+                            <Link to={itemLink(good)}>
+                              {count(amount)} {label(good).toLowerCase()}
+                            </Link>
+                          </Fragment>
+                        ))}
                       </td>
                       <td>{duration(recipe.seconds)}</td>
                       <td>
@@ -1101,10 +1109,10 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                     {Object.entries(catalog.units).map(([item, unit]) => (
                       <tr key={item}>
                         <td>
-                          <span className="table-item">
+                          <Link className="table-item" to={itemLink(item)}>
                             <ItemIcon item={item} size={30} />
                             {label(item)}
-                          </span>
+                          </Link>
                           <Category catalog={catalog} item={item} />
                         </td>
                         <td>{unit.damage}</td>
@@ -1123,7 +1131,9 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 {Object.entries(catalog.defenses).map(([item, defense]) => (
                   <div key={item}>
                     <ItemIcon item={item} size={36} />
-                    <strong>{label(item)}</strong>
+                    <strong>
+                      <Link to={itemLink(item)}>{label(item)}</Link>
+                    </strong>
                     <span>{defense} health</span>
                     <Category catalog={catalog} item={item} />
                     <span>{footprintText(footprintSize(catalog, item))}</span>
@@ -1145,4 +1155,4 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
   );
 };
 
-export default Guide;
+export default memo(Guide);
