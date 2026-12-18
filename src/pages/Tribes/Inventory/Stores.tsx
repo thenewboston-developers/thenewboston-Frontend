@@ -84,6 +84,9 @@ const THATCH_COLORS = {beam: '#6b4226', dark: '#8a6420', light: '#f0d99a', main:
 
 const capitalize = (text: string) => text.replace(/^./, (char) => char.toUpperCase());
 
+const destinationOf = (stack: Stack, good: Good) =>
+  stack.side === 'pack' ? `the ${PLACE_NAMES[good.store].toLowerCase()}` : 'your pack';
+
 // The warehouse's shingles, laid as they are on the map: in courses from the ridge down, every other course shifted
 // by half a shingle, each shingle in one of the roof's blues and rounded at its foot. The dark under them shows in
 // the joints. Returns one outline per blue.
@@ -177,11 +180,6 @@ const Stores = ({
   const shown = (['warehouse', 'food_store'] as const).filter((store) => only === 'all' || only === store);
   const timers = useRef<number[]>([]);
 
-  const destinationOf = (stack: Stack) => {
-    const good = byItem.get(stack.item);
-    return stack.side === 'pack' ? `the ${PLACE_NAMES[good?.store ?? 'warehouse'].toLowerCase()}` : 'your pack';
-  };
-
   // Puts the move panel under the stack it belongs to, kept inside the page's own width
   const handleAnchor = useCallback(() => {
     const root = area.current;
@@ -274,22 +272,25 @@ const Stores = ({
   );
 
   // A stack dropped on the other side, or sent with its arrow, moves whole, or as far as the other side has room
-  const handleCarry = (stack: Stack) => {
-    const good = byItem.get(stack.item);
-    if (!good || busy || (restricted && stack.side === 'country')) return;
-    if (closed) {
-      alert(closed);
-      return;
-    }
-    const {available, limit} = ownMove(state, tribe, good, stack.side);
-    if (!available) return;
-    if (!limit) {
-      alert(`${capitalize(destinationOf(stack))} is full. Make room there first.`);
-      return;
-    }
-    setPicked(null);
-    handleMove(stack, limit);
-  };
+  const handleCarry = useCallback(
+    (stack: Stack) => {
+      const good = byItem.get(stack.item);
+      if (!good || busy || (restricted && stack.side === 'country')) return;
+      if (closed) {
+        alert(closed);
+        return;
+      }
+      const {available, limit} = ownMove(state, tribe, good, stack.side);
+      if (!available) return;
+      if (!limit) {
+        alert(`${capitalize(destinationOf(stack, good))} is full. Make room there first.`);
+        return;
+      }
+      setPicked(null);
+      handleMove(stack, limit);
+    },
+    [alert, busy, byItem, closed, handleMove, restricted, state, tribe],
+  );
 
   // A stack let go of over the country's side. Beside one store alone, a good kept in the other store stays put, so a
   // drop never sends goods somewhere the player cannot see.
@@ -305,10 +306,14 @@ const Stores = ({
   const drag = useStackDrag({area, enabled: !alone && !closed && !busy, ghost, onDrop: handleDrop});
   const carriedGood = drag.carried ? byItem.get(drag.carried.item) : undefined;
 
-  const handlePick = (stack: Stack) => {
-    if (drag.wasDragged()) return;
-    setPicked((value) => (value && stackKey(value) === stackKey(stack) ? null : stack));
-  };
+  const {wasDragged} = drag;
+  const handlePick = useCallback(
+    (stack: Stack) => {
+      if (wasDragged()) return;
+      setPicked((value) => (value && stackKey(value) === stackKey(stack) ? null : stack));
+    },
+    [wasDragged],
+  );
 
   // Goods leave for another country from the shipping depot, which opens on the stack that asked
   const handleSend = (stack: Stack) => {
@@ -413,7 +418,7 @@ const Stores = ({
     if (!targetPlace(place) || !drag.carried || !carriedGood) return null;
     const {available, limit} = ownMove(state, tribe, carriedGood, drag.carried.side);
     let text = `Drop to ${place === 'pack' ? 'take' : 'store'} ${goodsName(carriedGood.item, limit)}`;
-    if (!limit) text = `${capitalize(destinationOf(drag.carried))} is full`;
+    if (!limit) text = `${capitalize(destinationOf(drag.carried, carriedGood))} is full`;
     else if (limit < available) text = `Room for ${count(limit)} of ${count(available)}. Drop to move them.`;
     return <S.DropHint>{text}</S.DropHint>;
   };

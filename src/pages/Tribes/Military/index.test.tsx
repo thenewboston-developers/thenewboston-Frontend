@@ -292,6 +292,29 @@ describe('several weapons', () => {
     state.units.push(unit(9, 'catapult', {x: 6, y: 3}));
   });
 
+  test('selecting several and clock ticks reuse the catalog until the snapshot changes', async () => {
+    const material = jest.fn(() => 20);
+    Object.defineProperty(state.catalog.recipes.catapult.inputs, 'lumber', {enumerable: true, get: material});
+    await render();
+    expect(material).toHaveBeenCalled();
+    material.mockClear();
+    await click(button('Select several'));
+    await render({now: Date.parse(state.server_time) + 1000});
+    expect(material).not.toHaveBeenCalled();
+    const updated = {
+      ...state,
+      catalog: {
+        ...state.catalog,
+        recipes: {
+          ...state.catalog.recipes,
+          catapult: {...state.catalog.recipes.catapult, inputs: {lumber: 35}},
+        },
+      },
+    };
+    await render({state: updated});
+    expect(container.querySelector('[data-catalog="catapult"]')).toHaveTextContent('35 Lumber');
+  });
+
   test('are picked up together and put down in one order, in the places they had beside one another', async () => {
     await render();
     await click(button('Select several'));

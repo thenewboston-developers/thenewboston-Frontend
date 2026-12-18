@@ -1,7 +1,7 @@
 // Every country side by side: how big and how strong each is, and where the player's own country stands among them.
 // It answers what a player looks for on the Countries page: who leads, who is close, and which country to join.
 
-import {useId, useState} from 'react';
+import {memo, useId, useMemo, useState} from 'react';
 import {ArrowDown, Trophy, Utensils} from 'lucide-react';
 
 import {Tribe, TribesState} from 'types/tribes';
@@ -15,7 +15,7 @@ import {compareCountries, CountryRow, Measure, measuresFor, rankIn, sortRows} fr
 import * as S from './Styles';
 
 const Compare = ({state, tribe}: {state: TribesState; tribe?: Tribe}) => {
-  const rows = compareCountries(state);
+  const rows = useMemo(() => compareCountries(state), [state]);
   const measures = measuresFor(rows);
   const [sortBy, setSortBy] = useState<Measure>(measures[0].key === 'score' ? 'score' : 'attack');
   const heading = useId();
@@ -146,4 +146,4 @@ const Compare = ({state, tribe}: {state: TribesState; tribe?: Tribe}) => {
   );
 };
 
-export default Compare;
+export default memo(Compare);
