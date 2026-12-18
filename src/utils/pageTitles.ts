@@ -65,6 +65,9 @@ const PAGE_TITLES: [string, string][] = [
   ['/exchange/orders', 'Orders | Exchange'],
   ['/wallets/learn-more', 'Learn More | Wallets'],
   ['/tribes/guide', 'How to Play | Tribes'],
+  ['/tribes/leaderboard', 'Leaderboard | Tribes'],
+  ['/tribes/career', 'Career | Tribes'],
+  ['/tribes/career/:id', 'Career | Tribes'],
 ];
 
 const PROFILE_TITLES = new Map([

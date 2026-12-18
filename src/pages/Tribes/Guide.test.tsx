@@ -1,5 +1,6 @@
 import {act} from 'react';
 import {createRoot, Root} from 'react-dom/client';
+import {MemoryRouter} from 'react-router-dom';
 
 import {TribesState} from 'types/tribes';
 
@@ -20,7 +21,15 @@ const catalog = (): TribesState['catalog'] => {
     },
   };
 };
-const render = async (rules?: TribesState['catalog']) => act(async () => root.render(<Guide catalog={rules} />));
+// The guide links to the career pages, so it needs a router around it
+const render = async (rules?: TribesState['catalog']) =>
+  act(async () =>
+    root.render(
+      <MemoryRouter>
+        <Guide catalog={rules} />
+      </MemoryRouter>,
+    ),
+  );
 const setCitizens = async (value: number) => {
   const slider = container.querySelector<HTMLInputElement>('input[type="range"]')!;
   await act(async () => {

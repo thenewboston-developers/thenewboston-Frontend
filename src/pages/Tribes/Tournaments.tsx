@@ -11,6 +11,8 @@ import {analyticsArea} from 'utils/analyticsAttributes';
 import {getAuthenticationPath} from 'utils/authentication';
 
 import HeroScene from './art/HeroScene';
+import CareerBar from './Career/CareerBar';
+import TopPlayers from './Career/TopPlayers';
 import EmptyState from './components/EmptyState';
 import {plural, time} from './common';
 import * as S from './DiscoveryStyles';
@@ -153,6 +155,7 @@ const Tournaments = () => {
             </S.HeroCopy>
           </S.HeroBody>
         </S.Hero>
+        <CareerBar userId={self.id} />
         <S.Banner $tone="sky">
           <Users size={18} />
           <div>
@@ -208,6 +211,7 @@ const Tournaments = () => {
             {loadingMore ? 'Loading tournaments…' : 'Load more tournaments'}
           </S.Button>
         )}
+        {!loading && <TopPlayers userId={self.id} />}
       </S.Content>
     </S.Container>
   );

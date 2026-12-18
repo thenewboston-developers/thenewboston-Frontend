@@ -27,6 +27,7 @@ import {
   TribesNotificationPayload,
   TribesQueueEmptyPayload,
   TribesRequestStatus,
+  TribesTournamentFinishedPayload,
 } from 'types/notifications';
 import {splitMentions} from 'utils/strings';
 
@@ -83,6 +84,16 @@ const getGatheredText = (gathers: TribesGatherStoppedPayload['gathers']) => {
     return gathered ? `${gathered.toLocaleString()} of ${expected.toLocaleString()} ${name}` : `no ${name}`;
   });
   return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : (parts[0] ?? '');
+};
+
+// What a finished tournament added to the citizen's career, in a sentence. A tournament that added nothing says nothing.
+const getCareerNote = (career: TribesTournamentFinishedPayload['career']) => {
+  if (!career || career.xp <= 0) return '';
+  const earned = `You earned ${career.xp.toLocaleString()} XP`;
+  if (career.level <= career.level_before) return `${earned}.`;
+  return career.new_title
+    ? `${earned} and reached level ${career.level.toLocaleString()}, ${career.title}.`
+    : `${earned} and reached level ${career.level.toLocaleString()}.`;
 };
 
 // "Top gatherer", "Top gatherer and Top trader", "Top gatherer, Top trader and Top settler"
@@ -552,11 +563,12 @@ export const getTribesView = (
 
       // An award this page has no name for yet is left out
       const awards = (payload.awards ?? []).map(awardTitle).filter((title): title is string => !!title);
+      const notes = [awards.length ? `You won ${getList(awards)}.` : '', getCareerNote(payload.career)].filter(Boolean);
 
       return {
         action: {text: 'See the report'},
         badge: {icon: mdiTrophy, kind: 'gold'},
-        body: awards.length ? renderNote(`You won ${getList(awards)}.`) : undefined,
+        body: notes.length ? renderNote(notes.join(' ')) : undefined,
         details: getDetails(payload, [
           `Place ${rank.toLocaleString()} of ${countries.toLocaleString()}`,
           `Score ${score.toLocaleString()}`,

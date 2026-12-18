@@ -2,13 +2,21 @@ import {act} from 'react';
 import {createRoot, Root} from 'react-dom/client';
 import {MemoryRouter, useNavigate} from 'react-router-dom';
 
-import {getTribesCatalog, getTribesState, getTribesTournaments} from 'api/tribes';
-import {TribesState, TribesTournament} from 'types/tribes';
+import {
+  getTribesCareer,
+  getTribesCatalog,
+  getTribesLeaderboard,
+  getTribesState,
+  getTribesTournaments,
+} from 'api/tribes';
+import {TribesCareer, TribesLeaderboard, TribesLeaderboardRow, TribesState, TribesTournament} from 'types/tribes';
 
 import Tribes from './index';
 
 jest.mock('api/tribes', () => ({
+  getTribesCareer: jest.fn(),
   getTribesCatalog: jest.fn(),
+  getTribesLeaderboard: jest.fn(),
   getTribesState: jest.fn(),
   getTribesTournaments: jest.fn(),
 }));
@@ -80,6 +88,16 @@ beforeEach(() => {
   jest.mocked(getTribesState).mockReturnValue(
     new Promise(() => {
       /* Keep the game read pending. */
+    }),
+  );
+  jest.mocked(getTribesCareer).mockReturnValue(
+    new Promise(() => {
+      /* Keep the career read pending. */
+    }),
+  );
+  jest.mocked(getTribesLeaderboard).mockReturnValue(
+    new Promise(() => {
+      /* Keep the ranking read pending. */
     }),
   );
   container = document.createElement('div');
@@ -353,4 +371,83 @@ test('polling removes deleted tournaments instead of keeping stale capacity or m
   await act(async () => jest.advanceTimersByTime(15000));
   expect(container).toHaveTextContent('Cup 2');
   expect(container).not.toHaveTextContent('Cup 1');
+});
+
+const figures = {built: 0, crafted: 0, defense: 0, firepower: 0, gathered: 0, settled: 0, traded: 0};
+const ranked = (rank: number, id: number, username: string, xp: number): TribesLeaderboardRow => ({
+  ...figures,
+  awards: 0,
+  level: {level: rank === 1 ? 3 : 1, title: rank === 1 ? 'Homesteader' : 'Newcomer'},
+  rank,
+  tournaments: 1,
+  user: {avatar: null, id, username},
+  wins: 0,
+  xp,
+});
+
+test('a signed-in player sees their level on the lobby, and the top players under the tournaments', async () => {
+  const career = {
+    level: {
+      ceiling: 3000,
+      floor: 1500,
+      level: 3,
+      next_title: {level: 4, title: 'Pioneer', xp: 3000},
+      title: 'Homesteader',
+      xp: 2100,
+    },
+    totals: {...figures, awards: 2, tournaments: 3, wins: 1, xp: 2100},
+  } as TribesCareer;
+  const board: TribesLeaderboard = {
+    period: 'all',
+    players: 9,
+    results: [ranked(1, 5, 'dmitry', 2600), ranked(2, 8, 'maria', 2400)],
+    sort: 'xp',
+    you: ranked(4, 7, 'bucky', 2100),
+  };
+  jest.mocked(getTribesCareer).mockResolvedValue(career);
+  jest.mocked(getTribesLeaderboard).mockResolvedValue(board);
+  jest.mocked(getTribesTournaments).mockResolvedValue([listing(1)]);
+  await render();
+  const bar = container.querySelector('section[aria-label="Your career"]')!;
+  expect(bar).toHaveTextContent('Homesteader');
+  expect(bar).toHaveTextContent('2,100 XP in all');
+  expect(bar).toHaveTextContent('900 XP to level 4');
+  expect(bar).toHaveTextContent('Level 4 brings the title Pioneer');
+  expect(bar.querySelector('[role="progressbar"]')).toHaveAttribute('aria-valuenow', '600');
+  expect(bar).toHaveTextContent('Tournaments3');
+  expect(bar).toHaveTextContent('Win1');
+  expect(bar.querySelector('a[href="/tribes/career"]')).toHaveTextContent('Your career');
+  expect(getTribesCareer).toHaveBeenCalledWith(undefined, expect.any(AbortSignal));
+  expect(getTribesLeaderboard).toHaveBeenCalledWith({limit: 5, period: 'all', sort: 'xp'}, expect.any(AbortSignal));
+  const top = container.querySelector('section[aria-label="Top players"]')!;
+  const rows = top.querySelectorAll('li');
+  expect(rows).toHaveLength(3);
+  expect(rows[0]).toHaveTextContent('dmitry');
+  expect(rows[0]).toHaveTextContent('2,600 XP');
+  expect(rows[0].querySelector('a')).toHaveAttribute('href', '/tribes/career/5');
+  // The reader stands below the players listed, so their own place closes the list
+  expect(rows[2]).toHaveTextContent('4');
+  expect(rows[2]).toHaveTextContent('You');
+  expect(top.querySelector('a[href="/tribes/leaderboard"]')).toHaveTextContent('Full leaderboard');
+});
+
+test('a guest is told that tournaments add up, and no career is read for them', async () => {
+  mockUserId = null;
+  jest.mocked(getTribesLeaderboard).mockResolvedValue({period: 'all', players: 0, results: [], sort: 'xp', you: null});
+  await render();
+  expect(container.querySelector('section[aria-label="Careers"]')).toHaveTextContent('Every tournament counts');
+  expect(container.querySelector('section[aria-label="Your career"]')).toBeNull();
+  expect(getTribesCareer).not.toHaveBeenCalled();
+  // Nobody has a career yet, so there are no top players to show
+  expect(container.querySelector('section[aria-label="Top players"]')).toBeNull();
+});
+
+test('the career and leaderboard pages have addresses of their own', async () => {
+  await render('/tribes/leaderboard');
+  expect(container.querySelector('h1')).toHaveTextContent('Leaderboard');
+  expect(getTribesTournaments).not.toHaveBeenCalled();
+  await act(async () => navigate('/tribes/career/5'));
+  expect(getTribesCareer).toHaveBeenLastCalledWith(5, expect.any(AbortSignal));
+  await act(async () => navigate('/tribes/career'));
+  expect(getTribesCareer).toHaveBeenLastCalledWith(undefined, expect.any(AbortSignal));
 });

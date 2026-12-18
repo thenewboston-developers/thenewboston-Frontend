@@ -333,6 +333,8 @@ export interface TribesQueueEmptyPayload extends TribesNoticePayload {
 export interface TribesTournamentFinishedPayload extends TribesNoticePayload {
   // The awards this citizen won or shares, by key. Left out for a citizen who won none.
   awards?: string[];
+  // What the tournament added to the citizen's career, and the level it led to. Left out by an older notification.
+  career?: {level: number; level_before: number; new_title: boolean; title: string; xp: number};
   countries: number;
   // How many countries finished level on this rank, this one included
   level: number;

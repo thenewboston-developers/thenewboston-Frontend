@@ -61,6 +61,78 @@ export const Card = styled.div`
   overflow: hidden;
 `;
 
+// The member's Tribes career in one line, above their record. It opens the career page.
+export const Career = styled(ULink)`
+  align-items: center;
+  border-bottom: 1px solid ${colors.borderSubtle};
+  color: inherit;
+  display: grid;
+  gap: 14px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  padding: 14px 20px;
+  transition: background 0.15s ease;
+
+  &:focus-visible {
+    box-shadow: inset 0 0 0 2px ${colors.palette.blue[500]};
+    outline: none;
+  }
+
+  &:hover {
+    background: ${colors.palette.gray[50]};
+    text-decoration: none;
+  }
+
+  @media (max-width: ${breakpoints.mini}) {
+    padding: 14px;
+  }
+`;
+
+export const CareerBody = styled.span`
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+
+  strong {
+    color: ${colors.primary};
+    font-size: 15px;
+    font-weight: ${fonts.weight.bold};
+    line-height: 1.3;
+  }
+
+  span {
+    color: ${colors.secondary};
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.4;
+  }
+`;
+
+export const CareerGo = styled.span`
+  align-items: center;
+  color: ${colors.palette.blue[600]};
+  display: inline-flex;
+  font-size: 13px;
+  font-weight: ${fonts.weight.semiBold};
+  gap: 2px;
+  white-space: nowrap;
+`;
+
+export const CareerLevel = styled.span`
+  align-items: center;
+  background: ${colors.palette.green[50]};
+  border: 2px solid ${colors.palette.green[600]};
+  border-radius: 50%;
+  color: ${colors.palette.green[800]};
+  display: inline-flex;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  font-weight: ${fonts.weight.bold};
+  height: 44px;
+  justify-content: center;
+  width: 44px;
+`;
+
 export const CasinoGame = styled.li`
   ${cardStyle};
   align-items: center;

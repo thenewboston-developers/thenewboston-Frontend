@@ -6,6 +6,7 @@ import {ChevronDown, Crown} from 'lucide-react';
 import tnbLogo from 'assets/tnb-logo.svg';
 import {Tribe, TribesAction, TribesMember, TribesState} from 'types/tribes';
 
+import LevelChip from '../Career/LevelChip';
 import {count, memberAvatar, memberName} from '../common';
 import Flag from '../components/Flag';
 import PlayerAvatar from '../components/PlayerAvatar';
@@ -86,6 +87,7 @@ export const Citizens = ({
                     </S.CitizenRole>
                   )}
                 </S.CitizenName>
+                <LevelChip level={member.level} />
                 {member.wallet_balance !== undefined && (
                   <S.CitizenTnb>
                     <img alt="" draggable={false} src={tnbLogo} />

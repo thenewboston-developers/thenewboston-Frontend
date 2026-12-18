@@ -3,9 +3,13 @@ import axios from 'axios';
 import {
   TribesActionData,
   TribesAttackForecast,
+  TribesCareer,
   TribesChatUnread,
   TribesDiplomacyUnread,
   TribesInviteCandidate,
+  TribesLeaderboard,
+  TribesLeaderboardPeriod,
+  TribesLeaderboardSort,
   TribesMessageImage,
   TribesPlotDetail,
   TribesPriceBoard,
@@ -32,6 +36,30 @@ export const getTribesTournaments = async (signal?: AbortSignal, before?: number
   const response = await axios.get(`${BASE_URL}/tournaments`, {
     ...authorizationHeaders(),
     params: before ? {before} : {},
+    signal,
+  });
+  return response.data;
+};
+
+// A player's career in Tribes. Anyone may read anyone's; without an id it is the signed-in player's own.
+export const getTribesCareer = async (userId?: number, signal?: AbortSignal): Promise<TribesCareer> => {
+  const response = await axios.get<TribesCareer>(`${BASE_URL}/career`, {
+    ...authorizationHeaders(),
+    params: userId === undefined ? {} : {user_id: userId},
+    signal,
+  });
+  return response.data;
+};
+
+// The players of Tribes ranked by one figure of their careers. Anyone may read it; a signed-in reader also gets their
+// own row.
+export const getTribesLeaderboard = async (
+  query: {limit?: number; period?: TribesLeaderboardPeriod; sort?: TribesLeaderboardSort} = {},
+  signal?: AbortSignal,
+): Promise<TribesLeaderboard> => {
+  const response = await axios.get<TribesLeaderboard>(`${BASE_URL}/leaderboard`, {
+    ...authorizationHeaders(),
+    params: query,
     signal,
   });
   return response.data;

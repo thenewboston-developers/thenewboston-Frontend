@@ -46,6 +46,105 @@ export interface TribesMember {
   avatar?: string | null;
   // The TNB they hold now, as their profile shows it
   wallet_balance?: number;
+  // The level their career has reached over all their tournaments. Left out by a server that keeps no careers.
+  level?: number;
+}
+// Where a career stands: its level and title, and what the next level and the next title take
+export interface TribesCareerLevel {
+  // The XP at which the next level begins
+  ceiling: number;
+  // The XP at which this level began
+  floor: number;
+  level: number;
+  // Null for a player who holds the last title
+  next_title: {level: number; title: string; xp: number} | null;
+  title: string;
+  xp: number;
+}
+export type TribesCareerFigure = 'built' | 'crafted' | 'defense' | 'firepower' | 'gathered' | 'settled' | 'traded';
+export type TribesCareerWork = 'building' | 'crafting' | 'gathering' | 'military' | 'settling';
+export type TribesCareerSource = TribesCareerWork | 'awards' | 'finished' | 'placement';
+// The sums of a career, or of the tournaments one ranking counts
+export interface TribesCareerTotals extends Record<TribesCareerFigure, number> {
+  awards: number;
+  tournaments: number;
+  wins: number;
+  xp: number;
+}
+// What one finished tournament added to a career
+export interface TribesCareerEntry {
+  // The awards won or shared there, by key
+  awards: string[];
+  country: {country_code: string; id: number; is_leader: boolean; name: string};
+  figures: Record<TribesCareerFigure, number>;
+  // The level the tournament led to, and the one held before it
+  level: number;
+  level_before: number;
+  // Whether the tournament brought a new title
+  new_title: boolean;
+  // Null for a country the final standings do not list
+  standing: {countries: number; rank: number; score: number; tied: boolean} | null;
+  title: string;
+  tournament: {cover_image: string | null; ends_at: string; id: number; starts_at: string; title: string};
+  // The country took first place ahead of at least one other
+  won: boolean;
+  // What the XP was earned for, and all of it
+  xp: Record<TribesCareerSource | 'total', number>;
+}
+export interface TribesCareerRules {
+  award: number;
+  finished: number;
+  gather_minutes: number;
+  places: {rank: number; xp: number}[];
+  settle_minutes: number;
+  // The title held from each level on, and the XP at which that level begins
+  titles: {level: number; title: string; xp: number}[];
+  work_minutes_per_xp: number;
+}
+export interface TribesCareerPlayer {
+  avatar: string | null;
+  id: number;
+  username: string;
+}
+// A player's whole career. It is public, as the results of a finished tournament are.
+export interface TribesCareer {
+  countries: {available: number; played: {country_code: string; name: string; tournaments: number}[]};
+  // Newest first
+  entries: TribesCareerEntry[];
+  level: TribesCareerLevel;
+  // Where the player stands among all players by XP. Null before their first finished tournament.
+  place: {players: number; rank: number} | null;
+  // The tournaments the player is in that have not ended: their XP is added when they do
+  playing: {ends_at: string; id: number; starts_at: string; status: 'active' | 'upcoming'; title: string}[];
+  rules: TribesCareerRules;
+  totals: TribesCareerTotals;
+  user: TribesCareerPlayer | null;
+}
+export type TribesLeaderboardPeriod = 'all' | 'recent';
+export type TribesLeaderboardSort = TribesCareerFigure | 'awards' | 'tournaments' | 'wins' | 'xp';
+export interface TribesLeaderboardRow extends TribesCareerTotals {
+  // The level the player holds, whatever stretch of time the ranking counts
+  level: {level: number; title: string};
+  // Equal figures share a rank
+  rank: number;
+  user: TribesCareerPlayer | null;
+}
+export interface TribesLeaderboard {
+  period: TribesLeaderboardPeriod;
+  // How many players the ranking counts
+  players: number;
+  results: TribesLeaderboardRow[];
+  sort: TribesLeaderboardSort;
+  // The reader's own row, wherever they stand. Null for a guest and for a player with nothing to show.
+  you: TribesLeaderboardRow | null;
+}
+// What a signed-in reader of a tournament is told about their career there
+export interface TribesStateCareer {
+  // What a citizen's work in a running tournament is worth so far. The bonuses are only known at the end.
+  earned: Record<TribesCareerWork | 'total', number> | null;
+  // What the tournament added, once it is over. Null for a reader who was no citizen there.
+  entry: TribesCareerEntry | null;
+  level: TribesCareerLevel;
 }
 export interface TribesResearch {
   school: {id: number; plot_id: number; level: number; status: string} | null;
@@ -657,6 +756,8 @@ export interface TribesState {
   battle: null | {standings: TribesStanding[]; attacks: TribesAttack[]};
   // The awards for citizens. Empty until the tournament is finished, and a server that leaves them out gives none.
   awards?: TribesAward[];
+  // The reader's career. Null for a guest, and left out by a server that keeps no careers.
+  career?: TribesStateCareer | null;
   // Sent only in the answer to an action, where the snapshot alone would not say what it did: after a collection, what
   // moved into the store, what stayed in the buildings and why
   notice?: string;
