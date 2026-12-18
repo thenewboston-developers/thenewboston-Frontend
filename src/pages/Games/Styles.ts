@@ -1,203 +1,114 @@
-import {Link} from 'react-router-dom';
-import UIcon from '@mdi/react';
 import styled from 'styled-components';
 
-import {breakpoints, colors, fonts, pagePadding} from 'styles';
+import {breakpoints, fonts, pagePadding} from 'styles';
+
+import {caption, hub, STACKED} from './theme';
 
 export const About = styled.section`
-  border-top: 1px solid ${colors.borderDarker};
+  border-top: 1px solid ${hub.line};
   display: grid;
-  gap: 28px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  padding: 28px 0 8px;
+  gap: 24px 32px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 32px 0 8px;
 
-  @media (max-width: ${breakpoints.mobile}) {
-    grid-template-columns: 1fr;
+  @container games-hub (max-width: 820px) {
+    grid-template-columns: minmax(0, 1fr);
   }
-`;
-export const AboutIcon = styled(UIcon)`
-  color: #737785;
-  flex-shrink: 0;
-  margin-top: 2px;
 `;
 export const AboutItem = styled.div`
   display: flex;
   gap: 14px;
+
+  svg {
+    color: ${hub.quiet};
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
 `;
 export const AboutText = styled.p`
-  color: ${colors.secondary};
+  color: ${hub.muted};
   font-size: 14px;
   line-height: 1.6;
   margin: 6px 0 0;
 `;
 export const AboutTitle = styled.h2`
-  color: ${colors.primary};
+  color: ${hub.ink};
   font-size: 16px;
   font-weight: ${fonts.weight.semiBold};
   margin: 0;
 `;
-export const Artwork = styled.div`
-  aspect-ratio: 3 / 2;
-  background: #152635;
-  overflow: hidden;
-  position: relative;
-`;
-export const BrowserBadge = styled.span`
-  align-items: center;
-  color: ${colors.secondary};
-  display: inline-flex;
-  flex-shrink: 0;
-  font-size: 14px;
-  gap: 8px;
-  padding-bottom: 4px;
-`;
-export const CardFooter = styled.div`
-  align-items: center;
-  border-top: 1px solid ${colors.borderSubtle};
-  display: flex;
-  gap: 12px;
-  justify-content: space-between;
-  margin-top: 22px;
-  padding-top: 20px;
-`;
-export const Category = styled.p`
-  color: ${colors.secondary};
-  font-size: 13px;
-  font-weight: ${fonts.weight.medium};
-  line-height: 1.5;
-  margin: 0 0 6px;
-`;
-export const Container = styled.div`
-  ${pagePadding};
-  padding-bottom: 48px;
-  padding-top: 40px;
-
-  @media (max-width: ${breakpoints.mobile}) {
-    padding-top: 28px;
-  }
-`;
-export const Content = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 36px;
-  margin: 0 auto;
-  max-width: 1440px;
-  width: 100%;
-`;
-export const Cover = styled.img`
-  display: block;
-  height: 100%;
-  object-fit: cover;
-  transition: transform 0.4s ease;
-  width: 100%;
-`;
-export const Description = styled.p`
-  color: ${colors.secondary};
-  flex: 1;
-  font-size: 15px;
-  line-height: 1.6;
-  margin: 12px 0 18px;
-`;
-export const Eyebrow = styled.p`
-  color: #68707d;
-  font-size: 12px;
-  font-weight: ${fonts.weight.bold};
-  letter-spacing: 0.13em;
-  line-height: 1.5;
-  margin: 0 0 10px;
-`;
-export const FeaturedBadge = styled.span`
-  backdrop-filter: blur(12px);
-  background: #0b1627b8;
-  border: 1px solid #ffffff30;
-  border-radius: 7px;
-  color: #ffffff;
-  font-size: 10px;
-  font-weight: ${fonts.weight.bold};
-  left: 16px;
-  letter-spacing: 0.09em;
-  padding: 7px 10px;
-  position: absolute;
-  top: 16px;
-`;
-export const FreeLabel = styled.span`
-  color: ${colors.primary};
-  font-size: 14px;
-  font-weight: ${fonts.weight.semiBold};
-`;
-export const FreeNote = styled.span`
-  color: ${colors.secondary};
-  display: block;
-  font-size: 12px;
-  font-weight: ${fonts.weight.regular};
-  margin-top: 4px;
-`;
-export const GameCard = styled(Link)<{$accent: string}>`
-  background: ${colors.white};
-  border: 1px solid #e3e5eb;
-  border-radius: 20px;
-  box-shadow: 0 4px 16px #18213a06;
-  color: inherit;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  overflow: hidden;
-  text-decoration: none;
-  transition:
-    box-shadow 0.25s ease,
-    transform 0.25s ease;
-
-  &:focus-visible {
-    outline: 3px solid ${({$accent}) => $accent};
-    outline-offset: 4px;
-  }
-
-  &:hover {
-    box-shadow: 0 16px 32px #18213a16;
-    text-decoration: none;
-  }
-
-  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-    &:hover {
-      transform: translateY(-4px);
-
-      ${Cover} {
-        transform: scale(1.035);
-      }
-    }
-  }
-`;
-export const GameCount = styled.span`
-  color: ${colors.secondary};
-  font-size: 13px;
-`;
-export const GameDetails = styled.div`
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  padding: 18px;
-`;
-export const GameGrid = styled.div`
+export const BoardGrid = styled.div`
   display: grid;
-  gap: 22px;
+  gap: 20px;
   grid-template-columns: repeat(4, minmax(0, 1fr));
 
-  @media (max-width: 1100px) {
+  /* Eight games make two full rows of four or four rows of two, never a row with a gap */
+  @container games-hub (max-width: 900px) {
     gap: 18px;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  @media (max-width: ${breakpoints.mobile}) {
-    grid-template-columns: minmax(0, 1fr);
+  @container games-hub (max-width: 520px) {
+    gap: 12px;
   }
 `;
-export const GameTitle = styled.h3`
-  color: ${colors.primary};
-  font-size: clamp(24px, 2.2vw, 30px);
-  font-weight: ${fonts.weight.bold};
-  letter-spacing: -0.035em;
-  line-height: 1.2;
-  margin: 0;
+export const CasinoGrid = styled.div`
+  display: grid;
+  gap: 20px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+
+  @container games-hub (max-width: 780px) {
+    gap: 18px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @container games-hub (max-width: 520px) {
+    gap: 12px;
+  }
+`;
+// The arcade is the one page with a night sky of its own, lit softly from the top corners
+export const Container = styled.div`
+  ${pagePadding};
+  background:
+    radial-gradient(1100px 520px at 12% -8%, #23358a59 0%, transparent 62%),
+    radial-gradient(900px 460px at 96% -4%, #5b2a8a40 0%, transparent 60%), ${hub.canvas};
+  color: ${hub.ink};
+  color-scheme: dark;
+  min-height: 100%;
+  padding-bottom: 56px;
+  padding-top: 40px;
+
+  @media (max-width: ${breakpoints.mobile}) {
+    padding-left: 16px;
+    padding-right: 16px;
+    padding-top: 26px;
+  }
+`;
+export const Content = styled.div`
+  container: games-hub / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 44px;
+  margin: 0 auto;
+  max-width: 1440px;
+  width: 100%;
+
+  @media (max-width: ${breakpoints.mobile}) {
+    gap: 36px;
+  }
+`;
+export const Count = styled.span`
+  color: ${hub.quiet};
+  font-size: 13px;
+  font-weight: ${fonts.weight.medium};
+  letter-spacing: 0;
+  margin-left: 8px;
+  white-space: nowrap;
+`;
+export const Eyebrow = styled.p`
+  ${caption};
+  color: ${hub.quiet};
+  margin: 0 0 10px;
 `;
 export const Header = styled.header`
   align-items: end;
@@ -207,65 +118,121 @@ export const Header = styled.header`
   justify-content: space-between;
 `;
 export const Intro = styled.p`
-  color: ${colors.secondary};
+  color: ${hub.muted};
   font-size: 16px;
   line-height: 1.6;
   margin: 12px 0 0;
-  max-width: 580px;
+  max-width: 620px;
 `;
-export const PlayLabel = styled.span`
-  background: #eef0f6;
+export const Jump = styled.nav`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+`;
+export const JumpLink = styled.a`
+  align-items: center;
+  background: #ffffff0d;
+  border: 1px solid ${hub.line};
   border-radius: 999px;
-  color: #344366;
+  color: ${hub.ink};
+  display: inline-flex;
   font-size: 14px;
-  font-weight: ${fonts.weight.bold};
-  padding: 11px 16px;
-  white-space: nowrap;
+  font-weight: ${fonts.weight.semiBold};
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  text-decoration: none;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease;
 
-  ${GameCard}:hover &, ${GameCard}:focus-visible & {
-    background: #202c48;
-    color: #ffffff;
+  span {
+    color: ${hub.quiet};
+    font-variant-numeric: tabular-nums;
+    font-weight: ${fonts.weight.medium};
+  }
+
+  &:hover {
+    background: #ffffff1a;
+    border-color: ${hub.lineStrong};
+    text-decoration: none;
+  }
+
+  &:focus-visible {
+    outline: 3px solid #ffffff;
+    outline-offset: 2px;
+  }
+`;
+export const Reward = styled.span`
+  align-items: center;
+  background: #3ddc9714;
+  border: 1px solid #3ddc9747;
+  border-radius: 999px;
+  color: #bdf5da;
+  display: inline-flex;
+  font-size: 13px;
+  font-weight: ${fonts.weight.semiBold};
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 14px;
+
+  svg {
+    color: ${hub.green};
+    flex-shrink: 0;
+  }
+`;
+// The promise appears once the fund has answered, in room that was kept for it
+export const RewardSlot = styled.div`
+  display: flex;
+  min-height: 34px;
+`;
+export const Rewards = styled.div`
+  display: grid;
+  gap: 22px;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  scroll-margin-top: 24px;
+
+  @container games-hub (max-width: 1020px) {
+    grid-template-columns: minmax(0, 1fr);
   }
 `;
 export const SectionDescription = styled.p`
-  color: ${colors.secondary};
-  font-size: 14px;
+  color: ${hub.muted};
+  font-size: 15px;
   line-height: 1.5;
-  margin: 7px 0 0;
+  margin: 6px 0 0;
 `;
 export const SectionHeader = styled.div`
-  align-items: center;
+  align-items: end;
   display: flex;
   flex-wrap: wrap;
-  gap: 16px;
+  gap: 12px 20px;
   justify-content: space-between;
-  margin-bottom: 22px;
+  margin-bottom: 20px;
 `;
 export const SectionTitle = styled.h2`
-  color: ${colors.primary};
-  font-size: 24px;
+  color: ${hub.ink};
+  font-size: 26px;
   font-weight: ${fonts.weight.bold};
   letter-spacing: -0.035em;
+  line-height: 1.2;
   margin: 0;
+  scroll-margin-top: 24px;
 `;
-export const Tags = styled.div`
-  color: #596172;
-  display: flex;
-  flex-wrap: wrap;
-  font-size: 12px;
-  gap: 6px;
+export const Spotlight = styled.div`
+  display: grid;
+  gap: 22px;
+  grid-template-columns: minmax(0, 1fr) 356px;
 
-  span {
-    background: #f4f5f8;
-    border-radius: 5px;
-    padding: 5px 8px;
+  @media (max-width: ${STACKED}) {
+    grid-template-columns: minmax(0, 1fr);
   }
 `;
 export const Title = styled.h1`
-  color: ${colors.primary};
-  font-size: clamp(30px, 3.5vw, 44px);
-  font-weight: ${fonts.weight.bold};
+  color: ${hub.ink};
+  font-size: clamp(30px, 3.5vw, 46px);
+  font-weight: ${fonts.weight.extraBold};
   letter-spacing: -0.045em;
-  line-height: 1.12;
+  line-height: 1.1;
   margin: 0;
 `;

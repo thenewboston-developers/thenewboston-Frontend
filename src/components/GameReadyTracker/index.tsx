@@ -2,6 +2,7 @@ import {useEffect, useRef} from 'react';
 import {useLocation} from 'react-router-dom';
 
 import {captureGameplayEvent, getGameplayContext} from 'utils/gameplayAnalytics';
+import {recordRecentGame} from 'utils/recentGames';
 
 /** Mounted inside Suspense: ready means the route rendered, not that game data has loaded. */
 const GameReadyTracker = () => {
@@ -14,6 +15,8 @@ const GameReadyTracker = () => {
     if (lastPathname.current !== pathname) {
       lastPathname.current = pathname;
       captureGameplayEvent('game_ready', context.game, {section: context.section});
+      // The Games page offers the games opened last first
+      recordRecentGame(context.game);
     }
     let hiddenAt: number | null = null;
     let wasVisible = document.visibilityState === 'visible';

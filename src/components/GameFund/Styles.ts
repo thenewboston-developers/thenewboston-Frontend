@@ -2,12 +2,17 @@ import styled from 'styled-components';
 
 import {fonts} from 'styles';
 
+// The card is laid out by its own width, so it fits a column as well as a whole page
 export const Card = styled.section`
   background: #111d30;
   border: 1px solid #233249;
   border-radius: 28px;
   box-shadow: 0 16px 48px #101b3014;
   color: #ffffff;
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
   overflow: hidden;
 `;
 export const ContributeLink = styled.button`
@@ -52,30 +57,6 @@ export const Eyebrow = styled.p`
   line-height: 1.6;
   margin: 0 0 18px;
 `;
-export const Flow = styled.div`
-  align-items: center;
-  color: #7587a3;
-  display: flex;
-  gap: 16px;
-  justify-content: center;
-  margin-top: 24px;
-
-  @media (max-width: 400px) {
-    gap: 10px;
-  }
-`;
-export const FlowStep = styled.span`
-  align-items: center;
-  color: #d9e2f1;
-  display: flex;
-  font-size: 12px;
-  font-weight: ${fonts.weight.medium};
-  gap: 7px;
-
-  &:last-child {
-    color: #ffdc94;
-  }
-`;
 export const Footer = styled.div`
   align-items: baseline;
   border-top: 1px solid #ffffff0d;
@@ -84,7 +65,7 @@ export const Footer = styled.div`
   justify-content: space-between;
   padding: 6px 40px;
 
-  @media (max-width: 600px) {
+  @container (max-width: 600px) {
     align-items: flex-start;
     flex-direction: column;
     gap: 0;
@@ -93,7 +74,7 @@ export const Footer = styled.div`
 `;
 export const Heading = styled.h2`
   color: #ffffff;
-  font-size: clamp(36px, 4.2vw, 58px);
+  font-size: clamp(34px, 6.2cqi, 54px);
   font-weight: ${fonts.weight.bold};
   letter-spacing: -0.045em;
   line-height: 1.08;
@@ -108,16 +89,17 @@ export const Hero = styled.div`
   background:
     radial-gradient(ellipse at 80% 40%, #39516b45, transparent 55%), linear-gradient(125deg, #17253d, #101b2f 70%);
   display: grid;
+  flex: 1;
   gap: 20px;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   padding: 40px 48px;
 
-  @media (max-width: 900px) {
+  @container (max-width: 820px) {
     gap: 24px;
     padding: 36px 32px;
   }
 
-  @media (max-width: 720px) {
+  @container (max-width: 620px) {
     grid-template-columns: minmax(0, 1fr);
     padding: 32px 24px;
   }
@@ -178,15 +160,18 @@ export const Pool = styled.div`
   border-top: 1px solid #ffffff0d;
   padding: 24px 40px;
 
-  @media (max-width: 600px) {
+  @container (max-width: 600px) {
     padding: 22px 24px;
   }
 `;
 export const PoolMessage = styled.p`
+  align-content: center;
   color: #b9c7dd;
   font-size: 13px;
   line-height: 1.6;
   margin: 0;
+  /* As tall as the figures that replace it */
+  min-height: 56px;
 `;
 export const RefreshButton = styled.button`
   background: none;
@@ -214,7 +199,7 @@ export const RewardAmount = styled.div`
 
   strong {
     color: #ffe3a4;
-    font-size: clamp(42px, 4.8vw, 64px);
+    font-size: clamp(42px, 8cqi, 64px);
     font-variant-numeric: tabular-nums;
     font-weight: ${fonts.weight.bold};
     letter-spacing: -0.055em;
@@ -292,7 +277,7 @@ export const Stat = styled.div`
     padding-left: 28px;
   }
 
-  @media (max-width: 600px) {
+  @container (max-width: 600px) {
     dd {
       font-size: 20px;
     }
@@ -306,14 +291,22 @@ export const Stat = styled.div`
       padding-left: 12px;
     }
   }
+
+  /* Three figures share a phone's width, so each keeps its unit beside it */
+  @container (max-width: 420px) {
+    dd {
+      font-size: 17px;
+    }
+  }
 `;
 export const Stats = styled.dl`
   display: grid;
   gap: 20px;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   margin: 0;
+  min-height: 56px;
 
-  @media (max-width: 600px) {
+  @container (max-width: 600px) {
     gap: 12px;
   }
 `;

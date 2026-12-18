@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
-import {mdiArrowRight, mdiGamepadVariantOutline, mdiTrophyOutline, mdiWalletOutline} from '@mdi/js';
+import {mdiArrowRight} from '@mdi/js';
 import Icon from '@mdi/react';
 
 import {getGameFund} from 'api/gameFund';
@@ -12,7 +12,13 @@ import ContributionModal from './ContributionModal';
 import RewardIllustration from './RewardIllustration';
 import * as S from './Styles';
 
-const GameFund = () => {
+export interface GameFundProps {
+  className?: string;
+  // Tells the page what a win pays right now, or null while nothing can be promised
+  onRewardChange?(rewardAmount: number | null): void;
+}
+
+const GameFund = ({className, onRewardChange}: GameFundProps) => {
   const [contributionIsOpen, setContributionIsOpen] = useState(false);
   const [fund, setFund] = useState<GameFundData | null>(null);
   const [loadError, setLoadError] = useState(false);
@@ -30,7 +36,12 @@ const GameFund = () => {
     ),
   );
   const latestRead = useRef(0);
+  const rewardAmount = fund?.reward_amount;
   const rewardsAvailable = !!fund?.available && !loadError;
+
+  useEffect(() => {
+    onRewardChange?.(rewardsAvailable && rewardAmount ? rewardAmount : null);
+  }, [onRewardChange, rewardAmount, rewardsAvailable]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -74,7 +85,7 @@ const GameFund = () => {
   }
 
   return (
-    <S.Card aria-labelledby="game-fund-title">
+    <S.Card aria-labelledby="game-fund-title" className={className}>
       <S.Hero>
         <S.Overview>
           <S.Eyebrow>YOUR NEXT WIN IS WORTH MORE</S.Eyebrow>
@@ -87,7 +98,7 @@ const GameFund = () => {
             Beat the computer. Earn TNB. Get coins straight to your wallet when you play signed in and rewards are
             available.
           </S.HeroDescription>
-          <S.PlayLink href="#featured-game-heading">
+          <S.PlayLink href="#board-games-heading">
             Choose a game <Icon aria-hidden="true" path={mdiArrowRight} size="19px" />
           </S.PlayLink>
           <S.PlayNote>Free to play. A little skill goes a long way.</S.PlayNote>
@@ -104,22 +115,6 @@ const GameFund = () => {
               TNB<span>per funded win</span>
             </S.RewardUnit>
           </S.RewardAmount>
-          <S.Flow aria-label="Play, win, earn coins">
-            <S.FlowStep>
-              <Icon aria-hidden="true" path={mdiGamepadVariantOutline} size="20px" />
-              Play
-            </S.FlowStep>
-            <Icon aria-hidden="true" path={mdiArrowRight} size="16px" />
-            <S.FlowStep>
-              <Icon aria-hidden="true" path={mdiTrophyOutline} size="20px" />
-              Win
-            </S.FlowStep>
-            <Icon aria-hidden="true" path={mdiArrowRight} size="16px" />
-            <S.FlowStep>
-              <Icon aria-hidden="true" path={mdiWalletOutline} size="20px" />
-              Earn coins
-            </S.FlowStep>
-          </S.Flow>
         </S.RewardShowcase>
       </S.Hero>
       <S.Pool aria-label="Game reward pool">
