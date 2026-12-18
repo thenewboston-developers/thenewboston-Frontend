@@ -5,6 +5,7 @@ import {Flip, ToastContainer} from 'react-toastify';
 
 import DeploymentNotification from 'components/DeploymentNotification';
 import {PATH_AUTHENTICATION} from 'constants/paths';
+import DirectMessageWebSocket from 'containers/DirectMessageWebSocket';
 import FrontendDeploymentWebSocket from 'containers/FrontendDeploymentWebSocket';
 import WebSocket from 'containers/WebSocket';
 import {useDeploymentPolling, useIsAuthenticated} from 'hooks';
@@ -41,6 +42,7 @@ const App = () => {
     return (
       <>
         <FrontendDeploymentWebSocket />
+        <DirectMessageWebSocket accessToken={accessToken} userId={self.id!} />
         <WebSocket accessToken={accessToken} url={`${process.env.REACT_APP_WS_URL}/ws/connect-five/${self.id}`} />
         <WebSocket
           accessToken={accessToken}

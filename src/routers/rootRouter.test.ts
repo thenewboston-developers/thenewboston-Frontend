@@ -1,9 +1,19 @@
 import {NotificationType, SocketDataType} from 'enums';
 import {hideChatBubble, hideChatBubblesOf, showChatBubble, updateChatBubble} from 'store/chatBubbles';
 import {setComment, unsetComment} from 'store/comments';
+import {
+  clearDirectMessageTyping,
+  receiveDirectMessage,
+  removeDirectMessage,
+  setDirectMessageConversation,
+  setDirectMessageTyping,
+  setTotalUnreadDirectMessageCount,
+  updateDirectMessage,
+} from 'store/directMessages';
 import {setNotification, setTotalUnreadCount, unsetNotification} from 'store/notifications';
 import {unsetOutgoingPost} from 'store/outgoingPosts';
 import {receivePost, unsetPost, updatePostLikeStatus} from 'store/posts';
+import {setReadingConversation as setReadingDirectMessages, TYPING_LIFETIME} from 'utils/directMessages';
 import {onTribesMessage, setReadingConversation} from 'utils/tribesChat';
 
 import rootRouter from './rootRouter';
@@ -78,6 +88,7 @@ beforeEach(() => {
 afterEach(() => {
   stopListening();
   setReadingConversation(null);
+  setReadingDirectMessages(null);
 });
 
 describe('notifications over the socket', () => {
@@ -236,5 +247,145 @@ describe('the home feed', () => {
       updatePostLikeStatus({isLiked: undefined, likeCount: 4, postId: 5}),
     ]);
     expect(receive({...likes, user_id: 1})).toEqual([updatePostLikeStatus({isLiked: true, likeCount: 4, postId: 5})]);
+  });
+});
+
+describe('direct messages over the socket', () => {
+  const ada = {avatar: null, avatar_thumbnail: null, id: 8, username: 'ada'};
+  const directMessage = (changes: object = {}) => ({
+    client_id: null,
+    content: 'Are you there?',
+    conversation: 3,
+    created_date: minutesAgo(0),
+    edited_date: null,
+    id: 41,
+    sender: 8,
+    ...changes,
+  });
+  const conversation = (changes: object = {}) => ({
+    created_date: minutesAgo(60),
+    id: 3,
+    is_blocked_by_me: false,
+    is_blocked_by_user: false,
+    last_message: directMessage(),
+    last_read_message_id: 40,
+    unread_count: 1,
+    user: ada,
+    user_last_read_message_id: 40,
+    ...changes,
+  });
+  const bubble = (changes: object = {}) => ({
+    message_preview: 'Are you there?',
+    notification_type: 'DIRECT_MESSAGE' as const,
+    unread_count: 1,
+    user: ada,
+    ...changes,
+  });
+  const shown = (...keys: string[]) => {
+    mockState = {chatBubbles: {bubbles: keys.map((key) => ({key}))}, self: {id: 1}};
+  };
+
+  beforeEach(() => shown());
+
+  it('adds a message from the other member, counts it and pops it up', () => {
+    const event = {conversation: conversation(), message: directMessage(), total_unread_count: 3};
+
+    expect(receive({...event, type: SocketDataType.CREATE_DIRECT_MESSAGE})).toEqual([
+      receiveDirectMessage({conversation: conversation() as never, message: directMessage() as never}),
+      setTotalUnreadDirectMessageCount(3),
+      showChatBubble({key: 'directMessage:8', payload: bubble(), shownAt: NOW}),
+    ]);
+  });
+
+  it('shows a message that arrives in front of the member as read, without a pop-up', () => {
+    setReadingDirectMessages(8);
+    const event = {conversation: conversation(), message: directMessage(), total_unread_count: 3};
+
+    expect(receive({...event, type: SocketDataType.CREATE_DIRECT_MESSAGE})).toEqual([
+      receiveDirectMessage({
+        conversation: conversation({unread_count: 0}) as never,
+        message: directMessage() as never,
+      }),
+      hideChatBubble('directMessage:8'),
+    ]);
+  });
+
+  it('pops up a message for another conversation than the one being read', () => {
+    setReadingDirectMessages(9);
+    const event = {conversation: conversation(), message: directMessage(), total_unread_count: 3};
+
+    expect(receive({...event, type: SocketDataType.CREATE_DIRECT_MESSAGE})).toContainEqual(
+      showChatBubble({key: 'directMessage:8', payload: bubble(), shownAt: NOW}),
+    );
+  });
+
+  it('adds a message the member sent from another device without a pop-up', () => {
+    const own = directMessage({sender: 1});
+    const event = {conversation: conversation({last_message: own, unread_count: 0}), message: own};
+
+    expect(receive({...event, total_unread_count: 0, type: SocketDataType.CREATE_DIRECT_MESSAGE})).toEqual([
+      receiveDirectMessage({conversation: event.conversation as never, message: own as never}),
+      setTotalUnreadDirectMessageCount(0),
+      hideChatBubble('directMessage:8'),
+    ]);
+  });
+
+  it('takes the pop-up down once the conversation is read on another device', () => {
+    shown('directMessage:8');
+    const read = conversation({last_read_message_id: 41, unread_count: 0});
+
+    expect(receive({conversation: read, total_unread_count: 0, type: SocketDataType.UPDATE_CONVERSATION})).toEqual([
+      setDirectMessageConversation(read as never),
+      setTotalUnreadDirectMessageCount(0),
+      hideChatBubble('directMessage:8'),
+    ]);
+  });
+
+  it('rewrites the pop-up when the message it shows is edited', () => {
+    shown('directMessage:8');
+    const edited = directMessage({content: 'Are you around?', edited_date: minutesAgo(0)});
+    const event = {conversation: conversation({last_message: edited}), message: edited, total_unread_count: 3};
+
+    expect(receive({...event, type: SocketDataType.UPDATE_DIRECT_MESSAGE})).toEqual([
+      updateDirectMessage({conversation: event.conversation as never, message: edited as never}),
+      setTotalUnreadDirectMessageCount(3),
+      updateChatBubble({key: 'directMessage:8', payload: bubble({message_preview: 'Are you around?'})}),
+    ]);
+  });
+
+  it('does not pop up an edit of a message whose pop-up is gone', () => {
+    const edited = directMessage({content: 'Are you around?', edited_date: minutesAgo(0)});
+    const event = {conversation: conversation({last_message: edited}), message: edited, total_unread_count: 3};
+
+    expect(receive({...event, type: SocketDataType.UPDATE_DIRECT_MESSAGE})).toEqual([
+      updateDirectMessage({conversation: event.conversation as never, message: edited as never}),
+      setTotalUnreadDirectMessageCount(3),
+    ]);
+  });
+
+  it('removes a deleted message and the pop-up that showed it', () => {
+    shown('directMessage:8');
+    const after = conversation({last_message: null, unread_count: 0});
+    const event = {conversation: after, message_id: 41, total_unread_count: 2};
+
+    expect(receive({...event, type: SocketDataType.DELETE_DIRECT_MESSAGE})).toEqual([
+      removeDirectMessage({conversation: after as never, messageId: 41, userId: 8}),
+      setTotalUnreadDirectMessageCount(2),
+      hideChatBubble('directMessage:8'),
+    ]);
+  });
+
+  it('shows for a while that the other member is typing', () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(NOW);
+    const dispatch = jest.fn();
+    const event = {type: SocketDataType.UPDATE_DIRECT_MESSAGE_TYPING, user_id: 8};
+
+    rootRouter(dispatch, {data: JSON.stringify(event)} as MessageEvent);
+    expect(dispatch.mock.calls).toEqual([[setDirectMessageTyping({until: NOW + TYPING_LIFETIME, userId: 8})]]);
+
+    jest.advanceTimersByTime(TYPING_LIFETIME);
+    expect(dispatch).toHaveBeenLastCalledWith(clearDirectMessageTyping({until: NOW + TYPING_LIFETIME, userId: 8}));
+    jest.useRealTimers();
   });
 });

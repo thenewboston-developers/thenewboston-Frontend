@@ -21,6 +21,8 @@ export const PATH_LANTERN_FIVE = `/lantern-five/${WILDCARD}`;
 // The feed used to live at this path, so links and bookmarks that point to it are redirected to the home page
 export const PATH_LEGACY_FEED = '/feed';
 export const PATH_MANCALA = `/mancala/${WILDCARD}`;
+// The inbox, and under it the conversation with a member: /messages/<user id>
+export const PATH_MESSAGES = '/messages';
 export const PATH_NOTIFICATIONS = '/notifications';
 export const PATH_LUMEN_SWITCHBACK = `/lumen-switchback/${WILDCARD}`;
 export const PATH_POST_DETAIL = '/posts/:postId';

@@ -8,11 +8,16 @@ import {authorizationProtocols} from 'utils/authentication';
 
 export interface WebSocketProps {
   accessToken?: string;
+  // Called each time the connection opens, the first time and after every reconnect. Keep it the same function
+  // between renders: a new one starts a new connection.
+  onOpen?(): void;
+  // Given the connection while there is one, for the few places that send over it, and null once it is closed
+  onSocket?(socket: ReconnectingWebSocket | null): void;
   reportPresence?: boolean;
   url: string;
 }
 
-const WebSocket: FC<WebSocketProps> = ({accessToken, reportPresence, url}) => {
+const WebSocket: FC<WebSocketProps> = ({accessToken, onOpen, onSocket, reportPresence, url}) => {
   const dispatch = useDispatch<AppDispatch>();
   const store = useStore<RootState>();
 
@@ -34,20 +39,31 @@ const WebSocket: FC<WebSocketProps> = ({accessToken, reportPresence, url}) => {
         }, 45000)
       : undefined;
 
+    // Redux logout or token replacement takes effect before React runs passive-effect cleanup. Reject queued
+    // messages during that interval too, so a previous session cannot repopulate the freshly cleared store.
+    const isCurrent = () => active && (!accessToken || store.getState().authentication.accessToken === accessToken);
+
     socket.onmessage = (event) => {
-      // Redux logout or token replacement takes effect before React runs passive-effect cleanup. Reject queued
-      // messages during that interval too, so a previous session cannot repopulate the freshly cleared store.
-      if (!active || (accessToken && store.getState().authentication.accessToken !== accessToken)) return;
-      rootRouter(dispatch, event);
+      if (isCurrent()) rootRouter(dispatch, event);
     };
+
+    if (onOpen) {
+      socket.onopen = () => {
+        if (isCurrent()) onOpen();
+      };
+    }
+
+    onSocket?.(socket);
 
     return () => {
       active = false;
       window.clearInterval(heartbeat);
       socket.onmessage = null;
+      socket.onopen = null;
+      onSocket?.(null);
       socket.close();
     };
-  }, [accessToken, dispatch, reportPresence, store, url]);
+  }, [accessToken, dispatch, onOpen, onSocket, reportPresence, store, url]);
 
   return null;
 };

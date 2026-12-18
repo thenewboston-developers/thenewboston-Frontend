@@ -1,13 +1,13 @@
 import {useSelector} from 'react-redux';
 import {useLocation, useNavigate} from 'react-router-dom';
-import {Bell, ChartCandlestick, Ellipsis, Gamepad2, House, LogIn, LogOut, UserRound, Wallet} from 'lucide-react';
+import {Bell, ChartCandlestick, Ellipsis, Gamepad2, House, LogIn, LogOut, Mail, UserRound, Wallet} from 'lucide-react';
 
-import {PATH_AUTHENTICATION, PATH_GAMES, PATH_HOME} from 'constants/paths';
+import {PATH_AUTHENTICATION, PATH_GAMES, PATH_HOME, PATH_MESSAGES} from 'constants/paths';
 import {useIsAuthenticated} from 'hooks';
 import {Coins} from 'layouts/Main/icons';
 import {BOTTOM_NAV_ICON_SIZE} from 'layouts/Main/mixins';
 import {isPathActive} from 'layouts/Main/utils';
-import {getSelf} from 'selectors/state';
+import {getSelf, getTotalUnreadDirectMessageCount} from 'selectors/state';
 import {SFC} from 'types';
 import {analyticsArea} from 'utils/analyticsAttributes';
 import {getAuthenticationPath, getLocationPath} from 'utils/authentication';
@@ -22,8 +22,16 @@ const BottomNav: SFC = ({className}) => {
   const location = useLocation();
   const navigate = useNavigate();
   const self = useSelector(getSelf);
+  const unreadMessageCount = useSelector(getTotalUnreadDirectMessageCount);
 
   const popupOptions: PopupMenuOption[] = [
+    {
+      count: unreadMessageCount,
+      icon: Mail,
+      isActive: isPathActive(location.pathname, PATH_MESSAGES),
+      label: 'Messages',
+      onClick: () => navigate(PATH_MESSAGES),
+    },
     {
       icon: Coins,
       isActive: isPathActive(location.pathname, '/currencies'),
@@ -82,6 +90,8 @@ const BottomNav: SFC = ({className}) => {
           <Ellipsis aria-hidden size={BOTTOM_NAV_ICON_SIZE} strokeWidth={isMoreActive ? 2 : 1.75} />
         </S.IconWrapper>
         <S.Text>More</S.Text>
+        {/* Messages are behind this button, so it carries their count */}
+        <BadgeCount of="messages" />
       </PopupMenu>
     </S.Container>
   );

@@ -4,13 +4,14 @@ import {useNavigate} from 'react-router-dom';
 import {AtSign, Image, Reply, X} from 'lucide-react';
 
 import Avatar from 'components/Avatar';
-import {PATH_NOTIFICATIONS} from 'constants/paths';
+import {PATH_MESSAGES, PATH_NOTIFICATIONS} from 'constants/paths';
 import {updateNotification} from 'dispatchers/notifications';
 import {NotificationType} from 'enums';
 import Flag from 'pages/Tribes/components/Flag';
 import {getChatBubbles} from 'selectors/state';
 import {ChatBubble, hideChatBubble} from 'store/chatBubbles';
 import {AppDispatch} from 'types';
+import {getMessagesPath} from 'utils/directMessages';
 import {getNotificationPath, getTribesConversationPath} from 'utils/notifications';
 import {splitMentions} from 'utils/strings';
 
@@ -44,11 +45,16 @@ const getNames = (names: string[], total: number) => {
 
 interface View {
   avatar: string | null;
+  // Where on the site the message was written
+  eyebrow: string;
+  // Whose initial stands in for a picture that was never uploaded
+  fallbackName?: string;
   // The country whose flag rides on the picture: whoever wrote it, for a letter
   flag?: {code: string; name: string};
   isMention: boolean;
   label: string;
   path: string;
+  // Where within that part of the site, when there is more to say than the line above it does
   place: ReactNode;
   replyPath: string;
   text: string;
@@ -58,6 +64,24 @@ interface View {
 }
 
 const getView = ({payload}: ChatBubble): View => {
+  if (payload.notification_type === 'DIRECT_MESSAGE') {
+    const {message_preview, unread_count, user} = payload;
+    const path = getMessagesPath(user.id);
+    return {
+      avatar: user.avatar_thumbnail || user.avatar,
+      eyebrow: 'Direct message',
+      fallbackName: user.username,
+      isMention: false,
+      label: `${plural(unread_count, 'new message')} from ${user.username}. Open the conversation.`,
+      path,
+      pictures: 0,
+      place: null,
+      replyPath: path,
+      text: message_preview,
+      title: <strong>{user.username}</strong>,
+      unread: unread_count,
+    };
+  }
   if (payload.notification_type === NotificationType.TRIBES_NEW_MESSAGES) {
     const {author, author_count, authors, from_tribe, image_count, message_preview, tournament_id, tribe} = payload;
     const isChat = from_tribe.id === tribe.id;
@@ -65,6 +89,7 @@ const getView = ({payload}: ChatBubble): View => {
     const place = isChat ? `${tribe.name} chat` : `Letter from ${from_tribe.name}`;
     return {
       avatar: author.avatar,
+      eyebrow: `Tribes · ${payload.tournament_title}`,
       flag: {code: from_tribe.country_code, name: from_tribe.name},
       isMention: false,
       label: `${plural(payload.unread_count, 'new message')} from ${names.join(', ')} in ${place}. Open the conversation.`,
@@ -82,6 +107,7 @@ const getView = ({payload}: ChatBubble): View => {
   const path = getNotificationPath(payload) ?? '';
   return {
     avatar: mentioner.avatar,
+    eyebrow: `Tribes · ${payload.tournament_title}`,
     isMention: true,
     label: `${mentioner.username} mentioned you in ${place}. Open the message.`,
     path,
@@ -139,7 +165,7 @@ const Bubble = ({bubble, isPaused, onClose, onOpen}: BubbleProps) => {
       <S.Open aria-label={view.label} onClick={() => onOpen(bubble, view.path)} type="button" />
       <S.Header>
         <S.Portrait>
-          <Avatar size="40px" src={view.avatar} />
+          <Avatar fallbackName={view.fallbackName} size="40px" src={view.avatar} />
           {view.isMention ? (
             <S.Mark aria-hidden>
               <AtSign size={11} strokeWidth={3} />
@@ -153,11 +179,13 @@ const Bubble = ({bubble, isPaused, onClose, onOpen}: BubbleProps) => {
           )}
         </S.Portrait>
         <S.Heading>
-          <S.Eyebrow>Tribes · {bubble.payload.tournament_title}</S.Eyebrow>
+          <S.Eyebrow>{view.eyebrow}</S.Eyebrow>
           <S.Title>{view.title}</S.Title>
-          <S.Place>
-            <span>{view.place}</span>
-          </S.Place>
+          {view.place ? (
+            <S.Place>
+              <span>{view.place}</span>
+            </S.Place>
+          ) : null}
         </S.Heading>
       </S.Header>
       {(view.text || view.pictures > 0) && <S.Speech>{renderText()}</S.Speech>}
@@ -182,8 +210,8 @@ const Bubble = ({bubble, isPaused, onClose, onOpen}: BubbleProps) => {
 };
 
 /**
- * New messages in Tribes conversations, popped up over whatever page the player is on. Each says who wrote, where and
- * what, and leads straight to the conversation, at the first message the player has not read.
+ * New direct messages and new messages in Tribes conversations, popped up over whatever page the member is on. Each
+ * says who wrote, where and what, and leads straight to the conversation, at the first message that is not read yet.
  */
 const ChatBubbles = () => {
   const bubbles = useSelector(getChatBubbles);
@@ -216,14 +244,17 @@ const ChatBubbles = () => {
   const handleOpen = (bubble: ChatBubble, path: string) => {
     dispatch(hideChatBubble(bubble.key));
     // Reading the conversation marks a notification about new messages read. A mention is read once it is opened.
-    if (bubble.payload.notification_type === NotificationType.TRIBES_MENTION)
+    if (bubble.payload.notification_type === NotificationType.TRIBES_MENTION && bubble.notificationId)
       dispatch(updateNotification(bubble.notificationId)).catch(() => undefined);
     navigate(path);
   };
 
   const handleMore = () => {
+    // The bubbles that wait, which are the ones this leads to. Direct messages are not in the notifications.
+    const hidden = bubbles.slice(0, -MOST_SHOWN);
+    const isMessages = hidden.every(({payload}) => payload.notification_type === 'DIRECT_MESSAGE');
     bubbles.forEach((bubble) => dispatch(hideChatBubble(bubble.key)));
-    navigate(PATH_NOTIFICATIONS);
+    navigate(isMessages ? PATH_MESSAGES : PATH_NOTIFICATIONS);
   };
 
   if (!bubbles.length) return null;

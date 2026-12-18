@@ -1,6 +1,7 @@
 import {createSlice, PayloadAction} from '@reduxjs/toolkit';
 
 import {CHAT_BUBBLES} from 'constants/store';
+import {DirectMessageBubblePayload} from 'types/directMessages';
 import {TribesMentionPayload, TribesNewMessagesPayload} from 'types/notifications';
 
 // Bubbles beyond this many are dropped, the oldest first. Their notifications stay in the list.
@@ -12,8 +13,9 @@ const MOST_BUBBLES = 6;
  */
 export interface ChatBubble {
   key: string;
-  notificationId: number;
-  payload: TribesMentionPayload | TribesNewMessagesPayload;
+  // The notification a Tribes bubble stands for. A direct message has none.
+  notificationId?: number;
+  payload: DirectMessageBubblePayload | TribesMentionPayload | TribesNewMessagesPayload;
   // When it last brought news. Its time on screen starts again from here.
   shownAt: number;
 }
