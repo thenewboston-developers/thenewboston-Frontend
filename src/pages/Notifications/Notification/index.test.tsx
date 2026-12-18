@@ -638,6 +638,19 @@ describe('news from a country tournament', () => {
       expect(link()).toHaveAttribute('href', '/tribes/tournaments/2/world?plot=9');
     });
 
+    it('calls an attacked town hall the capital', async () => {
+      await show({...attack, notification_type: NotificationType.TRIBES_ATTACK_INCOMING, target_item: 'town_hall'});
+      expect(linkName()).toBe('Canada launched an attack on your capital | Defend plot');
+
+      await show({
+        ...attack,
+        notification_type: NotificationType.TRIBES_ATTACK_LANDED,
+        result: {stopped: 0, landed: 280, wasted: 0},
+        target_item: 'town_hall',
+      });
+      expect(linkName()).toBe('Canada attacked United States’s capital | See war log');
+    });
+
     it('shows damage accounting and opens the war log when it lands', async () => {
       await show({
         ...attack,
@@ -688,6 +701,20 @@ describe('news from a country tournament', () => {
       expect(linkName()).toBe('United States finished 2nd in the tournament | See the report');
       expect(details()).toEqual(['Tribes · Winter War', 'Place 2 of 4', 'Score 1,240']);
       expect(link()).toHaveAttribute('href', '/tribes/tournaments/2/home');
+    });
+
+    it('says what placed a country among those level with it on score', async () => {
+      await show({...finished, decided_by: 'territory', score: 0});
+      expect(container).toHaveTextContent('Level on score, placed by land held.');
+
+      await show({...finished, awards: ['gatherer'], decided_by: 'production', score: 0});
+      expect(container).toHaveTextContent('Level on score, placed by goods produced. You won Top gatherer.');
+
+      // Countries that share a place, and a country nobody was level with, have nothing to name
+      await show({...finished, decided_by: 'tied', level: 2});
+      expect(container).not.toHaveTextContent('Level on score');
+      await show({...finished, decided_by: null});
+      expect(container).not.toHaveTextContent('Level on score');
     });
 
     it('names the awards a citizen won with the result', async () => {

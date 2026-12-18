@@ -46,6 +46,7 @@ const API_OPERATIONS: Record<string, string> = {
   'GET /battleship/matches': 'battleship_matches_load',
   'GET /battleship/matches/:id': 'battleship_match_load',
   'GET /game-fund': 'game_fund_load',
+  'GET /games/hub': 'games_hub_load',
   'GET /backgammon/matches': 'backgammon_matches_load',
   'GET /backgammon/matches/:id': 'backgammon_match_load',
   'GET /mancala/matches': 'mancala_matches_load',

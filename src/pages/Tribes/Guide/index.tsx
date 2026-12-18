@@ -168,7 +168,8 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
           <p>One citizen. A shared country. A world worth building.</p>
           <p className="hero-description">
             Build an economy and protect your country. The highest score at the deadline wins. Your score is the damage
-            you deal to rival targets minus the damage your own targets take.
+            you deal to rival targets minus the damage your own targets take. Countries level on score are placed by the
+            land they hold, then by the goods they have produced.
           </p>
           <a className="hero-link" href="#guide-start">
             Start with four simple moves <ArrowDown aria-hidden size={16} />
@@ -849,8 +850,8 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
       </section>
       <section className="guide-chapter" id="guide-battle">
         <ChapterHeading number="04" title="Choose when to strike.">
-          Citizens with shared access can build, repair and re-arm. The leader chooses a rival weapon or production
-          building and launches an attack.
+          Citizens with shared access can build, repair and re-arm. The leader chooses a rival capital, weapon or
+          production building and launches an attack.
         </ChapterHeading>
         <div className="battle-board">
           <div className="battle-intro">
@@ -918,8 +919,8 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
             </div>
             <p>
               Defenses protect only their own plot. In this example a matching defense absorbs 30 points. Only health
-              lost by the target changes the score. Damage beyond its remaining health is wasted. Equal scores share a
-              rank.
+              lost by the target changes the score. Damage beyond its remaining health is wasted. Countries level on
+              score are placed by the land they hold, then by the goods they have produced.
             </p>
           </div>
         </div>
@@ -960,9 +961,9 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 missing.
               </li>
               <li>
-                Only the leader launches an attack. Choose a rival weapon or production building on the map, select
-                armed weapons in range, and check the forecast. Weapons from different plots arrive together when the
-                furthest arrives. An attack cannot be recalled or sped up, and must arrive by the tournament’s end.
+                Only the leader launches an attack. Choose a rival capital, weapon or production building on the map,
+                select armed weapons in range, and check the forecast. Weapons from different plots arrive together when
+                the furthest arrives. An attack cannot be recalled or sped up, and must arrive by the tournament’s end.
               </li>
               <li>
                 A weapon listed for sale cannot fire. The target of an incoming attack cannot move, be demolished or be
@@ -975,12 +976,31 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
               </li>
             </ul>
           </Detail>
+          <Detail title="Capitals">
+            <ul>
+              <li>
+                Every country has a capital to defend from kickoff: its town hall, with{' '}
+                {count(catalog?.capital?.health ?? 1000)} health. A country that builds nothing else can still be
+                attacked there, so no country is out of reach.
+              </li>
+              <li>
+                A rival leader attacks a capital like any other target. Open its town hall on the map, or find it under
+                Capitals on Military. The defenses on its plot stop what they can first, so defend your capital’s plot
+                before anything else.
+              </li>
+              <li>
+                The health a capital loses counts in the score and never comes back: a capital cannot be repaired. At
+                zero it has fallen and cannot be hit again. Nothing else changes for its country, which keeps its town
+                hall, its land and everything it owns.
+              </li>
+            </ul>
+          </Detail>
           <Detail title="Nuclear attacks">
             <p>
               Military shows nuclear projects to every country. The atomic bomber belongs to Air and the nuclear missile
               to Missile. Only defenses stopping that category intercept it. The fallout shelter then absorbs remaining
-              nuclear damage. Anything left hits every weapon and production building on the target plot. Neighboring
-              plots are unaffected. The forecast lists each affected target.
+              nuclear damage. Anything left hits every weapon and production building on the target plot, and the
+              capital if it stands there. Neighboring plots are unaffected. The forecast lists each affected target.
             </p>
           </Detail>
           <Detail title="Health, recovery and standings">
@@ -990,9 +1010,16 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 deadline with no extra battle. The war log records each attack.
               </li>
               <li>
+                Countries level on score are placed by the land they hold: every plot of land and sea a country controls
+                counts one, the land it starts with included. Countries still level are placed by the goods they have
+                produced since kickoff: every unit gathered by hand, made by a production building or crafted. Only
+                countries level on all three share a rank, so a tournament is settled even when no attack lands.
+              </li>
+              <li>
                 Range counts whole plots to the target’s actual plot, including diagonals. A weapon has health equal to
                 its damage. Production buildings have 50 per level. Unfinished things have no health and cannot be
-                targeted. Houses, town buildings, the furnace and workshop cannot be attacked, even on a capital.
+                targeted. A capital has its own health. Houses, the other town buildings, the furnace and workshop
+                cannot be attacked, even on a capital.
               </li>
               <li>
                 Damaged equipment works at full strength until its health reaches zero. Then weapons cannot fire,

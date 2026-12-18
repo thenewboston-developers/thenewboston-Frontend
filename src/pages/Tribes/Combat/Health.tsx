@@ -3,7 +3,18 @@ import {TribesHealth} from 'types/tribes';
 import {count} from '../common';
 import * as S from '../Styles';
 
-const Health = ({entity, name, compact = false}: {entity: TribesHealth; name: string; compact?: boolean}) => {
+const Health = ({
+  compact = false,
+  down = 'Knocked out',
+  entity,
+  name,
+}: {
+  compact?: boolean;
+  // What the target is once its health is gone. A capital has fallen, and anything else is knocked out.
+  down?: string;
+  entity: TribesHealth;
+  name: string;
+}) => {
   const {health, max_health: maximum} = entity;
   if (health == null || maximum == null || maximum <= 0) return null;
   return (
@@ -21,7 +32,7 @@ const Health = ({entity, name, compact = false}: {entity: TribesHealth; name: st
         />
       </S.ProgressTrack>
       <small>
-        {count(health)} / {count(maximum)} health{health === 0 ? ' · Knocked out' : ''}
+        {count(health)} / {count(maximum)} health{health === 0 ? ` · ${down}` : ''}
       </small>
     </div>
   );

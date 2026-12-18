@@ -1,351 +1,170 @@
-import {mdiGamepadVariantOutline, mdiTrophyOutline, mdiWeb} from '@mdi/js';
-import Icon from '@mdi/react';
+import {useState} from 'react';
+import {Coins, Flame, Gamepad2, MonitorSmartphone, Trophy} from 'lucide-react';
 
-import backgammonThumbnail from 'assets/backgammon-thumbnail.webp';
-import blackjackThumbnail from 'assets/blackjack-thumbnail.webp';
-import checkersThumbnail from 'assets/checkers-thumbnail.webp';
-import connectFiveThumbnail from 'assets/connect-five-classic-thumbnail.webp';
-import dotsAndBoxesThumbnail from 'assets/dots-and-boxes-thumbnail.webp';
-import hexThumbnail from 'assets/hex-thumbnail.webp';
-import lanternFiveThumbnail from 'assets/lantern-five-thumbnail.webp';
-import lumenSwitchbackThumbnail from 'assets/lumen-switchback-thumbnail.webp';
-import mancalaThumbnail from 'assets/mancala-thumbnail.webp';
-import reversiThumbnail from 'assets/reversi-thumbnail.webp';
-import rouletteThumbnail from 'assets/roulette-thumbnail.webp';
-import shoalSurveyThumbnail from 'assets/shoal-survey-thumbnail.webp';
-import slotsThumbnail from 'assets/slots-thumbnail.webp';
-import tribesThumbnail from 'assets/tribes-thumbnail.webp';
-import videoPokerThumbnail from 'assets/video-poker-thumbnail.webp';
 import GameFund from 'components/GameFund';
-import {getGameId} from 'constants/gameRoutes';
+import {useIsAuthenticated} from 'hooks';
 import {SFC} from 'types';
-import {captureAnalyticsEvent} from 'utils/analytics';
 import {analyticsArea, analyticsTarget} from 'utils/analyticsAttributes';
 
+import {getOpenGames, JumpRow} from './JumpBackIn/rows';
+import Billboard from './Billboard';
+import {BOARD_GAMES, CASINO_GAMES, CatalogGame} from './catalog';
+import GameTile, {GameTileProps} from './GameTile';
+import JumpBackIn from './JumpBackIn';
+import Players from './Players';
 import * as S from './Styles';
+import useGamesHub from './useGamesHub';
 
-const games = [
-  {
-    accent: '#087976',
-    art: shoalSurveyThumbnail,
-    badge: 'SONAR CLUES',
-    category: 'Ocean exploration',
-    description: 'Find five hidden shoals. Every fifth scan counts nearby fish.',
-    imageDescription: 'Five orange fish swimming over coral and a tiled reef',
-    name: 'Shoal Survey',
-    path: 'shoal-survey',
-    target: 'battleship',
-  },
-  {
-    accent: '#26675e',
-    art: backgammonThumbnail,
-    badge: 'TIMELESS CLASSIC',
-    category: 'Dice & strategy',
-    description: 'A little luck. A lot of strategy. Race your checkers home.',
-    imageDescription: 'A refined teal and brass backgammon board with polished checkers and ivory dice',
-    name: 'Backgammon',
-    path: 'backgammon',
-    target: 'backgammon',
-  },
-  {
-    accent: '#7842ba',
-    art: connectFiveThumbnail,
-    badge: 'ONE MORE ROUND',
-    category: 'Five-in-a-row strategy',
-    description: 'Simple rules. Brilliant rivalries. Find your winning line.',
-    imageDescription: 'Black and ivory stones on a honey-wood Connect Five board',
-    name: 'Connect Five',
-    path: 'connect-five',
-    target: 'connect_five',
-  },
-  {
-    accent: '#bd3349',
-    art: checkersThumbnail,
-    badge: 'NEW TO THE ARCADE',
-    category: 'Classic board strategy',
-    description: 'Plan your jumps. Find your opening. Crown your next king.',
-    imageDescription: 'Charcoal and ivory checkers on a classic green and ivory board',
-    name: 'Checkers',
-    path: 'checkers',
-    target: 'checkers',
-  },
-  {
-    accent: '#278052',
-    art: reversiThumbnail,
-    badge: 'JUST ARRIVED',
-    category: 'Classic disk strategy',
-    description: 'One move. The whole board turns. Outflank, flip, and take the corners.',
-    imageDescription: 'Black and ivory Reversi disks on a classic green felt board',
-    name: 'Reversi',
-    path: 'reversi',
-    target: 'reversi',
-  },
-  {
-    accent: '#b4472e',
-    art: mancalaThumbnail,
-    badge: 'NEWEST ARRIVAL',
-    category: 'Count & capture strategy',
-    description: 'Sow your stones. Steal a turn. Capture what they leave open.',
-    imageDescription: 'A sculptural Mancala board and jewel-colored glass stones in a warm coral scene',
-    name: 'Mancala',
-    path: 'mancala',
-    target: 'mancala',
-  },
-  {
-    accent: '#2f5bd0',
-    art: dotsAndBoxesThumbnail,
-    badge: 'PEN-AND-PAPER CLASSIC',
-    category: 'Line-by-line strategy',
-    description: 'Draw a line. Close a box. Go again. Simple to start, sneaky to master.',
-    imageDescription: 'Porcelain pegs and blue and coral rods forming claimed boxes in a playful geometric scene',
-    name: 'Dots and Boxes',
-    path: 'dots-and-boxes',
-    target: 'dots_and_boxes',
-  },
-  {
-    accent: '#3257b8',
-    art: hexThumbnail,
-    badge: 'NO DRAWS, EVER',
-    category: 'Connection strategy',
-    description: 'One chain. Two edges. Block their path while you build yours.',
-    imageDescription:
-      'Ruby and cobalt glass stones centered on a crisp ivory honeycomb in a sleek close-up Hex composition',
-    name: 'Hex',
-    path: 'hex',
-    target: 'hex',
-  },
-];
+// A count of plays only helps a visitor choose once it is large enough to mean something
+const PLAYS_WORTH_SHOWING = 100;
+// Fewer plays than this in a week says nothing about which game members prefer
+const POPULAR_FROM = 3;
 
-const casinoGames = [
-  {
-    accent: '#8f713d',
-    art: blackjackThumbnail,
-    badge: 'BLACKJACK PAYS 3:2',
-    category: 'Classic casino cards',
-    description: 'Get closer to 21. Take another card, hold, or double down.',
-    imageDescription: 'An ace of spades and king of hearts on a green Blackjack table',
-    name: 'Blackjack',
-    path: 'blackjack',
-  },
-  {
-    accent: '#8b344b',
-    art: lanternFiveThumbnail,
-    badge: 'HAND PUZZLE',
-    category: 'Casino poker',
-    description: 'Spot the best possible hand in a puzzle, or play five-card poker.',
-    imageDescription: 'Two aces and a stack of chips lit by a brass lantern',
-    name: 'Lantern Five',
-    path: 'lantern-five',
-    puzzle: true,
-  },
-  {
-    accent: '#2438b8',
-    art: videoPokerThumbnail,
-    badge: 'JACKS OR BETTER',
-    category: 'Classic draw poker',
-    description: 'Five cards. One draw. Hold the right ones and chase the royal flush.',
-    imageDescription:
-      'A royal flush in spades on a royal-blue video poker cabinet with a red marquee and yellow lights',
-    name: 'Video Poker',
-    path: 'video-poker',
-  },
-  {
-    accent: '#6646aa',
-    art: lumenSwitchbackThumbnail,
-    badge: 'PATH PUZZLE',
-    category: 'Crystal maze',
-    description: 'Trace a beam through crystal rings. Can you predict its exit?',
-    imageDescription: 'A golden beam zigzagging through rings of cyan and violet prisms',
-    name: 'Lumen Switchback',
-    path: 'lumen-switchback',
-    puzzle: true,
-  },
-  {
-    accent: '#9f6433',
-    art: slotsThumbnail,
-    badge: 'UP TO 100× TOTAL RETURN',
-    category: 'Classic casino reels',
-    description: 'Choose your wager. Spin the reels. See your result in a moment.',
-    imageDescription: 'A cream, walnut, and brass slot machine against a rich burgundy backdrop',
-    name: 'Slots',
-    path: 'slots',
-  },
-  {
-    accent: '#27654a',
-    art: rouletteThumbnail,
-    badge: 'SINGLE-ZERO WHEEL',
-    category: 'Classic casino wheel',
-    description: 'Pick a number, color, or group. Let the wheel decide.',
-    imageDescription: 'A polished walnut and brass roulette wheel on an emerald green table',
-    name: 'Roulette',
-    path: 'roulette',
-  },
-];
+const Games: SFC = ({className}) => {
+  const [reward, setReward] = useState<number | null>(null);
+  const {failed, hub} = useGamesHub();
+  const isAuthenticated = useIsAuthenticated();
+  // The matches that wait for the visitor come first, so the first one found says the most about its game
+  const open = new Map<string, JumpRow>();
+  getOpenGames(hub).forEach((row) => open.set(row.game.id, open.get(row.game.id) ?? row));
+  const playedThisWeek = (game: CatalogGame) => hub?.plays[game.id]?.week ?? 0;
+  const [favorite] = [...BOARD_GAMES].sort((a, b) => playedThisWeek(b) - playedThisWeek(a));
 
-const Games: SFC = ({className}) => (
-  <S.Container {...analyticsArea('games')} className={className}>
-    <S.Content>
-      <S.Header>
-        <div>
-          <S.Eyebrow>THE THENEWBOSTON ARCADE</S.Eyebrow>
-          <S.Title>Great games. Good company.</S.Title>
-          <S.Intro>Your next favorite is a play away. Jump in, find your rhythm, and go for the win.</S.Intro>
-        </div>
-        <S.BrowserBadge>
-          <Icon aria-hidden="true" path={mdiWeb} size="18px" />
-          No downloads. Just play.
-        </S.BrowserBadge>
-      </S.Header>
-      <section aria-labelledby="featured-game-heading">
-        <S.SectionHeader>
+  // The one thing worth saying over a game's cover, for this visitor
+  const getBadge = (game: CatalogGame): GameTileProps['badge'] => {
+    const badge = open.get(game.id)?.badge;
+    if (badge) return badge.label === 'Their move' ? {label: 'In progress', tone: 'calm'} : badge;
+    if (game.fact) return {label: game.fact, tone: 'calm'};
+    if (game === favorite && playedThisWeek(game) >= POPULAR_FROM) {
+      return {icon: <Flame aria-hidden="true" size={12} />, label: 'Most played', tone: 'calm'};
+    }
+    return undefined;
+  };
+
+  const getCasinoNote = (game: CatalogGame) => {
+    if (isAuthenticated) return 'Verifiable results';
+    return game.puzzle ? 'Try a puzzle as a guest' : 'Sign in to play';
+  };
+
+  const getPlayedNote = (game: CatalogGame) => {
+    const played = hub?.plays[game.id]?.total ?? 0;
+    return played >= PLAYS_WORTH_SHOWING ? `${played.toLocaleString()} games played` : '1 or 2 players';
+  };
+
+  const renderReward = () => {
+    if (reward === null) return null;
+    return (
+      <S.Reward>
+        <Coins aria-hidden="true" size={15} />
+        {isAuthenticated
+          ? `Beat the computer, win ${reward.toLocaleString()} TNB`
+          : `Sign in to win ${reward.toLocaleString()} TNB a game`}
+      </S.Reward>
+    );
+  };
+
+  return (
+    <S.Container {...analyticsArea('games')} className={className}>
+      <S.Content>
+        <S.Header>
           <div>
-            <S.SectionTitle id="featured-game-heading">Find your next obsession</S.SectionTitle>
-            <S.SectionDescription>Shared worlds. Classic games. Endless ways to play.</S.SectionDescription>
+            <S.Eyebrow>The thenewboston arcade</S.Eyebrow>
+            <S.Title>Great games. Good company.</S.Title>
+            <S.Intro>
+              Fifteen games, right in your browser. Beat the computer, challenge a member, or build a country together.
+            </S.Intro>
           </div>
-          <S.GameCount>{games.length + 1} games</S.GameCount>
-        </S.SectionHeader>
-        <S.GameGrid>
-          <S.GameCard
-            {...analyticsTarget('tribes')}
-            $accent="#426b43"
-            aria-label="Tribes — explore the world"
-            onClick={() => captureAnalyticsEvent('game_selected', {game: 'tribes', source: 'games_hub'})}
-            to="/tribes"
-          >
-            <S.Artwork>
-              <S.Cover
-                alt="A sunlit stone-and-timber settlement with an open gateway and golden banner overlooking a turquoise river valley"
-                fetchPriority="high"
-                height={600}
-                src={tribesThumbnail}
-                width={900}
+          <S.Jump aria-label="Jump to a section">
+            <S.JumpLink {...analyticsTarget('jump_board_games')} href="#board-games-heading">
+              Board games <span>{BOARD_GAMES.length}</span>
+            </S.JumpLink>
+            <S.JumpLink {...analyticsTarget('jump_casino')} href="#casino-games-heading">
+              Casino <span>{CASINO_GAMES.length}</span>
+            </S.JumpLink>
+            <S.JumpLink {...analyticsTarget('jump_rewards')} href="#rewards">
+              Rewards
+            </S.JumpLink>
+          </S.Jump>
+        </S.Header>
+        <S.Spotlight>
+          <Billboard />
+          <JumpBackIn hub={hub} />
+        </S.Spotlight>
+        <section aria-labelledby="board-games-heading">
+          <S.SectionHeader>
+            <div>
+              <S.SectionTitle id="board-games-heading">
+                Board games <S.Count>{BOARD_GAMES.length} games</S.Count>
+              </S.SectionTitle>
+              <S.SectionDescription>Free to play. Take on the computer or challenge a member.</S.SectionDescription>
+            </div>
+            <S.RewardSlot aria-live="polite">{renderReward()}</S.RewardSlot>
+          </S.SectionHeader>
+          <S.BoardGrid>
+            {BOARD_GAMES.map((game) => (
+              <GameTile
+                badge={getBadge(game)}
+                game={game}
+                key={game.id}
+                resume={open.get(game.id)}
+                terms="Free to play"
+                termsNote={getPlayedNote(game)}
               />
-              <S.FeaturedBadge>A WORLD BUILT TOGETHER</S.FeaturedBadge>
-            </S.Artwork>
-            <S.GameDetails>
-              <S.Category>Team strategy tournaments</S.Category>
-              <S.GameTitle>Tribes</S.GameTitle>
-              <S.Description>
-                Gather your people. Build an economy. Choose your allies. Defend your country.
-              </S.Description>
-              <S.Tags>
-                <span>Join a country</span>
-                <span>Scheduled tournaments</span>
-              </S.Tags>
-              <S.CardFooter>
-                <S.FreeLabel>
-                  TNB economy<S.FreeNote>Uses your app wallet</S.FreeNote>
-                </S.FreeLabel>
-                <S.PlayLabel>Explore world</S.PlayLabel>
-              </S.CardFooter>
-            </S.GameDetails>
-          </S.GameCard>
-          {games.map((game) => (
-            <S.GameCard
-              {...analyticsTarget(game.target)}
-              $accent={game.accent}
-              aria-label={`${game.name} — play now`}
-              key={game.path}
-              onClick={() => captureAnalyticsEvent('game_selected', {game: game.target, source: 'games_hub'})}
-              to={`/${game.path}/home`}
-            >
-              <S.Artwork>
-                <S.Cover
-                  alt={game.imageDescription}
-                  decoding="async"
-                  height={800}
-                  loading="lazy"
-                  src={game.art}
-                  width={1200}
-                />
-                <S.FeaturedBadge>{game.badge}</S.FeaturedBadge>
-              </S.Artwork>
-              <S.GameDetails>
-                <S.Category>{game.category}</S.Category>
-                <S.GameTitle>{game.name}</S.GameTitle>
-                <S.Description>{game.description}</S.Description>
-                <S.Tags>
-                  <span>vs. Computer</span>
-                  <span>Multiplayer</span>
-                </S.Tags>
-                <S.CardFooter>
-                  <S.FreeLabel>
-                    Free<S.FreeNote>No install</S.FreeNote>
-                  </S.FreeLabel>
-                  <S.PlayLabel>Play now</S.PlayLabel>
-                </S.CardFooter>
-              </S.GameDetails>
-            </S.GameCard>
-          ))}
-        </S.GameGrid>
-      </section>
-      <GameFund />
-      <section aria-labelledby="casino-games-heading">
-        <S.SectionHeader>
-          <div>
-            <S.SectionTitle id="casino-games-heading">Casino games</S.SectionTitle>
-            <S.SectionDescription>TNB wagers. Every accepted bet has its payout covered.</S.SectionDescription>
-          </div>
-          <S.GameCount>{casinoGames.length} games · TNB wagers</S.GameCount>
-        </S.SectionHeader>
-        <S.GameGrid>
-          {casinoGames.map((game) => (
-            <S.GameCard
-              {...analyticsTarget(getGameId(game.path))}
-              $accent={game.accent}
-              aria-label={`${game.name} — play with TNB`}
-              key={game.path}
-              onClick={() => captureAnalyticsEvent('game_selected', {game: getGameId(game.path), source: 'games_hub'})}
-              to={`/${game.path}/home`}
-            >
-              <S.Artwork>
-                <S.Cover
-                  alt={game.imageDescription}
-                  decoding="async"
-                  height={600}
-                  loading="lazy"
-                  src={game.art}
-                  width={900}
-                />
-                <S.FeaturedBadge>{game.badge}</S.FeaturedBadge>
-              </S.Artwork>
-              <S.GameDetails>
-                <S.Category>{game.category}</S.Category>
-                <S.GameTitle>{game.name}</S.GameTitle>
-                <S.Description>{game.description}</S.Description>
-                <S.Tags>
-                  <span>Single player</span>
-                  <span>Verifiable results</span>
-                </S.Tags>
-                <S.CardFooter>
-                  <S.FreeLabel>
-                    TNB wagers<S.FreeNote>{game.puzzle ? 'Try a puzzle as a guest' : 'Sign in to play'}</S.FreeNote>
-                  </S.FreeLabel>
-                  <S.PlayLabel>Play now</S.PlayLabel>
-                </S.CardFooter>
-              </S.GameDetails>
-            </S.GameCard>
-          ))}
-        </S.GameGrid>
-      </section>
-      <S.About aria-label="The games experience">
-        <S.AboutItem>
-          <S.AboutIcon aria-hidden="true" path={mdiGamepadVariantOutline} size="24px" />
-          <div>
-            <S.AboutTitle>Try it. Love it. Play again.</S.AboutTitle>
-            <S.AboutText>Play the computer with no account required.</S.AboutText>
-          </div>
-        </S.AboutItem>
-        <S.AboutItem>
-          <S.AboutIcon aria-hidden="true" path={mdiTrophyOutline} size="24px" />
-          <div>
-            <S.AboutTitle>Make your wins count.</S.AboutTitle>
-            <S.AboutText>Create an account to earn funded rewards and challenge friends.</S.AboutText>
-          </div>
-        </S.AboutItem>
-      </S.About>
-    </S.Content>
-  </S.Container>
-);
+            ))}
+          </S.BoardGrid>
+        </section>
+        <S.Rewards id="rewards">
+          <GameFund onRewardChange={setReward} />
+          <Players failed={failed} hub={hub} />
+        </S.Rewards>
+        <section aria-labelledby="casino-games-heading">
+          <S.SectionHeader>
+            <div>
+              <S.SectionTitle id="casino-games-heading">
+                Casino <S.Count>{CASINO_GAMES.length} games · TNB wagers</S.Count>
+              </S.SectionTitle>
+              <S.SectionDescription>Wager TNB. Every accepted bet has its payout covered.</S.SectionDescription>
+            </div>
+          </S.SectionHeader>
+          <S.CasinoGrid>
+            {CASINO_GAMES.map((game) => (
+              <GameTile
+                badge={getBadge(game)}
+                game={game}
+                key={game.id}
+                resume={open.get(game.id)}
+                terms="TNB wagers"
+                termsNote={getCasinoNote(game)}
+              />
+            ))}
+          </S.CasinoGrid>
+        </section>
+        <S.About aria-label="The games experience">
+          <S.AboutItem>
+            <MonitorSmartphone aria-hidden="true" size={22} />
+            <div>
+              <S.AboutTitle>No downloads. Just play.</S.AboutTitle>
+              <S.AboutText>Every game runs in your browser, on a phone or a desktop.</S.AboutText>
+            </div>
+          </S.AboutItem>
+          <S.AboutItem>
+            <Gamepad2 aria-hidden="true" size={22} />
+            <div>
+              <S.AboutTitle>Try it. Love it. Play again.</S.AboutTitle>
+              <S.AboutText>Play the computer with no account required.</S.AboutText>
+            </div>
+          </S.AboutItem>
+          <S.AboutItem>
+            <Trophy aria-hidden="true" size={22} />
+            <div>
+              <S.AboutTitle>Make your wins count.</S.AboutTitle>
+              <S.AboutText>Create an account to earn funded rewards and challenge friends.</S.AboutText>
+            </div>
+          </S.AboutItem>
+        </S.About>
+      </S.Content>
+    </S.Container>
+  );
+};
 
 export default Games;
