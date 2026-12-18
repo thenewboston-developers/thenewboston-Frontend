@@ -1,9 +1,9 @@
 import {useSelector} from 'react-redux';
 import {useLocation} from 'react-router-dom';
-import {Bell, ChartCandlestick, Gamepad2, House, LogIn, LogOut, UserRound, Wallet} from 'lucide-react';
+import {Bell, ChartCandlestick, Gamepad2, House, LogIn, LogOut, Mail, UserRound, Wallet} from 'lucide-react';
 
 import logo from 'assets/logo192.png';
-import {PATH_AUTHENTICATION, PATH_GAMES, PATH_HOME} from 'constants/paths';
+import {PATH_AUTHENTICATION, PATH_GAMES, PATH_HOME, PATH_MESSAGES} from 'constants/paths';
 import {useIsAuthenticated} from 'hooks';
 import {Coins} from 'layouts/Main/icons';
 import {getSelf} from 'selectors/state';
@@ -65,7 +65,8 @@ const LeftNav: SFC = ({className}) => {
     );
   };
 
-  // Notifications, the profile and the wallets belong to a member, so signed-out visitors only see the public sections
+  // Notifications, messages, the profile and the wallets belong to a member, so signed-out visitors only see the
+  // public sections
   const renderMenu = () => {
     return (
       <S.Menu aria-label="Main">
@@ -74,6 +75,11 @@ const LeftNav: SFC = ({className}) => {
         {isAuthenticated && (
           <MenuLink icon={Bell} rootPath="/notifications" text="Notifications" to="/notifications">
             <BadgeCount />
+          </MenuLink>
+        )}
+        {isAuthenticated && (
+          <MenuLink icon={Mail} rootPath={PATH_MESSAGES} text="Messages" to={PATH_MESSAGES}>
+            <BadgeCount of="messages" />
           </MenuLink>
         )}
         <MenuLink icon={ChartCandlestick} rootPath="/exchange" text="Exchange" to="/exchange" />

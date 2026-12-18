@@ -6,6 +6,15 @@ import {store} from 'store';
 import {hideChatBubble, hideChatBubblesOf, showChatBubble, updateChatBubble} from 'store/chatBubbles';
 import {setComment, unsetComment} from 'store/comments';
 import {upsertChallenge, upsertMatch} from 'store/connectFive';
+import {
+  clearDirectMessageTyping,
+  receiveDirectMessage,
+  removeDirectMessage,
+  setDirectMessageConversation,
+  setDirectMessageTyping,
+  setTotalUnreadDirectMessageCount,
+  updateDirectMessage,
+} from 'store/directMessages';
 import {setExchangeOrder} from 'store/exchangeOrders';
 import {setCurrentDeployment, setUpdateAvailable} from 'store/frontendDeployments';
 import {setNotification, setTotalUnreadCount, unsetNotification} from 'store/notifications';
@@ -16,7 +25,13 @@ import {processTrade} from 'store/tradePriceChartData';
 import {setTrade} from 'store/trades';
 import {setWallet} from 'store/wallets';
 import {AppDispatch, Comment, Notification, Post, RootState} from 'types';
+import {Conversation, DirectMessage} from 'types/directMessages';
 import {FrontendDeployment} from 'types/frontendDeployment';
+import {
+  getDirectMessageBubbleKey,
+  isReadingConversation as isReadingDirectMessages,
+  TYPING_LIFETIME,
+} from 'utils/directMessages';
 import {announceTribesMessage, getConversationKey, isReadingConversation} from 'utils/tribesChat';
 
 // A notification the page has not seen before is news only if it is this recent. One that is older was rewritten,
@@ -135,6 +150,60 @@ const handleDeleteNotification = (dispatch: AppDispatch, socketData: any) => {
   }
 };
 
+/**
+ * Something happened in one of the member's private conversations. Every event carries the conversation the way this
+ * member sees it, and how many messages they have not read in all.
+ */
+const handleDirectMessageEvent = (
+  dispatch: AppDispatch,
+  socketData: {
+    conversation: Conversation;
+    message?: DirectMessage;
+    message_id?: number;
+    total_unread_count: number;
+    type: SocketDataType;
+  },
+) => {
+  const {message, message_id, total_unread_count, type} = socketData;
+  const userId = socketData.conversation.user.id;
+  const bubbleKey = getDirectMessageBubbleKey(userId);
+  const {chatBubbles, self} = store.getState() as RootState;
+  const isIncoming = type === SocketDataType.CREATE_DIRECT_MESSAGE && message?.sender === userId;
+  // A message that arrives in front of the member is read as it appears. The page says so to the API a moment
+  // later, and the counts would only flicker until then.
+  const isReading = isIncoming && isReadingDirectMessages(userId);
+  const conversation = isReading ? {...socketData.conversation, unread_count: 0} : socketData.conversation;
+
+  if (type === SocketDataType.CREATE_DIRECT_MESSAGE && message) {
+    dispatch(receiveDirectMessage({conversation, message}));
+  } else if (type === SocketDataType.UPDATE_DIRECT_MESSAGE && message) {
+    dispatch(updateDirectMessage({conversation, message}));
+  } else if (type === SocketDataType.DELETE_DIRECT_MESSAGE && message_id) {
+    dispatch(removeDirectMessage({conversation, messageId: message_id, userId}));
+  } else {
+    dispatch(setDirectMessageConversation(conversation));
+  }
+
+  if (!isReading) dispatch(setTotalUnreadDirectMessageCount(total_unread_count));
+
+  // The pop-up follows what is unread: it appears with a new message from the other member, says what the latest
+  // message says now, and goes once the conversation is read, here or on another device
+  const lastMessage = conversation.last_message;
+  if (!conversation.unread_count || !lastMessage || lastMessage.sender === self.id) {
+    dispatch(hideChatBubble(bubbleKey));
+    return;
+  }
+  const payload = {
+    message_preview: lastMessage.content,
+    notification_type: 'DIRECT_MESSAGE' as const,
+    unread_count: conversation.unread_count,
+    user: conversation.user,
+  };
+  if (isIncoming) dispatch(showChatBubble({key: bubbleKey, payload, shownAt: Date.now()}));
+  else if (chatBubbles.bubbles.some(({key}) => key === bubbleKey))
+    dispatch(updateChatBubble({key: bubbleKey, payload}));
+};
+
 const handleDeploymentUpdate = (dispatch: AppDispatch, deployment: FrontendDeployment) => {
   const storedTimestamp = localStorage.getItem(DEPLOYMENT_TIMESTAMP);
 
@@ -217,6 +286,19 @@ const rootRouter = (dispatch: AppDispatch, event: MessageEvent) => {
     handleCreateNotification(dispatch, socketData);
   } else if (type === SocketDataType.CREATE_TRADE) {
     handleCreateTrade(dispatch, socketData);
+  } else if (
+    [
+      SocketDataType.CREATE_DIRECT_MESSAGE,
+      SocketDataType.DELETE_DIRECT_MESSAGE,
+      SocketDataType.UPDATE_CONVERSATION,
+      SocketDataType.UPDATE_DIRECT_MESSAGE,
+    ].includes(type)
+  ) {
+    handleDirectMessageEvent(dispatch, socketData);
+  } else if (type === SocketDataType.UPDATE_DIRECT_MESSAGE_TYPING) {
+    const typing = {until: Date.now() + TYPING_LIFETIME, userId: socketData.user_id};
+    dispatch(setDirectMessageTyping(typing));
+    window.setTimeout(() => dispatch(clearDirectMessageTyping(typing)), TYPING_LIFETIME);
   } else if (type === SocketDataType.DELETE_NOTIFICATION) {
     handleDeleteNotification(dispatch, socketData);
   } else if (type === SocketDataType.UPDATE_FRONTEND_DEPLOYMENT) {

@@ -1,6 +1,6 @@
 import {useEffect, useState} from 'react';
 import {useDispatch, useSelector} from 'react-redux';
-import {useParams} from 'react-router-dom';
+import {useNavigate, useParams} from 'react-router-dom';
 
 import {createFollower, deleteFollower, getFollowers} from 'api/followers';
 import DefaultAvatar from 'assets/default-avatar.svg';
@@ -14,6 +14,7 @@ import ProfileEditModal from 'modals/ProfileEditModal';
 import SendModal from 'modals/SendModal';
 import {getSelf, getUserStats as getUserStatsState} from 'selectors/state';
 import {AppDispatch, SFC} from 'types';
+import {getMessagesPath} from 'utils/directMessages';
 import {formatNumber} from 'utils/numbers';
 import {displayErrorToast} from 'utils/toasts';
 
@@ -26,6 +27,7 @@ const UserDetails: SFC = ({className}) => {
   const [sendModalIsOpen, toggleSendModal] = useToggle(false);
   const {id} = useParams();
   const dispatch = useDispatch<AppDispatch>();
+  const navigate = useNavigate();
   const requireAuthentication = useRequireAuthentication();
   const self = useSelector(getSelf);
   const user = useUser(id);
@@ -85,6 +87,11 @@ const UserDetails: SFC = ({className}) => {
     }
   };
 
+  const handleMessageButtonClick = () => {
+    if (!userId || !requireAuthentication(`message ${user?.username || 'this member'}`)) return;
+    navigate(getMessagesPath(userId));
+  };
+
   const handleSendButtonClick = () => {
     if (!requireAuthentication(`send coins to ${user?.username || 'this member'}`)) return;
     toggleSendModal();
@@ -118,6 +125,11 @@ const UserDetails: SFC = ({className}) => {
         text={selfFollowing ? 'Unfollow' : 'Follow'}
       />
     );
+  };
+
+  const renderMessageButton = () => {
+    if (self.id === userId) return null;
+    return <S.Button color={ButtonColor.secondary} onClick={handleMessageButtonClick} text="Message" />;
   };
 
   const renderSendButton = () => {
@@ -176,6 +188,7 @@ const UserDetails: SFC = ({className}) => {
           {renderStatsAndBalance()}
           <S.ButtonGroup>
             {renderEditProfileButton()}
+            {renderMessageButton()}
             {renderSendButton()}
             {renderFollowButton()}
           </S.ButtonGroup>

@@ -55,6 +55,18 @@ const mention: ChatBubble = {
   shownAt: 1,
 };
 
+const letter = (changes: object = {}, key = 'directMessage:8'): ChatBubble => ({
+  key,
+  payload: {
+    message_preview: 'Are you around?',
+    notification_type: 'DIRECT_MESSAGE',
+    unread_count: 1,
+    user: {avatar: null, avatar_thumbnail: null, id: 8, username: 'ada'},
+    ...changes,
+  } as ChatBubble['payload'],
+  shownAt: 1,
+});
+
 let container: HTMLDivElement;
 let root: Root;
 let store: ReturnType<typeof makeStore>;
@@ -191,4 +203,33 @@ test('keeps the newest three and leads to the rest', async () => {
   await click(button('2 more conversations · See all'));
   expect(address()).toBe('/notifications');
   expect(container.querySelector('section')).toBeNull();
+});
+
+test('shows a direct message with who wrote it and leads to the conversation', async () => {
+  await show(letter({unread_count: 3}));
+
+  const [bubble] = bubbles();
+  expect(bubble).toHaveTextContent('Direct message');
+  expect(bubble).toHaveTextContent('ada');
+  expect(bubble).toHaveTextContent('Are you around?');
+  expect(bubble).toHaveTextContent('3 new messages');
+  // A member without a picture is shown by their initial
+  expect(bubble.querySelector('[data-initial="A"]')).not.toBeNull();
+  await click(button('Reply'));
+  expect(address()).toBe('/messages/8');
+  expect(updateNotification).not.toHaveBeenCalled();
+  expect(bubbles()).toHaveLength(0);
+});
+
+test('leads to the messages when only direct messages wait behind the newest three', async () => {
+  await show(
+    letter({}, 'directMessage:8'),
+    letter({user: {...eve, avatar_thumbnail: null}}, 'directMessage:9'),
+    chat({}, '3:2:2', 1),
+    chat({from_tribe: canada}, '3:2:4', 2),
+    chat({tournament_id: 5}, '5:2:2', 3),
+  );
+
+  await click(button('2 more conversations · See all'));
+  expect(address()).toBe('/messages');
 });

@@ -53,6 +53,8 @@ const routes = [
   '/sign-in',
   '/logout',
   '/notifications',
+  '/messages',
+  '/messages/:id',
   '/checkers/home',
   '/checkers/matches/:id',
   '/hex/home',

@@ -13,6 +13,7 @@ const getAuthenticationAction = (intent: string): string => {
   if (intent === 'create your own currency') return 'currency_create';
   if (intent === 'like this post') return 'post_like';
   if (intent.startsWith('follow ')) return 'member_follow';
+  if (intent.startsWith('message ')) return 'member_message';
   if (intent.startsWith('send coins to ')) return 'coins_send';
   return 'member_action';
 };

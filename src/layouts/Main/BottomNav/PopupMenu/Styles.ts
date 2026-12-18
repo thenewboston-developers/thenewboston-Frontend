@@ -76,6 +76,23 @@ export const MenuOption = styled.button<{$isActive: boolean}>`
   }
 `;
 
+export const OptionCount = styled.span`
+  align-items: center;
+  background: ${colors.accent};
+  border-radius: ${radii.pill};
+  color: ${colors.white};
+  display: inline-flex;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  font-weight: ${fonts.weight.semiBold};
+  height: 18px;
+  justify-content: center;
+  line-height: 1;
+  margin-left: auto;
+  min-width: 18px;
+  padding: 0 6px;
+`;
+
 export const OptionLabel = styled.span`
   white-space: nowrap;
 `;

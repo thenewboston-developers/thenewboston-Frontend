@@ -17,6 +17,7 @@ import {
   PATH_LEGACY_FEED,
   PATH_LUMEN_SWITCHBACK,
   PATH_MANCALA,
+  PATH_MESSAGES,
   PATH_NOTIFICATIONS,
   PATH_POST_DETAIL,
   PATH_PROFILE,
@@ -57,6 +58,7 @@ const PAGE_TITLES: [string, string][] = [
   [PATH_AUTHENTICATION.SIGN_IN, 'Sign In'],
   [PATH_AUTHENTICATION.LOGOUT, 'Sign Out'],
   [PATH_GAMES, 'Games'],
+  [PATH_MESSAGES, 'Messages'],
   [PATH_NOTIFICATIONS, 'Notifications'],
   ['/connect-five/leaderboard', 'Leaderboard | Connect Five'],
   ['/currencies/home', 'Currencies'],
@@ -112,6 +114,12 @@ const getTitle = (pathname: string, search: string, state: RootState): string | 
     const name = user?.username || `Profile #${profile.params.id}`;
     const section = PROFILE_TITLES.get((profile.params['*'] || '').replace(/\/$/, '').toLowerCase());
     return section ? `${section} | ${name}` : name;
+  }
+
+  const conversation = matchPath(`${PATH_MESSAGES}/:userId`, pathname);
+  if (conversation?.params.userId) {
+    const name = state.directMessages.conversations[conversation.params.userId]?.user.username;
+    return name ? `${name} | Messages` : 'Messages';
   }
 
   const currencyPage = matchPath('/currencies/:id', pathname);
