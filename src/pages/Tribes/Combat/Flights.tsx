@@ -3,6 +3,7 @@ import {TribesPanelProps} from 'types/tribes';
 import {count, date, duration, label, tribeName} from '../common';
 import * as S from '../Styles';
 
+import {targetName} from './capital';
 import Forecast from './Forecast';
 
 const Flights = ({
@@ -29,8 +30,8 @@ const Flights = ({
               {tribeName(state, attack.attacker_id)} → {tribeName(state, attack.target_tribe_id)}
             </h3>
             <p>
-              {label(attack.target_item)} · lands in {duration(Math.max(0, Date.parse(attack.lands_at) - now) / 1000)} (
-              {date(attack.lands_at)})
+              {targetName(attack.target_item)} · lands in{' '}
+              {duration(Math.max(0, Date.parse(attack.lands_at) - now) / 1000)} ({date(attack.lands_at)})
             </p>
             <S.Hint>
               {attack.weapons.map((weapon) => `${label(weapon.item)} (${count(weapon.damage)})`).join(' + ')}

@@ -4,6 +4,7 @@ import {TribesPanelProps} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
 import CareerResult from '../Career/CareerResult';
+import {targetName} from '../Combat/capital';
 import Forecast from '../Combat/Forecast';
 import {count, date, label, tribeName} from '../common';
 import EmptyState from '../components/EmptyState';
@@ -12,17 +13,20 @@ import Flag from '../components/Flag';
 import {AWARD_KINDS, wonAwards} from './awardKinds';
 import Awards from './Awards';
 import {podiumSteps} from './podium';
-import {signed, standingsFor} from './standings';
+import {decidingFigure, hasTiebreaks, placedBy, signed, standingsFor} from './standings';
 import * as S from './Styles';
 
 const StandingsTable = ({go, state, tribe}: Pick<TribesPanelProps, 'go' | 'state' | 'tribe'>) => {
   const standings = standingsFor(state);
+  const tiebreaks = hasTiebreaks(standings);
   return (
     <S.Card>
       <h2>{state.tournament.status === 'finished' ? 'Final standings' : 'Running standings'}</h2>
       <S.Muted>
-        Score is health taken from rival weapons and production buildings minus health lost by your own. Damage to
-        defenses never counts.
+        Score is health taken from rival capitals, weapons and production buildings minus health lost by your own.
+        Damage to defenses never counts.
+        {tiebreaks &&
+          ' Countries level on score are placed by the land they hold, then by the goods they have produced.'}
       </S.Muted>
       {!standings.length ? (
         <S.Muted>Scores appear when the tournament begins.</S.Muted>
@@ -36,18 +40,30 @@ const StandingsTable = ({go, state, tribe}: Pick<TribesPanelProps, 'go' | 'state
                 <th>Score</th>
                 <th>Dealt</th>
                 <th>Received</th>
+                {tiebreaks && (
+                  <>
+                    <th title="Plots of land and sea the country holds. Places countries level on score.">Land held</th>
+                    <th title="Units of goods gathered and made since kickoff. Places countries level on score and land.">
+                      Goods produced
+                    </th>
+                  </>
+                )}
               </tr>
             </thead>
             <tbody>
               {standings.map((row) => {
                 const country = state.tribes.find((entry) => entry.id === row.tribe_id);
+                const placed = placedBy(row);
                 return (
                   <S.Standing $own={row.tribe_id === tribe?.id} key={row.tribe_id}>
                     <td>#{row.rank}</td>
                     <td>
                       <S.Side>
                         <Flag code={country?.country_code} name={row.name} size={24} />
-                        {row.name}
+                        <div>
+                          {row.name}
+                          {placed && <small>{placed}</small>}
+                        </div>
                       </S.Side>
                     </td>
                     <td>
@@ -55,6 +71,12 @@ const StandingsTable = ({go, state, tribe}: Pick<TribesPanelProps, 'go' | 'state
                     </td>
                     <td>{count(row.outgoing)}</td>
                     <td>{count(row.incoming)}</td>
+                    {tiebreaks && (
+                      <>
+                        <S.Decider $decides={row.decided_by === 'territory'}>{count(row.territory ?? 0)}</S.Decider>
+                        <S.Decider $decides={row.decided_by === 'production'}>{count(row.production ?? 0)}</S.Decider>
+                      </>
+                    )}
                   </S.Standing>
                 );
               })}
@@ -119,6 +141,7 @@ const History = ({go, state, tribe}: TribesPanelProps) => {
                 </S.Winners>
                 <S.StepScore $shared={rows.length > 1}>
                   {rows.length > 1 ? `Tied at ${signed(rows[0].score)} net` : `${signed(rows[0].score)} net`}
+                  {rows.length === 1 && decidingFigure(rows[0]) && <span>{decidingFigure(rows[0])}</span>}
                 </S.StepScore>
                 <S.Pedestal $rank={rank}>{rank}</S.Pedestal>
               </S.Step>
@@ -145,7 +168,7 @@ const History = ({go, state, tribe}: TribesPanelProps) => {
               {tribeName(state, attack.attacker_id)} → {tribeName(state, attack.target_tribe_id)}
             </h3>
             <S.Muted>
-              {label(attack.target_item)} · {date(attack.lands_at)} · attack #{attack.id}
+              {targetName(attack.target_item)} · {date(attack.lands_at)} · attack #{attack.id}
             </S.Muted>
             <p>Sent: {attack.weapons.map((weapon) => `${label(weapon.item)} (${count(weapon.damage)})`).join(' + ')}</p>
             <S.Badge>

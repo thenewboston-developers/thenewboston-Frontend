@@ -6,7 +6,8 @@
 //
 // Two places are whole pages, and open for anyone who clicks them. A marketplace opens the market, which is the same
 // one in every country. A town hall opens its country's government to a citizen, and the country's card to a visitor,
-// who can join there.
+// who can join there. Either way it opens with the country's capital: the health it has left and, for a rival's
+// leader, the plan of an attack on it.
 
 import {MouseEvent, useEffect, useRef} from 'react';
 import {X} from 'lucide-react';
@@ -14,6 +15,8 @@ import {X} from 'lucide-react';
 import {Tribe, TribesAccount, TribesBuilding, TribesPanelProps, TribesState} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
+import {isCapital} from '../Combat/capital';
+import CapitalCard from '../Combat/CapitalCard';
 import {count, isFacility, isStore, isTown, label, plural} from '../common';
 import Coins from '../Inventory/Coins';
 import DepotPanel from '../Inventory/DepotPanel';
@@ -169,7 +172,19 @@ const Place = ({
     if (item === 'marketplace') return <Market {...panel} />;
     if (item === 'town_hall') {
       if (!owner) return null;
-      return own ? <Government {...panel} tribe={owner} /> : <Visit {...panel} country={owner} />;
+      return (
+        <>
+          {isCapital(catalog, item) && (
+            <CapitalCard
+              {...panel}
+              hall={building}
+              owner={owner}
+              plot={state.plots.find((entry) => entry.id === plotId)}
+            />
+          )}
+          {own ? <Government {...panel} tribe={owner} /> : <Visit {...panel} country={owner} />}
+        </>
+      );
     }
     if (item === 'shipping_depot') return <DepotPanel {...panel} start={goods} />;
     if (isStore(item)) return <StorePanel {...panel} store={item} />;

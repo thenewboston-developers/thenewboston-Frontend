@@ -43,6 +43,9 @@ interface Moment {
   selfId: number | null;
 }
 
+// What placed a country among those level with it on score. Countries that share a place have nothing to name.
+const DECIDERS: {[decider: string]: string | undefined} = {production: 'goods produced', territory: 'land held'};
+
 const ELECTION_NOTES: {[outcome: string]: string} = {
   most_votes: 'Every ballot is now public.',
   no_votes: 'Nobody voted, so the leader was picked at random from the citizens.',
@@ -103,6 +106,9 @@ const getList = (parts: string[]) =>
 const getOrdinal = (value: number) => `${value.toLocaleString()}${ORDINAL_SUFFIXES[ORDINAL_RULES.select(value)]}`;
 
 const getPlural = (value: number, noun: string) => `${value.toLocaleString()} ${noun}${value === 1 ? '' : 's'}`;
+
+// What an attack was aimed at. Only a capital is ever attacked at a town hall.
+const getTargetName = (item: string) => (item === 'town_hall' ? 'capital' : item.replace(/_/g, ' '));
 
 // How a request to join ended, for whoever it was waiting for. Nothing while it still waits.
 const getRequestOutcome = (status: TribesRequestStatus, acceptedText: string): NotificationOutcome | undefined => {
@@ -230,7 +236,7 @@ export const getTribesView = (
       };
     case NotificationType.TRIBES_ATTACK_INCOMING: {
       const timeLeft = new Date(payload.lands_at).getTime() - now;
-      const item = payload.target_item.replace(/_/g, ' ');
+      const item = getTargetName(payload.target_item);
       return {
         action: {isPrimary: timeLeft > 0, text: timeLeft > 0 ? 'Defend plot' : 'See the result'},
         badge: {icon: mdiSwordCross, kind: 'alert'},
@@ -261,7 +267,7 @@ export const getTribesView = (
         summary: (
           <>
             {renderCountry(payload.attacker, false)} attacked {payload.defender.name}’s{' '}
-            {payload.target_item.replace(/_/g, ' ')}
+            {getTargetName(payload.target_item)}
           </>
         ),
       };
@@ -563,7 +569,13 @@ export const getTribesView = (
 
       // An award this page has no name for yet is left out
       const awards = (payload.awards ?? []).map(awardTitle).filter((title): title is string => !!title);
-      const notes = [awards.length ? `You won ${getList(awards)}.` : '', getCareerNote(payload.career)].filter(Boolean);
+      // What placed the country among those level with it on score
+      const decided = payload.decided_by ? DECIDERS[payload.decided_by] : undefined;
+      const notes = [
+        decided && `Level on score, placed by ${decided}.`,
+        awards.length > 0 && `You won ${getList(awards)}.`,
+        getCareerNote(payload.career),
+      ].filter(Boolean);
 
       return {
         action: {text: 'See the report'},

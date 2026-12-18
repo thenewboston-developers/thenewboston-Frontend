@@ -3,6 +3,14 @@ import styled from 'styled-components';
 import {Actions as UActions} from '../Styles';
 import {easing, fonts, palette, shadows} from '../theme';
 
+// A capital's health bar and the button that opens it, at the end of its row
+export const CapitalEnd = styled.div`
+  align-items: center;
+  display: flex;
+  flex-shrink: 0;
+  gap: 14px;
+`;
+
 // The buttons that close a card, set off from what is said above them
 export const CardActions = styled(UActions)`
   margin-top: 14px;

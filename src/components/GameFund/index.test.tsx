@@ -74,7 +74,7 @@ it('leads with winning coins and opens contributions only from the small link', 
   expect(container).toHaveTextContent('Play for fun.Win real coins.');
   expect(container).toHaveTextContent('+10TNB');
   expect(container).toHaveTextContent('Rewards available');
-  expect(container.querySelector('a')).toHaveAttribute('href', '#featured-game-heading');
+  expect(container.querySelector('a')).toHaveAttribute('href', '#board-games-heading');
   expect(container.querySelector('input')).toBeNull();
   expect(container.querySelector('[role="dialog"]')).toBeNull();
   act(() => button('Contribute to the reward pool').click());
@@ -116,6 +116,23 @@ it('does not imply rewards are available before loading or on failure and suppor
   expect(container).not.toHaveTextContent('+10');
   await act(async () => button('Refresh fund balance').click());
   expect(container).toHaveTextContent('Rewards available');
+});
+
+it('tells the page what a win pays only while the fund can pay it', async () => {
+  jest.useFakeTimers();
+  const onRewardChange = jest.fn();
+  await act(async () => root.render(<GameFund onRewardChange={onRewardChange} />));
+  expect(onRewardChange.mock.calls).toEqual([[null], [10]]);
+  (getGameFund as jest.Mock).mockResolvedValueOnce({...fund, available: false, balance: 0, wins_remaining: 0});
+  await act(async () => jest.advanceTimersByTime(30000));
+  expect(onRewardChange).toHaveBeenLastCalledWith(null);
+  (getGameFund as jest.Mock).mockResolvedValueOnce({...fund, reward_amount: 25});
+  await act(async () => jest.advanceTimersByTime(30000));
+  expect(onRewardChange).toHaveBeenLastCalledWith(25);
+  // A balance that could not be refreshed promises nothing
+  (getGameFund as jest.Mock).mockRejectedValueOnce(new Error('Offline'));
+  await act(async () => jest.advanceTimersByTime(30000));
+  expect(onRewardChange).toHaveBeenLastCalledWith(null);
 });
 
 it('marks previously loaded data as stale after a failed refresh', async () => {

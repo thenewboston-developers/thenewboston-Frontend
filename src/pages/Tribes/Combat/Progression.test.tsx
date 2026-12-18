@@ -46,7 +46,7 @@ test('category labels say which defenses stop an attack and identify fire and nu
   expect(categoryText(state.catalog, 'stone_wall')).toBe('Stops: Ground');
   expect(categoryText(state.catalog, 'stake_fence')).toBe('Stops: Ground · Burns');
   expect(categoryText(state.catalog, 'nuclear_missile')).toContain(
-    'Nuclear: hits every weapon and production building',
+    'Nuclear: hits every weapon, production building and capital',
   );
   state.catalog.units.catapult.fire = true;
   expect(categoryText(state.catalog, 'catapult')).toContain('Fire: bypasses wooden defenses');

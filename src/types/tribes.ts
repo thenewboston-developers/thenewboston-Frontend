@@ -183,6 +183,14 @@ export interface Tribe {
   // The plot the country's town stands on: its warehouse, food store, treasury, shipping depot, marketplace and town
   // hall. Chosen at kickoff, and it never changes.
   capital_id?: number | null;
+  // The country's capital as a target: its town hall, where it stands and the health it has left. Every country's is
+  // public. Null before kickoff, and left out by a server whose capitals cannot be attacked.
+  capital?: TribesCapital | null;
+  // Plots of land and sea the country holds, and units of goods it has produced since kickoff. They place countries
+  // that are level on score. Left out by a server that does not count them, and `produced` by a tournament that
+  // ended before goods were counted.
+  territory?: number;
+  produced?: number;
   // Where the country's one warehouse, food store, treasury, shipping depot, marketplace, town hall, furnace and
   // workshop stand. A furnace or workshop it has not built is null. A town building the game's server does not know
   // is null or left out. Sent only for the viewer's own country.
@@ -192,6 +200,15 @@ export interface Tribe {
   // What the country's furnace, workshop and plants keep making by themselves. Sent only for the viewer's own
   // country, and left out by a server that has no standing work.
   orders?: TribesStandingOrder[] | null;
+}
+// A capital stands or falls with its town hall. Its health never comes back, and at zero it has fallen.
+export interface TribesCapital {
+  building_id: number;
+  health: number;
+  max_health: number;
+  plot_id: number;
+  // An attack is on its way to it
+  targeted: boolean;
 }
 export type TribesSiteName =
   | 'food_store'
@@ -579,6 +596,13 @@ export interface TribesStanding {
   score: number;
   rank: number;
   attacks: TribesAttack[];
+  // What places countries that are level on score: plots the country holds, then units of goods produced. Left out
+  // of results that were settled before these placed anyone.
+  territory?: number;
+  production?: number;
+  // What placed this country among those with its score: the first figure that told it apart from all of them, or
+  // `tied` when it shares its place. Null when no other country has its score.
+  decided_by?: 'production' | 'territory' | 'tied' | null;
 }
 // One citizen's place in an award
 export interface TribesAwardRow {
@@ -664,6 +688,9 @@ export interface TribesState {
     town?: string[];
     // The town buildings that have a single level, so they are never upgraded
     unlevelled?: string[];
+    // The building every country's capital stands or falls with, and the health it has from kickoff. Left out by a
+    // server whose capitals cannot be attacked.
+    capital?: {health: number; item: string};
     // What each level of a warehouse or food store holds
     store_room?: Record<TribesStore, number>;
     // A food store's first level holds this much for each citizen the country began with, when that is more

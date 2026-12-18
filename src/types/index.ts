@@ -31,7 +31,7 @@ import {CreateUserRequest, CreateUserResponse, UserReadSerializer} from 'types/a
 import {UserStatsSerializer} from 'types/api/userStats';
 import {UserWallet} from 'types/api/userWallets';
 import {CreateWalletRequest, DepositResponse, WithdrawRequest, WithdrawResponse} from 'types/api/wallets';
-import {AssetPair, AssetPairs} from 'types/assetPairs';
+import {AssetPair, AssetPairMarket, AssetPairs} from 'types/assetPairs';
 import {Authentication} from 'types/authentication';
 import {Block} from 'types/blocks';
 import {Comment, Comments} from 'types/comments';
@@ -94,6 +94,7 @@ import {Wire, Wires} from 'types/wires';
 export {
   AppDispatch,
   AssetPair,
+  AssetPairMarket,
   AssetPairs,
   Authentication,
   Block,
