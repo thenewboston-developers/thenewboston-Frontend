@@ -1,3 +1,5 @@
+import {memo} from 'react';
+
 import {TribesPanelProps} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
@@ -13,7 +15,7 @@ import {podiumSteps} from './podium';
 import {decidingFigure, hasTiebreaks, placedBy, signed, standingsFor} from './standings';
 import * as S from './Styles';
 
-export const Standings = ({go, state, tribe}: Pick<TribesPanelProps, 'go' | 'state' | 'tribe'>) => {
+const StandingsTable = ({go, state, tribe}: Pick<TribesPanelProps, 'go' | 'state' | 'tribe'>) => {
   const standings = standingsFor(state);
   const tiebreaks = hasTiebreaks(standings);
   return (
@@ -89,6 +91,8 @@ export const Standings = ({go, state, tribe}: Pick<TribesPanelProps, 'go' | 'sta
     </S.Card>
   );
 };
+
+export const Standings = memo(StandingsTable);
 
 const History = ({go, state, tribe}: TribesPanelProps) => {
   const attacks = [...(state.attacks ?? [])].sort(

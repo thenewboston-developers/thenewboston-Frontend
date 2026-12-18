@@ -1,4 +1,4 @@
-import {useEffect, useMemo, useRef, useState} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {useLocation, useNavigate} from 'react-router-dom';
 import {Hammer, Move, RefreshCw, SquareDashedMousePointer, Swords} from 'lucide-react';
 
@@ -243,30 +243,33 @@ const Military = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps)
 
   // A plot picked on the world map. With a weapon in hand, the leader opens one of the country's plots to put it down
   // on. Otherwise a plot that holds one of the country's weapons opens that weapon.
-  const handleSelectPlot = (id: number) => {
-    const picked = plots.find((entry) => entry.id === id);
-    if (!held) {
-      const standing = chosen?.plot_id === id ? chosen : weapons.find((unit) => unit.plot_id === id);
-      if (standing) setSelected(standing.id);
-      else go?.(`world?plot=${id}`);
-      return;
-    }
-    const name = label(held.item).toLowerCase();
-    if (!picked) {
-      alert(`The ${many ? 'weapons' : name} can only stand on one of your own country’s plots.`);
-      return;
-    }
-    if (!suits(picked, held.item)) {
-      const afloat = SEA_ITEMS.includes(held.item);
-      if (many) alert(afloat ? 'These ships stand on a sea plot.' : 'These weapons stand on land, not on the sea.');
-      else alert(afloat ? `A ${name} stands on a sea plot.` : `A ${name} stands on land, not on the sea.`);
-      return;
-    }
-    if (id === plot?.id) return;
-    reveal.current = true;
-    setAnchor(null);
-    setPlotId(id);
-  };
+  const handleSelectPlot = useCallback(
+    (id: number) => {
+      const picked = plots.find((entry) => entry.id === id);
+      if (!held) {
+        const standing = chosen?.plot_id === id ? chosen : weapons.find((unit) => unit.plot_id === id);
+        if (standing) setSelected(standing.id);
+        else go?.(`world?plot=${id}`);
+        return;
+      }
+      const name = label(held.item).toLowerCase();
+      if (!picked) {
+        alert(`The ${many ? 'weapons' : name} can only stand on one of your own country’s plots.`);
+        return;
+      }
+      if (!suits(picked, held.item)) {
+        const afloat = SEA_ITEMS.includes(held.item);
+        if (many) alert(afloat ? 'These ships stand on a sea plot.' : 'These weapons stand on land, not on the sea.');
+        else alert(afloat ? `A ${name} stands on a sea plot.` : `A ${name} stands on land, not on the sea.`);
+        return;
+      }
+      if (id === plot?.id) return;
+      reveal.current = true;
+      setAnchor(null);
+      setPlotId(id);
+    },
+    [alert, chosen, go, held, many, plot?.id, plots, weapons],
+  );
 
   // A row of the list opens its weapon. While several are selected together, or with Shift held, it adds the weapon to
   // them or takes it away.

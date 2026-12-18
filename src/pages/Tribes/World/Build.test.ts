@@ -104,6 +104,15 @@ const working: TribesJob = {
   user_id: 1,
 };
 
+it('checks the queue once for the entire build menu', () => {
+  const state = fullCountry();
+  state.jobs = [working];
+  const scan = jest.spyOn(state.jobs, 'filter');
+  note(state);
+  expect(scan).toHaveBeenCalledTimes(1);
+  scan.mockRestore();
+});
+
 describe('the build menu’s groups', () => {
   it('puts each building with what it gives the country', () => {
     const {catalog} = country();
