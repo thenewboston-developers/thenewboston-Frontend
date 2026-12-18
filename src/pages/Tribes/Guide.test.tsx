@@ -1,5 +1,6 @@
 import {act} from 'react';
 import {createRoot, Root} from 'react-dom/client';
+import {MemoryRouter} from 'react-router-dom';
 
 import {TribesState} from 'types/tribes';
 
@@ -20,14 +21,23 @@ const catalog = (): TribesState['catalog'] => {
     },
   };
 };
-const render = async (rules?: TribesState['catalog']) => act(async () => root.render(<Guide catalog={rules} />));
-const setCitizens = async (value: number) => {
-  const slider = container.querySelector<HTMLInputElement>('input[type="range"]')!;
+const render = async (rules?: TribesState['catalog'], path = '/tribes/guide') =>
+  act(async () =>
+    root.render(
+      <MemoryRouter future={{v7_relativeSplatPath: true, v7_startTransition: true}} initialEntries={[path]}>
+        <Guide catalog={rules} />
+      </MemoryRouter>,
+    ),
+  );
+const changeInput = async (input: HTMLInputElement, value: string) => {
   await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(slider, String(value));
-    slider.dispatchEvent(new Event('input', {bubbles: true}));
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
+    input.dispatchEvent(new Event('input', {bubbles: true}));
   });
 };
+
+const setCitizens = (value: number) =>
+  changeInput(container.querySelector<HTMLInputElement>('input[type="range"]')!, String(value));
 
 beforeEach(() => {
   container = document.createElement('div');
@@ -292,4 +302,26 @@ test('native reference disclosures expose recipe, weapon and defense details on 
   expect(weapons).toHaveTextContent('Defenses protect only the plot they stand on');
   await act(async () => recipeSummary.click());
   expect(recipes).not.toHaveAttribute('open');
+});
+
+test('a missing item offers the searchable catalog and preserves the search when returning from an item', async () => {
+  await render(catalog(), '/tribes/guide?item=constructor');
+  const finder = container.querySelector('#guide-items')!;
+  expect(finder).toHaveTextContent('This item isn’t in the current catalog');
+  const browse = finder.querySelector('button')!;
+  await act(async () => browse.click());
+  expect(finder.querySelector('a[href="/tribes/guide?item=wheat"]')).toHaveTextContent('Wheat');
+  expect(finder.querySelector('a[href="/tribes/guide?item=stone_wall"]')).toHaveTextContent('Stone wall');
+  const search = finder.querySelector<HTMLInputElement>('input[type="search"]')!;
+  await changeInput(search, 'unlisted');
+  expect(finder).toHaveTextContent('No matching items');
+  await changeInput(search, 'SMOKED fi');
+  expect(finder.querySelectorAll('a')).toHaveLength(1);
+  const result = finder.querySelector<HTMLAnchorElement>('a')!;
+  expect(result).toHaveTextContent('Smoked fish');
+  await act(async () => result.click());
+  expect(container.querySelector('[aria-label="Crafting tree"] a')).toHaveAccessibleName('Fish × 4');
+  await act(async () => container.querySelector<HTMLAnchorElement>('a[href="/tribes/guide#guide-items"]')!.click());
+  expect(container.querySelector('#guide-items input')).toHaveValue('SMOKED fi');
+  expect(container.querySelector('#guide-items')).not.toHaveTextContent('isn’t in the current catalog');
 });
