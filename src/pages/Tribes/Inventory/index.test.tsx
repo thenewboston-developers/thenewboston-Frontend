@@ -7,6 +7,7 @@ import {NoticeContext} from '../notices';
 import {testState} from '../testState';
 
 import Inventory from './index';
+import * as delta from './useDelta';
 
 jest.mock('utils/analytics', () => ({captureAnalyticsEvent: jest.fn()}));
 
@@ -111,6 +112,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
+  jest.restoreAllMocks();
 });
 
 describe('the combined inventory', () => {
@@ -275,6 +277,49 @@ describe('the buildings on the map', () => {
 });
 
 describe('stacks', () => {
+  test('only redraws the selected stack when opening and closing, and none on a clock tick', async () => {
+    // Each spot checks for a change in its count on render, even on an empty shelf.
+    const renders = jest.spyOn(delta, 'useDelta');
+    const props = await render();
+    expect(renders).toHaveBeenCalledTimes(container.querySelectorAll('[data-slot]').length);
+
+    renders.mockClear();
+    await click(stack('pack:timber')!);
+    expect(renders).toHaveBeenCalledTimes(1);
+    expect(renders).toHaveBeenCalledWith(5);
+
+    renders.mockClear();
+    await render({...props, now: props.now + 1000});
+    expect(renders).not.toHaveBeenCalled();
+    await press('Escape');
+    expect(renders).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(stack('pack:timber'));
+  });
+
+  test('quick moves respect the latest busy state, permissions and pack space', async () => {
+    const props = await render();
+    await render({...props, busy: true});
+    await click(quick('country:timber')!);
+    expect(props.act).not.toHaveBeenCalled();
+
+    const state = townState();
+    state.viewer!.has_asset_access = false;
+    await render({state});
+    expect(quick('country:timber')).toBeNull();
+
+    const updated = townState();
+    updated.viewer!.storage = {capacity: 100, used: 98};
+    const latest = await render({state: updated});
+    await click(quick('country:timber')!);
+    expect(latest.act).toHaveBeenCalledWith('transfer_items', {
+      destination: 'personal',
+      item: 'timber',
+      quantity: 2,
+      source: 'tribe',
+    });
+    expect(props.act).not.toHaveBeenCalled();
+  });
+
   test('opens the panel of a stack and closes it with Escape', async () => {
     await render();
     const timber = stack('pack:timber')!;

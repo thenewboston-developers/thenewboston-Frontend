@@ -10,11 +10,13 @@ import FrontendDeploymentWebSocket from 'containers/FrontendDeploymentWebSocket'
 import WebSocket from 'containers/WebSocket';
 import {useDeploymentPolling, useIsAuthenticated} from 'hooks';
 import Main from 'layouts/Main';
-import Unauthenticated from 'layouts/Unauthenticated';
+import lazyPage from 'layouts/Main/MainArea/lazyPage';
 import AuthPromptModal from 'modals/AuthPromptModal';
 import {getAuthentication, getSelf} from 'selectors/state';
 
 import 'react-toastify/dist/ReactToastify.css';
+
+const Unauthenticated = lazyPage(() => import('layouts/Unauthenticated'));
 
 const AUTHENTICATION_PAGE_PATHS = [PATH_AUTHENTICATION.CREATE_ACCOUNT, PATH_AUTHENTICATION.SIGN_IN];
 

@@ -1,4 +1,7 @@
-import {AssetPair, TradeHistoryItem, Transfer, Wallet} from 'types';
+import axios from 'axios';
+
+import {getAssetPairMarkets} from 'api/assetPairs';
+import {Transfer, Wallet} from 'types';
 
 import {
   filterWallets,
@@ -12,6 +15,9 @@ import {
   sortWallets,
   WalletSort,
 } from './utils';
+
+jest.mock('axios', () => ({get: jest.fn()}));
+jest.mock('utils/authentication', () => ({authorizationHeaders: () => ({headers: {Authorization: 'Bearer test'}})}));
 
 const makeTransfer = (postId: number, timestamp: string, commentId: number | null = null): Transfer =>
   ({amount: 10, comment_id: commentId, content: '', post_id: postId, timestamp}) as Transfer;
@@ -67,17 +73,33 @@ describe('getDayLabel', () => {
 });
 
 describe('getMarkets', () => {
-  it('only keeps the markets priced in the default currency', () => {
-    const assetPairs = [
-      {id: 10, primary_currency: {id: 4}, secondary_currency: {ticker: 'TNB'}},
-      {id: 11, primary_currency: {id: 5}, secondary_currency: {ticker: 'EYE'}},
-    ] as AssetPair[];
-    const tradeHistoryItems = [
-      {asset_pair: {primary_currency: {id: 4}, secondary_currency: {ticker: 'TNB'}}, price: 3},
-      {asset_pair: {primary_currency: {id: 5}, secondary_currency: {ticker: 'EYE'}}, price: 7},
-    ] as TradeHistoryItem[];
+  it('keeps trading links for untraded pairs and distinguishes missing prices from zero', () => {
+    const markets = getMarkets([
+      {id: 10, primary_currency_id: 4, price: 3},
+      {id: 11, primary_currency_id: 5, price: 0},
+      {id: 12, primary_currency_id: 6, price: null},
+    ]);
 
-    expect(getMarkets(assetPairs, tradeHistoryItems)).toEqual({pairIds: {4: 10}, prices: {4: 3}});
+    expect(markets).toEqual({pairIds: {4: 10, 5: 11, 6: 12}, prices: {4: 3, 5: 0}});
+  });
+
+  it('requests each market page once with authentication and refreshes on the next load', async () => {
+    const market = {id: 10, primary_currency_id: 4, price: 3};
+    const untraded = {id: 11, primary_currency_id: 5, price: null};
+    jest
+      .mocked(axios.get)
+      .mockResolvedValueOnce({data: {next: 'next', results: [market]}})
+      .mockResolvedValueOnce({data: {next: null, results: [untraded]}})
+      .mockResolvedValueOnce({data: {next: null, results: [{...market, price: 7}]}});
+
+    await expect(getAllPages(getAssetPairMarkets)).resolves.toEqual([market, untraded]);
+    await expect(getAllPages(getAssetPairMarkets)).resolves.toEqual([{...market, price: 7}]);
+    expect(jest.mocked(axios.get).mock.calls).toEqual(
+      [1, 2, 1].map((page) => [
+        expect.stringMatching(/\/api\/asset-pairs\/markets$/),
+        {headers: {Authorization: 'Bearer test'}, params: {page, page_size: 100}},
+      ]),
+    );
   });
 });
 

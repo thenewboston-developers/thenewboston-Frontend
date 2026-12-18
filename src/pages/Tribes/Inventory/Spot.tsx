@@ -1,4 +1,4 @@
-import {PointerEvent} from 'react';
+import {memo, PointerEvent} from 'react';
 import {ArrowLeft, ArrowRight, Hammer, Tag} from 'lucide-react';
 
 import ItemIcon from '../art/ItemIcon';
@@ -109,4 +109,4 @@ const Spot = ({
   );
 };
 
-export default Spot;
+export default memo(Spot);

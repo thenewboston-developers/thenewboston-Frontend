@@ -38,6 +38,7 @@ const API_OPERATIONS: Record<string, string> = {
   'DELETE /whitepapers/:id': 'whitepaper_delete',
   'GET /asset-pairs': 'asset_pairs_load',
   'GET /asset-pairs/:id': 'asset_pair_load',
+  'GET /asset-pairs/markets': 'asset_pair_markets_load',
   'GET /checkers/matches': 'checkers_matches_load',
   'GET /checkers/matches/:id': 'checkers_match_load',
   'GET /hex/matches': 'hex_matches_load',
