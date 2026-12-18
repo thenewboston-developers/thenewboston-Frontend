@@ -2,6 +2,7 @@ import {act} from 'react';
 import {createRoot, Root} from 'react-dom/client';
 import {useSelector} from 'react-redux';
 
+import DirectMessageWebSocket from 'containers/DirectMessageWebSocket';
 import WebSocket from 'containers/WebSocket';
 import {useIsAuthenticated} from 'hooks';
 
@@ -11,6 +12,7 @@ jest.mock('react-redux', () => ({useSelector: jest.fn()}));
 jest.mock('react-router-dom', () => ({matchPath: () => false, useLocation: () => ({pathname: '/'})}));
 jest.mock('react-toastify', () => ({Flip: undefined, ToastContainer: () => null}));
 jest.mock('components/DeploymentNotification', () => () => null);
+jest.mock('containers/DirectMessageWebSocket', () => jest.fn(() => null));
 jest.mock('containers/FrontendDeploymentWebSocket', () => () => null);
 jest.mock('containers/WebSocket', () => jest.fn(() => null));
 jest.mock('hooks', () => ({useDeploymentPolling: () => undefined, useIsAuthenticated: jest.fn()}));
@@ -37,9 +39,12 @@ describe('private user WebSockets', () => {
     act(() => root.unmount());
   });
 
-  it('authenticates all three user-specific streams with the current access token', () => {
+  it('authenticates every user-specific stream with the current access token', () => {
     renderSession('current-token', 5);
 
+    expect((DirectMessageWebSocket as jest.Mock).mock.calls.map(([props]) => props)).toEqual([
+      {accessToken: 'current-token', userId: 5},
+    ]);
     expect((WebSocket as jest.Mock).mock.calls.map(([props]) => props)).toEqual([
       {accessToken: 'current-token', url: `${process.env.REACT_APP_WS_URL}/ws/connect-five/5`},
       {accessToken: 'current-token', reportPresence: true, url: `${process.env.REACT_APP_WS_URL}/ws/notifications/5`},
@@ -54,6 +59,7 @@ describe('private user WebSockets', () => {
   ])('does not open private streams with token=%s and user=%s', (token, user) => {
     renderSession(token as string | null, user as number | null);
 
+    expect(DirectMessageWebSocket).not.toHaveBeenCalled();
     expect(WebSocket).not.toHaveBeenCalled();
   });
 });

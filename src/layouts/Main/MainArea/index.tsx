@@ -22,6 +22,7 @@ import {
   PATH_LEGACY_FEED,
   PATH_LUMEN_SWITCHBACK,
   PATH_MANCALA,
+  PATH_MESSAGES,
   PATH_NOTIFICATIONS,
   PATH_POST_DETAIL,
   PATH_PROFILE,
@@ -54,6 +55,7 @@ const Games = lazyPage(() => import('pages/Games'));
 const Hex = lazyPage(() => import('pages/Hex'));
 const LanternFive = lazyPage(() => import('pages/LetItRide'));
 const Mancala = lazyPage(() => import('pages/Mancala'));
+const Messages = lazyPage(() => import('pages/Messages'));
 const Notifications = lazyPage(() => import('pages/Notifications'));
 const LumenSwitchback = lazyPage(() => import('pages/Plinko'));
 const PostDetail = lazyPage(() => import('pages/PostDetail'));
@@ -94,6 +96,14 @@ const MainArea: SFC = ({className}) => {
         <Route path={PATH_LEGACY_FEED} element={<Navigate to={PATH_HOME} replace />} />
         <Route element={<LanternFive />} path={PATH_LANTERN_FIVE} />
         <Route element={<Mancala />} path={PATH_MANCALA} />
+        <Route
+          element={
+            <RequireAuthentication>
+              <Messages />
+            </RequireAuthentication>
+          }
+          path={`${PATH_MESSAGES}/*`}
+        />
         <Route
           path={PATH_NOTIFICATIONS}
           element={

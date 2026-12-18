@@ -9,6 +9,8 @@ import {analyticsArea, analyticsTarget} from 'utils/analyticsAttributes';
 import * as S from './Styles';
 
 export interface PopupMenuOption {
+  // Shown after the label when it is above zero, such as how many messages are unread
+  count?: number;
   icon: LucideIcon;
   isActive?: boolean;
   label: ReactNode;
@@ -20,6 +22,8 @@ export interface PopupMenuProps {
   isActive?: boolean;
   options: PopupMenuOption[];
 }
+
+const MAX_DISPLAY_COUNT = 99;
 
 const dropDown = document.getElementById('dropdown-root') as HTMLElement;
 
@@ -60,18 +64,21 @@ const PopupMenu: SFC<PopupMenuProps> = ({children, className, isActive = false, 
 
   const renderMenu = () => (
     <S.Menu {...analyticsArea('navigation')} style={menuPosition}>
-      {options.map(({icon: Icon, isActive: optionIsActive = false, label, onClick: optionOnClick}, index) => (
-        <S.MenuOption
-          {...(typeof label === 'string' ? analyticsTarget(label) : {})}
-          $isActive={optionIsActive}
-          key={index}
-          onClick={handleOptionClick(optionOnClick)}
-          type="button"
-        >
-          <Icon aria-hidden size={20} strokeWidth={optionIsActive ? 2 : 1.75} />
-          <S.OptionLabel>{label}</S.OptionLabel>
-        </S.MenuOption>
-      ))}
+      {options.map(
+        ({count = 0, icon: Icon, isActive: optionIsActive = false, label, onClick: optionOnClick}, index) => (
+          <S.MenuOption
+            {...(typeof label === 'string' ? analyticsTarget(label) : {})}
+            $isActive={optionIsActive}
+            key={index}
+            onClick={handleOptionClick(optionOnClick)}
+            type="button"
+          >
+            <Icon aria-hidden size={20} strokeWidth={optionIsActive ? 2 : 1.75} />
+            <S.OptionLabel>{label}</S.OptionLabel>
+            {count > 0 && <S.OptionCount>{count > MAX_DISPLAY_COUNT ? `${MAX_DISPLAY_COUNT}+` : count}</S.OptionCount>}
+          </S.MenuOption>
+        ),
+      )}
     </S.Menu>
   );
 

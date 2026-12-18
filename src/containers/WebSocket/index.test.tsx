@@ -143,6 +143,37 @@ describe('WebSocket', () => {
     expect(sockets()[0].onmessage).toBeNull();
   });
 
+  it('says so each time the connection opens, the first time and after every reconnect', () => {
+    const onOpen = jest.fn();
+    render({accessToken: 'token-1', onOpen, url: URL});
+
+    sockets()[0].onopen();
+    sockets()[0].onopen();
+
+    expect(onOpen).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not report the opening of a connection that belongs to a previous session', () => {
+    const onOpen = jest.fn();
+    render({accessToken: 'token-1', onOpen, url: URL});
+    const {onopen} = sockets()[0];
+    currentAccessToken = 'token-2';
+    onopen();
+    act(() => root.unmount());
+
+    expect(onOpen).not.toHaveBeenCalled();
+    expect(sockets()[0].onopen).toBeNull();
+  });
+
+  it('hands out the connection while there is one', () => {
+    const onSocket = jest.fn();
+    render({accessToken: 'token-1', onSocket, url: URL});
+
+    expect(onSocket.mock.calls).toEqual([[sockets()[0]]]);
+    act(() => root.unmount());
+    expect(onSocket.mock.calls).toEqual([[sockets()[0]], [null]]);
+  });
+
   it('closes the socket for good when it is removed, as it is when the member signs out', () => {
     render({accessToken: 'token-1', url: URL});
 

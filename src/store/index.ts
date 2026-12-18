@@ -24,6 +24,7 @@ import checkersReducer from 'store/checkers';
 import commentsReducer from 'store/comments';
 import connectFiveReducer from 'store/connectFive';
 import currenciesReducer from 'store/currencies';
+import directMessagesReducer from 'store/directMessages';
 import dotsAndBoxesReducer from 'store/dotsAndBoxes';
 import exchangeOrdersReducer from 'store/exchangeOrders';
 import frontendDeploymentsReducer from 'store/frontendDeployments';
@@ -59,6 +60,7 @@ const rootReducer = combineReducers({
   comments: commentsReducer,
   connectFive: connectFiveReducer,
   currencies: currenciesReducer,
+  directMessages: directMessagesReducer,
   dotsAndBoxes: dotsAndBoxesReducer,
   exchangeOrders: exchangeOrdersReducer,
   frontendDeployments: frontendDeploymentsReducer,
@@ -101,6 +103,8 @@ const persistConfig = {
     'checkers',
     // Every page fetches its posts again, so storing them (and all comments ever loaded) only slowed the browser down
     'comments',
+    // Private conversations are read from the API each time and never written to the browser's storage
+    'directMessages',
     'dotsAndBoxes',
     'frontendDeployments',
     'hex',

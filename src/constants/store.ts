@@ -5,6 +5,7 @@ export const CHAT_BUBBLES = 'chatBubbles';
 export const COMMENTS = 'comments';
 export const CONNECT_FIVE = 'connectFive';
 export const CURRENCIES = 'currencies';
+export const DIRECT_MESSAGES = 'directMessages';
 export const EXCHANGE_ORDERS = 'exchangeOrders';
 export const FRONTEND_DEPLOYMENTS = 'frontendDeployments';
 export const INVITATIONS = 'invitations';
