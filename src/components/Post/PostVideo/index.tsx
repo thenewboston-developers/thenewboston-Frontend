@@ -3,6 +3,7 @@ import {Play} from 'lucide-react';
 
 import {SFC} from 'types';
 import {analyticsTarget} from 'utils/analyticsAttributes';
+import {getYouTubeThumbnail} from 'utils/youtube';
 
 import * as S from './Styles';
 
@@ -31,7 +32,7 @@ const PostVideo: SFC<PostVideoProps> = ({className, videoId}) => {
           onClick={() => setIsPlaying(true)}
           type="button"
         >
-          <S.Still alt="" decoding="async" loading="lazy" src={`https://i.ytimg.com/vi/${id}/hqdefault.jpg`} />
+          <S.Still alt="" decoding="async" loading="lazy" src={getYouTubeThumbnail(videoId)} />
           <S.PlayIcon>
             <Play aria-hidden fill="currentColor" size={26} strokeWidth={0} />
           </S.PlayIcon>

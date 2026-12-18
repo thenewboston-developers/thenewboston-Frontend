@@ -55,6 +55,18 @@ describe('PostImages', () => {
     expect(container.querySelector('img[role="button"]')?.getAttribute('src')).toBe('https://example.test/1.png');
     expect(container.querySelector('img')).not.toHaveAttribute('width');
     expect(container.querySelector('img')).not.toHaveAttribute('height');
+    const preview = container.querySelector('img')!;
+    expect(preview).toHaveStyle('object-fit: contain');
+    // jsdom does not include aspect-ratio in computed styles. Inspect the rule applied to this image.
+    const rules = Array.from(document.styleSheets).flatMap((sheet) => Array.from(sheet.cssRules));
+    expect(
+      rules.some(
+        (rule) =>
+          rule instanceof CSSStyleRule &&
+          preview.matches(rule.selectorText) &&
+          rule.style.getPropertyValue('aspect-ratio').replace(/\s/g, '') === '4/3',
+      ),
+    ).toBe(true);
   });
 
   it('reserves the original proportions and falls back to the original if the preview fails', () => {
