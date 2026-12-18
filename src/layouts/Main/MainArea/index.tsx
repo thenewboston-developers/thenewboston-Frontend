@@ -34,13 +34,12 @@ import {
   PATH_WALLETS,
 } from 'constants/paths';
 import Feed from 'pages/Feed';
-import Games from 'pages/Games';
 import {SFC} from 'types';
 
 import lazyPage from './lazyPage';
 import * as S from './Styles';
 
-// Keep the feed and games directory ready immediately; load each full product only when it is opened.
+// The feed is the entry page. Other routes download just the product they display.
 const Backgammon = lazyPage(() => import('pages/Backgammon'));
 const ShoalSurvey = lazyPage(() => import('pages/Battleship'));
 const Blackjack = lazyPage(() => import('pages/Blackjack'));
@@ -50,6 +49,7 @@ const ConnectFive = lazyPage(() => import('pages/ConnectFive'));
 const Currencies = lazyPage(() => import('pages/Currencies'));
 const DotsAndBoxes = lazyPage(() => import('pages/DotsAndBoxes'));
 const Exchange = lazyPage(() => import('pages/Exchange'));
+const Games = lazyPage(() => import('pages/Games'));
 const Hex = lazyPage(() => import('pages/Hex'));
 const LanternFive = lazyPage(() => import('pages/LetItRide'));
 const Mancala = lazyPage(() => import('pages/Mancala'));
@@ -61,6 +61,8 @@ const Reversi = lazyPage(() => import('pages/Reversi'));
 const Roulette = lazyPage(() => import('pages/Roulette'));
 const Slots = lazyPage(() => import('pages/Slots'));
 const Tribes = lazyPage(() => import('pages/Tribes'));
+// The lobby can load its hero and tournament list without downloading the game, maps and guide.
+const TribesLobby = lazyPage(() => import('pages/Tribes/Tournaments'));
 const VideoPoker = lazyPage(() => import('pages/VideoPoker'));
 const Wallets = lazyPage(() => import('pages/Wallets'));
 
@@ -102,6 +104,7 @@ const MainArea: SFC = ({className}) => {
         <Route element={<Reversi />} path={PATH_REVERSI} />
         <Route element={<Roulette />} path={PATH_ROULETTE} />
         <Route element={<Slots />} path={PATH_SLOTS} />
+        <Route element={<TribesLobby />} path="/tribes" />
         <Route element={<Tribes />} path={PATH_TRIBES} />
         <Route element={<VideoPoker />} path={PATH_VIDEO_POKER} />
         <Route path={PATH_AUTHENTICATION.LOGOUT} element={<Logout />} />

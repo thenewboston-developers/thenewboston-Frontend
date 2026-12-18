@@ -10,11 +10,12 @@ import {getSmallAvatar} from 'utils/avatars';
 import * as S from './Styles';
 
 interface PopularProps {
+  membersReady: boolean;
   // Returns whether the post could be shown in the conversation. Its own page opens otherwise.
   onSelect(postId: number): boolean;
 }
 
-const Popular = ({onSelect}: PopularProps) => {
+const Popular = ({membersReady, onSelect}: PopularProps) => {
   const [posts, setPosts] = useState<PopularPost[]>([]);
 
   useEffect(() => {
@@ -37,7 +38,8 @@ const Popular = ({onSelect}: PopularProps) => {
     if (onSelect(postId)) event.preventDefault();
   };
 
-  if (!posts.length) return null;
+  // Fetch in parallel, but wait for the list above to take its space before showing links below it.
+  if (!membersReady || !posts.length) return null;
 
   return (
     <S.Container {...analyticsArea('popular_posts')} aria-labelledby="popular-posts">
