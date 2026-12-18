@@ -424,6 +424,9 @@ const purposeOf = (catalog: Catalog, item: string) => {
   return PURPOSES[item] ?? '';
 };
 
+// Switching stores changes every cost check, but each recipe keeps the same artwork.
+const BuildIcon = memo(ItemIcon);
+
 // Clock ticks can change individual deadlines. Only redraw a card when its actual message or selection changes.
 const BuildOption = memo(
   ({
@@ -486,7 +489,7 @@ const BuildOption = memo(
             {problem ? <Lock size={11} strokeWidth={2.5} /> : <Check size={12} strokeWidth={3} />}
           </W.OptionMark>
           <W.OptionTop>
-            <ItemIcon item={entry} size={34} />
+            <BuildIcon item={entry} size={34} />
             <W.OptionName>
               <strong>{label(entry)}</strong>
               <small>
@@ -504,7 +507,7 @@ const BuildOption = memo(
           <W.Costs>
             {needs.map(([good, amount]) => (
               <W.Cost $short={(stock?.[good] ?? 0) < amount} data-part={`${entry} ${good}`} key={good}>
-                <ItemIcon item={good} size={16} />
+                <BuildIcon item={good} size={16} />
                 {count(amount)}
               </W.Cost>
             ))}
@@ -602,7 +605,7 @@ const Build = ({
     return (
       <>
         <S.TipTitle>
-          <ItemIcon item={good} size={18} />
+          <BuildIcon item={good} size={18} />
           {label(good)}
         </S.TipTitle>
         <S.TipLine>
@@ -648,7 +651,7 @@ const Build = ({
       <W.Stock aria-label={`In ${PLACES[source].toLowerCase()}`} role="group">
         {materials.map((good) => (
           <W.Cost $short={false} key={good}>
-            <ItemIcon item={good} size={16} />
+            <BuildIcon item={good} size={16} />
             <small>{label(good)}</small>
             {count(stock?.[good] ?? 0)}
           </W.Cost>

@@ -123,6 +123,20 @@ describe('world map filters and the build menu', () => {
     scan.mockRestore();
   });
 
+  it('updates the cost and accessible blocker when switching material sources', async () => {
+    state.viewer!.inventory = {stone: 1};
+    await render();
+    const wall = container.querySelector('button[aria-label^="Stone wall: "]')!;
+    const otherStore = () => container.querySelector('input[name="source"]:not(:checked)');
+    expect(wall).toHaveAttribute('aria-disabled', 'false');
+    await click(otherStore());
+    expect(wall).toHaveAttribute('aria-disabled', 'true');
+    expect(wall.getAttribute('aria-label')).toContain('9 stone');
+    await click(otherStore());
+    expect(wall).toHaveAttribute('aria-disabled', 'false');
+    expect(wall.getAttribute('aria-label')).not.toContain('9 stone');
+  });
+
   it('updates a card as soon as work fits, then blocks it when it would finish too late', async () => {
     const now = Date.parse(state.server_time);
     const duration = state.catalog.recipes.stone_wall.seconds * 1000;
