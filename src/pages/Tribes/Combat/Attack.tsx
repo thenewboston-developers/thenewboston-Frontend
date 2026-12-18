@@ -8,6 +8,7 @@ import {isOperational} from '../Military/model';
 import * as S from '../Styles';
 import {errorMessage} from '../useTribes';
 
+import {CAPITAL} from './capital';
 import Forecast from './Forecast';
 import Health from './Health';
 import {goods} from './Recovery';
@@ -74,11 +75,14 @@ const Attack = ({
       </S.Button>
       {opened && (
         <section aria-label="Plan attack">
-          <h3>Attack {label(target.item).toLowerCase()}</h3>
+          <h3>Attack {target.item === CAPITAL ? 'the capital' : label(target.item).toLowerCase()}</h3>
           <S.Hint>
             {tribeName(state, plot.tribe_id)} · Choose the weapons to send. Travel takes two hours per plot, and all
             arrive with the furthest weapon.
           </S.Hint>
+          {target.item === CAPITAL && (
+            <S.Hint>A capital is never repaired, so every point of health it loses stays in your score.</S.Hint>
+          )}
           {!choices.length && <S.Hint>No armed weapons in range. Re-arm or move a weapon closer.</S.Hint>}
           {choices.map((unit) => (
             <S.Row key={unit.id}>

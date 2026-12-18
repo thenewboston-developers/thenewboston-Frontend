@@ -191,6 +191,12 @@ export const Honors = styled.div`
   }
 `;
 
+// A figure that places countries level on score. The one that placed this row among them is set in bold.
+export const Decider = styled.td<{$decides: boolean}>`
+  color: ${({$decides}) => ($decides ? palette.text : palette.muted)};
+  font-weight: ${({$decides}) => ($decides ? 700 : 400)};
+`;
+
 // The round frame an award's picture stands in
 export const Medallion = styled.span`
   align-items: center;
@@ -305,12 +311,18 @@ export const Step = styled.div<{$rank: number; $size: number}>`
   text-align: center;
 `;
 
+// The score a step stands on. Where land or goods placed its country among those level with it, that figure follows.
 export const StepScore = styled.small<{$shared: boolean}>`
   color: #a9bfb1;
   display: block;
   font-size: 12px;
   font-weight: 600;
   margin: ${({$shared}) => ($shared ? 8 : 0)}px 0 10px;
+
+  span {
+    display: block;
+    font-weight: 500;
+  }
 `;
 
 export const Tile = styled.div`

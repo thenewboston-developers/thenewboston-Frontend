@@ -30,6 +30,7 @@ import {
 import ItemIcon from '../art/ItemIcon';
 import {canDemolish, workAt} from '../Bulk/model';
 import Attack from '../Combat/Attack';
+import {isCapital} from '../Combat/capital';
 import Category from '../Combat/Category';
 import Health from '../Combat/Health';
 import Recovery from '../Combat/Recovery';
@@ -734,7 +735,12 @@ export const EntityList = ({
               </W.EntityWho>
             )}
           </W.EntityMain>
-          <Health compact entity={building} name={label(building.item)} />
+          <Health
+            compact
+            down={isCapital(state.catalog, building.item) ? 'Fallen' : undefined}
+            entity={building}
+            name={label(building.item)}
+          />
         </W.Entity>
       );
     })}

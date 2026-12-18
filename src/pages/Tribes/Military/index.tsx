@@ -27,6 +27,7 @@ import {clock} from '../Workers/model';
 import PlotStage, {revealStage} from '../World/PlotStage';
 import WorldMap, {MapRange, MapWeapon} from '../WorldMap';
 
+import Capitals from './Capitals';
 import Catalog from './Catalog';
 import Defenses from './Defenses';
 import {Carrying, moveOutlook, WeaponCard, Weapons} from './Details';
@@ -448,7 +449,7 @@ const Military = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps)
               <>
                 <EmptyState scene="range" title="No weapons yet">
                   Citizens with shared access can build one on the country&apos;s land. The leader chooses a rival
-                  weapon or production building on the world map to attack.
+                  capital, weapon or production building on the world map to attack.
                 </EmptyState>
                 {building && (
                   <S.Button $block onClick={() => go('world?build=weapons')} type="button">
@@ -588,8 +589,8 @@ const Military = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps)
         </S.Eyebrow>
         <h2>Build together. Strike when ready.</h2>
         <M.Lead>
-          Citizens with shared access can build, repair and re-arm. The leader chooses one rival weapon or production
-          building and sees the exact forecast before launching. Attacks take two hours per plot.
+          Citizens with shared access can build, repair and re-arm. The leader chooses one rival capital, weapon or
+          production building and sees the exact forecast before launching. Attacks take two hours per plot.
         </M.Lead>
       </S.Card>
       {!!state.nuclear_projects?.length && (
@@ -652,6 +653,7 @@ const Military = ({act, busy, canPlay, go, now, state, tribe}: TribesPanelProps)
           </B.BarButton>
         </BulkBar>
       )}
+      <Capitals go={go} state={state} tribe={tribe} />
       {tribe && <Defenses canPlay={canPlay} go={go} now={now} sites={defenseSites} state={state} tribe={tribe} />}
       <Catalog canPlay={canPlay} go={go} state={state} tribe={tribe} />
     </S.Stack>
