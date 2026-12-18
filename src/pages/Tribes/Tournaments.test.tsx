@@ -6,6 +6,7 @@ import {getTribesCatalog, getTribesState, getTribesTournaments} from 'api/tribes
 import {TribesState, TribesTournament} from 'types/tribes';
 
 import Tribes from './index';
+import {testState} from './testState';
 
 jest.mock('api/tribes', () => ({
   getTribesCatalog: jest.fn(),
@@ -248,6 +249,56 @@ test('catalog errors keep all rules available and can be retried independently o
   expect(container).not.toHaveTextContent('could not be loaded');
   expect(getTribesState).not.toHaveBeenCalled();
   expect(getTribesTournaments).not.toHaveBeenCalled();
+});
+
+test('visitors can follow a recipe down to a resource and collapse branches without changing totals', async () => {
+  mockUserId = null;
+  jest.mocked(getTribesCatalog).mockResolvedValueOnce({
+    ...catalog,
+    land: {coal_deposit: {resource: 'coal', price: 100}},
+    recipes: {
+      steel: {inputs: {iron_ingot: 2, coal: 1}, seconds: 1200, facility: 'smelter'},
+      iron_ingot: {inputs: {iron_ore: 2, coal: 1}, seconds: 180, facility: 'furnace'},
+    },
+  });
+  await render('/tribes/guide');
+  await act(async () => container.querySelector<HTMLElement>('#guide-reference summary')!.click());
+  const link = (section: string, item: string) =>
+    container.querySelector<HTMLAnchorElement>(`[aria-label="${section}"] a[href="/tribes/guide?item=${item}"]`)!;
+  const steel = link('Recipe reference', 'steel');
+  expect(steel).toHaveAccessibleName('Steel');
+  await act(async () => steel.click());
+
+  const tree = container.querySelector('[aria-label="Crafting tree"]')!;
+  const toggle = tree.querySelector<HTMLButtonElement>('button[aria-label="Ingredients for Iron ingot"]')!;
+  const nested = tree.querySelector('ul ul a[href="/tribes/guide?item=iron_ore"]');
+  const coal = link('Raw resource totals', 'coal');
+  expect(nested).toHaveAccessibleName('Iron ore × 4');
+  expect(coal).toHaveAccessibleName('Coal × 3');
+  await act(async () => toggle.click());
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect(nested).not.toBeVisible();
+  expect(coal).toHaveAccessibleName('Coal × 3');
+
+  await act(async () => coal.click());
+  expect(container).toHaveTextContent('Coal deposit');
+  expect(link('Used in', 'steel')).toHaveAccessibleName('Steel');
+  await act(async () => container.querySelector<HTMLAnchorElement>('a[href="/tribes/guide#guide-items"]')!.click());
+  expect(container.querySelector('#guide-items')).toHaveFocus();
+  expect(getTribesCatalog).toHaveBeenCalledTimes(1);
+  expect(getTribesState).not.toHaveBeenCalled();
+});
+
+test('a direct item link uses the tournament’s school costs and keeps ingredient links in that tournament', async () => {
+  const state = testState();
+  state.catalog.recipes.school = state.catalog.recipes.house;
+  state.catalog.balance = {school_costs: {'1': {timber: 37}}};
+  jest.mocked(getTribesState).mockResolvedValueOnce(state);
+  await render('/tribes/tournaments/1/guide?item=school');
+  const tree = container.querySelector('[aria-label="Crafting tree"]')!;
+  expect(tree.querySelector('a[href="/tribes/tournaments/1/guide?item=timber"]')).toHaveAccessibleName('Timber × 37');
+  expect(tree).not.toHaveTextContent('Stone');
+  expect(getTribesCatalog).not.toHaveBeenCalled();
 });
 
 test('the in-game guide retains its explicit tournament scope', async () => {
