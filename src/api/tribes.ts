@@ -7,6 +7,7 @@ import {
   TribesDiplomacyUnread,
   TribesInviteCandidate,
   TribesMessageImage,
+  TribesPlot,
   TribesPlotDetail,
   TribesPriceBoard,
   TribesRemovalCheck,
@@ -37,13 +38,48 @@ export const getTribesTournaments = async (signal?: AbortSignal, before?: number
   return response.data;
 };
 
+// Only the public map is reusable. A player's gathering options always travel with the new state.
+type PublicPlot = Omit<TribesPlot, 'gathering'>;
+type MapResponse = Omit<TribesState, 'plots'> & {
+  gathering: Record<number, TribesPlot['gathering']>;
+  map_version: string;
+  plots?: PublicPlot[];
+};
+
+let publicMap: {plots: PublicPlot[]; tournamentId: number; version: string} | undefined;
+let latestRead = 0;
+
 export const getTribesState = async (tournamentId: number, signal?: AbortSignal): Promise<TribesState> => {
-  const response = await axios.get(`${BASE_URL}/state`, {
+  // A later request can replace the map before this response arrives. Keep the one we advertised.
+  const cached = publicMap?.tournamentId === tournamentId ? publicMap : undefined;
+  latestRead += 1;
+  const read = latestRead;
+  const {data} = await axios.get<TribesState | MapResponse>(`${BASE_URL}/state`, {
     ...authorizationHeaders(),
-    params: {tournament_id: tournamentId},
+    params: {map_version: cached?.version ?? 'initial', tournament_id: tournamentId},
     signal,
   });
-  return response.data;
+  if (!('map_version' in data)) return data;
+
+  const {gathering, map_version: version, plots, ...state} = data;
+  const map = plots ?? (cached?.version === version ? cached.plots : undefined);
+  if (
+    !Array.isArray(map) ||
+    !gathering ||
+    !version ||
+    state.tournament.id !== tournamentId ||
+    plots?.some((plot) => 'gathering' in plot)
+  ) {
+    throw new Error('Invalid Tribes map');
+  }
+  if (plots && read === latestRead && !signal?.aborted) publicMap = {plots, tournamentId, version};
+  return {
+    ...state,
+    plots: map.map((plot) => {
+      const options = gathering[plot.id];
+      return options ? {...plot, gathering: options} : {...plot};
+    }),
+  };
 };
 
 export const performTribesAction = async (payload: TribesActionData): Promise<TribesState> => {
