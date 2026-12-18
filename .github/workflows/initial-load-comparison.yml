@@ -1,0 +1,44 @@
+name: Compare initial loads
+on:
+  push:
+    branches: [codex/initial-load-stability]
+    paths: ['.github/workflows/initial-load-comparison.yml', '.github/scripts/measure-load.cjs', 'src/**', 'public/**']
+permissions:
+  contents: read
+jobs:
+  chrome:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      REACT_APP_WS_URL: ws://127.0.0.1:8765
+      REACT_APP_API_URL: http://127.0.0.1:8765
+      GENERATE_SOURCEMAP: 'false'
+      DISABLE_ESLINT_PLUGIN: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 2d6a42bf8317ef4e96aa46301f6409725234c90a
+          path: baseline
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+          cache: npm
+      - name: Build both revisions
+        run: |
+          mv baseline "$RUNNER_TEMP/baseline"
+          npm ci --legacy-peer-deps
+          cd "$RUNNER_TEMP/baseline"
+          ln -s "$GITHUB_WORKSPACE/node_modules" node_modules
+          npm run build
+          cd "$GITHUB_WORKSPACE"
+          npm run build
+      - name: Compare cold Chrome loads
+        run: |
+          npm install --prefix "$RUNNER_TEMP/probe" --ignore-scripts playwright-core@1.55.0
+          export NODE_PATH="$RUNNER_TEMP/probe/node_modules"
+          export CHROME_PATH="$(which google-chrome)"
+          RUNS=3 node .github/scripts/measure-load.cjs "$RUNNER_TEMP/baseline/build" build
