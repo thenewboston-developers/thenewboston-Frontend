@@ -1,5 +1,5 @@
 import {DEFAULT_CURRENCY_TICKER} from 'constants/general';
-import {AssetPair, TradeHistoryItem, Transfer, Wallet} from 'types';
+import {AssetPairMarket, Transfer, Wallet} from 'types';
 
 export enum WalletSort {
   BALANCE = 'balance',
@@ -71,17 +71,12 @@ export const getDayLabel = (date: Date, now: Date = new Date()): string => {
   });
 };
 
-export const getMarkets = (assetPairs: AssetPair[], tradeHistoryItems: TradeHistoryItem[]): Markets => {
+export const getMarkets = (marketItems: AssetPairMarket[]): Markets => {
   const markets: Markets = {pairIds: {}, prices: {}};
 
-  for (const {id, primary_currency, secondary_currency} of assetPairs) {
-    if (secondary_currency.ticker === DEFAULT_CURRENCY_TICKER) markets.pairIds[primary_currency.id] = id;
-  }
-
-  for (const {asset_pair, price} of tradeHistoryItems) {
-    if (asset_pair.secondary_currency.ticker === DEFAULT_CURRENCY_TICKER) {
-      markets.prices[asset_pair.primary_currency.id] = price;
-    }
+  for (const {id, primary_currency_id, price} of marketItems) {
+    markets.pairIds[primary_currency_id] = id;
+    if (price !== null) markets.prices[primary_currency_id] = price;
   }
 
   return markets;

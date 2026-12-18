@@ -7,4 +7,10 @@ export interface AssetPair {
   secondary_currency: Currency;
 }
 
+export interface AssetPairMarket {
+  id: number;
+  primary_currency_id: number;
+  price: number | null;
+}
+
 export type AssetPairs = Dict<AssetPair>;
