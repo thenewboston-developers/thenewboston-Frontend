@@ -31,10 +31,10 @@ const BottomNav: SFC = ({className}) => {
       onClick: () => navigate('/currencies'),
     },
     {
-      icon: Gamepad2,
-      isActive: isPathActive(location.pathname, PATH_GAMES),
-      label: 'Games',
-      onClick: () => navigate(PATH_GAMES),
+      icon: ChartCandlestick,
+      isActive: isPathActive(location.pathname, '/exchange'),
+      label: 'Exchange',
+      onClick: () => navigate('/exchange'),
     },
     {
       icon: Wallet,
@@ -56,9 +56,9 @@ const BottomNav: SFC = ({className}) => {
     return (
       <S.Container {...analyticsArea('navigation')} aria-label="Main" className={className}>
         <MenuItem icon={House} rootPath={PATH_HOME} text="Home" to={PATH_HOME} />
-        <MenuItem icon={ChartCandlestick} rootPath="/exchange" text="Exchange" to="/exchange" />
-        <MenuItem icon={Coins} rootPath="/currencies" text="Currencies" to="/currencies" />
         <MenuItem icon={Gamepad2} rootPath={PATH_GAMES} text="Games" to={PATH_GAMES} />
+        <MenuItem icon={Coins} rootPath="/currencies" text="Currencies" to="/currencies" />
+        <MenuItem icon={ChartCandlestick} rootPath="/exchange" text="Exchange" to="/exchange" />
         <MenuItem
           icon={LogIn}
           rootPath={PATH_AUTHENTICATION.SIGN_IN}
@@ -72,7 +72,7 @@ const BottomNav: SFC = ({className}) => {
   return (
     <S.Container {...analyticsArea('navigation')} aria-label="Main" className={className}>
       <MenuItem icon={House} rootPath={PATH_HOME} text="Home" to={PATH_HOME} />
-      <MenuItem icon={ChartCandlestick} rootPath="/exchange" text="Exchange" to="/exchange" />
+      <MenuItem icon={Gamepad2} rootPath={PATH_GAMES} text="Games" to={PATH_GAMES} />
       <MenuItem icon={Bell} rootPath="/notifications" text="Notifications" to="/notifications">
         <BadgeCount />
       </MenuItem>
