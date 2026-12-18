@@ -11,7 +11,7 @@ import Flag from '../components/Flag';
 import {ordinal} from '../History/awardKinds';
 
 import CapitalLink from './CapitalLink';
-import {compareCountries, CountryRow, Measure, measuresFor, rankIn, sortRows} from './standings';
+import {compareCountries, CountryRow, Measure, measuresFor, rankIn, sharesPlace, sortRows} from './standings';
 import * as S from './Styles';
 
 const Compare = ({state, tribe}: {state: TribesState; tribe?: Tribe}) => {
@@ -29,7 +29,7 @@ const Compare = ({state, tribe}: {state: TribesState; tribe?: Tribe}) => {
       {measures.map(({key, name}) => {
         const value = row[key] ?? 0;
         const place = rankIn(rows, row, key);
-        const level = rows.some((other) => other !== row && (other[key] ?? 0) === value);
+        const level = sharesPlace(rows, row, key);
         // A zero score can rank above a negative score. Other columns count assets or citizens.
         const empty = key !== 'score' && value === 0;
         let text = `${level ? 'joint ' : ''}${ordinal(place)}`;
@@ -141,6 +141,8 @@ const Compare = ({state, tribe}: {state: TribesState; tribe?: Tribe}) => {
       <S.Hint>
         Attack excludes weapons for sale. See Military for health and ammunition. Treasuries, warehouses and food stores
         are private, so they are not compared.
+        {measures[0].key === 'score' &&
+          ' Countries level on score are placed by the land they hold, then by the goods they have produced.'}
       </S.Hint>
     </S.Card>
   );

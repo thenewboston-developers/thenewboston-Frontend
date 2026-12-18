@@ -334,6 +334,9 @@ export interface TribesTournamentFinishedPayload extends TribesNoticePayload {
   // The awards this citizen won or shares, by key. Left out for a citizen who won none.
   awards?: string[];
   countries: number;
+  // What placed the country among those with its score: land held, goods produced, or nothing when they share the
+  // place. Null when no other country had its score, and left out of older notifications.
+  decided_by?: 'production' | 'territory' | 'tied' | null;
   // How many countries finished level on this rank, this one included
   level: number;
   notification_type: NotificationType.TRIBES_TOURNAMENT_FINISHED;

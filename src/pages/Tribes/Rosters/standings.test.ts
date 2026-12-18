@@ -1,6 +1,6 @@
 import {TribesState} from 'types/tribes';
 
-import {compareCountries, measuresFor, rankIn, sortRows} from './standings';
+import {compareCountries, measuresFor, rankIn, sharesPlace, sortRows} from './standings';
 
 const country = (id: number, name: string, members: number, shelter: number) => ({
   id,
@@ -46,8 +46,8 @@ const stateWith = (battle: TribesState['battle'] = null) =>
 test('sets every country’s public strength and size side by side', () => {
   const rows = compareCountries(stateWith());
   expect(rows.map(({country: _, ...row}) => row)).toEqual([
-    {attack: 30, buildings: 3, citizens: 2, defense: 10, land: 2, score: null},
-    {attack: 50, buildings: 1, citizens: 1, defense: 20, land: 1, score: null},
+    {attack: 30, buildings: 3, citizens: 2, defense: 10, land: 2, rank: null, score: null},
+    {attack: 50, buildings: 1, citizens: 1, defense: 20, land: 1, rank: null, score: null},
   ]);
   expect(measuresFor(rows).map(({key}) => key)).toEqual(['attack', 'defense', 'land', 'buildings', 'citizens']);
 });
@@ -75,4 +75,22 @@ test('preserves scores from archived tournaments with only a battle report', () 
   expect(rows.map((row) => row.score)).toEqual([-12, 40]);
   expect(measuresFor(rows)[0].key).toBe('score');
   expect(sortRows(rows, 'score').map((row) => row.country.name)).toEqual(['Brazil', 'Canada']);
+});
+
+test('places countries level on score as the standings do, by land held and then goods produced', () => {
+  const battle = {
+    attacks: [],
+    standings: [
+      {decided_by: 'territory', rank: 1, score: 0, tribe_id: 2},
+      {decided_by: 'territory', rank: 2, score: 0, tribe_id: 1},
+    ],
+  } as unknown as TribesState['battle'];
+  const rows = compareCountries(stateWith(battle));
+  const [canada, brazil] = rows;
+  expect([rankIn(rows, canada, 'score'), rankIn(rows, brazil, 'score')]).toEqual([2, 1]);
+  expect([sharesPlace(rows, canada, 'score'), sharesPlace(rows, brazil, 'score')]).toEqual([false, false]);
+  expect(sortRows(rows, 'score').map((row) => row.country.name)).toEqual(['Brazil', 'Canada']);
+  // Any other measure still shares a place between countries level on it
+  const level = rows.map((row) => ({...row, land: 4}));
+  expect(level.map((row) => sharesPlace(level, row, 'land'))).toEqual([true, true]);
 });
