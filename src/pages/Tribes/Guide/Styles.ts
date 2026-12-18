@@ -1135,6 +1135,18 @@ export const FieldGuide = styled.article`
     white-space: nowrap;
   }
 
+  .reference-shelf a {
+    color: ${palette.moss};
+    text-decoration: underline;
+    text-decoration-color: ${palette.mint};
+    text-underline-offset: 3px;
+
+    &:hover {
+      color: ${palette.pine};
+      text-decoration-color: currentColor;
+    }
+  }
+
   .table-item {
     align-items: center;
     display: inline-flex;
