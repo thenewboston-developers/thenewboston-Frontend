@@ -37,6 +37,21 @@ const Location = () => {
 };
 
 it.each([
+  ['/', '#general | Chats'],
+  ['/feed', '#general | Chats'],
+  ['/messages', 'Chats'],
+  ['/messages/rooms/7', 'Chats'],
+  ['/messages/7', 'Saved messages | Chats'],
+  ['/messages/8', 'Sam | Chats'],
+])('uses consistent chat titles for %s', (path, title) => {
+  const state = {
+    directMessages: {conversations: {8: {user: {username: 'Sam'}}}},
+    self: {id: 7},
+  } as unknown as RootState;
+  expect(getPageTitle(path, '', state)).toBe(`${title} | thenewboston`);
+});
+
+it.each([
   ['/battleship', '/shoal-survey/home', 'Shoal Survey'],
   ['/battleship/matches/32', '/shoal-survey/matches/32', 'Match #32 | Shoal Survey'],
   ['/let-it-ride/home', '/lantern-five/home', 'Lantern Five'],
