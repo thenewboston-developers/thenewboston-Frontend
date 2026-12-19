@@ -112,6 +112,28 @@ it('opens each capital from the country name, including when viewing as a specta
   );
 });
 
+it('shows the leaders by official rank even when every score is zero and the largest country is last', async () => {
+  const standings = state.tribes.map((tribe, index) => ({
+    attacks: [],
+    blocked: 0,
+    defense: 0,
+    incoming: 0,
+    name: tribe.name,
+    new_plots: index === 0 ? 0 : 1,
+    outgoing: 0,
+    production: 0,
+    rank: index === 0 ? 3 : 1,
+    raw_incoming: 0,
+    score: 0,
+    tribe_id: tribe.id,
+  }));
+  await render({...state, standings}, state.tribes[1]);
+  expect(names()).toEqual(['Brazil', 'Kenya', 'Canada']);
+  expect(container.querySelector('[aria-label="Where Brazil stands"]')).toHaveTextContent('joint 1stScore');
+  expect(container.querySelectorAll('[aria-label="First place in the standings"]')).toHaveLength(2);
+  expect(container).toHaveTextContent('Starting plots don’t count.');
+});
+
 it('ranks live scores including zero and hides scores during setup', async () => {
   const standings = [0, -10, 10].map((score, index) => ({
     attacks: [],

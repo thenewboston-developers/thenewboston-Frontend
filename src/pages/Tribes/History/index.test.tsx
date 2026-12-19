@@ -40,7 +40,30 @@ afterEach(async () => {
   container.remove();
 });
 
-test('places countries level on score by land held, then goods produced, and says which decided it', async () => {
+test('shows new claims ahead of production in live standings and on the final podium', async () => {
+  state.tribes[0].territory = 43;
+  state.tribes[1] = {...state.tribes[1], country_code: 'PS', name: 'Palestine', territory: 3};
+  state.standings = [
+    standing(2, 'Palestine', 1, {decided_by: 'new_plots', new_plots: 2, production: 0}),
+    standing(1, 'United States', 2, {decided_by: 'new_plots', new_plots: 0, production: 310}),
+  ];
+  await act(async () => root.render(<Standings state={state} />));
+  expect(container.querySelector('thead')).toHaveTextContent('New plotsGoods produced');
+  expect(cells(1)).toEqual(['#1', 'PalestinePlaced by new plots', '0', '0', '0', '2', '0']);
+  expect(cells(2)).toEqual(['#2', 'United StatesPlaced by new plots', '0', '0', '0', '0', '310']);
+  expect(container).toHaveTextContent('Starting plots don’t count.');
+  expect(container).not.toHaveTextContent('Land held');
+
+  state.tournament.status = 'finished';
+  state.battle = {attacks: [], standings: state.standings};
+  delete state.standings;
+  await act(async () => root.render(<History {...panel()} />));
+  expect(container.querySelector('[aria-label="Rank 1"]')).toHaveTextContent('Palestine0 net2 new plots');
+  expect(container.querySelector('[aria-label="Rank 2"]')).toHaveTextContent('United States0 net0 new plots');
+});
+
+test('keeps land held and its original explanation in results that counted starting land', async () => {
+  state.tournament.status = 'finished';
   state.standings = [
     standing(1, 'United States', 1, {decided_by: 'territory', production: 310, territory: 43}),
     standing(2, 'India', 2, {decided_by: 'territory', production: 0, territory: 2}),
@@ -63,6 +86,7 @@ test('places countries level on score by land held, then goods produced, and say
 });
 
 test('keeps the standings of a tournament settled before land and goods were counted as they were', async () => {
+  state.tournament.status = 'finished';
   state.standings = [standing(1, 'United States', 1, {score: 40}), standing(2, 'India', 2, {score: -40})];
   await act(async () => root.render(<Standings state={state} tribe={state.tribes[0]} />));
   expect(container.querySelectorAll('th')).toHaveLength(5);
@@ -73,8 +97,8 @@ test('keeps the standings of a tournament settled before land and goods were cou
 test('names the figure that put a country on its step of the podium, and a capital in the war log', async () => {
   state.tournament.status = 'finished';
   state.standings = [
-    standing(1, 'United States', 1, {decided_by: 'production', production: 1250, territory: 3}),
-    standing(2, 'India', 2, {decided_by: 'production', production: 4, territory: 3}),
+    standing(1, 'United States', 1, {decided_by: 'production', new_plots: 3, production: 1250}),
+    standing(2, 'India', 2, {decided_by: 'production', new_plots: 3, production: 4}),
   ];
   state.attacks = [
     {

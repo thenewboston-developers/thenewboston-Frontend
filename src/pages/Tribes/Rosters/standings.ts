@@ -13,8 +13,7 @@ export interface CountryRow {
   country: Tribe;
   defense: number;
   land: number;
-  // The country's place in the tournament's standings, where countries level on score are placed by the land they
-  // hold and then by the goods they have produced. Null before kickoff.
+  // The country's place after the tournament's tiebreakers. Null before kickoff.
   rank: number | null;
   score: number | null;
 }
@@ -23,11 +22,11 @@ export const MEASURES: {key: Measure; name: string; note: string}[] = [
   {
     key: 'score',
     name: 'Score',
-    note: 'Damage dealt minus damage taken, excluding damage to defenses. Countries level on score are placed by land held, then by goods produced.',
+    note: 'Damage dealt minus damage received, excluding damage to defenses.',
   },
   {key: 'attack', name: 'Attack', note: 'Total damage of finished weapons that are not for sale'},
   {key: 'defense', name: 'Defense', note: 'Combined strength of the country’s defenses at full health'},
-  {key: 'land', name: 'Land', note: 'Plots the country holds'},
+  {key: 'land', name: 'Land', note: 'All plots the country holds, including starting plots'},
   {key: 'buildings', name: 'Buildings', note: 'Buildings standing or being built, besides houses and the town'},
   {key: 'citizens', name: 'Citizens', note: 'Number of citizens'},
 ];
@@ -63,7 +62,7 @@ export const measuresFor = (rows: CountryRow[]) =>
   MEASURES.filter(({key}) => key !== 'score' || rows.some((row) => row.score !== null));
 
 // A country's place in one measure. Countries level with it share its place, as in "joint 2nd". Its place by score is
-// its place in the standings, which land held and goods produced settle between countries level on score.
+// its place in the standings, including any tiebreakers.
 export const rankIn = (rows: CountryRow[], row: CountryRow, measure: Measure) =>
   measure === 'score' && row.rank !== null
     ? row.rank
@@ -82,7 +81,7 @@ export const sharesPlace = (rows: CountryRow[], row: CountryRow, measure: Measur
 export const sortRows = (rows: CountryRow[], measure: Measure) => {
   const order = [measure, ...MEASURES.map(({key}) => key).filter((key) => key !== measure)];
   return [...rows].sort((a, b) => {
-    if (measure === 'score' && a.rank !== null && b.rank !== null && a.rank !== b.rank) return a.rank - b.rank;
+    if (measure === 'score' && a.rank !== null && b.rank !== null) return a.rank - b.rank;
     const differs = order.find((key) => (a[key] ?? 0) !== (b[key] ?? 0));
     return differs ? (b[differs] ?? 0) - (a[differs] ?? 0) : a.country.name.localeCompare(b.country.name);
   });

@@ -704,6 +704,8 @@ describe('news from a country tournament', () => {
     });
 
     it('says what placed a country among those level with it on score', async () => {
+      await show({...finished, decided_by: 'new_plots', score: 0});
+      expect(container).toHaveTextContent('Level on score, placed by new plots claimed.');
       await show({...finished, decided_by: 'territory', score: 0});
       expect(container).toHaveTextContent('Level on score, placed by land held.');
 

@@ -9,6 +9,7 @@ import {Tribe, TribesState} from 'types/tribes';
 import {count} from '../common';
 import Flag from '../components/Flag';
 import {ordinal} from '../History/awardKinds';
+import {plotTiebreak, standingsFor, tiebreakRule} from '../History/standings';
 
 import CapitalLink from './CapitalLink';
 import {compareCountries, CountryRow, Measure, measuresFor, rankIn, sharesPlace, sortRows} from './standings';
@@ -20,6 +21,7 @@ const Compare = ({state, tribe}: {state: TribesState; tribe?: Tribe}) => {
   const [sortBy, setSortBy] = useState<Measure>(measures[0].key === 'score' ? 'score' : 'attack');
   const heading = useId();
   const own = rows.find((row) => row.country.id === tribe?.id);
+  const scoreRule = measures[0].key === 'score' ? tiebreakRule(plotTiebreak(standingsFor(state))) : '';
   const sorted = sortRows(rows, sortBy);
   const tops = Object.fromEntries(measures.map(({key}) => [key, Math.max(0, ...rows.map((row) => row[key] ?? 0))]));
 
@@ -34,7 +36,7 @@ const Compare = ({state, tribe}: {state: TribesState; tribe?: Tribe}) => {
         const empty = key !== 'score' && value === 0;
         let text = `${level ? 'joint ' : ''}${ordinal(place)}`;
         if (empty) text = rows.some((other) => (other[key] ?? 0) > 0) ? 'None yet' : 'No one yet';
-        const first = place === 1 && value > 0;
+        const first = place === 1 && (key === 'score' || value > 0);
         return (
           <S.Placing $first={first} $none={empty} key={key}>
             <strong>
@@ -51,13 +53,14 @@ const Compare = ({state, tribe}: {state: TribesState; tribe?: Tribe}) => {
   const renderValue = (row: CountryRow, key: Measure) => {
     const value = row[key] ?? 0;
     const top = tops[key];
-    const leads = value > 0 && value === top;
+    const leads = key === 'score' && row.rank !== null ? row.rank === 1 : value > 0 && value === top;
+    const title = key === 'score' ? 'First place in the standings' : 'The most of any country';
     return (
       <S.CompareValue $top={leads}>
         <span>
           {count(value)}
           {leads && (
-            <S.Lead aria-label="The most of any country" role="img" title="The most of any country">
+            <S.Lead aria-label={title} role="img" title={title}>
               <Trophy aria-hidden size={12} />
             </S.Lead>
           )}
@@ -140,9 +143,7 @@ const Compare = ({state, tribe}: {state: TribesState; tribe?: Tribe}) => {
       </S.CompareScroll>
       <S.Hint>
         Attack excludes weapons for sale. See Military for health and ammunition. Treasuries, warehouses and food stores
-        are private, so they are not compared.
-        {measures[0].key === 'score' &&
-          ' Countries level on score are placed by the land they hold, then by the goods they have produced.'}
+        are private, so they are not compared. {scoreRule}
       </S.Hint>
     </S.Card>
   );

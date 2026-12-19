@@ -54,6 +54,7 @@ import Countdown from './components/Countdown';
 import Flag from './components/Flag';
 import Masthead from './components/Masthead';
 import SoundToggle from './components/SoundToggle';
+import {plotTiebreak, standingsFor} from './History/standings';
 import {UnreadBadge} from './Messages/Styles';
 import {electionPhase, electionSchedule} from './Rosters/elections';
 import {overthrowVoteNeeded} from './Rosters/overthrow';
@@ -596,7 +597,10 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
   }, [hallPath, navigate, section, tournamentId]);
 
   const renderPanel = () => {
-    if (tab === 'guide') return <Guide catalog={state?.catalog} />;
+    if (tab === 'guide') {
+      const standings = state && standingsFor(state);
+      return <Guide catalog={state?.catalog} plots={standings?.length ? plotTiebreak(standings) : undefined} />;
+    }
     if (!state) return null;
     const props: TribesPanelProps = {
       act: handleAct,

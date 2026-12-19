@@ -6,6 +6,7 @@ import {ConnectFiveChallenge} from 'types/connectFive';
 import {CreatedModified} from 'types/createdModified';
 import {Dict} from 'types/generic';
 import {PaginatedResponse, Pagination} from 'types/pagination';
+import {TribesStanding} from 'types/tribes';
 
 export interface CheckersChallengePayload {
   challenger: Pick<UserReadSerializer, 'id' | 'username' | 'avatar'>;
@@ -336,9 +337,7 @@ export interface TribesTournamentFinishedPayload extends TribesNoticePayload {
   // What the tournament added to the citizen's career, and the level it led to. Left out by an older notification.
   career?: {level: number; level_before: number; new_title: boolean; title: string; xp: number};
   countries: number;
-  // What placed the country among those with its score: land held, goods produced, or nothing when they share the
-  // place. Null when no other country had its score, and left out of older notifications.
-  decided_by?: 'production' | 'territory' | 'tied' | null;
+  decided_by?: TribesStanding['decided_by'];
   // How many countries finished level on this rank, this one included
   level: number;
   notification_type: NotificationType.TRIBES_TOURNAMENT_FINISHED;

@@ -44,7 +44,11 @@ interface Moment {
 }
 
 // What placed a country among those level with it on score. Countries that share a place have nothing to name.
-const DECIDERS: {[decider: string]: string | undefined} = {production: 'goods produced', territory: 'land held'};
+const DECIDERS: {[decider: string]: string | undefined} = {
+  new_plots: 'new plots claimed',
+  production: 'goods produced',
+  territory: 'land held',
+};
 
 const ELECTION_NOTES: {[outcome: string]: string} = {
   most_votes: 'Every ballot is now public.',
