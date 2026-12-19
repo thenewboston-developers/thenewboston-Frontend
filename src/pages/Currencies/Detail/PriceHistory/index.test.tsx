@@ -97,13 +97,14 @@ it('draws the price over time up to the present and lists the totals', async () 
   });
 });
 
-it('says that a currency was never traded and points to its trading desk', async () => {
+it('says that a currency was never traded', async () => {
   (getTradePriceHistory as jest.Mock).mockResolvedValue(NEVER_TRADED);
   await render();
 
   expect(container.textContent).toContain('No trades yet');
   expect(container.textContent).toContain('BNSI has not been traded yet');
-  expect(container.querySelector('a[href="/exchange/trade/3"]')!.textContent).toBe('trading desk');
+  expect(container.textContent).toContain('The first trade sets its price.');
+  expect(container.querySelector('a')).toBeNull();
   expect(container.querySelector('[data-testid="chart"]')).toBeNull();
 });
 

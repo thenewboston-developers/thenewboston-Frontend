@@ -2,6 +2,7 @@ import {Currency, CurrencyBalance, CurrencyListing} from 'types';
 
 export enum CurrencyTab {
   HOLDERS = 'holders',
+  ORDER_BOOK = 'order-book',
   SUPPLY = 'supply',
   WHITEPAPER = 'whitepaper',
 }

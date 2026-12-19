@@ -284,15 +284,3 @@ export const TitleRow = styled.div`
   gap: 8px 12px;
   min-width: 0;
 `;
-
-export const TradeLink = styled.a`
-  ${actionMixin};
-  background: ${colors.buttonDark};
-  border: 1px solid ${colors.buttonDark};
-  color: ${colors.white};
-
-  &:hover {
-    background: ${colors.buttonDarkHover};
-    border-color: ${colors.buttonDarkHover};
-  }
-`;

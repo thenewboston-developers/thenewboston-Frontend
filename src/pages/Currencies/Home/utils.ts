@@ -3,6 +3,7 @@ import {CurrencyListing, GetCurrenciesParams, PaginatedResponse} from 'types';
 export enum CurrencyScope {
   ALL = 'all',
   CREATED = 'created',
+  FOR_SALE = 'for-sale',
   HELD = 'held',
 }
 
@@ -13,6 +14,7 @@ export enum CurrencySort {
   PRICE = 'price',
   SUPPLY = 'supply',
   TICKER = 'ticker',
+  TRADED = 'traded',
 }
 
 // What the list is showing. It lives in the address of the page, so a reload, a shared link and the way back from a
@@ -29,14 +31,17 @@ export type CurrencyPage = PaginatedResponse<CurrencyListing>;
 // Tells the page of the currency that it was opened from the list, so its way back can return to the same spot
 export const CURRENCY_LIST_LINK_STATE = {fromCurrencyList: true};
 
+// The scopes that are about the member mean nothing to a visitor
 export const CURRENCY_SCOPE_OPTIONS = [
-  {label: 'All', value: CurrencyScope.ALL},
-  {label: 'Holding', value: CurrencyScope.HELD},
-  {label: 'Created by you', value: CurrencyScope.CREATED},
+  {isPersonal: false, label: 'All', value: CurrencyScope.ALL},
+  {isPersonal: false, label: 'For sale', value: CurrencyScope.FOR_SALE},
+  {isPersonal: true, label: 'Holding', value: CurrencyScope.HELD},
+  {isPersonal: true, label: 'Created by you', value: CurrencyScope.CREATED},
 ];
 
 export const CURRENCY_SORT_OPTIONS = [
   {label: 'Most holders', value: CurrencySort.HOLDERS},
+  {label: 'Recently traded', value: CurrencySort.TRADED},
   {label: 'Highest price', value: CurrencySort.PRICE},
   {label: 'Largest supply', value: CurrencySort.SUPPLY},
   {label: 'Newest', value: CurrencySort.NEWEST},
@@ -63,6 +68,7 @@ const ORDERINGS: Record<CurrencySort, string> = {
   [CurrencySort.PRICE]: '-price',
   [CurrencySort.SUPPLY]: '-total_minted',
   [CurrencySort.TICKER]: 'ticker',
+  [CurrencySort.TRADED]: '-last_trade_date',
 };
 
 const PARAMS = {page: 'page', scope: 'show', search: 'q', sort: 'sort'};
@@ -94,6 +100,7 @@ export const getRememberedPage = (key: string): CurrencyPage | null => remembere
 export const getRequestKey = (params: GetCurrenciesParams): string => JSON.stringify(params);
 
 export const getRequestParams = (query: CurrencyQuery, selfId: number | null): GetCurrenciesParams => ({
+  for_sale: query.scope === CurrencyScope.FOR_SALE ? true : undefined,
   held: query.scope === CurrencyScope.HELD ? true : undefined,
   ordering: ORDERINGS[query.sort],
   owner: query.scope === CurrencyScope.CREATED && selfId ? selfId : undefined,
@@ -107,10 +114,14 @@ export const getSummary = (count: number, {scope, search}: CurrencyQuery): strin
   const matching = search ? ` ${count === 1 ? 'matches' : 'match'} “${search}”` : '';
 
   if (scope === CurrencyScope.CREATED) return `${currencies} created by you${matching}`;
-  if (scope === CurrencyScope.HELD) return `${currencies} in your wallets${matching}`;
+  if (scope === CurrencyScope.FOR_SALE) return `${currencies} with coins for sale right now${matching}`;
+  if (scope === CurrencyScope.HELD) return `${currencies} in your wallet${matching}`;
   if (search) return `${currencies}${matching}`;
   return `${currencies} created by the community`;
 };
+
+export const getScopeOptions = (isAuthenticated: boolean) =>
+  CURRENCY_SCOPE_OPTIONS.filter(({isPersonal}) => isAuthenticated || !isPersonal);
 
 // Anything the address does not say, or says wrong, falls back to the default. The scopes that are about the member
 // mean nothing to a visitor
@@ -118,10 +129,11 @@ export const parseSearchParams = (params: URLSearchParams, isAuthenticated: bool
   const page = Number(params.get(PARAMS.page));
   const scope = params.get(PARAMS.scope) as CurrencyScope;
   const sort = params.get(PARAMS.sort) as CurrencySort;
+  const isKnownScope = getScopeOptions(isAuthenticated).some(({value}) => value === scope);
 
   return {
     page: Number.isInteger(page) && page > 0 ? page : DEFAULT_QUERY.page,
-    scope: isAuthenticated && Object.values(CurrencyScope).includes(scope) ? scope : DEFAULT_QUERY.scope,
+    scope: isKnownScope ? scope : DEFAULT_QUERY.scope,
     search: (params.get(PARAMS.search) || '').trim(),
     sort: Object.values(CurrencySort).includes(sort) ? sort : DEFAULT_QUERY.sort,
   };

@@ -13,6 +13,8 @@ let root: Root;
 const makeCurrency = (overrides: Partial<CurrencyListing> = {}): CurrencyListing =>
   ({
     asset_pair_id: 12,
+    best_ask: null,
+    best_bid: null,
     created_date: '2025-06-14T00:06:32Z',
     description: 'The token of bonsai lovers.',
     domain: null,
@@ -24,6 +26,7 @@ const makeCurrency = (overrides: Partial<CurrencyListing> = {}): CurrencyListing
     ticker: 'BNSI',
     total_minted: 30000,
     user_balance: null,
+    user_reserved: null,
     ...overrides,
   }) as unknown as CurrencyListing;
 
@@ -44,7 +47,7 @@ const stats = () =>
       label.nextElementSibling!.textContent,
     ]),
   );
-const tradeLink = () => container.querySelector('a[href^="/exchange/trade/"]');
+const tradeLink = () => container.querySelector('a[aria-label^="Buy or sell"]');
 
 beforeEach(() => {
   container = document.createElement('div');
@@ -56,7 +59,7 @@ afterEach(() => {
   container.remove();
 });
 
-it('shows the currency, its owner, its figures and the way to its page and its trading desk', async () => {
+it('shows the currency, its owner, its figures and the way to its page, where it is bought and sold', async () => {
   await render(makeCurrency());
 
   const link = container.querySelector('a[aria-label="BNSI currency details"]')!;
@@ -65,8 +68,8 @@ it('shows the currency, its owner, its figures and the way to its page and its t
   expect(container.querySelector('a[href="/profile/3"]')).not.toBeNull();
   expect(container.textContent).toContain('The token of bonsai lovers.');
   expect(stats()).toEqual({Holders: '1,234', Price: '50 TNB', Supply: '30,000'});
-  expect(tradeLink()!.getAttribute('href')).toBe('/exchange/trade/12');
-  expect(tradeLink()!.getAttribute('aria-label')).toBe('Trade BNSI');
+  expect(tradeLink()!.getAttribute('href')).toBe('/currencies/7');
+  expect(tradeLink()!.getAttribute('aria-label')).toBe('Buy or sell BNSI');
 });
 
 it('rounds a large supply', async () => {
@@ -124,6 +127,26 @@ it('shows what the member holds, and nothing for an empty or missing wallet', as
   expect(container.querySelector('[aria-label^="You hold"]')).toBeNull();
 });
 
+it('counts the coins that wait in open orders as held', async () => {
+  await render(makeCurrency({user_balance: 25, user_reserved: 75}));
+  expect(container.querySelector('[aria-label="You hold 100 BNSI"]')!.textContent).toBe('100');
+
+  await render(makeCurrency({user_balance: 0, user_reserved: 75}));
+  expect(container.querySelector('[aria-label="You hold 75 BNSI"]')).not.toBeNull();
+});
+
+it('says what the market offers right now, and the day of creation when it offers nothing', async () => {
+  await render(makeCurrency({best_ask: 1200, best_bid: 900}));
+  expect(container.textContent).toContain('For sale from 1,200 TNB');
+  expect(container.textContent).not.toContain('Created');
+
+  await render(makeCurrency({best_bid: 900}));
+  expect(container.textContent).toContain('Buyers offer 900 TNB');
+
+  await render(makeCurrency());
+  expect(container.textContent).toContain('Created');
+});
+
 it('shows other figures, another badge and another line at the bottom where a page asks for them', async () => {
   await render(makeCurrency({user_balance: 22025}), {
     badge: {label: 'Creator', tone: 'blue'},
@@ -144,5 +167,5 @@ it('shows other figures, another badge and another line at the bottom where a pa
   expect(container.querySelector('[aria-label^="You hold"]')).toBeNull();
   // The rest of the card stays what it is everywhere
   expect(container.querySelector('a[aria-label="BNSI currency details"]')!.getAttribute('href')).toBe('/currencies/7');
-  expect(tradeLink()!.getAttribute('href')).toBe('/exchange/trade/12');
+  expect(tradeLink()!.getAttribute('href')).toBe('/currencies/7');
 });

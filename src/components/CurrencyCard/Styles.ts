@@ -50,7 +50,7 @@ export const BadgeText = styled.span`
 `;
 
 // The whole card opens the currency through TickerLink, whose hit area is stretched over it. The links to the owner
-// and to the trading desk sit above that area
+// and to buying and selling sit above that area
 export const Container = styled.article`
   ${cardStyle};
   display: flex;
@@ -110,7 +110,7 @@ export const Footer = styled.div`
   min-height: 28px;
 `;
 
-// The line at the bottom of the card, next to the way to the trading desk
+// The line at the bottom of the card, next to the way to buying and selling
 export const Footnote = styled.div`
   color: ${colors.secondary};
   font-size: 12px;

@@ -1,12 +1,12 @@
 import {ChangeEvent, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {useDispatch, useSelector} from 'react-redux';
-import {Link, useNavigationType, useSearchParams} from 'react-router-dom';
+import {useNavigationType, useSearchParams} from 'react-router-dom';
 import {
   mdiAlertCircleOutline,
-  mdiBookOpenPageVariantOutline,
   mdiClose,
   mdiMagnify,
   mdiPlusCircleOutline,
+  mdiTagOutline,
   mdiWalletOutline,
 } from '@mdi/js';
 import MdiIcon from '@mdi/react';
@@ -28,7 +28,6 @@ import * as S from './Styles';
 import {
   buildSearchParams,
   CURRENCY_LIST_LINK_STATE,
-  CURRENCY_SCOPE_OPTIONS,
   CURRENCY_SORT_OPTIONS,
   CurrencyPage,
   CurrencyQuery,
@@ -37,6 +36,7 @@ import {
   getRememberedPage,
   getRequestKey,
   getRequestParams,
+  getScopeOptions,
   getSummary,
   PAGE_SIZE,
   parseSearchParams,
@@ -156,18 +156,19 @@ const Home: SFC = ({className}) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dispatch, requestKey, retryCount, setSearchParams]);
 
-  // The counts on the "All", "Holding" and "Created by you" buttons. They are a detail, so a failed request only
-  // leaves a button without its count
+  // The counts on the "All", "For sale", "Holding" and "Created by you" buttons. They are a detail, so a failed
+  // request only leaves a button without its count
   useEffect(() => {
-    if (!isAuthenticated || !self.id) return;
-
     let isCurrent = true;
 
-    const requests: [CurrencyScope, {held?: boolean; owner?: number}][] = [
+    const requests: [CurrencyScope, {for_sale?: boolean; held?: boolean; owner?: number}][] = [
       [CurrencyScope.ALL, {}],
-      [CurrencyScope.CREATED, {owner: self.id}],
-      [CurrencyScope.HELD, {held: true}],
+      [CurrencyScope.FOR_SALE, {for_sale: true}],
     ];
+
+    if (isAuthenticated && self.id) {
+      requests.push([CurrencyScope.CREATED, {owner: self.id}], [CurrencyScope.HELD, {held: true}]);
+    }
 
     requests.forEach(async ([scope, params]) => {
       try {
@@ -271,13 +272,30 @@ const Home: SFC = ({className}) => {
       );
     }
 
+    if (query.scope === CurrencyScope.FOR_SALE) {
+      return (
+        <S.EmptyState>
+          <S.EmptyIcon>
+            <MdiIcon aria-hidden="true" path={mdiTagOutline} size="26px" />
+          </S.EmptyIcon>
+          <S.EmptyTitle>Nothing is for sale right now</S.EmptyTitle>
+          <S.EmptyDescription>
+            Nobody is offering coins at the moment. You can still offer to buy on the page of any currency.
+          </S.EmptyDescription>
+          <S.EmptyAction onClick={handleResetClick} type="button">
+            Explore all currencies
+          </S.EmptyAction>
+        </S.EmptyState>
+      );
+    }
+
     if (query.scope === CurrencyScope.HELD) {
       return (
         <S.EmptyState>
           <S.EmptyIcon>
             <MdiIcon aria-hidden="true" path={mdiWalletOutline} size="26px" />
           </S.EmptyIcon>
-          <S.EmptyTitle>Your wallets are empty</S.EmptyTitle>
+          <S.EmptyTitle>Your wallet is empty</S.EmptyTitle>
           <S.EmptyDescription>Coins you buy, earn or receive from other members show up here.</S.EmptyDescription>
           <S.EmptyAction onClick={handleResetClick} type="button">
             Explore all currencies
@@ -345,11 +363,9 @@ const Home: SFC = ({className}) => {
   };
 
   const renderScopes = () => {
-    if (!isAuthenticated) return null;
-
     return (
       <S.Scopes aria-label="Currencies to show" role="group">
-        {CURRENCY_SCOPE_OPTIONS.map(({label, value}) => {
+        {getScopeOptions(isAuthenticated).map(({label, value}) => {
           const count = scopeCounts[value];
 
           return (
@@ -371,7 +387,7 @@ const Home: SFC = ({className}) => {
 
   const renderSummary = () => {
     // Until the first currencies arrive the line says what the list is for
-    if (!listing) return 'Select a currency to see its supply, holders, and whitepaper.';
+    if (!listing) return 'Select a currency to buy or sell it and to see its holders and whitepaper.';
     return getSummary(listing.page.count, listing.query);
   };
 
@@ -383,13 +399,9 @@ const Home: SFC = ({className}) => {
             <div>
               <S.PageTitle>Community currencies</S.PageTitle>
               <S.IntroductionDescription>
-                Discover community coins and what you can do with them.
+                Discover community coins, buy and sell them, and see what you can do with them.
               </S.IntroductionDescription>
             </div>
-            <Link to="/currencies/learn-more">
-              <MdiIcon aria-hidden="true" path={mdiBookOpenPageVariantOutline} size="20px" />
-              How currencies work
-            </Link>
           </S.Introduction>
           <FeaturedCurrency />
           <S.Explore aria-labelledby="explore-currencies-title" ref={exploreRef}>

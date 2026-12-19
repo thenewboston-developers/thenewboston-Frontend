@@ -1,14 +1,14 @@
 import {Outlet} from 'react-router-dom';
 
+import CurrenciesToolbar from 'components/CurrenciesToolbar';
 import {SFC} from 'types';
 
 import * as S from './Styles';
-import Toolbar from './Toolbar';
 
 const Layout: SFC = ({className}) => {
   return (
     <S.Container className={className}>
-      <Toolbar />
+      <CurrenciesToolbar />
       <S.OutletContainer>
         <Outlet />
       </S.OutletContainer>

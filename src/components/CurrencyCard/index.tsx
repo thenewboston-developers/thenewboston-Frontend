@@ -77,7 +77,9 @@ const CurrencyCard: SFC<CurrencyCardProps> = ({
   linkState,
   stats,
 }) => {
-  const {asset_pair_id, created_date, description, domain, logo, owner, ticker, user_balance} = currency;
+  const {asset_pair_id, best_ask, best_bid, created_date, description, domain, logo, owner, ticker} = currency;
+  // Coins that wait in an open order have left the wallet, but they are still the member's
+  const holding = (currency.user_balance || 0) + (currency.user_reserved || 0);
 
   const renderBadge = () => {
     if (badge) {
@@ -107,6 +109,23 @@ const CurrencyCard: SFC<CurrencyCardProps> = ({
   const renderFootnote = () => {
     if (footnote !== undefined) return <S.Footnote>{footnote}</S.Footnote>;
 
+    // What the market says right now tells more than a birthday
+    if (best_ask !== null && best_ask !== undefined) {
+      return (
+        <S.Footnote>
+          For sale from {best_ask.toLocaleString()} {DEFAULT_CURRENCY_TICKER}
+        </S.Footnote>
+      );
+    }
+
+    if (best_bid !== null && best_bid !== undefined) {
+      return (
+        <S.Footnote>
+          Buyers offer {best_bid.toLocaleString()} {DEFAULT_CURRENCY_TICKER}
+        </S.Footnote>
+      );
+    }
+
     return (
       <S.Footnote title={longDate(created_date)}>
         Created {new Date(created_date).toLocaleDateString(undefined, {dateStyle: 'medium'})}
@@ -115,14 +134,14 @@ const CurrencyCard: SFC<CurrencyCardProps> = ({
   };
 
   const renderHolding = () => {
-    if (hideHolding || !user_balance) return null;
+    if (hideHolding || !holding) return null;
 
-    const label = `You hold ${user_balance.toLocaleString()} ${ticker}`;
+    const label = `You hold ${holding.toLocaleString()} ${ticker}`;
 
     return (
       <S.Holding aria-label={label} title={label}>
         <MdiIcon aria-hidden="true" path={mdiWalletOutline} size="14px" />
-        {formatAmount(user_balance)}
+        {formatAmount(holding)}
       </S.Holding>
     );
   };
@@ -170,8 +189,8 @@ const CurrencyCard: SFC<CurrencyCardProps> = ({
       <S.Footer>
         {renderFootnote()}
         {asset_pair_id !== null && (
-          <S.TradeLink aria-label={`Trade ${ticker}`} to={`/exchange/trade/${asset_pair_id}`}>
-            Trade
+          <S.TradeLink aria-label={`Buy or sell ${ticker}`} state={linkState} to={`/currencies/${currency.id}`}>
+            Buy or sell
             <MdiIcon aria-hidden="true" path={mdiArrowRight} size="15px" />
           </S.TradeLink>
         )}

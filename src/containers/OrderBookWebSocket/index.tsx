@@ -3,13 +3,14 @@ import {useDispatch} from 'react-redux';
 import ReconnectingWebSocket from 'reconnecting-websocket';
 
 import rootRouter from 'routers/rootRouter';
-import {AppDispatch, AssetPair} from 'types';
+import {AppDispatch} from 'types';
 
 interface OrderBookWebSocketProps {
-  assetPair: AssetPair | null;
+  // The trading pair whose offers are followed, null while there is none to follow
+  assetPairId: number | null;
 }
 
-const OrderBookWebSocket: FC<OrderBookWebSocketProps> = ({assetPair}) => {
+const OrderBookWebSocket: FC<OrderBookWebSocketProps> = ({assetPairId}) => {
   const dispatch = useDispatch<AppDispatch>();
 
   const socket = useMemo((): ReconnectingWebSocket => {
@@ -32,14 +33,14 @@ const OrderBookWebSocket: FC<OrderBookWebSocketProps> = ({assetPair}) => {
   }, [dispatch, socket]);
 
   useEffect(() => {
-    if (!socket || !assetPair) return;
+    if (!socket || assetPairId === null) return;
 
     const subscribe = () => {
       if (socket.readyState === WebSocket.OPEN) {
         socket.send(
           JSON.stringify({
             action: 'subscribe',
-            asset_pair_id: assetPair.id,
+            asset_pair_id: assetPairId,
           }),
         );
       }
@@ -57,12 +58,12 @@ const OrderBookWebSocket: FC<OrderBookWebSocketProps> = ({assetPair}) => {
         socket.send(
           JSON.stringify({
             action: 'unsubscribe',
-            asset_pair_id: assetPair.id,
+            asset_pair_id: assetPairId,
           }),
         );
       }
     };
-  }, [assetPair, socket]);
+  }, [assetPairId, socket]);
 
   return null;
 };

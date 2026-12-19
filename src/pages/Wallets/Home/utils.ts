@@ -1,5 +1,5 @@
 import {DEFAULT_CURRENCY_TICKER} from 'constants/general';
-import {AssetPairMarket, Transfer, Wallet} from 'types';
+import {AssetPairMarket, ReservedAmount, Wallet, WalletActivity} from 'types';
 
 export enum WalletSort {
   BALANCE = 'balance',
@@ -13,7 +13,7 @@ export const WALLET_SORT_OPTIONS = [
   {label: 'Ticker A to Z', value: WalletSort.TICKER},
 ];
 
-// What the exchange knows about each currency, keyed by currency id
+// What the markets say about each currency, keyed by currency id
 export interface Markets {
   // Trading desk (asset pair) where the currency is traded against the default currency
   pairIds: Record<number, number>;
@@ -21,12 +21,18 @@ export interface Markets {
   prices: Record<number, number>;
 }
 
-export interface TransferGroup {
+// What the open orders of the member hold, keyed by currency id. These coins have left the wallets, but still belong
+// to the member
+export type Reserved = Record<number, ReservedAmount>;
+
+export interface ActivityGroup {
+  activity: WalletActivity[];
   label: string;
-  transfers: Transfer[];
 }
 
 export const EMPTY_MARKETS: Markets = {pairIds: {}, prices: {}};
+
+export const EMPTY_RESERVED: Reserved = {};
 
 export const filterWallets = (wallets: Wallet[], searchTerm: string): Wallet[] => {
   const term = searchTerm.trim().toLowerCase();
@@ -82,55 +88,81 @@ export const getMarkets = (marketItems: AssetPairMarket[]): Markets => {
   return markets;
 };
 
-// A comment and the post it belongs to can both carry coins, so the comment id is part of the key
-export const getTransferKey = ({comment_id, post_id, timestamp}: Transfer): string =>
-  `${post_id}-${comment_id}-${timestamp}`;
+// What the open orders of the member hold of the currency of a wallet
+export const getReservedAmount = (wallet: Wallet, reserved: Reserved): number =>
+  reserved[wallet.currency.id]?.amount || 0;
 
-// What a wallet is worth in the default currency, or null while its currency has never been traded
-export const getWalletValue = (wallet: Wallet, prices: Markets['prices']): number | null => {
-  if (wallet.currency.ticker === DEFAULT_CURRENCY_TICKER) return wallet.balance;
+export const getReservedList = (items: ReservedAmount[]): Reserved => {
+  const reserved: Reserved = {};
 
-  const price = prices[wallet.currency.id];
-  return price === undefined ? null : wallet.balance * price;
+  for (const item of items) {
+    reserved[item.currency] = item;
+  }
+
+  return reserved;
 };
 
-export const getTotalValue = (wallets: Wallet[], prices: Markets['prices']): number =>
-  wallets.reduce((total, wallet) => total + (getWalletValue(wallet, prices) || 0), 0);
+// Everything the member has of the currency of a wallet: what is in the wallet and what waits in open orders
+export const getWalletTotal = (wallet: Wallet, reserved: Reserved): number =>
+  wallet.balance + getReservedAmount(wallet, reserved);
 
-// Transfers arrive newest first, so each day is one unbroken run
-export const groupTransfersByDay = (transfers: Transfer[], now: Date = new Date()): TransferGroup[] => {
-  const groups: TransferGroup[] = [];
+// What a wallet is worth in the default currency, or null while its currency has never been traded
+export const getWalletValue = (wallet: Wallet, prices: Markets['prices'], reserved: Reserved): number | null => {
+  const total = getWalletTotal(wallet, reserved);
+  if (wallet.currency.ticker === DEFAULT_CURRENCY_TICKER) return total;
 
-  for (const transfer of transfers) {
-    const label = getDayLabel(new Date(transfer.timestamp), now);
+  const price = prices[wallet.currency.id];
+  return price === undefined ? null : total * price;
+};
+
+export const getTotalValue = (wallets: Wallet[], prices: Markets['prices'], reserved: Reserved): number =>
+  wallets.reduce((total, wallet) => total + (getWalletValue(wallet, prices, reserved) || 0), 0);
+
+// The activity arrives newest first, so each day is one unbroken run
+export const groupActivityByDay = (activity: WalletActivity[], now: Date = new Date()): ActivityGroup[] => {
+  const groups: ActivityGroup[] = [];
+
+  for (const item of activity) {
+    const label = getDayLabel(new Date(item.timestamp), now);
     const lastGroup = groups[groups.length - 1];
 
     if (lastGroup?.label === label) {
-      lastGroup.transfers.push(transfer);
+      lastGroup.activity.push(item);
     } else {
-      groups.push({label, transfers: [transfer]});
+      groups.push({activity: [item], label});
     }
   }
 
   return groups;
 };
 
-// Newly fetched transfers go in front of the ones already shown, without repeating any of them
-export const mergeTransfers = (current: Transfer[], latest: Transfer[]): Transfer[] => {
-  const latestKeys = new Set(latest.map(getTransferKey));
-  return [...latest, ...current.filter((transfer) => !latestKeys.has(getTransferKey(transfer)))];
+// A wallet with nothing in it and nothing in orders. Trying a currency once leaves one behind
+export const isEmptyWallet = (wallet: Wallet, reserved: Reserved): boolean => getWalletTotal(wallet, reserved) === 0;
+
+// Newly fetched activity goes in front of what is already shown, without repeating any of it
+export const mergeActivity = (current: WalletActivity[], latest: WalletActivity[]): WalletActivity[] => {
+  const latestIds = new Set(latest.map(({id}) => id));
+  return [...latest, ...current.filter(({id}) => !latestIds.has(id))];
 };
 
-export const sortWallets = (wallets: Wallet[], sort: WalletSort, prices: Markets['prices']): Wallet[] => {
+export const sortWallets = (
+  wallets: Wallet[],
+  sort: WalletSort,
+  prices: Markets['prices'],
+  reserved: Reserved,
+): Wallet[] => {
   const byTicker = (a: Wallet, b: Wallet) => a.currency.ticker.localeCompare(b.currency.ticker);
+  const byTotal = (a: Wallet, b: Wallet) => getWalletTotal(b, reserved) - getWalletTotal(a, reserved);
 
   if (sort === WalletSort.TICKER) return [...wallets].sort(byTicker);
 
-  if (sort === WalletSort.BALANCE) return [...wallets].sort((a, b) => b.balance - a.balance || byTicker(a, b));
+  if (sort === WalletSort.BALANCE) return [...wallets].sort((a, b) => byTotal(a, b) || byTicker(a, b));
 
   // A wallet without a market price is worth nothing here, so among those the fuller wallet comes first
   return [...wallets].sort(
     (a, b) =>
-      (getWalletValue(b, prices) || 0) - (getWalletValue(a, prices) || 0) || b.balance - a.balance || byTicker(a, b),
+      (getWalletValue(b, prices, reserved) || 0) - (getWalletValue(a, prices, reserved) || 0) ||
+      byTotal(a, b) ||
+      byTicker(a, b),
   );
 };

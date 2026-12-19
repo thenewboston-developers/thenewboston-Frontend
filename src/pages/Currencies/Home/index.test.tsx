@@ -100,7 +100,8 @@ beforeEach(() => {
   clearRememberedPages();
   mockAuthenticated = false;
   mockGetPage.mockResolvedValue(makePage(['TNB', 'BNSI', 'GOLD'], 82));
-  (getCurrencyCount as jest.Mock).mockImplementation(async ({held, owner}: GetCurrenciesParams) => {
+  (getCurrencyCount as jest.Mock).mockImplementation(async ({for_sale, held, owner}: GetCurrenciesParams) => {
+    if (for_sale) return makePage([], 39);
     if (held) return makePage([], 12);
     if (owner) return makePage([], 3);
     return makePage([], 82);
@@ -122,6 +123,7 @@ it('lists the most held currencies for a visitor, without the filters that are a
 
   expect(mockGetPage).toHaveBeenCalledTimes(1);
   expect(lastRequest()).toEqual({
+    for_sale: undefined,
     held: undefined,
     ordering: '-holder_count',
     owner: undefined,
@@ -131,9 +133,23 @@ it('lists the most held currencies for a visitor, without the filters that are a
   });
   expect(tickers()).toEqual(['TNB', 'BNSI', 'GOLD']);
   expect(summary()).toBe('82 currencies created by the community');
-  expect(container.querySelector('[role="group"]')).toBeNull();
-  expect(getCurrencyCount).not.toHaveBeenCalled();
+  expect(button('All').textContent).toBe('All82');
+  expect(button('For sale').textContent).toBe('For sale39');
+  expect(button('Holding')).toBeUndefined();
+  expect(button('Created by you')).toBeUndefined();
+  expect(getCurrencyCount).toHaveBeenCalledTimes(2);
   expect(container.textContent).toContain('Featured currency');
+});
+
+it('narrows the list to the currencies somebody is selling, for a visitor too', async () => {
+  await render();
+  mockGetPage.mockResolvedValue(makePage(['BNSI'], 39));
+
+  await click(button('For sale'));
+
+  expect(lastRequest()).toMatchObject({for_sale: true, held: undefined, owner: undefined, page: 1});
+  expect(currentAddress).toBe('/currencies/home?show=for-sale');
+  expect(summary()).toBe('39 currencies with coins for sale right now');
 });
 
 it('lets a member narrow the list to what they hold or created', async () => {
@@ -151,7 +167,7 @@ it('lets a member narrow the list to what they hold or created', async () => {
   expect(lastRequest()).toMatchObject({held: true, owner: undefined, page: 1});
   expect(currentAddress).toBe('/currencies/home?show=held');
   expect(button('Holding').getAttribute('aria-pressed')).toBe('true');
-  expect(summary()).toBe('12 currencies in your wallets');
+  expect(summary()).toBe('12 currencies in your wallet');
 
   await click(button('Created by you'));
 
@@ -230,7 +246,7 @@ it('keeps describing the currencies on display until the ones that were asked fo
 
   await act(async () => pendingPage.resolve(makePage(['BNSI'], 12)));
 
-  expect(summary()).toBe('12 currencies in your wallets');
+  expect(summary()).toBe('12 currencies in your wallet');
 });
 
 it('ignores an answer that a later request has overtaken', async () => {

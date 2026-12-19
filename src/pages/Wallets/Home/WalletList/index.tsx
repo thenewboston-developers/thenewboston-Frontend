@@ -6,7 +6,18 @@ import Skeleton from 'components/Skeleton';
 import {DEFAULT_CURRENCY_TICKER} from 'constants/general';
 import {SFC, Wallet} from 'types';
 
-import {filterWallets, getWalletValue, Markets, sortWallets, WALLET_SORT_OPTIONS, WalletSort} from '../utils';
+import {
+  filterWallets,
+  getReservedAmount,
+  getWalletTotal,
+  getWalletValue,
+  isEmptyWallet,
+  Markets,
+  Reserved,
+  sortWallets,
+  WALLET_SORT_OPTIONS,
+  WalletSort,
+} from '../utils';
 
 import * as S from './Styles';
 
@@ -15,20 +26,45 @@ export interface WalletListProps {
   isLoading: boolean;
   onWalletClick(wallet: Wallet): void;
   prices: Markets['prices'];
+  // What the open orders of the member hold, which counts as theirs
+  reserved: Reserved;
   wallets: Wallet[];
 }
 
 const SKELETON_ROW_COUNT = 6;
 
-const WalletList: SFC<WalletListProps> = ({activeWalletId, className, isLoading, onWalletClick, prices, wallets}) => {
+const WalletList: SFC<WalletListProps> = ({
+  activeWalletId,
+  className,
+  isLoading,
+  onWalletClick,
+  prices,
+  reserved,
+  wallets,
+}) => {
   const [searchTerm, setSearchTerm] = useState('');
+  const [showsEmptyWallets, setShowsEmptyWallets] = useState(false);
   const [sort, setSort] = useState(WalletSort.VALUE);
   const activeRowRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
-  const visibleWallets = useMemo(
-    () => sortWallets(filterWallets(wallets, searchTerm), sort, prices),
-    [prices, searchTerm, sort, wallets],
+  const isSearching = !!searchTerm.trim();
+  // A wallet stays after its last coin is gone, and a list of those buries the ones that hold something. The open
+  // wallet and the wallet of the default currency are always there, and a search looks through all of them
+  const emptyWallets = useMemo(
+    () =>
+      wallets.filter(
+        (wallet) =>
+          isEmptyWallet(wallet, reserved) &&
+          wallet.id !== activeWalletId &&
+          wallet.currency.ticker !== DEFAULT_CURRENCY_TICKER,
+      ),
+    [activeWalletId, reserved, wallets],
   );
+  const visibleWallets = useMemo(() => {
+    const hidden = new Set(showsEmptyWallets || isSearching ? [] : emptyWallets.map(({id}) => id));
+    const shown = wallets.filter(({id}) => !hidden.has(id));
+    return sortWallets(filterWallets(shown, searchTerm), sort, prices, reserved);
+  }, [emptyWallets, isSearching, prices, reserved, searchTerm, showsEmptyWallets, sort, wallets]);
 
   // Keeps the open wallet in sight, also after the list is sorted again (prices arrive after the wallets do). Only the
   // list itself is scrolled, so the page never moves because of it
@@ -47,7 +83,11 @@ const WalletList: SFC<WalletListProps> = ({activeWalletId, className, isLoading,
     }
   }, [activeWalletId, visibleWallets]);
 
-  const getDetail = ({currency}: Wallet): string => {
+  const getDetail = (wallet: Wallet): string => {
+    const {currency} = wallet;
+    const inOrders = getReservedAmount(wallet, reserved);
+
+    if (inOrders) return `${inOrders.toLocaleString()} in open orders`;
     if (currency.ticker === DEFAULT_CURRENCY_TICKER) return 'Base currency';
 
     const price = prices[currency.id];
@@ -62,6 +102,22 @@ const WalletList: SFC<WalletListProps> = ({activeWalletId, className, isLoading,
 
   const handleSortChange = ({target}: ChangeEvent<HTMLSelectElement>) => {
     setSort(target.value as WalletSort);
+  };
+
+  const renderEmptyWalletsToggle = () => {
+    if (isSearching || !emptyWallets.length || (isLoading && !wallets.length)) return null;
+
+    const count = emptyWallets.length;
+
+    return (
+      <li>
+        <S.EmptyWalletsToggle onClick={() => setShowsEmptyWallets(!showsEmptyWallets)} type="button">
+          {showsEmptyWallets
+            ? 'Hide empty wallets'
+            : `Show ${count.toLocaleString()} empty ${count === 1 ? 'wallet' : 'wallets'}`}
+        </S.EmptyWalletsToggle>
+      </li>
+    );
   };
 
   const renderRows = () => {
@@ -80,15 +136,16 @@ const WalletList: SFC<WalletListProps> = ({activeWalletId, className, isLoading,
 
     if (!visibleWallets.length) {
       return (
-        <S.Empty>{searchTerm.trim() ? `No wallet matches "${searchTerm.trim()}"` : 'You have no wallets yet'}</S.Empty>
+        <S.Empty>{searchTerm.trim() ? `No wallet matches "${searchTerm.trim()}"` : 'You hold no coins yet'}</S.Empty>
       );
     }
 
     return visibleWallets.map((wallet) => {
-      const {balance, currency, id} = wallet;
+      const {currency, id} = wallet;
+      const balance = getWalletTotal(wallet, reserved);
       const isActive = id === activeWalletId;
       const isDefaultCurrency = currency.ticker === DEFAULT_CURRENCY_TICKER;
-      const value = getWalletValue(wallet, prices);
+      const value = getWalletValue(wallet, prices, reserved);
 
       return (
         <li key={id}>
@@ -146,6 +203,7 @@ const WalletList: SFC<WalletListProps> = ({activeWalletId, className, isLoading,
       </S.Controls>
       <S.List aria-busy={isLoading} aria-label="Your wallets" ref={listRef}>
         {renderRows()}
+        {renderEmptyWalletsToggle()}
       </S.List>
     </S.Container>
   );

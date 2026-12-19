@@ -57,6 +57,7 @@ export const Container = styled.section`
   ${cardStyle};
   align-items: center;
   display: flex;
+  flex-wrap: wrap;
   gap: 16px;
   min-width: 0;
   padding: 20px 24px;
@@ -96,6 +97,25 @@ export const Icon = styled.div`
 export const Label = styled.div`
   ${eyebrowStyle};
   margin-bottom: 2px;
+`;
+
+// What can be spent and what waits in open orders, when the two differ
+export const Split = styled.div`
+  color: ${colors.secondary};
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  gap: 4px 16px;
+  line-height: 1.5;
+  margin-top: 2px;
+`;
+
+export const SplitPart = styled.span`
+  strong {
+    color: ${colors.primary};
+    font-weight: ${fonts.weight.semiBold};
+  }
 `;
 
 export const Ticker = styled.span`

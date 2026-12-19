@@ -1,5 +1,4 @@
-import {Link} from 'react-router-dom';
-import {mdiPlus, mdiSwapHorizontal, mdiWeb} from '@mdi/js';
+import {mdiPlus, mdiWeb} from '@mdi/js';
 import MdiIcon from '@mdi/react';
 
 import Linkify from 'components/Linkify';
@@ -28,25 +27,14 @@ const CurrencyInfoSection: SFC<CurrencyInfoSectionProps> = ({className, currency
   const stats = hasStats(currency) ? currency : null;
 
   const renderActions = () => {
-    const showMintButton = isOwner && !domain;
-    const showTradeLink = !!stats && stats.asset_pair_id !== null;
-
-    if (!showMintButton && !showTradeLink) return null;
+    if (!isOwner || domain) return null;
 
     return (
       <S.Actions>
-        {showMintButton && (
-          <S.MintButton onClick={onMintClick} type="button">
-            <MdiIcon aria-hidden="true" path={mdiPlus} size="18px" />
-            Mint
-          </S.MintButton>
-        )}
-        {showTradeLink && (
-          <S.TradeLink as={Link} to={`/exchange/trade/${stats.asset_pair_id}`}>
-            <MdiIcon aria-hidden="true" path={mdiSwapHorizontal} size="18px" />
-            Trade
-          </S.TradeLink>
-        )}
+        <S.MintButton onClick={onMintClick} type="button">
+          <MdiIcon aria-hidden="true" path={mdiPlus} size="18px" />
+          Mint
+        </S.MintButton>
       </S.Actions>
     );
   };
@@ -148,7 +136,7 @@ const CurrencyInfoSection: SFC<CurrencyInfoSectionProps> = ({className, currency
           {stats ? (
             <>
               <S.StatValue>{stats.holder_count.toLocaleString()}</S.StatValue>
-              <S.StatNote>{stats.holder_count === 1 ? 'Wallet with coins' : 'Wallets with coins'}</S.StatNote>
+              <S.StatNote>{stats.holder_count === 1 ? 'Member' : 'Members'}</S.StatNote>
             </>
           ) : (
             renderStatSkeleton()

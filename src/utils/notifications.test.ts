@@ -98,7 +98,7 @@ describe('getNotificationPath', () => {
   });
 
   it('opens the orders of a filled exchange order and nothing for unknown types', () => {
-    expect(path({notification_type: NotificationType.EXCHANGE_ORDER_FILLED})).toBe('/exchange/orders');
+    expect(path({notification_type: NotificationType.EXCHANGE_ORDER_FILLED})).toBe('/wallets/orders');
     expect(path({notification_type: 'SOMETHING_NEW'})).toBeNull();
   });
 });

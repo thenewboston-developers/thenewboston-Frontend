@@ -74,7 +74,7 @@ it('shows what the member holds of the currency, where that ranks and the share 
   expect(container.textContent).not.toContain('Created');
   // The rest is the card of the currencies page
   expect(container.querySelector('a[aria-label="BNSI currency details"]')!.getAttribute('href')).toBe('/currencies/7');
-  expect(container.querySelector('a[aria-label="Trade BNSI"]')!.getAttribute('href')).toBe('/exchange/trade/12');
+  expect(container.querySelector('a[aria-label="Buy or sell BNSI"]')!.getAttribute('href')).toBe('/currencies/7');
   expect(container.textContent).toContain('The token of bonsai lovers.');
 });
 
