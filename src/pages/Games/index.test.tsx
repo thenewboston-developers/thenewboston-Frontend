@@ -161,14 +161,14 @@ it('lists the eight board games as free, in order, with their own links', async 
   const games = section('board-games-heading');
   expect(games).toHaveTextContent('Board games 8 games');
   expect(hrefs(games)).toEqual([
-    '/shoal-survey/home',
-    '/backgammon/home',
     '/connect-five/home',
-    '/checkers/home',
-    '/reversi/home',
-    '/mancala/home',
     '/dots-and-boxes/home',
+    '/backgammon/home',
+    '/checkers/home',
+    '/shoal-survey/home',
+    '/reversi/home',
     '/hex/home',
+    '/mancala/home',
   ]);
   const tiles = Array.from(games.querySelectorAll('a'));
   expect(tiles.every((tile) => tile.textContent?.includes('Free to play'))).toBe(true);
@@ -187,12 +187,12 @@ it('keeps casino games apart as TNB wagers with the rule that matters on each co
   const casino = section('casino-games-heading');
   expect(casino).toHaveTextContent('6 games · TNB wagers');
   expect(hrefs(casino)).toEqual([
-    '/blackjack/home',
-    '/lantern-five/home',
-    '/video-poker/home',
     '/lumen-switchback/home',
-    '/slots/home',
+    '/lantern-five/home',
+    '/blackjack/home',
     '/roulette/home',
+    '/slots/home',
+    '/video-poker/home',
   ]);
   const videoPoker = link(casino, '/video-poker/home');
   expect(videoPoker.querySelector('img')).toHaveAttribute('src', 'video-poker-thumbnail.webp');
