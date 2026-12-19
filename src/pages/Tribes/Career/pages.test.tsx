@@ -74,10 +74,10 @@ const career: TribesCareer = {
     {ends_at: '2026-12-24T12:00:00Z', id: 6, starts_at: '2026-12-17T12:00:00Z', status: 'active', title: 'Winter War'},
   ],
   rules: {
-    award: 250,
+    award_percent: 5,
     finished: 250,
     gather_minutes: 6,
-    places: [{rank: 1, xp: 1000}],
+    places: [{percent: 15, rank: 1}],
     settle_minutes: 120,
     titles: [
       {level: 1, title: 'Newcomer', xp: 0},
@@ -173,7 +173,9 @@ test('a career shows the level, the totals of a lifetime and what each tournamen
 
   const rules = section('How XP works');
   expect(rules).toHaveTextContent('Each resource gathered by hand6 XP');
-  expect(rules).toHaveTextContent('Your country places 1st1,000 XP');
+  expect(rules).toHaveTextContent('Finishing a tournament as a citizen250 XP');
+  expect(rules).toHaveTextContent('Your country places 1st15% of your work XP');
+  expect(rules).toHaveTextContent('Each award you win or share5% of your work XP');
   expect(rules).toHaveTextContent('PioneerNext · 3,000 XP');
 });
 
