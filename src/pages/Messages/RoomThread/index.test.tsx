@@ -25,6 +25,7 @@ jest.mock('components/DropdownMenu', () => ({options}: {options: {label: string;
   </>
 ));
 jest.mock('components/EmojiPicker', () => () => null);
+jest.mock('dispatchers/wallets', () => ({getAllUserWallets: jest.fn()}));
 jest.mock('hooks', () => ({useIsMobile: () => false}));
 jest.mock('modals/ConfirmationModal', () => ({onConfirm}: {onConfirm(): void}) => (
   <button onClick={onConfirm} type="button">

@@ -99,3 +99,17 @@ export const MetaButton = styled.button`
     outline: none;
   }
 `;
+
+export const Transfer = styled.div`
+  align-items: center;
+  display: flex;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  font-weight: ${fonts.weight.semiBold};
+  gap: 8px;
+  padding: 4px 0;
+
+  svg {
+    flex-shrink: 0;
+  }
+`;

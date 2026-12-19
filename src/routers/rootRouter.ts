@@ -29,6 +29,7 @@ import {Conversation, DirectMessage} from 'types/directMessages';
 import {FrontendDeployment} from 'types/frontendDeployment';
 import {
   getDirectMessageBubbleKey,
+  getDirectMessagePreview,
   isReadingConversation as isReadingDirectMessages,
   TYPING_LIFETIME,
 } from 'utils/directMessages';
@@ -195,7 +196,7 @@ const handleDirectMessageEvent = (
     return;
   }
   const payload = {
-    message_preview: lastMessage.content,
+    message_preview: getDirectMessagePreview(lastMessage),
     notification_type: 'DIRECT_MESSAGE' as const,
     unread_count: conversation.unread_count,
     user: conversation.user,

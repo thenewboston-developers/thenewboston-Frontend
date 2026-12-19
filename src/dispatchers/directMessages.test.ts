@@ -108,6 +108,35 @@ describe('sending a message', () => {
     expect(order).toEqual(['First', 'Second']);
   });
 
+  it('retries an unconfirmed transfer with the exact same currency, amount and id', async () => {
+    const transfer = {amount: 25, currency: {id: 3, logo: '', ticker: 'TNB'}};
+    const pending = {...outgoing('abc', ''), transfer};
+    createClientId.mockReturnValue('abc');
+    (sendMessage as jest.Mock).mockRejectedValueOnce(new Error('offline'));
+
+    const actions = await run(sendDirectMessage(ADA, '', transfer));
+    expect(actions[0]).toEqual(addOutgoingDirectMessage({message: pending, userId: ADA}));
+    expect(actions[1].payload.error).toContain('Transfer unconfirmed');
+    mockState.directMessages.threads[ADA] = {outgoing: [{...pending, error: actions[1].payload.error}]};
+    (sendMessage as jest.Mock).mockResolvedValueOnce({conversation: conversation(41), message: {id: 41}});
+    await run(retryDirectMessage(ADA, 'abc'));
+
+    const payload = {client_id: 'abc', content: '', price_amount: 25, price_currency: 3};
+    expect((sendMessage as jest.Mock).mock.calls).toEqual([
+      [ADA, payload],
+      [ADA, payload],
+    ]);
+  });
+
+  it('never charges a different account when a transfer is queued', async () => {
+    mockState.self = {id: 1};
+    const transfer = {amount: 25, currency: {id: 3, logo: '', ticker: 'TNB'}};
+    const result = run(sendDirectMessage(ADA, 'Thanks', transfer));
+    mockState.self = {id: 2};
+    await result;
+    expect(sendMessage).not.toHaveBeenCalled();
+  });
+
   it('tries a message again under the same id, so it cannot arrive twice', async () => {
     mockState.directMessages.threads[ADA] = {outgoing: [outgoing('abc', 'Hello', 'No connection')]};
     const sent = {conversation: conversation(41), message: {client_id: 'abc', id: 41}};

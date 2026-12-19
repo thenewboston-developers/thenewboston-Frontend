@@ -11,7 +11,7 @@ import {AppDispatch, SFC} from 'types';
 import {Conversation} from 'types/directMessages';
 import {Room} from 'types/rooms';
 import {analyticsArea, analyticsTarget} from 'utils/analyticsAttributes';
-import {getMessagesPath} from 'utils/directMessages';
+import {getDirectMessagePreview, getMessagesPath} from 'utils/directMessages';
 import {getRoomPath} from 'utils/rooms';
 
 import NewMessage from '../NewMessage';
@@ -151,7 +151,7 @@ const Inbox: SFC<InboxProps> = ({
     const {last_message, unread_count, user} = conversation;
     const isTyping = (typing[user.id] ?? 0) > 0;
     const isUnread = unread_count > 0;
-    const preview = `${last_message!.sender === self.id ? 'You: ' : ''}${last_message!.content}`;
+    const preview = getDirectMessagePreview(last_message!, last_message!.sender === self.id);
 
     return (
       <S.Row

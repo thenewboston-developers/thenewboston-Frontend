@@ -4,7 +4,7 @@ import {Provider} from 'react-redux';
 import {MemoryRouter} from 'react-router-dom';
 import {configureStore} from '@reduxjs/toolkit';
 
-import {readConversation} from 'dispatchers/directMessages';
+import {readConversation, sendDirectMessage} from 'dispatchers/directMessages';
 import directMessages, {setDirectMessageTyping, setThreadPage} from 'store/directMessages';
 import {DirectMessage} from 'types/directMessages';
 
@@ -20,11 +20,14 @@ jest.mock('components/DropdownMenu', () => ({options}: {options: {label: string;
   </>
 ));
 jest.mock('components/EmojiPicker', () => () => null);
-jest.mock('dispatchers/directMessages', () => ({readConversation: jest.fn()}));
+jest.mock('dispatchers/directMessages', () => ({readConversation: jest.fn(), sendDirectMessage: jest.fn()}));
+jest.mock('dispatchers/wallets', () => ({getAllUserWallets: () => () => Promise.resolve([mockWallet])}));
 jest.mock('hooks', () => ({useIsMobile: () => false}));
 jest.mock('modals/ConfirmationModal', () => ({message}: {message: string}) => <div role="dialog">{message}</div>);
 jest.mock('../useDirectMessageSync', () => () => undefined);
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
+
+const mockWallet = {balance: 40, currency: {id: 7, logo: '', ticker: 'TNB'}, id: 3};
 
 const message: DirectMessage = {
   client_id: null,
@@ -48,7 +51,14 @@ describe('Thread', () => {
     );
 
   const render = async (userId: number, messages: DirectMessage[] = []) => {
-    const store = configureStore({reducer: {directMessages, self: () => ({id: 1})}});
+    const store = configureStore({
+      reducer: {
+        directMessages,
+        manager: () => ({activeWallet: mockWallet}),
+        self: () => ({id: 1}),
+        wallets: () => ({wallets: {[mockWallet.id]: mockWallet}}),
+      },
+    });
     store.dispatch(
       setThreadPage({
         isLatest: true,
@@ -108,6 +118,31 @@ describe('Thread', () => {
     await click('Cancel');
     await click('Delete');
     expect(container.querySelector('[role="dialog"]')).toHaveTextContent('saved message');
+  });
+
+  it('dispatches a private transfer to the member of the open thread', async () => {
+    const modal = document.createElement('div');
+    modal.id = 'modal-root';
+    document.body.appendChild(modal);
+    try {
+      jest.mocked(sendDirectMessage).mockImplementation(() => () => Promise.resolve());
+      await render(2);
+      await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Send coins"]')!.click());
+      const input = modal.querySelector('input')!;
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, '15');
+        input.dispatchEvent(new Event('input', {bubbles: true}));
+      });
+      expect(modal).toHaveTextContent('Send 15 TNB to @ada?');
+      const confirm = Array.from(modal.querySelectorAll('button')).find(
+        (button) => button.textContent === 'Send coins',
+      )!;
+      await act(async () => confirm.click());
+      expect(sendDirectMessage).toHaveBeenCalledTimes(1);
+      expect(sendDirectMessage).toHaveBeenCalledWith(2, '', {amount: 15, currency: mockWallet.currency});
+    } finally {
+      modal.remove();
+    }
   });
 
   it('retains typing, blocking and read receipts in a conversation with someone else', async () => {

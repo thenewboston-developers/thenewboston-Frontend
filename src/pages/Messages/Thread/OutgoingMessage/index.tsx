@@ -1,3 +1,5 @@
+import {Coins} from 'lucide-react';
+
 import {SFC} from 'types';
 import {OutgoingDirectMessage} from 'types/directMessages';
 
@@ -12,13 +14,18 @@ export interface OutgoingMessageProps {
 
 /** A message the member just wrote, on its way to the other member, or one that did not get there. */
 const OutgoingMessage: SFC<OutgoingMessageProps> = ({className, isContinuation, message, onDiscard, onRetry}) => {
+  const {transfer} = message;
+
   // The line under the message is there from the start, so nothing moves when sending fails
   const renderMeta = () => {
     if (!message.error) return 'Sending…';
 
     return (
       <>
-        <S.Failed role="alert">Not sent. {message.error}</S.Failed>
+        <S.Failed role="alert">
+          {transfer ? '' : 'Not sent. '}
+          {message.error}
+        </S.Failed>
         <S.MetaButton onClick={onRetry} type="button">
           Try again
         </S.MetaButton>
@@ -33,6 +40,12 @@ const OutgoingMessage: SFC<OutgoingMessageProps> = ({className, isContinuation, 
     <S.Container $isContinuation={isContinuation} className={className}>
       <S.Line $isOwn>
         <S.Bubble $isOwn $isPending={!message.error}>
+          {transfer ? (
+            <S.Transfer>
+              <Coins aria-hidden size={20} />
+              {transfer.amount.toLocaleString()} {transfer.currency.ticker}
+            </S.Transfer>
+          ) : null}
           {message.content}
         </S.Bubble>
       </S.Line>

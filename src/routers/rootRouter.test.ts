@@ -297,6 +297,14 @@ describe('direct messages over the socket', () => {
     ]);
   });
 
+  it('previews incoming coins without revealing the attached note', () => {
+    const message = directMessage({content: 'Private note', price_amount: 50, price_currency: {id: 3, ticker: 'TNB'}});
+    const event = {conversation: conversation({last_message: message}), message, total_unread_count: 1};
+    expect(receive({...event, type: SocketDataType.CREATE_DIRECT_MESSAGE})).toContainEqual(
+      showChatBubble({key: 'directMessage:8', payload: bubble({message_preview: 'Received 50 TNB'}), shownAt: NOW}),
+    );
+  });
+
   it('shows a message that arrives in front of the member as read, without a pop-up', () => {
     setReadingDirectMessages(8);
     const event = {conversation: conversation(), message: directMessage(), total_unread_count: 3};
