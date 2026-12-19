@@ -1,20 +1,22 @@
 import {ChangeEvent, KeyboardEvent, useLayoutEffect, useRef, useState} from 'react';
 import {useSelector} from 'react-redux';
-import {Send} from 'lucide-react';
+import {Coins, Send} from 'lucide-react';
 
 import EmojiPicker from 'components/EmojiPicker';
 import {useIsMobile} from 'hooks';
 import {getSelf} from 'selectors/state';
 import {SFC} from 'types';
+import {DirectMessageTransfer} from 'types/directMessages';
 import {analyticsArea, analyticsTarget} from 'utils/analyticsAttributes';
 import {getDraftKey, MESSAGE_MAX_LENGTH, sendTyping} from 'utils/directMessages';
 
 import {loadDraft, saveDraft} from '../../utils';
 
+import SendCoins from './SendCoins';
 import * as S from './Styles';
 
 export interface ComposerProps {
-  onSend(content: string): void;
+  onSend(content: string, transfer?: DirectMessageTransfer): void;
   userId: number;
   username: string;
 }
@@ -30,7 +32,9 @@ const Composer: SFC<ComposerProps> = ({className, onSend, userId, username}) => 
   const self = useSelector(getSelf);
   const storageKey = getDraftKey(self.id, userId);
   const [content, setContent] = useState(() => loadDraft(storageKey));
+  const [isSendingCoins, setIsSendingCoins] = useState(false);
   const bar = useRef<HTMLDivElement>(null);
+  const canSendCoins = userId !== undefined && userId !== self.id;
   const field = useRef<HTMLTextAreaElement>(null);
   const isMobile = useIsMobile();
   const left = MESSAGE_MAX_LENGTH - content.length;
@@ -55,10 +59,16 @@ const Composer: SFC<ComposerProps> = ({className, onSend, userId, username}) => 
   };
 
   const send = () => {
-    if (!text) return;
+    if (!text || isSendingCoins) return;
     onSend(text);
     update('', false);
     field.current?.focus();
+  };
+
+  const sendCoins = (note: string, transfer: DirectMessageTransfer) => {
+    onSend(note, transfer);
+    setIsSendingCoins(false);
+    update('', false);
   };
 
   const update = (value: string, isTyping = true) => {
@@ -81,6 +91,18 @@ const Composer: SFC<ComposerProps> = ({className, onSend, userId, username}) => 
         rows={1}
         value={content}
       />
+      {canSendCoins ? (
+        <S.CoinButton
+          {...analyticsTarget('open_send_coins')}
+          aria-haspopup="dialog"
+          aria-label="Send coins"
+          onClick={() => setIsSendingCoins(true)}
+          title="Send coins"
+          type="button"
+        >
+          <Coins aria-hidden size={20} />
+        </S.CoinButton>
+      ) : null}
       <EmojiPicker
         anchorRef={bar}
         displayMode="toolbar"
@@ -101,6 +123,9 @@ const Composer: SFC<ComposerProps> = ({className, onSend, userId, username}) => 
       </S.Send>
       {/* Floats over the corner of the field, so nothing moves when it appears */}
       {left <= COUNT_FROM ? <S.Count $isFull={left === 0}>{left} left</S.Count> : null}
+      {canSendCoins && isSendingCoins ? (
+        <SendCoins close={() => setIsSendingCoins(false)} draft={content} onSend={sendCoins} username={username} />
+      ) : null}
     </S.Bar>
   );
 };

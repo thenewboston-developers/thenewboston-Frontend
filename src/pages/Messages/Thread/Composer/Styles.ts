@@ -1,6 +1,9 @@
 import styled from 'styled-components';
 
-import {breakpoints, colors, fonts, radii, shadows} from 'styles';
+import UModal, {ModalBody as UModalBody} from 'components/Modal';
+import {breakpoints, colors, controlStyle, fonts, radii, shadows} from 'styles';
+
+import {IconButton as UIconButton} from '../../Inbox/Styles';
 
 export const Bar = styled.div`
   align-items: flex-end;
@@ -21,6 +24,24 @@ export const Bar = styled.div`
   }
 `;
 
+export const Body = styled(UModalBody)`
+  display: grid;
+  font-size: 14px;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 16px;
+`;
+
+export const CoinButton = styled(UIconButton)`
+  height: 36px;
+  width: 36px;
+
+  &:hover {
+    background: ${colors.palette.blue[50]};
+    color: ${colors.palette.blue[600]};
+  }
+`;
+
 export const Count = styled.span<{$isFull: boolean}>`
   background: ${colors.white};
   border: 1px solid ${colors.borderSubtle};
@@ -35,6 +56,38 @@ export const Count = styled.span<{$isFull: boolean}>`
   position: absolute;
   right: 12px;
   top: -10px;
+`;
+
+export const Error = styled.span`
+  color: ${colors.accent};
+  font-size: 13px;
+`;
+
+export const Field = styled.label`
+  display: flex;
+  flex-direction: column;
+  font-weight: ${fonts.weight.semiBold};
+  gap: 6px;
+
+  input,
+  select,
+  textarea {
+    ${controlStyle};
+    font-size: 16px;
+    padding: 10px 12px;
+    width: 100%;
+  }
+
+  textarea {
+    resize: vertical;
+  }
+`;
+
+export const Modal = styled(UModal)`
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  width: 400px;
 `;
 
 export const Send = styled.button`
@@ -67,6 +120,15 @@ export const Send = styled.button`
       background: ${colors.palette.blue[800]};
     }
   }
+`;
+
+export const Summary = styled.div`
+  background: ${colors.palette.blue[50]};
+  border-radius: ${radii.medium};
+  color: ${colors.palette.blue[800]};
+  font-weight: ${fonts.weight.semiBold};
+  overflow-wrap: anywhere;
+  padding: 12px;
 `;
 
 export const Textarea = styled.textarea`

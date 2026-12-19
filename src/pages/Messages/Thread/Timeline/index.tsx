@@ -18,7 +18,7 @@ import useFeedScroll from 'pages/Feed/useFeedScroll';
 import {getSelf} from 'selectors/state';
 import {removeOutgoingDirectMessage} from 'store/directMessages';
 import {AppDispatch, SFC} from 'types';
-import {Conversation, DirectMessageThread} from 'types/directMessages';
+import {Conversation, DirectMessageThread, DirectMessageTransfer} from 'types/directMessages';
 import {getDirectMessageError, setReadingConversation} from 'utils/directMessages';
 import {displayErrorToast} from 'utils/toasts';
 
@@ -147,9 +147,9 @@ const Timeline: SFC<TimelineProps> = ({className, conversation, onUnblock, threa
     if ((viewport.current?.scrollTop ?? Infinity) < OLDER_DISTANCE) loadOlder();
   };
 
-  const handleSend = (content: string) => {
+  const handleSend = (content: string, transfer?: DirectMessageTransfer) => {
     jumpToLatest();
-    dispatch(sendDirectMessage(userId, content));
+    dispatch(sendDirectMessage(userId, content, transfer));
   };
 
   const renderEntry = (entry: ThreadEntry) => {

@@ -1,12 +1,24 @@
 import {act} from 'react';
 import {createRoot, Root} from 'react-dom/client';
 
+import {getAllUserWallets} from 'dispatchers/wallets';
 import {MESSAGE_MAX_LENGTH, sendTyping} from 'utils/directMessages';
 
 import Composer from './index';
 
-jest.mock('react-redux', () => ({useSelector: (selector: (state: object) => unknown) => selector({self: {id: 1}})}));
+const mockDispatch = jest.fn();
+const mockWallets = {
+  4: {balance: 10, currency: {id: 11, logo: 'eye.png', ticker: 'EYE'}, id: 4},
+  5: {balance: 50, currency: {id: 22, logo: 'tnb.png', ticker: 'TNB'}, id: 5},
+};
+
+jest.mock('react-redux', () => ({
+  useDispatch: () => mockDispatch,
+  useSelector: (selector: (state: object) => unknown) =>
+    selector({manager: {activeWallet: mockWallets[5]}, self: {id: 1}, wallets: {wallets: mockWallets}}),
+}));
 jest.mock('components/EmojiPicker', () => () => null);
+jest.mock('dispatchers/wallets', () => ({getAllUserWallets: jest.fn()}));
 jest.mock('hooks', () => ({useIsMobile: () => false}));
 jest.mock('utils/directMessages', () => ({...jest.requireActual('utils/directMessages'), sendTyping: jest.fn()}));
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
@@ -115,5 +127,101 @@ describe('Composer', () => {
     await write('a'.repeat(MESSAGE_MAX_LENGTH + 50));
     expect(container).toHaveTextContent('0 left');
     expect(field().value).toHaveLength(MESSAGE_MAX_LENGTH);
+  });
+
+  it('does not offer to send coins to yourself', async () => {
+    await render(1);
+    expect(container.querySelector('[aria-label="Send coins"]')).toBeNull();
+  });
+
+  describe('sending coins', () => {
+    let modal: HTMLDivElement;
+
+    const confirm = () =>
+      Array.from(modal.querySelectorAll('button')).find((button) => button.textContent === 'Send coins')!;
+    const open = () =>
+      act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Send coins"]')!.click());
+    const setAmount = (amount: string) =>
+      act(async () => {
+        const input = modal.querySelector('input')!;
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, amount);
+        input.dispatchEvent(new Event('input', {bubbles: true}));
+      });
+
+    beforeEach(() => {
+      mockDispatch.mockResolvedValue(Object.values(mockWallets));
+      modal = document.createElement('div');
+      modal.id = 'modal-root';
+      document.body.appendChild(modal);
+    });
+
+    afterEach(() => modal.remove());
+
+    it('uses the draft as a note and sends only upon confirmation of the chosen amount, currency and recipient', async () => {
+      await render();
+      await write('  Thanks!  ');
+      expect(getAllUserWallets).not.toHaveBeenCalled();
+      await open();
+      expect(getAllUserWallets).toHaveBeenCalled();
+      expect(modal.querySelector('[role="dialog"]')).toHaveClass('ph-no-capture');
+      expect(modal.querySelector('input')!.closest('[data-private]')).not.toBeNull();
+      expect(modal.querySelector('textarea')).toHaveValue('  Thanks!  ');
+      const picker = modal.querySelector('select')!;
+      expect(picker).toHaveValue('5');
+      expect(picker).toHaveTextContent('TNB · 50 available');
+      await setAmount('10');
+      await act(async () => {
+        picker.value = '4';
+        picker.dispatchEvent(new Event('change', {bubbles: true}));
+        modal.querySelector('input')!.dispatchEvent(new KeyboardEvent('keydown', {bubbles: true, key: 'Enter'}));
+      });
+      expect(modal).toHaveTextContent('Send 10 EYE to @ada?');
+      expect(onSend).not.toHaveBeenCalled();
+      await act(async () => confirm().click());
+      expect(onSend.mock.calls).toEqual([['Thanks!', {amount: 10, currency: mockWallets[4].currency}]]);
+      expect(modal).toBeEmptyDOMElement();
+      expect(field()).toHaveValue('');
+      expect(sessionStorage.getItem(DRAFT_KEY)).toBeNull();
+    });
+
+    it('allows sending coins without a note', async () => {
+      await render();
+      await open();
+      await setAmount('5');
+      await act(async () => confirm().click());
+      expect(onSend.mock.calls).toEqual([['', {amount: 5, currency: mockWallets[5].currency}]]);
+    });
+
+    it('rejects invalid amounts and preserves the draft when cancelled', async () => {
+      await render();
+      await write('Unfinished');
+      await open();
+      expect(confirm()).toBeDisabled();
+      for (const amount of ['0', '-2', '1.2', '1e1', '9007199254740992', '51']) {
+        // eslint-disable-next-line no-await-in-loop
+        await setAmount(amount);
+        expect(confirm()).toBeDisabled();
+      }
+      expect(modal).toHaveTextContent('Insufficient funds.');
+      await act(async () => modal.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click());
+      expect(onSend).not.toHaveBeenCalled();
+      expect(field()).toHaveValue('Unfinished');
+    });
+
+    it('does not offer a transfer if wallet loading fails', async () => {
+      mockDispatch.mockRejectedValueOnce(new Error('offline'));
+      await render();
+      await open();
+      expect(modal).toHaveTextContent('Could not load your wallets');
+      expect(confirm()).toBeDisabled();
+    });
+
+    it('does not use cached balances when the wallet list is empty', async () => {
+      mockDispatch.mockResolvedValueOnce([]);
+      await render();
+      await open();
+      expect(modal).toHaveTextContent('You need a wallet with a positive balance');
+      expect(confirm()).toBeDisabled();
+    });
   });
 });

@@ -83,7 +83,10 @@ const directMessages = createSlice({
       const thread = getThread(state, userId);
       setConversation(state, conversation);
       thread.messages = mergeMessages(thread.messages, [message]);
-      thread.outgoing = thread.outgoing.filter(({clientId}) => clientId !== message.client_id);
+      // Plain messages can be notes to oneself. Only our own receipt can confirm a pending transfer.
+      thread.outgoing = thread.outgoing.filter(
+        ({clientId, transfer}) => clientId !== message.client_id || (!!transfer && message.sender === userId),
+      );
 
       // Whoever writes is there, and done typing
       if (message.sender === userId) {
@@ -185,6 +188,13 @@ const directMessages = createSlice({
         thread.messages = mergeMessages(response.results, thread.messages);
       }
 
+      // A reconnect can be the first confirmation of a transfer if both the response and socket event were lost.
+      if (thread.outgoing.length) {
+        const confirmed = new Set(
+          response.results.filter(({sender}) => sender !== userId).map(({client_id}) => client_id),
+        );
+        thread.outgoing = thread.outgoing.filter(({clientId}) => !confirmed.has(clientId));
+      }
       thread.isLoaded = true;
     },
     setTotalUnreadDirectMessageCount: (state, {payload}: PayloadAction<number>) => {

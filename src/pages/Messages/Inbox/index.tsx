@@ -9,7 +9,7 @@ import {getDirectMessageConversations, getDirectMessageInbox, getDirectMessageTy
 import {AppDispatch, SFC} from 'types';
 import {Conversation} from 'types/directMessages';
 import {analyticsArea, analyticsTarget} from 'utils/analyticsAttributes';
-import {getMessagesPath} from 'utils/directMessages';
+import {getDirectMessagePreview, getMessagesPath} from 'utils/directMessages';
 
 import NewMessage from '../NewMessage';
 import useDirectMessageSync from '../useDirectMessageSync';
@@ -116,7 +116,7 @@ const Inbox: SFC<InboxProps> = ({activeUserId, className, isComposing, onCompose
     const {last_message, unread_count, user} = conversation;
     const isTyping = (typing[user.id] ?? 0) > 0;
     const isUnread = unread_count > 0;
-    const preview = `${last_message!.sender === self.id ? 'You: ' : ''}${last_message!.content}`;
+    const preview = getDirectMessagePreview(last_message!, last_message!.sender === self.id);
 
     return (
       <S.Row
@@ -135,7 +135,9 @@ const Inbox: SFC<InboxProps> = ({activeUserId, className, isComposing, onCompose
             <S.Time $isUnread={isUnread}>{getInboxTime(last_message!.created_date)}</S.Time>
           </S.RowLine>
           <S.RowLine>
-            <S.Preview $isUnread={isUnread}>{isTyping ? 'Typing…' : preview}</S.Preview>
+            <S.Preview $isUnread={isUnread} data-private={last_message!.price_amount != null || undefined}>
+              {isTyping ? 'Typing…' : preview}
+            </S.Preview>
             {isUnread ? (
               <S.Unread aria-label={`${unread_count} unread`}>
                 {unread_count > MAX_DISPLAY_COUNT ? `${MAX_DISPLAY_COUNT}+` : unread_count}
