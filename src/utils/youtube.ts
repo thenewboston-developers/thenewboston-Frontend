@@ -2,7 +2,7 @@ export const getYouTubeThumbnail = (videoId: string) =>
   `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/hqdefault.jpg`;
 
 /**
- * The id of the first YouTube video that a text links to, which a post shows as a player.
+ * The first YouTube video linked in a post or chat message.
  */
 export const extractYouTubeVideoId = (text: string): string | null => {
   // Any youtube.com host, such as the m.youtube.com links that phones share
@@ -15,7 +15,8 @@ export const extractYouTubeVideoId = (text: string): string | null => {
     let url: URL | null = null;
 
     try {
-      url = new URL(match);
+      // Keep punctuation surrounding a pasted link out of the video ID.
+      url = new URL(match.replace(/[.,!?;:'")\]}>]+$/, ''));
     } catch (error) {
       url = null;
     }
@@ -33,11 +34,7 @@ export const extractYouTubeVideoId = (text: string): string | null => {
           return url.searchParams.get('v');
         }
 
-        if (pathParts[0] === 'embed' && pathParts[1]) {
-          return pathParts[1];
-        }
-
-        if (pathParts[0] === 'shorts' && pathParts[1]) {
+        if (['embed', 'live', 'shorts'].includes(pathParts[0]) && pathParts[1]) {
           return pathParts[1];
         }
       }

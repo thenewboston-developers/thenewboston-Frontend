@@ -1,7 +1,7 @@
 import {useEffect, useState} from 'react';
 import {useSelector} from 'react-redux';
 import {useNavigate} from 'react-router-dom';
-import {ArrowLeft, Bookmark, Search} from 'lucide-react';
+import {ArrowLeft, Search} from 'lucide-react';
 
 import {ProfileMatch, searchProfiles} from 'api/userSearch';
 import Avatar from 'components/Avatar';
@@ -26,10 +26,12 @@ const NewMessage: SFC<NewMessageProps> = ({className, onClose}) => {
   const [results, setResults] = useState<ProfileMatch[] | 'error' | 'loading'>('loading');
   const [value, setValue] = useState('');
   const navigate = useNavigate();
-  const self = useSelector(getSelf);
   const query = value.trim().replace(/^@/, '').trim();
+  const {avatar, id: selfId, username} = useSelector(getSelf);
   const isValid = /^[a-zA-Z0-9_]*$/.test(query);
   const isReady = isValid && query.length >= MIN_LENGTH;
+  // The directory only returns its top ten matches. Your own chat is always available locally.
+  const showSelf = selfId != null && (!query || username?.toLowerCase().includes(query.toLowerCase()));
 
   useEffect(() => {
     setResults('loading');
@@ -39,7 +41,7 @@ const NewMessage: SFC<NewMessageProps> = ({className, onClose}) => {
     const timer = window.setTimeout(async () => {
       try {
         const profiles = await searchProfiles(query, controller.signal);
-        if (!controller.signal.aborted) setResults(profiles.filter(({id}) => id !== self.id));
+        if (!controller.signal.aborted) setResults(profiles.filter(({id}) => id !== selfId));
       } catch {
         if (!controller.signal.aborted) setResults('error');
       }
@@ -49,7 +51,7 @@ const NewMessage: SFC<NewMessageProps> = ({className, onClose}) => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [attempt, isReady, query, self.id]);
+  }, [attempt, isReady, query, selfId]);
 
   const handlePick = (userId: number) => {
     onClose();
@@ -58,18 +60,7 @@ const NewMessage: SFC<NewMessageProps> = ({className, onClose}) => {
 
   const renderResults = () => {
     if (!isValid) return <S.Hint>Usernames have only letters, numbers and underscores.</S.Hint>;
-    if (!isReady)
-      return (
-        <>
-          <S.Hint>Search by username or send a message to yourself.</S.Hint>
-          {self.id && (
-            <S.Result onClick={() => handlePick(self.id!)} type="button">
-              <Bookmark aria-hidden size={20} />
-              <S.ResultName>Saved messages</S.ResultName>
-            </S.Result>
-          )}
-        </>
-      );
+    if (!isReady) return query ? <S.Hint>Type one more character to search members.</S.Hint> : null;
 
     if (results === 'loading') {
       return (
@@ -90,7 +81,7 @@ const NewMessage: SFC<NewMessageProps> = ({className, onClose}) => {
       );
     }
 
-    if (!results.length) return <S.Hint>No member matches “{query}”.</S.Hint>;
+    if (!results.length && !showSelf) return <S.Hint>No member matches “{query}”.</S.Hint>;
 
     return results.map((profile) => (
       <S.Result
@@ -126,13 +117,24 @@ const NewMessage: SFC<NewMessageProps> = ({className, onClose}) => {
           onKeyDown={(event) => {
             if (event.key === 'Escape') onClose();
           }}
-          placeholder="Search members"
+          placeholder="Search by username"
           spellCheck={false}
           type="search"
           value={value}
         />
       </S.Field>
-      <S.Results aria-live="polite">{renderResults()}</S.Results>
+      <S.Results aria-live="polite">
+        {showSelf && (
+          <S.Result {...analyticsTarget('saved_messages')} onClick={() => handlePick(selfId)} type="button">
+            <Avatar fallbackName={username ?? undefined} size="40px" src={avatar} />
+            <S.ResultText>
+              <S.ResultName>Message yourself</S.ResultName>
+              {username && <S.Handle>@{username}</S.Handle>}
+            </S.ResultText>
+          </S.Result>
+        )}
+        {renderResults()}
+      </S.Results>
     </S.Container>
   );
 };

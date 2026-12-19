@@ -181,6 +181,51 @@ describe('RoomThread', () => {
     expect(container.querySelector('textarea')).toHaveAttribute('aria-label', 'Message #games');
   });
 
+  it('keeps channel links clickable and loads a single player only when the preview is clicked', async () => {
+    const address = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10';
+    jest
+      .mocked(getRoomMessages)
+      .mockResolvedValueOnce(
+        page(
+          {...message(1), content: `Watch ${address} or https://youtu.be/another`},
+          {...message(2), content: 'https://example.com/watch?v=unrelated'},
+        ),
+      );
+    await render({...group, kind: 'channel'});
+    expect(container.querySelector(`a[href="${address}"]`)).toHaveAttribute('target', '_blank');
+    expect(container.querySelectorAll('[aria-label="Play YouTube video"]')).toHaveLength(1);
+    expect(button('Play YouTube video').querySelector('img')).toHaveAttribute(
+      'src',
+      'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg',
+    );
+    expect(container.querySelector('iframe')).toBeNull();
+    await act(async () => button('Play YouTube video').click());
+    expect(container.querySelector('iframe')).toHaveAttribute(
+      'src',
+      'https://www.youtube.com/embed/dQw4w9WgXcQ?autoplay=1',
+    );
+  });
+
+  it('resets playback when a group message changes videos and removes the preview when the link is gone', async () => {
+    const original = {...message(1, 1), content: 'https://youtu.be/first?t=20'};
+    const edited = {...original, content: 'https://www.youtube.com/shorts/second', edited_date: '2026-12-18T10:02:00Z'};
+    jest
+      .mocked(getRoomMessages)
+      .mockResolvedValueOnce(page(original))
+      .mockResolvedValueOnce(page(edited))
+      .mockResolvedValueOnce(page({...edited, content: 'No video'}));
+    await render();
+    await act(async () => button('Play YouTube video').click());
+    await render(group, 1);
+    expect(container.querySelector('iframe')).toBeNull();
+    expect(button('Play YouTube video').querySelector('img')).toHaveAttribute(
+      'src',
+      'https://i.ytimg.com/vi/second/hqdefault.jpg',
+    );
+    await render(group, 2);
+    expect(container.querySelector('[aria-label="Play YouTube video"]')).toBeNull();
+  });
+
   it('retains older messages, catches up across pages and removes missing messages after a refresh', async () => {
     jest
       .mocked(getRoomMessages)

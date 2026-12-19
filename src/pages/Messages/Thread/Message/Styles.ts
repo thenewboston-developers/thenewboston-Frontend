@@ -1,5 +1,6 @@
 import styled from 'styled-components';
 
+import {Container as Video} from 'components/Post/PostVideo/Styles';
 import {colors, fonts, radii, shadows} from 'styles';
 
 // Shown while the pointer is on the message or the keyboard is in it, and always where there is no pointer to hover
@@ -37,6 +38,13 @@ export const Bubble = styled.div<{$isOwn: boolean; $isPending?: boolean}>`
   a:hover {
     color: inherit;
     text-decoration: underline;
+  }
+
+  ${Video} {
+    border-radius: ${radii.medium};
+    margin: 8px 0 2px;
+    max-width: 100%;
+    width: 400px;
   }
 `;
 

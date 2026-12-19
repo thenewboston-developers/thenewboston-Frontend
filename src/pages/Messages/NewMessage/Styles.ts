@@ -2,7 +2,12 @@ import styled from 'styled-components';
 
 import {breakpoints, colors, fonts, radii, shadows} from 'styles';
 
-import {IconButton as UIconButton, TextButton as UTextButton, Title as UTitle} from '../Inbox/Styles';
+import {
+  IconButton as UIconButton,
+  RowText as URowText,
+  TextButton as UTextButton,
+  Title as UTitle,
+} from '../Inbox/Styles';
 
 export const Container = styled.div`
   display: flex;
@@ -30,6 +35,14 @@ export const Field = styled.label`
     background: ${colors.white};
     border-color: ${colors.palette.blue[400]};
   }
+`;
+
+export const Handle = styled.span`
+  color: ${colors.secondary};
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 `;
 
 export const Header = styled.header`
@@ -129,6 +142,10 @@ export const Results = styled.div`
   padding: 8px;
   scrollbar-color: ${colors.borderDarker} transparent;
   scrollbar-width: thin;
+`;
+
+export const ResultText = styled(URowText)`
+  gap: 2px;
 `;
 
 export const TextButton = styled(UTextButton)``;

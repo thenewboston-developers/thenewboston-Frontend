@@ -267,11 +267,13 @@ const Inbox: SFC<InboxProps> = ({
             {...analyticsTarget('saved_messages')}
             $isActive={activeUserId === self.id}
             aria-current={activeUserId === self.id ? 'page' : undefined}
-            title="Message yourself"
             to={getMessagesPath(self.id)}
           >
             <Bookmark aria-hidden size={18} />
-            Saved messages
+            <S.RowText>
+              Saved messages
+              <S.Preview $isUnread={false}>Message yourself</S.Preview>
+            </S.RowText>
           </S.Shortcut>
         )}
         {renderList()}

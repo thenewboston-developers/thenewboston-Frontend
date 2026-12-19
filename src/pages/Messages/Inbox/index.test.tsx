@@ -130,6 +130,7 @@ describe('Inbox', () => {
     await render(1);
     expect(container.querySelector('a[href="/"]')).toHaveTextContent('general');
     expect(container.querySelector('a[href="/messages/1"]')).toHaveTextContent('Saved messages');
+    expect(container.querySelector('a[href="/messages/1"]')).toHaveTextContent('Message yourself');
     await list(conversation(1, 'me'));
     expect(container.querySelectorAll('a[href="/messages/1"]')).toHaveLength(1);
     expect(container.querySelector('[aria-current="page"]')).toHaveTextContent('Saved messages');
