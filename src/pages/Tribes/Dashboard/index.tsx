@@ -3,6 +3,7 @@ import {ArrowRight} from 'lucide-react';
 import {TribesPanelProps} from 'types/tribes';
 
 import Activity from '../Activity';
+import CareerNow from '../Career/CareerNow';
 import Flights from '../Combat/Flights';
 import {marketLink} from '../common';
 import EmptyState from '../components/EmptyState';
@@ -58,6 +59,7 @@ const Dashboard = (props: TribesPanelProps) => {
       <Briefing {...props} />
       <Flights go={go} now={now} state={state} tribe={tribe} />
       <Standings go={go} state={state} tribe={tribe} />
+      <CareerNow state={state} />
       <Vitals
         canPlay={canPlay && state.viewer?.has_asset_access !== false}
         go={go}

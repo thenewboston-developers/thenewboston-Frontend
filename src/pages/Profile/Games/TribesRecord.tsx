@@ -1,4 +1,4 @@
-import {mdiFlagOutline, mdiMedalOutline, mdiTrophy} from '@mdi/js';
+import {mdiChevronRight, mdiFlagOutline, mdiMedalOutline, mdiTrophy} from '@mdi/js';
 import MdiIcon from '@mdi/react';
 
 import Flag from 'pages/Tribes/components/Flag';
@@ -10,6 +10,8 @@ import * as S from './Styles';
 
 export interface TribesRecordProps {
   tribes: GamingTribes;
+  // Whose record it is, for the link to their career
+  userId?: number | null;
 }
 
 const STATUS_TEXT = {active: 'Live', finished: 'Finished', upcoming: 'Upcoming'};
@@ -20,7 +22,7 @@ const VERBS = {active: 'Playing for', finished: 'Played for', upcoming: 'Joined'
 const day = (value: string) => new Date(value).toLocaleDateString([], {day: 'numeric', month: 'short'});
 
 // A member's Tribes record: the tournaments they entered, the country they play for in each and where it stands
-const TribesRecord: SFC<TribesRecordProps> = ({className, tribes}) => {
+const TribesRecord: SFC<TribesRecordProps> = ({className, tribes, userId}) => {
   const {summary, tournaments} = tribes;
 
   const renderAwards = (tournament: GamingTournament) => {
@@ -103,6 +105,20 @@ const TribesRecord: SFC<TribesRecordProps> = ({className, tribes}) => {
 
   return (
     <S.Card className={className}>
+      {tribes.career && (
+        <S.Career to={`/tribes/career/${userId ?? ''}`}>
+          <S.CareerLevel aria-hidden="true">{tribes.career.level.level}</S.CareerLevel>
+          <S.CareerBody>
+            <strong>
+              Level {tribes.career.level.level} · {tribes.career.level.title}
+            </strong>
+            <span>{tribes.career.totals.xp.toLocaleString()} XP across every tournament</span>
+          </S.CareerBody>
+          <S.CareerGo>
+            Career <MdiIcon aria-hidden="true" path={mdiChevronRight} size="16px" />
+          </S.CareerGo>
+        </S.Career>
+      )}
       <S.Figures>
         <div>
           <dt>Tournaments</dt>

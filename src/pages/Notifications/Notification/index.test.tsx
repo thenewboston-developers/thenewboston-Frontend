@@ -729,6 +729,22 @@ describe('news from a country tournament', () => {
       expect(container).not.toHaveTextContent('You won');
     });
 
+    it('says what the tournament added to the citizen’s career', async () => {
+      const career = {level: 1, level_before: 1, new_title: false, title: 'Newcomer', xp: 320};
+      await show({...finished, career});
+      expect(container).toHaveTextContent('You earned 320 XP.');
+
+      await show({...finished, awards: ['gatherer'], career: {...career, level: 3, xp: 2150}});
+      expect(container).toHaveTextContent('You won Top gatherer. You earned 2,150 XP and reached level 3.');
+
+      await show({...finished, career: {...career, level: 2, new_title: true, title: 'Homesteader', xp: 900}});
+      expect(container).toHaveTextContent('You earned 900 XP and reached level 2, Homesteader.');
+
+      // A citizen who did no work hears nothing about XP
+      await show({...finished, career: {...career, xp: 0}});
+      expect(container).not.toHaveTextContent('XP');
+    });
+
     it('tells a win from a shared place', async () => {
       await show({...finished, rank: 1});
       expect(linkName()).toBe('United States won the tournament | See the report');

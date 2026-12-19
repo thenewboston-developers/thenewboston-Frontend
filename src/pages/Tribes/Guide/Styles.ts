@@ -595,6 +595,11 @@ export const FieldGuide = styled.article`
     color: ${palette.goldDeep};
   }
 
+  .detail-content a {
+    color: ${palette.moss};
+    font-weight: 650;
+  }
+
   .plot-canvas {
     min-width: 0;
   }

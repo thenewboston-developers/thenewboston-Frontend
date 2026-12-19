@@ -3,6 +3,7 @@ import {memo} from 'react';
 import {TribesPanelProps} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
+import CareerResult from '../Career/CareerResult';
 import {targetName} from '../Combat/capital';
 import Forecast from '../Combat/Forecast';
 import {count, date, label, tribeName} from '../common';
@@ -148,6 +149,7 @@ const History = ({go, state, tribe}: TribesPanelProps) => {
           </S.Podium>
         </S.Card>
       )}
+      {finished && <CareerResult career={state.career} />}
       <Standings state={state} tribe={tribe} />
       {finished && <Awards state={state} />}
       <S.Card>

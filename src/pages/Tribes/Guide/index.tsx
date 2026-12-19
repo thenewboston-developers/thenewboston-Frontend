@@ -1044,6 +1044,27 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
               </li>
             </ul>
           </Detail>
+          <Detail title="Your career after the tournament">
+            <ul>
+              <li>
+                What you do in a tournament stays with you. When it ends, your work there becomes XP for your career:
+                one XP for each minute of crafting, building and arming at its normal length, with set amounts for each
+                resource gathered by hand and each plot settled. Research and speed-ups change how fast you earn, never
+                how much.
+              </li>
+              <li>
+                The end adds bonuses for finishing as a citizen, for your country placing in the top three ahead of
+                another country, and for each award. Bonuses never add more than your own work earned in that
+                tournament, so every citizen has to pitch in.
+              </li>
+              <li>
+                XP raises your level and your title, from Newcomer to Founder. It is never spent or lost, and it gives
+                no advantage inside a tournament. <Link to="/tribes/career">Your career</Link> shows the exact amounts
+                and your totals across every tournament, and the <Link to="/tribes/leaderboard">leaderboard</Link> ranks
+                all players.
+              </li>
+            </ul>
+          </Detail>
         </div>
       </section>
       <section className="guide-chapter reference-shelf" id="guide-reference">

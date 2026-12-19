@@ -48,6 +48,7 @@ import {onTribesMessage} from 'utils/tribesChat';
 import CountryHero from './art/CountryHero';
 import {HeroPhase} from './art/HeroScene';
 import ItemIcon from './art/ItemIcon';
+import Leaderboard from './Career/Leaderboard';
 import AnimatedNumber from './components/AnimatedNumber';
 import Countdown from './components/Countdown';
 import Flag from './components/Flag';
@@ -57,6 +58,7 @@ import {UnreadBadge} from './Messages/Styles';
 import {electionPhase, electionSchedule} from './Rosters/elections';
 import {overthrowVoteNeeded} from './Rosters/overthrow';
 import Activity from './Activity';
+import Career from './Career';
 import Collect from './Collect';
 import {date, day, hallLink, marketLink, plural} from './common';
 import Dashboard from './Dashboard';
@@ -962,6 +964,13 @@ const TournamentGame = ({tournamentId, section}: {tournamentId: number; section?
 const Tribes = () => {
   const location = useLocation();
   if (/^\/tribes\/guide\/?$/.test(location.pathname)) return <PublicGuide />;
+  if (/^\/tribes\/leaderboard\/?$/.test(location.pathname)) return <Leaderboard />;
+  // A career without an id is the reader's own
+  const career = /^\/tribes\/career(?:\/([1-9]\d*))?\/?$/.exec(location.pathname);
+  if (career) {
+    const userId = career[1] ? Number(career[1]) : undefined;
+    return <Career key={userId ?? 'own'} userId={userId} />;
+  }
   const match = /^\/tribes\/tournaments\/([1-9]\d*)(?:\/([^/]+))?\/?$/.exec(location.pathname);
   const tournamentId = match ? Number(match[1]) : null;
   return tournamentId && Number.isSafeInteger(tournamentId) ? (

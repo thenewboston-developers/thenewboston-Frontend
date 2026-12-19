@@ -83,7 +83,7 @@ const Games: SFC = ({className}) => {
               <S.SectionTitle id="profile-games-tribes">Tribes</S.SectionTitle>
               <S.SectionNote>Country and standing in each tournament</S.SectionNote>
             </S.SectionHead>
-            <TribesRecord tribes={gaming.tribes} />
+            <TribesRecord tribes={gaming.tribes} userId={userId} />
           </S.Section>
         ) : null}
         {gaming.games.length ? (

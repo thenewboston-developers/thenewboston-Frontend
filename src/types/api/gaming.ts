@@ -1,5 +1,7 @@
 // What a member has played, as their profile shows it
 
+import {TribesCareerLevel, TribesCareerTotals} from 'types/tribes';
+
 export interface GamingCountry {
   citizens: number;
   country_code: string;
@@ -34,6 +36,8 @@ export interface GamingTournament {
 }
 
 export interface GamingTribes {
+  // The level the member's career has reached and the totals behind it. Left out by a server that keeps no careers.
+  career?: {level: TribesCareerLevel; totals: TribesCareerTotals};
   summary: {
     awards: number;
     // The best place the member's country took in a finished tournament

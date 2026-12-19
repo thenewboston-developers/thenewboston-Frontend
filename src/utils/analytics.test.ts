@@ -458,6 +458,9 @@ test('records Tribes routes as game pages instead of redirects or unknown paths'
   expect(analytics.getAnalyticsPath('/tribes')).toBe('/tribes');
   expect(analytics.getAnalyticsPath('/tribes/home?private=hidden')).toBe('/tribes/home');
   expect(analytics.getAnalyticsPath('/tribes/guide?private=hidden')).toBe('/tribes/guide');
+  expect(analytics.getAnalyticsPath('/tribes/career')).toBe('/tribes/career');
+  expect(analytics.getAnalyticsPath('/tribes/career/42')).toBe('/tribes/career/:id');
+  expect(analytics.getAnalyticsPath('/tribes/leaderboard?sort=wins')).toBe('/tribes/leaderboard');
   expect(analytics.getAnalyticsPath('/tribes/tournaments/12/home?private=hidden')).toBe('/tribes/tournaments/:id/home');
   expect(analytics.isAnalyticsRedirectPath('/tribes')).toBe(false);
   expect(analytics.isAnalyticsRedirectPath('/tribes/tournaments/12/home')).toBe(false);
