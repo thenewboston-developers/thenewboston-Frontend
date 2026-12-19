@@ -8,6 +8,37 @@ const PAYLOAD = encode({token_type: 'access', user_id: 5});
 const TOKEN = `${HEADER}.${PAYLOAD}.c2lnbmF0dXJl`;
 
 describe('hideTokens', () => {
+  it('excludes private conversations and message previews from Redux snapshots and breadcrumbs', () => {
+    const note = {content: 'Personal note'};
+    const preview = {message_preview: 'Private preview'};
+    const state = {chatBubbles: {bubbles: [preview]}, directMessages: {threads: {1: [note]}}, self: {id: 1}};
+    const actions = [
+      {payload: {message: note}, type: 'directMessages/receiveDirectMessage'},
+      {payload: {payload: preview}, type: 'chatBubbles/showChatBubble'},
+    ];
+
+    expect(hideTokens(state)).toEqual({chatBubbles: '[Filtered]', directMessages: '[Filtered]', self: {id: 1}});
+    expect(hideTokens(actions)).toEqual(actions.map(({type}) => ({payload: '[Filtered]', type})));
+    expect(state.directMessages.threads[1][0].content).toBe('Personal note');
+    expect(actions[1].payload.payload?.message_preview).toBe('Private preview');
+  });
+
+  it.each(['/api/rooms', '/api/rooms/4/messages', 'https://thenewboston.network/api/conversations/1/messages'])(
+    'omits chat request and response payloads for %s',
+    (url) => {
+      const config = {data: '{"content":"Private"}', url};
+      const event = {body: {name: 'Group'}, config, data: {results: [{content: 'Note'}]}, status: 201};
+      expect(hideTokens(event)).toEqual({
+        body: '[Filtered]',
+        config: {data: '[Filtered]', url},
+        data: '[Filtered]',
+        status: 201,
+      });
+      const other = {...event, config: {...config, url: '/api/rooms-other'}};
+      expect(hideTokens(other)).toBe(other);
+    },
+  );
+
   it.each([
     [TOKEN, '[Filtered]'],
     [`${HEADER}.${PAYLOAD}.`, '[Filtered]'],

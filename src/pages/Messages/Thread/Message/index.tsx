@@ -57,11 +57,7 @@ const Message: SFC<MessageProps> = ({
     if (isEditing) return <MessageEditor content={message.content} onClose={onEditClose} onSave={onEditSave} />;
 
     return (
-      <S.Bubble
-        $isOwn={isOwn}
-        data-private={message.price_amount != null || undefined}
-        title={new Date(message.created_date).toLocaleString()}
-      >
+      <S.Bubble $isOwn={isOwn} title={new Date(message.created_date).toLocaleString()}>
         {message.price_amount != null ? (
           <S.Transfer>
             <Coins aria-hidden size={20} />

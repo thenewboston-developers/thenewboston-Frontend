@@ -1,59 +1,156 @@
-import {useEffect, useState} from 'react';
+import {lazy, Suspense, useEffect, useState} from 'react';
 import {useSelector} from 'react-redux';
-import {useMatch, useNavigate} from 'react-router-dom';
-import {MessagesSquare, SquarePen} from 'lucide-react';
+import {Navigate, useLocation, useMatch, useNavigate} from 'react-router-dom';
 
-import {PATH_MESSAGES} from 'constants/paths';
+import Loader from 'components/Loader';
+import RequireAuthentication from 'components/RequireAuthentication';
+import {PATH_HOME, PATH_MESSAGES} from 'constants/paths';
+import {useIsAuthenticated, useWindowSize} from 'hooks';
+import Feed from 'pages/Feed';
 import {getSelf} from 'selectors/state';
+import {breakpoints} from 'styles';
 import {SFC} from 'types';
-import {analyticsTarget} from 'utils/analyticsAttributes';
+import {Room} from 'types/rooms';
+import {getRoomPath, ROOM_PATH} from 'utils/rooms';
 
 import Inbox from './Inbox';
+import type {RoomDialogProps} from './RoomDialog';
 import * as S from './Styles';
-import Thread from './Thread';
+import useRooms from './useRooms';
 
-/**
- * The member's private conversations: the list of them, and next to it the one that is open. A phone shows one of
- * the two at a time.
- */
-const Messages: SFC = ({className}) => {
+const RoomDialog = lazy(() => import('./RoomDialog'));
+const RoomThread = lazy(() => import('./RoomThread'));
+const Thread = lazy(() => import('./Thread'));
+
+const parseId = (param?: string) => (param && /^[1-9]\d{0,14}$/.test(param) ? Number(param) : null);
+
+const Chats: SFC = ({className}) => {
+  const [dialog, setDialog] = useState<RoomDialogProps['mode'] | null>(null);
   const [isComposing, setIsComposing] = useState(false);
-  const match = useMatch(`${PATH_MESSAGES}/:userId`);
+  const {pathname} = useLocation();
+  const isList = !!useMatch(PATH_MESSAGES);
   const navigate = useNavigate();
-  const self = useSelector(getSelf);
-  const param = match?.params.userId ?? '';
-  const userId = /^\d{1,15}$/.test(param) ? Number(param) : null;
-  // A conversation is with another member
-  const isValid = !param || (!!userId && userId !== self.id);
-  const openUserId = isValid ? userId : null;
+  const roomId = parseId(useMatch(ROOM_PATH)?.params.roomId);
+  const userId = parseId(useMatch(`${PATH_MESSAGES}/:userId`)?.params.userId);
+  const {width} = useWindowSize();
+  const mobile = width <= parseInt(breakpoints.mobile);
+  const {
+    failed,
+    handleJoin,
+    handleUnavailable,
+    isJoining,
+    listFailed,
+    loadList,
+    refresh,
+    revision,
+    room,
+    rooms,
+    unavailable,
+  } = useRooms(roomId);
+  const isGeneral = pathname === PATH_HOME || (isList && !mobile);
 
   useEffect(() => {
-    if (!isValid) navigate(PATH_MESSAGES, {replace: true});
-  }, [isValid, navigate]);
+    setDialog(null);
+    setIsComposing(false);
+  }, [pathname]);
 
-  const renderPlaceholder = () => (
-    <S.Placeholder>
-      <S.PlaceholderIcon>
-        <MessagesSquare aria-hidden size={28} />
-      </S.PlaceholderIcon>
-      <S.PlaceholderTitle>Your messages</S.PlaceholderTitle>
-      <S.PlaceholderText>Pick a conversation, or write to a member for the first time.</S.PlaceholderText>
-      <S.PlaceholderButton {...analyticsTarget('new_message')} onClick={() => setIsComposing(true)} type="button">
-        <SquarePen aria-hidden size={16} />
-        New message
-      </S.PlaceholderButton>
-    </S.Placeholder>
-  );
+  const handleLeave = () => {
+    setDialog(null);
+    loadList();
+    navigate(mobile ? PATH_MESSAGES : PATH_HOME, {replace: true});
+  };
+
+  const handleSelect = (selected: Room) => {
+    setDialog(null);
+    if (selected.is_member) loadList();
+    navigate(getRoomPath(selected.id));
+  };
+
+  const renderRoom = () => {
+    if (room)
+      return (
+        <RoomThread
+          isJoining={isJoining}
+          key={room.id}
+          onDetails={() => setDialog('details')}
+          onJoin={handleJoin}
+          onRead={loadList}
+          onUnavailable={handleUnavailable}
+          revision={revision}
+          room={room}
+        />
+      );
+    if (!failed && !unavailable)
+      return (
+        <S.Status role="status">
+          <Loader size={24} />
+        </S.Status>
+      );
+    return (
+      <S.Status role="alert">
+        {unavailable ? 'This chat is no longer available to you.' : 'Couldn’t load this chat.'}
+        <S.Action onClick={unavailable ? handleLeave : refresh} type="button">
+          {unavailable ? 'Back to chats' : 'Try again'}
+        </S.Action>
+      </S.Status>
+    );
+  };
+
+  if (!isGeneral && !isList && !userId && !roomId) return <Navigate replace to={PATH_MESSAGES} />;
 
   return (
     <S.Container className={className}>
-      <S.InboxPane $isHidden={!!openUserId}>
-        <Inbox activeUserId={openUserId} isComposing={isComposing} onCompose={setIsComposing} />
+      <S.InboxPane $isHidden={!isList} data-private>
+        <Inbox
+          activeRoomId={roomId}
+          activeUserId={userId}
+          isComposing={isComposing}
+          isGeneral={isGeneral}
+          listFailed={listFailed}
+          onCompose={setIsComposing}
+          onDialog={setDialog}
+          onRetry={loadList}
+          rooms={rooms}
+        />
       </S.InboxPane>
-      <S.ThreadPane $isHidden={!openUserId}>
-        {openUserId ? <Thread key={openUserId} userId={openUserId} /> : renderPlaceholder()}
+      <S.ThreadPane $isHidden={isList} data-private={!isGeneral || undefined}>
+        <Suspense
+          fallback={
+            <S.Status role="status">
+              <Loader size={24} />
+            </S.Status>
+          }
+        >
+          {isGeneral && <Feed />}
+          {userId && <Thread key={userId} userId={userId} />}
+          {roomId && renderRoom()}
+          {dialog && (
+            <RoomDialog
+              mode={dialog}
+              onChanged={refresh}
+              onClose={() => setDialog(null)}
+              onCreateChannel={() => setDialog('channel')}
+              onLeave={handleLeave}
+              onSelect={handleSelect}
+              room={dialog === 'details' ? (room ?? undefined) : undefined}
+            />
+          )}
+        </Suspense>
       </S.ThreadPane>
     </S.Container>
+  );
+};
+
+const Messages: SFC = ({className}) => {
+  const isAuthenticated = useIsAuthenticated();
+  const isHome = useMatch(PATH_HOME);
+  const self = useSelector(getSelf);
+
+  if (isHome && !isAuthenticated) return <Feed />;
+  return (
+    <RequireAuthentication>
+      <Chats className={className} key={self.id} />
+    </RequireAuthentication>
   );
 };
 

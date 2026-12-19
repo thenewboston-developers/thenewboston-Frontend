@@ -1,9 +1,9 @@
 import {useSelector} from 'react-redux';
 import {useLocation} from 'react-router-dom';
-import {Bell, Gamepad2, House, LogIn, LogOut, Mail, UserRound, Wallet} from 'lucide-react';
+import {Bell, Gamepad2, LogIn, LogOut, MessagesSquare, UserRound, Wallet} from 'lucide-react';
 
 import logo from 'assets/logo192.png';
-import {PATH_AUTHENTICATION, PATH_GAMES, PATH_HOME, PATH_MESSAGES} from 'constants/paths';
+import {PATH_AUTHENTICATION, PATH_GAMES, PATH_HOME} from 'constants/paths';
 import {useIsAuthenticated} from 'hooks';
 import {Coins} from 'layouts/Main/icons';
 import {getSelf} from 'selectors/state';
@@ -70,16 +70,13 @@ const LeftNav: SFC = ({className}) => {
   const renderMenu = () => {
     return (
       <S.Menu aria-label="Main">
-        <MenuLink icon={House} rootPath={PATH_HOME} text="Home" to={PATH_HOME} />
+        <MenuLink icon={MessagesSquare} rootPath={PATH_HOME} text="Chats" to={PATH_HOME}>
+          {isAuthenticated && <BadgeCount of="messages" />}
+        </MenuLink>
         <MenuLink icon={Gamepad2} rootPath={PATH_GAMES} text="Games" to={PATH_GAMES} />
         {isAuthenticated && (
           <MenuLink icon={Bell} rootPath="/notifications" text="Notifications" to="/notifications">
             <BadgeCount />
-          </MenuLink>
-        )}
-        {isAuthenticated && (
-          <MenuLink icon={Mail} rootPath={PATH_MESSAGES} text="Messages" to={PATH_MESSAGES}>
-            <BadgeCount of="messages" />
           </MenuLink>
         )}
         <MenuLink icon={Coins} rootPath="/currencies" text="Currencies" to="/currencies" />

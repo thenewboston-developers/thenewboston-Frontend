@@ -39,7 +39,7 @@ const OutgoingMessage: SFC<OutgoingMessageProps> = ({className, isContinuation, 
   return (
     <S.Container $isContinuation={isContinuation} className={className}>
       <S.Line $isOwn>
-        <S.Bubble $isOwn $isPending={!message.error} data-private={!!transfer || undefined}>
+        <S.Bubble $isOwn $isPending={!message.error}>
           {transfer ? (
             <S.Transfer>
               <Coins aria-hidden size={20} />

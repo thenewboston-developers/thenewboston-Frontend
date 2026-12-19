@@ -116,6 +116,34 @@ describe('Composer', () => {
     expect(sendTyping).toHaveBeenCalledTimes(2);
   });
 
+  it('sends a private note without broadcasting typing or offering transfers', async () => {
+    await render(1);
+    expect(field()).toHaveAttribute('placeholder', 'Write a note to yourself');
+    expect(container.querySelector('[aria-label="Send coins"]')).toBeNull();
+    await write('New idea');
+    expect(sessionStorage.getItem('directMessageDraft:1:1')).toBe('New idea');
+    await press({key: 'Enter'});
+
+    expect(sendTyping).not.toHaveBeenCalled();
+    expect(onSend.mock.calls).toEqual([['New idea']]);
+    expect(sessionStorage.getItem('directMessageDraft:1:1')).toBeNull();
+  });
+
+  it('keeps room drafts separate from direct messages and never broadcasts DM typing to the room id', async () => {
+    sessionStorage.setItem(DRAFT_KEY, 'Private');
+    await act(async () => root.render(<Composer onSend={onSend} roomId={2} username="#games" />));
+    expect(field()).toHaveValue('');
+    expect(field()).toHaveAttribute('placeholder', 'Message #games');
+    expect(container.querySelector('[aria-label="Send coins"]')).toBeNull();
+
+    await write('Game time');
+    expect(sessionStorage.getItem('roomDraft:1:2')).toBe('Game time');
+    await press({key: 'Enter'});
+    expect(sendTyping).not.toHaveBeenCalled();
+    expect(onSend.mock.calls).toEqual([['Game time']]);
+    expect(sessionStorage.getItem(DRAFT_KEY)).toBe('Private');
+  });
+
   it('counts down what is left near the limit and never takes more', async () => {
     await render();
     await write('a'.repeat(MESSAGE_MAX_LENGTH - 201));
@@ -127,11 +155,6 @@ describe('Composer', () => {
     await write('a'.repeat(MESSAGE_MAX_LENGTH + 50));
     expect(container).toHaveTextContent('0 left');
     expect(field().value).toHaveLength(MESSAGE_MAX_LENGTH);
-  });
-
-  it('does not offer to send coins to yourself', async () => {
-    await render(1);
-    expect(container.querySelector('[aria-label="Send coins"]')).toBeNull();
   });
 
   describe('sending coins', () => {

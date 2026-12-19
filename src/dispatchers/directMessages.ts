@@ -34,21 +34,23 @@ const SEND_ERROR = 'This message could not be sent.';
 // One line of requests per conversation, so messages arrive in the order they were written
 const queues: Record<number, Promise<void>> = {};
 
+// Responses may still arrive after logout. Keep private history and queued notes in their original account.
+const currentMember = () => store.getState().self?.id;
+
 const queueMessage = (dispatch: AppDispatch, userId: number, message: OutgoingDirectMessage): Promise<void> => {
   const {clientId, content, transfer} = message;
-  const senderId = store.getState().self?.id;
+  const senderId = currentMember();
   const send = async () => {
+    if (senderId !== currentMember()) return;
     try {
-      // A queued transfer must never spend coins from a different account after a sign-out.
-      if (senderId !== store.getState().self?.id) return;
       const response = await _sendMessage(userId, {
         client_id: clientId,
         content,
         ...(transfer && {price_amount: transfer.amount, price_currency: transfer.currency.id}),
       });
-      if (senderId === store.getState().self?.id) dispatch(receiveDirectMessage(response));
+      if (senderId === currentMember()) dispatch(receiveDirectMessage(response));
     } catch (error) {
-      if (senderId !== store.getState().self?.id) return;
+      if (senderId !== currentMember()) return;
       const fallback = transfer ? 'Transfer unconfirmed. Retry here to avoid sending twice.' : SEND_ERROR;
       dispatch(failOutgoingDirectMessage({clientId, error: getDirectMessageError(error, fallback), userId}));
     }
@@ -58,49 +60,61 @@ const queueMessage = (dispatch: AppDispatch, userId: number, message: OutgoingDi
 };
 
 export const blockMember = (userId: number) => async (dispatch: AppDispatch) => {
-  dispatch(setDirectMessageConversation(await _blockMember(userId)));
+  const viewer = currentMember();
+  const conversation = await _blockMember(userId);
+  if (viewer === currentMember()) dispatch(setDirectMessageConversation(conversation));
 };
 
 export const deleteDirectMessage = (userId: number, messageId: number) => async (dispatch: AppDispatch) => {
+  const viewer = currentMember();
   await _deleteMessage(userId, messageId);
+  if (viewer !== currentMember()) return;
   // The live stream says the same to every page of both members. This page does not wait for it.
   dispatch(removeDirectMessage({messageId, userId}));
 };
 
 export const editDirectMessage =
   (userId: number, messageId: number, content: string) => async (dispatch: AppDispatch) => {
-    dispatch(updateDirectMessage({message: await _updateMessage(userId, messageId, content)}));
+    const viewer = currentMember();
+    const message = await _updateMessage(userId, messageId, content);
+    if (viewer === currentMember()) dispatch(updateDirectMessage({message}));
   };
 
 /** Reads the inbox: from its start, or the page after the ones that are loaded. */
 export const getConversations =
   (isFirstPage = true) =>
   async (dispatch: AppDispatch) => {
+    const viewer = currentMember();
     const {conversations, inbox} = store.getState().directMessages;
     if (!isFirstPage && !inbox.next) return;
     const knownLatestId = Math.max(0, ...Object.values(conversations).map(({last_message}) => last_message?.id ?? 0));
     const response = await _getConversations(isFirstPage ? undefined : inbox.next!);
-    dispatch(setInbox({isFirstPage, knownLatestId, response}));
+    if (viewer === currentMember()) dispatch(setInbox({isFirstPage, knownLatestId, response}));
   };
 
 /** Reads a conversation: its latest messages, or the ones before a message. */
 export const getThread = (userId: number, before?: number) => async (dispatch: AppDispatch) => {
+  const viewer = currentMember();
   const {conversations, threads} = store.getState().directMessages;
   const known = threads[userId]?.messages ?? [];
   const knownLatestId = Math.max(known[known.length - 1]?.id ?? 0, conversations[userId]?.last_message?.id ?? 0);
   const response = await _getMessages(userId, before ? {before} : {});
-  dispatch(setThreadPage({isLatest: !before, knownLatestId, response, userId}));
+  if (viewer === currentMember()) dispatch(setThreadPage({isLatest: !before, knownLatestId, response, userId}));
 };
 
 export const getUnreadDirectMessageCount = () => async (dispatch: AppDispatch) => {
-  dispatch(setTotalUnreadDirectMessageCount(await _getUnreadCount()));
+  const viewer = currentMember();
+  const count = await _getUnreadCount();
+  if (viewer === currentMember()) dispatch(setTotalUnreadDirectMessageCount(count));
 };
 
 /** Records that the member has seen everything in a conversation. The page shows it at once. */
 export const readConversation = (userId: number) => async (dispatch: AppDispatch) => {
   dispatch(hideChatBubble(getDirectMessageBubbleKey(userId)));
   dispatch(markConversationRead(userId));
+  const viewer = currentMember();
   const {conversation, unread_count} = await _markRead(userId);
+  if (viewer !== currentMember()) return;
   dispatch(setDirectMessageConversation(conversation));
   dispatch(setTotalUnreadDirectMessageCount(unread_count));
 };
@@ -135,5 +149,7 @@ export const syncDirectMessages = () => async (dispatch: AppDispatch) => {
 };
 
 export const unblockMember = (userId: number) => async (dispatch: AppDispatch) => {
-  dispatch(setDirectMessageConversation(await _unblockMember(userId)));
+  const viewer = currentMember();
+  const conversation = await _unblockMember(userId);
+  if (viewer === currentMember()) dispatch(setDirectMessageConversation(conversation));
 };

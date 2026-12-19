@@ -15,11 +15,10 @@ import {loadDraft, saveDraft} from '../../utils';
 import SendCoins from './SendCoins';
 import * as S from './Styles';
 
-export interface ComposerProps {
+export type ComposerProps = {
   onSend(content: string, transfer?: DirectMessageTransfer): void;
-  userId: number;
   username: string;
-}
+} & ({roomId: number; userId?: never} | {roomId?: never; userId: number});
 
 // The count of what is left to write shows up this close to the limit
 const COUNT_FROM = 200;
@@ -28,16 +27,17 @@ const COUNT_FROM = 200;
  * Where a message is written. Enter sends it, Shift+Enter starts a new line. What is written is kept until it is
  * sent, so a reload or a look at another conversation does not lose it.
  */
-const Composer: SFC<ComposerProps> = ({className, onSend, userId, username}) => {
+const Composer: SFC<ComposerProps> = ({className, onSend, roomId, userId, username}) => {
   const self = useSelector(getSelf);
-  const storageKey = getDraftKey(self.id, userId);
+  const storageKey = roomId === undefined ? getDraftKey(self.id, userId) : `roomDraft:${self.id}:${roomId}`;
   const [content, setContent] = useState(() => loadDraft(storageKey));
   const [isSendingCoins, setIsSendingCoins] = useState(false);
   const bar = useRef<HTMLDivElement>(null);
-  const canSendCoins = userId !== undefined && userId !== self.id;
+  const canMessageMember = userId !== undefined && userId !== self.id;
   const field = useRef<HTMLTextAreaElement>(null);
   const isMobile = useIsMobile();
   const left = MESSAGE_MAX_LENGTH - content.length;
+  const placeholder = userId === self.id ? 'Write a note to yourself' : `Message ${username}`;
   const text = content.trim();
 
   // As tall as the text, up to the height the styles allow
@@ -75,23 +75,23 @@ const Composer: SFC<ComposerProps> = ({className, onSend, userId, username}) => 
     const next = value.slice(0, MESSAGE_MAX_LENGTH);
     setContent(next);
     saveDraft(storageKey, next);
-    if (isTyping && next.trim()) sendTyping(userId);
+    if (canMessageMember && isTyping && next.trim()) sendTyping(userId);
   };
 
   return (
     <S.Bar {...analyticsArea('message_form')} className={className} ref={bar}>
       <S.Textarea
-        aria-label={`Message ${username}`}
+        aria-label={placeholder}
         autoFocus={!isMobile}
         maxLength={MESSAGE_MAX_LENGTH}
         onChange={handleChange}
         onKeyDown={handleKeyDown}
-        placeholder={`Message ${username}`}
+        placeholder={placeholder}
         ref={field}
         rows={1}
         value={content}
       />
-      {canSendCoins ? (
+      {canMessageMember ? (
         <S.CoinButton
           {...analyticsTarget('open_send_coins')}
           aria-haspopup="dialog"
@@ -123,7 +123,7 @@ const Composer: SFC<ComposerProps> = ({className, onSend, userId, username}) => 
       </S.Send>
       {/* Floats over the corner of the field, so nothing moves when it appears */}
       {left <= COUNT_FROM ? <S.Count $isFull={left === 0}>{left} left</S.Count> : null}
-      {canSendCoins && isSendingCoins ? (
+      {canMessageMember && isSendingCoins ? (
         <SendCoins close={() => setIsSendingCoins(false)} draft={content} onSend={sendCoins} username={username} />
       ) : null}
     </S.Bar>

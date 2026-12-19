@@ -1,7 +1,8 @@
 import {Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {useSelector} from 'react-redux';
-import {ArrowDown, ArrowUp, Hash, Users, X} from 'lucide-react';
+import {ArrowDown, ArrowLeft, ArrowUp, Hash, Users, X} from 'lucide-react';
 
+import {PATH_MESSAGES} from 'constants/paths';
 import {useIsAuthenticated, useWindowSize} from 'hooks';
 import {getOutgoingPosts, getSelf} from 'selectors/state';
 import {SFC} from 'types';
@@ -42,7 +43,7 @@ const Feed: SFC = ({className}) => {
   const canLoadSidebar = ready || failed;
   const online = useOnlineMembers(canLoadSidebar);
   const {width} = useWindowSize();
-  const compact = width <= 960;
+  const compact = width <= (isAuthenticated ? 1450 : 960);
   const conversation = useRef<HTMLDivElement>(null);
   const drawer = useRef<HTMLDialogElement>(null);
   const latest = messages[messages.length - 1];
@@ -216,10 +217,15 @@ const Feed: SFC = ({className}) => {
     <S.Container className={className}>
       <S.Conversation ref={conversation}>
         <S.Header>
+          {isAuthenticated && (
+            <S.Back aria-label="Back to chats" to={PATH_MESSAGES}>
+              <ArrowLeft aria-hidden size={20} />
+            </S.Back>
+          )}
           <S.Title>
             <Hash aria-hidden size={23} /> general
           </S.Title>
-          <S.Topic>Community chat</S.Topic>
+          <S.Topic>Public</S.Topic>
           <PeopleSearch />
           {compact && (
             <S.OnlineButton
@@ -236,7 +242,7 @@ const Feed: SFC = ({className}) => {
         <S.Timeline>
           <S.Viewport
             {...analyticsScrollRoot}
-            aria-label="Community posts"
+            aria-label="Posts in #general"
             onScroll={handleScroll}
             ref={viewport}
             role="region"

@@ -10,6 +10,27 @@ export const Container = styled.div`
   min-height: 0;
 `;
 
+export const EmptyGroup = styled.button`
+  align-items: center;
+  background: transparent;
+  border: none;
+  border-radius: ${radii.medium};
+  color: ${colors.secondary};
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  font-size: 14px;
+  gap: 12px;
+  min-height: 40px;
+  padding: 8px 14px;
+  width: 100%;
+
+  &:hover {
+    background: ${colors.whiteHover};
+    color: ${colors.primary};
+  }
+`;
+
 export const Header = styled.header`
   align-items: center;
   border-bottom: 1px solid ${colors.borderSubtle};
@@ -90,14 +111,14 @@ export const Notice = styled.div`
   font-size: 14px;
   gap: 6px;
   line-height: 20px;
-  padding: 40px 20px;
+  padding: 18px 12px;
   text-align: center;
 `;
 
 export const NoticeTitle = styled.strong`
   color: ${colors.primary};
   font-family: ${fonts.family.navigation};
-  font-size: 16px;
+  font-size: 14px;
 `;
 
 export const Online = styled.span`
@@ -127,6 +148,11 @@ export const Preview = styled.span<{$isUnread: boolean}>`
   white-space: nowrap;
 `;
 
+export const RoomName = styled(Name)`
+  flex: 1;
+  font-size: 14px;
+`;
+
 export const Row = styled(Link)<{$isActive: boolean}>`
   align-items: center;
   background: ${({$isActive}) => ($isActive ? colors.palette.blue[50] : 'transparent')};
@@ -134,7 +160,7 @@ export const Row = styled(Link)<{$isActive: boolean}>`
   color: inherit;
   display: flex;
   gap: 12px;
-  padding: 10px 12px;
+  padding: 8px 12px;
   text-decoration: none;
   transition: background 0.15s ease;
 
@@ -166,16 +192,52 @@ export const RowText = styled.span`
   min-width: 0;
 `;
 
+export const Section = styled.h2`
+  align-items: center;
+  color: ${colors.secondary};
+  display: flex;
+  font-family: ${fonts.family.navigation};
+  font-size: 12px;
+  font-weight: ${fonts.weight.bold};
+  justify-content: space-between;
+  letter-spacing: 0.04em;
+  margin: 0;
+  padding-left: 12px;
+  text-transform: uppercase;
+
+  &:not(:first-child) {
+    border-top: 1px solid ${colors.borderSubtle};
+    margin-top: 12px;
+    padding-top: 6px;
+  }
+`;
+
+export const Shortcut = styled(Row)`
+  font-family: ${fonts.family.navigation};
+  font-size: 14px;
+  font-weight: ${fonts.weight.semiBold};
+  min-height: 40px;
+  padding-inline: 14px;
+
+  > svg {
+    color: ${({$isActive}) => ($isActive ? colors.palette.blue[600] : colors.secondary)};
+    flex-shrink: 0;
+  }
+`;
+
 export const TextButton = styled.button`
+  align-items: center;
   background: transparent;
   border: none;
   border-radius: ${radii.pill};
   color: ${colors.palette.blue[600]};
   cursor: pointer;
+  display: inline-flex;
   font: inherit;
   font-size: 14px;
   font-weight: ${fonts.weight.semiBold};
-  padding: 8px 14px;
+  gap: 6px;
+  padding: 8px;
 
   &:hover {
     background: ${colors.palette.blue[50]};
@@ -219,4 +281,12 @@ export const Unread = styled.span`
   line-height: 1;
   min-width: 20px;
   padding: 0 6px;
+`;
+
+export const UnreadDot = styled.span`
+  background: ${colors.palette.blue[500]};
+  border-radius: 50%;
+  flex-shrink: 0;
+  height: 9px;
+  width: 9px;
 `;
