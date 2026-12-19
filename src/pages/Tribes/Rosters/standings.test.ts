@@ -77,12 +77,12 @@ test('preserves scores from archived tournaments with only a battle report', () 
   expect(sortRows(rows, 'score').map((row) => row.country.name)).toEqual(['Brazil', 'Canada']);
 });
 
-test('places countries level on score as the standings do, by land held and then goods produced', () => {
+test('uses the saved ranks of a tournament that counted all land held', () => {
   const battle = {
     attacks: [],
     standings: [
-      {decided_by: 'territory', rank: 1, score: 0, tribe_id: 2},
-      {decided_by: 'territory', rank: 2, score: 0, tribe_id: 1},
+      {decided_by: 'territory', rank: 1, score: 0, territory: 4, tribe_id: 2},
+      {decided_by: 'territory', rank: 2, score: 0, territory: 2, tribe_id: 1},
     ],
   } as unknown as TribesState['battle'];
   const rows = compareCountries(stateWith(battle));

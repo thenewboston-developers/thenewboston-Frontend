@@ -31,6 +31,7 @@ import {TribesState} from 'types/tribes';
 import ItemIcon from '../art/ItemIcon';
 import Category from '../Combat/Category';
 import {count, duration, isTown, label} from '../common';
+import {PlotTiebreak, tiebreakRule} from '../History/standings';
 import {haulReach, workArea} from '../PlotMap/layout';
 import {footprintSize, footprintText} from '../PlotMap/model';
 import {researchLevel, researchSeconds} from '../Research/model';
@@ -114,7 +115,7 @@ const PlotDiagram = () => (
   </div>
 );
 
-const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
+const Guide = ({catalog, plots = 'new_plots'}: {catalog?: TribesState['catalog']; plots?: PlotTiebreak}) => {
   const [citizens, setCitizens] = useState(8);
   const [query, setQuery] = useState<string | null>(null);
   const [search] = useSearchParams();
@@ -167,9 +168,8 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
           </h2>
           <p>One citizen. A shared country. A world worth building.</p>
           <p className="hero-description">
-            Build an economy and protect your country. The highest score at the deadline wins. Your score is the damage
-            you deal to rival targets minus the damage your own targets take. Countries level on score are placed by the
-            land they hold, then by the goods they have produced.
+            The highest score at the deadline wins. Your score is damage dealt minus damage received.{' '}
+            {tiebreakRule(plots)}
           </p>
           <a className="hero-link" href="#guide-start">
             Start with four simple moves <ArrowDown aria-hidden size={16} />
@@ -919,8 +919,7 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
             </div>
             <p>
               Defenses protect only their own plot. In this example a matching defense absorbs 30 points. Only health
-              lost by the target changes the score. Damage beyond its remaining health is wasted. Countries level on
-              score are placed by the land they hold, then by the goods they have produced.
+              lost by the target changes the score. Damage beyond its remaining health is wasted. {tiebreakRule(plots)}
             </p>
           </div>
         </div>
@@ -1009,12 +1008,16 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
                 Standings change as attacks land. Damage to defenses earns no points. The standings freeze at the
                 deadline with no extra battle. The war log records each attack.
               </li>
-              <li>
-                Countries level on score are placed by the land they hold: every plot of land and sea a country controls
-                counts one, the land it starts with included. Countries still level are placed by the goods they have
-                produced since kickoff: every unit gathered by hand, made by a production building or crafted. Only
-                countries level on all three share a rank, so a tournament is settled even when no attack lands.
-              </li>
+              {plots && (
+                <li>
+                  {plots === 'new_plots'
+                    ? 'If scores tie, the country that claimed more land and sea plots since kickoff ranks higher. Only finished claims count. A country that started with one plot and claimed two beats one that started with 43 and claimed none.'
+                    : 'If scores tie, the country holding more land and sea plots ranks higher. This tournament counted starting plots.'}{' '}
+                  If the plot counts also tie, the country that produced more goods since kickoff ranks higher. Count
+                  every unit gathered by hand, made by a production building or crafted. Countries tied on all three
+                  share a rank.
+                </li>
+              )}
               <li>
                 Range counts whole plots to the target’s actual plot, including diagonals. A weapon has health equal to
                 its damage. Production buildings have 50 per level. Unfinished things have no health and cannot be

@@ -188,10 +188,9 @@ export interface Tribe {
   // The country's capital as a target: its town hall, where it stands and the health it has left. Every country's is
   // public. Null before kickoff, and left out by a server whose capitals cannot be attacked.
   capital?: TribesCapital | null;
-  // Plots of land and sea the country holds, and units of goods it has produced since kickoff. They place countries
-  // that are level on score. Left out by a server that does not count them, and `produced` by a tournament that
-  // ended before goods were counted.
+  // Territory includes starting plots. Only plots claimed and goods produced since kickoff break score ties.
   territory?: number;
+  new_plots?: number;
   produced?: number;
   // Where the country's one warehouse, food store, treasury, shipping depot, marketplace, town hall, furnace and
   // workshop stand. A furnace or workshop it has not built is null. A town building the game's server does not know
@@ -598,13 +597,13 @@ export interface TribesStanding {
   score: number;
   rank: number;
   attacks: TribesAttack[];
-  // What places countries that are level on score: plots the country holds, then units of goods produced. Left out
-  // of results that were settled before these placed anyone.
+  // Older results used total territory in place of new plots, or omitted both tiebreakers.
+  new_plots?: number;
   territory?: number;
   production?: number;
   // What placed this country among those with its score: the first figure that told it apart from all of them, or
   // `tied` when it shares its place. Null when no other country has its score.
-  decided_by?: 'production' | 'territory' | 'tied' | null;
+  decided_by?: 'new_plots' | 'production' | 'territory' | 'tied' | null;
 }
 // One citizen's place in an award
 export interface TribesAwardRow {

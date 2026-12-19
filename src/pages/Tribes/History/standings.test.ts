@@ -1,6 +1,6 @@
 import {testState} from '../testState';
 
-import {decidingFigure, hasTiebreaks, placedBy, signed, standingsFor} from './standings';
+import {decidingFigure, placedBy, plotTiebreak, signed, standingsFor} from './standings';
 
 const saved = {
   attacks: [],
@@ -33,7 +33,14 @@ test('shows an empty table before standings exist', () => {
   expect(standingsFor(testState())).toEqual([]);
 });
 
-test('says what placed countries that are level on score', () => {
+test('counts zero new plots and identifies shared ranks even when no claim has finished', () => {
+  const row = {...saved.standings[0], new_plots: 0, production: 0};
+  expect(plotTiebreak([row])).toBe('new_plots');
+  expect(placedBy({...row, decided_by: 'tied'})).toBe('Level on score, new plots and goods');
+  expect(decidingFigure({...row, decided_by: 'new_plots', new_plots: 1})).toBe('1 new plot');
+});
+
+test('preserves what placed countries in older results', () => {
   const row = saved.standings[0];
   const level = [
     {...row, decided_by: 'territory' as const, production: 40, territory: 3},
@@ -48,9 +55,9 @@ test('says what placed countries that are level on score', () => {
     null,
   ]);
   expect(level.map(decidingFigure)).toEqual(['3 plots held', '1,250 goods produced', null, null]);
-  expect(hasTiebreaks(level)).toBe(true);
+  expect(plotTiebreak(level)).toBe('territory');
   // Results settled before land and goods were counted carry neither
-  expect(hasTiebreaks(saved.standings)).toBe(false);
+  expect(plotTiebreak(saved.standings)).toBeNull();
   expect(placedBy(row)).toBeNull();
 });
 

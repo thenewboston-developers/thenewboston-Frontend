@@ -13,20 +13,18 @@ import Flag from '../components/Flag';
 import {AWARD_KINDS, wonAwards} from './awardKinds';
 import Awards from './Awards';
 import {podiumSteps} from './podium';
-import {decidingFigure, hasTiebreaks, placedBy, signed, standingsFor} from './standings';
+import {decidingFigure, placedBy, plotTiebreak, signed, standingsFor, tiebreakRule} from './standings';
 import * as S from './Styles';
 
 const StandingsTable = ({go, state, tribe}: Pick<TribesPanelProps, 'go' | 'state' | 'tribe'>) => {
   const standings = standingsFor(state);
-  const tiebreaks = hasTiebreaks(standings);
+  const plots = plotTiebreak(standings);
   return (
     <S.Card>
       <h2>{state.tournament.status === 'finished' ? 'Final standings' : 'Running standings'}</h2>
       <S.Muted>
         Score is health taken from rival capitals, weapons and production buildings minus health lost by your own.
-        Damage to defenses never counts.
-        {tiebreaks &&
-          ' Countries level on score are placed by the land they hold, then by the goods they have produced.'}
+        Damage to defenses never counts. {standings.length > 0 && tiebreakRule(plots)}
       </S.Muted>
       {!standings.length ? (
         <S.Muted>Scores appear when the tournament begins.</S.Muted>
@@ -40,12 +38,14 @@ const StandingsTable = ({go, state, tribe}: Pick<TribesPanelProps, 'go' | 'state
                 <th>Score</th>
                 <th>Dealt</th>
                 <th>Received</th>
-                {tiebreaks && (
+                {plots && (
                   <>
-                    <th title="Plots of land and sea the country holds. Places countries level on score.">Land held</th>
-                    <th title="Units of goods gathered and made since kickoff. Places countries level on score and land.">
-                      Goods produced
-                    </th>
+                    {plots === 'new_plots' ? (
+                      <th title="Land and sea plots claimed since kickoff. Starting plots are excluded.">New plots</th>
+                    ) : (
+                      <th title="Plots of land and sea the country holds, including starting plots.">Land held</th>
+                    )}
+                    <th title="Units of goods gathered, made or crafted since kickoff.">Goods produced</th>
                   </>
                 )}
               </tr>
@@ -71,10 +71,10 @@ const StandingsTable = ({go, state, tribe}: Pick<TribesPanelProps, 'go' | 'state
                     </td>
                     <td>{count(row.outgoing)}</td>
                     <td>{count(row.incoming)}</td>
-                    {tiebreaks && (
+                    {plots && (
                       <>
-                        <S.Decider $decides={row.decided_by === 'territory'}>{count(row.territory ?? 0)}</S.Decider>
-                        <S.Decider $decides={row.decided_by === 'production'}>{count(row.production ?? 0)}</S.Decider>
+                        <S.Decider $decides={row.decided_by === plots}>{count(row[plots])}</S.Decider>
+                        <S.Decider $decides={row.decided_by === 'production'}>{count(row.production)}</S.Decider>
                       </>
                     )}
                   </S.Standing>

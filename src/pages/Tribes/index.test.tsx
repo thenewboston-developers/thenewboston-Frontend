@@ -2115,7 +2115,32 @@ test('shows running country scores and a public war log throughout the tournamen
   expect(container).not.toHaveTextContent('The targeting reveal');
 });
 
-test('puts countries with equal scores on the same podium step', async () => {
+test('uses the saved standings to explain an archived tournament’s rules', async () => {
+  state.tournament.status = 'finished';
+  const result = {
+    attacks: [],
+    blocked: 0,
+    defense: 0,
+    incoming: 0,
+    name: 'United States',
+    outgoing: 0,
+    rank: 1,
+    raw_incoming: 0,
+    score: 0,
+    tribe_id: 1,
+  };
+  state.battle = {attacks: [], standings: [{...result, production: 0, territory: 43}]};
+  await render('guide');
+  expect(container).toHaveTextContent('This tournament counted starting plots.');
+  expect(container).not.toHaveTextContent('Starting plots don’t count.');
+
+  state.battle = {attacks: [], standings: [result]};
+  await render('guide');
+  expect(container).toHaveTextContent('Countries with equal scores share a rank.');
+  expect(container).not.toHaveTextContent('This tournament counted starting plots.');
+});
+
+test('puts countries with equal scores on the same podium step in score-only results', async () => {
   state.tournament.status = 'finished';
   const placing = (tribe_id: number, name: string, score: number, rank: number) => ({
     attacks: [],

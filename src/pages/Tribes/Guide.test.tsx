@@ -222,6 +222,18 @@ test('membership explains open enrollment and voting, even with an old catalog',
   expect(container).toHaveTextContent('Unfilled buy orders and unpaid job rewards are refunded first');
 });
 
+test('explains how countries rank when their net damage is equal', async () => {
+  await render();
+  expect(container).toHaveTextContent('Your score is damage dealt minus damage received.');
+  expect(container).toHaveTextContent('Starting plots don’t count.');
+  const battle = container.querySelector('#guide-battle')!;
+  expect(battle).toHaveTextContent('Only finished claims count.');
+  expect(battle).toHaveTextContent(
+    'If the plot counts also tie, the country that produced more goods since kickoff ranks higher.',
+  );
+  expect(battle).toHaveTextContent('Countries tied on all three share a rank.');
+});
+
 test('weapons and defenses are built where they stand and nothing mentions an armory', async () => {
   await render(catalog());
   const battle = container.querySelector('#guide-battle')!;
