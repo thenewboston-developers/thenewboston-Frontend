@@ -321,7 +321,7 @@ const PostModal: SFC<PostModalProps> = ({className, close, post}) => {
   };
 
   return (
-    <S.Modal className={className} close={handleClose} header={post ? 'Edit post' : 'New post'}>
+    <S.Modal className={className} close={handleClose} header={post ? 'Edit post' : 'New post in #general'}>
       <Formik initialValues={initialValues} innerRef={formikRef} onSubmit={handleSubmit}>
         {(formik) => {
           const {errors, isSubmitting, setFieldValue, touched, values} = formik;

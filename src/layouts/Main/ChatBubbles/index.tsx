@@ -161,7 +161,11 @@ const Bubble = ({bubble, isPaused, onClose, onOpen}: BubbleProps) => {
   };
 
   return (
-    <S.Bubble $isLeaving={isLeaving} aria-label={view.isMention ? 'Mention' : 'New messages'}>
+    <S.Bubble
+      data-private={bubble.payload.notification_type === 'DIRECT_MESSAGE' || undefined}
+      $isLeaving={isLeaving}
+      aria-label={view.isMention ? 'Mention' : 'New messages'}
+    >
       <S.Open aria-label={view.label} onClick={() => onOpen(bubble, view.path)} type="button" />
       <S.Header>
         <S.Portrait>

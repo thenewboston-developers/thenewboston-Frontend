@@ -1,3 +1,4 @@
+import {Link as ULink} from 'react-router-dom';
 import styled, {css} from 'styled-components';
 
 import {breakpoints, colors, fonts, radii, shadows} from 'styles';
@@ -33,6 +34,17 @@ const buttonStyle = css`
   &:focus-visible {
     box-shadow: ${shadows.focusRing};
     outline: none;
+  }
+`;
+
+export const Back = styled(ULink)`
+  ${buttonStyle};
+  display: none;
+  height: 36px;
+  width: 32px;
+
+  @media (max-width: ${breakpoints.mobile}) {
+    display: inline-flex;
   }
 `;
 
@@ -131,6 +143,8 @@ export const Header = styled.header`
   height: 72px;
   justify-content: space-between;
   padding: 0 var(--feed-padding);
+  position: relative;
+  z-index: 5;
 
   @media (max-width: ${breakpoints.mobile}) {
     gap: 8px;
@@ -229,8 +243,13 @@ export const Missed = styled.button`
 export const OnlineButton = styled.button`
   ${buttonStyle};
   height: 40px;
-  min-width: 80px;
-  padding: 0 10px;
+  min-width: 60px;
+  padding: 0 6px;
+
+  @media (max-width: ${breakpoints.mini}) {
+    min-width: 32px;
+    padding: 0;
+  }
 `;
 
 export const OnlineCount = styled.span`
@@ -238,6 +257,10 @@ export const OnlineCount = styled.span`
   display: flex;
   font-variant-numeric: tabular-nums;
   gap: 5px;
+
+  @media (max-width: ${breakpoints.mini}) {
+    display: none;
+  }
 
   &::before {
     background: ${colors.palette.green[600]};
@@ -308,9 +331,6 @@ export const Title = styled.h1`
   @media (max-width: ${breakpoints.mini}) {
     font-size: 16px;
     gap: 3px;
-  }
-  @media (max-width: 359px) {
-    display: none;
   }
 `;
 

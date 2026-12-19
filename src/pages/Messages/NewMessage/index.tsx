@@ -1,7 +1,7 @@
 import {useEffect, useState} from 'react';
 import {useSelector} from 'react-redux';
 import {useNavigate} from 'react-router-dom';
-import {ArrowLeft, Search} from 'lucide-react';
+import {ArrowLeft, Bookmark, Search} from 'lucide-react';
 
 import {ProfileMatch, searchProfiles} from 'api/userSearch';
 import Avatar from 'components/Avatar';
@@ -58,7 +58,18 @@ const NewMessage: SFC<NewMessageProps> = ({className, onClose}) => {
 
   const renderResults = () => {
     if (!isValid) return <S.Hint>Usernames have only letters, numbers and underscores.</S.Hint>;
-    if (!isReady) return <S.Hint>Search for a member by username to write to them.</S.Hint>;
+    if (!isReady)
+      return (
+        <>
+          <S.Hint>Search by username or send a message to yourself.</S.Hint>
+          {self.id && (
+            <S.Result onClick={() => handlePick(self.id!)} type="button">
+              <Bookmark aria-hidden size={20} />
+              <S.ResultName>Saved messages</S.ResultName>
+            </S.Result>
+          )}
+        </>
+      );
 
     if (results === 'loading') {
       return (
@@ -97,10 +108,10 @@ const NewMessage: SFC<NewMessageProps> = ({className, onClose}) => {
   return (
     <S.Container {...analyticsArea('new_message')} className={className}>
       <S.Header>
-        <S.IconButton aria-label="Back to your messages" onClick={onClose} title="Back" type="button">
+        <S.IconButton aria-label="Back to chats" onClick={onClose} title="Back" type="button">
           <ArrowLeft aria-hidden size={20} />
         </S.IconButton>
-        <S.Title>New message</S.Title>
+        <S.Title>New direct message</S.Title>
       </S.Header>
       <S.Field>
         <Search aria-hidden size={18} />

@@ -1,0 +1,278 @@
+import {act} from 'react';
+import {createRoot, Root} from 'react-dom/client';
+import {MemoryRouter} from 'react-router-dom';
+
+import {deleteRoomMessage, getRoomMessages, markRoomRead, sendRoomMessage, updateRoomMessage} from 'api/rooms';
+import {Room, RoomMessage} from 'types/rooms';
+import {announceRoomChange} from 'utils/rooms';
+
+import RoomThread from './index';
+
+jest.mock('api/rooms', () => ({
+  deleteRoomMessage: jest.fn(),
+  getRoomMessages: jest.fn(),
+  markRoomRead: jest.fn(),
+  sendRoomMessage: jest.fn(),
+  updateRoomMessage: jest.fn(),
+}));
+jest.mock('components/DropdownMenu', () => ({options}: {options: {label: string; onClick(): void}[]}) => (
+  <>
+    {options.map(({label, onClick}) => (
+      <button key={label} onClick={onClick} type="button">
+        {label}
+      </button>
+    ))}
+  </>
+));
+jest.mock('components/EmojiPicker', () => () => null);
+jest.mock('hooks', () => ({useIsMobile: () => false}));
+jest.mock('modals/ConfirmationModal', () => ({onConfirm}: {onConfirm(): void}) => (
+  <button onClick={onConfirm} type="button">
+    Confirm delete
+  </button>
+));
+jest.mock('react-redux', () => ({useSelector: (selector: (state: object) => unknown) => selector({self: {id: 1}})}));
+jest.mock('store', () => ({store: {getState: () => ({self: {id: 1}})}}));
+jest.mock('utils/toasts', () => ({displayErrorToast: jest.fn()}));
+(globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
+
+const group: Room = {
+  has_unread: false,
+  id: 7,
+  is_member: true,
+  kind: 'group',
+  member_count: 3,
+  name: 'Project group',
+  owner: 1,
+};
+const message = (id: number, sender = 2): RoomMessage => ({
+  client_id: null,
+  content: `Message ${id}`,
+  created_date: '2026-12-18T10:00:00Z',
+  edited_date: null,
+  id,
+  sender: {avatar: null, avatar_thumbnail: null, id: sender, username: `person${sender}`},
+});
+const page = (...results: RoomMessage[]) => ({has_more: false, results});
+
+describe('RoomThread', () => {
+  let container: HTMLDivElement;
+  let root: Root;
+  const onDetails = jest.fn();
+  const onJoin = jest.fn();
+  const onRead = jest.fn();
+  const onUnavailable = jest.fn();
+
+  const button = (name: string) =>
+    Array.from(container.querySelectorAll('button')).find(
+      (element) => element.textContent === name || element.getAttribute('aria-label') === name,
+    )!;
+  const ids = () =>
+    Array.from(container.querySelectorAll<HTMLElement>('[data-message]'), (node) => Number(node.dataset.message));
+  const render = (room: Room = group, revision = 0) =>
+    act(async () =>
+      root.render(
+        <MemoryRouter future={{v7_relativeSplatPath: true, v7_startTransition: true}}>
+          <RoomThread
+            isJoining={false}
+            key={room.id}
+            onDetails={onDetails}
+            onJoin={onJoin}
+            onRead={onRead}
+            onUnavailable={onUnavailable}
+            revision={revision}
+            room={room}
+          />
+        </MemoryRouter>,
+      ),
+    );
+  const write = (value: string, label = 'Message Project group') =>
+    act(async () => {
+      const field = container.querySelector<HTMLTextAreaElement>(`textarea[aria-label="${label}"]`)!;
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(field, value);
+      field.dispatchEvent(new Event('input', {bubbles: true}));
+    });
+
+  beforeEach(() => {
+    jest.resetAllMocks();
+    jest.mocked(getRoomMessages).mockResolvedValue(page(message(1), message(2, 3)));
+    jest.mocked(markRoomRead).mockResolvedValue(undefined);
+    sessionStorage.clear();
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+    jest.restoreAllMocks();
+  });
+
+  it('identifies the audience and authors, opens details, and marks only visible messages read', async () => {
+    const visibility = jest.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    await render({...group, has_unread: true});
+    expect(container).toHaveTextContent('Private group · 3 members');
+    expect(container.querySelector('a[href="/profile/2"]')).toHaveTextContent('person2');
+    expect(container.querySelector('a[href="/profile/3"]')).toHaveTextContent('person3');
+    await act(async () => container.querySelector<HTMLButtonElement>('[title="Group details"]')!.click());
+    expect(onDetails).toHaveBeenCalled();
+    expect(markRoomRead).not.toHaveBeenCalled();
+    visibility.mockReturnValue('visible');
+    await act(async () => document.dispatchEvent(new Event('visibilitychange')));
+    expect(markRoomRead).toHaveBeenCalledWith(7, 2);
+    expect(onRead).toHaveBeenCalledWith(7);
+  });
+
+  it('waits for the new history before marking each successive incoming message read', async () => {
+    await render();
+    const unread = {...group, has_unread: true};
+    let complete!: (response: ReturnType<typeof page>) => void;
+    jest.mocked(getRoomMessages).mockImplementationOnce(
+      () =>
+        new Promise((done) => {
+          complete = done;
+        }),
+    );
+    await render(unread, 1);
+    expect(markRoomRead).not.toHaveBeenCalled();
+    await act(async () => complete(page(message(1), message(2, 3), message(3))));
+    expect(markRoomRead).toHaveBeenCalledWith(7, 3);
+    await render(group, 1);
+    jest.mocked(getRoomMessages).mockResolvedValueOnce(page(message(1), message(2, 3), message(3), message(4)));
+    await render(unread, 2);
+    expect(jest.mocked(markRoomRead).mock.calls).toEqual([
+      [7, 3],
+      [7, 4],
+    ]);
+    expect(onRead).toHaveBeenCalledTimes(2);
+  });
+
+  it('coalesces updates arriving while a page is in flight, then reads through the latest revision', async () => {
+    let complete!: (response: ReturnType<typeof page>) => void;
+    jest
+      .mocked(getRoomMessages)
+      .mockImplementationOnce(
+        () =>
+          new Promise((done) => {
+            complete = done;
+          }),
+      )
+      .mockResolvedValueOnce(page(message(1), message(2), message(3)));
+    await render();
+    await render(group, 1);
+    await render(group, 2);
+    expect(getRoomMessages).toHaveBeenCalledTimes(1);
+    await act(async () => complete(page(message(1))));
+    expect(getRoomMessages).toHaveBeenCalledTimes(2);
+    expect(ids()).toEqual([1, 2, 3]);
+  });
+
+  it('allows previewing a channel, but only offers a composer after joining', async () => {
+    const channel: Room = {...group, is_member: false, kind: 'channel', name: 'games'};
+    await render(channel);
+    expect(container).toHaveTextContent('Public channel');
+    expect(ids()).toEqual([1, 2]);
+    expect(container.querySelector('textarea')).toBeNull();
+    await act(async () => button('Join channel').click());
+    expect(onJoin).toHaveBeenCalled();
+    await render({...channel, is_member: true});
+    expect(container.querySelector('textarea')).toHaveAttribute('aria-label', 'Message #games');
+  });
+
+  it('retains older messages, catches up across pages and removes missing messages after a refresh', async () => {
+    jest
+      .mocked(getRoomMessages)
+      .mockResolvedValueOnce({...page(message(3), message(4)), has_more: true})
+      .mockResolvedValueOnce(page(message(1), message(2)))
+      .mockResolvedValueOnce({...page(message(6), message(7)), has_more: true})
+      .mockResolvedValueOnce({...page(message(3), message(5)), has_more: true});
+    await render();
+    expect(getRoomMessages).toHaveBeenCalledWith(7, 3);
+    expect(ids()).toEqual([1, 2, 3, 4]);
+    await render(group, 1);
+    expect(getRoomMessages).toHaveBeenCalledWith(7, 6);
+    expect(ids()).toEqual([1, 2, 3, 5, 6, 7]);
+  });
+
+  it('refreshes only changed historical rows outside the latest page, including deletions', async () => {
+    const latest = {...page(message(3), message(4)), has_more: true};
+    const edited = {...message(2), content: 'Changed earlier'};
+    jest
+      .mocked(getRoomMessages)
+      .mockResolvedValueOnce(latest)
+      .mockResolvedValueOnce(page(message(1), message(2)))
+      .mockResolvedValueOnce(latest)
+      .mockResolvedValueOnce(page(edited))
+      .mockResolvedValueOnce(latest)
+      .mockResolvedValueOnce(page(message(1)));
+    await render();
+    const change = (id: number, roomId = group.id) =>
+      announceRoomChange({change: 'message', changed_message_id: id, kind: group.kind, room_id: roomId});
+    change(2);
+    change(2);
+    change(3);
+    change(1, 8);
+    await render(group, 1);
+    expect(jest.mocked(getRoomMessages).mock.calls.slice(2)).toEqual([[7], [7, 3, 1]]);
+    expect(container.querySelector('[data-message="2"]')).toHaveTextContent('Changed earlier');
+    change(2);
+    await render(group, 2);
+    expect(ids()).toEqual([1, 3, 4]);
+  });
+
+  it('retries with the same id and reconciles a live refresh that arrives before the send response', async () => {
+    let resolve!: (result: RoomMessage) => void;
+    jest
+      .mocked(sendRoomMessage)
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockImplementationOnce(
+        () =>
+          new Promise((done) => {
+            resolve = done;
+          }),
+      );
+    await render();
+    await write('Hello');
+    await act(async () => button('Send message').click());
+    expect(container).toHaveTextContent('Not sent.');
+    const data = jest.mocked(sendRoomMessage).mock.calls[0][1];
+    expect(data.content).toBe('Hello');
+    await act(async () => button('Try again').click());
+    expect(sendRoomMessage).toHaveBeenLastCalledWith(7, data);
+    const received = {...message(3, 1), ...data};
+    jest.mocked(getRoomMessages).mockResolvedValueOnce(page(message(1), message(2, 3), received));
+    await render(group, 1);
+    expect(container).not.toHaveTextContent('Sending…');
+    await act(async () => resolve(received));
+    expect(ids()).toEqual([1, 2, 3]);
+  });
+
+  it('allows changing and deleting only the sender’s own message', async () => {
+    jest.mocked(getRoomMessages).mockResolvedValueOnce(page(message(1), message(2, 1)));
+    jest
+      .mocked(updateRoomMessage)
+      .mockResolvedValue({...message(2, 1), content: 'Corrected', edited_date: '2026-12-18T10:02:00Z'});
+    await render();
+    expect(container.querySelector('[data-message="1"] button')).toBeNull();
+    await act(async () => button('Edit').click());
+    await write('Corrected', 'Edit message');
+    await act(async () => button('Save').click());
+    expect(updateRoomMessage).toHaveBeenCalledWith(7, 2, 'Corrected');
+    expect(container).toHaveTextContent('Corrected (edited)');
+    await act(async () => button('Delete').click());
+    expect(deleteRoomMessage).not.toHaveBeenCalled();
+    await act(async () => button('Confirm delete').click());
+    expect(deleteRoomMessage).toHaveBeenCalledWith(7, 2);
+    expect(ids()).toEqual([1]);
+  });
+
+  it('drops inaccessible history as soon as group access is revoked', async () => {
+    await render();
+    jest.mocked(getRoomMessages).mockRejectedValueOnce({response: {status: 404}});
+    await render(group, 1);
+    expect(onUnavailable).toHaveBeenCalledTimes(1);
+    expect(ids()).toEqual([]);
+    expect(container.querySelector('textarea')).toBeNull();
+  });
+});

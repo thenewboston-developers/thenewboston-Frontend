@@ -76,3 +76,12 @@ describe('isPathActive', () => {
     expect(isPathActive('/', '/')).toBe(true);
   });
 });
+
+it.each(['/', '/messages', '/messages/4', '/messages/rooms/28'])('keeps Chats active on %s', (path) => {
+  expect(isPathActive(path, '/')).toBe(true);
+});
+
+it('does not match other top-level routes for Chats', () => {
+  expect(isPathActive('/messages-extra', '/')).toBe(false);
+  expect(isPathActive('/games', '/')).toBe(false);
+});

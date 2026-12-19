@@ -1,4 +1,5 @@
 export enum SocketDataType {
+  CHAT_ROOM_CHANGED = 'CHAT_ROOM_CHANGED',
   UPDATE_CONNECT_FIVE_CHALLENGE = 'update.connect_five_challenge',
   UPDATE_CONNECT_FIVE_MATCH = 'update.connect_five_match',
   CREATE_COMMENT = 'create.comment',

@@ -30,6 +30,7 @@ import {
   PATH_WALLETS,
 } from 'constants/paths';
 import {RootState} from 'types';
+import {ROOM_PATH} from 'utils/rooms';
 
 const BRAND = 'thenewboston';
 
@@ -52,13 +53,14 @@ const GAME_TITLES: [string, string][] = [
 
 // Keep specific pages before their section fallbacks. Paths match the router, including trailing slashes.
 const PAGE_TITLES: [string, string][] = [
-  [PATH_HOME, 'Home'],
-  [PATH_LEGACY_FEED, 'Home'],
+  [PATH_HOME, '#general | Chats'],
+  [PATH_LEGACY_FEED, '#general | Chats'],
   [PATH_AUTHENTICATION.CREATE_ACCOUNT, 'Create Account'],
   [PATH_AUTHENTICATION.SIGN_IN, 'Sign In'],
   [PATH_AUTHENTICATION.LOGOUT, 'Sign Out'],
   [PATH_GAMES, 'Games'],
-  [PATH_MESSAGES, 'Messages'],
+  [PATH_MESSAGES, 'Chats'],
+  [ROOM_PATH, 'Chats'],
   [PATH_NOTIFICATIONS, 'Notifications'],
   ['/connect-five/leaderboard', 'Leaderboard | Connect Five'],
   ['/currencies/home', 'Currencies'],
@@ -118,8 +120,9 @@ const getTitle = (pathname: string, search: string, state: RootState): string | 
 
   const conversation = matchPath(`${PATH_MESSAGES}/:userId`, pathname);
   if (conversation?.params.userId) {
+    if (state.self?.id === Number(conversation.params.userId)) return 'Saved messages | Chats';
     const name = state.directMessages.conversations[conversation.params.userId]?.user.username;
-    return name ? `${name} | Messages` : 'Messages';
+    return name ? `${name} | Chats` : 'Chats';
   }
 
   const currencyPage = matchPath('/currencies/:id', pathname);

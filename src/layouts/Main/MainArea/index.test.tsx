@@ -12,7 +12,7 @@ import MainArea from './index';
 jest.mock('react-dom', () => ({...jest.requireActual('react-dom'), preload: jest.fn()}));
 jest.mock('components/Logout', () => () => null);
 jest.mock('components/RequireAuthentication', () => () => null);
-jest.mock('pages/Feed', () => () => null);
+jest.mock('pages/Messages', () => () => null);
 jest.mock('pages/Games', () => () => null);
 jest.mock('pages/Tribes/Tournaments', () => () => <p>Tournament list</p>);
 jest.mock('pages/Tribes', () => () => <p>Full game</p>);

@@ -20,7 +20,7 @@ import {
   sendDirectMessage,
 } from './directMessages';
 
-let mockState: {directMessages: any} = {directMessages: {}};
+let mockState: {directMessages: any; self?: {id: number}} = {directMessages: {}};
 jest.mock('api/directMessages', () => ({
   getConversations: jest.fn(),
   getMessages: jest.fn(),
@@ -171,4 +171,18 @@ describe('reading what is there', () => {
       setTotalUnreadDirectMessageCount(2),
     ]);
   });
+});
+
+it('does not expose private notes to another signed-in member when the session changes mid-request', async () => {
+  mockState.self = {id: 1};
+  (getMessages as jest.Mock).mockResolvedValue({conversation: conversation(1), results: [{content: 'Private'}]});
+  (getConversations as jest.Mock).mockResolvedValue({results: [conversation(1)]});
+  const inbox = run(loadConversations());
+  const notes = run(getThread(1));
+  const send = run(sendDirectMessage(1, 'Personal note'));
+  mockState.self = {id: 2};
+  expect(await inbox).toEqual([]);
+  expect(await notes).toEqual([]);
+  await send;
+  expect(sendMessage).not.toHaveBeenCalled();
 });
