@@ -26,6 +26,14 @@ export const getChannels = async (query: string, page: number, signal?: AbortSig
     })
   ).data;
 
+export interface PostOptions {
+  channels: Pick<Room, 'id' | 'name'>[];
+  last_channel_id: number | null;
+}
+
+export const getPostOptions = async (signal: AbortSignal): Promise<PostOptions> =>
+  (await axios.get<PostOptions>(`${BASE_URL}/post-options`, {...options(), signal})).data;
+
 export const getRoom = async (id: number, signal?: AbortSignal): Promise<Room> =>
   (await axios.get<Room>(`${BASE_URL}/${id}`, {...options(), signal})).data;
 

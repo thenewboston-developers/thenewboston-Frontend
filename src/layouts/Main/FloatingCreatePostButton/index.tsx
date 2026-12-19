@@ -14,7 +14,7 @@ const FloatingCreatePostButton: SFC = ({className}) => {
     <>
       <S.Button
         {...analyticsTarget('create_post')}
-        aria-label="New post in #general"
+        aria-label="New Post"
         className={className}
         onClick={togglePostModal}
         type="button"

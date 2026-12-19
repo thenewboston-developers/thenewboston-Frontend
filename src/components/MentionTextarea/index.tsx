@@ -64,6 +64,7 @@ export interface MentionTextareaProps {
   // Leave out for a field without a label above it
   label?: string;
   maxLength?: number;
+  mentionsEnabled?: boolean;
   name: string;
   onChange?(e: ChangeEvent<HTMLTextAreaElement>): void;
   onMentionedUsersChange?(users: UserReadSerializer[]): void;
@@ -85,6 +86,7 @@ const MentionTextarea: SFC<MentionTextareaProps> = ({
   initialMentionedUsers,
   label,
   maxLength,
+  mentionsEnabled = true,
   name,
   onChange,
   onMentionedUsersChange,
@@ -192,7 +194,7 @@ const MentionTextarea: SFC<MentionTextareaProps> = ({
   const handleChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
     const {selectionStart, value: newValue} = e.target;
     onChange?.(e);
-    detectMention(newValue, selectionStart);
+    if (mentionsEnabled) detectMention(newValue, selectionStart);
   };
 
   const handleClickOutside = useCallback((event: MouseEvent) => {
@@ -431,6 +433,11 @@ const MentionTextarea: SFC<MentionTextareaProps> = ({
   }, [selectedIndex, showDropdown]);
 
   useEffect(() => {
+    if (!mentionsEnabled) {
+      setShowDropdown(false);
+      if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
+      return;
+    }
     const usernamesInContent = extractMentionUsernames(value);
     const normalizedSet = new Set(usernamesInContent.map((username) => username.toLowerCase()));
 
@@ -446,7 +453,7 @@ const MentionTextarea: SFC<MentionTextareaProps> = ({
     if (usernamesToLoad.length) {
       fetchUsersForMentions(usernamesToLoad);
     }
-  }, [fetchUsersForMentions, value]);
+  }, [fetchUsersForMentions, mentionsEnabled, value]);
 
   useEffect(() => {
     onMentionedUsersChange?.(mentionedUsers);
@@ -470,7 +477,7 @@ const MentionTextarea: SFC<MentionTextareaProps> = ({
         $autoGrow={autoGrow}
         $error={isError}
         aria-activedescendant={hasSuggestions ? `${dropdownId}-${selectedIndex}` : undefined}
-        aria-autocomplete="list"
+        aria-autocomplete={mentionsEnabled ? 'list' : undefined}
         aria-controls={showDropdown ? dropdownId : undefined}
         aria-label={ariaLabel}
         component="textarea"

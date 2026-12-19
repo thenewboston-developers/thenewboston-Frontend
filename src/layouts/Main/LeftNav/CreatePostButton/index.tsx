@@ -9,7 +9,7 @@ import useIsRail from '../useIsRail';
 
 import * as S from './Styles';
 
-const TEXT = 'New post in #general';
+const TEXT = 'New Post';
 
 const CreatePostButton: SFC = ({className}) => {
   const [postModalIsOpen, togglePostModal] = useToggle(false);
