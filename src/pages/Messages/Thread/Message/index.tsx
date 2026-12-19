@@ -4,9 +4,11 @@ import {Coins} from 'lucide-react';
 
 import DropdownMenu from 'components/DropdownMenu';
 import Linkify from 'components/Linkify';
+import PostVideo from 'components/Post/PostVideo';
 import {SFC} from 'types';
 import {DirectMessage} from 'types/directMessages';
 import {getDirectMessagePreview} from 'utils/directMessages';
+import {extractYouTubeVideoId} from 'utils/youtube';
 
 import MessageEditor from '../MessageEditor';
 
@@ -55,6 +57,7 @@ const Message: SFC<MessageProps> = ({
 
   const renderBody = () => {
     if (isEditing) return <MessageEditor content={message.content} onClose={onEditClose} onSave={onEditSave} />;
+    const videoId = extractYouTubeVideoId(message.content);
 
     return (
       <S.Bubble $isOwn={isOwn} title={new Date(message.created_date).toLocaleString()}>
@@ -66,6 +69,7 @@ const Message: SFC<MessageProps> = ({
         ) : null}
         {message.content ? <Linkify>{message.content}</Linkify> : null}
         {message.edited_date ? <S.Edited> (edited)</S.Edited> : null}
+        {videoId ? <PostVideo key={videoId} videoId={videoId} /> : null}
       </S.Bubble>
     );
   };
