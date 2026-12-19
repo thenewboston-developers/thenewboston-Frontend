@@ -2,7 +2,7 @@ import {useCallback, useState} from 'react';
 import {useDispatch, useSelector} from 'react-redux';
 import {useNavigate} from 'react-router-dom';
 import {mdiDotsVertical} from '@mdi/js';
-import {ArrowLeft} from 'lucide-react';
+import {ArrowLeft, Bookmark} from 'lucide-react';
 
 import Avatar from 'components/Avatar';
 import DropdownMenu from 'components/DropdownMenu';
@@ -10,6 +10,7 @@ import Loader from 'components/Loader';
 import {PATH_MESSAGES} from 'constants/paths';
 import {blockMember, getThread, unblockMember} from 'dispatchers/directMessages';
 import ConfirmationModal from 'modals/ConfirmationModal';
+import {getSelf} from 'selectors/state';
 import {AppDispatch, RootState, SFC} from 'types';
 import {Conversation, DirectMessageThread} from 'types/directMessages';
 import {analyticsArea} from 'utils/analyticsAttributes';
@@ -22,7 +23,7 @@ import * as S from './Styles';
 import Timeline from './Timeline';
 
 export interface ThreadProps {
-  // The other member
+  // The signed-in member opens Saved messages with their own id
   userId: number;
 }
 
@@ -34,6 +35,7 @@ const Thread: SFC<ThreadProps> = ({className, userId}) => {
     (state: RootState) => state.directMessages.conversations[userId],
   );
   const dispatch = useDispatch<AppDispatch>();
+  const isSelf = useSelector(getSelf).id === userId;
   const navigate = useNavigate();
   const thread: DirectMessageThread | undefined = useSelector(
     (state: RootState) => state.directMessages.threads[userId],
@@ -77,7 +79,7 @@ const Thread: SFC<ThreadProps> = ({className, userId}) => {
           <S.NoticeTitle>This member could not be found</S.NoticeTitle>
           The account may have been closed.
           <S.TextButton onClick={() => navigate(PATH_MESSAGES)} type="button">
-            Back to your messages
+            Back to chats
           </S.TextButton>
         </S.Notice>
       );
@@ -107,34 +109,13 @@ const Thread: SFC<ThreadProps> = ({className, userId}) => {
 
   const renderHeader = () => {
     const user = conversation?.user;
-    // Who is connected is only known where the API said so
-    let status = '';
-    if (user?.is_online !== undefined) status = user.is_online ? 'Online' : 'Offline';
-    if (typingUntil) status = 'Typing…';
-
     return (
       <S.Header>
-        <S.Back aria-label="Back to your messages" title="Back" to={PATH_MESSAGES}>
+        <S.Back aria-label="Back to chats" title="Back" to={PATH_MESSAGES}>
           <ArrowLeft aria-hidden size={20} />
         </S.Back>
-        {user ? (
-          <S.Member to={`/profile/${user.id}`}>
-            <S.Portrait>
-              <Avatar fallbackName={user.username} size="40px" src={user.avatar_thumbnail || user.avatar} />
-              {user.is_online ? <S.Online aria-hidden /> : null}
-            </S.Portrait>
-            <S.MemberText>
-              <S.Name>{user.username}</S.Name>
-              {/* Always there, so the name does not move when the member starts to type */}
-              <S.Status $isTyping={!!typingUntil} aria-live="polite">
-                {status}
-              </S.Status>
-            </S.MemberText>
-          </S.Member>
-        ) : (
-          <S.MemberSpace />
-        )}
-        {user ? (
+        {renderMember()}
+        {user && !isSelf ? (
           <DropdownMenu
             icon={mdiDotsVertical}
             options={[
@@ -146,6 +127,46 @@ const Thread: SFC<ThreadProps> = ({className, userId}) => {
           />
         ) : null}
       </S.Header>
+    );
+  };
+
+  const renderMember = () => {
+    if (isSelf) {
+      return (
+        <>
+          <S.SavedIcon>
+            <Bookmark aria-hidden size={21} />
+          </S.SavedIcon>
+          <S.MemberText>
+            <S.Name>Saved messages</S.Name>
+            <S.Status $isTyping={false}>Only you</S.Status>
+          </S.MemberText>
+        </>
+      );
+    }
+
+    const user = conversation?.user;
+    if (!user) return <S.MemberSpace />;
+
+    // Who is connected is only known where the API said so
+    let status = '';
+    if (user.is_online !== undefined) status = user.is_online ? 'Online' : 'Offline';
+    if (typingUntil) status = 'Typing…';
+
+    return (
+      <S.Member to={`/profile/${user.id}`}>
+        <S.Portrait>
+          <Avatar fallbackName={user.username} size="40px" src={user.avatar_thumbnail || user.avatar} />
+          {user.is_online ? <S.Online aria-hidden /> : null}
+        </S.Portrait>
+        <S.MemberText>
+          <S.Name>{user.username}</S.Name>
+          {/* Always there, so the name does not move when the member starts to type */}
+          <S.Status $isTyping={!!typingUntil} aria-live="polite">
+            {status}
+          </S.Status>
+        </S.MemberText>
+      </S.Member>
     );
   };
 

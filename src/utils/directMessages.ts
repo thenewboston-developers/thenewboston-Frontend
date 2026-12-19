@@ -1,4 +1,5 @@
 import {PATH_MESSAGES} from 'constants/paths';
+import {DirectMessage} from 'types/directMessages';
 import {extractErrorMessage} from 'utils/forms';
 
 // The longest text of one message, as the API enforces it
@@ -36,6 +37,12 @@ export const getDirectMessageError = (error: any, fallback: string): string => {
   if (typeof data.message === 'string') return data.message;
   const [first] = Object.values(data);
   return extractErrorMessage(first) || fallback;
+};
+
+export const getDirectMessagePreview = (message: DirectMessage, isOwn = false): string => {
+  if (message.price_amount == null) return isOwn ? `You: ${message.content}` : message.content;
+  const amount = message.price_amount.toLocaleString();
+  return `${isOwn ? 'Sent' : 'Received'} ${amount} ${message.price_currency?.ticker ?? 'coins (deleted currency)'}`;
 };
 
 export const getDraftKey = (selfId: number | null, userId: number): string => `directMessageDraft:${selfId}:${userId}`;

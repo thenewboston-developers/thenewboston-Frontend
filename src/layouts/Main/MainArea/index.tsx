@@ -35,7 +35,7 @@ import {
   PATH_VIDEO_POKER,
   PATH_WALLETS,
 } from 'constants/paths';
-import Feed from 'pages/Feed';
+import Messages from 'pages/Messages';
 import {preloadLobbyHero} from 'pages/Tribes/art/HeroScene';
 import {SFC} from 'types';
 
@@ -55,7 +55,6 @@ const Games = lazyPage(() => import('pages/Games'));
 const Hex = lazyPage(() => import('pages/Hex'));
 const LanternFive = lazyPage(() => import('pages/LetItRide'));
 const Mancala = lazyPage(() => import('pages/Mancala'));
-const Messages = lazyPage(() => import('pages/Messages'));
 const Notifications = lazyPage(() => import('pages/Notifications'));
 const LumenSwitchback = lazyPage(() => import('pages/Plinko'));
 const PostDetail = lazyPage(() => import('pages/PostDetail'));
@@ -92,18 +91,11 @@ const MainArea: SFC = ({className}) => {
         <Route element={<LegacyExchangeRedirect />} path={PATH_EXCHANGE} />
         <Route element={<Games />} path={PATH_GAMES} />
         <Route element={<Hex />} path={PATH_HEX} />
-        <Route path={PATH_HOME} element={<Feed />} />
+        <Route path={PATH_HOME} element={<Messages />} />
         <Route path={PATH_LEGACY_FEED} element={<Navigate to={PATH_HOME} replace />} />
         <Route element={<LanternFive />} path={PATH_LANTERN_FIVE} />
         <Route element={<Mancala />} path={PATH_MANCALA} />
-        <Route
-          element={
-            <RequireAuthentication>
-              <Messages />
-            </RequireAuthentication>
-          }
-          path={`${PATH_MESSAGES}/*`}
-        />
+        <Route element={<Messages />} path={`${PATH_MESSAGES}/*`} />
         <Route
           path={PATH_NOTIFICATIONS}
           element={

@@ -126,7 +126,7 @@ beforeEach(() => {
   jest.mocked(getPopularPosts).mockReset().mockResolvedValue([]);
   jest.mocked(getPosts).mockReset();
   jest.mocked(useIsAuthenticated).mockReturnValue(true);
-  jest.mocked(useWindowSize).mockReturnValue({height: 800, width: 1280});
+  jest.mocked(useWindowSize).mockReturnValue({height: 800, width: 1600});
   localStorage.clear();
   container = document.createElement('div');
   document.body.appendChild(container);
@@ -412,7 +412,7 @@ it('tells how much was missed, and keeps the line in place while older posts are
 });
 
 it('shows the number of new posts in the title of a tab in the background', async () => {
-  document.title = 'Home | thenewboston';
+  document.title = '#general | Chats | thenewboston';
   const switchTab = async (hidden: boolean) => {
     jest.spyOn(document, 'hidden', 'get').mockReturnValue(hidden);
     await act(async () => {
@@ -424,9 +424,9 @@ it('shows the number of new posts in the title of a tab in the background', asyn
   await switchTab(true);
   await receive({post: message(2), type: 'create.post'});
   await receive({post: message(3), type: 'create.post'});
-  expect(document.title).toBe('(2) Home | thenewboston');
+  expect(document.title).toBe('(2) #general | Chats | thenewboston');
   await switchTab(false);
-  expect(document.title).toBe('Home | thenewboston');
+  expect(document.title).toBe('#general | Chats | thenewboston');
   expect(container.querySelector('[role="separator"]')!.nextElementSibling).toHaveTextContent('Post 2');
 });
 

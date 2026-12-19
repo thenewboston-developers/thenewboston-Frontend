@@ -124,6 +124,22 @@ it('shows who sent or received the coins, how many, and links to the post or the
   expect(button('Show more')).toBeUndefined();
 });
 
+it('links DM receipts to the conversation without displaying the private note', async () => {
+  const received = {...RECEIVED, direct_message_id: 8, id: 'direct-message-8', post_id: null};
+  const sent = {...SENT, comment_id: null, direct_message_id: 9, id: 'direct-message-9', post_id: null};
+  getWalletActivityMock.mockResolvedValue(page([received, sent]));
+
+  await render();
+
+  expect(links().map((link) => link.getAttribute('href'))).toEqual(['/messages/3', '/messages/2']);
+  expect(links()[0].textContent).toContain('Received from alice');
+  expect(links()[1].textContent).toContain('Sent to bob');
+  expect(links()[1].textContent).toContain('In a direct message');
+  expect(links()[1].closest('[data-private]')).not.toBeNull();
+  expect(container.textContent).not.toContain(received.content);
+  expect(container.textContent).not.toContain(sent.content);
+});
+
 it('says what a trade was and leads to the currency that was traded', async () => {
   getWalletActivityMock.mockResolvedValue(page([BOUGHT]));
 

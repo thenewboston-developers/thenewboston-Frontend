@@ -25,6 +25,7 @@ export interface WalletActivity {
   content: string | null;
   counterparty: UserReadSerializer | null;
   currency: number;
+  direct_message_id?: number;
   id: string;
   kind: WalletActivityKind;
   post_id: number | null;

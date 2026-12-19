@@ -1,3 +1,4 @@
+import {CurrencyTinySerializer} from 'types/api/tradeHistory';
 import {Dict} from 'types/generic';
 import {PaginatedResponse} from 'types/pagination';
 
@@ -10,6 +11,11 @@ export interface ConversationUser {
   username: string;
 }
 
+export interface DirectMessageTransfer {
+  amount: number;
+  currency: CurrencyTinySerializer;
+}
+
 export interface DirectMessage {
   // Made up by the page that sent the message, which recognizes its own message by it
   client_id: string | null;
@@ -18,6 +24,8 @@ export interface DirectMessage {
   created_date: string;
   edited_date: string | null;
   id: number;
+  price_amount?: number | null;
+  price_currency?: CurrencyTinySerializer | null;
   // A user id
   sender: number;
 }
@@ -62,6 +70,7 @@ export interface OutgoingDirectMessage {
   content: string;
   createdDate: string;
   error: string | null;
+  transfer?: DirectMessageTransfer;
 }
 
 export interface DirectMessageThread {

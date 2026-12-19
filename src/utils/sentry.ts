@@ -1,5 +1,9 @@
+import {CHAT_BUBBLES, DIRECT_MESSAGES} from 'constants/store';
+
 const FILTERED = '[Filtered]';
 const MAX_DEPTH = 32;
+const CHAT_API = /\/api\/(?:conversations|rooms)(?:[/?#]|$)/;
+const CHAT_SLICES = [CHAT_BUBBLES, DIRECT_MESSAGES];
 
 // The API issues JWTs with JSON object headers and payloads, both encoded with an eyJ prefix.
 const TOKEN_PATTERN = /eyJ[\w-]+\.eyJ[\w-]+\.[\w-]*/g;
@@ -43,10 +47,21 @@ const hide = (value: unknown, depth: number, ancestors: WeakSet<object>): unknow
     }
 
     const object = value as Record<string, unknown>;
+    // Redux action breadcrumbs and state attachments both pass through here before going into Sentry's scope.
+    // A preview in a bubble or inbox can contain just as much private text as the thread itself.
+    const actionType = object.type;
+    const chatAction =
+      typeof actionType === 'string' && CHAT_SLICES.some((slice) => actionType.startsWith(`${slice}/`));
+    const url = object.url ?? (object.config as {url?: unknown} | undefined)?.url;
+    const chatRequest = typeof url === 'string' && CHAT_API.test(url);
     const keys = Object.keys(object);
     const entries = keys.map((key) => {
       const item = object[key];
-      const secret = isSecretKey(key);
+      const secret =
+        isSecretKey(key) ||
+        CHAT_SLICES.includes(key) ||
+        (chatAction && key === 'payload') ||
+        (chatRequest && (key === 'data' || key === 'body'));
       const filtered = secret && item !== null && item !== undefined ? FILTERED : hide(item, depth + 1, ancestors);
       return [hideString(key), filtered] as const;
     });

@@ -9,7 +9,7 @@ const mockState = {isAuthenticated: true};
 jest.mock('hooks', () => ({useIsAuthenticated: () => mockState.isAuthenticated}));
 jest.mock('layouts/Main/icons', () => ({Coins: () => null}));
 jest.mock('react-redux', () => ({useSelector: (selector: () => unknown) => selector()}));
-jest.mock('selectors/state', () => ({getSelf: () => ({id: 7}), getTotalUnreadDirectMessageCount: () => 0}));
+jest.mock('selectors/state', () => ({getSelf: () => ({id: 7})}));
 jest.mock('./BadgeCount', () => () => null);
 jest.mock('./PopupMenu', () => ({isActive, options}: any) => (
   <div data-active={isActive} data-testid="more">
@@ -48,8 +48,8 @@ afterEach(() => {
 it('puts the wallet of a member on the bar, and the profile behind More', async () => {
   await render();
 
-  expect(links()).toEqual(['Home /', 'Games /games', 'Notifications /notifications', 'Wallet /wallets']);
-  expect(more().textContent).toBe('Messages, Currencies, Profile, Log out');
+  expect(links()).toEqual(['Chats /messages', 'Games /games', 'Notifications /notifications', 'Wallet /wallets']);
+  expect(more().textContent).toBe('Currencies, Profile, Log out');
 });
 
 it('marks the wallet on its own pages and on the orders', async () => {
@@ -71,6 +71,6 @@ it('shows a visitor the public sections and the way in, without a wallet', async
   mockState.isAuthenticated = false;
   await render('/currencies/home');
 
-  expect(links().map((link) => link.split(' ')[0])).toEqual(['Home', 'Games', 'Currencies', 'Sign']);
+  expect(links().map((link) => link.split(' ')[0])).toEqual(['Chats', 'Games', 'Currencies', 'Sign']);
   expect(more()).toBeNull();
 });

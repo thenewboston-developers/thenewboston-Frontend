@@ -29,9 +29,11 @@ import {Conversation, DirectMessage} from 'types/directMessages';
 import {FrontendDeployment} from 'types/frontendDeployment';
 import {
   getDirectMessageBubbleKey,
+  getDirectMessagePreview,
   isReadingConversation as isReadingDirectMessages,
   TYPING_LIFETIME,
 } from 'utils/directMessages';
+import {announceRoomChange} from 'utils/rooms';
 import {announceTribesMessage, getConversationKey, isReadingConversation} from 'utils/tribesChat';
 
 // A notification the page has not seen before is news only if it is this recent. One that is older was rewritten,
@@ -168,7 +170,7 @@ const handleDirectMessageEvent = (
   const userId = socketData.conversation.user.id;
   const bubbleKey = getDirectMessageBubbleKey(userId);
   const {chatBubbles, self} = store.getState() as RootState;
-  const isIncoming = type === SocketDataType.CREATE_DIRECT_MESSAGE && message?.sender === userId;
+  const isIncoming = type === SocketDataType.CREATE_DIRECT_MESSAGE && userId !== self.id && message?.sender === userId;
   // A message that arrives in front of the member is read as it appears. The page says so to the API a moment
   // later, and the counts would only flicker until then.
   const isReading = isIncoming && isReadingDirectMessages(userId);
@@ -194,7 +196,7 @@ const handleDirectMessageEvent = (
     return;
   }
   const payload = {
-    message_preview: lastMessage.content,
+    message_preview: getDirectMessagePreview(lastMessage),
     notification_type: 'DIRECT_MESSAGE' as const,
     unread_count: conversation.unread_count,
     user: conversation.user,
@@ -257,7 +259,9 @@ const rootRouter = (dispatch: AppDispatch, event: MessageEvent) => {
   const socketData = JSON.parse(event.data);
   const {type} = socketData;
 
-  if ([SocketDataType.CREATE_EXCHANGE_ORDER, SocketDataType.UPDATE_EXCHANGE_ORDER].includes(type)) {
+  if (type === SocketDataType.CHAT_ROOM_CHANGED) {
+    announceRoomChange(socketData);
+  } else if ([SocketDataType.CREATE_EXCHANGE_ORDER, SocketDataType.UPDATE_EXCHANGE_ORDER].includes(type)) {
     dispatch(setExchangeOrder(socketData.exchange_order));
     dispatch(updateOrderBookOrder(socketData.exchange_order));
   } else if (type === SocketDataType.UPDATE_CONNECT_FIVE_CHALLENGE) {

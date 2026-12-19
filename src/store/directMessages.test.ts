@@ -197,6 +197,21 @@ describe('the inbox', () => {
 });
 
 describe('the pages of a conversation', () => {
+  it('clears an unconfirmed transfer on reconnect only when the sender also matches', () => {
+    const transfer = {amount: 25, currency: {id: 3, logo: '', ticker: 'TNB'}};
+    const pending = {clientId: 'abc', content: '', createdDate: '2026-12-18T12:00:00Z', error: 'Offline', transfer};
+    let state = reducer(initial(), addOutgoingDirectMessage({message: pending, userId: ADA}));
+    const incoming = message(10, {client_id: 'abc'});
+    state = reducer(state, receiveDirectMessage({conversation: conversation(), message: incoming}));
+    expect(state.threads[ADA].outgoing).toEqual([pending]);
+
+    const own = message(11, {client_id: 'abc', price_amount: 25, price_currency: transfer.currency, sender: SELF});
+    const response = {...page([]), results: [incoming, own]};
+    state = reducer(state, setThreadPage({isLatest: true, response, userId: ADA}));
+    expect(state.threads[ADA].outgoing).toEqual([]);
+    expect(ids(state)).toEqual([10, 11]);
+  });
+
   it('puts older messages before the ones that are loaded', () => {
     let state = reducer(initial(), setThreadPage({isLatest: true, response: page([10, 11], true), userId: ADA}));
 

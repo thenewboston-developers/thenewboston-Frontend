@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {useDispatch, useSelector} from 'react-redux';
-import {ArrowDown} from 'lucide-react';
+import {ArrowDown, Bookmark} from 'lucide-react';
 
 import Avatar from 'components/Avatar';
 import Loader from 'components/Loader';
@@ -18,7 +18,7 @@ import useFeedScroll from 'pages/Feed/useFeedScroll';
 import {getSelf} from 'selectors/state';
 import {removeOutgoingDirectMessage} from 'store/directMessages';
 import {AppDispatch, SFC} from 'types';
-import {Conversation, DirectMessageThread} from 'types/directMessages';
+import {Conversation, DirectMessageThread, DirectMessageTransfer} from 'types/directMessages';
 import {getDirectMessageError, setReadingConversation} from 'utils/directMessages';
 import {displayErrorToast} from 'utils/toasts';
 
@@ -26,6 +26,7 @@ import {getMessageTime, groupThread, ThreadEntry} from '../../utils';
 import Composer from '../Composer';
 import Message from '../Message';
 import OutgoingMessage from '../OutgoingMessage';
+import {SavedIcon} from '../Styles';
 
 import * as S from './Styles';
 
@@ -58,30 +59,31 @@ const Timeline: SFC<TimelineProps> = ({className, conversation, onUnblock, threa
   const latest = messages[messages.length - 1];
   const {isFollowing, jumpToLatest, list, trackScroll, viewport} = useFeedScroll(
     latest?.id,
-    !!latest && latest.sender !== user.id,
+    latest?.sender === self.id,
     null,
   );
-  const canWrite = !conversation.is_blocked_by_me && !conversation.is_blocked_by_user;
+  const isSelf = self.id === user.id;
+  const canWrite = isSelf || (!conversation.is_blocked_by_me && !conversation.is_blocked_by_user);
   const firstId = messages[0]?.id;
   // The member has the latest message of this conversation in front of them
-  const isReading = isFollowing && isVisible;
+  const isReading = !isSelf && isFollowing && isVisible;
   const userId = user.id;
 
   const days = useMemo(() => groupThread(messages, outgoing, self.id), [messages, outgoing, self.id]);
 
   const latestIncomingId = useMemo(() => {
     for (let index = messages.length - 1; index >= 0; index -= 1) {
-      if (messages[index].sender === userId) return messages[index].id;
+      if (messages[index].sender !== self.id) return messages[index].id;
     }
     return 0;
-  }, [messages, userId]);
+  }, [messages, self.id]);
 
   const latestOwnId = useMemo(() => {
     for (let index = messages.length - 1; index >= 0; index -= 1) {
-      if (messages[index].sender !== userId) return messages[index].id;
+      if (messages[index].sender === self.id) return messages[index].id;
     }
     return 0;
-  }, [messages, userId]);
+  }, [messages, self.id]);
 
   const loadOlder = useCallback(async () => {
     const request = olderRequest.current;
@@ -147,9 +149,9 @@ const Timeline: SFC<TimelineProps> = ({className, conversation, onUnblock, threa
     if ((viewport.current?.scrollTop ?? Infinity) < OLDER_DISTANCE) loadOlder();
   };
 
-  const handleSend = (content: string) => {
+  const handleSend = (content: string, transfer?: DirectMessageTransfer) => {
     jumpToLatest();
-    dispatch(sendDirectMessage(userId, content));
+    dispatch(sendDirectMessage(userId, content, transfer));
   };
 
   const renderEntry = (entry: ThreadEntry) => {
@@ -173,7 +175,7 @@ const Timeline: SFC<TimelineProps> = ({className, conversation, onUnblock, threa
         canEdit={canWrite}
         isContinuation={isContinuation}
         isEditing={editingId === message.id}
-        isOwn={message.sender !== userId}
+        isOwn={message.sender === self.id}
         key={key}
         message={message}
         meta={renderMeta(entry)}
@@ -186,6 +188,8 @@ const Timeline: SFC<TimelineProps> = ({className, conversation, onUnblock, threa
   };
 
   const renderFooter = () => {
+    if (canWrite) return <Composer onSend={handleSend} userId={userId} username={user.username} />;
+
     if (conversation.is_blocked_by_me) {
       return (
         <S.Blocked>
@@ -197,18 +201,25 @@ const Timeline: SFC<TimelineProps> = ({className, conversation, onUnblock, threa
       );
     }
 
-    if (conversation.is_blocked_by_user) return <S.Blocked>You cannot send messages to {user.username}.</S.Blocked>;
-
-    return <Composer onSend={handleSend} userId={userId} username={user.username} />;
+    return <S.Blocked>You cannot send messages to {user.username}.</S.Blocked>;
   };
 
-  const renderIntro = () => (
-    <S.Intro>
-      <Avatar fallbackName={user.username} size="64px" src={user.avatar_thumbnail || user.avatar} />
-      <S.IntroName>{user.username}</S.IntroName>
-      This is the start of your conversation with {user.username}. Only the two of you can read it.
-    </S.Intro>
-  );
+  const renderIntro = () =>
+    isSelf ? (
+      <S.Intro>
+        <SavedIcon>
+          <Bookmark aria-hidden size={21} />
+        </SavedIcon>
+        <S.IntroName>Message yourself</S.IntroName>
+        Keep notes, links and reminders here. Only you can read them.
+      </S.Intro>
+    ) : (
+      <S.Intro>
+        <Avatar fallbackName={user.username} size="64px" src={user.avatar_thumbnail || user.avatar} />
+        <S.IntroName>{user.username}</S.IntroName>
+        This is the start of your conversation with {user.username}. Only the two of you can read it.
+      </S.Intro>
+    );
 
   const renderJump = () => {
     if (isFollowing) return null;
@@ -227,7 +238,7 @@ const Timeline: SFC<TimelineProps> = ({className, conversation, onUnblock, threa
   const renderMeta = ({isGroupEnd, message}: ThreadEntry) => {
     if (!isGroupEnd || !message) return null;
     const time = getMessageTime(message.created_date);
-    if (message.id !== latestOwnId || outgoing.length) return time;
+    if (isSelf || message.id !== latestOwnId || outgoing.length) return time;
     return `${time} · ${message.id <= conversation.user_last_read_message_id ? 'Seen' : 'Sent'}`;
   };
 
@@ -235,7 +246,7 @@ const Timeline: SFC<TimelineProps> = ({className, conversation, onUnblock, threa
     <>
       <S.Container className={className}>
         <S.Viewport
-          aria-label={`Conversation with ${user.username}`}
+          aria-label={isSelf ? 'Saved messages' : `Conversation with ${user.username}`}
           onScroll={handleScroll}
           ref={viewport}
           role="log"
@@ -261,7 +272,11 @@ const Timeline: SFC<TimelineProps> = ({className, conversation, onUnblock, threa
           close={() => setDeletingId(null)}
           confirmText="Delete"
           header="Delete this message?"
-          message={`It is deleted for you and for ${user.username}, and cannot be brought back.`}
+          message={
+            isSelf
+              ? 'This deletes your saved message permanently.'
+              : `It is deleted for you and for ${user.username}, and cannot be brought back.`
+          }
           onConfirm={() => handleDelete(deletingId)}
         />
       ) : null}

@@ -1,10 +1,12 @@
 import {ReactNode} from 'react';
 import {mdiDotsHorizontal} from '@mdi/js';
+import {Coins} from 'lucide-react';
 
 import DropdownMenu from 'components/DropdownMenu';
 import Linkify from 'components/Linkify';
 import {SFC} from 'types';
 import {DirectMessage} from 'types/directMessages';
+import {getDirectMessagePreview} from 'utils/directMessages';
 
 import MessageEditor from '../MessageEditor';
 
@@ -26,7 +28,7 @@ export interface MessageProps {
   onEditSave(content: string): Promise<void>;
 }
 
-/** One message of a conversation. The member's own are on the right, and can be rewritten or deleted. */
+/** One message of a conversation. The member's own are on the right. A transfer stays as a receipt. */
 const Message: SFC<MessageProps> = ({
   canEdit,
   className,
@@ -41,7 +43,7 @@ const Message: SFC<MessageProps> = ({
   onEditSave,
 }) => {
   const renderActions = () => {
-    if (!isOwn || isEditing) return null;
+    if (!isOwn || isEditing || message.price_amount != null) return null;
     const options = [...(canEdit ? [{label: 'Edit', onClick: onEdit}] : []), {label: 'Delete', onClick: onDelete}];
 
     return (
@@ -56,7 +58,13 @@ const Message: SFC<MessageProps> = ({
 
     return (
       <S.Bubble $isOwn={isOwn} title={new Date(message.created_date).toLocaleString()}>
-        <Linkify>{message.content}</Linkify>
+        {message.price_amount != null ? (
+          <S.Transfer>
+            <Coins aria-hidden size={20} />
+            {getDirectMessagePreview(message, isOwn)}
+          </S.Transfer>
+        ) : null}
+        {message.content ? <Linkify>{message.content}</Linkify> : null}
         {message.edited_date ? <S.Edited> (edited)</S.Edited> : null}
       </S.Bubble>
     );

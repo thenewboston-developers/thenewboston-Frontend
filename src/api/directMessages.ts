@@ -53,7 +53,7 @@ export const markRead = async (
 
 export const sendMessage = async (
   userId: number,
-  data: {client_id: string; content: string},
+  data: {client_id: string; content: string; price_amount?: number; price_currency?: number},
 ): Promise<{conversation: Conversation; message: DirectMessage}> => {
   const response = await axios.post<{conversation: Conversation; message: DirectMessage}>(
     `${BASE_URL}/${userId}/messages`,

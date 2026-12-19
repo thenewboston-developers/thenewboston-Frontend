@@ -119,6 +119,19 @@ export const Portrait = styled.span`
   position: relative;
 `;
 
+export const SavedIcon = styled.span`
+  align-items: center;
+  background: ${colors.palette.blue[50]};
+  border-radius: 50%;
+  color: ${colors.palette.blue[600]};
+  display: flex;
+  flex-shrink: 0;
+  height: 40px;
+  justify-content: center;
+  margin: 0 2px 0 4px;
+  width: 40px;
+`;
+
 export const Status = styled.span<{$isTyping: boolean}>`
   color: ${({$isTyping}) => ($isTyping ? colors.palette.blue[600] : colors.secondary)};
   font-size: 12px;

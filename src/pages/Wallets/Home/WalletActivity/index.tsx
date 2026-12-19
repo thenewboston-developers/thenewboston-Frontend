@@ -17,6 +17,7 @@ import Tab from 'components/Tab';
 import Tabs from 'components/Tabs';
 import {POST_DETAIL_COMMENT_PARAM} from 'constants/paths';
 import {SFC, Wallet, WalletActivity as TWalletActivity, WalletActivityDirection} from 'types';
+import {getMessagesPath} from 'utils/directMessages';
 import {displayErrorToast} from 'utils/toasts';
 
 import {groupActivityByDay, mergeActivity} from '../utils';
@@ -143,7 +144,7 @@ const WalletActivity: SFC<WalletActivityProps> = ({className, refreshKey, wallet
     new Date(timestamp).toLocaleTimeString(undefined, {hour: 'numeric', minute: '2-digit'});
 
   const getContent = (item: TWalletActivity): RowContent => {
-    const {amount, comment_id, content, counterparty, kind, post_id, trade} = item;
+    const {amount, comment_id, content, counterparty, direct_message_id, kind, post_id, trade} = item;
     const isIncoming = amount > 0;
 
     if (kind === 'trade' && trade) {
@@ -196,13 +197,17 @@ const WalletActivity: SFC<WalletActivityProps> = ({className, refreshKey, wallet
     }
 
     let path: string | null = null;
-    if (post_id !== null) {
+    let source = comment_id === null ? 'In a post' : 'In a comment';
+    if (direct_message_id) {
+      path = counterparty ? getMessagesPath(counterparty.id) : null;
+      source = 'In a direct message';
+    } else if (post_id !== null) {
       path = comment_id === null ? `/posts/${post_id}` : `/posts/${post_id}?${POST_DETAIL_COMMENT_PARAM}=${comment_id}`;
     }
 
     return {
-      message: content,
-      notes: [comment_id === null ? 'In a post' : 'In a comment'],
+      message: direct_message_id ? null : content,
+      notes: [source],
       path,
       title: (
         <>
@@ -341,7 +346,11 @@ const WalletActivity: SFC<WalletActivityProps> = ({className, refreshKey, wallet
       </>
     );
 
-    return <li key={id}>{path ? <S.RowLink to={path}>{row}</S.RowLink> : <S.Row>{row}</S.Row>}</li>;
+    return (
+      <li data-private={!!item.direct_message_id || undefined} key={id}>
+        {path ? <S.RowLink to={path}>{row}</S.RowLink> : <S.Row>{row}</S.Row>}
+      </li>
+    );
   };
 
   return (
