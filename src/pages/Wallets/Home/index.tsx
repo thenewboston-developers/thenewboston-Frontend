@@ -1,17 +1,11 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {useDispatch, useSelector} from 'react-redux';
-import {Link} from 'react-router-dom';
-import {
-  mdiArrowDownCircleOutline,
-  mdiArrowUpCircleOutline,
-  mdiBookOpenPageVariantOutline,
-  mdiPlus,
-  mdiSwapHorizontal,
-} from '@mdi/js';
+import {mdiArrowDownCircleOutline, mdiArrowUpCircleOutline, mdiSwapHorizontal} from '@mdi/js';
 import MdiIcon from '@mdi/react';
 
 import {getAssetPairMarkets} from 'api/assetPairs';
 import {getCurrencies} from 'api/currencies';
+import {getReservedAmounts} from 'api/exchangeOrders';
 import Skeleton from 'components/Skeleton';
 import Tab from 'components/Tab';
 import Tabs from 'components/Tabs';
@@ -20,29 +14,38 @@ import {createWallet, getAllUserWallets} from 'dispatchers/wallets';
 import {WalletTab} from 'enums';
 import {useToggle} from 'hooks';
 import SendModal from 'modals/SendModal';
-import WalletCreateModal from 'modals/WalletCreateModal';
 import {getManager, getSelf, getWallets as getWalletsState} from 'selectors/state';
 import {updateManager} from 'store/manager';
 import {AppDispatch, SFC, Wallet} from 'types';
 import {displayErrorToast} from 'utils/toasts';
 
 import * as S from './Styles';
-import {EMPTY_MARKETS, getAllPages, getMarkets, getTotalValue, Markets} from './utils';
+import {
+  EMPTY_MARKETS,
+  EMPTY_RESERVED,
+  getAllPages,
+  getMarkets,
+  getReservedList,
+  getTotalValue,
+  isEmptyWallet,
+  Markets,
+  Reserved,
+} from './utils';
+import WalletActivity from './WalletActivity';
 import WalletDeposit from './WalletDeposit';
 import WalletHero from './WalletHero';
 import WalletList from './WalletList';
-import WalletTransfers from './WalletTransfers';
 import WalletWithdraw from './WalletWithdraw';
 
 type WalletsStatus = 'failed' | 'loaded' | 'loading';
 
 const Home: SFC = ({className}) => {
-  const [currencyCheckKey, setCurrencyCheckKey] = useState(0);
-  const [hasAvailableCurrencies, setHasAvailableCurrencies] = useState(false);
+  const [activityRefreshKey, setActivityRefreshKey] = useState(0);
   const [markets, setMarkets] = useState<Markets>(EMPTY_MARKETS);
+  // What the open orders of the member hold. Null until it is known, so nothing is shown as all there is while a part
+  // of it may still be missing
+  const [reserved, setReserved] = useState<Reserved | null>(null);
   const [sendModalIsOpen, toggleSendModal] = useToggle(false);
-  const [transfersRefreshKey, setTransfersRefreshKey] = useState(0);
-  const [walletCreateModalIsOpen, toggleWalletCreateModal] = useToggle(false);
   const [walletSwitchModalIsOpen, toggleWalletSwitchModal] = useToggle(false);
   const [walletsStatus, setWalletsStatus] = useState<WalletsStatus>('loading');
   const defaultWalletInitializationAttemptedRef = useRef(false);
@@ -58,8 +61,14 @@ const Home: SFC = ({className}) => {
   const isExternalCurrency = !!activeWallet?.currency.domain;
   // Only a currency that lives on another network can be deposited or withdrawn
   const activeTab = (isExternalCurrency && manager.activeWalletTab) || WalletTab.TRANSFERS;
+  // Every balance that moves may be an order that was placed, filled or cancelled
+  const balanceSignature = useMemo(() => walletList.map(({balance, id}) => `${id}:${balance}`).join('|'), [walletList]);
   const hasPrices = Object.keys(markets.prices).length > 0;
-  const totalValue = useMemo(() => getTotalValue(walletList, markets.prices), [markets.prices, walletList]);
+  const knownReserved = reserved || EMPTY_RESERVED;
+  const totalValue = useMemo(
+    () => getTotalValue(walletList, markets.prices, knownReserved),
+    [knownReserved, markets.prices, walletList],
+  );
 
   useEffect(() => {
     let isCancelled = false;
@@ -88,7 +97,7 @@ const Home: SFC = ({className}) => {
         const marketItems = await getAllPages(getAssetPairMarkets);
         if (!isCancelled) setMarkets(getMarkets(marketItems));
       } catch (error) {
-        // The page works without the exchange: estimates and the link to the trading desk are simply left out
+        // The page works without the prices: the estimates are simply left out
       }
     })();
 
@@ -98,15 +107,24 @@ const Home: SFC = ({className}) => {
   }, []);
 
   useEffect(() => {
+    if (walletsStatus !== 'loaded') return;
+
+    let isCancelled = false;
+
     (async () => {
       try {
-        const response = await getCurrencies({no_wallet: true, page_size: 1});
-        setHasAvailableCurrencies(response.count > 0);
+        const items = await getReservedAmounts();
+        if (!isCancelled) setReserved(getReservedList(items));
       } catch (error) {
-        displayErrorToast('Error checking available currencies');
+        // The wallets still say what can be spent. What was known about the orders stays as it was
+        if (!isCancelled) setReserved((current) => current || EMPTY_RESERVED);
       }
     })();
-  }, [currencyCheckKey]);
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [balanceSignature, walletsStatus]);
 
   // Everyone starts with a wallet for the default currency: it is opened when no wallet is, and created when missing
   useEffect(() => {
@@ -164,12 +182,13 @@ const Home: SFC = ({className}) => {
   }, [activeWalletId]);
 
   const getSummary = (): string => {
-    if (!walletList.length) return 'Every coin you hold on thenewboston, in one place.';
+    const heldCount = walletList.filter((wallet) => !isEmptyWallet(wallet, knownReserved)).length;
+    if (!heldCount) return 'Every coin you hold on thenewboston, in one place.';
 
-    const count = `${walletList.length.toLocaleString()} ${walletList.length === 1 ? 'wallet' : 'wallets'}`;
-    if (!hasPrices) return count;
+    const count = `${heldCount.toLocaleString()} ${heldCount === 1 ? 'currency' : 'currencies'}`;
+    if (!hasPrices) return `You hold ${count}`;
 
-    return `${count} worth about ${totalValue.toLocaleString()} ${DEFAULT_CURRENCY_TICKER} at the last trade prices`;
+    return `You hold ${count} worth about ${totalValue.toLocaleString()} ${DEFAULT_CURRENCY_TICKER} at the last trade prices`;
   };
 
   const handleTabClick = useCallback(
@@ -180,7 +199,7 @@ const Home: SFC = ({className}) => {
   );
 
   const handleTransferSuccess = useCallback(() => {
-    setTransfersRefreshKey((previous) => previous + 1);
+    setActivityRefreshKey((previous) => previous + 1);
   }, []);
 
   const handleWalletClick = useCallback(
@@ -198,7 +217,7 @@ const Home: SFC = ({className}) => {
   };
 
   const renderMain = () => {
-    if (!activeWallet) {
+    if (!activeWallet || !reserved) {
       return (
         <S.Main aria-busy="true" aria-label="Loading wallet">
           <Skeleton borderRadius={16} height={264} />
@@ -214,6 +233,7 @@ const Home: SFC = ({className}) => {
             markets={markets}
             onSendClick={toggleSendModal}
             onSwitchClick={toggleWalletSwitchModal}
+            reserved={reserved}
             wallet={activeWallet}
             walletCount={walletList.length}
           />
@@ -227,7 +247,7 @@ const Home: SFC = ({className}) => {
   const renderTabContent = (wallet: Wallet) => {
     if (activeTab === WalletTab.DEPOSIT) return <WalletDeposit />;
     if (activeTab === WalletTab.WITHDRAW) return <WalletWithdraw />;
-    return <WalletTransfers refreshKey={transfersRefreshKey} wallet={wallet} />;
+    return <WalletActivity refreshKey={activityRefreshKey} wallet={wallet} />;
   };
 
   const renderTabs = () => {
@@ -256,19 +276,8 @@ const Home: SFC = ({className}) => {
       <S.Container className={className}>
         <S.Content>
           <S.Introduction>
-            <div>
-              <S.PageTitle>Wallets</S.PageTitle>
-              <S.IntroductionDescription>{getSummary()}</S.IntroductionDescription>
-            </div>
-            <S.IntroductionActions>
-              <Link to="/wallets/learn-more">
-                <MdiIcon aria-hidden="true" path={mdiBookOpenPageVariantOutline} size="20px" />
-                How wallets work
-              </Link>
-              {hasAvailableCurrencies ? (
-                <S.NewWalletButton iconLeft={mdiPlus} onClick={toggleWalletCreateModal} text="New wallet" />
-              ) : null}
-            </S.IntroductionActions>
+            <S.PageTitle>Wallet</S.PageTitle>
+            <S.IntroductionDescription>{getSummary()}</S.IntroductionDescription>
           </S.Introduction>
           <S.Layout>
             <S.Sidebar aria-label="Your wallets">
@@ -278,6 +287,7 @@ const Home: SFC = ({className}) => {
                 isLoading={walletsStatus === 'loading'}
                 onWalletClick={handleWalletClick}
                 prices={markets.prices}
+                reserved={knownReserved}
                 wallets={walletList}
               />
             </S.Sidebar>
@@ -286,14 +296,6 @@ const Home: SFC = ({className}) => {
         </S.Content>
       </S.Container>
       {sendModalIsOpen ? <SendModal close={toggleSendModal} onSuccess={handleTransferSuccess} /> : null}
-      {walletCreateModalIsOpen ? (
-        <WalletCreateModal
-          close={() => {
-            toggleWalletCreateModal();
-            setCurrencyCheckKey((previous) => previous + 1);
-          }}
-        />
-      ) : null}
       {walletSwitchModalIsOpen ? (
         <S.WalletSwitchModal close={toggleWalletSwitchModal} header="Your wallets">
           <S.WalletSwitchModalBody>
@@ -302,6 +304,7 @@ const Home: SFC = ({className}) => {
               isLoading={walletsStatus === 'loading'}
               onWalletClick={handleWalletSwitch}
               prices={markets.prices}
+              reserved={knownReserved}
               wallets={walletList}
             />
           </S.WalletSwitchModalBody>

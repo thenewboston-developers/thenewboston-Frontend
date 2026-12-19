@@ -28,11 +28,11 @@ const mockBalances = (results: CurrencyBalance[], count = results.length) => {
 };
 
 const headers = () => Array.from(container.querySelectorAll('th')).map((header) => header.textContent);
-const render = async (currency = makeCurrency(), selfId: number | null = null) => {
+const render = async (currency = makeCurrency(), selfId: number | null = null, refreshTrigger = 0) => {
   await act(async () =>
     root.render(
       <MemoryRouter>
-        <BalancesSection currency={currency} refreshTrigger={0} selfId={selfId} />
+        <BalancesSection currency={currency} refreshTrigger={refreshTrigger} selfId={selfId} />
       </MemoryRouter>,
     ),
   );
@@ -112,4 +112,25 @@ it('says that nobody holds the currency yet', async () => {
   await render();
 
   expect(container.textContent).toContain('Nobody holds BNSI yet');
+});
+
+it('keeps the list on display while it is read again after a trade', async () => {
+  mockBalances(BALANCES);
+  await render();
+  expect(rows()).toHaveLength(3);
+
+  // The second request stays unanswered, so what is on display now is what the member sees while it runs
+  let resolveRefresh: (value: unknown) => void = () => undefined;
+  (getCurrencyBalances as jest.Mock).mockReturnValue(
+    new Promise((resolve) => {
+      resolveRefresh = resolve;
+    }),
+  );
+  await render(makeCurrency(), null, 1);
+
+  expect(getCurrencyBalances).toHaveBeenCalledTimes(2);
+  expect(rows()).toHaveLength(3);
+
+  await act(async () => resolveRefresh({count: 2, next: null, previous: null, results: BALANCES.slice(0, 2)}));
+  expect(rows()).toHaveLength(2);
 });

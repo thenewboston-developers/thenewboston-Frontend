@@ -72,6 +72,7 @@ describe('getRequestParams', () => {
     [CurrencySort.PRICE, '-price'],
     [CurrencySort.SUPPLY, '-total_minted'],
     [CurrencySort.TICKER, 'ticker'],
+    [CurrencySort.TRADED, '-last_trade_date'],
   ])('orders "%s" by %s', (sort, ordering) => {
     expect(getRequestParams({...DEFAULT_QUERY, sort}, null).ordering).toBe(ordering);
   });
@@ -82,6 +83,12 @@ describe('getRequestParams', () => {
 
     const created = getRequestParams({...DEFAULT_QUERY, scope: CurrencyScope.CREATED}, 7);
     expect(created).toMatchObject({held: undefined, owner: 7});
+  });
+
+  it('narrows the list to the currencies somebody is selling', () => {
+    const forSale = getRequestParams({...DEFAULT_QUERY, scope: CurrencyScope.FOR_SALE}, null);
+    expect(forSale).toMatchObject({for_sale: true, held: undefined, owner: undefined});
+    expect(getRequestParams(DEFAULT_QUERY, null).for_sale).toBeUndefined();
   });
 });
 
@@ -98,12 +105,18 @@ describe('getSummary', () => {
     expect(getSummary(0, {...DEFAULT_QUERY, search: 'zzz'})).toBe('No currencies match “zzz”');
   });
 
+  it('says that the list is what is for sale', () => {
+    expect(getSummary(39, {...DEFAULT_QUERY, scope: CurrencyScope.FOR_SALE})).toBe(
+      '39 currencies with coins for sale right now',
+    );
+  });
+
   it('says whose currencies are listed', () => {
-    expect(getSummary(12, {...DEFAULT_QUERY, scope: CurrencyScope.HELD})).toBe('12 currencies in your wallets');
+    expect(getSummary(12, {...DEFAULT_QUERY, scope: CurrencyScope.HELD})).toBe('12 currencies in your wallet');
     expect(getSummary(1, {...DEFAULT_QUERY, scope: CurrencyScope.CREATED})).toBe('1 currency created by you');
     expect(getSummary(0, {...DEFAULT_QUERY, scope: CurrencyScope.CREATED})).toBe('No currencies created by you');
     expect(getSummary(1, {...DEFAULT_QUERY, scope: CurrencyScope.HELD, search: 'tea'})).toBe(
-      '1 currency in your wallets matches “tea”',
+      '1 currency in your wallet matches “tea”',
     );
   });
 });

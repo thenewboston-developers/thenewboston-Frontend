@@ -1,5 +1,7 @@
 export interface GetCurrenciesParams {
-  // Only the currencies the member has coins of
+  // Only the currencies somebody offers to sell right now
+  for_sale?: boolean;
+  // Only the currencies the member has coins of, the coins in their open orders included
   held?: boolean;
   no_wallet?: boolean;
   ordering?: string;

@@ -1,5 +1,4 @@
 import {useEffect, useMemo, useState} from 'react';
-import {Link} from 'react-router-dom';
 
 import {getTradePriceHistory} from 'api/tradePriceHistory';
 import Skeleton from 'components/Skeleton';
@@ -15,19 +14,20 @@ import * as S from './Styles';
 
 export interface PriceHistoryProps {
   assetPairId: number;
+  // Changes when the currency was traded while the page is open, which the history then picks up
+  refreshKey?: string | null;
   ticker: string;
 }
 
 const formatPrice = (price: number) => `${price.toLocaleString()} ${DEFAULT_CURRENCY_TICKER}`;
 
-const PriceHistory: SFC<PriceHistoryProps> = ({assetPairId, className, ticker}) => {
+const PriceHistory: SFC<PriceHistoryProps> = ({assetPairId, className, refreshKey, ticker}) => {
   const [hasFailed, setHasFailed] = useState(false);
   const [history, setHistory] = useState<TradePriceHistory | null>(null);
   const points = useMemo(
     () => getHistoryPoints((history?.points || []).map(({date, price}) => ({date, value: price}))),
     [history],
   );
-  const tradePath = `/exchange/trade/${assetPairId}`;
 
   useEffect(() => {
     let isCurrent = true;
@@ -48,7 +48,7 @@ const PriceHistory: SFC<PriceHistoryProps> = ({assetPairId, className, ticker}) 
     return () => {
       isCurrent = false;
     };
-  }, [assetPairId]);
+  }, [assetPairId, refreshKey]);
 
   const renderBody = () => {
     if (!history) {
@@ -65,7 +65,7 @@ const PriceHistory: SFC<PriceHistoryProps> = ({assetPairId, className, ticker}) 
       return (
         <S.Message>
           <S.MessageTitle>{ticker} has not been traded yet</S.MessageTitle>
-          The first trade on its <Link to={tradePath}>trading desk</Link> sets its price.
+          The first trade sets its price.
         </S.Message>
       );
     }

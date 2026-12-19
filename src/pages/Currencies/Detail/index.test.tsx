@@ -2,8 +2,9 @@ import {act} from 'react';
 import {createRoot, Root} from 'react-dom/client';
 import {MemoryRouter, Route, Routes, useLocation} from 'react-router-dom';
 
+import {getOwnExchangeOrders} from 'api/exchangeOrders';
 import {getWhitepaper} from 'api/whitepapers';
-import {Currency, CurrencyListing, Wallet} from 'types';
+import {Currency, CurrencyListing, ExchangeOrder, Wallet} from 'types';
 
 import Detail from './index';
 
@@ -13,7 +14,11 @@ interface MockAction {
   type: string;
 }
 
+jest.mock('api/exchangeOrders', () => ({getOwnExchangeOrders: jest.fn()}));
 jest.mock('api/whitepapers', () => ({deleteWhitepaper: jest.fn(), getWhitepaper: jest.fn()}));
+jest.mock('containers/OrderBookWebSocket', () => ({assetPairId}: {assetPairId: number | null}) => (
+  <div data-testid="book-socket">{String(assetPairId)}</div>
+));
 jest.mock('components/DropdownMenu', () => ({options}: {options: {label: string}[]}) => (
   <div data-testid="menu">{options.map(({label}) => label).join(', ')}</div>
 ));
@@ -21,8 +26,21 @@ jest.mock('dispatchers/currencies', () => ({
   deleteCurrency: (id: number) => ({id, type: 'delete-currency'}),
   getCurrency: (id: number) => ({id, type: 'get-currency'}),
 }));
-jest.mock('dispatchers/wallets', () => ({getAllUserWallets: () => ({type: 'get-wallets'})}));
-jest.mock('hooks', () => ({useToggle: jest.requireActual('hooks/useToggle').default}));
+jest.mock('dispatchers/orderBook', () => ({getOrderBook: (id: number) => ({id, type: 'get-order-book'})}));
+jest.mock('dispatchers/wallets', () => ({
+  createWallet: (payload: unknown) => ({payload, type: 'create-wallet'}),
+  getAllUserWallets: () => ({type: 'get-wallets'}),
+}));
+let mockAuthenticated = false;
+jest.mock('hooks', () => ({
+  useIsAuthenticated: () => mockAuthenticated,
+  useToggle: jest.requireActual('hooks/useToggle').default,
+}));
+jest.mock('modals/CancelOrderModal', () => ({onCancelled, order}: any) => (
+  <button onClick={() => onCancelled(order)} type="button">
+    Confirm cancelling order {order.id}
+  </button>
+));
 jest.mock('modals/ConfirmationModal', () => () => <div>Confirmation modal</div>);
 jest.mock('modals/CurrencyModal', () => () => <div>Currency modal</div>);
 jest.mock('modals/MintModal', () => ({onSuccess}: {onSuccess(): void}) => (
@@ -34,7 +52,7 @@ jest.mock('modals/SendModal', () => () => <div>Send modal</div>);
 jest.mock('modals/WhitepaperModal', () => () => <div>Whitepaper modal</div>);
 jest.mock('store/manager', () => ({updateManager: (payload: unknown) => ({payload, type: 'update-manager'})}));
 jest.mock('utils/toasts', () => ({displayErrorToast: jest.fn(), displayToast: jest.fn()}));
-jest.mock('./BalancesSection', () => ({refreshTrigger}: {refreshTrigger: number}) => (
+jest.mock('./BalancesSection', () => ({refreshTrigger}: {refreshTrigger: string}) => (
   <div data-testid="holders">Holders section {refreshTrigger}</div>
 ));
 jest.mock('./CurrencyInfoSection', () => ({currency, isOwner, onMintClick}: any) => (
@@ -45,8 +63,11 @@ jest.mock('./CurrencyInfoSection', () => ({currency, isOwner, onMintClick}: any)
     </button>
   </div>
 ));
-jest.mock('./HoldingPanel', () => ({onSendClick, onWalletClick}: any) => (
+jest.mock('./HoldingPanel', () => ({currency, onSendClick, onWalletClick}: any) => (
   <div data-testid="holding">
+    <span>
+      {currency.user_balance} available, {currency.user_reserved || 0} in orders
+    </span>
     <button onClick={onSendClick} type="button">
       Send
     </button>
@@ -55,18 +76,45 @@ jest.mock('./HoldingPanel', () => ({onSendClick, onWalletClick}: any) => (
     </button>
   </div>
 ));
+jest.mock('./OpenOrders', () => ({onCancelClick, orders}: any) => (
+  <div data-testid="open-orders">
+    {orders.map((order: {id: number}) => (
+      <button key={order.id} onClick={() => onCancelClick(order)} type="button">
+        Cancel order {order.id}
+      </button>
+    ))}
+  </div>
+));
+jest.mock('./OrderBook', () => ({buyOrders, isLoading, sellOrders}: any) => (
+  <div data-testid="order-book">
+    {isLoading ? 'Loading the book' : `${buyOrders.length} to buy, ${sellOrders.length} to sell`}
+  </div>
+));
 jest.mock('./PriceHistory', () => ({assetPairId}: {assetPairId: number}) => (
   <div data-testid="price-history">Price history of pair {assetPairId}</div>
 ));
 jest.mock('./SupplySection', () => ({refreshTrigger}: {refreshTrigger: number}) => (
   <div data-testid="supply">Supply section {refreshTrigger}</div>
 ));
+jest.mock('./TradePanel', () => ({buyOrders, coinBalance, isLoading, onOrderPlaced, sellOrders, tnbBalance}: any) => (
+  <div data-testid="trade">
+    <span>
+      {isLoading ? 'Loading the offers' : `${buyOrders.length} to buy, ${sellOrders.length} to sell`}, {coinBalance}{' '}
+      coins, {tnbBalance} TNB
+    </span>
+    <button onClick={onOrderPlaced} type="button">
+      Place order
+    </button>
+  </div>
+));
 jest.mock('./WhitepaperSection', () => () => <div data-testid="whitepaper">Whitepaper section</div>);
 const mockActions: MockAction[] = [];
 const mockGetCurrency = jest.fn();
+const mockGetOrderBook = jest.fn();
 const mockGetWallets = jest.fn();
 let mockState: {
   currencies: {byId: Record<number, Currency>};
+  orderBook: {buyOrders: ExchangeOrder[]; sellOrders: ExchangeOrder[]};
   self: {id: number | null};
   wallets: {wallets: Record<number, Wallet>};
 };
@@ -74,6 +122,7 @@ let mockState: {
 const mockDispatch = (action: MockAction) => {
   mockActions.push(action);
   if (action.type === 'get-currency') return mockGetCurrency(action.id);
+  if (action.type === 'get-order-book') return mockGetOrderBook(action.id);
   if (action.type === 'get-wallets') return mockGetWallets();
   return action;
 };
@@ -101,6 +150,8 @@ const makeCurrency = (overrides: Partial<CurrencyListing> = {}): CurrencyListing
     ...overrides,
   }) as unknown as CurrencyListing;
 const WALLET = {balance: 22025, currency: {id: 7, ticker: 'BNSI'}, id: 70} as Wallet;
+const TNB_WALLET = {balance: 900, currency: {id: 1, ticker: 'TNB'}, id: 10} as Wallet;
+const OPEN_ORDER = {filled_quantity: 0, id: 55, owner: 9, price: 60, quantity: 100} as ExchangeOrder;
 
 const AddressProbe = () => {
   const location = useLocation();
@@ -142,9 +193,17 @@ const tab = (text: string) =>
 
 beforeEach(() => {
   mockActions.length = 0;
-  mockState = {currencies: {byId: {7: makeCurrency()}}, self: {id: 9}, wallets: {wallets: {}}};
-  mockGetCurrency.mockResolvedValue(makeCurrency());
-  mockGetWallets.mockResolvedValue([WALLET]);
+  mockAuthenticated = false;
+  mockState = {
+    currencies: {byId: {7: makeCurrency()}},
+    orderBook: {buyOrders: [], sellOrders: [OPEN_ORDER]},
+    self: {id: 9},
+    wallets: {wallets: {}},
+  };
+  mockGetCurrency.mockReset().mockResolvedValue(makeCurrency());
+  mockGetOrderBook.mockReset().mockResolvedValue(undefined);
+  mockGetWallets.mockReset().mockResolvedValue([WALLET]);
+  (getOwnExchangeOrders as jest.Mock).mockReset().mockResolvedValue({count: 0, next: null, results: []});
   (getWhitepaper as jest.Mock).mockResolvedValue(null);
   container = document.createElement('div');
   document.body.appendChild(container);
@@ -197,11 +256,74 @@ it('shows what the member holds only when they hold something', async () => {
   expect(find('holding')).not.toBeNull();
 });
 
-it('has no price history for the default currency, which every price is quoted in', async () => {
+it('has no price history and no trading for the default currency, which every price is quoted in', async () => {
   mockState.currencies.byId = {7: makeCurrency({asset_pair_id: null, price: 1, ticker: 'TNB'})};
   await render();
 
   expect(find('price-history')).toBeNull();
+  expect(find('trade')).toBeNull();
+  expect(tab('Order book')).toBeUndefined();
+  expect(mockGetOrderBook).not.toHaveBeenCalled();
+  expect(find('book-socket')!.textContent).toBe('null');
+});
+
+it('puts buying and selling on the page, with the offers of the currency and nothing of a member for a visitor', async () => {
+  await render();
+
+  expect(mockGetOrderBook).toHaveBeenCalledWith(12);
+  expect(find('book-socket')!.textContent).toBe('12');
+  expect(find('trade')!.textContent).toContain('0 to buy, 1 to sell, 0 coins, 0 TNB');
+  // The wallets and the orders belong to a member
+  expect(mockGetWallets).not.toHaveBeenCalled();
+  expect(getOwnExchangeOrders).not.toHaveBeenCalled();
+  expect(find('open-orders')).toBeNull();
+});
+
+it('does not show the offers of another currency while those of this one are on their way', async () => {
+  mockGetOrderBook.mockReturnValue(new Promise(() => {}));
+  await render();
+
+  expect(find('trade')!.textContent).toContain('Loading the offers');
+});
+
+it('gives a member what they can trade with and their open orders, and reads both again after an order', async () => {
+  mockAuthenticated = true;
+  mockState.currencies.byId = {7: makeCurrency({user_balance: 0, user_reserved: 100})};
+  mockState.wallets.wallets = {10: TNB_WALLET, 70: {...WALLET, balance: 40}};
+  (getOwnExchangeOrders as jest.Mock).mockResolvedValue({count: 1, next: null, results: [OPEN_ORDER]});
+  await render();
+
+  expect(mockGetWallets).toHaveBeenCalledTimes(1);
+  expect(getOwnExchangeOrders).toHaveBeenCalledWith({is_open: true, page_size: 100, primary_currency: 7});
+  // The wallet says what can be spent right now, the currency what waits in orders
+  expect(find('trade')!.textContent).toContain('40 coins, 900 TNB');
+  expect(find('holding')!.textContent).toContain('40 available, 100 in orders');
+  expect(find('open-orders')).not.toBeNull();
+
+  await click(button('Place order'));
+
+  expect(mockGetCurrency).toHaveBeenCalledTimes(2);
+  expect(getOwnExchangeOrders).toHaveBeenCalledTimes(2);
+});
+
+it('reads the orders again after one was cancelled', async () => {
+  mockAuthenticated = true;
+  (getOwnExchangeOrders as jest.Mock).mockResolvedValue({count: 1, next: null, results: [OPEN_ORDER]});
+  await render();
+
+  await click(button('Cancel order 55'));
+  (getOwnExchangeOrders as jest.Mock).mockResolvedValue({count: 0, next: null, results: []});
+  await click(button('Confirm cancelling order 55'));
+
+  expect(getOwnExchangeOrders).toHaveBeenCalledTimes(2);
+  expect(find('open-orders')).toBeNull();
+});
+
+it('shows every offer on the order book tab', async () => {
+  await render('/currencies/7?tab=order-book');
+
+  expect(find('order-book')!.textContent).toBe('0 to buy, 1 to sell');
+  expect(find('holders')).toBeNull();
 });
 
 it('opens the tab the address names and keeps the address in step with the tabs', async () => {
@@ -248,13 +370,13 @@ it('reads the figures again after coins were minted', async () => {
   mockState.self = {id: 3};
   await render();
   expect(mockGetCurrency).toHaveBeenCalledTimes(1);
-  expect(find('holders')!.textContent).toBe('Holders section 0');
+  expect(find('holders')!.textContent).toMatch(/^Holders section 0:/);
 
   await click(button('Mint'));
   await click(button('Finish minting'));
 
   expect(mockGetCurrency).toHaveBeenCalledTimes(2);
-  expect(find('holders')!.textContent).toBe('Holders section 1');
+  expect(find('holders')!.textContent).toMatch(/^Holders section 1:/);
 });
 
 it('makes the wallet of the currency the active one before the coins are sent', async () => {

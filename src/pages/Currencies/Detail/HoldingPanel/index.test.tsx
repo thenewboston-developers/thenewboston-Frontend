@@ -69,6 +69,31 @@ it('leaves the share out for an external currency, whose supply is not known her
   expect(container.textContent).not.toContain('of the supply');
 });
 
+it('counts the coins in open orders and tells them apart from what can be spent', async () => {
+  await render(makeCurrency({user_balance: 2025, user_reserved: 20000}));
+
+  expect(container.textContent).toContain('22,025 BNSI');
+  expect(container.textContent).toContain('2,025 available');
+  expect(container.textContent).toContain('20,000 in your open orders');
+  expect(container.textContent).toContain('About 1,101,250 TNB at the last trade price · 73.4% of the supply');
+});
+
+it('has nothing to send while every coin waits in an open order', async () => {
+  await render(makeCurrency({user_balance: 0, user_reserved: 500}));
+
+  expect(container.textContent).toContain('500 BNSI');
+  expect(container.textContent).toContain('0 available');
+  expect(button('Send')).toBeUndefined();
+  expect(button('Open wallet')).toBeDefined();
+});
+
+it('says nothing about orders when there are none', async () => {
+  await render(makeCurrency());
+
+  expect(container.textContent).not.toContain('available');
+  expect(container.textContent).not.toContain('open orders');
+});
+
 it('offers to send the coins and to open the wallet', async () => {
   await render(makeCurrency());
 

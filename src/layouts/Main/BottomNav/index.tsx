@@ -1,6 +1,6 @@
 import {useSelector} from 'react-redux';
 import {useLocation, useNavigate} from 'react-router-dom';
-import {Bell, ChartCandlestick, Ellipsis, Gamepad2, House, LogIn, LogOut, Mail, UserRound, Wallet} from 'lucide-react';
+import {Bell, Ellipsis, Gamepad2, House, LogIn, LogOut, Mail, UserRound, Wallet} from 'lucide-react';
 
 import {PATH_AUTHENTICATION, PATH_GAMES, PATH_HOME, PATH_MESSAGES} from 'constants/paths';
 import {useIsAuthenticated} from 'hooks';
@@ -39,15 +39,9 @@ const BottomNav: SFC = ({className}) => {
       onClick: () => navigate('/currencies'),
     },
     {
-      icon: ChartCandlestick,
-      isActive: isPathActive(location.pathname, '/exchange'),
-      label: 'Exchange',
-      onClick: () => navigate('/exchange'),
-    },
-    {
       icon: Wallet,
       isActive: isPathActive(location.pathname, '/wallets'),
-      label: 'Wallets',
+      label: 'Wallet',
       onClick: () => navigate('/wallets'),
     },
     {
@@ -66,7 +60,6 @@ const BottomNav: SFC = ({className}) => {
         <MenuItem icon={House} rootPath={PATH_HOME} text="Home" to={PATH_HOME} />
         <MenuItem icon={Gamepad2} rootPath={PATH_GAMES} text="Games" to={PATH_GAMES} />
         <MenuItem icon={Coins} rootPath="/currencies" text="Currencies" to="/currencies" />
-        <MenuItem icon={ChartCandlestick} rootPath="/exchange" text="Exchange" to="/exchange" />
         <MenuItem
           icon={LogIn}
           rootPath={PATH_AUTHENTICATION.SIGN_IN}

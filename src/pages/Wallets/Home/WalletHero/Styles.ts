@@ -163,6 +163,37 @@ export const SecondaryAction = styled.button`
 `;
 
 // The wallet list sits beside the card on wide pages, so this way into it is only needed on narrow ones
+// What can be spent and what waits in open orders, when the two differ
+export const Split = styled.p`
+  color: ${COPY_COLOR};
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  gap: 4px 16px;
+  line-height: 1.5;
+  margin: 8px 0 0;
+  position: relative;
+
+  a {
+    border-radius: 2px;
+    color: ${colors.white};
+    font-weight: ${fonts.weight.semiBold};
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  a:focus-visible {
+    outline: 2px solid ${colors.white};
+    outline-offset: 2px;
+  }
+
+  strong {
+    color: ${colors.white};
+    font-weight: ${fonts.weight.semiBold};
+  }
+`;
+
 export const SwitchButton = styled.button`
   ${actionMixin};
   background: ${GLASS_BACKGROUND};

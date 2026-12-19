@@ -23,20 +23,3 @@ export const getAssetPairMarkets = async (page: number): Promise<PaginatedRespon
   });
   return response.data;
 };
-
-export const getAssetPairs = async (params?: {
-  primary_currency_ticker?: string;
-  secondary_currency_ticker?: string;
-  page?: number;
-  page_size?: number;
-}): Promise<PaginatedResponse<AssetPair>> => {
-  try {
-    const response = await axios.get<PaginatedResponse<AssetPair>>(BASE_URL, {
-      ...authorizationHeaders(),
-      params,
-    });
-    return response.data;
-  } catch (error) {
-    throw error;
-  }
-};

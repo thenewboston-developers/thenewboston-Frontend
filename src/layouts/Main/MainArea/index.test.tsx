@@ -10,6 +10,7 @@ import {getPageTitle} from 'utils/pageTitles';
 import MainArea from './index';
 
 jest.mock('react-dom', () => ({...jest.requireActual('react-dom'), preload: jest.fn()}));
+jest.mock('api/assetPairs', () => ({getAssetPair: jest.fn(async () => ({id: 12, primary_currency: {id: 7}}))}));
 jest.mock('components/Logout', () => () => null);
 jest.mock('components/RequireAuthentication', () => () => null);
 jest.mock('pages/Feed', () => () => null);
