@@ -11,6 +11,7 @@ import {Currency, Post as PostData, UserReadSerializer} from 'types';
 jest.mock('axios', () => ({}));
 jest.mock('api/postLikes', () => ({getPostLikes: jest.fn()}));
 jest.mock('api/wallets', () => ({getWallets: jest.fn()}));
+jest.mock('components/SaveButton');
 jest.mock('dispatchers/posts', () => ({deletePost: jest.fn(), likePost: jest.fn(), unlikePost: jest.fn()}));
 jest.mock('react-redux', () => ({useDispatch: jest.fn(), useSelector: jest.fn()}));
 jest.mock('utils/analytics', () => ({captureAnalyticsEvent: jest.fn()}));
@@ -115,6 +116,15 @@ afterAll(() => {
 });
 
 describe('Post', () => {
+  it('offers distinct bookmarks for a post of your own and a reply from another member', async () => {
+    await render({owner: viewer});
+    expect(container.querySelector(`[data-save="post:${post.id}"]`)).toBeInTheDocument();
+    expect(container.querySelector(`[data-save="comment:${reply.id}"]`)).toBeInTheDocument();
+    await click(commentToggle());
+    expect(container.querySelectorAll('[data-save]')).toHaveLength(1);
+    expect(button('Save for later')).toHaveAttribute('data-save', `post:${post.id}`);
+  });
+
   it('shows the content, the comments and the controls', async () => {
     await render({content: 'Watch https://youtu.be/abc123', images: [{id: 5, image: '/picture.png'}]});
     expect(container.querySelector('a[href="/profile/1"]:not([aria-hidden])')).toHaveTextContent('maya');

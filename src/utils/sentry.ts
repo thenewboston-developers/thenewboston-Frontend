@@ -2,7 +2,7 @@ import {CHAT_BUBBLES, DIRECT_MESSAGES} from 'constants/store';
 
 const FILTERED = '[Filtered]';
 const MAX_DEPTH = 32;
-const CHAT_API = /\/api\/(?:conversations|rooms)(?:[/?#]|$)/;
+const CHAT_API = /\/api\/(?:conversations|rooms|saved-items)(?:[/?#]|$)/;
 const CHAT_SLICES = [CHAT_BUBBLES, DIRECT_MESSAGES];
 
 // The API issues JWTs with JSON object headers and payloads, both encoded with an eyJ prefix.

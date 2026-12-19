@@ -1,6 +1,7 @@
 import {useState} from 'react';
 import {mdiCommentTextOutline, mdiDotsVertical, mdiHeart, mdiHeartOutline} from '@mdi/js';
 
+import SaveButton from 'components/SaveButton';
 import {Post as TPost, SFC} from 'types';
 import {analyticsArea, analyticsTarget} from 'utils/analyticsAttributes';
 import {shortDate} from 'utils/dates';
@@ -39,7 +40,10 @@ const Post: SFC<PostProps> = ({className, highlightedCommentId, post}) => {
             id={owner.id}
             username={owner.username}
           />
-          <S.DropdownMenu icon={mdiDotsVertical} options={menuOptions} />
+          <S.TopActions>
+            <SaveButton kind="post" targetId={post.id} />
+            <S.DropdownMenu icon={mdiDotsVertical} options={menuOptions} />
+          </S.TopActions>
         </S.Top>
         {isTransferPost && (
           <TransferInfo

@@ -228,6 +228,12 @@ export const Top = styled.div`
   }
 `;
 
+export const TopActions = styled.div`
+  align-items: center;
+  display: flex;
+  flex-shrink: 0;
+`;
+
 export const UserLabel = styled(UUserLabel)`
   ${UserLabelDescription} {
     font-size: 13px;

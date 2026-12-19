@@ -3,27 +3,16 @@ import styled from 'styled-components';
 import {Container as Video} from 'components/Post/PostVideo/Styles';
 import {colors, fonts, radii, shadows} from 'styles';
 
-// Shown while the pointer is on the message or the keyboard is in it, and always where there is no pointer to hover
 export const Actions = styled.div`
   align-self: center;
+  display: flex;
   flex-shrink: 0;
-  opacity: 0;
-  transition: opacity 0.15s ease;
-
-  &:focus-within,
-  &:has([aria-expanded='true']) {
-    opacity: 1;
-  }
-
-  @media (hover: none) {
-    opacity: 1;
-  }
 `;
 
 export const Bubble = styled.div<{$isOwn: boolean; $isPending?: boolean}>`
-  background: ${({$isOwn}) => ($isOwn ? colors.palette.blue[500] : colors.whiteHover)};
+  background: ${({$isOwn}) => ($isOwn ? colors.palette.blue[50] : colors.whiteHover)};
   border-radius: 18px;
-  color: ${({$isOwn}) => ($isOwn ? colors.white : colors.primary)};
+  color: ${colors.primary};
   font-size: 15px;
   line-height: 21px;
   max-width: min(560px, 78%);
@@ -32,13 +21,6 @@ export const Bubble = styled.div<{$isOwn: boolean; $isPending?: boolean}>`
   overflow-wrap: anywhere;
   padding: 8px 14px;
   white-space: pre-wrap;
-
-  /* Links are written in the color of the text around them, which is legible on both grounds */
-  a,
-  a:hover {
-    color: inherit;
-    text-decoration: underline;
-  }
 
   ${Video} {
     border-radius: ${radii.medium};
@@ -52,8 +34,11 @@ export const Container = styled.div<{$isContinuation: boolean}>`
   margin-top: ${({$isContinuation}) => ($isContinuation ? '2px' : '12px')};
   min-width: 0;
 
-  &:hover ${Actions} {
-    opacity: 1;
+  /* Show the filled bookmark even when other actions are tucked away. Touch controls stay visible. */
+  @media (hover: hover) and (pointer: fine) {
+    &:not(:hover, :focus-within) ${Actions} > button:not([aria-pressed='true'], [aria-expanded='true']) {
+      opacity: 0;
+    }
   }
 `;
 
@@ -70,8 +55,8 @@ export const Failed = styled.span`
 export const Line = styled.div<{$isOwn: boolean}>`
   align-items: flex-end;
   display: flex;
+  flex-direction: ${({$isOwn}) => ($isOwn ? 'row-reverse' : 'row')};
   gap: 4px;
-  justify-content: ${({$isOwn}) => ($isOwn ? 'flex-end' : 'flex-start')};
 `;
 
 export const Meta = styled.div<{$isOwn: boolean}>`

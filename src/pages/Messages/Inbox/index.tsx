@@ -4,7 +4,7 @@ import {Bookmark, Compass, Hash, LockKeyhole, Plus, SquarePen} from 'lucide-reac
 
 import Avatar from 'components/Avatar';
 import Loader from 'components/Loader';
-import {PATH_HOME} from 'constants/paths';
+import {PATH_HOME, PATH_SAVED} from 'constants/paths';
 import {getConversations} from 'dispatchers/directMessages';
 import {getDirectMessageConversations, getDirectMessageInbox, getDirectMessageTyping, getSelf} from 'selectors/state';
 import {AppDispatch, SFC} from 'types';
@@ -26,6 +26,7 @@ export interface InboxProps {
   // The list has made way for picking a member to write to
   isComposing: boolean;
   isGeneral: boolean;
+  isSaved?: boolean;
   listFailed: boolean;
   onCompose(isComposing: boolean): void;
   onDialog(mode: 'browse' | 'channel' | 'group'): void;
@@ -44,6 +45,7 @@ const Inbox: SFC<InboxProps> = ({
   className,
   isComposing,
   isGeneral,
+  isSaved = false,
   listFailed,
   onCompose,
   onDialog,
@@ -72,9 +74,9 @@ const Inbox: SFC<InboxProps> = ({
   const rows = useMemo(
     () =>
       Object.values(conversations)
-        .filter(({last_message, user}) => !!last_message && user.id !== self.id)
+        .filter(({last_message}) => !!last_message)
         .sort((a, b) => b.last_message!.id - a.last_message!.id),
-    [conversations, self.id],
+    [conversations],
   );
 
   useDirectMessageSync(load);
@@ -115,7 +117,6 @@ const Inbox: SFC<InboxProps> = ({
     if (!rows.length) {
       return (
         <S.Notice>
-          <S.NoticeTitle>No direct messages yet</S.NoticeTitle>
           <S.TextButton {...analyticsTarget('new_message')} onClick={() => onCompose(true)} type="button">
             Write a message
           </S.TextButton>
@@ -147,11 +148,16 @@ const Inbox: SFC<InboxProps> = ({
     </S.Shortcut>
   );
 
-  const renderRow = (conversation: Conversation) => {
-    const {last_message, unread_count, user} = conversation;
-    const isTyping = (typing[user.id] ?? 0) > 0;
-    const isUnread = unread_count > 0;
-    const preview = getDirectMessagePreview(last_message!, last_message!.sender === self.id);
+  const renderRow = ({
+    last_message,
+    unread_count,
+    user,
+  }: Pick<Conversation, 'last_message' | 'unread_count' | 'user'>) => {
+    const isSelf = user.id === self.id;
+    const isTyping = !isSelf && (typing[user.id] ?? 0) > 0;
+    const isUnread = !isSelf && unread_count > 0;
+    const preview = last_message && getDirectMessagePreview(last_message, !isSelf && last_message.sender === self.id);
+    const username = isSelf ? (self.username ?? user.username) : user.username;
 
     return (
       <S.Row
@@ -163,22 +169,31 @@ const Inbox: SFC<InboxProps> = ({
         to={getMessagesPath(user.id)}
       >
         <S.Portrait>
-          <Avatar fallbackName={user.username} size="36px" src={user.avatar_thumbnail || user.avatar} />
-          {user.is_online ? <S.Online aria-label="Online" role="img" /> : null}
+          <Avatar
+            fallbackName={username}
+            size="36px"
+            src={isSelf ? self.avatar : user.avatar_thumbnail || user.avatar}
+          />
+          {!isSelf && user.is_online ? <S.Online aria-label="Online" role="img" /> : null}
         </S.Portrait>
         <S.RowText>
           <S.RowLine>
-            <S.Name $isUnread={isUnread}>{user.username}</S.Name>
-            <S.Time $isUnread={isUnread}>{getInboxTime(last_message!.created_date)}</S.Time>
+            <S.Name $isUnread={isUnread}>
+              {username}
+              {isSelf && self.username && <S.You> (you)</S.You>}
+            </S.Name>
+            {last_message && <S.Time $isUnread={isUnread}>{getInboxTime(last_message.created_date)}</S.Time>}
           </S.RowLine>
-          <S.RowLine>
-            <S.Preview $isUnread={isUnread}>{isTyping ? 'Typing…' : preview}</S.Preview>
-            {isUnread ? (
-              <S.Unread aria-label={`${unread_count} unread`}>
-                {unread_count > MAX_DISPLAY_COUNT ? `${MAX_DISPLAY_COUNT}+` : unread_count}
-              </S.Unread>
-            ) : null}
-          </S.RowLine>
+          {last_message && (
+            <S.RowLine>
+              <S.Preview $isUnread={isUnread}>{isTyping ? 'Typing…' : preview}</S.Preview>
+              {isUnread ? (
+                <S.Unread aria-label={`${unread_count} unread`}>
+                  {unread_count > MAX_DISPLAY_COUNT ? `${MAX_DISPLAY_COUNT}+` : unread_count}
+                </S.Unread>
+              ) : null}
+            </S.RowLine>
+          )}
         </S.RowText>
       </S.Row>
     );
@@ -208,6 +223,14 @@ const Inbox: SFC<InboxProps> = ({
             </S.TextButton>
           </S.Notice>
         )}
+        <S.Shortcut
+          {...analyticsTarget('open_saved')}
+          $isActive={isSaved}
+          aria-current={isSaved ? 'page' : undefined}
+          to={PATH_SAVED}
+        >
+          <Bookmark aria-hidden size={18} /> Saved
+        </S.Shortcut>
         <S.Section>
           Channels
           <S.IconButton
@@ -262,20 +285,14 @@ const Inbox: SFC<InboxProps> = ({
             <SquarePen aria-hidden size={17} />
           </S.IconButton>
         </S.Section>
-        {self.id && (
-          <S.Shortcut
-            {...analyticsTarget('saved_messages')}
-            $isActive={activeUserId === self.id}
-            aria-current={activeUserId === self.id ? 'page' : undefined}
-            to={getMessagesPath(self.id)}
-          >
-            <Bookmark aria-hidden size={18} />
-            <S.RowText>
-              Saved messages
-              <S.Preview $isUnread={false}>Message yourself</S.Preview>
-            </S.RowText>
-          </S.Shortcut>
-        )}
+        {/* Once a conversation exists it takes its usual place in the list by most recent message. */}
+        {self.id &&
+          !conversations[self.id]?.last_message &&
+          renderRow({
+            last_message: null,
+            unread_count: 0,
+            user: {avatar: self.avatar, avatar_thumbnail: null, id: self.id, username: self.username ?? 'You'},
+          })}
         {renderList()}
       </S.List>
     </S.Container>
