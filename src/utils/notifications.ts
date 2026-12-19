@@ -42,7 +42,7 @@ export const getNotificationPath = (payload: NotificationPayload): string | null
     case NotificationType.CONNECT_FIVE_CHALLENGE:
       return payload.challenge_id ? `/connect-five/challenges/${payload.challenge_id}` : '/connect-five/home';
     case NotificationType.EXCHANGE_ORDER_FILLED:
-      return '/exchange/orders';
+      return '/wallets/orders';
     case NotificationType.POST_COMMENT:
       return getPostDetailPath(payload.post_id, typeof payload.comment === 'object' ? payload.comment?.id : null);
     case NotificationType.POST_COIN_TRANSFER:

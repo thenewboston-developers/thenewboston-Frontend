@@ -6,7 +6,7 @@ import {SFC} from 'types';
 
 import Home from './Home';
 import Layout from './Layout';
-import LearnMore from './LearnMore';
+import Orders from './Orders';
 import * as S from './Styles';
 
 const Wallets: SFC = ({className}) => {
@@ -23,7 +23,16 @@ const Wallets: SFC = ({className}) => {
               </RequireAuthentication>
             }
           />
-          <Route path="/learn-more" element={<LearnMore />} />
+          <Route
+            path="/orders"
+            element={
+              <RequireAuthentication>
+                <Orders />
+              </RequireAuthentication>
+            }
+          />
+          {/* The guides of the three former sections are one now */}
+          <Route path="/learn-more" element={<Navigate to="/currencies/learn-more" replace />} />
         </Route>
       </SentryRoutes>
     </S.Container>

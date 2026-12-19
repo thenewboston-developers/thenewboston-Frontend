@@ -1,6 +1,13 @@
 import axios from 'axios';
 
-import {CreateExchangeOrderRequest, ExchangeOrder, ExchangeOrderPaginatedResponse, OrderBookResponse} from 'types';
+import {
+  CreateExchangeOrderRequest,
+  ExchangeOrder,
+  ExchangeOrderPaginatedResponse,
+  GetExchangeOrdersParams,
+  OrderBookResponse,
+  ReservedAmount,
+} from 'types';
 import {authorizationHeaders} from 'utils/authentication';
 
 const BASE_URL = `${process.env.REACT_APP_API_URL}/api/exchange-orders`;
@@ -14,10 +21,21 @@ export const createExchangeOrder = async (data: CreateExchangeOrderRequest): Pro
   }
 };
 
-export const getExchangeOrders = async (url?: string): Promise<ExchangeOrderPaginatedResponse> => {
+// The own orders of the member, newest first
+export const getOwnExchangeOrders = async (
+  params: GetExchangeOrdersParams,
+): Promise<ExchangeOrderPaginatedResponse> => {
   try {
-    const requestUrl = url || BASE_URL;
-    const response = await axios.get<ExchangeOrderPaginatedResponse>(requestUrl, authorizationHeaders());
+    const response = await axios.get<ExchangeOrderPaginatedResponse>(BASE_URL, {...authorizationHeaders(), params});
+    return response.data;
+  } catch (error) {
+    throw error;
+  }
+};
+
+export const getReservedAmounts = async (): Promise<ReservedAmount[]> => {
+  try {
+    const response = await axios.get<ReservedAmount[]>(`${BASE_URL}/reserved`, authorizationHeaders());
     return response.data;
   } catch (error) {
     throw error;

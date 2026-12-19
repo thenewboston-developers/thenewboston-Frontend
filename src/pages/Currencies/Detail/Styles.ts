@@ -47,9 +47,109 @@ export const Content = styled.div`
   width: 100%;
 `;
 
+// For a currency of another network that the member has no wallet for yet
+export const Deposit = styled.section`
+  ${cardStyle};
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  min-width: 0;
+  padding: 20px 24px;
+
+  @media (max-width: ${breakpoints.mini}) {
+    padding: 20px 16px;
+  }
+`;
+
+export const DepositButton = styled.button`
+  background: ${colors.buttonDark};
+  border: 1px solid ${colors.buttonDark};
+  border-radius: ${radii.pill};
+  color: ${colors.white};
+  cursor: pointer;
+  font-family: ${fonts.family.default};
+  font-size: 14px;
+  font-weight: ${fonts.weight.semiBold};
+  height: 40px;
+  outline: none;
+  padding: 0 18px;
+  transition: background 0.15s ease;
+  white-space: nowrap;
+
+  &:disabled {
+    cursor: wait;
+    opacity: 0.6;
+  }
+
+  &:focus-visible {
+    box-shadow:
+      0 0 0 2px ${colors.white},
+      0 0 0 4px ${colors.palette.blue[500]};
+  }
+
+  &:hover:not(:disabled) {
+    background: ${colors.buttonDarkHover};
+  }
+`;
+
+export const DepositCopy = styled.div`
+  flex: 1;
+  min-width: 200px;
+`;
+
+export const DepositText = styled.p`
+  color: ${colors.secondary};
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 2px 0 0;
+`;
+
+export const DepositTitle = styled.h2`
+  color: ${colors.primary};
+  font-size: 16px;
+  font-weight: ${fonts.weight.bold};
+  letter-spacing: -0.01em;
+  margin: 0;
+`;
+
 export const Header = styled.div`
   ${toolbarStyle};
   flex-shrink: 0;
+`;
+
+// Two columns on a wide screen: what the member holds and the price history, with trading beside them. On a narrow
+// screen the columns dissolve and their items line up in the order each one names
+export const Overview = styled.div`
+  align-items: start;
+  display: grid;
+  gap: 24px;
+  grid-template-columns: minmax(0, 1fr) 400px;
+
+  @media (max-width: ${breakpoints.tablet}) {
+    display: flex;
+    flex-direction: column;
+  }
+`;
+
+export const OverviewColumn = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+
+  @media (max-width: ${breakpoints.tablet}) {
+    display: contents;
+  }
+`;
+
+export const OverviewItem = styled.div<{$order: number}>`
+  min-width: 0;
+
+  @media (max-width: ${breakpoints.tablet}) {
+    order: ${({$order}) => $order};
+    width: 100%;
+  }
 `;
 
 export const ScrollableContent = styled.div.attrs(analyticsScrollRoot)`

@@ -3,6 +3,8 @@ import {createRoot, Root} from 'react-dom/client';
 
 import {Wallet} from 'types';
 
+import {Reserved} from '../utils';
+
 import WalletList from './index';
 
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
@@ -17,10 +19,19 @@ const TNB = makeWallet(1, 'TNB', 500);
 const ACID = makeWallet(2, 'ACID', 9000);
 const BATTL = makeWallet(3, 'BATTL', 40, 'battlecore.app');
 const EYE = makeWallet(4, 'EYE', 300);
+const GONE = makeWallet(5, 'GONE', 0);
+const SOLD = makeWallet(6, 'SOLD', 0);
 // EYE trades at 3 TNB, while ACID and BATTL have never been traded
 const PRICES = {4: 3};
+// Every coin of SOLD waits in an offer to sell
+const RESERVED: Reserved = {6: {amount: 75, currency: 6, order_count: 1}};
 
-const render = async (activeWalletId: number | null = 1, isLoading = false, wallets = [TNB, ACID, BATTL, EYE]) => {
+const render = async (
+  activeWalletId: number | null = 1,
+  isLoading = false,
+  wallets = [TNB, ACID, BATTL, EYE],
+  reserved: Reserved = {},
+) => {
   await act(async () =>
     root.render(
       <WalletList
@@ -28,12 +39,16 @@ const render = async (activeWalletId: number | null = 1, isLoading = false, wall
         isLoading={isLoading}
         onWalletClick={onWalletClick}
         prices={PRICES}
+        reserved={reserved}
         wallets={wallets}
       />,
     ),
   );
 };
-const rows = () => Array.from(container.querySelectorAll('li button'));
+const button = (text: string) =>
+  Array.from(container.querySelectorAll('button')).find((element) => element.textContent === text) as HTMLElement;
+// The rows of the wallets, without the button that brings the empty ones back
+const rows = () => Array.from(container.querySelectorAll('li button')).filter((row) => row.querySelector('img'));
 const setValue = (element: HTMLInputElement | HTMLSelectElement, value: string) => {
   const prototype = element instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
   act(() => {
@@ -98,9 +113,35 @@ it('sorts by balance or by ticker on request', async () => {
   expect(tickers()).toEqual(['ACID', 'BATTL', 'EYE', 'TNB']);
 });
 
+it('leaves out the wallets with nothing in them until they are asked for', async () => {
+  await render(1, false, [TNB, EYE, GONE, SOLD], RESERVED);
+
+  expect(tickers()).toEqual(['EYE', 'TNB', 'SOLD']);
+  // Coins in an open order are still held, and the row says where they are
+  expect(rows()[2].textContent).toContain('75');
+  expect(rows()[2].textContent).toContain('75 in open orders');
+
+  act(() => button('Show 1 empty wallet').click());
+  expect(tickers()).toEqual(['EYE', 'TNB', 'SOLD', 'GONE']);
+
+  act(() => button('Hide empty wallets').click());
+  expect(tickers()).toEqual(['EYE', 'TNB', 'SOLD']);
+});
+
+it('keeps the open wallet in the list and finds an empty wallet by its name', async () => {
+  await render(5, false, [TNB, EYE, GONE]);
+  expect(tickers()).toEqual(['EYE', 'TNB', 'GONE']);
+
+  await render(1, false, [TNB, EYE, GONE]);
+  expect(tickers()).toEqual(['EYE', 'TNB']);
+
+  setValue(container.querySelector('input')!, 'gon');
+  expect(tickers()).toEqual(['GONE']);
+});
+
 it('shows placeholders instead of an empty message while the wallets load', async () => {
   await render(null, true, []);
 
   expect(container.querySelector('ul')!.getAttribute('aria-busy')).toBe('true');
-  expect(container.textContent).not.toContain('You have no wallets yet');
+  expect(container.textContent).not.toContain('You hold no coins yet');
 });

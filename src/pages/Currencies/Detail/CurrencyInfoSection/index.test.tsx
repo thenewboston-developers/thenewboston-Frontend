@@ -42,7 +42,7 @@ const render = async (currency: Currency, isOwner = false) => {
     ),
   );
 };
-// The figures by their labels, each with its note: {Holders: ['11', 'Wallets with coins']}
+// The figures by their labels, each with its note: {Holders: ['11', 'Members']}
 const stats = () =>
   Object.fromEntries(
     Array.from(container.querySelectorAll('dt')).map((label) => [
@@ -50,7 +50,6 @@ const stats = () =>
       Array.from(label.parentElement!.querySelectorAll('dd')).map((value) => value.textContent),
     ]),
   );
-const tradeLink = () => container.querySelector('a[href^="/exchange/trade/"]');
 
 beforeEach(() => {
   jest.useFakeTimers().setSystemTime(new Date('2026-11-28T12:00:00Z'));
@@ -64,19 +63,20 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-it('introduces the currency with its owner, its figures and the way to trade it', async () => {
+it('introduces the currency with its owner and its figures', async () => {
   await render(makeCurrency());
 
   expect(container.querySelector('h1')!.textContent).toBe('BNSI');
   expect(container.querySelector('a[href="/profile/3"]')).not.toBeNull();
   expect(container.textContent).toContain('The token of bonsai lovers.');
   expect(stats()).toMatchObject({
-    Holders: ['11', 'Wallets with coins'],
+    Holders: ['11', 'Members'],
     Price: ['50 TNB', 'At the last trade'],
     Supply: ['30,000', 'Coins minted'],
   });
   expect(stats().Created[1]).toBe('1 year ago');
-  expect(tradeLink()!.getAttribute('href')).toBe('/exchange/trade/12');
+  // Buying and selling happens right below, so the introduction has no link to another place for it
+  expect(container.querySelector('a[href^="/exchange"]')).toBeNull();
   expect(mintButton()).toBeUndefined();
 });
 
@@ -97,7 +97,7 @@ it('says that a currency was never traded', async () => {
 it('counts a single holder in the singular', async () => {
   await render(makeCurrency({holder_count: 1}));
 
-  expect(stats().Holders).toEqual(['1', 'Wallet with coins']);
+  expect(stats().Holders).toEqual(['1', 'Member']);
 });
 
 it('marks the default currency, which is not traded against itself', async () => {
@@ -105,7 +105,6 @@ it('marks the default currency, which is not traded against itself', async () =>
 
   expect(container.textContent).toContain('Base currency');
   expect(stats().Price).toEqual(['1 TNB', 'Every price is in TNB']);
-  expect(tradeLink()).toBeNull();
 });
 
 it('names the network of an external currency, which cannot be minted here', async () => {
@@ -129,5 +128,4 @@ it('shows a currency that arrived without its figures and holds their room until
   expect(stats().Price).toEqual([]);
   expect(stats().Holders).toEqual([]);
   expect(stats().Supply).toEqual([]);
-  expect(tradeLink()).toBeNull();
 });

@@ -9,7 +9,6 @@ import {
   PATH_CONNECT_FIVE,
   PATH_CURRENCIES,
   PATH_DOTS_AND_BOXES,
-  PATH_EXCHANGE,
   PATH_GAMES,
   PATH_HEX,
   PATH_HOME,
@@ -64,10 +63,8 @@ const PAGE_TITLES: [string, string][] = [
   [PATH_NOTIFICATIONS, 'Notifications'],
   ['/connect-five/leaderboard', 'Leaderboard | Connect Five'],
   ['/currencies/home', 'Currencies'],
-  ['/currencies/learn-more', 'Learn More | Currencies'],
-  ['/exchange/learn-more', 'Learn More | Exchange'],
-  ['/exchange/orders', 'Orders | Exchange'],
-  ['/wallets/learn-more', 'Learn More | Wallets'],
+  ['/currencies/learn-more', 'Guide | Currencies'],
+  ['/wallets/orders', 'Orders | Wallet'],
   ['/tribes/guide', 'How to Play | Tribes'],
   ['/tribes/leaderboard', 'Leaderboard | Tribes'],
   ['/tribes/career', 'Career | Tribes'],
@@ -101,9 +98,8 @@ const TRIBES_TITLES = new Map([
 const SECTION_TITLES: [string, string][] = [
   [PATH_CASINO, 'Casino'],
   [PATH_CURRENCIES, 'Currencies'],
-  [PATH_EXCHANGE, 'Exchange'],
   [PATH_TRIBES, 'Tournaments | Tribes'],
-  [PATH_WALLETS, 'Wallets'],
+  [PATH_WALLETS, 'Wallet'],
 ];
 
 const getTitle = (pathname: string, search: string, state: RootState): string | undefined => {
@@ -130,15 +126,10 @@ const getTitle = (pathname: string, search: string, state: RootState): string | 
     const currency = state.currencies.byId[Number(currencyPage.params.id)];
     const name = currency?.ticker || `Currency #${currencyPage.params.id}`;
     const tab = new URLSearchParams(search).get('tab');
+    if (tab === 'order-book') return `Order Book | ${name}`;
     if (tab === 'supply') return `Supply | ${name}`;
     if (tab === 'whitepaper') return `Whitepaper | ${name}`;
     return `Holders | ${name}`;
-  }
-
-  const trade = matchPath('/exchange/trade/:assetPairId', pathname);
-  if (trade?.params.assetPairId) {
-    const pair = state.assetPairs[trade.params.assetPairId];
-    return pair ? `${pair.primary_currency.ticker} / ${pair.secondary_currency.ticker} | Exchange` : 'Trade | Exchange';
   }
 
   const post = matchPath(PATH_POST_DETAIL, pathname);

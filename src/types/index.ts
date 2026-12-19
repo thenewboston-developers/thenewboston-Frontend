@@ -2,7 +2,12 @@ import {LoginRequest, LoginResponse} from 'types/api/authentication';
 import {CommentReadSerializer, CreateCommentRequest} from 'types/api/comments';
 import {GetCurrenciesParams} from 'types/api/currencies';
 import {CurrencyBalance} from 'types/api/currencyBalances';
-import {CreateExchangeOrderRequest, OrderBookResponse} from 'types/api/exchangeOrders';
+import {
+  CreateExchangeOrderRequest,
+  GetExchangeOrdersParams,
+  OrderBookResponse,
+  ReservedAmount,
+} from 'types/api/exchangeOrders';
 import {CreateFollowerRequest, FollowerReadSerializer, GetFollowersParams} from 'types/api/follower';
 import {
   GamingBoardGame,
@@ -84,9 +89,15 @@ import {
 import {Self} from 'types/self';
 import {AppDispatch, RootState} from 'types/store';
 import {Trade, Trades} from 'types/trades';
-import {Transfer, TransferDirection, TransfersResponse} from 'types/transfers';
 import {Users} from 'types/users';
 import {UserStats} from 'types/userStats';
+import {
+  WalletActivity,
+  WalletActivityDirection,
+  WalletActivityKind,
+  WalletActivityResponse,
+  WalletActivityTrade,
+} from 'types/walletActivity';
 import {Wallet, Wallets} from 'types/wallets';
 import {Whitepaper} from 'types/whitepapers';
 import {Wire, Wires} from 'types/wires';
@@ -154,6 +165,7 @@ export {
   GenericFunction,
   GenericVoidFunction,
   GetCurrenciesParams,
+  GetExchangeOrdersParams,
   GetFollowersParams,
   GetMintChartDataParams,
   GetMintsParams,
@@ -188,6 +200,7 @@ export {
   PostReadSerializer,
   Posts,
   RememberedFeed,
+  ReservedAmount,
   RootState,
   SelectOption,
   Self,
@@ -200,9 +213,6 @@ export {
   TradePriceHistory,
   TradePricePoint,
   Trades,
-  Transfer,
-  TransferDirection,
-  TransfersResponse,
   UpdatePostRequest,
   UserGaming,
   UserReadSerializer,
@@ -211,6 +221,11 @@ export {
   UserStatsSerializer,
   UserWallet,
   Wallet,
+  WalletActivity,
+  WalletActivityDirection,
+  WalletActivityKind,
+  WalletActivityResponse,
+  WalletActivityTrade,
   Wallets,
   Whitepaper,
   Wire,

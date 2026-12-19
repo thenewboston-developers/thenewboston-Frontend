@@ -1,5 +1,6 @@
 import {Navigate, Route} from 'react-router-dom';
 
+import LegacyExchangeRedirect from 'components/LegacyExchangeRedirect';
 import LegacyGameRedirect from 'components/LegacyGameRedirect';
 import Logout from 'components/Logout';
 import RequireAuthentication from 'components/RequireAuthentication';
@@ -50,7 +51,6 @@ const Checkers = lazyPage(() => import('pages/Checkers'));
 const ConnectFive = lazyPage(() => import('pages/ConnectFive'));
 const Currencies = lazyPage(() => import('pages/Currencies'));
 const DotsAndBoxes = lazyPage(() => import('pages/DotsAndBoxes'));
-const Exchange = lazyPage(() => import('pages/Exchange'));
 const Games = lazyPage(() => import('pages/Games'));
 const Hex = lazyPage(() => import('pages/Hex'));
 const LanternFive = lazyPage(() => import('pages/LetItRide'));
@@ -88,7 +88,7 @@ const MainArea: SFC = ({className}) => {
         <Route path={PATH_CONNECT_FIVE} element={<ConnectFive />} />
         <Route path={PATH_CURRENCIES} element={<Currencies />} />
         <Route element={<DotsAndBoxes />} path={PATH_DOTS_AND_BOXES} />
-        <Route path={PATH_EXCHANGE} element={<Exchange />} />
+        <Route element={<LegacyExchangeRedirect />} path={PATH_EXCHANGE} />
         <Route element={<Games />} path={PATH_GAMES} />
         <Route element={<Hex />} path={PATH_HEX} />
         <Route path={PATH_HOME} element={<Messages />} />

@@ -1,5 +1,7 @@
 import {useEffect, useMemo, useState} from 'react';
 import {useDispatch, useSelector} from 'react-redux';
+import {mdiEarth} from '@mdi/js';
+import MdiIcon from '@mdi/react';
 import {Form, Formik} from 'formik';
 
 import Button from 'components/Button';
@@ -148,7 +150,7 @@ const SendModal: SFC<SendModalProps> = ({className, close, onSuccess, recipient}
     return (
       <S.Modal className={className} close={close} header="Send Coins">
         <S.NoWalletsMessage>
-          You don't have any wallets yet. Please create a wallet first to send coins.
+          You do not hold any coins yet. Coins you receive, buy or mint show up in your wallet, ready to send.
         </S.NoWalletsMessage>
         <Button onClick={close} text="Close" />
       </S.Modal>
@@ -203,16 +205,19 @@ const SendModal: SFC<SendModalProps> = ({className, close, onSuccess, recipient}
         {({dirty, errors, isSubmitting, isValid, setFieldValue, touched, values}) => (
           <Form>
             <S.ModalBody>
+              {/* A send is not a private transfer, and the place to say so is before anything is typed */}
+              <S.PublicNotice>
+                <MdiIcon aria-hidden="true" path={mdiEarth} size="20px" />
+                <span>
+                  <strong>Everyone can see this.</strong> Sending coins publishes a post on the feed with the amount,
+                  who it went to and your message.
+                </span>
+              </S.PublicNotice>
+
               {renderRecipient()}
 
               <FormField>
-                <S.Select
-                  errors={errors}
-                  label="Select Wallet"
-                  name="wallet_id"
-                  options={walletOptions}
-                  touched={touched}
-                />
+                <S.Select errors={errors} label="Currency" name="wallet_id" options={walletOptions} touched={touched} />
               </FormField>
 
               <FormField>
@@ -230,7 +235,7 @@ const SendModal: SFC<SendModalProps> = ({className, close, onSuccess, recipient}
                     value={values.content}
                   />
                 </S.TextareaContainer>
-                <S.Hint>Posted to the feed together with the coins.</S.Hint>
+                <S.Hint>Shown on the public post together with the coins.</S.Hint>
               </FormField>
 
               <PostImagesInput
@@ -252,7 +257,7 @@ const SendModal: SFC<SendModalProps> = ({className, close, onSuccess, recipient}
                 disabled={isSubmitting || !selectedRecipient || !values.price_amount}
                 isSubmitting={isSubmitting}
                 isValid={isValid}
-                text="Send"
+                text="Send and post"
                 type={ButtonType.submit}
               />
             </S.ModalFooter>

@@ -1,4 +1,4 @@
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 
 import {getCurrencyBalances} from 'api/currencyBalances';
 import rank1Image from 'assets/badges/rank1.png';
@@ -16,7 +16,8 @@ import * as S from './Styles';
 
 export interface BalancesSectionProps {
   currency: Currency;
-  refreshTrigger: number;
+  // Changes when the holders may have changed: the list is then read again, and stays on display meanwhile
+  refreshTrigger: number | string;
   // The member who is looking, whose own row is pointed out
   selfId: number | null;
 }
@@ -33,25 +34,38 @@ const BalancesSection: SFC<BalancesSectionProps> = ({className, currency, refres
   const [currentPage, setCurrentPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const isMobile = useIsMobile();
+  const loadedPageRef = useRef<string | null>(null);
   // External currencies are minted on their own network, so there is no supply here to hold a share of
   const showShare = !currency.domain;
 
   useEffect(() => {
+    const page = `${currency.id}:${currentPage}`;
+    // A page that is on display already is replaced when its new figures arrive. Taking it away for a loader would
+    // make the page jump on every trade
+    const isRefresh = loadedPageRef.current === page;
+    let isCurrent = true;
+
     (async () => {
-      setLoading(true);
+      if (!isRefresh) setLoading(true);
       try {
         const data = await getCurrencyBalances({
           currency: currency.id,
           page: currentPage,
           page_size: PAGE_SIZE,
         });
+        if (!isCurrent) return;
+        loadedPageRef.current = page;
         setBalancesData(data);
       } catch (error) {
-        displayErrorToast('Error loading balances');
+        if (isCurrent && !isRefresh) displayErrorToast('Error loading balances');
       } finally {
-        setLoading(false);
+        if (isCurrent) setLoading(false);
       }
     })();
+
+    return () => {
+      isCurrent = false;
+    };
   }, [currency.id, currentPage, refreshTrigger]);
 
   const handlePageChange = (page: number) => {

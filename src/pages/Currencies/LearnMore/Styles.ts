@@ -102,6 +102,38 @@ export const Content = styled.div`
   width: 100%;
 `;
 
+// The guide covers what used to be three, so the way to each part is at the top
+export const Contents = styled.nav`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+
+  a {
+    background: ${colors.white};
+    border: 1px solid ${colors.borderSubtle};
+    border-radius: ${radii.pill};
+    color: ${colors.primary};
+    font-size: 14px;
+    font-weight: ${fonts.weight.semiBold};
+    outline: none;
+    padding: 8px 14px;
+    transition:
+      background 0.15s ease,
+      border-color 0.15s ease;
+  }
+
+  a:focus-visible {
+    box-shadow: ${shadows.focusRing};
+  }
+
+  a:hover {
+    background: ${colors.whiteHover};
+    border-color: ${colors.borderDarker};
+    text-decoration: none;
+  }
+`;
+
 export const Faq = styled.section`
   align-items: start;
   display: grid;
@@ -298,6 +330,31 @@ export const SectionTitle = styled.h2`
   @media (max-width: ${breakpoints.mobile}) {
     font-size: 24px;
   }
+`;
+
+export const Topic = styled.li`
+  ${cardStyle};
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 24px;
+
+  ${FeatureDescription} {
+    margin: 0;
+  }
+
+  ${FeatureIcon} {
+    margin-bottom: 8px;
+  }
+`;
+
+export const Topics = styled.ul`
+  display: grid;
+  gap: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  list-style: none;
+  margin: 32px 0 0;
+  padding: 0;
 `;
 
 // Every other step swaps its two columns, so the illustrations alternate between the sides of the page. Stacked, the

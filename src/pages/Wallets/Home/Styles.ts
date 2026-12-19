@@ -1,13 +1,12 @@
 import styled from 'styled-components';
 
-import UButton from 'components/Button';
 import UModal from 'components/Modal';
-import {breakpoints, cardStyle, colors, fonts, pagePadding, radii, TOOLBAR_HEIGHT} from 'styles';
+import {breakpoints, cardStyle, colors, fonts, pagePadding, TOOLBAR_HEIGHT} from 'styles';
 
 import {WIDE_LAYOUT_MIN_WIDTH} from './constants';
 
 // Height of the page heading above the two columns, with the margin below it
-const INTRODUCTION_HEIGHT = 88;
+const INTRODUCTION_HEIGHT = 82;
 const PAGE_TOP_PADDING = 24;
 // Leaves room for the heading, so the whole list is on screen before the page is scrolled at all
 const SIDEBAR_HEIGHT_OFFSET = TOOLBAR_HEIGHT + INTRODUCTION_HEIGHT + PAGE_TOP_PADDING * 2;
@@ -31,45 +30,10 @@ export const HeroAnchor = styled.div`
 `;
 
 export const Introduction = styled.header`
-  align-items: center;
-  display: flex;
-  gap: 20px;
-  justify-content: space-between;
   margin-bottom: 24px;
 
   @media (max-width: ${breakpoints.mini}) {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 12px;
     margin-bottom: 20px;
-  }
-`;
-
-export const IntroductionActions = styled.div`
-  align-items: center;
-  display: flex;
-  flex-shrink: 0;
-  flex-wrap: wrap;
-  gap: 8px 20px;
-
-  a {
-    align-items: center;
-    border-radius: ${radii.small};
-    color: ${colors.secondary};
-    display: inline-flex;
-    font-size: 14px;
-    font-weight: ${fonts.weight.semiBold};
-    gap: 8px;
-    min-height: 44px;
-
-    &:focus-visible {
-      outline: 2px solid ${colors.palette.blue[500]};
-      outline-offset: 4px;
-    }
-
-    &:hover {
-      color: ${colors.primary};
-    }
   }
 `;
 
@@ -97,11 +61,6 @@ export const Main = styled.div`
   flex-direction: column;
   gap: 16px;
   min-width: 0;
-`;
-
-export const NewWalletButton = styled(UButton)`
-  border-radius: ${radii.medium};
-  flex-shrink: 0;
 `;
 
 export const PageTitle = styled.h1`

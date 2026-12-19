@@ -2,7 +2,7 @@ import styled from 'styled-components';
 
 import {Input as UInput, Select as USelect, Textarea as UTextarea} from 'components/FormElements';
 import UModal, {ModalBody as UModalBody, ModalFooter as UModalFooter} from 'components/Modal';
-import {breakpoints, colors} from 'styles';
+import {breakpoints, colors, fonts} from 'styles';
 
 export const Arrow = styled.div`
   color: ${colors.palette.gray[500]};
@@ -87,6 +87,30 @@ export const NoWalletsMessage = styled.div`
   color: ${colors.palette.gray[600]};
   margin-bottom: 24px;
   text-align: center;
+`;
+
+export const PublicNotice = styled.p`
+  align-items: flex-start;
+  background: ${colors.palette.blue[50]};
+  border: 1px solid ${colors.palette.blue[100]};
+  border-radius: 12px;
+  color: ${colors.palette.blue[900]};
+  display: flex;
+  font-size: 13px;
+  gap: 10px;
+  line-height: 1.5;
+  margin: 0 0 16px;
+  padding: 12px 14px;
+
+  strong {
+    font-weight: ${fonts.weight.semiBold};
+  }
+
+  svg {
+    color: ${colors.palette.blue[600]};
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
 `;
 
 export const Select = styled(USelect)``;

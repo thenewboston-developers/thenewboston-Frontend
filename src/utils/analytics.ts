@@ -28,7 +28,6 @@ const redirectRoutes = [
   '/connect-five',
   '/currencies',
   '/dots-and-boxes',
-  '/exchange',
   '/feed',
   '/lantern-five',
   '/mancala',
@@ -38,6 +37,7 @@ const redirectRoutes = [
   '/slots',
   '/video-poker',
   '/wallets',
+  '/wallets/learn-more',
 ];
 
 const routes = [
@@ -94,10 +94,6 @@ const routes = [
   '/currencies/:id',
   '/dots-and-boxes/home',
   '/dots-and-boxes/matches/:id',
-  '/exchange/home',
-  '/exchange/learn-more',
-  '/exchange/orders',
-  '/exchange/trade/:id',
   '/posts/:id',
   '/profile/:id',
   '/profile/:id/coins',
@@ -108,7 +104,7 @@ const routes = [
   '/reversi/home',
   '/reversi/matches/:id',
   '/wallets/home',
-  '/wallets/learn-more',
+  '/wallets/orders',
 ];
 
 const getPath = (value: string): string | null => {
@@ -128,7 +124,10 @@ export const getAnalyticsPath = (value: string): string => {
 
 export const isAnalyticsRedirectPath = (value: string): boolean => {
   const path = getPath(value);
-  return path !== null && (redirectRoutes.includes(path) || /^\/(battleship|plinko|let-it-ride)(\/|$)/.test(path));
+  // Everything under the former exchange and the retired games leads somewhere else
+  return (
+    path !== null && (redirectRoutes.includes(path) || /^\/(battleship|exchange|plinko|let-it-ride)(\/|$)/.test(path))
+  );
 };
 
 export const sanitizeAnalyticsUrl = (value: string): string => {

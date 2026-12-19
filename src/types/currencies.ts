@@ -27,13 +27,20 @@ export interface Currency extends CreatedModified {
 export interface CurrencyListing extends Currency {
   // Trading desk where the currency is traded against the default currency, which itself has none
   asset_pair_id: number | null;
-  // Wallets with coins in them
+  // The lowest price somebody sells a coin for and the highest price somebody offers for one, in the default
+  // currency. Null when nobody sells or nobody offers
+  best_ask: number | null;
+  best_bid: number | null;
+  // Members who have coins, in their wallet or waiting in an open order
   holder_count: number;
-  // Last trade price of one coin in the default currency, null until the first trade
+  last_trade_date: string | null;
+  // The last trade price of one coin in the default currency, null until the first trade
   price: number | null;
   total_minted: number;
-  // What the signed-in member has of the currency, null without a wallet
+  // What the member has in the wallet, null without a wallet (and for visitors)
   user_balance: number | null;
+  // The coins of the member that wait in open orders: they have left the wallet, but still belong to the member
+  user_reserved: number | null;
 }
 
 export type Currencies = Dict<Currency>;

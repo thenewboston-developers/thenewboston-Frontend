@@ -53,6 +53,31 @@ export const Empty = styled.li`
   text-align: center;
 `;
 
+export const EmptyWalletsToggle = styled.button`
+  background: none;
+  border: none;
+  border-radius: ${radii.medium};
+  color: ${colors.secondary};
+  cursor: pointer;
+  font-family: ${fonts.family.default};
+  font-size: 13px;
+  font-weight: ${fonts.weight.semiBold};
+  padding: 12px;
+  text-align: center;
+  transition: background 0.15s ease;
+  width: 100%;
+
+  &:focus-visible {
+    outline: 2px solid ${colors.palette.blue[500]};
+    outline-offset: -2px;
+  }
+
+  &:hover {
+    background: ${colors.whiteHover};
+    color: ${colors.primary};
+  }
+`;
+
 export const List = styled.ul`
   display: flex;
   flex: 1;
