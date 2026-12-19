@@ -88,6 +88,66 @@ export const Body = styled.div`
   }
 `;
 
+export const ChannelNotice = styled.div`
+  color: ${colors.palette.red[600]};
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 0 16px 10px;
+
+  ${Body} & {
+    padding: 0;
+  }
+`;
+
+export const ChannelPicker = styled.div`
+  align-items: center;
+  display: flex;
+  max-width: 100%;
+  min-width: 0;
+  position: relative;
+
+  svg {
+    color: ${colors.secondary};
+    pointer-events: none;
+    position: absolute;
+    right: 12px;
+  }
+`;
+
+export const ChannelSelect = styled.select`
+  appearance: none;
+  background: ${colors.white};
+  border: 1px solid ${colors.borderDarker};
+  border-radius: ${radii.pill};
+  color: ${colors.primary};
+  cursor: pointer;
+  field-sizing: content;
+  font-family: ${fonts.family.default};
+  font-size: 14px;
+  font-weight: ${fonts.weight.semiBold};
+  height: 38px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0 36px 0 14px;
+  text-overflow: ellipsis;
+
+  &:disabled {
+    color: ${colors.secondary};
+    cursor: default;
+  }
+
+  &:focus-visible {
+    box-shadow: ${shadows.focusRing};
+    outline: none;
+  }
+
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      background: ${colors.whiteHover};
+    }
+  }
+`;
+
 // Covers the form, so nothing in it can be used until the question is answered
 export const Discard = styled.div`
   align-items: center;
@@ -273,6 +333,28 @@ export const Modal = styled(UModal)`
     top: var(--post-form-top, 0);
     transform: none;
     width: 100%;
+  }
+`;
+
+export const PostHeader = styled.div`
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: space-between;
+`;
+
+export const RetryButton = styled.button`
+  background: transparent;
+  border: none;
+  color: ${colors.palette.blue[600]};
+  cursor: pointer;
+  font: inherit;
+  font-weight: ${fonts.weight.semiBold};
+  padding: 0;
+
+  &:hover {
+    text-decoration: underline;
   }
 `;
 

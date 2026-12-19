@@ -1,7 +1,7 @@
 import {ChangeEvent, ClipboardEvent, KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {useDispatch, useSelector} from 'react-redux';
 import {Formik, FormikHelpers, FormikProps} from 'formik';
-import {AtSign, ImagePlus, ImageUp} from 'lucide-react';
+import {AtSign, ChevronDown, ImagePlus, ImageUp} from 'lucide-react';
 
 import Button, {ButtonType} from 'components/Button';
 import EmojiPicker from 'components/EmojiPicker';
@@ -13,6 +13,7 @@ import {usePostImages} from 'hooks';
 import {getSelf} from 'selectors/state';
 import {AppDispatch, Post, SFC, UserReadSerializer} from 'types';
 import {analyticsArea, analyticsTarget} from 'utils/analyticsAttributes';
+import {getDirectMessageError, MESSAGE_MAX_LENGTH} from 'utils/directMessages';
 import {handleFormikAPIError} from 'utils/forms';
 import {getPostImagesErrorMessage} from 'utils/postImages';
 import {insertText, moveCaret} from 'utils/textFields';
@@ -20,6 +21,7 @@ import {displayErrorToast, displayToast} from 'utils/toasts';
 import {extractYouTubeVideoId} from 'utils/youtube';
 
 import * as S from './Styles';
+import usePostChannel from './usePostChannel';
 
 export interface PostModalProps {
   close(): void;
@@ -31,6 +33,7 @@ interface FormValues {
 }
 
 const hasFiles = (event: DragEvent): boolean => Array.from(event.dataTransfer?.types || []).includes('Files');
+const IMAGE_NOTE = 'Images are only available in #general.';
 
 /**
  * The form a post is written and edited in. It is laid out like the post it makes: the author, the text, the images.
@@ -52,6 +55,8 @@ const PostModal: SFC<PostModalProps> = ({className, close, post}) => {
     uploadProgress,
   } = usePostImages(post?.images);
   const addFilesRef = useRef<(files: File[]) => void>(() => undefined);
+  const destination = usePostChannel(!!post);
+  const {channel} = destination;
   const dispatch = useDispatch<AppDispatch>();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const formikRef = useRef<FormikProps<FormValues>>(null);
@@ -63,7 +68,16 @@ const PostModal: SFC<PostModalProps> = ({className, close, post}) => {
 
   const initialValues = useMemo((): FormValues => ({content: post?.content || ''}), [post?.content]);
 
-  const canAddImages = images.length < MAX_POST_IMAGES;
+  const canAddImages = !channel && images.length < MAX_POST_IMAGES;
+  const imageRestriction = channel ? IMAGE_NOTE : `A post can have up to ${MAX_POST_IMAGES} images`;
+
+  const channelError = ({content}: FormValues) => {
+    if (!channel) return null;
+    if (images.length) return 'Remove the images or switch back to #general to post them.';
+    if (content.length <= MESSAGE_MAX_LENGTH) return null;
+    const excess = Array.from(content.trim()).length - MESSAGE_MAX_LENGTH;
+    return excess > 0 ? `Shorten your post by ${excess} ${excess === 1 ? 'character' : 'characters'}.` : null;
+  };
 
   // A post has text, images or both
   const hasContent = (values: FormValues): boolean => !!values.content.trim() || images.length > 0;
@@ -74,6 +88,10 @@ const PostModal: SFC<PostModalProps> = ({className, close, post}) => {
   };
 
   const addFiles = (files: File[]) => {
+    if (channel) {
+      displayErrorToast(IMAGE_NOTE);
+      return;
+    }
     const imageFiles = files.filter((file) => file.type.startsWith('image/'));
 
     if (!imageFiles.length) {
@@ -225,6 +243,18 @@ const PostModal: SFC<PostModalProps> = ({className, close, post}) => {
   };
 
   const handleSubmit = async (values: FormValues, helpers: FormikHelpers<FormValues>): Promise<void> => {
+    if (!destination.ready || channelError(values) || !hasContent(values)) return;
+    if (channel) {
+      try {
+        await destination.sendToChannel(channel.id, values.content.trim());
+        displayToast(`Posted in #${channel.name}`, ToastType.SUCCESS);
+        closeForm();
+      } catch (error) {
+        displayErrorToast(getDirectMessageError(error, `Couldn’t post in #${channel.name}. Please try again.`));
+      }
+      return;
+    }
+
     const verb = post ? 'updating' : 'creating';
 
     try {
@@ -244,7 +274,7 @@ const PostModal: SFC<PostModalProps> = ({className, close, post}) => {
         displayToast('Post updated!', ToastType.SUCCESS);
       } else {
         await dispatch(createPost(requestData));
-        displayToast('Post created!', ToastType.SUCCESS);
+        displayToast('Posted in #general', ToastType.SUCCESS);
       }
 
       closeForm();
@@ -261,12 +291,42 @@ const PostModal: SFC<PostModalProps> = ({className, close, post}) => {
   };
 
   const canSubmit = ({isSubmitting, values}: FormikProps<FormValues>): boolean => {
-    return !isSubmitting && hasContent(values) && (!post || hasChanges(values));
+    return (
+      !isSubmitting && destination.ready && !channelError(values) && hasContent(values) && (!post || hasChanges(values))
+    );
   };
 
   const openFilePicker = useCallback(() => {
     fileInputRef.current?.click();
   }, []);
+
+  const renderChannelPicker = (isSubmitting: boolean) => {
+    if (post) return null;
+    return (
+      <S.ChannelPicker>
+        <S.ChannelSelect
+          aria-label="Post in"
+          disabled={destination.loading || isSubmitting}
+          onChange={(event) => destination.setSelection(event.target.value)}
+          title={destination.ready ? `Post in #${channel?.name ?? 'general'}` : 'Post in'}
+          value={destination.selection}
+        >
+          {!destination.selection && (
+            <option disabled value="">
+              {destination.loading ? 'Loading…' : 'Choose channel'}
+            </option>
+          )}
+          <option value="general">#general</option>
+          {destination.channels.map(({id, name}) => (
+            <option key={id} value={id}>
+              #{name}
+            </option>
+          ))}
+        </S.ChannelSelect>
+        <ChevronDown aria-hidden size={16} />
+      </S.ChannelPicker>
+    );
+  };
 
   const renderDiscardConfirmation = () => {
     if (!isConfirmingDiscard) return null;
@@ -321,28 +381,43 @@ const PostModal: SFC<PostModalProps> = ({className, close, post}) => {
   };
 
   return (
-    <S.Modal className={className} close={handleClose} header={post ? 'Edit post' : 'New post in #general'}>
+    <S.Modal className={className} close={handleClose} header={post ? 'Edit post' : 'New Post'}>
       <Formik initialValues={initialValues} innerRef={formikRef} onSubmit={handleSubmit}>
         {(formik) => {
           const {errors, isSubmitting, setFieldValue, touched, values} = formik;
+          const warning = channelError(values);
 
           return (
             <S.Form {...analyticsArea('post_form')} onKeyDown={(event) => handleKeyDown(event, formik)}>
               <S.Main inert={isConfirmingDiscard}>
                 <S.Body>
-                  <S.Author>
-                    <S.Avatar size="40px" src={self.avatar} />
-                    <S.AuthorText>
-                      <S.AuthorName>{self.username}</S.AuthorName>
-                      <S.AuthorNote>Visible to everyone</S.AuthorNote>
-                    </S.AuthorText>
-                  </S.Author>
+                  <S.PostHeader>
+                    <S.Author>
+                      <S.Avatar size="40px" src={self.avatar} />
+                      <S.AuthorText>
+                        <S.AuthorName>{self.username}</S.AuthorName>
+                        <S.AuthorNote>
+                          {destination.ready && (channel ? 'Visible to signed-in users' : 'Visible to everyone')}
+                        </S.AuthorNote>
+                      </S.AuthorText>
+                    </S.Author>
+                    {renderChannelPicker(isSubmitting)}
+                  </S.PostHeader>
+                  {destination.failed && (
+                    <S.ChannelNotice role="alert">
+                      Couldn’t load your channels.{' '}
+                      <S.RetryButton disabled={isSubmitting} onClick={destination.retry} type="button">
+                        Try again
+                      </S.RetryButton>
+                    </S.ChannelNotice>
+                  )}
                   <S.Textarea
                     ariaLabel="What's on your mind?"
                     autoFocus
                     autoGrow
                     errors={errors as {[field: string]: string}}
                     initialMentionedUsers={post?.mentioned_users || []}
+                    mentionsEnabled={destination.ready && !channel}
                     name="content"
                     onChange={(e) => setFieldValue('content', e.target.value)}
                     onMentionedUsersChange={setMentionedUsers}
@@ -355,6 +430,7 @@ const PostModal: SFC<PostModalProps> = ({className, close, post}) => {
                   />
                   {renderVideoNote(values.content)}
                   <PostImagesInput
+                    canAdd={!channel}
                     disabled={isSubmitting}
                     failedImageKey={failedImageKey}
                     images={images}
@@ -366,6 +442,7 @@ const PostModal: SFC<PostModalProps> = ({className, close, post}) => {
                   />
                 </S.Body>
 
+                {warning && <S.ChannelNotice role="status">{warning}</S.ChannelNotice>}
                 <S.Footer>
                   <S.Tools>
                     <S.ToolButton
@@ -373,7 +450,7 @@ const PostModal: SFC<PostModalProps> = ({className, close, post}) => {
                       aria-label="Add images"
                       disabled={!canAddImages || isSubmitting}
                       onClick={openFilePicker}
-                      title={canAddImages ? 'Add images' : `A post can have up to ${MAX_POST_IMAGES} images`}
+                      title={canAddImages ? 'Add images' : imageRestriction}
                       type="button"
                     >
                       <ImagePlus aria-hidden size={20} strokeWidth={2} />
@@ -386,16 +463,18 @@ const PostModal: SFC<PostModalProps> = ({className, close, post}) => {
                       setFieldValue={setFieldValue}
                       value={values.content}
                     />
-                    <S.ToolButton
-                      {...analyticsTarget('mention')}
-                      aria-label="Mention someone"
-                      disabled={isSubmitting}
-                      onClick={() => handleMentionClick(formik)}
-                      title="Mention someone"
-                      type="button"
-                    >
-                      <AtSign aria-hidden size={20} strokeWidth={2} />
-                    </S.ToolButton>
+                    {!channel && (
+                      <S.ToolButton
+                        {...analyticsTarget('mention')}
+                        aria-label="Mention someone"
+                        disabled={isSubmitting}
+                        onClick={() => handleMentionClick(formik)}
+                        title="Mention someone"
+                        type="button"
+                      >
+                        <AtSign aria-hidden size={20} strokeWidth={2} />
+                      </S.ToolButton>
+                    )}
                   </S.Tools>
                   <S.Status aria-live="polite">{renderStatus()}</S.Status>
                   <Button
@@ -423,9 +502,7 @@ const PostModal: SFC<PostModalProps> = ({className, close, post}) => {
               {isDraggingFiles && !isConfirmingDiscard ? (
                 <S.DropZone>
                   <ImageUp aria-hidden size={32} strokeWidth={1.75} />
-                  <span>
-                    {canAddImages ? 'Drop images to add them' : `A post can have up to ${MAX_POST_IMAGES} images`}
-                  </span>
+                  <span>{canAddImages ? 'Drop images to add them' : imageRestriction}</span>
                 </S.DropZone>
               ) : null}
 

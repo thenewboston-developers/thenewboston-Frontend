@@ -9,6 +9,7 @@ import {PostImageDraft, PostImageUploadProgress, SFC} from 'types';
 import * as S from './Styles';
 
 export interface PostImagesInputProps {
+  canAdd?: boolean;
   disabled?: boolean;
   // The image whose upload failed
   failedImageKey?: string | null;
@@ -51,6 +52,7 @@ const prefersReducedMotion = (): boolean => {
  * one (mouse and pen) or with its arrow buttons (touch and keyboard).
  */
 const PostImagesInput: SFC<PostImagesInputProps> = ({
+  canAdd = true,
   className,
   disabled = false,
   failedImageKey = null,
@@ -288,7 +290,7 @@ const PostImagesInput: SFC<PostImagesInputProps> = ({
             </S.Tile>
           );
         })}
-        {images.length < MAX_POST_IMAGES ? (
+        {canAdd && images.length < MAX_POST_IMAGES ? (
           <S.AddTile aria-label="Add images" disabled={disabled} onClick={handleAddClick} type="button">
             <Plus aria-hidden size={22} strokeWidth={2} />
             <span>Add</span>

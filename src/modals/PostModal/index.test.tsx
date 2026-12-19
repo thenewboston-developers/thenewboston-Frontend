@@ -3,6 +3,7 @@ import {createRoot, Root} from 'react-dom/client';
 import {useDispatch, useSelector} from 'react-redux';
 
 import {createPostImage} from 'api/postImages';
+import {getPostOptions, sendRoomMessage} from 'api/rooms';
 import {searchUsers} from 'api/userSearch';
 import {createPost, updatePost} from 'dispatchers/posts';
 import {Post} from 'types';
@@ -11,6 +12,7 @@ import PostModal from '.';
 
 jest.mock('axios', () => ({}));
 jest.mock('api/postImages', () => ({createPostImage: jest.fn()}));
+jest.mock('api/rooms', () => ({getPostOptions: jest.fn(), sendRoomMessage: jest.fn()}));
 jest.mock('api/userSearch', () => ({searchUsers: jest.fn()}));
 jest.mock('dispatchers/posts', () => ({createPost: jest.fn(), updatePost: jest.fn()}));
 jest.mock('react-redux', () => ({useDispatch: jest.fn(), useSelector: jest.fn()}));
@@ -18,6 +20,7 @@ jest.mock('utils/toasts', () => ({displayErrorToast: jest.fn(), displayToast: je
 
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
 
+const channels = [{id: 7, name: 'bonsai'}];
 const post = {
   content: 'Old text',
   id: 12,
@@ -31,6 +34,8 @@ let modalRoot: HTMLDivElement;
 let root: Root;
 
 const makeFile = (name: string, type = 'image/png') => new File(['content'], name, {type});
+
+const channelPicker = () => modalRoot.querySelector('select[aria-label="Post in"]') as HTMLSelectElement;
 
 const dialog = () => modalRoot.querySelector('[role="dialog"]') as HTMLElement;
 
@@ -67,6 +72,13 @@ const render = async (postToEdit?: Post) => {
   await act(async () => root.render(<PostModal close={close} post={postToEdit} />));
 };
 
+const selectChannel = async (value: string) => {
+  await act(async () => {
+    channelPicker().value = value;
+    channelPicker().dispatchEvent(new Event('change', {bubbles: true}));
+  });
+};
+
 const type = async (text: string) => {
   const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
   await act(async () => {
@@ -88,6 +100,7 @@ beforeEach(() => {
   modalRoot.id = 'modal-root';
   document.body.append(container, modalRoot);
   root = createRoot(container);
+  jest.mocked(getPostOptions).mockResolvedValue({channels, last_channel_id: null});
   (createPost as jest.Mock).mockImplementation((data) => ({data, type: 'createPost'}));
   (updatePost as jest.Mock).mockImplementation((id, data) => ({data, id, type: 'updatePost'}));
   (searchUsers as jest.Mock).mockResolvedValue([]);
@@ -107,11 +120,123 @@ describe('PostModal', () => {
   it('starts in the text with nothing to post yet', async () => {
     await render();
 
-    expect(dialog()).toHaveTextContent('New post');
+    expect(dialog()).toHaveTextContent('New Post');
     expect(dialog()).toHaveTextContent('bucky');
+    expect(channelPicker()).toHaveValue('general');
+    expect(channelPicker().selectedOptions[0]).toHaveTextContent('#general');
     expect(document.activeElement).toBe(textarea());
     expect(submitButton()).toHaveTextContent('Post');
     expect(submitButton()).toBeDisabled();
+  });
+
+  it('starts in the last channel and keeps the draft when switching to #general', async () => {
+    jest.mocked(getPostOptions).mockResolvedValueOnce({channels, last_channel_id: 7});
+    await render();
+    expect(channelPicker().selectedOptions[0]).toHaveTextContent('#bonsai');
+    await type('Hello everyone');
+    await selectChannel('general');
+    expect(textarea().value).toBe('Hello everyone');
+    await click(submitButton());
+
+    expect(createPost).toHaveBeenCalledWith({content: 'Hello everyone', image_ids: []});
+    expect(sendRoomMessage).not.toHaveBeenCalled();
+  });
+
+  it('sends only to the chosen channel and reuses the retry id only for the same text', async () => {
+    const send = jest.mocked(sendRoomMessage);
+    send.mockRejectedValueOnce(new Error('Timeout')).mockRejectedValueOnce(new Error('Timeout'));
+    await render();
+    await selectChannel('7');
+    await type('My maple');
+    await click(submitButton());
+    expect(send).toHaveBeenCalledWith(7, {client_id: expect.any(String), content: 'My maple'});
+    expect(close).not.toHaveBeenCalled();
+    expect(textarea().value).toBe('My maple');
+    await click(submitButton());
+    expect(send.mock.calls[1]).toEqual(send.mock.calls[0]);
+
+    await type('My juniper');
+    await pressKey(textarea(), {ctrlKey: true, key: 'Enter'});
+    expect(send).toHaveBeenLastCalledWith(7, {client_id: expect.any(String), content: 'My juniper'});
+    expect(send.mock.calls[2][1].client_id).not.toBe(send.mock.calls[0][1].client_id);
+    expect(createPost).not.toHaveBeenCalled();
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for a destination and keeps the draft when retrying a failed lookup', async () => {
+    let fail: () => void;
+    jest
+      .mocked(getPostOptions)
+      .mockReturnValueOnce(
+        new Promise((_, reject) => {
+          fail = () => reject(new Error('Offline'));
+        }),
+      )
+      .mockResolvedValueOnce({channels, last_channel_id: 7});
+    await render();
+    await type('Ready to send');
+    expect(submitButton()).toBeDisabled();
+    await pressKey(textarea(), {key: 'Enter', metaKey: true});
+    expect(createPost).not.toHaveBeenCalled();
+    expect(sendRoomMessage).not.toHaveBeenCalled();
+
+    await act(async () => fail());
+    expect(submitButton()).toBeDisabled();
+    await click(buttonWithText('Try again'));
+    expect(channelPicker()).toHaveValue('7');
+    expect(textarea().value).toBe('Ready to send');
+    expect(submitButton()).toBeEnabled();
+  });
+
+  it('keeps images when switching channels and never sends a draft without its attachments', async () => {
+    await render();
+    await type('Tree update');
+    await pickFiles([makeFile('photo.png')]);
+    await selectChannel('7');
+    expect(submitButton()).toBeDisabled();
+    await pressKey(textarea(), {key: 'Enter', metaKey: true});
+    expect(sendRoomMessage).not.toHaveBeenCalled();
+    expect(createPostImage).not.toHaveBeenCalled();
+    await selectChannel('general');
+    expect(dialog().querySelectorAll('img[alt^="Image"]')).toHaveLength(1);
+    expect(submitButton()).toBeEnabled();
+  });
+
+  it('preserves a long draft and enforces the channel character limit', async () => {
+    await render();
+    await type('x'.repeat(4001));
+    await selectChannel('7');
+    expect(textarea().value).toHaveLength(4001);
+    expect(submitButton()).toBeDisabled();
+    await type('x'.repeat(4000));
+    expect(submitButton()).toBeEnabled();
+  });
+
+  it('treats @names as plain text in channels and restores mentions in #general', async () => {
+    await render();
+    await selectChannel('7');
+    await type('hi @sam');
+    expect(searchUsers).not.toHaveBeenCalled();
+    expect(dialog().querySelector('button[aria-label="Add images"]')).toBeDisabled();
+    await selectChannel('general');
+    expect(searchUsers).toHaveBeenCalledWith('sam');
+    expect(textarea().value).toBe('hi @sam');
+  });
+
+  it('keeps an explicit choice of #general when the channel list recovers', async () => {
+    jest
+      .mocked(getPostOptions)
+      .mockRejectedValueOnce(new Error('Offline'))
+      .mockResolvedValueOnce({channels, last_channel_id: 7});
+    await render();
+    await type('Hello');
+    expect(submitButton()).toBeDisabled();
+    await selectChannel('general');
+    expect(submitButton()).toBeEnabled();
+    await click(buttonWithText('Try again'));
+    expect(channelPicker()).toHaveValue('general');
+    await click(submitButton());
+    expect(createPost).toHaveBeenCalledWith({content: 'Hello', image_ids: []});
   });
 
   it('posts what was written', async () => {
@@ -256,6 +381,8 @@ describe('PostModal', () => {
     await render(post);
 
     expect(dialog()).toHaveTextContent('Edit post');
+    expect(getPostOptions).not.toHaveBeenCalled();
+    expect(channelPicker()).toBeNull();
     expect(textarea().value).toBe('Old text');
     expect(dialog().querySelectorAll('img[alt^="Image"]')).toHaveLength(1);
     expect(submitButton()).toHaveTextContent('Save');
