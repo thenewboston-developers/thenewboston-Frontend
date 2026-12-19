@@ -115,8 +115,9 @@ const Rules = ({career}: {career: TribesCareer}) => {
             ))}
           </S.Lines>
           <S.Hint style={{marginTop: 8}}>
-            Bonuses never add more than your own work earned in that tournament, and a placing only counts when your
-            country finished ahead of another.
+            A placing or an award adds a share of the XP your own work earned in that tournament, so it is worth more
+            the more you did. Bonuses never add more than that work earned, and a placing only counts when your country
+            finished ahead of another.
           </S.Hint>
         </div>
       </S.Rules>

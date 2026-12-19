@@ -192,6 +192,9 @@ const minutes = (value: number) => {
   return plural(value, 'minute');
 };
 
+// A bonus that grows with what the player did: "15% of your work XP"
+const share = (percent: number) => `${count(percent)}% of your work XP`;
+
 // The rules of XP in plain words, from the figures the server plays by
 export const ruleLines = (rules: TribesCareerRules): {bonuses: RuleLine[]; work: RuleLine[]} => {
   const perHour = Math.round(60 / Math.max(rules.work_minutes_per_xp, 1));
@@ -200,9 +203,9 @@ export const ruleLines = (rules: TribesCareerRules): {bonuses: RuleLine[]; work:
       {label: 'Finishing a tournament as a citizen', value: xp(rules.finished)},
       ...rules.places.map((place) => ({
         label: `Your country places ${ordinal(place.rank)}`,
-        value: xp(place.xp),
+        value: share(place.percent),
       })),
-      {label: 'Each award you win or share', value: xp(rules.award)},
+      {label: 'Each award you win or share', value: share(rules.award_percent)},
     ],
     work: [
       {label: 'Crafting, building, weapons and defenses', value: `${xp(perHour)} per hour of work`},

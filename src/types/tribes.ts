@@ -92,10 +92,12 @@ export interface TribesCareerEntry {
   xp: Record<TribesCareerSource | 'total', number>;
 }
 export interface TribesCareerRules {
-  award: number;
+  // What each award adds, as a percentage of the XP the player's own work earned in that tournament
+  award_percent: number;
   finished: number;
   gather_minutes: number;
-  places: {rank: number; xp: number}[];
+  // What a final place adds, as a percentage of the XP the player's own work earned in that tournament
+  places: {percent: number; rank: number}[];
   settle_minutes: number;
   // The title held from each level on, and the XP at which that level begins
   titles: {level: number; title: string; xp: number}[];

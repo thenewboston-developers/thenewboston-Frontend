@@ -16,13 +16,13 @@ import {
 } from './model';
 
 const rules: TribesCareerRules = {
-  award: 250,
+  award_percent: 5,
   finished: 250,
   gather_minutes: 6,
   places: [
-    {rank: 1, xp: 1000},
-    {rank: 2, xp: 500},
-    {rank: 3, xp: 250},
+    {percent: 15, rank: 1},
+    {percent: 10, rank: 2},
+    {percent: 5, rank: 3},
   ],
   settle_minutes: 120,
   titles: [
@@ -93,10 +93,10 @@ test('the rules are told from the figures the server plays by', () => {
   ]);
   expect(lines.bonuses).toEqual([
     {label: 'Finishing a tournament as a citizen', value: '250 XP'},
-    {label: 'Your country places 1st', value: '1,000 XP'},
-    {label: 'Your country places 2nd', value: '500 XP'},
-    {label: 'Your country places 3rd', value: '250 XP'},
-    {label: 'Each award you win or share', value: '250 XP'},
+    {label: 'Your country places 1st', value: '15% of your work XP'},
+    {label: 'Your country places 2nd', value: '10% of your work XP'},
+    {label: 'Your country places 3rd', value: '5% of your work XP'},
+    {label: 'Each award you win or share', value: '5% of your work XP'},
   ]);
   expect(titleAt(rules, 3)).toBe('Homesteader');
   expect(titleAt(rules, 9)).toBe('Pioneer');

@@ -1054,8 +1054,9 @@ const Guide = ({catalog}: {catalog?: TribesState['catalog']}) => {
               </li>
               <li>
                 The end adds bonuses for finishing as a citizen, for your country placing in the top three ahead of
-                another country, and for each award. Bonuses never add more than your own work earned in that
-                tournament, so every citizen has to pitch in.
+                another country, and for each award. A placing or an award adds a share of the XP your own work earned,
+                so it is worth more the more you did. Bonuses never add more than that work earned in the tournament, so
+                every citizen has to pitch in.
               </li>
               <li>
                 XP raises your level and your title, from Newcomer to Founder. It is never spent or lost, and it gives
