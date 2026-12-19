@@ -22,7 +22,10 @@ const BottomNav: SFC = ({className}) => {
   const location = useLocation();
   const navigate = useNavigate();
   const self = useSelector(getSelf);
+  const profilePath = `/profile/${self.id}`;
 
+  // The bar has room for five. A member checks their coins more often than their own profile, so the wallet is on
+  // the bar and the profile is one tap further away
   const popupOptions: PopupMenuOption[] = [
     {
       icon: Coins,
@@ -31,10 +34,10 @@ const BottomNav: SFC = ({className}) => {
       onClick: () => navigate('/currencies'),
     },
     {
-      icon: Wallet,
-      isActive: isPathActive(location.pathname, '/wallets'),
-      label: 'Wallet',
-      onClick: () => navigate('/wallets'),
+      icon: UserRound,
+      isActive: isPathActive(location.pathname, profilePath),
+      label: 'Profile',
+      onClick: () => navigate(profilePath),
     },
     {
       icon: LogOut,
@@ -71,7 +74,7 @@ const BottomNav: SFC = ({className}) => {
       <MenuItem icon={Bell} rootPath="/notifications" text="Notifications" to="/notifications">
         <BadgeCount />
       </MenuItem>
-      <MenuItem icon={UserRound} rootPath={`/profile/${self.id}`} text="Profile" to={`/profile/${self.id}`} />
+      <MenuItem icon={Wallet} rootPath="/wallets" text="Wallet" to="/wallets" />
       <PopupMenu isActive={isMoreActive} options={popupOptions}>
         <S.IconWrapper $isActive={isMoreActive}>
           <Ellipsis aria-hidden size={BOTTOM_NAV_ICON_SIZE} strokeWidth={isMoreActive ? 2 : 1.75} />
