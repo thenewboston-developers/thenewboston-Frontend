@@ -40,12 +40,13 @@ const makeStore = () => configureStore({reducer: {directMessages, self: () => ({
 describe('Inbox', () => {
   let container: HTMLDivElement;
   let onCompose: jest.Mock;
+  let onDialog: jest.Mock;
   let root: Root;
   let store: ReturnType<typeof makeStore>;
 
   const button = (name: string) =>
     Array.from(container.querySelectorAll('button')).find(
-      (element) => element.textContent === name || element.getAttribute('aria-label') === name,
+      (element) => element.textContent?.trim() === name || element.getAttribute('aria-label') === name,
     )!;
   const list = (...results: Conversation[]) =>
     act(async () => {
@@ -56,17 +57,28 @@ describe('Inbox', () => {
       root.render(
         <Provider store={store}>
           <MemoryRouter future={{v7_relativeSplatPath: true, v7_startTransition: true}}>
-            <Inbox activeUserId={activeUserId} isComposing={isComposing} onCompose={onCompose} />
+            <Inbox
+              activeRoomId={null}
+              activeUserId={activeUserId}
+              isComposing={isComposing}
+              isGeneral={!activeUserId}
+              listFailed={false}
+              onCompose={onCompose}
+              onDialog={onDialog}
+              onRetry={jest.fn()}
+              rooms={[]}
+            />
           </MemoryRouter>
         </Provider>,
       ),
     );
-  const rows = () => Array.from(container.querySelectorAll('a'));
+  const rows = () => Array.from(container.querySelectorAll('a[data-direct-message]'));
 
   beforeEach(() => {
     jest.useFakeTimers();
     jest.mocked(getConversations).mockImplementation(() => () => Promise.resolve() as never);
     onCompose = jest.fn();
+    onDialog = jest.fn();
     store = makeStore();
     container = document.createElement('div');
     root = createRoot(container);
@@ -114,6 +126,27 @@ describe('Inbox', () => {
     expect(rows()[1].getAttribute('aria-current')).toBeNull();
   });
 
+  it('keeps the public channel and private notes available before the first message and avoids duplicate self rows', async () => {
+    await render(1);
+    expect(container.querySelector('a[href="/"]')).toHaveTextContent('general');
+    expect(container.querySelector('a[href="/messages/1"]')).toHaveTextContent('Saved messages');
+    await list(conversation(1, 'me'));
+    expect(container.querySelectorAll('a[href="/messages/1"]')).toHaveLength(1);
+    expect(container.querySelector('[aria-current="page"]')).toHaveTextContent('Saved messages');
+  });
+
+  it('offers separate controls to start a direct chat, invite a group or create and browse channels', async () => {
+    await render();
+    await act(async () => {
+      button('Browse channels').click();
+      button('Create channel').click();
+      button('Create group chat').click();
+      button('New direct message').click();
+    });
+    expect(onDialog.mock.calls).toEqual([['browse'], ['channel'], ['group']]);
+    expect(onCompose).toHaveBeenCalledWith(true);
+  });
+
   it('shows who is connected and who is typing', async () => {
     await render();
     await list(conversation(2, 'ada', {user: {...conversation(2, 'ada').user, is_online: true}}));
@@ -128,7 +161,7 @@ describe('Inbox', () => {
     await render();
     await list();
 
-    expect(container).toHaveTextContent('No messages yet');
+    expect(container).toHaveTextContent('No direct messages yet');
     await act(async () => button('Write a message').click());
     expect(onCompose).toHaveBeenCalledWith(true);
   });

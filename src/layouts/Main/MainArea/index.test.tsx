@@ -13,7 +13,7 @@ jest.mock('react-dom', () => ({...jest.requireActual('react-dom'), preload: jest
 jest.mock('api/assetPairs', () => ({getAssetPair: jest.fn(async () => ({id: 12, primary_currency: {id: 7}}))}));
 jest.mock('components/Logout', () => () => null);
 jest.mock('components/RequireAuthentication', () => () => null);
-jest.mock('pages/Feed', () => () => null);
+jest.mock('pages/Messages', () => () => null);
 jest.mock('pages/Games', () => () => null);
 jest.mock('pages/Tribes/Tournaments', () => () => <p>Tournament list</p>);
 jest.mock('pages/Tribes', () => () => <p>Full game</p>);
@@ -35,6 +35,21 @@ const Location = () => {
     </output>
   );
 };
+
+it.each([
+  ['/', '#general | Chats'],
+  ['/feed', '#general | Chats'],
+  ['/messages', 'Chats'],
+  ['/messages/rooms/7', 'Chats'],
+  ['/messages/7', 'Saved messages | Chats'],
+  ['/messages/8', 'Sam | Chats'],
+])('uses consistent chat titles for %s', (path, title) => {
+  const state = {
+    directMessages: {conversations: {8: {user: {username: 'Sam'}}}},
+    self: {id: 7},
+  } as unknown as RootState;
+  expect(getPageTitle(path, '', state)).toBe(`${title} | thenewboston`);
+});
 
 it.each([
   ['/battleship', '/shoal-survey/home', 'Shoal Survey'],

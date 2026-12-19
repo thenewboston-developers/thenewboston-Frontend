@@ -1,4 +1,4 @@
-import {PATH_GAMES} from 'constants/paths';
+import {PATH_GAMES, PATH_HOME, PATH_MESSAGES} from 'constants/paths';
 
 /**
  * Determines whether a navigation item should be shown as active for the current location.
@@ -6,6 +6,9 @@ import {PATH_GAMES} from 'constants/paths';
  * but not on "/profile/12".
  */
 export const isPathActive = (pathname: string, rootPath: string): boolean => {
+  if (rootPath === PATH_HOME) {
+    return pathname === PATH_HOME || pathname === PATH_MESSAGES || pathname.startsWith(`${PATH_MESSAGES}/`);
+  }
   const sectionPaths =
     rootPath === PATH_GAMES
       ? [

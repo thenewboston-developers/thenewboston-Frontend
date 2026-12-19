@@ -60,6 +60,13 @@ export const Container = styled.div`
 
   @media (max-width: ${breakpoints.mini}) {
     max-width: none;
+
+    &:focus-within {
+      background: ${colors.white};
+      left: 12px;
+      position: absolute;
+      right: 12px;
+    }
   }
 `;
 
