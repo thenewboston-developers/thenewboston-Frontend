@@ -2,7 +2,7 @@ import {useCallback, useState} from 'react';
 import {useDispatch, useSelector} from 'react-redux';
 import {useNavigate} from 'react-router-dom';
 import {mdiDotsVertical} from '@mdi/js';
-import {ArrowLeft, Bookmark} from 'lucide-react';
+import {ArrowLeft} from 'lucide-react';
 
 import Avatar from 'components/Avatar';
 import DropdownMenu from 'components/DropdownMenu';
@@ -17,13 +17,13 @@ import {analyticsArea} from 'utils/analyticsAttributes';
 import {getDirectMessageError} from 'utils/directMessages';
 import {displayErrorToast} from 'utils/toasts';
 
+import {You} from '../Inbox/Styles';
 import useDirectMessageSync from '../useDirectMessageSync';
 
 import * as S from './Styles';
 import Timeline from './Timeline';
 
 export interface ThreadProps {
-  // The signed-in member opens Saved messages with their own id
   userId: number;
 }
 
@@ -35,13 +35,14 @@ const Thread: SFC<ThreadProps> = ({className, userId}) => {
     (state: RootState) => state.directMessages.conversations[userId],
   );
   const dispatch = useDispatch<AppDispatch>();
-  const isSelf = useSelector(getSelf).id === userId;
   const navigate = useNavigate();
+  const self = useSelector(getSelf);
   const thread: DirectMessageThread | undefined = useSelector(
     (state: RootState) => state.directMessages.threads[userId],
   );
   const typingUntil: number | undefined = useSelector((state: RootState) => state.directMessages.typing[userId]);
-  const name = conversation?.user.username ?? '';
+  const isSelf = self.id === userId;
+  const name = (isSelf ? self.username : null) ?? conversation?.user.username ?? '';
 
   const load = useCallback(async () => {
     try {
@@ -134,13 +135,11 @@ const Thread: SFC<ThreadProps> = ({className, userId}) => {
     if (isSelf) {
       return (
         <>
-          <S.SavedIcon>
-            <Bookmark aria-hidden size={21} />
-          </S.SavedIcon>
-          <S.MemberText>
-            <S.Name>Saved messages</S.Name>
-            <S.Status $isTyping={false}>Only you</S.Status>
-          </S.MemberText>
+          <Avatar fallbackName={name} size="40px" src={self.avatar} />
+          <S.Name>
+            {name || 'You'}
+            {name && <You> (you)</You>}
+          </S.Name>
         </>
       );
     }

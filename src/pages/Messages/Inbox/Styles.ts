@@ -115,12 +115,6 @@ export const Notice = styled.div`
   text-align: center;
 `;
 
-export const NoticeTitle = styled.strong`
-  color: ${colors.primary};
-  font-family: ${fonts.family.navigation};
-  font-size: 14px;
-`;
-
 export const Online = styled.span`
   background: ${colors.palette.green[600]};
   border: 2px solid ${colors.white};
@@ -289,4 +283,10 @@ export const UnreadDot = styled.span`
   flex-shrink: 0;
   height: 9px;
   width: 9px;
+`;
+
+export const You = styled.span`
+  color: ${colors.secondary};
+  font-size: 0.9em;
+  font-weight: ${fonts.weight.regular};
 `;

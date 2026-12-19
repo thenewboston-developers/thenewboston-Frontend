@@ -6,11 +6,13 @@ import {MemoryRouter, Route, Routes} from 'react-router-dom';
 import {getPostLikes} from 'api/postLikes';
 import {getWallets} from 'api/wallets';
 import {deletePost, likePost, unlikePost} from 'dispatchers/posts';
+import {colors} from 'styles';
 import {Currency, Post as PostData, UserReadSerializer} from 'types';
 
 jest.mock('axios', () => ({}));
 jest.mock('api/postLikes', () => ({getPostLikes: jest.fn()}));
 jest.mock('api/wallets', () => ({getWallets: jest.fn()}));
+jest.mock('components/SaveButton');
 jest.mock('dispatchers/posts', () => ({deletePost: jest.fn(), likePost: jest.fn(), unlikePost: jest.fn()}));
 jest.mock('react-redux', () => ({useDispatch: jest.fn(), useSelector: jest.fn()}));
 jest.mock('utils/analytics', () => ({captureAnalyticsEvent: jest.fn()}));
@@ -118,6 +120,15 @@ afterAll(() => {
 });
 
 describe('Messages in the home feed', () => {
+  it('lets a reader bookmark a post and each visible reply independently', async () => {
+    await render();
+    expect(button('Save for later')).toHaveAttribute('data-save', `post:${post.id}`);
+    expect(container.querySelectorAll('[data-save]')).toHaveLength(1);
+    await openComments();
+    expect(container.querySelector(`[data-save="comment:${reply.id}"]`)).toBeInTheDocument();
+    expect(container.querySelectorAll('[data-save]')).toHaveLength(2);
+  });
+
   it('names the author and the time, which a message that continues another one goes without', async () => {
     await render();
     expect(container.querySelector('a[href="/profile/1"]:not([aria-hidden])')).toHaveTextContent('maya');
@@ -173,7 +184,9 @@ describe('Messages in the home feed', () => {
     });
     expect(container.querySelector('a[href="/profile/1"]:not([aria-hidden])')).toHaveTextContent('maya');
     expect(container.querySelector('a[href="/profile/2"]')).toHaveTextContent('@omar');
-    expect(container.querySelector('a[href="https://youtu.be/abc123"]')).toHaveAttribute('target', '_blank');
+    const link = container.querySelector('a[href="https://youtu.be/abc123"]');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveStyle({color: colors.palette.blue[400], textDecoration: 'none'});
     expect(container.querySelector('iframe')).toBeNull();
     await click(button('Play YouTube video'));
     expect(container.querySelector('iframe')).toHaveAttribute('src', 'https://www.youtube.com/embed/abc123?autoplay=1');

@@ -11,6 +11,8 @@ import {SFC} from 'types';
 import {analyticsArea, analyticsTarget} from 'utils/analyticsAttributes';
 import {getMessagesPath} from 'utils/directMessages';
 
+import {You} from '../Inbox/Styles';
+
 import * as S from './Styles';
 
 export interface NewMessageProps {
@@ -125,12 +127,12 @@ const NewMessage: SFC<NewMessageProps> = ({className, onClose}) => {
       </S.Field>
       <S.Results aria-live="polite">
         {showSelf && (
-          <S.Result {...analyticsTarget('saved_messages')} onClick={() => handlePick(selfId)} type="button">
+          <S.Result {...analyticsTarget('pick_member')} onClick={() => handlePick(selfId)} type="button">
             <Avatar fallbackName={username ?? undefined} size="40px" src={avatar} />
-            <S.ResultText>
-              <S.ResultName>Message yourself</S.ResultName>
-              {username && <S.Handle>@{username}</S.Handle>}
-            </S.ResultText>
+            <S.ResultName>
+              {username || 'You'}
+              {username && <You> (you)</You>}
+            </S.ResultName>
           </S.Result>
         )}
         {renderResults()}

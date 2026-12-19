@@ -2,6 +2,7 @@ import {useEffect} from 'react';
 import {useDispatch, useSelector} from 'react-redux';
 import {useLocation} from 'react-router-dom';
 
+import SavedItemsProvider from 'components/SaveButton/Provider';
 import {checkForDeploymentUpdate} from 'dispatchers/frontendDeployments';
 import {getNotifications} from 'dispatchers/notifications';
 import {useIsAuthenticated, useIsMobile} from 'hooks';
@@ -51,7 +52,13 @@ const Main: SFC = ({className}) => {
     <S.Container $isMobile={isMobile} className={className}>
       {!isMobile && <LeftNav />}
       <S.MainArea>
-        <MainArea />
+        {isAuthenticated ? (
+          <SavedItemsProvider key={self.id}>
+            <MainArea />
+          </SavedItemsProvider>
+        ) : (
+          <MainArea />
+        )}
       </S.MainArea>
       {isMobile && <BottomNav />}
       {shouldShowFloatingButton && <FloatingCreatePostButton />}

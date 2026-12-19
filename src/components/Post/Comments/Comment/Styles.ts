@@ -1,7 +1,6 @@
 import {Link as ULink} from 'react-router-dom';
 import styled, {css, keyframes} from 'styled-components';
 
-import UDropdownMenu from 'components/DropdownMenu';
 import UPriceMini from 'components/PriceMini';
 import {colors, fonts, radii, shadows} from 'styles';
 
@@ -15,6 +14,19 @@ const highlightRing = keyframes`
 
   to {
     box-shadow: 0 0 0 2px transparent;
+  }
+`;
+
+// Keep the menu at the right edge so it has room to open leftwards, even on narrow screens.
+export const Actions = styled.div`
+  align-items: center;
+  display: flex;
+  flex-shrink: 0;
+  margin-left: auto;
+  margin-top: 2px;
+
+  &:empty {
+    display: none;
   }
 `;
 
@@ -74,13 +86,6 @@ export const Date = styled.div`
 // Purely decorative separator (hidden from assistive technology), so it can stay lighter than the text around it
 export const Dot = styled.div`
   color: ${colors.palette.gray[400]};
-`;
-
-// Pinned to the right edge of the row (the bubble only hugs its content) so the menu, which opens leftwards from the
-// trigger, always has room to open on narrow screens
-export const DropdownMenu = styled(UDropdownMenu)`
-  margin-left: auto;
-  margin-top: 2px;
 `;
 
 export const Main = styled.div`

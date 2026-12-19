@@ -41,12 +41,13 @@ it.each([
   ['/feed', '#general | Chats'],
   ['/messages', 'Chats'],
   ['/messages/rooms/7', 'Chats'],
-  ['/messages/7', 'Saved messages | Chats'],
+  ['/messages/saved', 'Saved | Chats'],
+  ['/messages/7', 'alex (you) | Chats'],
   ['/messages/8', 'Sam | Chats'],
 ])('uses consistent chat titles for %s', (path, title) => {
   const state = {
     directMessages: {conversations: {8: {user: {username: 'Sam'}}}},
-    self: {id: 7},
+    self: {id: 7, username: 'alex'},
   } as unknown as RootState;
   expect(getPageTitle(path, '', state)).toBe(`${title} | thenewboston`);
 });

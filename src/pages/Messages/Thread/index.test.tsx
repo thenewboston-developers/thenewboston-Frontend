@@ -20,6 +20,7 @@ jest.mock('components/DropdownMenu', () => ({options}: {options: {label: string;
   </>
 ));
 jest.mock('components/EmojiPicker', () => () => null);
+jest.mock('components/SaveButton');
 jest.mock('dispatchers/directMessages', () => ({readConversation: jest.fn(), sendDirectMessage: jest.fn()}));
 jest.mock('dispatchers/wallets', () => ({getAllUserWallets: () => () => Promise.resolve([mockWallet])}));
 jest.mock('hooks', () => ({useIsMobile: () => false}));
@@ -55,7 +56,7 @@ describe('Thread', () => {
       reducer: {
         directMessages,
         manager: () => ({activeWallet: mockWallet}),
-        self: () => ({id: 1}),
+        self: () => ({avatar: '/me.png', id: 1, username: 'alex'}),
         wallets: () => ({wallets: {[mockWallet.id]: mockWallet}}),
       },
     });
@@ -71,7 +72,13 @@ describe('Thread', () => {
             last_message: messages[0] ?? null,
             last_read_message_id: 0,
             unread_count: 0,
-            user: {avatar: null, avatar_thumbnail: null, id: userId, is_online: true, username: 'ada'},
+            user: {
+              avatar: null,
+              avatar_thumbnail: null,
+              id: userId,
+              is_online: true,
+              username: userId === 1 ? 'alex' : 'ada',
+            },
             user_last_read_message_id: message.id,
           },
           has_more: false,
@@ -101,9 +108,12 @@ describe('Thread', () => {
 
   it('identifies a private space without profile, block or typing controls before the first note', async () => {
     await render(1);
-    expect(container.querySelector('header')).toHaveTextContent('Saved messages');
-    expect(container).toHaveTextContent('Only you');
-    expect(container).toHaveTextContent('Message yourself');
+    expect(container.querySelector('header')).toHaveTextContent('alex (you)');
+    expect(container.querySelector('header img')).toHaveAttribute('src', '/me.png');
+    expect(container.querySelector('[role="log"]')).toHaveAttribute('aria-label', 'Conversation with alex (you)');
+    expect(container).toHaveTextContent('Only you can read this conversation.');
+    expect(container.querySelector('[aria-label="Send coins"]')).toBeNull();
+    expect(container).not.toHaveTextContent('Saved messages');
     expect(container).not.toHaveTextContent(/Block|Typing|Online|View profile/);
     expect(container.querySelector('[href="/profile/1"]')).toBeNull();
   });
@@ -111,13 +121,14 @@ describe('Thread', () => {
   it('offers editing and deleting own notes without read receipts', async () => {
     await render(1, [message]);
     expect(container).toHaveTextContent(message.content);
+    expect(container.querySelector('[data-save="direct_message:100"]')).not.toBeNull();
     expect(container).not.toHaveTextContent(/Seen|Sent/);
     expect(readConversation).not.toHaveBeenCalled();
     await click('Edit');
     expect(container.querySelector('[aria-label="Edit message"]')).toHaveValue(message.content);
     await click('Cancel');
     await click('Delete');
-    expect(container.querySelector('[role="dialog"]')).toHaveTextContent('saved message');
+    expect(container.querySelector('[role="dialog"]')).toHaveTextContent('This permanently deletes your message.');
   });
 
   it('dispatches a private transfer to the member of the open thread', async () => {

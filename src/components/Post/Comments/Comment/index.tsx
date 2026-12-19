@@ -4,6 +4,8 @@ import {mdiDotsVertical} from '@mdi/js';
 
 import Avatar from 'components/Avatar';
 import ContentWithMentions from 'components/ContentWithMentions';
+import DropdownMenu from 'components/DropdownMenu';
+import SaveButton from 'components/SaveButton';
 import {deleteComment} from 'dispatchers/comments';
 import {ToastType} from 'enums';
 import {useToggle} from 'hooks';
@@ -91,11 +93,6 @@ const Comment: SFC<CommentProps> = ({className, comment, isFirst = false, isHigh
     },
   ];
 
-  const renderDropdownMenu = () => {
-    if (self.id !== owner.id) return null;
-    return <S.DropdownMenu icon={mdiDotsVertical} options={menuOptions} />;
-  };
-
   const renderMetadata = () => {
     return (
       <S.Metadata>
@@ -130,7 +127,10 @@ const Comment: SFC<CommentProps> = ({className, comment, isFirst = false, isHigh
                 <ContentWithMentions content={content} mentionedUsers={mentioned_users || []} />
               </S.Content>
             </S.Bubble>
-            {renderDropdownMenu()}
+            <S.Actions>
+              <SaveButton kind="comment" size={16} targetId={id} />
+              {self.id === owner.id && <DropdownMenu icon={mdiDotsVertical} options={menuOptions} />}
+            </S.Actions>
           </S.BubbleRow>
           {renderMetadata()}
         </S.Main>

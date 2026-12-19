@@ -164,6 +164,7 @@ const RoomThread: SFC<RoomThreadProps> = ({
           isContinuation={isContinuation}
           isEditing={editingId === message.id}
           isOwn={isOwn}
+          kind="room_message"
           message={message}
           meta={isGroupEnd ? getMessageTime(message.created_date) : null}
           onDelete={() => setDeletingId(message.id)}

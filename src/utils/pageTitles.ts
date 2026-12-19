@@ -22,6 +22,7 @@ import {
   PATH_PROFILE,
   PATH_REVERSI,
   PATH_ROULETTE,
+  PATH_SAVED,
   PATH_SHOAL_SURVEY,
   PATH_SLOTS,
   PATH_TRIBES,
@@ -59,6 +60,7 @@ const PAGE_TITLES: [string, string][] = [
   [PATH_AUTHENTICATION.LOGOUT, 'Sign Out'],
   [PATH_GAMES, 'Games'],
   [PATH_MESSAGES, 'Chats'],
+  [PATH_SAVED, 'Saved | Chats'],
   [ROOM_PATH, 'Chats'],
   [PATH_NOTIFICATIONS, 'Notifications'],
   ['/connect-five/leaderboard', 'Leaderboard | Connect Five'],
@@ -116,7 +118,9 @@ const getTitle = (pathname: string, search: string, state: RootState): string | 
 
   const conversation = matchPath(`${PATH_MESSAGES}/:userId`, pathname);
   if (conversation?.params.userId) {
-    if (state.self?.id === Number(conversation.params.userId)) return 'Saved messages | Chats';
+    if (state.self?.id === Number(conversation.params.userId) && state.self.username) {
+      return `${state.self.username} (you) | Chats`;
+    }
     const name = state.directMessages.conversations[conversation.params.userId]?.user.username;
     return name ? `${name} | Chats` : 'Chats';
   }

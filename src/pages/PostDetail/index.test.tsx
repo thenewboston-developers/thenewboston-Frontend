@@ -30,16 +30,17 @@ const NavigateCapture = () => {
   return null;
 };
 
-const render = async (state?: object) => {
+const render = async (state?: object, previousPath = '/') => {
   await act(async () =>
     root.render(
       <MemoryRouter
         future={{v7_relativeSplatPath: true, v7_startTransition: true}}
-        initialEntries={['/', {pathname: `/posts/${POST_ID}`, search: '?comment=3710', state}]}
+        initialEntries={[previousPath, {pathname: `/posts/${POST_ID}`, search: '?comment=3710', state}]}
       >
         <NavigateCapture />
         <Routes>
           <Route element="Home feed" path="/" />
+          <Route element="Saved items" path="/messages/saved" />
           <Route element="Notification list" path="/notifications" />
           <Route element={<PostDetail />} path="/posts/:postId" />
         </Routes>
@@ -80,6 +81,15 @@ describe('PostDetail', () => {
     expect(button).toHaveTextContent('Back to Home');
     await act(async () => button.click());
     expect(container).toHaveTextContent('Home feed');
+  });
+
+  it('returns to Saved after opening a bookmarked comment', async () => {
+    posts = [{id: POST_ID}];
+    await render({fromSaved: true}, '/messages/saved');
+    const button = container.querySelector('button')!;
+    expect(button).toHaveTextContent('Back to Saved');
+    await act(async () => button.click());
+    expect(container).toHaveTextContent('Saved items');
   });
 
   it('says that the post was deleted when the API no longer has it', async () => {

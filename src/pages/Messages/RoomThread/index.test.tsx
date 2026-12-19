@@ -25,6 +25,7 @@ jest.mock('components/DropdownMenu', () => ({options}: {options: {label: string;
   </>
 ));
 jest.mock('components/EmojiPicker', () => () => null);
+jest.mock('components/SaveButton');
 jest.mock('dispatchers/wallets', () => ({getAllUserWallets: jest.fn()}));
 jest.mock('hooks', () => ({useIsMobile: () => false}));
 jest.mock('modals/ConfirmationModal', () => ({onConfirm}: {onConfirm(): void}) => (
@@ -174,6 +175,7 @@ describe('RoomThread', () => {
     await render(channel);
     expect(container).toHaveTextContent('Public channel');
     expect(ids()).toEqual([1, 2]);
+    expect(container.querySelector('[data-message="1"] [data-save]')).toHaveAttribute('data-save', 'room_message:1');
     expect(container.querySelector('textarea')).toBeNull();
     await act(async () => button('Join channel').click());
     expect(onJoin).toHaveBeenCalled();
@@ -300,8 +302,12 @@ describe('RoomThread', () => {
       .mocked(updateRoomMessage)
       .mockResolvedValue({...message(2, 1), content: 'Corrected', edited_date: '2026-12-18T10:02:00Z'});
     await render();
-    expect(container.querySelector('[data-message="1"] button')).toBeNull();
+    const incoming = container.querySelector('[data-message="1"]')!;
+    expect(incoming.querySelectorAll('button')).toHaveLength(1);
+    expect(incoming.querySelector('button')).toHaveAttribute('data-save', 'room_message:1');
+    expect(container.querySelector('[data-message="2"] [data-save]')).toHaveAttribute('data-save', 'room_message:2');
     await act(async () => button('Edit').click());
+    expect(container.querySelector('[data-message="2"] [data-save]')).toBeNull();
     await write('Corrected', 'Edit message');
     await act(async () => button('Save').click());
     expect(updateRoomMessage).toHaveBeenCalledWith(7, 2, 'Corrected');

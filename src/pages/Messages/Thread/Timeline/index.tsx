@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {useDispatch, useSelector} from 'react-redux';
-import {ArrowDown, Bookmark} from 'lucide-react';
+import {ArrowDown} from 'lucide-react';
 
 import Avatar from 'components/Avatar';
 import Loader from 'components/Loader';
@@ -22,11 +22,11 @@ import {Conversation, DirectMessageThread, DirectMessageTransfer} from 'types/di
 import {getDirectMessageError, setReadingConversation} from 'utils/directMessages';
 import {displayErrorToast} from 'utils/toasts';
 
+import {You} from '../../Inbox/Styles';
 import {getMessageTime, groupThread, ThreadEntry} from '../../utils';
 import Composer from '../Composer';
 import Message from '../Message';
 import OutgoingMessage from '../OutgoingMessage';
-import {SavedIcon} from '../Styles';
 
 import * as S from './Styles';
 
@@ -68,6 +68,7 @@ const Timeline: SFC<TimelineProps> = ({className, conversation, onUnblock, threa
   // The member has the latest message of this conversation in front of them
   const isReading = !isSelf && isFollowing && isVisible;
   const userId = user.id;
+  const username = isSelf ? (self.username ?? user.username) : user.username;
 
   const days = useMemo(() => groupThread(messages, outgoing, self.id), [messages, outgoing, self.id]);
 
@@ -204,22 +205,18 @@ const Timeline: SFC<TimelineProps> = ({className, conversation, onUnblock, threa
     return <S.Blocked>You cannot send messages to {user.username}.</S.Blocked>;
   };
 
-  const renderIntro = () =>
-    isSelf ? (
-      <S.Intro>
-        <SavedIcon>
-          <Bookmark aria-hidden size={21} />
-        </SavedIcon>
-        <S.IntroName>Message yourself</S.IntroName>
-        Keep notes, links and reminders here. Only you can read them.
-      </S.Intro>
-    ) : (
-      <S.Intro>
-        <Avatar fallbackName={user.username} size="64px" src={user.avatar_thumbnail || user.avatar} />
-        <S.IntroName>{user.username}</S.IntroName>
-        This is the start of your conversation with {user.username}. Only the two of you can read it.
-      </S.Intro>
-    );
+  const renderIntro = () => (
+    <S.Intro>
+      <Avatar fallbackName={username} size="64px" src={isSelf ? self.avatar : user.avatar_thumbnail || user.avatar} />
+      <S.IntroName>
+        {username}
+        {isSelf && <You> (you)</You>}
+      </S.IntroName>
+      {isSelf
+        ? 'Only you can read this conversation.'
+        : `This is the start of your conversation with ${username}. Only the two of you can read it.`}
+    </S.Intro>
+  );
 
   const renderJump = () => {
     if (isFollowing) return null;
@@ -246,7 +243,7 @@ const Timeline: SFC<TimelineProps> = ({className, conversation, onUnblock, threa
     <>
       <S.Container className={className}>
         <S.Viewport
-          aria-label={isSelf ? 'Saved messages' : `Conversation with ${user.username}`}
+          aria-label={`Conversation with ${username}${isSelf ? ' (you)' : ''}`}
           onScroll={handleScroll}
           ref={viewport}
           role="log"
@@ -274,7 +271,7 @@ const Timeline: SFC<TimelineProps> = ({className, conversation, onUnblock, threa
           header="Delete this message?"
           message={
             isSelf
-              ? 'This deletes your saved message permanently.'
+              ? 'This permanently deletes your message.'
               : `It is deleted for you and for ${user.username}, and cannot be brought back.`
           }
           onConfirm={() => handleDelete(deletingId)}

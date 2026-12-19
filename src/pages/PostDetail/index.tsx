@@ -29,8 +29,9 @@ const PostDetail: SFC = ({className}) => {
   const location = useLocation();
   const navigate = useNavigate();
   const {postId} = useParams<{postId: string}>();
-  // Set by the links in the home feed
+  // In-app links can return to the exact list the reader left.
   const isFromFeed = Boolean(location.state?.fromFeed);
+  const isFromSaved = Boolean(location.state?.fromSaved);
   const postIdNumber = postId ? parseInt(postId, 10) : null;
   const posts = useSelector(getPosts);
   const post = postIdNumber ? posts.find((currentPost) => currentPost.id === postIdNumber) || null : null;
@@ -69,10 +70,13 @@ const PostDetail: SFC = ({className}) => {
     return () => controller.abort();
   }, [dispatch, postIdNumber]);
 
-  // Members usually arrive from their notifications, signed-out visitors have none to go back to
+  const getBackLabel = () => {
+    if (isFromSaved) return 'Back to Saved';
+    return isAuthenticated && !isFromFeed ? 'Back to Notifications' : 'Back to Home';
+  };
+
   const handleBackClick = () => {
-    // Going back in history returns to the same place in the conversation
-    if (isFromFeed) navigate(-1);
+    if (isFromFeed || isFromSaved) navigate(-1);
     else navigate(isAuthenticated ? PATH_NOTIFICATIONS : PATH_HOME);
   };
 
@@ -105,7 +109,7 @@ const PostDetail: SFC = ({className}) => {
       <S.Header>
         <S.BackButton onClick={handleBackClick} type="button">
           <Icon icon={mdiArrowLeft} size={20} />
-          <span>{isAuthenticated && !isFromFeed ? 'Back to Notifications' : 'Back to Home'}</span>
+          <span>{getBackLabel()}</span>
         </S.BackButton>
       </S.Header>
       {renderContent()}

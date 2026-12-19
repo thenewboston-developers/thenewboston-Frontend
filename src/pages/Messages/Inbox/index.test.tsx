@@ -5,8 +5,15 @@ import {MemoryRouter} from 'react-router-dom';
 import {configureStore} from '@reduxjs/toolkit';
 
 import {getConversations} from 'dispatchers/directMessages';
-import directMessages, {directMessageStreamConnected, setDirectMessageTyping, setInbox} from 'store/directMessages';
+import directMessages, {
+  directMessageStreamConnected,
+  removeDirectMessage,
+  setDirectMessageTyping,
+  setInbox,
+} from 'store/directMessages';
 import {Conversation} from 'types/directMessages';
+
+import {getInboxTime} from '../utils';
 
 import Inbox from './index';
 
@@ -35,7 +42,8 @@ const conversation = (userId: number, username: string, changes: Partial<Convers
   ...changes,
 });
 
-const makeStore = () => configureStore({reducer: {directMessages, self: () => ({id: 1})}});
+const makeStore = () =>
+  configureStore({reducer: {directMessages, self: () => ({avatar: '/me.png', id: 1, username: 'alex'})}});
 
 describe('Inbox', () => {
   let container: HTMLDivElement;
@@ -52,7 +60,7 @@ describe('Inbox', () => {
     act(async () => {
       store.dispatch(setInbox({isFirstPage: true, response: {count: results.length, next: null, results} as never}));
     });
-  const render = (activeUserId: number | null = null, isComposing = false) =>
+  const render = (activeUserId: number | null = null, isComposing = false, isSaved = false) =>
     act(async () =>
       root.render(
         <Provider store={store}>
@@ -61,7 +69,8 @@ describe('Inbox', () => {
               activeRoomId={null}
               activeUserId={activeUserId}
               isComposing={isComposing}
-              isGeneral={!activeUserId}
+              isGeneral={!activeUserId && !isSaved}
+              isSaved={isSaved}
               listFailed={false}
               onCompose={onCompose}
               onDialog={onDialog}
@@ -73,6 +82,7 @@ describe('Inbox', () => {
       ),
     );
   const rows = () => Array.from(container.querySelectorAll('a[data-direct-message]'));
+  const selfRow = () => container.querySelector('a[data-direct-message][href="/messages/1"]');
 
   beforeEach(() => {
     jest.useFakeTimers();
@@ -118,22 +128,42 @@ describe('Inbox', () => {
       }),
     );
 
-    expect(rows().map((row) => row.getAttribute('href'))).toEqual(['/messages/3', '/messages/2']);
-    expect(rows()[0]).toHaveTextContent('You: See you then');
-    expect(rows()[0].getAttribute('aria-current')).toBe('page');
-    expect(rows()[1]).toHaveTextContent('Hello from ada');
-    expect(rows()[1].querySelector('[aria-label="120 unread"]')).toHaveTextContent('99+');
-    expect(rows()[1].getAttribute('aria-current')).toBeNull();
+    expect(rows().map((row) => row.getAttribute('href'))).toEqual(['/messages/1', '/messages/3', '/messages/2']);
+    expect(rows()[1]).toHaveTextContent('You: See you then');
+    expect(rows()[1].getAttribute('aria-current')).toBe('page');
+    expect(rows()[2]).toHaveTextContent('Hello from ada');
+    expect(rows()[2].querySelector('[aria-label="120 unread"]')).toHaveTextContent('99+');
+    expect(rows()[2].getAttribute('aria-current')).toBeNull();
   });
 
-  it('keeps the public channel and private notes available before the first message and avoids duplicate self rows', async () => {
-    await render(1);
+  it('separates Saved from the personal DM before any messages exist', async () => {
+    await render(null, false, true);
     expect(container.querySelector('a[href="/"]')).toHaveTextContent('general');
-    expect(container.querySelector('a[href="/messages/1"]')).toHaveTextContent('Saved messages');
-    expect(container.querySelector('a[href="/messages/1"]')).toHaveTextContent('Message yourself');
-    await list(conversation(1, 'me'));
-    expect(container.querySelectorAll('a[href="/messages/1"]')).toHaveLength(1);
-    expect(container.querySelector('[aria-current="page"]')).toHaveTextContent('Saved messages');
+    expect(container.querySelector('a')).toHaveAttribute('href', '/messages/saved');
+    expect(container.querySelector('[aria-current="page"]')).toHaveTextContent(/^Saved$/);
+    expect(selfRow()).toHaveTextContent(/^alex \(you\)$/);
+    expect(selfRow()?.querySelector('img')).toHaveAttribute('src', '/me.png');
+    expect(selfRow()).not.toHaveAttribute('aria-current');
+    await render(1);
+    expect(selfRow()).toHaveAttribute('aria-current', 'page');
+    expect(container.querySelector('a[href="/messages/saved"]')).not.toHaveAttribute('aria-current');
+  });
+
+  it('shows just one personal DM in chronological order with its latest message and timestamp', async () => {
+    await render(1);
+    const mine = conversation(1, 'alex');
+    await list(mine, conversation(2, 'ada'));
+    expect(rows().map((row) => row.getAttribute('href'))).toEqual(['/messages/2', '/messages/1']);
+    expect(selfRow()).toHaveTextContent('alex (you)');
+    expect(selfRow()).toHaveTextContent('Hello from alex');
+    expect(selfRow()).toHaveTextContent(getInboxTime(mine.last_message!.created_date));
+    expect(selfRow()?.querySelector('img')).toHaveAttribute('src', '/me.png');
+    expect(selfRow()).toHaveAttribute('aria-current', 'page');
+    await act(async () => store.dispatch(setDirectMessageTyping({until: Date.now() + 6000, userId: 1})));
+    expect(selfRow()).not.toHaveTextContent('Typing…');
+    expect(selfRow()?.querySelector('[aria-label="Online"]')).toBeNull();
+    await act(async () => store.dispatch(removeDirectMessage({messageId: mine.last_message!.id, userId: 1})));
+    expect(selfRow()).toHaveTextContent(/^alex \(you\)$/);
   });
 
   it('offers separate controls to start a direct chat, invite a group or create and browse channels', async () => {
@@ -151,18 +181,19 @@ describe('Inbox', () => {
   it('shows who is connected and who is typing', async () => {
     await render();
     await list(conversation(2, 'ada', {user: {...conversation(2, 'ada').user, is_online: true}}));
-    expect(rows()[0].querySelector('[aria-label="Online"]')).not.toBeNull();
+    expect(rows()[1].querySelector('[aria-label="Online"]')).not.toBeNull();
 
     await act(async () => store.dispatch(setDirectMessageTyping({until: Date.now() + 6000, userId: 2})));
-    expect(rows()[0]).toHaveTextContent('Typing…');
-    expect(rows()[0]).not.toHaveTextContent('Hello from ada');
+    expect(rows()[1]).toHaveTextContent('Typing…');
+    expect(rows()[1]).not.toHaveTextContent('Hello from ada');
   });
 
   it('invites a member without conversations to write the first message', async () => {
     await render();
     await list();
 
-    expect(container).toHaveTextContent('No direct messages yet');
+    expect(selfRow()).toHaveTextContent('alex (you)');
+    expect(container).not.toHaveTextContent('No direct messages yet');
     await act(async () => button('Write a message').click());
     expect(onCompose).toHaveBeenCalledWith(true);
   });

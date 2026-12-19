@@ -5,6 +5,7 @@ import {Coins} from 'lucide-react';
 import DropdownMenu from 'components/DropdownMenu';
 import Linkify from 'components/Linkify';
 import PostVideo from 'components/Post/PostVideo';
+import SaveButton from 'components/SaveButton';
 import {SFC} from 'types';
 import {DirectMessage} from 'types/directMessages';
 import {getDirectMessagePreview} from 'utils/directMessages';
@@ -21,6 +22,7 @@ export interface MessageProps {
   isContinuation: boolean;
   isEditing: boolean;
   isOwn: boolean;
+  kind?: 'direct_message' | 'room_message';
   message: DirectMessage;
   // What is written under the message, such as its time. Left out inside a run of messages.
   meta: ReactNode;
@@ -37,6 +39,7 @@ const Message: SFC<MessageProps> = ({
   isContinuation,
   isEditing,
   isOwn,
+  kind = 'direct_message',
   message,
   meta,
   onDelete,
@@ -45,12 +48,13 @@ const Message: SFC<MessageProps> = ({
   onEditSave,
 }) => {
   const renderActions = () => {
-    if (!isOwn || isEditing || message.price_amount != null) return null;
+    if (isEditing) return null;
     const options = [...(canEdit ? [{label: 'Edit', onClick: onEdit}] : []), {label: 'Delete', onClick: onDelete}];
 
     return (
       <S.Actions>
-        <DropdownMenu icon={mdiDotsHorizontal} options={options} />
+        {isOwn && message.price_amount == null && <DropdownMenu icon={mdiDotsHorizontal} options={options} />}
+        <SaveButton kind={kind} targetId={message.id} />
       </S.Actions>
     );
   };
@@ -77,8 +81,8 @@ const Message: SFC<MessageProps> = ({
   return (
     <S.Container $isContinuation={isContinuation} className={className} data-message={message.id}>
       <S.Line $isOwn={isOwn}>
-        {renderActions()}
         {renderBody()}
+        {renderActions()}
       </S.Line>
       {meta ? <S.Meta $isOwn={isOwn}>{meta}</S.Meta> : null}
     </S.Container>

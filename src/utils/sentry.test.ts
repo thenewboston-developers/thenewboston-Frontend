@@ -23,21 +23,24 @@ describe('hideTokens', () => {
     expect(actions[1].payload.payload?.message_preview).toBe('Private preview');
   });
 
-  it.each(['/api/rooms', '/api/rooms/4/messages', 'https://thenewboston.network/api/conversations/1/messages'])(
-    'omits chat request and response payloads for %s',
-    (url) => {
-      const config = {data: '{"content":"Private"}', url};
-      const event = {body: {name: 'Group'}, config, data: {results: [{content: 'Note'}]}, status: 201};
-      expect(hideTokens(event)).toEqual({
-        body: '[Filtered]',
-        config: {data: '[Filtered]', url},
-        data: '[Filtered]',
-        status: 201,
-      });
-      const other = {...event, config: {...config, url: '/api/rooms-other'}};
-      expect(hideTokens(other)).toBe(other);
-    },
-  );
+  it.each([
+    '/api/saved-items',
+    '/api/saved-items/keys',
+    '/api/rooms',
+    '/api/rooms/4/messages',
+    'https://thenewboston.network/api/conversations/1/messages',
+  ])('omits chat request and response payloads for %s', (url) => {
+    const config = {data: '{"content":"Private"}', url};
+    const event = {body: {name: 'Group'}, config, data: {results: [{content: 'Note'}]}, status: 201};
+    expect(hideTokens(event)).toEqual({
+      body: '[Filtered]',
+      config: {data: '[Filtered]', url},
+      data: '[Filtered]',
+      status: 201,
+    });
+    const other = {...event, config: {...config, url: '/api/rooms-other'}};
+    expect(hideTokens(other)).toBe(other);
+  });
 
   it.each([
     [TOKEN, '[Filtered]'],

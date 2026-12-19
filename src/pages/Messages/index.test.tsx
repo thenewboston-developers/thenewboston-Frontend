@@ -24,6 +24,7 @@ jest.mock('dispatchers/directMessages', () => ({getConversations: () => () => Pr
 jest.mock('hooks', () => ({useIsAuthenticated: jest.fn(), useWindowSize: jest.fn()}));
 jest.mock('pages/Feed', () => () => <main>#general</main>);
 jest.mock('utils/toasts', () => ({displayErrorToast: jest.fn()}));
+jest.mock('./Saved', () => () => <main>My bookmarks</main>);
 jest.mock('./Thread', () => ({userId}: {userId: number}) => <main>Personal thread {userId}</main>);
 jest.mock('./RoomThread', () => ({room, onJoin, revision}: {room: Room; onJoin(): void; revision: number}) => (
   <main>
@@ -106,6 +107,10 @@ it('moves between #general, private notes, another DM and a group without confus
   expect(main()).toHaveTextContent('#general');
   expect(container.querySelector('[aria-current="page"]')).toHaveTextContent('general');
   expect(container.querySelector('a[href="/messages/rooms/2"] [aria-label="Unread"]')).not.toBeNull();
+  await click('a[href="/messages/saved"]');
+  expect(main()).toHaveTextContent('My bookmarks');
+  expect(main()!.closest('[data-private]')).not.toBeNull();
+  expect(container.querySelector('[aria-current="page"]')).toHaveTextContent('Saved');
   await click('a[href="/messages/1"]');
   expect(main()).toHaveTextContent('Personal thread 1');
   expect(main()!.closest('[data-private]')).not.toBeNull();

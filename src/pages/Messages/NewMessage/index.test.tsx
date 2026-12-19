@@ -8,7 +8,7 @@ import NewMessage from './index';
 
 jest.mock('api/userSearch', () => ({searchProfiles: jest.fn()}));
 jest.mock('react-redux', () => ({
-  useSelector: (selector: (state: object) => unknown) => selector({self: {avatar: null, id: 7, username: 'Ada'}}),
+  useSelector: (selector: (state: object) => unknown) => selector({self: {avatar: '/me.png', id: 7, username: 'Ada'}}),
 }));
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -53,9 +53,9 @@ describe('NewMessage', () => {
     jest.useRealTimers();
   });
 
-  it('opens saved messages before any search', async () => {
-    expect(results()[0]).toHaveTextContent('Message yourself');
-    expect(results()[0]).toHaveTextContent('@Ada');
+  it('opens your own direct message before any search', async () => {
+    expect(results()[0]).toHaveTextContent('Ada (you)');
+    expect(results()[0].querySelector('img')).toHaveAttribute('src', '/me.png');
     await act(async () => results()[0].click());
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(container.querySelector('output')).toHaveTextContent('/messages/7');
@@ -66,7 +66,7 @@ describe('NewMessage', () => {
     jest.mocked(searchProfiles).mockResolvedValue([self, other]);
     await type(' @aDA ');
     expect(results()).toHaveLength(2);
-    expect(results()[0]).toHaveTextContent('Message yourself');
+    expect(results()[0]).toHaveTextContent('Ada (you)');
     expect(results()[1]).toHaveTextContent('adam');
     await act(async () => results()[0].click());
     expect(container.querySelector('output')).toHaveTextContent('/messages/7');
@@ -74,7 +74,7 @@ describe('NewMessage', () => {
 
   it('keeps a partial match for yourself even when the directory omits you', async () => {
     await type('da');
-    expect(results()[0]).toHaveTextContent('@Ada');
+    expect(results()[0]).toHaveTextContent('Ada (you)');
     expect(container).not.toHaveTextContent('No member matches');
   });
 

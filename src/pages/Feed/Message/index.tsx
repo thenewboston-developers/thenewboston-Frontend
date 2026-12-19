@@ -6,6 +6,7 @@ import Avatar from 'components/Avatar';
 import Comments, {CommentsRequest} from 'components/Post/Comments';
 import PostBody from 'components/Post/PostBody';
 import usePostActions from 'components/Post/usePostActions';
+import SaveButton from 'components/SaveButton';
 import {Post, UserReadSerializer} from 'types';
 import {analyticsArea, analyticsTarget} from 'utils/analyticsAttributes';
 import {getSmallAvatar} from 'utils/avatars';
@@ -79,6 +80,7 @@ const Message = ({isContinuation, isHighlighted, post}: MessageProps) => {
           <Coins aria-hidden size={18} />
         </S.Action>
       )}
+      <SaveButton kind="post" targetId={id} />
       <S.Menu icon={mdiDotsHorizontal} options={menuOptions} />
     </S.Actions>
   );

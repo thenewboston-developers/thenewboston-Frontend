@@ -4,7 +4,7 @@ import {Navigate, useLocation, useMatch, useNavigate} from 'react-router-dom';
 
 import Loader from 'components/Loader';
 import RequireAuthentication from 'components/RequireAuthentication';
-import {PATH_HOME, PATH_MESSAGES} from 'constants/paths';
+import {PATH_HOME, PATH_MESSAGES, PATH_SAVED} from 'constants/paths';
 import {useIsAuthenticated, useWindowSize} from 'hooks';
 import Feed from 'pages/Feed';
 import {getSelf} from 'selectors/state';
@@ -20,6 +20,7 @@ import useRooms from './useRooms';
 
 const RoomDialog = lazy(() => import('./RoomDialog'));
 const RoomThread = lazy(() => import('./RoomThread'));
+const Saved = lazy(() => import('./Saved'));
 const Thread = lazy(() => import('./Thread'));
 
 const parseId = (param?: string) => (param && /^[1-9]\d{0,14}$/.test(param) ? Number(param) : null);
@@ -29,6 +30,7 @@ const Chats: SFC = ({className}) => {
   const [isComposing, setIsComposing] = useState(false);
   const {pathname} = useLocation();
   const isList = !!useMatch(PATH_MESSAGES);
+  const isSaved = !!useMatch(PATH_SAVED);
   const navigate = useNavigate();
   const roomId = parseId(useMatch(ROOM_PATH)?.params.roomId);
   const userId = parseId(useMatch(`${PATH_MESSAGES}/:userId`)?.params.userId);
@@ -96,7 +98,7 @@ const Chats: SFC = ({className}) => {
     );
   };
 
-  if (!isGeneral && !isList && !userId && !roomId) return <Navigate replace to={PATH_MESSAGES} />;
+  if (!isGeneral && !isList && !isSaved && !userId && !roomId) return <Navigate replace to={PATH_MESSAGES} />;
 
   return (
     <S.Container className={className}>
@@ -106,6 +108,7 @@ const Chats: SFC = ({className}) => {
           activeUserId={userId}
           isComposing={isComposing}
           isGeneral={isGeneral}
+          isSaved={isSaved}
           listFailed={listFailed}
           onCompose={setIsComposing}
           onDialog={setDialog}
@@ -122,6 +125,7 @@ const Chats: SFC = ({className}) => {
           }
         >
           {isGeneral && <Feed />}
+          {isSaved && <Saved revision={revision} />}
           {userId && <Thread key={userId} userId={userId} />}
           {roomId && renderRoom()}
           {dialog && (
