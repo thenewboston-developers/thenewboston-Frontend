@@ -2,12 +2,30 @@ import axios from 'axios';
 
 import {ChessMatch, ChessSide} from 'types/chess';
 
+export const RESULT_LABELS: Record<string, string> = {
+  checkmate: 'Checkmate',
+  fifty_move_rule: 'Fifty-move rule',
+  insufficient_material: 'Insufficient mating material',
+  resignation: 'Resignation',
+  stalemate: 'Stalemate',
+  threefold_repetition: 'Threefold repetition',
+  timeout: 'Time expired',
+};
+
 export const SIDE_LABELS: Record<ChessSide, string> = {black: 'Black', white: 'White'};
 
+// Under ten seconds every tenth counts
 export const formatClock = (milliseconds: number): string => {
-  const seconds = Math.max(0, Math.ceil(milliseconds / 1000));
+  const left = Math.max(0, milliseconds);
+  if (left > 0 && left < 10000) {
+    const tenths = Math.floor(left / 100);
+    return `0:0${Math.floor(tenths / 10)}.${tenths % 10}`;
+  }
+  const seconds = Math.ceil(left / 1000);
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 };
+
+export const formatMinutes = (seconds: number): string => `${Math.round(seconds / 60)} min`;
 
 export const getErrorMessage = (error: unknown): string => {
   if (axios.isAxiosError(error)) {

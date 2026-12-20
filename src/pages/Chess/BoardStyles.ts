@@ -1,173 +1,232 @@
-import styled from 'styled-components';
+import styled, {keyframes} from 'styled-components';
 
-import {boardPanel, chess} from './theme';
+import {chess} from './theme';
 
-export const Clock = styled.span<{$active: boolean}>`
-  background: ${({$active}) => ($active ? chess.gold : chess.night)};
-  border-radius: 7px;
-  color: ${({$active}) => ($active ? chess.ink : chess.mist)};
-  font-size: clamp(17px, 3vw, 22px);
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
-  line-height: 1.2;
-  min-width: 5em;
-  padding: 6px 12px;
-  text-align: center;
-`;
+const MOVE_MS = 200;
 
-export const File = styled.span`
-  bottom: 2%;
-  position: absolute;
-  right: 5%;
-`;
-
-export const Frame = styled.div`
-  ${boardPanel};
-  margin: 0 auto;
-  max-width: clamp(420px, 100dvh - 234px, 640px);
-  padding: 0 10px;
-  width: 100%;
-
-  @container chess-content (max-width: 480px) {
-    padding: 0 5px;
+const appear = keyframes`
+  from {
+    opacity: 0;
+    transform: scale(0.7);
   }
 `;
 
-export const Grid = styled.div`
+const leave = keyframes`
+  to {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+`;
+
+const open = keyframes`
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+`;
+
+// The square a move may land on: a dot on an empty square, a ring around a piece that can be taken
+export const Target = styled.span<{$capture: boolean}>`
+  background: ${({$capture}) => ($capture ? 'transparent' : '#0a2a2e59')};
+  border-radius: 50%;
+  box-shadow: ${({$capture}) => ($capture ? 'inset 0 0 0 0.85cqw #0a2a2e73' : 'none')};
+  inset: ${({$capture}) => ($capture ? '4%' : '35%')};
+  pointer-events: none;
+  position: absolute;
+`;
+
+export const Board = styled.div`
   aspect-ratio: 1;
-  border-radius: 5px;
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 1px #0006,
+    0 18px 40px #0007;
   container-type: inline-size;
+  isolation: isolate;
+  position: relative;
+  user-select: none;
+  width: 100%;
+`;
+
+export const File = styled.span`
+  bottom: 3%;
+  position: absolute;
+  right: 6%;
+`;
+
+export const Grid = styled.div`
+  border-radius: inherit;
   display: grid;
   grid-template-columns: repeat(8, 1fr);
   grid-template-rows: repeat(8, 1fr);
+  height: 100%;
   overflow: hidden;
   width: 100%;
 `;
 
-export const History = styled.div`
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-  max-height: 224px;
-  overflow-y: auto;
-  scrollbar-color: ${chess.edgeBright} transparent;
-
-  > div {
-    align-items: center;
-    border-radius: 6px;
-    display: grid;
-    gap: 6px;
-    grid-template-columns: 2.5em 1fr 1fr;
-    padding: 8px;
-  }
-
-  > div:nth-child(odd) {
-    background: ${chess.mintSoft};
-  }
-
-  span:first-child {
-    color: ${chess.mist};
-    text-align: center;
-  }
-
-  > div:last-child > span:last-child {
-    color: ${chess.gold};
-    font-weight: 700;
-  }
+// The pieces live above the squares so one can slide from square to square
+export const Pieces = styled.div`
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+  z-index: 1;
 `;
 
-export const Player = styled.div`
-  align-items: center;
-  display: flex;
-  font-size: 14px;
-  gap: 8px;
-  padding: 8px 0;
+export const PieceSlot = styled.div`
+  display: grid;
+  height: 12.5%;
+  left: 0;
+  place-items: center;
+  position: absolute;
+  top: 0;
+  transition: transform ${MOVE_MS}ms cubic-bezier(0.22, 0.8, 0.3, 1);
+  width: 12.5%;
+  will-change: transform;
+  z-index: 1;
 
   svg {
-    flex: 0 0 30px;
-    height: 30px;
+    filter: drop-shadow(0 0.5cqw 0.3cqw #0216114d);
+    height: 88%;
+    transition:
+      filter 120ms,
+      transform 120ms;
+    width: 88%;
   }
 
-  strong {
-    flex: 1;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  &[data-state='moved'] {
+    z-index: 2;
+  }
+
+  &[data-state='entered'] svg {
+    animation: ${appear} ${MOVE_MS}ms ease-out;
+  }
+
+  &[data-state='leaving'] {
+    z-index: 0;
+
+    svg {
+      animation: ${leave} 160ms ${MOVE_MS - 80}ms ease-in both;
+    }
+  }
+
+  &[data-dragging='true'] {
+    transition: none;
+    z-index: 4;
+
+    svg {
+      filter: drop-shadow(0 1.6cqw 1.2cqw #02161180);
+      transform: scale(1.14);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+
+    svg {
+      animation: none !important;
+      transition: none;
+    }
+
+    &[data-state='leaving'] {
+      display: none;
+    }
   }
 `;
 
-export const Promotion = styled.div`
-  align-items: center;
-  background: #05161ce8;
-  border-radius: 5px;
+export const Promotion = styled.div<{$up: boolean}>`
+  animation: ${open} 140ms ease-out;
+  background: ${chess.ivory};
+  border-radius: 1.2cqw;
+  box-shadow:
+    0 0 0 1px #0005,
+    0 2cqw 5cqw #000a;
   display: flex;
-  flex-direction: column;
-  gap: 16px;
-  inset: 0;
-  justify-content: center;
+  flex-direction: ${({$up}) => ($up ? 'column-reverse' : 'column')};
+  overflow: hidden;
   position: absolute;
-
-  div {
-    display: flex;
-    gap: 6px;
-    justify-content: center;
-    width: 100%;
-  }
+  transform-origin: ${({$up}) => ($up ? 'bottom' : 'top')};
+  width: 12.5%;
+  z-index: 6;
+  ${({$up}) => ($up ? 'bottom: 0;' : 'top: 0;')}
 
   button {
-    background: ${chess.ivory};
+    align-items: center;
+    aspect-ratio: 1;
+    background: transparent;
     border: 0;
-    border-radius: 8px;
     color: ${chess.ink};
     cursor: pointer;
+    display: flex;
     font: inherit;
-    font-size: 13px;
-    font-weight: 600;
-    min-height: 44px;
-    padding: 8px 4px;
-    text-transform: capitalize;
-    width: min(22%, 84px);
+    justify-content: center;
+    padding: 0;
+    width: 100%;
   }
 
   button:hover,
   button:focus-visible {
     background: ${chess.gold};
-    outline: 2px solid ${chess.gold};
+    outline: 0;
   }
 
-  > button {
-    background: ${chess.mist};
+  button svg {
+    height: 86%;
+    width: 86%;
   }
 
-  svg {
-    display: block;
-    margin: auto;
-    width: 85%;
+  button[data-cancel] {
+    aspect-ratio: 2;
+    background: #0b2a2e1f;
+    font-size: clamp(14px, 4cqw, 22px);
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  button[data-cancel]:hover,
+  button[data-cancel]:focus-visible {
+    background: #0b2a2e40;
+  }
+
+  span {
+    clip-path: inset(50%);
+    height: 1px;
+    overflow: hidden;
+    position: absolute;
+    white-space: nowrap;
+    width: 1px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
   }
 `;
 
 export const Rank = styled.span`
   left: 5%;
   position: absolute;
-  top: 3%;
+  top: 4%;
 `;
 
-export const Square = styled.button<{$checked: boolean; $dark: boolean; $last: boolean; $selected: boolean}>`
-  align-items: center;
-  background: ${({$checked, $dark, $last, $selected}) => {
-    if ($checked) return '#f7816c';
-    if ($selected) return '#ffbe4d';
-    if ($last) return $dark ? '#91b061' : '#d9e58b';
-    return $dark ? chess.boardDark : chess.boardLight;
-  }};
+// Dims the board while the player chooses what a pawn becomes
+export const Scrim = styled.button`
+  background: #05161c8c;
+  border: 0;
+  border-radius: inherit;
+  cursor: default;
+  inset: 0;
+  padding: 0;
+  position: absolute;
+  z-index: 5;
+`;
+
+export const Square = styled.button<{$dark: boolean}>`
+  background-color: ${({$dark}) => ($dark ? chess.boardDark : chess.boardLight)};
   border: 0;
   border-radius: 0;
-  color: ${({$checked, $dark, $last, $selected}) =>
-    $dark && !$last && !$selected && !$checked ? chess.ivory : chess.ink};
-  display: flex;
+  color: ${({$dark}) => ($dark ? chess.boardLight : chess.boardDark)};
   font-family: inherit;
-  font-size: clamp(9px, 2cqw, 13px);
+  font-size: clamp(8px, 2.1cqw, 13px);
   font-weight: 700;
-  justify-content: center;
   line-height: 1;
   min-height: 0;
   min-width: 0;
@@ -184,32 +243,36 @@ export const Square = styled.button<{$checked: boolean; $dark: boolean; $last: b
     cursor: pointer;
   }
 
-  &[aria-disabled='false']:hover,
+  &[data-movable='true'] {
+    cursor: grab;
+  }
+
+  &[data-last='true'] {
+    background-image: linear-gradient(#f3df5a80, #f3df5a80);
+  }
+
+  &[data-selected='true'] {
+    background-image: linear-gradient(#f6cf46cc, #f6cf46cc);
+  }
+
+  &[data-check='true'] {
+    background-image: radial-gradient(circle at center, #ff3b2ef2 0, #e5352ac7 32%, #e5352a00 74%);
+  }
+
+  &[data-over='true'],
+  &[aria-disabled='false'][data-target='true']:hover {
+    background-image: linear-gradient(#0a2a2e47, #0a2a2e47);
+  }
+
+  &[data-over='true'] ${Target}, &[aria-disabled='false'][data-target='true']:hover ${Target} {
+    opacity: 0;
+  }
+
   &:focus-visible {
     box-shadow:
-      inset 0 0 0 3px ${chess.ink},
-      inset 0 0 0 5px ${chess.gold};
+      inset 0 0 0 0.5cqw ${chess.ink},
+      inset 0 0 0 0.9cqw ${chess.gold};
     outline: 0;
+    z-index: 3;
   }
-
-  svg {
-    filter: drop-shadow(0 2px 1px #0216114d);
-    height: 88%;
-    pointer-events: none;
-    width: 88%;
-  }
-`;
-
-export const Surface = styled.div`
-  position: relative;
-`;
-
-export const Target = styled.span<{$capture: boolean}>`
-  background: ${({$capture}) => ($capture ? 'transparent' : '#031c22a1')};
-  border: ${({$capture}) => ($capture ? '0.85cqw solid #992918b8' : '0')};
-  border-radius: 50%;
-  box-shadow: 0 0 0 1px #fff6e48a;
-  inset: ${({$capture}) => ($capture ? '3%' : '34%')};
-  pointer-events: none;
-  position: absolute;
 `;
