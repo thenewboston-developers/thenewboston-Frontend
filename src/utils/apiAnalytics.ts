@@ -74,6 +74,7 @@ const API_OPERATIONS: Record<string, string> = {
   'GET /dots-and-boxes/matches/:id': 'dots_and_boxes_match_load',
   'GET /exchange-orders': 'exchange_orders_load',
   'GET /exchange-orders/book': 'order_book_load',
+  'GET /featured-currencies': 'featured_currencies_load',
   'GET /followers': 'followers_load',
   'GET /invitations': 'invitations_load',
   'GET /mints': 'mints_load',

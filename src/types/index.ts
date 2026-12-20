@@ -65,6 +65,7 @@ import {
   CurrencyActivityUser,
 } from 'types/currencyActivity';
 import {ExchangeOrder, ExchangeOrderPaginatedResponse, ExchangeOrders, ExchangeOrdersState} from 'types/exchangeOrders';
+import {FeaturedCurrency} from 'types/featuredCurrencies';
 import {SelectOption} from 'types/forms';
 import {
   FrontendDeployment,
@@ -161,6 +162,7 @@ export {
   ExchangeOrderPaginatedResponse,
   ExchangeOrders,
   ExchangeOrdersState,
+  FeaturedCurrency,
   FeedPosition,
   FollowerReadSerializer,
   FrontendDeployment,
