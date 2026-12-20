@@ -1,10 +1,18 @@
-import {Currency, CurrencyBalance, CurrencyListing} from 'types';
+import {getDayLabel} from 'pages/Wallets/Home/utils';
+import {Currency, CurrencyActivity, CurrencyBalance, CurrencyListing, TradePriceHistory, TradePriceRange} from 'types';
 
 export enum CurrencyTab {
+  ACTIVITY = 'activity',
   HOLDERS = 'holders',
   ORDER_BOOK = 'order-book',
   SUPPLY = 'supply',
   WHITEPAPER = 'whitepaper',
+}
+
+// The activity of one day, under the name of the day
+export interface ActivityGroup {
+  items: CurrencyActivity[];
+  label: string;
 }
 
 // A value at a moment, as the history charts draw it
@@ -15,9 +23,37 @@ export interface HistoryPoint {
   value: number;
 }
 
+// How far a price moved between two moments
+export interface PriceChange {
+  amount: number;
+  isUp: boolean;
+  // Null when the price started from nothing, which no percentage can be taken of
+  percent: string | null;
+}
+
+// A stretch of time the price history can be limited to
+export interface PriceRangeOption {
+  // On its button
+  label: string;
+  // In a sentence
+  name: string;
+  value: TradePriceRange;
+}
+
+// The tab a currency opens with, which the address does not have to name
+export const DEFAULT_TAB = CurrencyTab.ACTIVITY;
+
 export const TAB_PARAM = 'tab';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+const ALL_RANGE_OPTION: PriceRangeOption = {label: 'All', name: 'since the first trade', value: 'all'};
+
+const RANGE_OPTIONS: (PriceRangeOption & {duration: number})[] = [
+  {duration: DAY_MS, label: '24H', name: 'in the last 24 hours', value: 'day'},
+  {duration: 7 * DAY_MS, label: '7D', name: 'in the last 7 days', value: 'week'},
+  {duration: 30 * DAY_MS, label: '30D', name: 'in the last 30 days', value: 'month'},
+];
 
 // A short span shows the days, a long one the months
 export const formatHistoryTick = (time: number, spanMs: number): string => {
@@ -47,10 +83,49 @@ export const getHistoryPoints = (values: {date: string; value: number}[], now: n
   return points;
 };
 
-// Anything the address does not say, or says wrong, opens the holders
+// How far the price moved, null when it did not move or when one of the two prices is not known
+export const getPriceChange = (from: number | null, to: number | null): PriceChange | null => {
+  if (from === null || to === null || from === to) return null;
+
+  const amount = to - from;
+  let percent: string | null = null;
+
+  if (from > 0) {
+    const share = (Math.abs(amount) / from) * 100;
+    percent = share < 0.1 ? 'less than 0.1%' : `${Number(share.toFixed(1)).toLocaleString()}%`;
+  }
+
+  return {amount, isUp: amount > 0, percent};
+};
+
+// The price over the stretch of time of a history. The price the stretch began with holds until its first trade
+export const getPricePoints = (history: TradePriceHistory, now: number = Date.now()): HistoryPoint[] => {
+  const values = history.points.map(({date, price}) => ({date, value: price}));
+
+  if (history.open !== null && history.start_date) values.unshift({date: history.start_date, value: history.open});
+
+  return getHistoryPoints(values, now);
+};
+
+// The stretches of time on offer. One that reaches back further than the first trade would show nothing that the
+// whole history does not, so a currency that is new to trading has none to choose from
+export const getPriceRangeOptions = (firstTradeDate: string | null, now: number = Date.now()): PriceRangeOption[] => {
+  if (!firstTradeDate) return [];
+
+  const age = now - new Date(firstTradeDate).getTime();
+  const options = RANGE_OPTIONS.filter(({duration}) => duration < age).map(({label, name, value}) => ({
+    label,
+    name,
+    value,
+  }));
+
+  return options.length ? [...options, ALL_RANGE_OPTION] : [];
+};
+
+// Anything the address does not say, or says wrong, opens the activity
 export const getTab = (params: URLSearchParams): CurrencyTab => {
   const tab = params.get(TAB_PARAM) as CurrencyTab;
-  return Object.values(CurrencyTab).includes(tab) ? tab : CurrencyTab.HOLDERS;
+  return Object.values(CurrencyTab).includes(tab) ? tab : DEFAULT_TAB;
 };
 
 // The share of the supply that the largest holders have between them, in percent. The balances arrive largest first
@@ -61,5 +136,29 @@ export const getTopHoldersShare = (balances: CurrencyBalance[], count: number): 
   );
 };
 
+// The activity arrives newest first, so each day is one unbroken run
+export const groupActivityByDay = (activity: CurrencyActivity[], now: Date = new Date()): ActivityGroup[] => {
+  const groups: ActivityGroup[] = [];
+
+  for (const item of activity) {
+    const label = getDayLabel(new Date(item.timestamp), now);
+    const lastGroup = groups[groups.length - 1];
+
+    if (lastGroup?.label === label) {
+      lastGroup.items.push(item);
+    } else {
+      groups.push({items: [item], label});
+    }
+  }
+
+  return groups;
+};
+
 // A currency that came from the currencies API has its figures, one that arrived inside another object does not
 export const hasStats = (currency: Currency): currency is CurrencyListing => 'holder_count' in currency;
+
+// Newly fetched activity goes in front of what is already shown, without repeating any of it
+export const mergeActivity = (current: CurrencyActivity[], latest: CurrencyActivity[]): CurrencyActivity[] => {
+  const latestIds = new Set(latest.map(({id}) => id));
+  return [...latest, ...current.filter(({id}) => !latestIds.has(id))];
+};

@@ -7,7 +7,7 @@ import SocialLinks from 'components/SocialLinks';
 import UserLabel from 'components/UserLabel';
 import {DEFAULT_CURRENCY_TICKER} from 'constants/general';
 import {Currency, CurrencyListing, SFC} from 'types';
-import {isNewCurrency} from 'utils/currencies';
+import {formatAmount, isNewCurrency} from 'utils/currencies';
 import {getTimeAgo, longDate} from 'utils/dates';
 
 import {hasStats} from '../utils';
@@ -80,6 +80,23 @@ const CurrencyInfoSection: SFC<CurrencyInfoSectionProps> = ({className, currency
 
   const renderStatSkeleton = () => <Skeleton height={22} width={72} />;
 
+  // The coins members sent each other in public, which says whether the currency is used. The figures come with the
+  // page of the currency, a currency that is known from a list waits for them
+  const renderTransfers = () => {
+    if (!stats || stats.transfer_count === undefined) return renderStatSkeleton();
+
+    const volume = stats.transfer_volume || 0;
+
+    return (
+      <>
+        <S.StatValue>{stats.transfer_count.toLocaleString()}</S.StatValue>
+        <S.StatNote title={stats.transfer_count ? `${volume.toLocaleString()} ${ticker}` : undefined}>
+          {stats.transfer_count ? `${formatAmount(volume)} ${volume === 1 ? 'coin' : 'coins'} sent` : 'Tips and sends'}
+        </S.StatNote>
+      </>
+    );
+  };
+
   // External currencies are minted on their own network, so their supply here would always read as zero
   const renderSupply = () => {
     if (domain) {
@@ -116,6 +133,9 @@ const CurrencyInfoSection: SFC<CurrencyInfoSectionProps> = ({className, currency
           <S.OwnerRow>
             <S.OwnerPrefix>Created by</S.OwnerPrefix>
             <UserLabel avatar={owner.avatar} avatarSize="24px" description="" id={owner.id} username={owner.username} />
+            <S.CreatedDate title={`${longDate(created_date)} (${getTimeAgo(created_date).toLowerCase()})`}>
+              on {new Date(created_date).toLocaleDateString(undefined, {dateStyle: 'medium'})}
+            </S.CreatedDate>
           </S.OwnerRow>
         </S.Identity>
         {renderActions()}
@@ -147,11 +167,8 @@ const CurrencyInfoSection: SFC<CurrencyInfoSectionProps> = ({className, currency
           {renderSupply()}
         </S.Stat>
         <S.Stat>
-          <S.StatLabel>Created</S.StatLabel>
-          <S.StatValue title={longDate(created_date)}>
-            {new Date(created_date).toLocaleDateString(undefined, {dateStyle: 'medium'})}
-          </S.StatValue>
-          <S.StatNote>{getTimeAgo(created_date)}</S.StatNote>
+          <S.StatLabel>Transfers</S.StatLabel>
+          {renderTransfers()}
         </S.Stat>
       </S.Stats>
     </S.Panel>

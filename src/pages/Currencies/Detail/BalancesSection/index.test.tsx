@@ -82,11 +82,40 @@ it('speaks of the top five when there are more holders than that', async () => {
   );
 });
 
+it('draws who holds the supply as one bar, with a part for each of the largest holders and one for the rest', async () => {
+  const balances = [40, 20, 10, 5, 4, 3, 2].map((percentage, index) =>
+    makeBalance(index + 1, `holder${index}`, percentage * 10, percentage),
+  );
+  mockBalances(balances, 7);
+  await render();
+
+  const bar = container.querySelector('[role="img"]')!;
+  const parts = Array.from(bar.children) as HTMLElement[];
+
+  // The bar says in words what it shows, for whoever cannot see it
+  expect(bar.getAttribute('aria-label')).toBe(
+    'Who holds the supply of BNSI: holder0 40.00%, holder1 20.00%, holder2 10.00%, holder3 5.00%, holder4 4.00%, ' +
+      'everyone else 21.00%',
+  );
+  expect(parts).toHaveLength(6);
+  expect(parts.map((part) => part.style.flexGrow)).toEqual(['40', '20', '10', '5', '4', '21']);
+  expect(parts[0].title).toBe('holder0: 400 BNSI (40.00%)');
+  expect(parts[5].title).toBe('Everyone else: 21.00% of the supply');
+});
+
+it('has no part for the rest when every holder is on the bar', async () => {
+  mockBalances(BALANCES);
+  await render();
+
+  expect(container.querySelector('[role="img"]')!.children).toHaveLength(3);
+});
+
 it('has nothing to sum up for a single holder', async () => {
   mockBalances([BALANCES[0]]);
   await render();
 
   expect(container.querySelector('p')).toBeNull();
+  expect(container.querySelector('[role="img"]')).toBeNull();
   expect(rows()).toHaveLength(1);
 });
 
@@ -105,6 +134,7 @@ it('leaves the shares out for an external currency, whose supply is not known he
   expect(headers()).toEqual(['Rank', 'Holder', 'Balance']);
   expect(container.textContent).not.toContain('%');
   expect(container.querySelector('p')).toBeNull();
+  expect(container.querySelector('[role="img"]')).toBeNull();
 });
 
 it('says that nobody holds the currency yet', async () => {

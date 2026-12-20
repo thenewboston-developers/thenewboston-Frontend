@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {useDispatch, useSelector} from 'react-redux';
 import {useLocation, useNavigate, useParams, useSearchParams} from 'react-router-dom';
-import {mdiArrowLeft, mdiDotsVertical} from '@mdi/js';
+import {mdiArrowLeft, mdiDotsVertical, mdiLinkVariant} from '@mdi/js';
 
 import {getOwnExchangeOrders} from 'api/exchangeOrders';
 import {deleteWhitepaper, getWhitepaper} from 'api/whitepapers';
@@ -30,6 +30,7 @@ import {updateManager} from 'store/manager';
 import {AppDispatch, ExchangeOrder, SFC, Wallet, Whitepaper} from 'types';
 import {displayErrorToast, displayToast} from 'utils/toasts';
 
+import ActivitySection from './ActivitySection';
 import BalancesSection from './BalancesSection';
 import CurrencyInfoSection from './CurrencyInfoSection';
 import HoldingPanel from './HoldingPanel';
@@ -39,7 +40,8 @@ import PriceHistory from './PriceHistory';
 import * as S from './Styles';
 import SupplySection from './SupplySection';
 import TradePanel from './TradePanel';
-import {CurrencyTab, getTab, hasStats, TAB_PARAM} from './utils';
+import useStickyTop from './useStickyTop';
+import {CurrencyTab, DEFAULT_TAB, getTab, hasStats, TAB_PARAM} from './utils';
 import WhitepaperSection from './WhitepaperSection';
 
 const NO_ORDERS: ExchangeOrder[] = [];
@@ -62,7 +64,9 @@ const Detail: SFC = ({className}) => {
   const [mintModalIsOpen, toggleMintModal] = useToggle(false);
   const [openOrders, setOpenOrders] = useState<ExchangeOrder[]>(NO_ORDERS);
   const [orderToCancel, setOrderToCancel] = useState<ExchangeOrder | null>(null);
+  const [rail, setRail] = useState<HTMLElement | null>(null);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
+  const [scroller, setScroller] = useState<HTMLElement | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const [sendModalIsOpen, toggleSendModal] = useToggle(false);
   const [whitepaper, setWhitepaper] = useState<Whitepaper | null>(null);
@@ -80,6 +84,7 @@ const Detail: SFC = ({className}) => {
   const liveSignatureRef = useRef<string | null>(null);
   const location = useLocation();
   const navigate = useNavigate();
+  const railTop = useStickyTop(rail, scroller);
   const self = useSelector(getSelf);
   const stats = currency && hasStats(currency) ? currency : null;
   const wallets = useSelector(getWallets);
@@ -264,6 +269,15 @@ const Detail: SFC = ({className}) => {
     }
   };
 
+  const handleCopyLinkClick = async () => {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/currencies/${currencyId}`);
+      displayToast('Link copied.', ToastType.SUCCESS);
+    } catch (error) {
+      displayErrorToast('Error copying the link');
+    }
+  };
+
   const handleConfirmDeleteCurrency = async () => {
     if (!currency) return;
 
@@ -317,7 +331,7 @@ const Detail: SFC = ({className}) => {
   const handleTabClick = (tab: CurrencyTab) => {
     const params = new URLSearchParams(searchParams);
 
-    if (tab === CurrencyTab.HOLDERS) {
+    if (tab === DEFAULT_TAB) {
       params.delete(TAB_PARAM);
     } else {
       params.set(TAB_PARAM, tab);
@@ -362,7 +376,15 @@ const Detail: SFC = ({className}) => {
           <Icon icon={mdiArrowLeft} size={20} />
           <span>All Currencies</span>
         </S.BackButton>
-        {currency && isOwner && <DropdownMenu icon={mdiDotsVertical} options={menuOptions} />}
+        {currency && (
+          <S.HeaderActions>
+            <S.HeaderButton onClick={handleCopyLinkClick} title={`Copy the link to ${currency.ticker}`} type="button">
+              <Icon icon={mdiLinkVariant} size={18} />
+              <span>Copy link</span>
+            </S.HeaderButton>
+            {isOwner && <DropdownMenu icon={mdiDotsVertical} options={menuOptions} />}
+          </S.HeaderActions>
+        )}
       </S.Header>
     );
   };
@@ -400,45 +422,57 @@ const Detail: SFC = ({className}) => {
     return null;
   };
 
-  // What the member has and can do comes before the history of the currency. On a wide screen trading stands beside
-  // the two, on a narrow one it follows what the member holds
-  const renderOverview = () => {
-    if (!stats) return null;
+  // What the member has and can do with the currency stands beside the page on a wide screen, where it stays in view.
+  // On a narrow one it follows the summary, what the member holds first
+  const renderRail = () => {
+    if (!currency) return null;
 
-    if (assetPairId === null) return renderHolding();
+    if (!stats) {
+      // The figures say whether the currency can be traded. Until they arrive the room of the panels is kept, which
+      // every currency but the one the others are priced in ends up needing
+      if (currency.ticker === DEFAULT_CURRENCY_TICKER) return null;
+      return <S.Item $order={3}>{renderRailSkeleton()}</S.Item>;
+    }
 
     const holding = renderHolding();
+    if (assetPairId === null) return holding ? <S.Item $order={2}>{holding}</S.Item> : null;
 
     return (
-      <S.Overview>
-        <S.OverviewColumn>
-          {holding && <S.OverviewItem $order={1}>{holding}</S.OverviewItem>}
-          <S.OverviewItem $order={4}>
-            <PriceHistory assetPairId={assetPairId} refreshKey={stats.last_trade_date} ticker={currency.ticker} />
-          </S.OverviewItem>
-        </S.OverviewColumn>
-        <S.OverviewColumn>
-          <S.OverviewItem $order={2}>
-            <TradePanel
-              assetPairId={assetPairId}
-              buyOrders={buyOrders}
-              coinBalance={coinBalance}
-              isLoading={!isBookLoaded && !hasBookFailed}
-              onOrderPlaced={handleMarketChange}
-              sellOrders={sellOrders}
-              ticker={currency.ticker}
-              tnbBalance={tnbBalance}
-            />
-          </S.OverviewItem>
-          {!!openOrders.length && (
-            <S.OverviewItem $order={3}>
-              <OpenOrders onCancelClick={setOrderToCancel} orders={openOrders} ticker={currency.ticker} />
-            </S.OverviewItem>
-          )}
-        </S.OverviewColumn>
-      </S.Overview>
+      <>
+        <S.Item $order={3}>
+          <TradePanel
+            assetPairId={assetPairId}
+            buyOrders={buyOrders}
+            coinBalance={coinBalance}
+            isLoading={!isBookLoaded && !hasBookFailed}
+            onOrderPlaced={handleMarketChange}
+            sellOrders={sellOrders}
+            ticker={currency.ticker}
+            tnbBalance={tnbBalance}
+          />
+        </S.Item>
+        {holding && <S.Item $order={2}>{holding}</S.Item>}
+        {!!openOrders.length && (
+          <S.Item $order={4}>
+            <OpenOrders onCancelClick={setOrderToCancel} orders={openOrders} ticker={currency.ticker} />
+          </S.Item>
+        )}
+      </>
     );
   };
+
+  const renderRailSkeleton = () => (
+    <S.SkeletonPanel aria-hidden="true">
+      <Skeleton height={24} width="60%" />
+      <S.SkeletonStats $columns={2}>
+        <Skeleton borderRadius={12} height={64} width="100%" />
+        <Skeleton borderRadius={12} height={64} width="100%" />
+      </S.SkeletonStats>
+      <Skeleton borderRadius={12} height={48} width="100%" />
+      <Skeleton borderRadius={12} height={48} width="100%" />
+      <Skeleton borderRadius={12} height={48} width="100%" />
+    </S.SkeletonPanel>
+  );
 
   const renderTabContent = () => {
     if (!currency) return null;
@@ -479,10 +513,22 @@ const Detail: SFC = ({className}) => {
       );
     }
 
-    // A trade moves coins between holders, and the date of the last trade changes with every trade
-    const holdersKey = `${refreshTrigger}:${stats?.last_trade_date ?? ''}`;
+    // A trade moves coins between holders, and the date of the last trade changes with every trade. Coins that are
+    // sent do not trade, but they move what the member holds
+    const holdersKey = `${refreshTrigger}:${stats?.last_trade_date ?? ''}:${coinBalance}`;
 
-    return <BalancesSection currency={currency} refreshTrigger={holdersKey} selfId={self.id} />;
+    if (activeTab === CurrencyTab.HOLDERS) {
+      return <BalancesSection currency={currency} refreshTrigger={holdersKey} selfId={self.id} />;
+    }
+
+    return (
+      <ActivitySection
+        currencyId={currency.id}
+        key={currency.id}
+        refreshKey={`${holdersKey}:${marketKey}`}
+        ticker={currency.ticker}
+      />
+    );
   };
 
   if (!currency) {
@@ -492,21 +538,30 @@ const Detail: SFC = ({className}) => {
           {renderHeader()}
           <S.ScrollableContent>
             <S.Content aria-busy="true" aria-label="Loading the currency">
-              <S.SkeletonPanel>
-                <S.SkeletonSummary>
-                  <Skeleton circle height={88} width={88} />
-                  <S.SkeletonIdentity>
-                    <Skeleton height={32} width={140} />
-                    <Skeleton height={16} width={180} />
-                  </S.SkeletonIdentity>
-                </S.SkeletonSummary>
-                <Skeleton count={2} height={16} width="60%" />
-                <S.SkeletonStats>
-                  {Array.from({length: 4}, (_, index) => (
-                    <Skeleton borderRadius={12} height={92} key={index} width="100%" />
-                  ))}
-                </S.SkeletonStats>
-              </S.SkeletonPanel>
+              <S.Layout $hasRail>
+                <S.Main>
+                  <S.Item $order={1}>
+                    <S.SkeletonPanel>
+                      <S.SkeletonSummary>
+                        <Skeleton circle height={88} width={88} />
+                        <S.SkeletonIdentity>
+                          <Skeleton height={32} width={140} />
+                          <Skeleton height={16} width={180} />
+                        </S.SkeletonIdentity>
+                      </S.SkeletonSummary>
+                      <Skeleton count={2} height={16} width="60%" />
+                      <S.SkeletonStats $columns={4}>
+                        {Array.from({length: 4}, (_, index) => (
+                          <Skeleton borderRadius={12} height={92} key={index} width="100%" />
+                        ))}
+                      </S.SkeletonStats>
+                    </S.SkeletonPanel>
+                  </S.Item>
+                </S.Main>
+                <S.Rail>
+                  <S.Item $order={2}>{renderRailSkeleton()}</S.Item>
+                </S.Rail>
+              </S.Layout>
             </S.Content>
           </S.ScrollableContent>
         </S.Container>
@@ -525,40 +580,71 @@ const Detail: SFC = ({className}) => {
     );
   }
 
+  const railContent = renderRail();
+
   return (
     <>
       <S.Container className={className}>
         {renderHeader()}
-        <S.ScrollableContent>
+        <S.ScrollableContent ref={setScroller}>
           <S.Content>
-            <CurrencyInfoSection currency={currency} isOwner={isOwner} onMintClick={toggleMintModal} />
-            {renderOverview()}
-            <S.TabSection>
-              <Tabs>
-                <Tab isActive={activeTab === CurrencyTab.HOLDERS} onClick={() => handleTabClick(CurrencyTab.HOLDERS)}>
-                  Holders
-                  {stats && <S.TabCount>{stats.holder_count.toLocaleString()}</S.TabCount>}
-                </Tab>
-                <Tab isActive={activeTab === CurrencyTab.SUPPLY} onClick={() => handleTabClick(CurrencyTab.SUPPLY)}>
-                  Supply
-                </Tab>
-                {assetPairId !== null && (
-                  <Tab
-                    isActive={activeTab === CurrencyTab.ORDER_BOOK}
-                    onClick={() => handleTabClick(CurrencyTab.ORDER_BOOK)}
-                  >
-                    Order book
-                  </Tab>
+            <S.Layout $hasRail={!!railContent}>
+              <S.Main>
+                <S.Item $order={1}>
+                  <CurrencyInfoSection currency={currency} isOwner={isOwner} onMintClick={toggleMintModal} />
+                </S.Item>
+                {stats && assetPairId !== null && (
+                  <S.Item $order={5}>
+                    <PriceHistory
+                      assetPairId={assetPairId}
+                      key={assetPairId}
+                      refreshKey={stats.last_trade_date}
+                      ticker={currency.ticker}
+                    />
+                  </S.Item>
                 )}
-                <Tab
-                  isActive={activeTab === CurrencyTab.WHITEPAPER}
-                  onClick={() => handleTabClick(CurrencyTab.WHITEPAPER)}
-                >
-                  Whitepaper
-                </Tab>
-              </Tabs>
-              <S.TabContent>{renderTabContent()}</S.TabContent>
-            </S.TabSection>
+                <S.Item $order={6}>
+                  <Tabs>
+                    <Tab
+                      isActive={activeTab === CurrencyTab.ACTIVITY}
+                      onClick={() => handleTabClick(CurrencyTab.ACTIVITY)}
+                    >
+                      Activity
+                    </Tab>
+                    <Tab
+                      isActive={activeTab === CurrencyTab.HOLDERS}
+                      onClick={() => handleTabClick(CurrencyTab.HOLDERS)}
+                    >
+                      Holders
+                      {stats && <S.TabCount>{stats.holder_count.toLocaleString()}</S.TabCount>}
+                    </Tab>
+                    <Tab isActive={activeTab === CurrencyTab.SUPPLY} onClick={() => handleTabClick(CurrencyTab.SUPPLY)}>
+                      Supply
+                    </Tab>
+                    {assetPairId !== null && (
+                      <Tab
+                        isActive={activeTab === CurrencyTab.ORDER_BOOK}
+                        onClick={() => handleTabClick(CurrencyTab.ORDER_BOOK)}
+                      >
+                        Order book
+                      </Tab>
+                    )}
+                    <Tab
+                      isActive={activeTab === CurrencyTab.WHITEPAPER}
+                      onClick={() => handleTabClick(CurrencyTab.WHITEPAPER)}
+                    >
+                      Whitepaper
+                    </Tab>
+                  </Tabs>
+                  <S.TabContent>{renderTabContent()}</S.TabContent>
+                </S.Item>
+              </S.Main>
+              {railContent && (
+                <S.Rail ref={setRail} style={{top: railTop}}>
+                  {railContent}
+                </S.Rail>
+              )}
+            </S.Layout>
           </S.Content>
         </S.ScrollableContent>
       </S.Container>

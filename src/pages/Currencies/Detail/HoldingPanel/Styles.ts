@@ -2,6 +2,8 @@ import styled from 'styled-components';
 
 import {breakpoints, cardStyle, colors, eyebrowStyle, fonts, radii, shadows} from 'styles';
 
+import {ITEM_CONTAINER} from '../mixins';
+
 export const Action = styled.button<{$isPrimary?: boolean}>`
   background: ${({$isPrimary}) => ($isPrimary ? colors.buttonDark : colors.white)};
   border: 1px solid ${({$isPrimary}) => ($isPrimary ? colors.buttonDark : colors.borderDarker)};
@@ -30,10 +32,20 @@ export const Action = styled.button<{$isPrimary?: boolean}>`
   }
 `;
 
+// Where the panel is narrow (a phone, the column beside the page) the actions take a line of their own, which they
+// share between them
 export const Actions = styled.div`
   display: flex;
   flex-shrink: 0;
   gap: 8px;
+
+  @container ${ITEM_CONTAINER} (max-width: 520px) {
+    flex-basis: 100%;
+
+    > * {
+      flex: 1;
+    }
+  }
 
   @media (max-width: ${breakpoints.mini}) {
     flex-basis: 100%;

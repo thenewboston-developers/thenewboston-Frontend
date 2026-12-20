@@ -73,8 +73,8 @@ afterEach(() => {
 it('starts with an empty amount and says what the market offers', async () => {
   await render();
 
-  expect(container.textContent).toContain('Lowest price for sale10 TNB');
-  expect(container.textContent).toContain('Highest offer to buy8 TNB');
+  expect(container.textContent).toContain('Lowest for sale10 TNB');
+  expect(container.textContent).toContain('Highest offer8 TNB');
   // The price is the one the sellers ask, so the only field to fill in is the amount
   expect(inputs()).toHaveLength(1);
   expect(inputs()[0].value).toBe('');
@@ -124,6 +124,30 @@ it('sells to the highest offer', async () => {
   });
 });
 
+it('fills in the most the member can buy or sell, and only when they ask for it', async () => {
+  await render({tnbBalance: 300});
+
+  expect(inputs()[0].value).toBe('');
+  act(() => button('Max').click());
+
+  // The order reaches the seller who asks 12 TNB, so 12 TNB are set aside for each coin: 25 coins take the 300 TNB
+  expect(inputs()[0].value).toBe('25');
+  expect(container.textContent).toContain('You pay260 TNB');
+  expect(button('Buy EYE').disabled).toBe(false);
+
+  act(() => button('Sell').click());
+  act(() => button('Max').click());
+
+  // Everything the member has, of which the buyers take 15 right away
+  expect(inputs()[0].value).toBe('50');
+});
+
+it('has nothing to fill in for a member with nothing to spend', async () => {
+  await render({tnbBalance: 0});
+
+  expect(button('Max').disabled).toBe(true);
+});
+
 it('leaves an order that waits when the member names a price', async () => {
   await render();
 
@@ -151,7 +175,7 @@ it('leaves an order that waits when the member names a price', async () => {
 it('asks for a price when nobody is on the other side', async () => {
   await render({sellOrders: []});
 
-  expect(container.textContent).toContain('Lowest price for saleNone');
+  expect(container.textContent).toContain('Lowest for saleNone');
   expect(inputs()).toHaveLength(2);
   expect(status()).toContain('Your TNB is set aside until a seller accepts your price');
 });
@@ -193,7 +217,7 @@ it('shows a visitor the market and the way in, without a form', async () => {
   mockAuthenticated = false;
   await render();
 
-  expect(container.textContent).toContain('Lowest price for sale10 TNB');
+  expect(container.textContent).toContain('Lowest for sale10 TNB');
   expect(container.querySelector('[data-testid="auth-buttons"]')).not.toBeNull();
   expect(container.querySelector('form')).toBeNull();
 });

@@ -2,6 +2,11 @@ import {css} from 'styled-components';
 
 import {breakpoints, cardStyle, colors, fonts} from 'styles';
 
+// Every part of the page stands in a box of this name (see Item in the styles of the page), so a part can lay itself
+// out by the room it has. The width of the window does not say: a part can stand in the wide column or in the narrow
+// one beside it
+export const ITEM_CONTAINER = 'currency-item';
+
 export const emptyStateStyle = css`
   ${cardStyle};
   padding: 56px 24px;

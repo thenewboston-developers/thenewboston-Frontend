@@ -27,6 +27,8 @@ const makeCurrency = (overrides: Partial<CurrencyListing> = {}): CurrencyListing
     holder_count: 11,
     price: 50,
     total_minted: 30000,
+    transfer_count: 42,
+    transfer_volume: 1250,
     user_balance: null,
     ...overrides,
   }) as unknown as CurrencyListing;
@@ -73,8 +75,12 @@ it('introduces the currency with its owner and its figures', async () => {
     Holders: ['11', 'Members'],
     Price: ['50 TNB', 'At the last trade'],
     Supply: ['30,000', 'Coins minted'],
+    Transfers: ['42', '1,250 coins sent'],
   });
-  expect(stats().Created[1]).toBe('1 year ago');
+  // When it was created is part of who created it, not a figure of its own
+  expect(stats().Created).toBeUndefined();
+  expect(container.textContent).toMatch(/Created by.*bucky.*on Jun 1[34], 2025/);
+  expect(container.querySelector('[title*="1 year ago"]')).not.toBeNull();
   // Buying and selling happens right below, so the introduction has no link to another place for it
   expect(container.querySelector('a[href^="/exchange"]')).toBeNull();
   expect(mintButton()).toBeUndefined();
@@ -98,6 +104,25 @@ it('counts a single holder in the singular', async () => {
   await render(makeCurrency({holder_count: 1}));
 
   expect(stats().Holders).toEqual(['1', 'Member']);
+});
+
+it('says what the transfers are when there are none yet', async () => {
+  await render(makeCurrency({transfer_count: 0, transfer_volume: 0}));
+
+  expect(stats().Transfers).toEqual(['0', 'Tips and sends']);
+});
+
+it('counts a single coin that was sent in the singular', async () => {
+  await render(makeCurrency({transfer_count: 1, transfer_volume: 1}));
+
+  expect(stats().Transfers).toEqual(['1', '1 coin sent']);
+});
+
+it('holds the room of the transfers of a currency that is known from a list, which has no count of them', async () => {
+  await render(makeCurrency({transfer_count: undefined, transfer_volume: undefined}));
+
+  expect(stats().Holders).toEqual(['11', 'Members']);
+  expect(stats().Transfers).toEqual([]);
 });
 
 it('marks the default currency, which is not traded against itself', async () => {
@@ -128,4 +153,5 @@ it('shows a currency that arrived without its figures and holds their room until
   expect(stats().Price).toEqual([]);
   expect(stats().Holders).toEqual([]);
   expect(stats().Supply).toEqual([]);
+  expect(stats().Transfers).toEqual([]);
 });

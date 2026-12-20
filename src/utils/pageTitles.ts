@@ -132,10 +132,11 @@ const getTitle = (pathname: string, search: string, state: RootState): string | 
     const currency = state.currencies.byId[Number(currencyPage.params.id)];
     const name = currency?.ticker || `Currency #${currencyPage.params.id}`;
     const tab = new URLSearchParams(search).get('tab');
+    if (tab === 'holders') return `Holders | ${name}`;
     if (tab === 'order-book') return `Order Book | ${name}`;
     if (tab === 'supply') return `Supply | ${name}`;
     if (tab === 'whitepaper') return `Whitepaper | ${name}`;
-    return `Holders | ${name}`;
+    return `Activity | ${name}`;
   }
 
   const post = matchPath(PATH_POST_DETAIL, pathname);

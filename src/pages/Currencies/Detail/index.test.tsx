@@ -5,6 +5,7 @@ import {MemoryRouter, Route, Routes, useLocation} from 'react-router-dom';
 import {getOwnExchangeOrders} from 'api/exchangeOrders';
 import {getWhitepaper} from 'api/whitepapers';
 import {Currency, CurrencyListing, ExchangeOrder, Wallet} from 'types';
+import {displayErrorToast, displayToast} from 'utils/toasts';
 
 import Detail from './index';
 
@@ -52,6 +53,11 @@ jest.mock('modals/SendModal', () => () => <div>Send modal</div>);
 jest.mock('modals/WhitepaperModal', () => () => <div>Whitepaper modal</div>);
 jest.mock('store/manager', () => ({updateManager: (payload: unknown) => ({payload, type: 'update-manager'})}));
 jest.mock('utils/toasts', () => ({displayErrorToast: jest.fn(), displayToast: jest.fn()}));
+jest.mock('./ActivitySection', () => ({currencyId, refreshKey, ticker}: any) => (
+  <div data-testid="activity">
+    Activity of {ticker} ({currencyId}) {refreshKey}
+  </div>
+));
 jest.mock('./BalancesSection', () => ({refreshTrigger}: {refreshTrigger: string}) => (
   <div data-testid="holders">Holders section {refreshTrigger}</div>
 ));
@@ -220,9 +226,11 @@ it('shows a currency the app already knows at once and reads it again', async ()
   expect(find('summary')!.textContent).toContain('BNSI visitor');
   expect(mockGetCurrency).toHaveBeenCalledWith(7);
   expect(find('price-history')!.textContent).toBe('Price history of pair 12');
-  expect(find('holders')).not.toBeNull();
+  // What has been happening with the currency comes first, the holders are one tab away
+  expect(find('activity')!.textContent).toContain('Activity of BNSI (7)');
+  expect(tab('Activity').getAttribute('aria-selected')).toBe('true');
   expect(tab('Holders').textContent).toBe('Holders11');
-  expect(tab('Holders').getAttribute('aria-selected')).toBe('true');
+  expect(find('holders')).toBeNull();
   // Nothing to say about coins the member does not have, and nothing to manage for someone else's currency
   expect(find('holding')).toBeNull();
   expect(find('menu')).toBeNull();
@@ -323,22 +331,27 @@ it('shows every offer on the order book tab', async () => {
   await render('/currencies/7?tab=order-book');
 
   expect(find('order-book')!.textContent).toBe('0 to buy, 1 to sell');
-  expect(find('holders')).toBeNull();
+  expect(find('activity')).toBeNull();
 });
 
 it('opens the tab the address names and keeps the address in step with the tabs', async () => {
   await render('/currencies/7?tab=supply');
 
   expect(find('supply')).not.toBeNull();
-  expect(find('holders')).toBeNull();
+  expect(find('activity')).toBeNull();
 
   await click(tab('Whitepaper'));
   expect(currentAddress).toBe('/currencies/7?tab=whitepaper');
   expect(find('whitepaper')).not.toBeNull();
 
   await click(tab('Holders'));
-  expect(currentAddress).toBe('/currencies/7');
+  expect(currentAddress).toBe('/currencies/7?tab=holders');
   expect(find('holders')).not.toBeNull();
+
+  // The tab a visitor lands on needs no name in the address
+  await click(tab('Activity'));
+  expect(currentAddress).toBe('/currencies/7');
+  expect(find('activity')).not.toBeNull();
 });
 
 it('goes back to the list it was opened from, even after the tabs were used', async () => {
@@ -368,7 +381,7 @@ it('lets the owner manage the currency', async () => {
 
 it('reads the figures again after coins were minted', async () => {
   mockState.self = {id: 3};
-  await render();
+  await render('/currencies/7?tab=holders');
   expect(mockGetCurrency).toHaveBeenCalledTimes(1);
   expect(find('holders')!.textContent).toMatch(/^Holders section 0:/);
 
@@ -377,6 +390,40 @@ it('reads the figures again after coins were minted', async () => {
 
   expect(mockGetCurrency).toHaveBeenCalledTimes(2);
   expect(find('holders')!.textContent).toMatch(/^Holders section 1:/);
+});
+
+it('reads the holders and the feed again when the coins of the member change, whatever changed them', async () => {
+  mockAuthenticated = true;
+  mockState.currencies.byId = {7: makeCurrency({user_balance: 40})};
+  mockState.wallets.wallets = {70: {...WALLET, balance: 40}};
+  await render('/currencies/7?tab=holders');
+  const before = find('holders')!.textContent;
+
+  // A tip that arrived, say: no trade, and nothing this page did
+  mockState.wallets.wallets = {70: {...WALLET, balance: 65}};
+  await render('/currencies/7?tab=holders');
+
+  expect(find('holders')!.textContent).not.toBe(before);
+  expect(find('holders')!.textContent).toMatch(/:65$/);
+
+  await click(tab('Activity'));
+  expect(find('activity')!.textContent).toContain(':65:');
+});
+
+it('copies the address of the currency, without the tab that happens to be open', async () => {
+  const writeText = jest.fn().mockResolvedValue(undefined);
+  Object.assign(navigator, {clipboard: {writeText}});
+  await render('/currencies/7?tab=supply');
+
+  await click(button('Copy link'));
+
+  expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/currencies/7`);
+  expect(displayToast).toHaveBeenCalledWith('Link copied.', expect.anything());
+
+  writeText.mockRejectedValue(new Error('Not allowed'));
+  await click(button('Copy link'));
+
+  expect(displayErrorToast).toHaveBeenCalledWith('Error copying the link');
 });
 
 it('makes the wallet of the currency the active one before the coins are sent', async () => {
