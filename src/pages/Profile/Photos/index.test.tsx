@@ -87,13 +87,40 @@ it('holds the places of the photos while they are on their way', async () => {
   expect(container.querySelector('button')).toBeNull();
 });
 
-it('does not say that there are no photos before it has asked for them', async () => {
-  // The posts of the section that was open before are gone, and the request for the photos has not started
-  mockPosts = {hasMore: true, isLoading: false, posts: []};
+it('does not say that there are no photos before the request for them has come back', async () => {
+  let finishRequest = () => {};
+  mockDispatch.mockImplementation((action: {type: string}) =>
+    action.type === 'getPosts'
+      ? new Promise<void>((resolve) => {
+          finishRequest = resolve;
+        })
+      : undefined,
+  );
   await render();
 
   expect(placeholders()).toBe(12);
   expect(container.textContent).not.toContain('no photos');
+
+  await act(async () => finishRequest());
+
+  expect(container.textContent).toContain('bucky has no photos yet');
+});
+
+it('says that the photos could not be loaded, and reads them again on request', async () => {
+  mockDispatch.mockImplementation((action: {type: string}) =>
+    action.type === 'getPosts' ? Promise.reject(new Error('offline')) : undefined,
+  );
+  await render();
+
+  expect(container.querySelector('[role="alert"]')!.textContent).toContain('The photos could not be loaded');
+  expect(container.textContent).not.toContain('no photos');
+
+  mockDispatch.mockResolvedValue(undefined);
+  await click(container.querySelector('button')!);
+
+  expect(mockDispatch.mock.calls.filter(([action]) => action.type === 'getPosts')).toHaveLength(2);
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+  expect(container.textContent).toContain('bucky has no photos yet');
 });
 
 it('shows the small version of the first picture of each post, and how many more there are', async () => {
