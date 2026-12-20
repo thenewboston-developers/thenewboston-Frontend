@@ -6,6 +6,7 @@ import {
   mdiCheck,
   mdiChevronRight,
   mdiCommentText,
+  mdiEmoticonHappy,
   mdiGamepadVariant,
   mdiHandCoin,
   mdiHeart,
@@ -221,6 +222,17 @@ const Notification: SFC<NotificationProps> = ({className, notification}) => {
           badge: {icon: mdiAt, kind: 'mention'},
           body: renderPost({preview: payload.post_preview, thumbnail: payload.post_image_thumbnail}),
           summary: 'mentioned you in a post',
+        };
+      case NotificationType.POST_REACTION:
+        return {
+          actor: payload.reactor,
+          badge: {icon: mdiEmoticonHappy, kind: 'like'},
+          body: renderPost({
+            label: 'Your post',
+            preview: payload.post_preview,
+            thumbnail: payload.post_image_thumbnail,
+          }),
+          summary: `reacted ${payload.emoji} to your post`,
         };
       case NotificationType.PROFILE_FOLLOW:
         return {

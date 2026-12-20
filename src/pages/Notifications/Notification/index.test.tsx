@@ -208,6 +208,22 @@ describe('mention in a comment', () => {
   });
 });
 
+it('says which emoji a member answered your post with, and opens that post', async () => {
+  await render(
+    buildNotification({
+      emoji: '🔥',
+      notification_type: NotificationType.POST_REACTION,
+      post_id: 4,
+      post_preview: 'Shipping reactions today',
+      reactor: commenter,
+    }),
+  );
+
+  expect(container).toHaveTextContent('demo_maya reacted 🔥 to your post');
+  expect(container).toHaveTextContent('Your postShipping reactions today');
+  expect(query('a[aria-labelledby]')).toHaveAttribute('href', '/posts/4');
+});
+
 it('shows the clock and stake before opening a Chess challenge', async () => {
   await render(
     buildNotification({

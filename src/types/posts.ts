@@ -33,6 +33,14 @@ export interface PostImageUploadProgress {
   total: number;
 }
 
+// Everyone who answered a post with the same emoji. The API leaves out the names beyond the first few.
+export interface PostReaction {
+  count: number;
+  emoji: string;
+  user_ids: number[];
+  usernames: string[];
+}
+
 export interface Post extends CreatedModified {
   content: string;
   id: number;
@@ -44,6 +52,8 @@ export interface Post extends CreatedModified {
   owner: UserReadSerializer;
   price_amount: number | null;
   price_currency: CurrencyTinySerializer | null;
+  // Missing from the posts that an older version of the API sent
+  reactions?: PostReaction[];
   recipient: UserReadSerializer | null;
   tip_amounts: TipAmount[];
 }

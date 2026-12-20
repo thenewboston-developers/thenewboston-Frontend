@@ -5,6 +5,7 @@ import {
   getPosts as _getPosts,
   getTipAmounts as _getTipAmounts,
   likePost as _likePost,
+  setPostReaction as _setPostReaction,
   unlikePost as _unlikePost,
   updatePost as _updatePost,
 } from 'api/posts';
@@ -20,6 +21,7 @@ import {
   syncPosts,
   unsetPost,
   updatePostLikeStatus,
+  updatePostReactions,
   updatePostTipAmounts,
 } from 'store/posts';
 import {
@@ -28,6 +30,7 @@ import {
   GetPostsParams,
   PaginatedResponse,
   Post,
+  PostReaction,
   PostReadSerializer,
   UpdatePostRequest,
 } from 'types';
@@ -251,6 +254,64 @@ export const unlikePost = (postId: number) => async (dispatch: AppDispatch) => {
         likeCount: post.like_count,
       }),
     );
+    throw error;
+  }
+};
+
+// The reactions of a post after one member added an emoji to them or took theirs away
+const getReactionsAfter = (
+  reactions: PostReaction[],
+  emoji: string,
+  isAdded: boolean,
+  user: {id: number; username: string},
+): PostReaction[] => {
+  const existing = reactions.find((reaction) => reaction.emoji === emoji);
+  if (!isAdded) {
+    return reactions
+      .map((reaction) =>
+        reaction !== existing
+          ? reaction
+          : {
+              ...reaction,
+              count: reaction.count - 1,
+              user_ids: reaction.user_ids.filter((id) => id !== user.id),
+              usernames: reaction.usernames.filter((username) => username !== user.username),
+            },
+      )
+      .filter(({count}) => count > 0);
+  }
+  if (!existing) return [...reactions, {count: 1, emoji, user_ids: [user.id], usernames: [user.username]}];
+  return reactions.map((reaction) =>
+    reaction !== existing
+      ? reaction
+      : {
+          ...reaction,
+          count: reaction.count + 1,
+          user_ids: [...reaction.user_ids, user.id],
+          usernames: [...reaction.usernames, user.username],
+        },
+  );
+};
+
+/**
+ * Adds the emoji to what the member answered a post with, or takes it away when it is one of theirs already. The
+ * post shows the change right away, and goes back to how it was when the API refuses it.
+ */
+export const togglePostReaction = (post: Post, emoji: string) => async (dispatch: AppDispatch) => {
+  const {id, username} = store.getState().self;
+  if (!id || !username) return;
+
+  const before = post.reactions ?? [];
+  const isAdded = !before.find((reaction) => reaction.emoji === emoji)?.user_ids.includes(id);
+  dispatch(
+    updatePostReactions({postId: post.id, reactions: getReactionsAfter(before, emoji, isAdded, {id, username})}),
+  );
+
+  try {
+    const reactions = await _setPostReaction(post.id, emoji, isAdded);
+    dispatch(updatePostReactions({postId: post.id, reactions}));
+  } catch (error) {
+    dispatch(updatePostReactions({postId: post.id, reactions: before}));
     throw error;
   }
 };

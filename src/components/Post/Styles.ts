@@ -1,6 +1,7 @@
 import styled, {css, keyframes} from 'styled-components';
 
 import UDropdownMenu from 'components/DropdownMenu';
+import UEmojiPicker from 'components/EmojiPicker';
 import UIcon from 'components/Icon';
 import UUserLabel from 'components/UserLabel';
 import {Description as UserLabelDescription, Username as UserLabelUsername} from 'components/UserLabel/Styles';
@@ -211,6 +212,42 @@ export const LikeIcon = styled(ActionIcon)<{$animate: boolean}>`
 export const LikeWrapper = styled.div`
   align-items: center;
   display: flex;
+`;
+
+export const ReactionPicker = styled(UEmojiPicker)`
+  button {
+    ${ghostPillStyle};
+    gap: 6px;
+    padding: 0 12px 0 10px;
+
+    &[aria-expanded='true'] {
+      background: ${colors.palette.blue[50]};
+      color: ${colors.palette.blue[600]};
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        background: ${colors.palette.blue[50]};
+        color: ${colors.palette.blue[600]};
+      }
+    }
+  }
+`;
+
+// Around the reactions rather than a style of them, which would bring what they need to work into every file that
+// only borrows a style from the post
+export const Reactions = styled.div`
+  --reaction-height: 30px;
+  margin-top: 14px;
+
+  &:empty {
+    display: none;
+  }
+
+  @media (max-width: ${breakpoints.mini}) {
+    margin-left: 16px;
+    margin-right: 16px;
+  }
 `;
 
 export const TipAmounts = styled(UTipAmounts)`

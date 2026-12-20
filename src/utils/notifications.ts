@@ -50,6 +50,7 @@ export const getNotificationPath = (payload: NotificationPayload): string | null
     case NotificationType.POST_COIN_TRANSFER:
     case NotificationType.POST_LIKE:
     case NotificationType.POST_MENTION:
+    case NotificationType.POST_REACTION:
       return getPostDetailPath(payload.post_id);
     case NotificationType.PROFILE_FOLLOW:
       return `/profile/${payload.follower.id}`;

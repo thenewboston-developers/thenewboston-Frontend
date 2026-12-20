@@ -51,6 +51,42 @@ export const Heading = styled.h2`
   }
 `;
 
+export const Member = styled.li`
+  position: relative;
+`;
+
+// Next to the member, not inside the link to their profile. A mouse uncovers it, a touchscreen always shows it.
+export const MessageLink = styled(ULink)`
+  align-items: center;
+  border-radius: ${radii.small};
+  color: ${colors.secondary};
+  display: flex;
+  height: 32px;
+  justify-content: center;
+  position: absolute;
+  right: 6px;
+  top: 7px;
+  width: 32px;
+
+  &:focus-visible {
+    box-shadow: ${shadows.focusRing};
+    outline: none;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    opacity: 0;
+
+    ${Member}:hover &, &:focus-visible {
+      opacity: 1;
+    }
+
+    &:hover {
+      background: ${colors.palette.blue[50]};
+      color: ${colors.palette.blue[600]};
+    }
+  }
+`;
+
 export const OnlineDot = styled.span`
   background: ${colors.palette.green[600]};
   border: 2px solid ${colors.white};
@@ -76,13 +112,13 @@ export const Portrait = styled.div`
   position: relative;
 `;
 
-export const Profile = styled(ULink)`
+export const Profile = styled(ULink)<{$hasShortcut: boolean}>`
   align-items: center;
   border-radius: ${radii.small};
   color: ${colors.primary};
   display: flex;
   gap: 12px;
-  padding: 7px 10px;
+  padding: 7px ${({$hasShortcut}) => ($hasShortcut ? '44px' : '10px')} 7px 10px;
 
   &:hover {
     background: ${colors.whiteHover};

@@ -143,6 +143,16 @@ export interface PostMentionPayload {
   post_preview: string;
 }
 
+export interface PostReactionPayload {
+  emoji: string;
+  notification_type: NotificationType.POST_REACTION;
+  post_created?: string;
+  post_id: number;
+  post_image_thumbnail?: string | null;
+  post_preview?: string;
+  reactor: UserReadSerializer;
+}
+
 export interface ProfileFollowPayload {
   notification_type: NotificationType.PROFILE_FOLLOW;
   follower: UserReadSerializer;
@@ -394,6 +404,7 @@ export type NotificationPayload =
   | PostCommentPayload
   | PostLikePayload
   | PostMentionPayload
+  | PostReactionPayload
   | ProfileFollowPayload
   | ReversiChallengePayload
   | TexasHoldemInvitePayload

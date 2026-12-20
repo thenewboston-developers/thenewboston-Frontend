@@ -71,6 +71,7 @@ const usePostActions = (post: TPost) => {
 
   const menuOptions = [
     {label: 'Go to post', onClick: () => navigate(postPath, {state: {fromFeed: pathname === PATH_HOME}})},
+    ...(post.content.trim() ? [{label: 'Copy text', onClick: () => copy(post.content, 'Text')}] : []),
     {label: 'Copy link', onClick: () => copy(`${window.location.origin}${postPath}`, 'Link')},
     {label: 'Copy as JSON', onClick: () => copy(JSON.stringify({...post, comments}, null, 2), 'Post JSON')},
     ...(isOwner

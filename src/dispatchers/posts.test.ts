@@ -1,20 +1,30 @@
 import {combineReducers, configureStore} from '@reduxjs/toolkit';
 
-import {createPost, getPost as getPostFromApi, getPosts} from 'api/posts';
+import {createPost, getPost as getPostFromApi, getPosts, setPostReaction} from 'api/posts';
 import commentsReducer, {setComments, unsetComment} from 'store/comments';
 import outgoingPostsReducer, {unsetOutgoingPost} from 'store/outgoingPosts';
-import postsReducer, {receivePost, setPost, setPosts, unsetPost, updatePostLikeStatus} from 'store/posts';
+import postsReducer, {receivePost, rememberFeed, setPost, setPosts, unsetPost, updatePostLikeStatus} from 'store/posts';
 import {Comment, Post} from 'types';
 
-import {getPost, refreshFeed, sendPost} from './posts';
+import {getPost, refreshFeed, sendPost, togglePostReaction} from './posts';
 
-jest.mock('api/posts', () => ({createPost: jest.fn(), getPost: jest.fn(), getPosts: jest.fn()}));
+jest.mock('api/posts', () => ({
+  createPost: jest.fn(),
+  getPost: jest.fn(),
+  getPosts: jest.fn(),
+  setPostReaction: jest.fn(),
+}));
 jest.mock('store', () => ({store: {getState: () => mockStore.getState()}}));
 
 const createStore = () =>
   configureStore({
     middleware: (getDefault) => getDefault({serializableCheck: false}),
-    reducer: combineReducers({comments: commentsReducer, outgoingPosts: outgoingPostsReducer, posts: postsReducer}),
+    reducer: combineReducers({
+      comments: commentsReducer,
+      outgoingPosts: outgoingPostsReducer,
+      posts: postsReducer,
+      self: (state: {id: number; username: string} = {id: 1, username: 'me'}) => state,
+    }),
   });
 let mockStore: ReturnType<typeof createStore>;
 
@@ -193,4 +203,72 @@ it('keeps whether the viewer likes a post when someone else changes it', () => {
   mockStore.dispatch(receivePost({isNew: false, post: post(1, {content: 'Edited'})}));
   mockStore.dispatch(receivePost({isNew: false, post: post(2)}));
   expect(mockStore.getState().posts.posts).toEqual([post(1, {content: 'Edited', is_liked: true})]);
+});
+
+describe('reacting to a post', () => {
+  const fire = (userIds: number[], usernames: string[]) => ({
+    count: userIds.length,
+    emoji: '🔥',
+    user_ids: userIds,
+    usernames,
+  });
+  const reactions = () => mockStore.getState().posts.posts[0].reactions;
+  const toggle = (emoji: string) =>
+    mockStore.dispatch(togglePostReaction(mockStore.getState().posts.posts[0], emoji) as any);
+
+  beforeEach(() => {
+    jest.mocked(setPostReaction).mockReset();
+  });
+
+  it('shows the reaction of the member at once, then what the API made of it', async () => {
+    mockStore.dispatch(setPost(post(1, {reactions: [fire([8], ['ada'])]})));
+    let answer: (value: any) => void = () => undefined;
+    jest.mocked(setPostReaction).mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+
+    const request = toggle('🔥');
+    expect(setPostReaction).toHaveBeenCalledWith(1, '🔥', true);
+    expect(reactions()).toEqual([fire([8, 1], ['ada', 'me'])]);
+
+    answer([fire([8, 9, 1], ['ada', 'bo', 'me'])]);
+    await request;
+    expect(reactions()).toEqual([fire([8, 9, 1], ['ada', 'bo', 'me'])]);
+  });
+
+  it('adds an emoji nobody used yet after the ones that are there', async () => {
+    mockStore.dispatch(setPost(post(1, {reactions: [fire([8], ['ada'])]})));
+    jest.mocked(setPostReaction).mockImplementation(async () => reactions()!);
+    await toggle('🎉');
+    expect(reactions()).toEqual([fire([8], ['ada']), {count: 1, emoji: '🎉', user_ids: [1], usernames: ['me']}]);
+  });
+
+  it('takes back a reaction of the member, and the emoji with it when it was the only one', async () => {
+    mockStore.dispatch(setPost(post(1, {reactions: [fire([8, 1], ['ada', 'me'])]})));
+    jest.mocked(setPostReaction).mockImplementation(async () => reactions()!);
+    await toggle('🔥');
+    expect(setPostReaction).toHaveBeenLastCalledWith(1, '🔥', false);
+    expect(reactions()).toEqual([fire([8], ['ada'])]);
+
+    mockStore.dispatch(setPost(post(1, {reactions: [fire([1], ['me'])]})));
+    await toggle('🔥');
+    expect(reactions()).toEqual([]);
+  });
+
+  it('puts the reactions back when the API refuses the change', async () => {
+    mockStore.dispatch(setPost(post(1)));
+    jest.mocked(setPostReaction).mockRejectedValue(new Error('Refused'));
+    await expect(toggle('🔥')).rejects.toThrow('Refused');
+    expect(reactions()).toEqual([]);
+  });
+
+  it('changes a post of the feed the reader came from as well', async () => {
+    mockStore.dispatch(setPost(post(1)));
+    mockStore.dispatch(rememberFeed({position: null, time: 0, userId: 1}));
+    jest.mocked(setPostReaction).mockResolvedValue([fire([1], ['me'])]);
+    await toggle('🔥');
+    expect(mockStore.getState().posts.feed?.posts[0].reactions).toEqual([fire([1], ['me'])]);
+  });
 });

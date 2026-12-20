@@ -3,7 +3,7 @@ import styled, {css} from 'styled-components';
 import UMentionTextarea from 'components/MentionTextarea';
 import UPostImagesInput from 'components/PostImagesInput';
 import {Grid} from 'components/PostImagesInput/Styles';
-import {breakpoints, colors, radii, shadows} from 'styles';
+import {breakpoints, colors, fonts, radii, shadows} from 'styles';
 
 const buttonStyle = css`
   align-items: center;
@@ -42,7 +42,7 @@ export const Attach = styled.button`
   }
 `;
 
-export const Bar = styled.div`
+export const Bar = styled.div<{$isDropTarget: boolean}>`
   align-items: flex-end;
   background: ${colors.whiteHover};
   border: 1px solid ${colors.borderSubtle};
@@ -50,13 +50,69 @@ export const Bar = styled.div`
   display: flex;
   gap: 6px;
   padding: 7px;
+  position: relative;
   transition:
     background 0.15s ease,
-    border-color 0.15s ease;
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 
   &:focus-within {
     background: ${colors.white};
     border-color: ${colors.palette.blue[400]};
+    box-shadow: 0 0 0 3px rgb(87 136 181 / 16%);
+  }
+
+  ${({$isDropTarget}) =>
+    $isDropTarget &&
+    css`
+      && {
+        background: ${colors.palette.blue[50]};
+        border-color: ${colors.palette.blue[500]};
+        border-style: dashed;
+      }
+    `}
+`;
+
+// Covers the field while images are held over it, so it is plain where they will land
+export const DropHint = styled.div`
+  align-items: center;
+  background: ${colors.palette.blue[50]};
+  border-radius: inherit;
+  color: ${colors.palette.blue[600]};
+  display: flex;
+  font-family: ${fonts.family.navigation};
+  font-size: 14px;
+  font-weight: ${fonts.weight.semiBold};
+  gap: 8px;
+  inset: 0;
+  justify-content: center;
+  pointer-events: none;
+  position: absolute;
+  z-index: 1;
+`;
+
+// In the space under the field, and only for those with the keys it is about
+export const KeyHint = styled.div`
+  color: ${colors.secondary};
+  display: none;
+  font-family: ${fonts.family.navigation};
+  font-size: 11px;
+  line-height: 14px;
+  pointer-events: none;
+  position: absolute;
+  right: 4px;
+  top: calc(100% + 3px);
+  white-space: nowrap;
+
+  kbd {
+    font: inherit;
+    font-weight: ${fonts.weight.semiBold};
+  }
+
+  @media (hover: hover) and (pointer: fine) and (min-width: ${breakpoints.mobile}) {
+    ${Bar}:focus-within & {
+      display: block;
+    }
   }
 `;
 

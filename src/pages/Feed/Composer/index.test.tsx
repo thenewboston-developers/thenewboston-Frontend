@@ -5,6 +5,7 @@ import {useDispatch, useSelector} from 'react-redux';
 import {createPostImage} from 'api/postImages';
 import {searchUsers} from 'api/userSearch';
 import {createPost, sendPost} from 'dispatchers/posts';
+import {sendFeedTyping} from 'utils/directMessages';
 import {displayErrorToast} from 'utils/toasts';
 
 import Composer from '.';
@@ -14,6 +15,7 @@ jest.mock('api/postImages', () => ({createPostImage: jest.fn()}));
 jest.mock('api/userSearch', () => ({searchUsers: jest.fn()}));
 jest.mock('dispatchers/posts', () => ({createPost: jest.fn(), sendPost: jest.fn()}));
 jest.mock('react-redux', () => ({useDispatch: jest.fn(), useSelector: jest.fn()}));
+jest.mock('utils/directMessages', () => ({sendFeedTyping: jest.fn()}));
 jest.mock('utils/toasts', () => ({displayErrorToast: jest.fn()}));
 
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
@@ -60,6 +62,7 @@ beforeEach(async () => {
   dispatch = jest.fn().mockResolvedValue(undefined);
   onSent = jest.fn();
   sessionStorage.clear();
+  jest.mocked(sendFeedTyping).mockClear();
   (useDispatch as unknown as jest.Mock).mockReturnValue(dispatch);
   (useSelector as unknown as jest.Mock).mockImplementation((selector) => selector({self: {id: 5}}));
   (searchUsers as jest.Mock).mockResolvedValue([]);
@@ -176,6 +179,27 @@ describe('Feed composer', () => {
     expect(await leaveWhileSending('')).toBe('');
     expect(await leaveWhileSending('Something else')).toBe('Something else');
     expect(onSent).not.toHaveBeenCalled();
+  });
+
+  it('tells the channel that its member is writing, but not that they cleared the field', async () => {
+    await type('Hel');
+    expect(sendFeedTyping).toHaveBeenCalledTimes(1);
+    await type('  ');
+    expect(sendFeedTyping).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows where images land while they are held over the field', async () => {
+    const drag = (name: string, dataTransfer: object) =>
+      act(async () => {
+        field().dispatchEvent(Object.assign(new Event(name, {bubbles: true, cancelable: true}), {dataTransfer}));
+      });
+
+    await drag('dragover', {types: ['text/plain']});
+    expect(container).not.toHaveTextContent('Drop images');
+    await drag('dragover', {types: ['Files']});
+    expect(container).toHaveTextContent('Drop images to add them to your post');
+    await drag('drop', {files: []});
+    expect(container).not.toHaveTextContent('Drop images');
   });
 
   it('keeps a dropped image when its upload fails', async () => {
