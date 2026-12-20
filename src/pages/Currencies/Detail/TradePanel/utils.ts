@@ -81,6 +81,36 @@ export const getBuyQuote = (levels: PriceLevel[], quantity: number): BuyQuote =>
   return quote;
 };
 
+// The most coins the member can ask for: everything they have when selling, and as many as their balance covers when
+// buying, at their own price or from the cheapest sellers on
+export const getMaxQuantity = ({
+  coinBalance,
+  levels,
+  ownPrice,
+  side,
+  tnbBalance,
+}: Pick<TradeStatusParams, 'coinBalance' | 'levels' | 'ownPrice' | 'side' | 'tnbBalance'>): number => {
+  if (side === TradeSide.SELL) return Math.max(coinBalance, 0);
+  if (ownPrice !== null) return ownPrice > 0 ? Math.floor(tnbBalance / ownPrice) : 0;
+
+  let quantity = 0;
+
+  for (const level of levels) {
+    if (level.price <= 0) break;
+
+    // An order is placed at the price of the last seller it reaches, and that price is set aside for every coin of it.
+    // So a dearer seller is only worth reaching when the balance covers all the coins at their price
+    const covered = Math.floor(tnbBalance / level.price);
+    if (covered <= quantity) break;
+
+    const reachable = quantity + level.quantity;
+    quantity = Math.min(reachable, covered);
+    if (quantity < reachable) break;
+  }
+
+  return quantity;
+};
+
 // The orders arrive best price first. Orders at the same price are one offer to the member
 export const getPriceLevels = (orders: ExchangeOrder[]): PriceLevel[] => {
   const levels: PriceLevel[] = [];

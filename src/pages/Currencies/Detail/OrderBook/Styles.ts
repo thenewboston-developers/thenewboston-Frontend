@@ -3,6 +3,8 @@ import styled, {css} from 'styled-components';
 import {breakpoints, cardStyle, colors, eyebrowStyle, fonts, radii} from 'styles';
 import {NEGATIVE_TEXT_COLOR, POSITIVE_TEXT_COLOR} from 'styles/trading';
 
+import {ITEM_CONTAINER} from '../mixins';
+
 // Shared by the column headers and the order rows, so the three columns line up: amount on the left, price and total
 // right aligned like the numbers they hold
 const columnsMixin = css`
@@ -95,10 +97,17 @@ export const Heading = styled.h2`
   margin: 0;
 `;
 
+// The two sides stand side by side where each has the room to name its columns in full, and one above the other
+// where they do not: a narrow window, or the column of the page that has trading beside it
 export const OrderBookContainer = styled.div`
   display: grid;
   gap: 24px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  @container ${ITEM_CONTAINER} (max-width: 860px) {
+    gap: 20px;
+    grid-template-columns: minmax(0, 1fr);
+  }
 
   @media (max-width: ${breakpoints.tablet}) {
     gap: 20px;

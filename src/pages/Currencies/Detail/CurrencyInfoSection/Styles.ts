@@ -5,6 +5,8 @@ import {Img} from 'components/CurrencyLogo/Styles';
 import {Container as UserLabelContainer} from 'components/UserLabel/Styles';
 import {breakpoints, cardStyle, colors, eyebrowStyle, fonts, radii} from 'styles';
 
+import {ITEM_CONTAINER} from '../mixins';
+
 type BadgeTone = 'blue' | 'gray' | 'green';
 
 const ACTION_HEIGHT = 44;
@@ -92,6 +94,12 @@ export const BadgeText = styled.span`
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+`;
+
+export const CreatedDate = styled.span`
+  color: ${colors.secondary};
+  font-size: 14px;
+  white-space: nowrap;
 `;
 
 export const CurrencyLogo = styled(UCurrencyLogo)`
@@ -184,7 +192,8 @@ export const OwnerPrefix = styled.span`
 export const OwnerRow = styled.div`
   align-items: center;
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 4px 8px;
   min-width: 0;
 
   ${UserLabelContainer} {
@@ -238,7 +247,11 @@ export const Stats = styled.dl`
   grid-template-columns: repeat(4, minmax(0, 1fr));
   margin: 28px 0 0;
 
-  @media (max-width: ${breakpoints.tablet}) {
+  @container ${ITEM_CONTAINER} (max-width: 640px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @media (max-width: ${breakpoints.mobile}) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 `;

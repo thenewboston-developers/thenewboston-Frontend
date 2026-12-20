@@ -68,6 +68,15 @@ const BalancesSection: SFC<BalancesSectionProps> = ({className, currency, refres
     };
   }, [currency.id, currentPage, refreshTrigger]);
 
+  // The largest holders have a color of their own in the bar above the table, which their rows repeat. Everybody
+  // else shares one
+  const getStep = (currencyBalance: CurrencyBalance): number | null => {
+    if (currentPage !== 1 || !balancesData) return null;
+
+    const index = balancesData.results.indexOf(currencyBalance);
+    return index >= 0 && index < TOP_HOLDERS_COUNT ? index : null;
+  };
+
   const handlePageChange = (page: number) => {
     setCurrentPage(page);
   };
@@ -137,7 +146,10 @@ const BalancesSection: SFC<BalancesSectionProps> = ({className, currency, refres
                         <S.Share>
                           {currencyBalance.percentage > 0 && (
                             <S.ShareTrack aria-hidden="true">
-                              <S.ShareFill style={{width: `${Math.min(currencyBalance.percentage, 100)}%`}} />
+                              <S.ShareFill
+                                $step={getStep(currencyBalance)}
+                                style={{width: `${Math.min(currencyBalance.percentage, 100)}%`}}
+                              />
                             </S.ShareTrack>
                           )}
                           <S.Percentage>{percentage}</S.Percentage>
@@ -170,18 +182,47 @@ const BalancesSection: SFC<BalancesSectionProps> = ({className, currency, refres
     if (!largest || largest.percentage <= 0) return null;
 
     const topCount = Math.min(TOP_HOLDERS_COUNT, balancesData.count);
-    const topShare = formatPercentage(getTopHoldersShare(balancesData.results, topCount));
+    const topHolders = balancesData.results.slice(0, topCount).filter(({percentage}) => percentage > 0);
+    const topPercentage = getTopHoldersShare(balancesData.results, topCount);
+    const topShare = formatPercentage(topPercentage);
+    // What the holders further down the list have between them
+    const rest = balancesData.count > topCount ? Math.max(100 - topPercentage, 0) : 0;
+    const parts = [
+      ...topHolders.map(({owner, percentage}) => `${owner.username} ${formatPercentage(percentage)}`),
+      ...(rest > 0 ? [`everyone else ${formatPercentage(rest)}`] : []),
+    ];
 
     return (
       <S.Summary>
-        The largest holder has <strong>{formatPercentage(largest.percentage)}</strong> of the supply
-        {topCount > 1 && (
-          <>
-            , the {topCount === balancesData.count ? `${topCount} holders` : `top ${topCount}`} hold{' '}
-            <strong>{topShare}</strong> between them
-          </>
-        )}
-        .
+        <S.Distribution aria-label={`Who holds the supply of ${currency.ticker}: ${parts.join(', ')}`} role="img">
+          {topHolders.map(({balance, owner, percentage}, index) => (
+            <S.Segment
+              $step={index}
+              key={owner.id}
+              style={{flexGrow: percentage}}
+              title={`${owner.username}: ${balance.toLocaleString()} ${currency.ticker} (${formatPercentage(
+                percentage,
+              )})`}
+            />
+          ))}
+          {rest > 0 && (
+            <S.Segment
+              $step={null}
+              style={{flexGrow: rest}}
+              title={`Everyone else: ${formatPercentage(rest)} of the supply`}
+            />
+          )}
+        </S.Distribution>
+        <S.SummaryText>
+          The largest holder has <strong>{formatPercentage(largest.percentage)}</strong> of the supply
+          {topCount > 1 && (
+            <>
+              , the {topCount === balancesData.count ? `${topCount} holders` : `top ${topCount}`} hold{' '}
+              <strong>{topShare}</strong> between them
+            </>
+          )}
+          .
+        </S.SummaryText>
       </S.Summary>
     );
   };

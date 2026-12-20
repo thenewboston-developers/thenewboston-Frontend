@@ -7,6 +7,7 @@ import {
   emptyStateStyle,
   emptySubtextStyle,
   emptyTextStyle,
+  ITEM_CONTAINER,
   loaderPanelStyle,
   tableBodyStyle,
   tableDataStyle,
@@ -21,7 +22,19 @@ const PERCENTAGE_COLUMN_MOBILE_WIDTH = 96;
 const PERCENTAGE_WIDTH = 56;
 const RANK_COLUMN_MOBILE_WIDTH = 48;
 const RANK_COLUMN_WIDTH = 72;
+// What the holders after the largest ones have between them
+const REST_COLOR = colors.palette.gray[400];
 const SHARE_TRACK_WIDTH = 96;
+// One hue from dark to light, for the largest holder down to the fifth largest
+const STEP_COLORS = [
+  colors.palette.blue[800],
+  colors.palette.blue[500],
+  colors.palette.blue[400],
+  colors.palette.blue[300],
+  colors.palette.blue[200],
+];
+
+const getStepColor = ($step: number | null): string => ($step === null ? REST_COLOR : STEP_COLORS[$step] || REST_COLOR);
 
 // Shared by the head and the data cells. Small screens use a fixed table layout (see tableStyle), which reads the column
 // widths from the first row: the rank and the numeric columns are explicit, so the user column takes what is left and
@@ -77,6 +90,15 @@ export const Balance = styled.div`
 `;
 
 export const Container = styled.div``;
+
+// The supply as one bar, split among its largest holders. The gap of the color of the card tells two neighbors apart
+// whatever their colors
+export const Distribution = styled.div`
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  margin-bottom: 12px;
+`;
 
 export const EmptyState = styled.div`
   ${emptyStateStyle};
@@ -140,6 +162,14 @@ export const RankBadge = styled.img`
   }
 `;
 
+// A part that is too small to draw keeps a sliver, so every holder of the bar can be pointed at
+export const Segment = styled.div<{$step: number | null}>`
+  background: ${({$step}) => getStepColor($step)};
+  border-radius: ${radii.pill};
+  flex-basis: 0;
+  min-width: 4px;
+`;
+
 export const SelfChip = styled.span`
   background: ${colors.palette.blue[50]};
   border-radius: ${radii.pill};
@@ -158,8 +188,8 @@ export const Share = styled.div`
   justify-content: flex-end;
 `;
 
-export const ShareFill = styled.div`
-  background: ${colors.palette.blue[500]};
+export const ShareFill = styled.div<{$step: number | null}>`
+  background: ${({$step}) => getStepColor($step)};
   border-radius: ${radii.pill};
   height: 100%;
   min-width: 2px;
@@ -173,6 +203,10 @@ export const ShareTrack = styled.div`
   height: 6px;
   overflow: hidden;
   width: ${`${SHARE_TRACK_WIDTH}px`};
+
+  @container ${ITEM_CONTAINER} (max-width: 600px) {
+    display: none;
+  }
 
   @media (max-width: ${breakpoints.mobile}) {
     display: none;
@@ -196,12 +230,16 @@ export const StackedPercentage = styled.div`
   }
 `;
 
-export const Summary = styled.p`
+export const Summary = styled.div`
+  margin: 0 0 16px;
+`;
+
+export const SummaryText = styled.p`
   color: ${colors.secondary};
   font-size: 14px;
   font-variant-numeric: tabular-nums;
   line-height: 1.6;
-  margin: 0 0 16px;
+  margin: 0;
 
   strong {
     color: ${colors.primary};

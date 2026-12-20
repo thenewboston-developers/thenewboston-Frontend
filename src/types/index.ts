@@ -30,7 +30,7 @@ import {
   GetTradePriceChartDataParams,
   TradePriceChartData,
 } from 'types/api/tradePriceChartData';
-import {TradePriceHistory, TradePricePoint} from 'types/api/tradePriceHistory';
+import {TradePriceHistory, TradePricePoint, TradePriceRange} from 'types/api/tradePriceHistory';
 import {GetTradesParams} from 'types/api/trades';
 import {CreateUserRequest, CreateUserResponse, UserReadSerializer} from 'types/api/users';
 import {UserStatsSerializer} from 'types/api/userStats';
@@ -58,6 +58,12 @@ import {
 } from 'types/connectFive';
 import {CreatedModified} from 'types/createdModified';
 import {Currencies, Currency, CurrencyListing} from 'types/currencies';
+import {
+  CurrencyActivity,
+  CurrencyActivityKind,
+  CurrencyActivityResponse,
+  CurrencyActivityUser,
+} from 'types/currencyActivity';
 import {ExchangeOrder, ExchangeOrderPaginatedResponse, ExchangeOrders, ExchangeOrdersState} from 'types/exchangeOrders';
 import {SelectOption} from 'types/forms';
 import {
@@ -141,6 +147,10 @@ export {
   CreateWalletRequest,
   Currencies,
   Currency,
+  CurrencyActivity,
+  CurrencyActivityKind,
+  CurrencyActivityResponse,
+  CurrencyActivityUser,
   CurrencyBalance,
   CurrencyListing,
   CurrencyTinySerializer,
@@ -212,6 +222,7 @@ export {
   TradePriceChartData,
   TradePriceHistory,
   TradePricePoint,
+  TradePriceRange,
   Trades,
   UpdatePostRequest,
   UserGaming,

@@ -37,6 +37,10 @@ export interface CurrencyListing extends Currency {
   // The last trade price of one coin in the default currency, null until the first trade
   price: number | null;
   total_minted: number;
+  // The coins members sent each other in public, with a post or as a tip on one: how often, and how many coins. Only
+  // the page of one currency asks for these, a list of currencies comes without them
+  transfer_count?: number;
+  transfer_volume?: number;
   // What the member has in the wallet, null without a wallet (and for visitors)
   user_balance: number | null;
   // The coins of the member that wait in open orders: they have left the wallet, but still belong to the member
