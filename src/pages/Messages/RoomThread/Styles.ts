@@ -1,4 +1,3 @@
-import {Link} from 'react-router-dom';
 import styled from 'styled-components';
 
 import {colors, fonts, radii, shadows} from 'styles';
@@ -67,32 +66,6 @@ export const Join = styled.button`
   &:focus-visible {
     box-shadow: ${shadows.focusRing};
     outline: none;
-  }
-`;
-
-export const Sender = styled(Link)`
-  align-items: center;
-  color: ${colors.primary};
-  display: inline-flex;
-  font-size: 13px;
-  font-weight: ${fonts.weight.semiBold};
-  gap: 7px;
-  margin-top: 16px;
-  max-width: 100%;
-  overflow-wrap: anywhere;
-  text-decoration: none;
-
-  &:hover {
-    text-decoration: underline;
-  }
-
-  &:focus-visible {
-    box-shadow: ${shadows.focusRing};
-    outline: none;
-  }
-
-  + [data-message] {
-    margin-top: 4px;
   }
 `;
 

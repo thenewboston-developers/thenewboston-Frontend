@@ -115,8 +115,10 @@ describe('RoomThread', () => {
     const visibility = jest.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
     await render({...group, has_unread: true});
     expect(container).toHaveTextContent('Private group · 3 members');
-    expect(container.querySelector('a[href="/profile/2"]')).toHaveTextContent('person2');
-    expect(container.querySelector('a[href="/profile/3"]')).toHaveTextContent('person3');
+    expect(container.querySelector('[data-message="1"]')).toHaveTextContent('person2');
+    expect(container.querySelectorAll('[data-message="1"] a[href="/profile/2"]')).toHaveLength(2);
+    expect(container.querySelector('[data-message="2"]')).toHaveTextContent('person3');
+    expect(container.querySelectorAll('[data-message="2"] a[href="/profile/3"]')).toHaveLength(2);
     await act(async () => container.querySelector<HTMLButtonElement>('[title="Group details"]')!.click());
     expect(onDetails).toHaveBeenCalled();
     expect(markRoomRead).not.toHaveBeenCalled();
@@ -311,7 +313,7 @@ describe('RoomThread', () => {
     await write('Corrected', 'Edit message');
     await act(async () => button('Save').click());
     expect(updateRoomMessage).toHaveBeenCalledWith(7, 2, 'Corrected');
-    expect(container).toHaveTextContent('Corrected (edited)');
+    expect(container.querySelector('[data-message="2"]')).toHaveTextContent('(edited)Corrected');
     await act(async () => button('Delete').click());
     expect(deleteRoomMessage).not.toHaveBeenCalled();
     await act(async () => button('Confirm delete').click());

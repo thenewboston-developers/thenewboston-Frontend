@@ -23,7 +23,7 @@ import {getDirectMessageError, setReadingConversation} from 'utils/directMessage
 import {displayErrorToast} from 'utils/toasts';
 
 import {You} from '../../Inbox/Styles';
-import {getMessageTime, groupThread, ThreadEntry} from '../../utils';
+import {getSelfAuthor, groupThread, ThreadEntry} from '../../utils';
 import Composer from '../Composer';
 import Message from '../Message';
 import OutgoingMessage from '../OutgoingMessage';
@@ -71,6 +71,7 @@ const Timeline: SFC<TimelineProps> = ({className, conversation, onUnblock, threa
   const username = isSelf ? (self.username ?? user.username) : user.username;
 
   const days = useMemo(() => groupThread(messages, outgoing, self.id), [messages, outgoing, self.id]);
+  const selfAuthor = useMemo(() => getSelfAuthor(self), [self]);
 
   const latestIncomingId = useMemo(() => {
     for (let index = messages.length - 1; index >= 0; index -= 1) {
@@ -162,6 +163,8 @@ const Timeline: SFC<TimelineProps> = ({className, conversation, onUnblock, threa
       const {clientId} = entry.outgoing!;
       return (
         <OutgoingMessage
+          author={selfAuthor}
+          hasReceipt={!isSelf}
           isContinuation={isContinuation}
           key={key}
           message={entry.outgoing!}
@@ -171,19 +174,22 @@ const Timeline: SFC<TimelineProps> = ({className, conversation, onUnblock, threa
       );
     }
 
+    const isOwn = message.sender === self.id;
+
     return (
       <Message
+        author={isOwn ? selfAuthor : user}
         canEdit={canWrite}
         isContinuation={isContinuation}
         isEditing={editingId === message.id}
-        isOwn={message.sender === self.id}
+        isOwn={isOwn}
         key={key}
         message={message}
-        meta={renderMeta(entry)}
         onDelete={() => setDeletingId(message.id)}
         onEdit={() => setEditingId(message.id)}
         onEditClose={() => setEditingId(null)}
         onEditSave={(content) => dispatch(editDirectMessage(userId, message.id, content))}
+        status={renderReceipt(message.id)}
       />
     );
   };
@@ -203,6 +209,12 @@ const Timeline: SFC<TimelineProps> = ({className, conversation, onUnblock, threa
     }
 
     return <S.Blocked>You cannot send messages to {user.username}.</S.Blocked>;
+  };
+
+  // Under the latest message of the member's own: whether the other member has seen it
+  const renderReceipt = (messageId: number) => {
+    if (isSelf || messageId !== latestOwnId || outgoing.length) return null;
+    return messageId <= conversation.user_last_read_message_id ? 'Seen' : 'Sent';
   };
 
   const renderIntro = () => (
@@ -229,14 +241,6 @@ const Timeline: SFC<TimelineProps> = ({className, conversation, onUnblock, threa
         <ArrowDown aria-hidden size={15} />
       </S.Jump>
     );
-  };
-
-  // Under the last message of a run: its time, and for the latest of the member's own whether it was seen
-  const renderMeta = ({isGroupEnd, message}: ThreadEntry) => {
-    if (!isGroupEnd || !message) return null;
-    const time = getMessageTime(message.created_date);
-    if (isSelf || message.id !== latestOwnId || outgoing.length) return time;
-    return `${time} · ${message.id <= conversation.user_last_read_message_id ? 'Seen' : 'Sent'}`;
   };
 
   return (

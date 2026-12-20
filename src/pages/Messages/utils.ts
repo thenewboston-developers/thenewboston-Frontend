@@ -1,10 +1,9 @@
-import {DirectMessage, OutgoingDirectMessage} from 'types/directMessages';
+import {ConversationUser, DirectMessage, OutgoingDirectMessage} from 'types/directMessages';
+import {Self} from 'types/self';
 
 export interface ThreadEntry {
-  // Follows a message of the same member closely enough to belong to it
+  // Follows a message of the same member closely enough to go without a heading of its own
   isContinuation: boolean;
-  // The last of such a run, under which its time is written
-  isGroupEnd: boolean;
   key: string;
   // One of the two: a message of the conversation, or one that is still on its way
   message?: DirectMessage;
@@ -45,9 +44,18 @@ export const getInboxTime = (value: string, now = new Date()): string => {
 export const getMessageTime = (value: string): string =>
   new Date(value).toLocaleTimeString(undefined, {hour: 'numeric', minute: '2-digit'});
 
+/** The signed-in member as the author of their own messages. Their own account comes without a small avatar. */
+export const getSelfAuthor = ({avatar, id, username}: Pick<Self, 'avatar' | 'id' | 'username'>): ConversationUser => ({
+  avatar,
+  avatar_thumbnail: null,
+  id: id ?? 0,
+  username: username ?? '',
+});
+
 /**
  * Splits a conversation, oldest message first, into days, with the messages that are still on their way at the end.
- * Messages one member writes shortly after each other form a run.
+ * A message that soon follows another one of the same member continues it. One that was edited starts over, since
+ * its heading says so.
  */
 export const groupThread = (
   messages: DirectMessage[],
@@ -70,15 +78,12 @@ export const groupThread = (
       days.push(day);
     }
 
-    const isContinuation =
-      day.entries.length > 0 &&
-      previous.sender === item.sender &&
-      item.date.getTime() - previous.date.getTime() < CONTINUATION_GAP_MS;
-    if (isContinuation) day.entries[day.entries.length - 1].isGroupEnd = false;
-
     day.entries.push({
-      isContinuation,
-      isGroupEnd: true,
+      isContinuation:
+        day.entries.length > 0 &&
+        previous.sender === item.sender &&
+        item.date.getTime() - previous.date.getTime() < CONTINUATION_GAP_MS &&
+        !item.message?.edited_date,
       key: item.message ? `message:${item.message.id}` : `outgoing:${item.outgoing!.clientId}`,
       message: item.message,
       outgoing: item.outgoing,

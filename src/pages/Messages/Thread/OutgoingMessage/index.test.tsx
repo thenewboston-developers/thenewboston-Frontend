@@ -1,8 +1,10 @@
 import {act} from 'react';
 import {createRoot, Root} from 'react-dom/client';
+import {MemoryRouter} from 'react-router-dom';
 
 import OutgoingMessage from './index';
 
+jest.mock('components/DropdownMenu', () => () => null);
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
 
 describe('OutgoingMessage', () => {
@@ -13,15 +15,18 @@ describe('OutgoingMessage', () => {
 
   const button = (name: string) =>
     Array.from(container.querySelectorAll('button')).find((element) => element.textContent === name);
-  const render = (error: string | null) =>
+  const render = (error: string | null, isContinuation = false) =>
     act(async () =>
       root.render(
-        <OutgoingMessage
-          isContinuation={false}
-          message={{clientId: 'a', content: 'On my way', createdDate: '2026-12-18T12:00:00Z', error}}
-          onDiscard={onDiscard}
-          onRetry={onRetry}
-        />,
+        <MemoryRouter future={{v7_relativeSplatPath: true, v7_startTransition: true}}>
+          <OutgoingMessage
+            author={{avatar: '/me.png', avatar_thumbnail: null, id: 1, username: 'alex'}}
+            isContinuation={isContinuation}
+            message={{clientId: 'a', content: 'On my way', createdDate: '2026-12-18T12:00:00Z', error}}
+            onDiscard={onDiscard}
+            onRetry={onRetry}
+          />
+        </MemoryRouter>,
       ),
     );
 
@@ -40,8 +45,18 @@ describe('OutgoingMessage', () => {
     await render(null);
 
     expect(container).toHaveTextContent('On my way');
-    expect(container).toHaveTextContent('Sending…');
+    expect(container.querySelector('[role="status"]')).toHaveTextContent('Sending…');
     expect(button('Try again')).toBeUndefined();
+  });
+
+  it('heads the message like the ones that have arrived, unless it continues one', async () => {
+    await render(null);
+    expect(container.querySelector('a[href="/profile/1"] img')).toHaveAttribute('src', '/me.png');
+    expect(container).toHaveTextContent('alex');
+
+    await render(null, true);
+    expect(container.querySelector('a')).toBeNull();
+    expect(container).not.toHaveTextContent('alex');
   });
 
   it('says why a message was not sent and offers to try again or give up', async () => {

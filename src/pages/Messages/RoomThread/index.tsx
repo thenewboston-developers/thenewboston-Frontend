@@ -1,9 +1,8 @@
-import {Fragment, useEffect, useMemo, useRef, useState} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 import {useSelector} from 'react-redux';
 import {ArrowDown, ArrowLeft, Hash, Info, LockKeyhole} from 'lucide-react';
 
 import {markRoomRead} from 'api/rooms';
-import Avatar from 'components/Avatar';
 import Loader from 'components/Loader';
 import {PATH_MESSAGES} from 'constants/paths';
 import ConfirmationModal from 'modals/ConfirmationModal';
@@ -20,7 +19,7 @@ import Message from '../Thread/Message';
 import OutgoingMessage from '../Thread/OutgoingMessage';
 import * as Thread from '../Thread/Styles';
 import * as Timeline from '../Thread/Timeline/Styles';
-import {getMessageTime, groupThread, ThreadEntry} from '../utils';
+import {getSelfAuthor, groupThread, ThreadEntry} from '../utils';
 
 import * as S from './Styles';
 import useRoomMessages from './useRoomMessages';
@@ -75,8 +74,9 @@ const RoomThread: SFC<RoomThreadProps> = ({
     null,
   );
 
-  // The same runs, date dividers, bubbles, editing and drafts as one-to-one conversations. Each incoming run
-  // identifies its author, since there can now be more than one.
+  const selfAuthor = useMemo(() => getSelfAuthor(self), [self]);
+
+  // The same runs, date dividers, headings, editing and drafts as one-to-one conversations
   const {days, senders} = useMemo(() => {
     const messages = history?.results ?? [];
     const entries = messages.map((message) => ({...message, conversation: room.id, sender: message.sender.id}));
@@ -135,10 +135,11 @@ const RoomThread: SFC<RoomThreadProps> = ({
     <S.Emblem>{isChannel ? <Hash aria-hidden size={22} /> : <LockKeyhole aria-hidden size={19} />}</S.Emblem>
   );
 
-  const renderEntry = ({isContinuation, isGroupEnd, key, message, outgoing: draft}: ThreadEntry) => {
+  const renderEntry = ({isContinuation, key, message, outgoing: draft}: ThreadEntry) => {
     if (draft) {
       return (
         <OutgoingMessage
+          author={selfAuthor}
           isContinuation={isContinuation}
           key={key}
           message={draft}
@@ -152,27 +153,20 @@ const RoomThread: SFC<RoomThreadProps> = ({
     const isOwn = room.is_member && sender.id === self.id;
 
     return (
-      <Fragment key={key}>
-        {!isContinuation && !isOwn ? (
-          <S.Sender to={`/profile/${sender.id}`}>
-            <Avatar fallbackName={sender.username} size="24px" src={sender.avatar_thumbnail || sender.avatar} />
-            {sender.username}
-          </S.Sender>
-        ) : null}
-        <Message
-          canEdit={room.is_member}
-          isContinuation={isContinuation}
-          isEditing={editingId === message.id}
-          isOwn={isOwn}
-          kind="room_message"
-          message={message}
-          meta={isGroupEnd ? getMessageTime(message.created_date) : null}
-          onDelete={() => setDeletingId(message.id)}
-          onEdit={() => setEditingId(message.id)}
-          onEditClose={() => setEditingId(null)}
-          onEditSave={(content) => edit(message.id, content)}
-        />
-      </Fragment>
+      <Message
+        author={isOwn ? selfAuthor : sender}
+        canEdit={room.is_member}
+        isContinuation={isContinuation}
+        isEditing={editingId === message.id}
+        isOwn={isOwn}
+        key={key}
+        kind="room_message"
+        message={message}
+        onDelete={() => setDeletingId(message.id)}
+        onEdit={() => setEditingId(message.id)}
+        onEditClose={() => setEditingId(null)}
+        onEditSave={(content) => edit(message.id, content)}
+      />
     );
   };
 

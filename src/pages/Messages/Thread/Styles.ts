@@ -13,8 +13,10 @@ export const Back = styled(UIconButton).attrs({as: Link})<{to: string}>`
   }
 `;
 
+// Messages are drawn the way the feed draws its posts, which measures its margins by a padding of its own
 export const Container = styled.div`
-  --thread-padding: clamp(12px, 2vw, 28px);
+  --thread-padding: clamp(14px, 2vw, 32px);
+  --feed-padding: var(--thread-padding);
   display: flex;
   flex: 1;
   flex-direction: column;

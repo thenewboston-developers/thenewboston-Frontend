@@ -2,20 +2,23 @@ import {ReactNode} from 'react';
 import {mdiDotsHorizontal} from '@mdi/js';
 import {Coins} from 'lucide-react';
 
-import DropdownMenu from 'components/DropdownMenu';
 import Linkify from 'components/Linkify';
 import PostVideo from 'components/Post/PostVideo';
 import SaveButton from 'components/SaveButton';
+import * as Feed from 'pages/Feed/Message/Styles';
 import {SFC} from 'types';
-import {DirectMessage} from 'types/directMessages';
+import {ConversationUser, DirectMessage} from 'types/directMessages';
 import {getDirectMessagePreview} from 'utils/directMessages';
 import {extractYouTubeVideoId} from 'utils/youtube';
 
+import Byline from '../Byline';
 import MessageEditor from '../MessageEditor';
 
 import * as S from './Styles';
 
 export interface MessageProps {
+  // The member who wrote it
+  author: ConversationUser;
   // Neither member has blocked the other, so what was written can still be rewritten
   canEdit: boolean;
   // Follows a message of the same member closely
@@ -24,16 +27,20 @@ export interface MessageProps {
   isOwn: boolean;
   kind?: 'direct_message' | 'room_message';
   message: DirectMessage;
-  // What is written under the message, such as its time. Left out inside a run of messages.
-  meta: ReactNode;
   onDelete(): void;
   onEdit(): void;
   onEditClose(): void;
   onEditSave(content: string): Promise<void>;
+  // What is written under the message, such as whether the other member has seen it
+  status?: ReactNode;
 }
 
-/** One message of a conversation. The member's own are on the right. A transfer stays as a receipt. */
+/**
+ * One message of a conversation, drawn like a post of the feed: every member's messages start at the same edge, under
+ * their avatar and name. A transfer stays as a receipt.
+ */
 const Message: SFC<MessageProps> = ({
+  author,
   canEdit,
   className,
   isContinuation,
@@ -41,21 +48,21 @@ const Message: SFC<MessageProps> = ({
   isOwn,
   kind = 'direct_message',
   message,
-  meta,
   onDelete,
   onEdit,
   onEditClose,
   onEditSave,
+  status,
 }) => {
   const renderActions = () => {
     if (isEditing) return null;
     const options = [...(canEdit ? [{label: 'Edit', onClick: onEdit}] : []), {label: 'Delete', onClick: onDelete}];
 
     return (
-      <S.Actions>
-        {isOwn && message.price_amount == null && <DropdownMenu icon={mdiDotsHorizontal} options={options} />}
+      <Feed.Actions aria-label="Message actions" role="group">
         <SaveButton kind={kind} targetId={message.id} />
-      </S.Actions>
+        {isOwn && message.price_amount == null && <Feed.Menu icon={mdiDotsHorizontal} options={options} />}
+      </Feed.Actions>
     );
   };
 
@@ -64,28 +71,43 @@ const Message: SFC<MessageProps> = ({
     const videoId = extractYouTubeVideoId(message.content);
 
     return (
-      <S.Bubble $isOwn={isOwn} title={new Date(message.created_date).toLocaleString()}>
+      <>
         {message.price_amount != null ? (
           <S.Transfer>
-            <Coins aria-hidden size={20} />
-            {getDirectMessagePreview(message, isOwn)}
+            <Coins aria-hidden size={18} />
+            {/* Under the name of whoever sent the coins, so always told from their side */}
+            {getDirectMessagePreview(message, true)}
           </S.Transfer>
         ) : null}
-        {message.content ? <Linkify>{message.content}</Linkify> : null}
-        {message.edited_date ? <S.Edited> (edited)</S.Edited> : null}
+        {message.content ? (
+          <S.Content>
+            <Linkify>{message.content}</Linkify>
+          </S.Content>
+        ) : null}
         {videoId ? <PostVideo key={videoId} videoId={videoId} /> : null}
-      </S.Bubble>
+      </>
     );
   };
 
   return (
-    <S.Container $isContinuation={isContinuation} className={className} data-message={message.id}>
-      <S.Line $isOwn={isOwn}>
-        {renderBody()}
+    <Feed.Container
+      $isContinuation={isContinuation}
+      $isHighlighted={false}
+      className={className}
+      data-message={message.id}
+    >
+      <Byline
+        author={author}
+        createdDate={message.created_date}
+        editedDate={message.edited_date}
+        isContinuation={isContinuation}
+      />
+      {renderBody()}
+      <Feed.Footer>
+        {status ? <S.Status>{status}</S.Status> : null}
         {renderActions()}
-      </S.Line>
-      {meta ? <S.Meta $isOwn={isOwn}>{meta}</S.Meta> : null}
-    </S.Container>
+      </Feed.Footer>
+    </Feed.Container>
   );
 };
 
