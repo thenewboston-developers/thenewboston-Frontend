@@ -1,384 +1,258 @@
+import {useState} from 'react';
 import {Link} from 'react-router-dom';
-import {
-  mdiBullhornOutline,
-  mdiCartOutline,
-  mdiChevronDown,
-  mdiCircleMultipleOutline,
-  mdiClockOutline,
-  mdiFormatListBulleted,
-  mdiHandCoinOutline,
-  mdiHistory,
-  mdiSendOutline,
-  mdiSwapHorizontal,
-  mdiTagOutline,
-  mdiWalletOutline,
-} from '@mdi/js';
-import MdiIcon from '@mdi/react';
+import {ArrowDownLeft, ArrowRight, ArrowUp, ArrowUpRight, BookOpen, ChevronDown, Plus} from 'lucide-react';
 
-import BannerArt from 'components/BannerArt';
-import PageHeader from 'components/PageHeader';
 import {MAX_MINT_AMOUNT} from 'constants/general';
-import {BannerArtVariant} from 'enums';
+import {CURRENCY_TRANSACTION_FEE} from 'constants/protocol';
 import {useRequireAuthentication, useToggle} from 'hooks';
 import CurrencyModal from 'modals/CurrencyModal';
 import {SFC} from 'types';
 import {formatNumber} from 'utils/numbers';
 
-import coinsBeingSent from './assets/coins-being-sent.png';
-import coinsFlowingIntoWallet from './assets/coins-flowing-into-wallet.png';
-import currencyCreation from './assets/currency-creation.png';
-import depositProcess from './assets/deposit-process.png';
-import sendingCoinsToFriend from './assets/sending-coins-to-friend.png';
-import withdrawalProcess from './assets/withdrawal-process.png';
+import coins from './assets/coins.webp';
+import GuideNavigation from './GuideNavigation';
 import * as S from './Styles';
 
-const MAX_MINT_AMOUNT_TEXT = formatNumber(MAX_MINT_AMOUNT);
+const EXAMPLE_BALANCE = 1000;
+const FEE = CURRENCY_TRANSACTION_FEE;
 
-const FEATURES = [
+const STEPS = [
   {
-    description: `Create up to ${MAX_MINT_AMOUNT_TEXT} coins, all at once or a little at a time.`,
-    icon: mdiCircleMultipleOutline,
-    title: 'Mint coins',
-  },
-  {
-    description: 'Every currency can be bought and sold for TNB, right on its own page.',
-    icon: mdiSwapHorizontal,
-    title: 'Buy and sell',
-  },
-  {
-    description: 'Send coins instantly to anyone on the platform.',
-    icon: mdiSendOutline,
-    title: 'Send to anyone',
-  },
-];
-
-// Deposits and withdrawals, for the currencies that also live on a network of their own
-const EXTERNAL_STEPS = [
-  {
+    title: 'Design your currency',
     description:
-      'Your wallet of an external currency has a deposit address. Send coins to it from an app such as tnbOS, then press Deposit: the coins are added to your wallet, minus a fee of 1 coin.',
-    illustration: depositProcess,
-    illustrationAlt: 'Coins moving from an external network through a deposit into a wallet',
-    title: 'Deposit',
+      'Pick a unique ticker of 1–5 uppercase letters and upload a 512 × 512 pixel logo. Your ticker is permanent.',
   },
   {
+    title: 'Mint your coins',
+    description: `Choose Mint on your currency page. Add up to ${formatNumber(MAX_MINT_AMOUNT)} coins to your wallet, all at once or in batches.`,
+  },
+  {
+    title: 'Send or sell',
     description:
-      'Enter the account on the network and an amount. The coins leave your wallet and arrive on the network within seconds, minus a fee of 1 coin.',
-    illustration: withdrawalProcess,
-    illustrationAlt: 'Coins moving from a wallet through thenewboston to an account on an external network',
-    title: 'Withdraw',
+      'Thank a contributor with coins in a direct message, or offer coins for sale at a price you set in TNB.',
   },
 ];
 
 const QUESTIONS = [
   {
+    question: 'What is TNB?',
     answer:
-      'They are still yours. An offer to sell sets its coins aside until somebody buys them or you cancel, and an offer to buy does the same with the TNB it may cost. Your wallet shows what is available and what is in open orders, and Orders lists every offer with a button to cancel it.',
-    question: 'I offered coins for sale. Where did they go?',
+      'TNB is the currency you use to buy and sell other currencies on thenewboston. A price of 3 TNB means one coin costs 3 TNB.',
   },
   {
+    question: 'Can I change my currency after I create it?',
     answer:
-      'Sending coins, buying and selling are free and instant. Deposits from and withdrawals to an external network cost 1 coin each.',
-    question: 'Are there fees?',
+      'Your ticker stays the same. You can change your logo, add social links and edit your optional description of up to 500 characters.',
   },
   {
-    answer:
-      "You can update your currency's description, logo, and social links anytime. However, the ticker symbol is permanent and cannot be changed once created.",
-    question: 'Can I change my currency details later?',
-  },
-  {
-    answer: `Each currency can have up to ${MAX_MINT_AMOUNT_TEXT} coins in total. You can mint them all at once or in smaller batches over time.`,
-    question: 'How many coins can I mint?',
-  },
-  {
-    answer: 'Straight to your wallet. From there you can send them to other members or offer them for sale.',
-    question: 'Where do newly minted coins go?',
-  },
-  {
-    answer:
-      'A ticker is up to 5 uppercase letters and must be unique, so pick something short and memorable. Logos must be exactly 512 x 512 pixels.',
-    question: 'What do I need for a ticker and a logo?',
-  },
-  {
-    answer:
-      "Yes. As the owner you can add a whitepaper to your currency's page to explain its purpose and plans, and you can edit or delete it whenever you like.",
     question: 'Can I publish a whitepaper?',
+    answer:
+      'Yes. On your currency page, you can publish a whitepaper explaining how you plan to use your coins. You can edit or remove it later.',
+  },
+  {
+    question: 'Who can mint more coins?',
+    answer: `Only the owner can mint coins for a currency they create here. You can mint all ${formatNumber(MAX_MINT_AMOUNT)} at once or start small and add more later. Each batch goes to your wallet.`,
+  },
+  {
+    question: 'Who can see the coins I send?',
+    answer:
+      '“Send and post” shares the recipient, amount and message on the public feed. To send privately, choose “Send coins” in a one-to-one chat.',
+  },
+  {
+    question: 'Are there fees?',
+    answer: `Sending coins to another member and trading on thenewboston are free. Deposits and withdrawals on external networks each cost ${FEE} coin.`,
   },
 ];
 
-// What buying and selling comes down to
-const TRADING_TOPICS = [
-  {
-    description:
-      'Enter how many coins you want. You pay the lowest prices that sellers ask, and the coins are in your wallet right away.',
-    icon: mdiCartOutline,
-    title: 'Buy at the lowest price',
-  },
-  {
-    description:
-      'Enter how many coins to sell. They go to the buyer who offers the most, and the TNB is yours right away.',
-    icon: mdiHandCoinOutline,
-    title: 'Sell at the highest offer',
-  },
-  {
-    description:
-      'Name a price and your offer waits until somebody takes it. A trade always happens at the price of the seller, so a buyer who offered more gets the difference back.',
-    icon: mdiTagOutline,
-    title: 'Or set your own price',
-  },
-  {
-    description:
-      'A waiting offer holds what it may need: the coins of a sale, or the TNB of a purchase. Cancel it under Orders and everything it still holds comes back.',
-    icon: mdiClockOutline,
-    title: 'Open orders set coins aside',
-  },
-];
+const WalletExample = () => {
+  const [reserved, setReserved] = useState(250);
+  const available = formatNumber(EXAMPLE_BALANCE - reserved);
 
-// What the wallet is and does
-const WALLET_TOPICS = [
-  {
-    description:
-      'Your wallet holds every currency you own. There is nothing to set up: the first coins you receive, buy or mint of a currency appear in it.',
-    icon: mdiWalletOutline,
-    title: 'One wallet, every currency',
-  },
-  {
-    description:
-      'What you hold is what you can spend plus what waits in your open orders. The wallet shows both, so nothing ever looks like it went missing.',
-    icon: mdiFormatListBulleted,
-    title: 'Available and in open orders',
-  },
-  {
-    description:
-      'Every change is listed with what caused it: coins sent and received, trades, minting, deposits and withdrawals.',
-    icon: mdiHistory,
-    title: 'Activity',
-  },
-  {
-    description:
-      'Coins are sent with a post or a comment, which everybody can see: who sent how much to whom, and the message that came with it.',
-    icon: mdiBullhornOutline,
-    title: 'Sending coins is public',
-  },
-];
-
-const STEPS = [
-  {
-    description:
-      'Choose a unique ticker symbol, upload a logo, and add a description. Your ticker is how people will identify your currency across the platform.',
-    illustration: currencyCreation,
-    illustrationAlt: 'Currency creation form with ticker, logo upload, and description fields',
-    items: [
-      'A ticker of up to 5 uppercase letters',
-      'A 512 x 512 pixel logo',
-      'An optional description of up to 500 characters',
-    ],
-    title: 'Create your currency',
-  },
-  {
-    description:
-      'Decide how many coins you want to create. You can mint more later. All minted coins go directly to your wallet.',
-    illustration: coinsFlowingIntoWallet,
-    illustrationAlt: 'Minting process with coins flowing into a wallet',
-    items: [],
-    title: 'Mint your coins',
-  },
-  {
-    description: 'Now the fun begins! You can:',
-    illustration: coinsBeingSent,
-    illustrationAlt: 'Coins being sent to friends and trading on exchange',
-    items: [
-      'Send coins to friends and community members',
-      'Offer your coins for sale, at the price you choose',
-      'Watch as others buy and sell your coins',
-    ],
-    title: 'Distribute & trade',
-  },
-];
+  return (
+    <S.WalletExample>
+      <S.ExampleHeading>Example wallet</S.ExampleHeading>
+      <S.Total>{formatNumber(EXAMPLE_BALANCE)} coins</S.Total>
+      <S.Range
+        aria-label="Coins offered for sale"
+        aria-valuetext={`${reserved} in open orders, ${available} available`}
+        max={EXAMPLE_BALANCE}
+        min={0}
+        onChange={(event) => setReserved(event.target.valueAsNumber)}
+        type="range"
+        value={reserved}
+      />
+      <S.Balances>
+        <div>
+          <dt>In open orders</dt>
+          <dd>{formatNumber(reserved)}</dd>
+        </div>
+        <div>
+          <dt>Available</dt>
+          <dd>{available}</dd>
+        </div>
+      </S.Balances>
+      <S.Hint>Move the slider to change how many coins you offer for sale.</S.Hint>
+    </S.WalletExample>
+  );
+};
 
 const LearnMore: SFC = ({className}) => {
   const [currencyModalIsOpen, toggleCurrencyModal] = useToggle(false);
   const requireAuthentication = useRequireAuthentication();
 
   const handleCreateCurrencyClick = () => {
-    if (!requireAuthentication('create your own currency')) return;
-    toggleCurrencyModal();
-  };
-
-  const renderExternalSteps = () => {
-    return EXTERNAL_STEPS.map(({description, illustration, illustrationAlt, title}, index) => (
-      <S.Step $isReversed={index % 2 === 1} key={title}>
-        <S.StepCopy>
-          <S.StepTitle>{title}</S.StepTitle>
-          <S.Paragraph>{description}</S.Paragraph>
-        </S.StepCopy>
-        <S.Illustration alt={illustrationAlt} src={illustration} />
-      </S.Step>
-    ));
-  };
-
-  const renderFeatures = () => {
-    return FEATURES.map(({description, icon, title}) => (
-      <S.Feature key={title}>
-        <S.FeatureIcon aria-hidden="true">
-          <MdiIcon path={icon} size="24px" />
-        </S.FeatureIcon>
-        <div>
-          <S.FeatureTitle>{title}</S.FeatureTitle>
-          <S.FeatureDescription>{description}</S.FeatureDescription>
-        </div>
-      </S.Feature>
-    ));
-  };
-
-  const renderTopics = (topics: typeof WALLET_TOPICS) => {
-    return topics.map(({description, icon, title}) => (
-      <S.Topic key={title}>
-        <S.FeatureIcon aria-hidden="true">
-          <MdiIcon path={icon} size="24px" />
-        </S.FeatureIcon>
-        <S.FeatureTitle>{title}</S.FeatureTitle>
-        <S.FeatureDescription>{description}</S.FeatureDescription>
-      </S.Topic>
-    ));
-  };
-
-  const renderQuestions = () => {
-    return QUESTIONS.map(({answer, question}, index) => (
-      <S.Question key={question} open={index === 0}>
-        <S.QuestionSummary>
-          {question}
-          <S.QuestionIcon aria-hidden="true" path={mdiChevronDown} size="22px" />
-        </S.QuestionSummary>
-        <S.Answer>{answer}</S.Answer>
-      </S.Question>
-    ));
-  };
-
-  const renderSteps = () => {
-    return STEPS.map(({description, illustration, illustrationAlt, items, title}, index) => (
-      <S.Step $isReversed={index % 2 === 1} key={title}>
-        <S.StepCopy>
-          <S.StepNumber>Step {index + 1}</S.StepNumber>
-          <S.StepTitle>{title}</S.StepTitle>
-          <S.Paragraph>{description}</S.Paragraph>
-          {items.length > 0 && (
-            <S.List>
-              {items.map((item) => (
-                <S.ListItem key={item}>{item}</S.ListItem>
-              ))}
-            </S.List>
-          )}
-        </S.StepCopy>
-        <S.Illustration alt={illustrationAlt} src={illustration} />
-      </S.Step>
-    ));
+    if (requireAuthentication('create your own currency')) toggleCurrencyModal();
   };
 
   return (
     <>
       <S.Container className={className}>
         <S.Content>
-          <PageHeader
-            art={BannerArtVariant.engraving}
-            description="Launch a coin for your community, your project, or your next big idea. Mint it, share it with friends, and buy and sell it for TNB."
-            eyebrow="Currencies, your wallet and trading, explained"
-            title="Create your own currency."
-          >
-            <Link to="/currencies/home">Browse currencies</Link>
-          </PageHeader>
+          <S.Hero id="guide-top">
+            <S.HeroCopy>
+              <S.Eyebrow>
+                <BookOpen aria-hidden size={17} />
+                Currency guide
+              </S.Eyebrow>
+              <S.Title>Create your own currency</S.Title>
+              <S.Description>
+                Mint coins for your community. Send them to friends, reward contributors, or trade them for TNB.
+              </S.Description>
+              <S.Actions>
+                <S.CreateButton onClick={handleCreateCurrencyClick} type="button">
+                  <Plus aria-hidden size={18} />
+                  Create currency
+                </S.CreateButton>
+                <Link to="/currencies/home">
+                  Browse currencies <ArrowRight aria-hidden size={17} />
+                </Link>
+              </S.Actions>
+            </S.HeroCopy>
+            <S.Artwork alt="" height={800} src={coins} width={1200} />
+          </S.Hero>
 
-          <S.Contents aria-label="On this page">
-            <a href="#guide-currency">Creating a currency</a>
-            <a href="#guide-wallet">Your wallet</a>
-            <a href="#guide-trading">Buying and selling</a>
-            <a href="#guide-external">Deposits and withdrawals</a>
-            <a href="#guide-questions">Questions</a>
-          </S.Contents>
+          <GuideNavigation />
 
-          <S.Intro aria-labelledby="possibilities-heading">
-            <S.IntroCopy>
-              <S.SectionLabel>The possibilities</S.SectionLabel>
-              <S.SectionTitle id="possibilities-heading">What can you do with your currency?</S.SectionTitle>
-              <S.Paragraph>
-                Creating your own currency opens up endless possibilities. Here's what you can do once you've created
-                yours:
-              </S.Paragraph>
-              <S.Features>{renderFeatures()}</S.Features>
-            </S.IntroCopy>
-            <S.Illustration
-              alt="Currency creation, minting coins, sending to friends, and trading"
-              src={sendingCoinsToFriend}
-            />
-          </S.Intro>
-
-          <S.Section aria-labelledby="how-it-works-heading" id="guide-currency">
-            <S.SectionHeading>
-              <S.SectionLabel>How it works</S.SectionLabel>
-              <S.SectionTitle id="how-it-works-heading">As easy as 1-2-3.</S.SectionTitle>
-              <S.Paragraph>Follow these simple steps to create and use your own currency.</S.Paragraph>
-            </S.SectionHeading>
-            <S.Steps>{renderSteps()}</S.Steps>
-          </S.Section>
+          <S.Steps aria-label="Getting started" id="guide-currency">
+            {STEPS.map(({description, title}, index) => (
+              <S.Step key={title}>
+                <S.Number aria-hidden>{index + 1}</S.Number>
+                <S.Illustration $index={index} />
+                <h2>{title}</h2>
+                <p>{description}</p>
+              </S.Step>
+            ))}
+          </S.Steps>
 
           <S.Section aria-labelledby="wallet-heading" id="guide-wallet">
-            <S.SectionHeading>
-              <S.SectionLabel>Your wallet</S.SectionLabel>
-              <S.SectionTitle id="wallet-heading">Everything you hold, in one place.</S.SectionTitle>
-              <S.Paragraph>
-                The <Link to="/wallets/home">wallet</Link> shows your coins, what they are worth and everything that
-                happened to them.
-              </S.Paragraph>
-            </S.SectionHeading>
-            <S.Topics>{renderTopics(WALLET_TOPICS)}</S.Topics>
+            <S.Copy>
+              <h2 id="wallet-heading">Your wallet</h2>
+              <p>
+                Coins you mint, buy or receive appear in your wallet automatically. Select a currency to see its balance
+                and transaction history under <strong>Activity</strong>.
+              </p>
+              <p>
+                You can spend your <strong>available</strong> coins. Coins in <strong>open orders</strong> still belong
+                to you, but you can’t spend them while they’re up for sale.
+              </p>
+              <Link to="/wallets/home">
+                Open wallet <ArrowRight aria-hidden size={16} />
+              </Link>
+            </S.Copy>
+            <WalletExample />
           </S.Section>
 
           <S.Section aria-labelledby="trading-heading" id="guide-trading">
-            <S.SectionHeading>
-              <S.SectionLabel>Buying and selling</S.SectionLabel>
-              <S.SectionTitle id="trading-heading">Trade on the page of the currency.</S.SectionTitle>
-              <S.Paragraph>
-                Open any <Link to="/currencies/home">currency</Link> to buy or sell it for TNB. There is no separate
-                exchange to learn.
-              </S.Paragraph>
-            </S.SectionHeading>
-            <S.Topics>{renderTopics(TRADING_TOPICS)}</S.Topics>
+            <S.Copy>
+              <h2 id="trading-heading">Buying and selling</h2>
+              <p>
+                Open a <Link to="/currencies/home">currency page</Link> to trade for TNB. Choose <strong>Buy</strong> to
+                see the lowest asking prices or <strong>Sell</strong> to see the highest offer.
+              </p>
+              <p>
+                You can also set your own price. Until someone matches it, your order reserves the coins you’re selling
+                or the TNB you’re offering. Cancel the unfilled part to release them.
+              </p>
+              <Link to="/wallets/orders">
+                View orders <ArrowRight aria-hidden size={16} />
+              </Link>
+            </S.Copy>
+            <S.TradeExample>
+              <S.ExampleHeading>Example trade</S.ExampleHeading>
+              <S.Receipt>
+                <div>
+                  <dt>Your offer for 10 coins</dt>
+                  <dd>5 TNB each</dd>
+                </div>
+                <div>
+                  <dt>Seller’s price</dt>
+                  <dd>4 TNB each</dd>
+                </div>
+                <div>
+                  <dt>You pay</dt>
+                  <dd>40 TNB</dd>
+                </div>
+              </S.Receipt>
+              <S.Hint>Trades use the seller’s price. You get 10 TNB back in your wallet.</S.Hint>
+            </S.TradeExample>
           </S.Section>
 
-          <S.Section aria-labelledby="external-heading" id="guide-external">
-            <S.SectionHeading>
-              <S.SectionLabel>External currencies</S.SectionLabel>
-              <S.SectionTitle id="external-heading">Deposits and withdrawals.</S.SectionTitle>
-              <S.Paragraph>
-                Most currencies live only on thenewboston. A few also run on a network of their own, and their coins can
-                be moved in and out. The page of such a currency names its network.
-              </S.Paragraph>
-            </S.SectionHeading>
-            <S.Steps>{renderExternalSteps()}</S.Steps>
-          </S.Section>
+          <S.Transfers aria-labelledby="external-heading" id="guide-external">
+            <h2 id="external-heading">Deposits and withdrawals</h2>
+            <p>
+              Only currencies with an external network have these options in your wallet. Each transfer costs {FEE}{' '}
+              coin.
+            </p>
+            <S.Directions>
+              <S.Direction>
+                <h3>
+                  <ArrowDownLeft aria-hidden size={21} /> Deposit
+                </h3>
+                <p>
+                  Send coins from the external network to your deposit address. Refresh the deposit balance, then select{' '}
+                  <strong>Move to wallet</strong>.
+                </p>
+                <S.FeeExample>
+                  Deposit 100 coins <ArrowRight aria-hidden size={16} /> Receive {100 - FEE}
+                </S.FeeExample>
+              </S.Direction>
+              <S.Direction>
+                <h3>
+                  <ArrowUpRight aria-hidden size={21} /> Withdraw
+                </h3>
+                <p>
+                  Enter the amount to send and the account number on the external network. Check the total, including
+                  the fee, before you confirm.
+                </p>
+                <S.FeeExample>
+                  Withdraw 100 coins <ArrowRight aria-hidden size={16} /> Pay {100 + FEE}
+                </S.FeeExample>
+              </S.Direction>
+            </S.Directions>
+          </S.Transfers>
 
-          <S.Faq aria-labelledby="questions-heading" id="guide-questions">
-            <S.FaqCopy>
-              <S.SectionLabel>Good to know</S.SectionLabel>
-              <S.SectionTitle id="questions-heading">Frequently asked questions</S.SectionTitle>
-              <S.Paragraph>The details worth knowing about currencies, your wallet and trading.</S.Paragraph>
-            </S.FaqCopy>
-            <S.Questions>{renderQuestions()}</S.Questions>
-          </S.Faq>
-
-          <S.CallToAction>
-            <BannerArt variant={BannerArtVariant.ribbon} />
-            <S.CallToActionCopy>
-              <S.CallToActionTitle>Ready to launch your currency?</S.CallToActionTitle>
-              <S.CallToActionDescription>All it takes is a ticker, a logo, and a minute.</S.CallToActionDescription>
-            </S.CallToActionCopy>
-            <S.CallToActionButton onClick={handleCreateCurrencyClick} type="button">
-              Create Currency
-            </S.CallToActionButton>
-          </S.CallToAction>
+          <S.Questions aria-labelledby="questions-heading" id="guide-questions">
+            <S.Copy>
+              <h2 id="questions-heading">Frequently asked questions</h2>
+              <a href="#guide-top">
+                Back to top <ArrowUp aria-hidden size={16} />
+              </a>
+            </S.Copy>
+            <S.Answers>
+              {QUESTIONS.map(({answer, question}) => (
+                <details key={question}>
+                  <summary>
+                    {question}
+                    <ChevronDown aria-hidden size={19} />
+                  </summary>
+                  <p>{answer}</p>
+                </details>
+              ))}
+            </S.Answers>
+          </S.Questions>
         </S.Content>
       </S.Container>
-      {currencyModalIsOpen ? <CurrencyModal close={toggleCurrencyModal} /> : null}
+      {currencyModalIsOpen && <CurrencyModal close={toggleCurrencyModal} />}
     </>
   );
 };
