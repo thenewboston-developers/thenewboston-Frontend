@@ -16,6 +16,11 @@ jest.mock('components/RequireAuthentication', () => () => null);
 jest.mock('pages/Messages', () => () => null);
 jest.mock('pages/Chess', () => () => <p>Chess game</p>);
 jest.mock('pages/Games', () => () => null);
+jest.mock('pages/TexasHoldem', () => () => {
+  const {useParams} = jest.requireActual('react-router-dom');
+  const {id} = useParams();
+  return <p>{id || 'Poker lobby'}</p>;
+});
 jest.mock('pages/Tribes/Tournaments', () => () => <p>Tournament list</p>);
 jest.mock('pages/Tribes', () => () => <p>Full game</p>);
 jest.mock('components/GameReadyTracker', () => () => null);
@@ -53,6 +58,14 @@ it.each([
   expect(getPageTitle(path, '', state)).toBe(`${title} | thenewboston`);
 });
 
+it('labels the poker lobby and table without showing the table ID in the title', () => {
+  const state = {} as RootState;
+  expect(getPageTitle('/texas-holdem/home', '', state)).toBe("Texas Hold'em | thenewboston");
+  expect(getPageTitle('/texas-holdem/table/95f00f61-f4da-4477-a52e-51d2ce793716', '', state)).toBe(
+    "Table | Texas Hold'em | thenewboston",
+  );
+});
+
 it.each([
   ['/battleship', '/shoal-survey/home', 'Shoal Survey'],
   ['/battleship/matches/32', '/shoal-survey/matches/32', 'Match #32 | Shoal Survey'],
@@ -79,6 +92,9 @@ it.each([
 it.each([
   ['/chess/home', 'Chess game'],
   ['/chess/matches/42', 'Chess game'],
+  ['/texas-holdem', 'Poker lobby'],
+  ['/texas-holdem/home', 'Poker lobby'],
+  ['/texas-holdem/table/95f00f61-f4da-4477-a52e-51d2ce793716', '95f00f61-f4da-4477-a52e-51d2ce793716'],
   ['/tribes', 'Tournament list'],
   ['/tribes/?source=home', 'Tournament list'],
   ['/tribes/guide', 'Full game'],

@@ -240,6 +240,14 @@ const Notification: SFC<NotificationProps> = ({className, notification}) => {
           badge: {icon: mdiAccountPlus, kind: 'neutral'},
           summary: 'started following you',
         };
+      case NotificationType.TEXAS_HOLDEM_INVITE:
+        return {
+          action: {isPrimary: true, text: 'View table'},
+          actor: payload.challenger,
+          badge: {icon: mdiGamepadVariant, kind: 'neutral'},
+          details: ['Free chips'],
+          summary: "invited you to play Texas Hold'em",
+        };
       case NotificationType.TRIBES_APPLICATION_ANSWERED:
       case NotificationType.TRIBES_APPLICATION_RECEIVED:
       case NotificationType.TRIBES_ATTACK_INCOMING:

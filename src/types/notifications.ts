@@ -8,6 +8,12 @@ import {Dict} from 'types/generic';
 import {PaginatedResponse, Pagination} from 'types/pagination';
 import {TribesStanding} from 'types/tribes';
 
+export interface TexasHoldemInvitePayload {
+  challenger: Pick<UserReadSerializer, 'id' | 'username' | 'avatar'>;
+  notification_type: NotificationType.TEXAS_HOLDEM_INVITE;
+  table_id: string;
+}
+
 export interface CheckersChallengePayload {
   challenger: Pick<UserReadSerializer, 'id' | 'username' | 'avatar'>;
   match_id: number;
@@ -401,6 +407,7 @@ export type NotificationPayload =
   | PostReactionPayload
   | ProfileFollowPayload
   | ReversiChallengePayload
+  | TexasHoldemInvitePayload
   | TribesMentionPayload
   | TribesNotificationPayload;
 

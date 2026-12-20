@@ -12,6 +12,7 @@ import reversiThumbnail from 'assets/reversi-thumbnail.webp';
 import rouletteThumbnail from 'assets/roulette-thumbnail.webp';
 import shoalSurveyThumbnail from 'assets/shoal-survey-thumbnail.webp';
 import slotsThumbnail from 'assets/slots-thumbnail.webp';
+import texasHoldemThumbnail from 'assets/texas-holdem-thumbnail.webp';
 import videoPokerThumbnail from 'assets/video-poker-thumbnail.webp';
 import {GamingStanding, GamingTournament, UserGaming} from 'types';
 
@@ -38,6 +39,7 @@ const GAMES: Record<string, GameInfo> = {
   reversi: {art: reversiThumbnail, name: 'Reversi', path: '/reversi/home'},
   roulette: {art: rouletteThumbnail, name: 'Roulette', path: '/roulette/home'},
   slots: {art: slotsThumbnail, name: 'Slots', path: '/slots/home'},
+  texas_holdem: {art: texasHoldemThumbnail, name: "Texas Hold'em", path: '/texas-holdem/home'},
   video_poker: {art: videoPokerThumbnail, name: 'Video Poker', path: '/video-poker/home'},
 };
 

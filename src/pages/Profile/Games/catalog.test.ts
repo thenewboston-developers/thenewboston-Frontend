@@ -65,6 +65,7 @@ describe('the words of a gaming record', () => {
     expect(gameInfo('plinko')).toMatchObject({name: 'Lumen Switchback', path: '/lumen-switchback/home'});
     expect(gameInfo('chess')).toMatchObject({name: 'Chess', path: '/chess/home'});
     expect(gameInfo('connect_five')).toMatchObject({name: 'Connect Five', path: '/connect-five/home'});
+    expect(gameInfo('texas_holdem')).toMatchObject({name: "Texas Hold'em", path: '/texas-holdem/home'});
     expect(gameInfo('video_poker')).toMatchObject({name: 'Video Poker', path: '/video-poker/home'});
   });
 
