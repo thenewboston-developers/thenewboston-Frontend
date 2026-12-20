@@ -1,9 +1,10 @@
-import {useEffect, useState} from 'react';
+import {RefObject, useEffect, useState} from 'react';
 import {UserPlus} from 'lucide-react';
 
 import {searchProfiles} from 'api/userSearch';
 
 import {Action} from './api';
+import Portrait from './Portrait';
 import * as S from './Styles';
 import {Player, Room} from './types';
 
@@ -11,9 +12,10 @@ interface Props {
   busy: boolean;
   onAction: (action: Action) => Promise<boolean>;
   room: Room;
+  searchRef?: RefObject<HTMLInputElement | null>;
 }
 
-const Invitations = ({busy, onAction, room}: Props) => {
+const Invitations = ({busy, onAction, room, searchRef}: Props) => {
   const [error, setError] = useState('');
   const [matches, setMatches] = useState<Player[]>([]);
   const [query, setQuery] = useState('');
@@ -52,8 +54,15 @@ const Invitations = ({busy, onAction, room}: Props) => {
 
   return (
     <S.Panel>
-      <UserPlus aria-hidden size={24} />
-      <h2>Invite players</h2>
+      <S.PanelHead>
+        <span>
+          <UserPlus aria-hidden size={22} />
+        </span>
+        <div>
+          <h2>Invite players</h2>
+          <p>An invitation shows up in their Notifications and holds a seat for them.</p>
+        </div>
+      </S.PanelHead>
       {room.available > 0 ? (
         <>
           <S.Search>
@@ -62,16 +71,20 @@ const Invitations = ({busy, onAction, room}: Props) => {
               autoComplete="off"
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search by username"
+              ref={searchRef}
               type="search"
               value={query}
             />
           </S.Search>
           {term.length >= 2 && (
-            <div aria-live="polite">
+            <S.Results aria-live="polite">
               {searching && 'Searching…'}
               {error || (!searching && !candidates.length && 'No available members found.')}
-              {candidates.map(({id, username}) => (
+              {candidates.map(({avatar, id, username}) => (
                 <S.Row key={id}>
+                  <span>
+                    <Portrait avatar={avatar} name={username} />
+                  </span>
                   <strong>{username}</strong>
                   <S.Button
                     aria-label={`Invite ${username}`}
@@ -83,17 +96,20 @@ const Invitations = ({busy, onAction, room}: Props) => {
                   </S.Button>
                 </S.Row>
               ))}
-            </div>
+            </S.Results>
           )}
         </>
       ) : (
         <p>Every seat is taken or reserved.</p>
       )}
       {room.invitations.length > 0 && (
-        <div aria-live="polite">
+        <S.Results aria-live="polite">
           <S.Kicker>Invited</S.Kicker>
-          {room.invitations.map(({id, username}) => (
+          {room.invitations.map(({avatar, id, username}) => (
             <S.Row key={id}>
+              <span>
+                <Portrait avatar={avatar} name={username} />
+              </span>
               <strong>{username}</strong>
               <S.TextButton
                 aria-label={`Cancel invitation to ${username}`}
@@ -105,9 +121,8 @@ const Invitations = ({busy, onAction, room}: Props) => {
               </S.TextButton>
             </S.Row>
           ))}
-        </div>
+        </S.Results>
       )}
-      <p>Invitations appear in Notifications and reserve a seat at this table.</p>
     </S.Panel>
   );
 };

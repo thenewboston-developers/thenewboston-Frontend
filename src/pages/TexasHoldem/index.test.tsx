@@ -54,9 +54,10 @@ const post = axios.post as jest.Mock;
 
 const button = (text: string) =>
   Array.from(container.querySelectorAll('button')).find((item) => item.textContent === text)!;
+const named = (label: string) => container.querySelector<HTMLElement>(`[aria-label="${label}"]`)!;
 const click = async (text: string) =>
   act(async () => {
-    button(text).click();
+    (button(text) ?? named(text)).click();
   });
 const render = async (path = '/texas-holdem/home') => {
   await act(async () => {
@@ -74,6 +75,7 @@ const render = async (path = '/texas-holdem/home') => {
 beforeEach(() => {
   jest.useFakeTimers();
   jest.resetAllMocks();
+  window.localStorage.clear();
   Object.defineProperty(globalThis, 'crypto', {configurable: true, value: {randomUUID: jest.fn(() => requestId)}});
   (useIsAuthenticated as jest.Mock).mockReturnValue(true);
   (useSelector as unknown as jest.Mock).mockReturnValue(host);
@@ -95,13 +97,15 @@ it('lets guests pick a computer table and reuse the creation ID after a network 
   await render();
   expect(get).not.toHaveBeenCalled();
   expect(button('Create private table')).toBeUndefined();
-  const select = container.querySelector('select')!;
-  act(() => {
-    select.value = '5';
-    select.dispatchEvent(new Event('change', {bubbles: true}));
-  });
+  expect(container.querySelector<HTMLInputElement>('input[type="radio"][value="1"]')).toBeChecked();
+  act(() => container.querySelector<HTMLInputElement>('input[type="radio"][value="5"]')!.click());
   await click('Play now');
   expect(container.querySelector('[role="alert"]')).toBeInTheDocument();
+  // The message goes away by itself, so nothing has to be dismissed before trying again
+  await act(async () => {
+    jest.advanceTimersByTime(7000);
+  });
+  expect(container.querySelector('[role="alert"]')).toBeNull();
   await click('Play now');
   expect(gameHeaders).toHaveBeenCalledWith(true);
   expect(post.mock.calls[0][1]).toEqual({mode: 'computer', opponents: 5, request_id: requestId});
@@ -130,13 +134,24 @@ it('creates a private table, searches for a member and reserves their seat witho
     jest.advanceTimersByTime(310);
   });
   expect(container.querySelector('[aria-label="Invite Hunter"]')).toBeNull();
-  await click('Invite');
+  await click('Invite Riley');
   expect(post).toHaveBeenLastCalledWith(
     actions,
     {action: 'invite', expected_version: 1, user_id: 5},
     expect.anything(),
   );
   expect(container.querySelector('[aria-label="Cancel invitation to Riley"]')).toBeInTheDocument();
+});
+
+it('takes the host from an empty seat to the member search', async () => {
+  get.mockResolvedValue({data: room});
+  await render(tablePath);
+  const input = container.querySelector<HTMLInputElement>('input[type="search"]')!;
+  input.scrollIntoView = jest.fn();
+  expect(container.querySelectorAll('[aria-label="Invite a player to this seat"]')).toHaveLength(5);
+  await click('Invite a player to this seat');
+  expect(input).toHaveFocus();
+  expect(post).not.toHaveBeenCalled();
 });
 
 it('allows an invited player to join and refreshes the other players without exposing host controls', async () => {
@@ -193,4 +208,60 @@ it('separates invitations and open tables and prevents joining during a live han
   });
   expect(button('Join table')).toBeDisabled();
   expect(button('Decline')).toBeEnabled();
+});
+
+it('remembers how many computer players the member last chose', async () => {
+  get.mockResolvedValue({data: lobby});
+  await render();
+  act(() => container.querySelector<HTMLInputElement>('input[type="radio"][value="3"]')!.click());
+  act(() => root.unmount());
+  root = createRoot(container);
+  await render();
+  expect(container.querySelector<HTMLInputElement>('input[type="radio"][value="3"]')).toBeChecked();
+});
+
+it('shows whose turn it is, the hand and the member’s chips on each of their tables', async () => {
+  const mine = {...room, count: 3, hand_number: 4, stack: 1250, status: 'playing', your_turn: true};
+  get.mockResolvedValue({data: {mine: [mine], open: []}});
+  await render();
+  const listing = container.querySelector(`a[href="${tablePath}"]`);
+  expect(listing).toHaveTextContent('Hunter’s private table');
+  expect(listing).toHaveTextContent('3 players · Hand in play');
+  expect(listing).toHaveTextContent('Your turn');
+  expect(listing).toHaveTextContent('Hand 4');
+  expect(listing).toHaveTextContent(/1.250 chips/);
+  expect(listing!.querySelectorAll('[data-taken]')).toHaveLength(3);
+  expect(container).toHaveTextContent('There are no open seats right now.');
+});
+
+it('keeps the pace and sound choices and lists the poker hands on request', async () => {
+  const modals = document.createElement('div');
+  modals.id = 'modal-root';
+  document.body.appendChild(modals);
+  get.mockResolvedValue({data: room});
+  await render(tablePath);
+  expect(named('Fast play')).toHaveAttribute('aria-pressed', 'false');
+  await click('Fast play');
+  expect(named('Fast play')).toHaveAttribute('aria-pressed', 'true');
+  expect(window.localStorage.getItem('thenewboston.texasHoldem.fastPlay')).toBe('true');
+  await click('Game sound');
+  expect(named('Game sound')).toHaveAttribute('aria-pressed', 'true');
+  await act(async () => {
+    container.querySelector<HTMLElement>('[title="Poker hands, strongest first"]')!.click();
+  });
+  expect(modals.querySelector('[role="dialog"]')).toHaveTextContent('Royal flush');
+  expect(modals.querySelectorAll('li')).toHaveLength(10);
+  act(() => root.unmount());
+  root = createRoot(container);
+  modals.remove();
+});
+
+it('backs out of leaving without touching the table', async () => {
+  get.mockResolvedValue({data: room});
+  await render(tablePath);
+  await click('Leave table');
+  expect(container).toHaveTextContent('Leave and give up your seat and chips?');
+  await click('Stay');
+  expect(button('Confirm leave')).toBeUndefined();
+  expect(post).not.toHaveBeenCalled();
 });
