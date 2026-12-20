@@ -1,83 +1,122 @@
-import {useSelector} from 'react-redux';
-import {Outlet, useLocation, useNavigate, useParams} from 'react-router-dom';
-import {
-  mdiAccountArrowDownOutline,
-  mdiAccountArrowUpOutline,
-  mdiAccountBoxPlusOutline,
-  mdiCardsOutline,
-  mdiCircleMultipleOutline,
-  mdiGamepadVariantOutline,
-  mdiImageMultipleOutline,
-} from '@mdi/js';
-import Icon from '@mdi/react';
+import {useEffect, useLayoutEffect, useRef, useState} from 'react';
+import {Outlet, useLocation, useNavigationType, useParams} from 'react-router-dom';
+import {mdiAccountOffOutline, mdiAlertCircleOutline} from '@mdi/js';
 
-import Tab from 'components/Tab';
-import Tabs from 'components/Tabs';
-import {INVITE_SYSTEM_ENABLED} from 'constants/featureFlags';
-import {getSelf} from 'selectors/state';
-import {SFC} from 'types';
+import {PATH_HOME} from 'constants/paths';
+import {useUser} from 'hooks';
+import {GenericVoidFunction, SFC} from 'types';
+
+import TabMessage from '../TabMessage';
 
 import GamingStrip from './GamingStrip';
+import Header from './Header';
+import Navigation from './Navigation';
+import Stats from './Stats';
 import * as S from './Styles';
-import UserDetails from './UserDetails';
 
-type IconName = 'Coins' | 'Followers' | 'Following' | 'Games' | 'Invitations' | 'Photos' | 'Posts';
+export type ProfileStatus = 'failed' | 'loading' | 'notFound' | 'ready';
 
-const IconMapper = {
-  Coins: mdiCircleMultipleOutline,
-  Followers: mdiAccountArrowDownOutline,
-  Following: mdiAccountArrowUpOutline,
-  Games: mdiGamepadVariantOutline,
-  Invitations: mdiAccountBoxPlusOutline,
-  Photos: mdiImageMultipleOutline,
-  Posts: mdiCardsOutline,
-};
+export interface LayoutProps {
+  onRetry: GenericVoidFunction;
+  // How reading the member went
+  status: ProfileStatus;
+}
 
-const Layout: SFC = ({className}) => {
+const SCROLL_ROOT_SELECTOR = '#main-scrollable-area';
+
+const Layout: SFC<LayoutProps> = ({className, onRetry, status}) => {
+  const [isStuck, setIsStuck] = useState(false);
   const {id} = useParams();
   const location = useLocation();
-  const navigate = useNavigate();
-  const self = useSelector(getSelf);
+  const navigationType = useNavigationType();
+  const previousPathnameRef = useRef(location.pathname);
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  const user = useUser(id);
   const userId = id ? parseInt(id, 10) : null;
+  const hasFailed = status === 'failed' && !user;
+  const isMissing = status === 'notFound';
 
-  const renderTab = (displayName: IconName, url: string) => {
-    return (
-      <Tab isActive={location.pathname === url} onClick={() => navigate(url)}>
-        <Icon path={IconMapper[displayName]} size="20px" />
-        <span>{displayName}</span>
-      </Tab>
+  // The sections are stuck once the line above them has scrolled off the top of the page
+  useEffect(() => {
+    const sentinel = sentinelRef.current;
+    const scrollRoot = sentinel?.closest<HTMLElement>(SCROLL_ROOT_SELECTOR);
+    if (!sentinel || !scrollRoot || typeof IntersectionObserver === 'undefined') return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setIsStuck(!entry.isIntersecting && entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0) + 1);
+      },
+      {root: scrollRoot, threshold: 0},
     );
-  };
+    observer.observe(sentinel);
 
-  const renderTabs = () => {
-    if (!userId) return null;
+    return () => {
+      observer.disconnect();
+    };
+  }, [hasFailed, isMissing]);
 
+  // A section that is opened from far down another one starts at its top, right under the sections. On the way back
+  // the position is left to the section that is returned to
+  useLayoutEffect(() => {
+    const previousPathname = previousPathnameRef.current;
+    previousPathnameRef.current = location.pathname;
+
+    if (previousPathname === location.pathname || navigationType === 'POP') return;
+
+    const sentinel = sentinelRef.current;
+    const scrollRoot = sentinel?.closest<HTMLElement>(SCROLL_ROOT_SELECTOR);
+    if (!sentinel || !scrollRoot) return;
+
+    const sectionsTop =
+      sentinel.getBoundingClientRect().top - scrollRoot.getBoundingClientRect().top + scrollRoot.scrollTop;
+    if (scrollRoot.scrollTop > sectionsTop) scrollRoot.scrollTop = sectionsTop;
+  }, [location.pathname, navigationType]);
+
+  if (isMissing) {
     return (
-      <S.TabsWrapper>
-        <Tabs stackOnMobile>
-          {renderTab('Posts', `/profile/${userId}`)}
-          {renderTab('Photos', `/profile/${userId}/photos`)}
-          {renderTab('Games', `/profile/${userId}/games`)}
-          {renderTab('Followers', `/profile/${userId}/followers`)}
-          {renderTab('Following', `/profile/${userId}/following`)}
-          {renderTab('Coins', `/profile/${userId}/coins`)}
-          {INVITE_SYSTEM_ENABLED && userId === self.id
-            ? renderTab('Invitations', `/profile/${userId}/invitations`)
-            : null}
-        </Tabs>
-      </S.TabsWrapper>
+      <S.Message className={className}>
+        <TabMessage
+          actionText="Go to the home page"
+          description="The link may be wrong, or the member may no longer be here."
+          icon={mdiAccountOffOutline}
+          title="This profile does not exist"
+          to={PATH_HOME}
+        />
+      </S.Message>
     );
-  };
+  }
+
+  if (hasFailed) {
+    return (
+      <S.Message className={className}>
+        <TabMessage
+          actionText="Try again"
+          description="Check your connection and try again."
+          icon={mdiAlertCircleOutline}
+          isAlert
+          onActionClick={onRetry}
+          title="The profile could not be loaded"
+        />
+      </S.Message>
+    );
+  }
 
   return (
     <S.Container className={className}>
       <S.TopSection>
-        <S.ContentWrapper>
-          <UserDetails />
+        <S.Card>
+          {/* What the header remembers about one member (a click on Follow) is not carried over to the next */}
+          <Header key={userId} />
+          <Stats />
           <GamingStrip />
-          {renderTabs()}
-        </S.ContentWrapper>
+        </S.Card>
       </S.TopSection>
+      <S.Sentinel ref={sentinelRef} />
+      <S.TabsBar>
+        <S.TabsCard $isStuck={isStuck}>
+          <Navigation />
+        </S.TabsCard>
+      </S.TabsBar>
       <S.OutletContainer>
         <Outlet />
       </S.OutletContainer>

@@ -2,31 +2,43 @@ import {useEffect, useMemo, useRef, useState} from 'react';
 import InfiniteScrollComponent from 'react-infinite-scroll-component';
 import {useDispatch, useSelector} from 'react-redux';
 import {useParams} from 'react-router-dom';
-import {mdiImageMultiple} from '@mdi/js';
+import {mdiImageMultiple, mdiImageMultipleOutline} from '@mdi/js';
 
 import EmptyText from 'components/EmptyText';
 import Icon from 'components/Icon';
-import Loader from 'components/Loader';
 import {getPosts as _getPosts, resetPosts as _resetPosts} from 'dispatchers/posts';
+import {useUser} from 'hooks';
 import PhotoLightboxModal from 'modals/PhotoLightboxModal';
-import {getPosts, hasMorePosts, isLoadingPosts} from 'selectors/state';
+import {getPosts, getSelf, hasMorePosts, isLoadingPosts} from 'selectors/state';
 import {AppDispatch, Post as TPost, SFC} from 'types';
 import {isCancellationError} from 'utils/errors';
 import {displayErrorToast} from 'utils/toasts';
 
+import TabMessage from '../TabMessage';
+
 import * as S from './Styles';
+
+const LOADING_MORE_TILE_COUNT = 4;
+const PAGE_SIZE = 40;
+const SKELETON_TILE_COUNT = 12;
 
 const Photos: SFC = ({className}) => {
   const [selectedPost, setSelectedPost] = useState<TPost | null>(null);
+  const {id} = useParams();
   const abortControllerRef = useRef<AbortController | null>(null);
   const dispatch = useDispatch<AppDispatch>();
   const hasMore = useSelector(hasMorePosts);
-  const {id} = useParams();
   const isLoading = useSelector(isLoadingPosts);
   const posts = useSelector(getPosts);
-  const photoPosts = useMemo(() => posts.filter((post) => post.images.length), [posts]);
+  const self = useSelector(getSelf);
+  const user = useUser(id);
   const userId = id ? parseInt(id, 10) : null;
-  const pageSize = 40;
+  const isOwnProfile = !!userId && userId === self.id;
+  // The posts on the page are shared with the other sections, which leave theirs behind until this one has read its own
+  const photoPosts = useMemo(
+    () => posts.filter((post) => post.images.length && post.owner.id === userId),
+    [posts, userId],
+  );
 
   useEffect(() => {
     if (!userId) return;
@@ -37,7 +49,7 @@ const Photos: SFC = ({className}) => {
     (async () => {
       try {
         dispatch(_resetPosts());
-        await dispatch(_getPosts({has_image: true, owner: userId, page_size: pageSize}, abortController.signal));
+        await dispatch(_getPosts({has_image: true, owner: userId, page_size: PAGE_SIZE}, abortController.signal));
       } catch (error: any) {
         if (!isCancellationError(error)) {
           displayErrorToast('Error fetching photos');
@@ -54,7 +66,7 @@ const Photos: SFC = ({className}) => {
     if (!isLoading && userId && abortControllerRef.current) {
       try {
         await dispatch(
-          _getPosts({has_image: true, owner: userId, page_size: pageSize}, abortControllerRef.current.signal),
+          _getPosts({has_image: true, owner: userId, page_size: PAGE_SIZE}, abortControllerRef.current.signal),
         );
       } catch (error: any) {
         if (!isCancellationError(error)) {
@@ -73,36 +85,40 @@ const Photos: SFC = ({className}) => {
   };
 
   const renderContent = () => {
-    if (isLoading && !photoPosts.length) {
+    if (!photoPosts.length && (isLoading || hasMore)) {
       return (
-        <S.LoaderContainer>
-          <Loader size={32} />
-        </S.LoaderContainer>
+        <S.Grid aria-busy="true" aria-label="Loading photos">
+          {renderPlaceholders(SKELETON_TILE_COUNT)}
+        </S.Grid>
       );
     }
 
-    if (!photoPosts.length && !isLoading && !hasMore) {
-      return <EmptyText>No photos to display.</EmptyText>;
+    if (!photoPosts.length) {
+      return (
+        <TabMessage
+          description={
+            isOwnProfile
+              ? 'The pictures you add to your posts are collected here.'
+              : 'The pictures they add to their posts are collected here.'
+          }
+          icon={mdiImageMultipleOutline}
+          title={
+            isOwnProfile ? 'You have not posted any photos yet' : `${user?.username || 'This member'} has no photos yet`
+          }
+        />
+      );
     }
 
     return (
       <InfiniteScrollComponent
         dataLength={photoPosts.length}
         endMessage={
-          photoPosts.length ? (
-            <S.EndMessageContainer>
-              <EmptyText>No more photos to show.</EmptyText>
-            </S.EndMessageContainer>
-          ) : null
+          <S.EndMessageContainer>
+            <EmptyText>No more photos to show.</EmptyText>
+          </S.EndMessageContainer>
         }
         hasMore={hasMore}
-        loader={
-          isLoading ? (
-            <S.LoaderContainer>
-              <Loader size={24} />
-            </S.LoaderContainer>
-          ) : null
-        }
+        loader={<S.MoreGrid aria-hidden="true">{renderPlaceholders(LOADING_MORE_TILE_COUNT)}</S.MoreGrid>}
         next={fetchMorePosts}
         scrollableTarget="main-scrollable-area"
         scrollThreshold={0.9}
@@ -119,7 +135,11 @@ const Photos: SFC = ({className}) => {
               onClick={() => handlePhotoClick(post)}
               type="button"
             >
-              <S.PhotoImage alt={`Post photo by ${post.owner.username}`} src={post.images[0].image} />
+              <S.PhotoImage
+                alt={`Post photo by ${post.owner.username}`}
+                loading="lazy"
+                src={post.images[0].thumbnail || post.images[0].image}
+              />
               {post.images.length > 1 && (
                 <S.PhotoCount>
                   <Icon icon={mdiImageMultiple} size={14} totalSize="unset" />
@@ -132,6 +152,9 @@ const Photos: SFC = ({className}) => {
       </InfiniteScrollComponent>
     );
   };
+
+  const renderPlaceholders = (count: number) =>
+    Array.from({length: count}, (_, index) => <S.Placeholder key={index} />);
 
   return (
     <S.Container className={className}>

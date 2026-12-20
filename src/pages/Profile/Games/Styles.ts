@@ -158,7 +158,7 @@ export const Container = styled.div`
   width: 100%;
 
   @media (max-width: ${breakpoints.mini}) {
-    width: calc(100% - 48px);
+    width: calc(100% - 32px);
   }
 `;
 

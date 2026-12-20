@@ -1,6 +1,4 @@
-import React, {FC} from 'react';
-
-import {Currency, UserReadSerializer} from 'types';
+import {Currency, SFC, UserReadSerializer} from 'types';
 
 import discordIcon from './assets/discord.svg';
 import facebookIcon from './assets/facebook.svg';
@@ -85,7 +83,7 @@ const socialPlatforms: Record<string, SocialPlatform> = {
   },
 };
 
-const SocialLinks: FC<SocialLinksProps> = ({entity}) => {
+const SocialLinks: SFC<SocialLinksProps> = ({className, entity}) => {
   const getSocialUrl = (platform: string, username: string): string => {
     const platformConfig = socialPlatforms[platform];
     if (!platformConfig || !username) return '';
@@ -125,7 +123,7 @@ const SocialLinks: FC<SocialLinksProps> = ({entity}) => {
   }
 
   return (
-    <S.Container>
+    <S.Container className={className}>
       {socialLinks.map((link) => {
         if (link.name === 'Discord') {
           return (

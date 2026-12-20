@@ -1,7 +1,7 @@
 import {Link as ULink} from 'react-router-dom';
 import styled, {css} from 'styled-components';
 
-import {breakpoints, cardStyle, colors, fonts, radii} from 'styles';
+import {breakpoints, colors, fonts, radii} from 'styles';
 
 const oneLine = css`
   min-width: 0;
@@ -10,21 +10,20 @@ const oneLine = css`
   white-space: nowrap;
 `;
 
-// One height for every state of the line, so the tabs under it stay where they are while it loads. Nothing in it
-// wraps: on a wide page it is one line, and on a phone the tournament and the standing go under the country.
+// The last line of the card at the top of the profile. One height for every state of the line, so the tabs under it
+// stay where they are while it loads. Nothing in it wraps: on a wide page it is one line, and on a phone the tournament
+// and the standing go under the country.
 const strip = css`
-  ${cardStyle};
   align-items: center;
-  border-radius: ${radii.medium};
-  box-shadow: none;
+  border-top: 1px solid ${colors.borderSubtle};
   display: flex;
   gap: 12px;
   height: 52px;
-  margin-top: 16px;
-  padding: 0 14px;
+  padding: 0 24px;
 
   @media (max-width: ${breakpoints.mini}) {
     height: 68px;
+    padding: 0 16px;
   }
 `;
 
@@ -43,20 +42,15 @@ export const Container = styled(ULink)`
   ${strip};
   color: inherit;
   justify-content: space-between;
-  transition:
-    background 0.15s ease,
-    border-color 0.15s ease;
+  outline: none;
+  transition: background 0.15s ease;
 
   &:focus-visible {
-    box-shadow:
-      0 0 0 2px ${colors.white},
-      0 0 0 4px ${colors.palette.blue[500]};
-    outline: none;
+    box-shadow: inset 0 0 0 2px ${colors.palette.blue[500]};
   }
 
   &:hover {
     background: ${colors.palette.gray[50]};
-    border-color: ${colors.borderDarker};
     text-decoration: none;
   }
 `;
