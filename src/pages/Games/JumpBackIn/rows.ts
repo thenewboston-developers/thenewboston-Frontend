@@ -25,13 +25,14 @@ const matchRow = (match: GamesHubMatch, game: CatalogGame): JumpRow => {
   const row = {
     game,
     key: `${match.game}:${match.status}:${match.id}`,
-    path: `/${slug}/matches/${match.id}`,
+    path: match.game === 'texas_holdem' ? `/${slug}/table/${match.id}` : `/${slug}/matches/${match.id}`,
     source: 'resume' as const,
   };
   if (match.status === 'pending') {
     // Connect Five keeps an invitation on a page of its own until it is accepted
     const path = match.game === 'connect_five' ? `/${slug}/challenges/${match.id}` : row.path;
     if (!match.needs_response) {
+      if (match.game === 'texas_holdem') return {...row, action: 'Open', note: 'Waiting for the first hand'};
       return {...row, action: 'View', note: `Waiting for ${opponent ?? 'your opponent'} to answer`, path};
     }
     return {
@@ -40,6 +41,14 @@ const matchRow = (match: GamesHubMatch, game: CatalogGame): JumpRow => {
       badge: {label: 'Invitation', tone: 'go'},
       note: `${opponent ?? 'A member'} invited you to play`,
       path,
+    };
+  }
+  if (match.game === 'texas_holdem') {
+    return {
+      ...row,
+      action: 'Resume',
+      badge: match.your_turn ? {label: 'Your move', tone: 'go'} : {label: 'In progress', tone: 'calm'},
+      note: match.mode === 'computer' ? 'Against the computer' : 'Multiplayer table',
     };
   }
   if (match.your_turn) {

@@ -24,6 +24,7 @@ const GameTile: SFC<GameTileProps> = ({badge, className, game, resume, terms, te
   const [width, height] = game.artSize;
   const action = resume?.action ?? 'Play';
   let label = game.kind === 'casino' ? 'play with TNB' : 'play now';
+  if (game.playChips) label = 'play with free chips';
   if (resume) label = `${action.toLowerCase()} your game`;
 
   return (

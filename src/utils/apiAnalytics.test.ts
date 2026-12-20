@@ -91,6 +91,21 @@ describe('API analytics', () => {
     expect(config.headers).toHaveProperty('X-POSTHOG-DISTINCT-ID', 'new-account');
   });
 
+  it('keeps poker table IDs, actions and invitees out of analytics', () => {
+    const {onRequest} = getInterceptors();
+    onRequest({
+      data: {action: 'invite', user_id: 3},
+      method: 'post',
+      url: `${API_URL}/api/texas-holdem/tables/95f00f61-f4da-4477-a52e-51d2ce793716/actions`,
+    });
+
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith('api_operation_started', {
+      endpoint: '/texas-holdem/tables/:id/actions',
+      method: 'POST',
+      operation: 'texas_holdem_action',
+    });
+  });
+
   it('reports mutation outcomes without IDs, credentials, query strings, bodies, or response data', () => {
     const {onRequest, onResponse} = getInterceptors();
     jest.spyOn(Date, 'now').mockReturnValueOnce(100).mockReturnValueOnce(175);
@@ -120,6 +135,7 @@ describe('API analytics', () => {
   });
 
   it.each([
+    ['/texas-holdem/tables', 'texas_holdem_table_create'],
     ['/login', 'sign_in'],
     ['/users', 'sign_up'],
     ['/posts', 'post_create'],

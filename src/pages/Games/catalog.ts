@@ -12,6 +12,7 @@ import reversiThumbnail from 'assets/reversi-thumbnail.webp';
 import rouletteThumbnail from 'assets/roulette-thumbnail.webp';
 import shoalSurveyThumbnail from 'assets/shoal-survey-thumbnail.webp';
 import slotsThumbnail from 'assets/slots-thumbnail.webp';
+import texasHoldemThumbnail from 'assets/texas-holdem-thumbnail.webp';
 import tribesThumbnail from 'assets/tribes-thumbnail.webp';
 import videoPokerThumbnail from 'assets/video-poker-thumbnail.webp';
 import {getGameSlug} from 'constants/gameRoutes';
@@ -33,6 +34,8 @@ export interface CatalogGame {
   kind: 'board' | 'casino' | 'tribes';
   name: string;
   path: string;
+  // These tables use free chips and have no TNB wagers or payouts
+  playChips?: boolean;
   // A casino game a signed-out visitor can try as a free puzzle
   puzzle?: boolean;
   // The dark shade of the cover that the card under it continues
@@ -223,6 +226,18 @@ export const CASINO_GAMES: CatalogGame[] = [
     id: 'video_poker' as const,
     name: 'Video Poker',
     tint: '#0d1a56',
+  },
+  {
+    accent: '#f4cf7b',
+    art: texasHoldemThumbnail,
+    artDescription: 'Aces of spades and hearts beside blue and gold chips with a brass star on teal felt',
+    category: 'No-limit poker',
+    description: 'Join a table, invite friends to a private game, or take on the computer.',
+    fact: '2–6 players',
+    id: 'texas_holdem' as const,
+    name: "Texas Hold'em",
+    playChips: true,
+    tint: '#08292b',
   },
 ].map((entry) => game('casino', entry));
 

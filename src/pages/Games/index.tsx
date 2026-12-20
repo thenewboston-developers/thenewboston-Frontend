@@ -42,6 +42,7 @@ const Games: SFC = ({className}) => {
   };
 
   const getCasinoNote = (game: CatalogGame) => {
+    if (game.playChips) return isAuthenticated ? 'No TNB required' : 'Try the computer as a guest';
     if (isAuthenticated) return 'Verifiable results';
     return game.puzzle ? 'Try a puzzle as a guest' : 'Sign in to play';
   };
@@ -122,9 +123,11 @@ const Games: SFC = ({className}) => {
           <S.SectionHeader>
             <div>
               <S.SectionTitle id="casino-games-heading">
-                Casino <S.Count>{CASINO_GAMES.length} games · TNB wagers</S.Count>
+                Casino <S.Count>{CASINO_GAMES.length} games</S.Count>
               </S.SectionTitle>
-              <S.SectionDescription>Wager TNB. Every accepted bet has its payout covered.</S.SectionDescription>
+              <S.SectionDescription>
+                Texas Hold&apos;em uses free chips. Every accepted TNB wager has its payout covered.
+              </S.SectionDescription>
             </div>
           </S.SectionHeader>
           <S.GameGrid>
@@ -134,7 +137,7 @@ const Games: SFC = ({className}) => {
                 game={game}
                 key={game.id}
                 resume={open.get(game.id)}
-                terms="TNB wagers"
+                terms={game.playChips ? 'Free chips' : 'TNB wagers'}
                 termsNote={getCasinoNote(game)}
               />
             ))}
