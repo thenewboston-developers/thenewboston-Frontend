@@ -142,7 +142,7 @@ const CreateOrManageRoom: SFC<RoomDialogProps> = ({mode, onChanged, onClose, onL
       <S.Body data-private="">
         <S.Description>
           {isChannel
-            ? 'Anyone signed in can find, read and join this channel.'
+            ? 'Anyone can find and read this channel, even without an account.'
             : 'Only members can read this chat. You can add or remove people later.'}
         </S.Description>
         <S.Section>
@@ -185,7 +185,7 @@ const CreateOrManageRoom: SFC<RoomDialogProps> = ({mode, onChanged, onClose, onL
     <>
       <S.Description>
         {isChannel
-          ? 'Anyone signed in can read and join this channel.'
+          ? 'Anyone can read this channel. Only channel members can send messages.'
           : 'Only group members can read this conversation.'}
       </S.Description>
       {!isChannel && isOwner && current.member_count < 50 && (

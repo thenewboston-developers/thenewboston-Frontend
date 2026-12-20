@@ -72,5 +72,6 @@ it('shows a visitor the public sections and the way in, without a wallet', async
   await render('/currencies/home');
 
   expect(links().map((link) => link.split(' ')[0])).toEqual(['Chats', 'Games', 'Currencies', 'Sign']);
+  expect(links()[0]).toBe('Chats /messages');
   expect(more()).toBeNull();
 });

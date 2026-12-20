@@ -14,6 +14,7 @@ import {Room} from 'types/rooms';
 import {getRoomPath, ROOM_PATH} from 'utils/rooms';
 
 import Inbox from './Inbox';
+import PublicChannels from './PublicChannels';
 import type {RoomDialogProps} from './RoomDialog';
 import * as S from './Styles';
 import useRooms from './useRooms';
@@ -25,7 +26,7 @@ const Thread = lazy(() => import('./Thread'));
 
 const parseId = (param?: string) => (param && /^[1-9]\d{0,14}$/.test(param) ? Number(param) : null);
 
-const Chats: SFC = ({className}) => {
+const Chats: SFC<{isGuest?: boolean}> = ({className, isGuest = false}) => {
   const [dialog, setDialog] = useState<RoomDialogProps['mode'] | null>(null);
   const [isComposing, setIsComposing] = useState(false);
   const {pathname} = useLocation();
@@ -48,7 +49,7 @@ const Chats: SFC = ({className}) => {
     room,
     rooms,
     unavailable,
-  } = useRooms(roomId);
+  } = useRooms(roomId, isGuest);
   const isGeneral = pathname === PATH_HOME || (isList && !mobile);
 
   useEffect(() => {
@@ -75,7 +76,7 @@ const Chats: SFC = ({className}) => {
           isJoining={isJoining}
           key={room.id}
           onDetails={() => setDialog('details')}
-          onJoin={handleJoin}
+          onJoin={isGuest ? undefined : handleJoin}
           onRead={loadList}
           onUnavailable={handleUnavailable}
           revision={revision}
@@ -103,18 +104,22 @@ const Chats: SFC = ({className}) => {
   return (
     <S.Container className={className}>
       <S.InboxPane $isHidden={!isList} data-private>
-        <Inbox
-          activeRoomId={roomId}
-          activeUserId={userId}
-          isComposing={isComposing}
-          isGeneral={isGeneral}
-          isSaved={isSaved}
-          listFailed={listFailed}
-          onCompose={setIsComposing}
-          onDialog={setDialog}
-          onRetry={loadList}
-          rooms={rooms}
-        />
+        {isGuest ? (
+          <PublicChannels activeRoomId={roomId} isGeneral={isGeneral} />
+        ) : (
+          <Inbox
+            activeRoomId={roomId}
+            activeUserId={userId}
+            isComposing={isComposing}
+            isGeneral={isGeneral}
+            isSaved={isSaved}
+            listFailed={listFailed}
+            onCompose={setIsComposing}
+            onDialog={setDialog}
+            onRetry={loadList}
+            rooms={rooms}
+          />
+        )}
       </S.InboxPane>
       <S.ThreadPane $isHidden={isList} data-private={!isGeneral || undefined}>
         <Suspense
@@ -148,9 +153,12 @@ const Chats: SFC = ({className}) => {
 const Messages: SFC = ({className}) => {
   const isAuthenticated = useIsAuthenticated();
   const isHome = useMatch(PATH_HOME);
+  const isList = useMatch(PATH_MESSAGES);
+  const isRoom = useMatch(ROOM_PATH);
   const self = useSelector(getSelf);
 
-  if (isHome && !isAuthenticated) return <Feed />;
+  // The API resolves room links for guests only when they point to a public channel.
+  if (!isAuthenticated && (isHome || isList || isRoom)) return <Chats className={className} isGuest />;
   return (
     <RequireAuthentication>
       <Chats className={className} key={self.id} />

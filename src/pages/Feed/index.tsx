@@ -43,7 +43,7 @@ const Feed: SFC = ({className}) => {
   const canLoadSidebar = ready || failed;
   const online = useOnlineMembers(canLoadSidebar);
   const {width} = useWindowSize();
-  const compact = width <= (isAuthenticated ? 1450 : 960);
+  const compact = width <= 1450;
   const conversation = useRef<HTMLDivElement>(null);
   const drawer = useRef<HTMLDialogElement>(null);
   const latest = messages[messages.length - 1];
@@ -217,11 +217,9 @@ const Feed: SFC = ({className}) => {
     <S.Container className={className}>
       <S.Conversation ref={conversation}>
         <S.Header>
-          {isAuthenticated && (
-            <S.Back aria-label="Back to chats" to={PATH_MESSAGES}>
-              <ArrowLeft aria-hidden size={20} />
-            </S.Back>
-          )}
+          <S.Back aria-label={isAuthenticated ? 'Back to chats' : 'Browse channels'} to={PATH_MESSAGES}>
+            <ArrowLeft aria-hidden size={20} />
+          </S.Back>
           <S.Title>
             <Hash aria-hidden size={23} /> general
           </S.Title>
