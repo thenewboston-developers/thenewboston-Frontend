@@ -1,8 +1,8 @@
-import {useEffect, useMemo, useRef} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 import InfiniteScrollComponent from 'react-infinite-scroll-component';
 import {useDispatch, useSelector} from 'react-redux';
 import {useParams} from 'react-router-dom';
-import {mdiCardsOutline, mdiSquareEditOutline} from '@mdi/js';
+import {mdiAlertCircleOutline, mdiCardsOutline, mdiSquareEditOutline} from '@mdi/js';
 import MdiIcon from '@mdi/react';
 
 import Avatar from 'components/Avatar';
@@ -22,7 +22,16 @@ import TabMessage from '../TabMessage';
 
 import * as S from './Styles';
 
+interface Load {
+  status: 'failed' | 'ready';
+  // The member the posts were read for. The section stays open while the address moves from one member to the next
+  userId: number;
+}
+
 const Posts: SFC = ({className}) => {
+  const [attempt, setAttempt] = useState(0);
+  // How reading the first posts went. Until it is known they are on their way
+  const [load, setLoad] = useState<Load | null>(null);
   const [postModalIsOpen, togglePostModal] = useToggle(false);
   const {id} = useParams();
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -35,6 +44,7 @@ const Posts: SFC = ({className}) => {
   const user = useUser(id);
   const userId = id ? parseInt(id, 10) : null;
   const isOwnProfile = !!userId && userId === self.id;
+  const status = load?.userId === userId ? load.status : 'loading';
 
   const postList = useMemo(() => {
     // A post that was sent just before opening this page is added to the same posts once it is created
@@ -51,17 +61,17 @@ const Posts: SFC = ({className}) => {
       try {
         dispatch(_resetPosts());
         await dispatch(_getPosts({user: userId}, abortController.signal));
+        if (!abortController.signal.aborted) setLoad({status: 'ready', userId});
       } catch (error: any) {
-        if (!isCancellationError(error)) {
-          displayErrorToast('Error fetching posts');
-        }
+        // The section says itself that the posts did not arrive
+        if (!isCancellationError(error) && !abortController.signal.aborted) setLoad({status: 'failed', userId});
       }
     })();
 
     return () => {
       abortController.abort();
     };
-  }, [dispatch, userId]);
+  }, [attempt, dispatch, userId]);
 
   const fetchMorePosts = async () => {
     if (!isLoading && userId && abortControllerRef.current) {
@@ -73,6 +83,11 @@ const Posts: SFC = ({className}) => {
         }
       }
     }
+  };
+
+  const handleRetry = () => {
+    setLoad(null);
+    setAttempt((count) => count + 1);
   };
 
   // On the own profile a post is one click away. A phone has the round button over the page for it
@@ -92,7 +107,7 @@ const Posts: SFC = ({className}) => {
   };
 
   const renderContent = () => {
-    if (isLoading && !postList.length) {
+    if (!postList.length && (isLoading || status === 'loading')) {
       return (
         <S.PostsWrapper>
           <PostSkeleton dataLength={3} />
@@ -127,6 +142,21 @@ const Posts: SFC = ({className}) => {
             ))}
           </S.PostsWrapper>
         </InfiniteScrollComponent>
+      );
+    }
+
+    if (status === 'failed') {
+      return (
+        <S.Message>
+          <TabMessage
+            actionText="Try again"
+            description="Check your connection and try again."
+            icon={mdiAlertCircleOutline}
+            isAlert
+            onActionClick={handleRetry}
+            title="The posts could not be loaded"
+          />
+        </S.Message>
       );
     }
 

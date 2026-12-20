@@ -97,6 +97,42 @@ it('holds the place of the posts while they are on their way', async () => {
   expect(container.textContent).toBe('Loading posts');
 });
 
+it('holds the place of the posts until the request for them has come back', async () => {
+  let finishRequest = () => {};
+  mockDispatch.mockImplementation((action: {type: string}) =>
+    action.type === 'getPosts'
+      ? new Promise<void>((resolve) => {
+          finishRequest = resolve;
+        })
+      : undefined,
+  );
+  await render();
+
+  expect(container.textContent).toBe('Loading posts');
+
+  await act(async () => finishRequest());
+
+  expect(container.textContent).toContain('bucky has not posted yet');
+});
+
+it('says that the posts could not be loaded, and reads them again on request', async () => {
+  mockDispatch.mockImplementation((action: {type: string}) =>
+    action.type === 'getPosts' ? Promise.reject(new Error('offline')) : undefined,
+  );
+  mockSelfId = 5;
+  await render();
+
+  expect(container.querySelector('[role="alert"]')!.textContent).toContain('The posts could not be loaded');
+  expect(container.textContent).not.toContain('You have not posted yet');
+
+  mockDispatch.mockResolvedValue(undefined);
+  await click(button('Try again')!);
+
+  expect(mockDispatch.mock.calls.filter(([action]) => action.type === 'getPosts')).toHaveLength(2);
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+  expect(container.textContent).toContain('You have not posted yet');
+});
+
 it('says that another member has not posted yet', async () => {
   await render();
 

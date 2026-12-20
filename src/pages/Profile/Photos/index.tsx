@@ -2,7 +2,7 @@ import {useEffect, useMemo, useRef, useState} from 'react';
 import InfiniteScrollComponent from 'react-infinite-scroll-component';
 import {useDispatch, useSelector} from 'react-redux';
 import {useParams} from 'react-router-dom';
-import {mdiImageMultiple, mdiImageMultipleOutline} from '@mdi/js';
+import {mdiAlertCircleOutline, mdiImageMultiple, mdiImageMultipleOutline} from '@mdi/js';
 
 import EmptyText from 'components/EmptyText';
 import Icon from 'components/Icon';
@@ -18,11 +18,20 @@ import TabMessage from '../TabMessage';
 
 import * as S from './Styles';
 
+interface Load {
+  status: 'failed' | 'ready';
+  // The member the photos were read for. The section stays open while the address moves from one member to the next
+  userId: number;
+}
+
 const LOADING_MORE_TILE_COUNT = 4;
 const PAGE_SIZE = 40;
 const SKELETON_TILE_COUNT = 12;
 
 const Photos: SFC = ({className}) => {
+  const [attempt, setAttempt] = useState(0);
+  // How reading the first photos went. Until it is known they are on their way
+  const [load, setLoad] = useState<Load | null>(null);
   const [selectedPost, setSelectedPost] = useState<TPost | null>(null);
   const {id} = useParams();
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -39,6 +48,7 @@ const Photos: SFC = ({className}) => {
     () => posts.filter((post) => post.images.length && post.owner.id === userId),
     [posts, userId],
   );
+  const status = load?.userId === userId ? load.status : 'loading';
 
   useEffect(() => {
     if (!userId) return;
@@ -50,17 +60,17 @@ const Photos: SFC = ({className}) => {
       try {
         dispatch(_resetPosts());
         await dispatch(_getPosts({has_image: true, owner: userId, page_size: PAGE_SIZE}, abortController.signal));
+        if (!abortController.signal.aborted) setLoad({status: 'ready', userId});
       } catch (error: any) {
-        if (!isCancellationError(error)) {
-          displayErrorToast('Error fetching photos');
-        }
+        // The section says itself that the photos did not arrive
+        if (!isCancellationError(error) && !abortController.signal.aborted) setLoad({status: 'failed', userId});
       }
     })();
 
     return () => {
       abortController.abort();
     };
-  }, [dispatch, userId]);
+  }, [attempt, dispatch, userId]);
 
   const fetchMorePosts = async () => {
     if (!isLoading && userId && abortControllerRef.current) {
@@ -84,12 +94,30 @@ const Photos: SFC = ({className}) => {
     setSelectedPost(post);
   };
 
+  const handleRetry = () => {
+    setLoad(null);
+    setAttempt((count) => count + 1);
+  };
+
   const renderContent = () => {
-    if (!photoPosts.length && (isLoading || hasMore)) {
+    if (!photoPosts.length && (isLoading || status === 'loading')) {
       return (
         <S.Grid aria-busy="true" aria-label="Loading photos">
           {renderPlaceholders(SKELETON_TILE_COUNT)}
         </S.Grid>
+      );
+    }
+
+    if (!photoPosts.length && status === 'failed') {
+      return (
+        <TabMessage
+          actionText="Try again"
+          description="Check your connection and try again."
+          icon={mdiAlertCircleOutline}
+          isAlert
+          onActionClick={handleRetry}
+          title="The photos could not be loaded"
+        />
       );
     }
 
