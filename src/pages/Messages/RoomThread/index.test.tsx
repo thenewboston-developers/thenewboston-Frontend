@@ -71,7 +71,7 @@ describe('RoomThread', () => {
     )!;
   const ids = () =>
     Array.from(container.querySelectorAll<HTMLElement>('[data-message]'), (node) => Number(node.dataset.message));
-  const render = (room: Room = group, revision = 0) =>
+  const render = (room: Room = group, revision = 0, guest = false) =>
     act(async () =>
       root.render(
         <MemoryRouter future={{v7_relativeSplatPath: true, v7_startTransition: true}}>
@@ -79,7 +79,7 @@ describe('RoomThread', () => {
             isJoining={false}
             key={room.id}
             onDetails={onDetails}
-            onJoin={onJoin}
+            onJoin={guest ? undefined : onJoin}
             onRead={onRead}
             onUnavailable={onUnavailable}
             revision={revision}
@@ -170,6 +170,18 @@ describe('RoomThread', () => {
     await act(async () => complete(page(message(1))));
     expect(getRoomMessages).toHaveBeenCalledTimes(2);
     expect(ids()).toEqual([1, 2, 3]);
+  });
+
+  it('shows guests channel history and a sign-in link that returns to the same channel', async () => {
+    await render({...group, is_member: false, kind: 'channel', name: 'games'}, 0, true);
+    expect(ids()).toEqual([1, 2]);
+    expect(container.querySelector('a[href^="/sign-in"]')).toHaveAttribute(
+      'href',
+      '/sign-in?next=%2Fmessages%2Frooms%2F7',
+    );
+    expect(container.querySelector('textarea')).toBeNull();
+    expect(button('Join channel')).toBeUndefined();
+    expect(markRoomRead).not.toHaveBeenCalled();
   });
 
   it('allows previewing a channel, but only offers a composer after joining', async () => {
