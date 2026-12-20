@@ -43,7 +43,7 @@ Session replay is enabled for a 10% sample with 30-day retention in the PostHog 
 
 ### Coverage across all games
 
-The shared gameplay events cover all eight board games, all six casino games, and Tribes. `game_ready` means the lazy route rendered, not that its API data finished loading. `game_load_failed` records a failed route render/download without sending exception text. `game_exited` records an observed departure from a game context; moving among tabs in the same Tribes tournament does not count. `game_resumed` means a previously visible game tab became visible again after being hidden. Neither event proves abandonment or next-day retention, and elapsed time is wall-clock time, not active play time. No unload handler tries to infer a completed game or abandonment.
+The shared gameplay events cover all nine board games, all six casino games, and Tribes. `game_ready` means the lazy route rendered, not that its API data finished loading. `game_load_failed` records a failed route render/download without sending exception text. `game_exited` records an observed departure from a game context; moving among tabs in the same Tribes tournament does not count. `game_resumed` means a previously visible game tab became visible again after being hidden. Neither event proves abandonment or next-day retention, and elapsed time is wall-clock time, not active play time. No unload handler tries to infer a completed game or abandonment.
 
 | Signal | Events and interpretation |
 | --- | --- |

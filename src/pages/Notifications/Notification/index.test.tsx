@@ -208,6 +208,23 @@ describe('mention in a comment', () => {
   });
 });
 
+it('shows the clock and stake before opening a Chess challenge', async () => {
+  await render(
+    buildNotification({
+      challenger: commenter,
+      match_id: 42,
+      notification_type: NotificationType.CHESS_CHALLENGE,
+      stake_amount: 100,
+      time_limit_seconds: 900,
+    }),
+  );
+
+  expect(container).toHaveTextContent('demo_maya challenged you to Chess');
+  expect(container).toHaveTextContent('Stake 100 TNB');
+  expect(container).toHaveTextContent('15 min per player');
+  expect(query('a[aria-labelledby]')).toHaveAttribute('href', '/chess/matches/42');
+});
+
 it('lists the terms of a game challenge', async () => {
   await render(
     buildNotification({

@@ -14,6 +14,7 @@ jest.mock('api/assetPairs', () => ({getAssetPair: jest.fn(async () => ({id: 12, 
 jest.mock('components/Logout', () => () => null);
 jest.mock('components/RequireAuthentication', () => () => null);
 jest.mock('pages/Messages', () => () => null);
+jest.mock('pages/Chess', () => () => <p>Chess game</p>);
 jest.mock('pages/Games', () => () => null);
 jest.mock('pages/TexasHoldem', () => () => {
   const {useParams} = jest.requireActual('react-router-dom');
@@ -89,6 +90,8 @@ it.each([
 });
 
 it.each([
+  ['/chess/home', 'Chess game'],
+  ['/chess/matches/42', 'Chess game'],
   ['/texas-holdem', 'Poker lobby'],
   ['/texas-holdem/home', 'Poker lobby'],
   ['/texas-holdem/table/95f00f61-f4da-4477-a52e-51d2ce793716', '95f00f61-f4da-4477-a52e-51d2ce793716'],

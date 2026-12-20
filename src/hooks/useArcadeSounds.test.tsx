@@ -339,7 +339,7 @@ describe('optional arcade sounds', () => {
   });
 });
 
-it.each<ArcadeGame>(['checkers', 'reversi', 'hex', 'mancala', 'dots_and_boxes', 'connect_five'])(
+it.each<ArcadeGame>(['checkers', 'chess', 'reversi', 'hex', 'mancala', 'dots_and_boxes', 'connect_five'])(
   'stores the opt-in choice independently for %s',
   async (game) => {
     localStorage.setItem('thenewboston.backgammon.soundEnabled', 'true');

@@ -17,6 +17,7 @@ export const isPathActive = (pathname: string, rootPath: string): boolean => {
           '/backgammon',
           '/shoal-survey',
           '/checkers',
+          '/chess',
           '/reversi',
           '/mancala',
           '/dots-and-boxes',

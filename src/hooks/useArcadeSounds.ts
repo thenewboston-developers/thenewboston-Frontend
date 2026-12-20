@@ -1,6 +1,14 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 
-export type ArcadeGame = 'checkers' | 'reversi' | 'hex' | 'mancala' | 'dots_and_boxes' | 'connect_five' | 'tribes';
+export type ArcadeGame =
+  | 'checkers'
+  | 'chess'
+  | 'reversi'
+  | 'hex'
+  | 'mancala'
+  | 'dots_and_boxes'
+  | 'connect_five'
+  | 'tribes';
 export type ArcadeSound =
   | 'move'
   | 'capture'

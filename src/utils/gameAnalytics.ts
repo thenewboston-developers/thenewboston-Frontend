@@ -6,6 +6,7 @@ const GAME_NAMES = [
   'backgammon',
   'battleship',
   'checkers',
+  'chess',
   'connect_five',
   'dots_and_boxes',
   'hex',

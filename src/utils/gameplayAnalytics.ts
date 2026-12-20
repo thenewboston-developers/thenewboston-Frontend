@@ -6,6 +6,7 @@ export const GAMEPLAY_GAMES = [
   'battleship',
   'blackjack',
   'checkers',
+  'chess',
   'connect_five',
   'dots_and_boxes',
   'hex',

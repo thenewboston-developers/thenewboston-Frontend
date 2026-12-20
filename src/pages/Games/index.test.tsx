@@ -108,7 +108,7 @@ it('loads the billboard picture first and reserves space for every cover that lo
   const covers = [section('board-games-heading'), section('casino-games-heading')].flatMap((games) =>
     Array.from(games.querySelectorAll('img')),
   );
-  expect(covers).toHaveLength(15);
+  expect(covers).toHaveLength(16);
   for (const cover of covers) {
     expect(cover).toHaveAttribute('loading', 'lazy');
     expect(cover.width / cover.height).toBe(1.5);
@@ -156,10 +156,11 @@ it('puts the tournament being played first and sends a newcomer to pick a countr
   expect(billboard.querySelector('p')).toHaveTextContent('Team strategy tournamentsLive now');
 });
 
-it('lists the eight board games as free, in order, with their own links', async () => {
+it('lists the nine board games as free, in order, with their own links', async () => {
   await render();
   const games = section('board-games-heading');
-  expect(games).toHaveTextContent('Board games 8 games');
+  expect(container).toHaveTextContent('Play 17 games right in your browser');
+  expect(games).toHaveTextContent('Board games 9 games');
   expect(hrefs(games)).toEqual([
     '/connect-five/home',
     '/dots-and-boxes/home',
@@ -169,10 +170,14 @@ it('lists the eight board games as free, in order, with their own links', async 
     '/reversi/home',
     '/hex/home',
     '/mancala/home',
+    '/chess/home',
   ]);
   const tiles = Array.from(games.querySelectorAll('a'));
   expect(tiles.every((tile) => tile.textContent?.includes('Free to play'))).toBe(true);
   expect(tiles.every((tile) => tile.parentElement === tiles[0].parentElement)).toBe(true);
+  const chess = link(games, '/chess/home');
+  expect(chess).toHaveAttribute('aria-label', 'Chess, play now');
+  expect(chess.querySelector('img')).toHaveAttribute('src', 'chess-thumbnail.webp');
   const shoalSurvey = link(games, '/shoal-survey/home');
   expect(shoalSurvey.querySelector('img')).toHaveAttribute('src', 'shoal-survey-thumbnail.webp');
   expect(shoalSurvey).toHaveAttribute('data-ph-capture-attribute-click_target', 'battleship');
@@ -341,6 +346,19 @@ it('opens poker invitations and active tables directly from the hub', async () =
   expect(link(section('casino-games-heading'), `/texas-holdem/table/${invite}`)).toHaveTextContent('Invitation');
 });
 
+it('links a Chess invitation from both the board games and the return panel', async () => {
+  mockIsAuthenticated = true;
+  (getGamesHub as jest.Mock).mockResolvedValue({
+    ...emptyHub,
+    your_matches: [match({game: 'chess', id: 42, needs_response: true, status: 'pending'})],
+  });
+  await render();
+  expect(link(section('board-games-heading'), '/chess/matches/42')).toHaveTextContent('Invitation');
+  expect(link(section('jump-back-in-title'), '/chess/matches/42')).toHaveTextContent(
+    'ChessInvitationada invited you to playAnswer',
+  );
+});
+
 it('does not call a game the most played on a handful of games', async () => {
   (getGamesHub as jest.Mock).mockResolvedValue({...emptyHub, plays: {hex: {total: 12, week: 2}}});
   await render();
@@ -406,7 +424,7 @@ it('says so plainly when nobody has been paid or the rankings cannot be read', a
   expect(section('top-earners-title')).toHaveTextContent('The rankings could not be loaded');
   expect(section('top-earners-title')).not.toHaveTextContent('Latest wins');
   // The rest of the page does not depend on them
-  expect(hrefs(section('board-games-heading'))).toHaveLength(8);
+  expect(hrefs(section('board-games-heading'))).toHaveLength(9);
   expect(hrefs(section('jump-back-in-title'))).toHaveLength(4);
 });
 

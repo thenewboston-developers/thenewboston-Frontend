@@ -72,8 +72,8 @@ const Games: SFC = ({className}) => {
             <S.Eyebrow>The thenewboston arcade</S.Eyebrow>
             <S.Title>Great games. Good company.</S.Title>
             <S.Intro>
-              {ALL_GAMES.length} games, right in your browser. Beat the computer, challenge a member, or build a country
-              together.
+              Play {ALL_GAMES.length} games right in your browser. Beat the computer, challenge a member, or build a
+              country together.
             </S.Intro>
           </div>
           <S.Jump aria-label="Jump to a section">

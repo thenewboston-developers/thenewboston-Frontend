@@ -84,9 +84,9 @@ export const Eyebrow = styled.p`
 export const GameGrid = styled.div`
   display: grid;
   gap: 20px;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 
-  @container games-hub (max-width: 900px) {
+  @container games-hub (max-width: 780px) {
     gap: 18px;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

@@ -21,6 +21,7 @@ import backgammonReducer from 'store/backgammon';
 import battleshipReducer from 'store/battleship';
 import chatBubblesReducer from 'store/chatBubbles';
 import checkersReducer from 'store/checkers';
+import chessReducer from 'store/chess';
 import commentsReducer from 'store/comments';
 import connectFiveReducer from 'store/connectFive';
 import currenciesReducer from 'store/currencies';
@@ -57,6 +58,7 @@ const rootReducer = combineReducers({
   battleship: battleshipReducer,
   chatBubbles: chatBubblesReducer,
   checkers: checkersReducer,
+  chess: chessReducer,
   comments: commentsReducer,
   connectFive: connectFiveReducer,
   currencies: currenciesReducer,
@@ -101,6 +103,7 @@ const persistConfig = {
     // A bubble is news of the moment, not worth showing again after a reload
     'chatBubbles',
     'checkers',
+    'chess',
     // Every page fetches its posts again, so storing them (and all comments ever loaded) only slowed the browser down
     'comments',
     // Private conversations are read from the API each time and never written to the browser's storage

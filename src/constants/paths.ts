@@ -6,6 +6,7 @@ export const PATH_AUTHENTICATION = {
   SIGN_IN: '/sign-in',
 };
 export const PATH_CHECKERS = `/checkers/${WILDCARD}`;
+export const PATH_CHESS = `/chess/${WILDCARD}`;
 export const PATH_CASINO = `/casino/${WILDCARD}`;
 export const PATH_SHOAL_SURVEY = `/shoal-survey/${WILDCARD}`;
 export const PATH_BLACKJACK = `/blackjack/${WILDCARD}`;

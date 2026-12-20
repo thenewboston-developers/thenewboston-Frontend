@@ -20,19 +20,26 @@ beforeEach(() => {
 
 afterEach(() => jest.restoreAllMocks());
 
-it.each(['backgammon', 'battleship', 'checkers', 'connect-five', 'dots-and-boxes', 'hex', 'mancala', 'reversi'])(
-  'tracks %s with a normalized game and integer match ID',
-  (game) => {
-    const pathname = `/${game}/matches/27`;
-    captureGamePage(pathname, false);
-    expect(getGameFromPath(pathname)).toEqual({game: game.replace(/-/g, '_'), matchId: 27, source: 'game_match'});
-    expect(captureAnalyticsEvent).toHaveBeenCalledWith('game_match_viewed', {
-      auth_state: 'guest',
-      game: game.replace(/-/g, '_'),
-      match_id: 27,
-    });
-  },
-);
+it.each([
+  'backgammon',
+  'battleship',
+  'checkers',
+  'chess',
+  'connect-five',
+  'dots-and-boxes',
+  'hex',
+  'mancala',
+  'reversi',
+])('tracks %s with a normalized game and integer match ID', (game) => {
+  const pathname = `/${game}/matches/27`;
+  captureGamePage(pathname, false);
+  expect(getGameFromPath(pathname)).toEqual({game: game.replace(/-/g, '_'), matchId: 27, source: 'game_match'});
+  expect(captureAnalyticsEvent).toHaveBeenCalledWith('game_match_viewed', {
+    auth_state: 'guest',
+    game: game.replace(/-/g, '_'),
+    match_id: 27,
+  });
+});
 
 it('attributes guest poker sessions without the table ID or an earlier match ID', () => {
   captureGamePage('/checkers/matches/27', false);

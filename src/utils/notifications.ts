@@ -7,6 +7,7 @@ const MATCH_PATHS: {[type: string]: string} = {
   [NotificationType.BACKGAMMON_CHALLENGE]: '/backgammon/matches',
   [NotificationType.BATTLESHIP_CHALLENGE]: '/shoal-survey/matches',
   [NotificationType.CHECKERS_CHALLENGE]: '/checkers/matches',
+  [NotificationType.CHESS_CHALLENGE]: '/chess/matches',
   [NotificationType.DOTS_AND_BOXES_CHALLENGE]: '/dots-and-boxes/matches',
   [NotificationType.HEX_CHALLENGE]: '/hex/matches',
   [NotificationType.MANCALA_CHALLENGE]: '/mancala/matches',
@@ -32,6 +33,7 @@ export const getNotificationPath = (payload: NotificationPayload): string | null
     case NotificationType.BACKGAMMON_CHALLENGE:
     case NotificationType.BATTLESHIP_CHALLENGE:
     case NotificationType.CHECKERS_CHALLENGE:
+    case NotificationType.CHESS_CHALLENGE:
     case NotificationType.DOTS_AND_BOXES_CHALLENGE:
     case NotificationType.HEX_CHALLENGE:
     case NotificationType.MANCALA_CHALLENGE:
