@@ -32,12 +32,15 @@ export const releasePostImageDraft = (draft: PostImageDraft): void => {
  * ids of finished uploads are kept in uploadedImageIds, so submitting the form again after a failure does not upload
  * the same file twice. The error that is thrown when an upload fails has a message that can be shown to the user and
  * the key of the image that failed (imageKey). Aborting the signal stops the uploads with a cancellation error.
+ *
+ * Images of a post go to the API of posts. Whatever else takes images, like a chat room, says where to (upload).
  */
 export const uploadPostImages = async (
   drafts: PostImageDraft[],
   uploadedImageIds: Map<string, number>,
   onProgress: (progress: PostImageUploadProgress) => void,
   signal?: AbortSignal,
+  upload: (file: File, signal?: AbortSignal) => Promise<{id: number}> = createPostImage,
 ): Promise<number[]> => {
   const total = drafts.filter((draft) => draft.id === undefined && !uploadedImageIds.has(draft.key)).length;
   const imageIds: number[] = [];
@@ -52,7 +55,7 @@ export const uploadPostImages = async (
 
       try {
         // eslint-disable-next-line no-await-in-loop
-        imageId = (await createPostImage(draft.file!, signal)).id;
+        imageId = (await upload(draft.file!, signal)).id;
       } catch (error: any) {
         if (isCancellationError(error)) throw error;
 

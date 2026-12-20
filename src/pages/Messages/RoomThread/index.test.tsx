@@ -2,17 +2,28 @@ import {act} from 'react';
 import {createRoot, Root} from 'react-dom/client';
 import {MemoryRouter} from 'react-router-dom';
 
-import {deleteRoomMessage, getRoomMessages, markRoomRead, sendRoomMessage, updateRoomMessage} from 'api/rooms';
+import {
+  createRoomImage,
+  deleteRoomMessage,
+  getRoomMessages,
+  markRoomRead,
+  sendRoomMessage,
+  setRoomModerator,
+  updateRoomMessage,
+} from 'api/rooms';
 import {Room, RoomMessage} from 'types/rooms';
 import {announceRoomChange} from 'utils/rooms';
 
 import RoomThread from './index';
 
+jest.mock('api/postImages', () => ({createPostImage: jest.fn()}));
 jest.mock('api/rooms', () => ({
+  createRoomImage: jest.fn(),
   deleteRoomMessage: jest.fn(),
   getRoomMessages: jest.fn(),
   markRoomRead: jest.fn(),
   sendRoomMessage: jest.fn(),
+  setRoomModerator: jest.fn(),
   updateRoomMessage: jest.fn(),
 }));
 jest.mock('components/DropdownMenu', () => ({options}: {options: {label: string; onClick(): void}[]}) => (
@@ -35,7 +46,19 @@ jest.mock('modals/ConfirmationModal', () => ({onConfirm}: {onConfirm(): void}) =
 ));
 jest.mock('react-redux', () => ({useSelector: (selector: (state: object) => unknown) => selector({self: {id: 1}})}));
 jest.mock('store', () => ({store: {getState: () => ({self: {id: 1}})}}));
-jest.mock('utils/toasts', () => ({displayErrorToast: jest.fn()}));
+jest.mock('utils/toasts', () => ({displayErrorToast: jest.fn(), displayToast: jest.fn()}));
+jest.mock('../RoomModeration/ReportDialog', () => ({messageId, username}: {messageId: number; username: string}) => (
+  <div data-dialog={`report:${messageId}:${username}`} />
+));
+jest.mock(
+  '../RoomModeration/RestrictDialog',
+  () =>
+    ({kind, onDone, user}: {kind: string; onDone(): void; user: {username: string}}) => (
+      <button data-dialog={`${kind}:${user.username}`} onClick={onDone} type="button">
+        Confirm restriction
+      </button>
+    ),
+);
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
 
 const group: Room = {
@@ -63,6 +86,7 @@ describe('RoomThread', () => {
   const onDetails = jest.fn();
   const onJoin = jest.fn();
   const onRead = jest.fn();
+  const onRefresh = jest.fn();
   const onUnavailable = jest.fn();
 
   const button = (name: string) =>
@@ -81,6 +105,7 @@ describe('RoomThread', () => {
             onDetails={onDetails}
             onJoin={guest ? undefined : onJoin}
             onRead={onRead}
+            onRefresh={onRefresh}
             onUnavailable={onUnavailable}
             revision={revision}
             room={room}
@@ -340,5 +365,138 @@ describe('RoomThread', () => {
     expect(onUnavailable).toHaveBeenCalledTimes(1);
     expect(ids()).toEqual([]);
     expect(container.querySelector('textarea')).toBeNull();
+  });
+
+  describe('in a channel that is moderated', () => {
+    const person = (id: number) => ({avatar: null, avatar_thumbnail: null, id, username: `person${id}`});
+    const channel: Room = {
+      ...group,
+      kind: 'channel',
+      moderators: [
+        {...person(9), role: 'owner'},
+        {...person(1), role: 'moderator'},
+      ],
+      name: 'games',
+      open_report_count: 2,
+      owner: 9,
+      restriction: null,
+      viewer_role: 'moderator',
+    };
+    const labels = (id: number) =>
+      Array.from(container.querySelectorAll(`[data-message="${id}"] button:not([data-save])`), (node) =>
+        node.textContent?.trim(),
+      );
+
+    beforeEach(() => {
+      jest.mocked(getRoomMessages).mockResolvedValue(page(message(1, 2), message(2, 9)));
+    });
+
+    it('lets a moderator act on a message of a member and only report one of the owner', async () => {
+      await render(channel);
+
+      expect(labels(1)).toEqual(['Mute person2', 'Ban person2', 'Delete']);
+      expect(labels(2)).toEqual(['Report message']);
+      expect(container.querySelector('[data-message="2"]')).toHaveTextContent('person9Owner');
+      expect(container.querySelector('button[title="Channel details"]')).toHaveTextContent('2 reports');
+
+      await act(async () => button('Report message').click());
+      expect(container.querySelector('[data-dialog]')).toHaveAttribute('data-dialog', 'report:2:person9');
+
+      await act(async () => button('Mute person2').click());
+      expect(container.querySelector('[data-dialog]')).toHaveAttribute('data-dialog', 'mute:person2');
+      await act(async () => button('Confirm restriction').click());
+      expect(container.querySelector('[data-dialog]')).toBeNull();
+      expect(onRefresh).toHaveBeenCalledTimes(1);
+
+      await act(async () => button('Delete').click());
+      await act(async () => button('Confirm delete').click());
+      expect(deleteRoomMessage).toHaveBeenCalledWith(7, 1);
+      expect(ids()).toEqual([2]);
+    });
+
+    it('lets the owner appoint a moderator from one of their messages, and remove one', async () => {
+      jest.mocked(setRoomModerator).mockResolvedValue(undefined);
+      jest.mocked(getRoomMessages).mockResolvedValue(page(message(1, 2), message(2, 3)));
+      const owned: Room = {
+        ...channel,
+        moderators: [
+          {...person(1), role: 'owner'},
+          {...person(3), role: 'moderator'},
+        ],
+        owner: 1,
+        viewer_role: 'owner',
+      };
+      await render(owned);
+
+      expect(labels(1)).toEqual(['Mute person2', 'Ban person2', 'Make moderator', 'Delete']);
+      expect(labels(2)).toEqual(['Mute person3', 'Ban person3', 'Remove as moderator', 'Delete']);
+      expect(container.querySelector('[data-message="2"]')).toHaveTextContent('person3Mod');
+
+      await act(async () => button('Make moderator').click());
+      expect(setRoomModerator).toHaveBeenCalledWith(7, 2, true);
+      await act(async () => button('Remove as moderator').click());
+      expect(setRoomModerator).toHaveBeenLastCalledWith(7, 3, false);
+      expect(onRefresh).toHaveBeenCalledTimes(2);
+    });
+
+    it('offers members and other readers a report, and guests nothing', async () => {
+      await render({...channel, open_report_count: 0, viewer_role: 'member'});
+      expect(labels(1)).toEqual(['Report message']);
+      expect(labels(2)).toEqual(['Report message']);
+      expect(container.querySelector('button[title="Channel details"]')).not.toHaveTextContent('report');
+
+      await render({...channel, is_member: false, viewer_role: null}, 0, true);
+      expect(labels(1)).toEqual([]);
+    });
+
+    it('tells whoever is muted or banned why they cannot write, and gives the form back when it ends', async () => {
+      jest.useFakeTimers();
+      const end = new Date(Date.now() + 60000).toISOString();
+      jest.mocked(getRoomMessages).mockResolvedValue(page(message(1, 1)));
+      await render({
+        ...channel,
+        restriction: {expires_date: end, kind: 'mute', reason: 'Off topic'},
+        viewer_role: 'moderator',
+      });
+
+      expect(container.querySelector('textarea')).toBeNull();
+      expect(container).toHaveTextContent('You are muted in this channel until');
+      expect(container).toHaveTextContent('Reason: Off topic');
+      // What was written before can be taken back, not rewritten
+      expect(labels(1)).toEqual(['Delete']);
+      expect(container.querySelector('button[title="Channel details"]')).not.toHaveTextContent('report');
+
+      await act(async () => jest.advanceTimersByTime(61000));
+      expect(onRefresh).toHaveBeenCalledTimes(1);
+      jest.useRealTimers();
+
+      await render({
+        ...channel,
+        is_member: false,
+        restriction: {expires_date: null, kind: 'ban', reason: ''},
+        viewer_role: null,
+      });
+      expect(container).toHaveTextContent('You are banned from this channel until a moderator lifts it.');
+      expect(button('Join channel')).toBeUndefined();
+    });
+  });
+
+  it('shows the images of messages and sends new ones by their ids', async () => {
+    URL.createObjectURL = jest.fn(() => 'blob:1');
+    URL.revokeObjectURL = jest.fn();
+    const stored = {height: 4, id: 31, image: '/chat/31.jpg', width: 8};
+    jest.mocked(getRoomMessages).mockResolvedValue(page({...message(1), images: [{id: 5, image: '/chat/5.jpg'}]}));
+    jest.mocked(createRoomImage).mockResolvedValue(stored);
+    jest.mocked(sendRoomMessage).mockResolvedValue({...message(2, 1), content: '', images: [stored]});
+    await render();
+    expect(container.querySelector('[data-message="1"] img[src="/chat/5.jpg"]')).not.toBeNull();
+
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    Object.defineProperty(input, 'files', {value: [new File(['content'], 'photo.png', {type: 'image/png'})]});
+    await act(async () => input.dispatchEvent(new Event('change', {bubbles: true})));
+    await act(async () => button('Send message').click());
+
+    expect(sendRoomMessage).toHaveBeenCalledWith(7, {client_id: expect.any(String), content: '', image_ids: [31]});
+    expect(container.querySelector('[data-message="2"] img[src="/chat/31.jpg"]')).not.toBeNull();
   });
 });

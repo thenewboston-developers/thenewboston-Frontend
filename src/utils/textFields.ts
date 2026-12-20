@@ -35,3 +35,26 @@ export const moveCaret = (getField: () => TextField | null | undefined, caret: n
   queueMicrotask(placeCaret);
   setTimeout(placeCaret, 0);
 };
+
+/**
+ * Whether the device is used by touch alone, like a phone. Its keyboard has no Shift+Enter, so Enter has to start a
+ * new line there, and the button of a form sends what was written.
+ */
+export const isTouchOnly = (): boolean =>
+  typeof window.matchMedia === 'function' && window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+
+interface KeyPress {
+  key: string;
+  keyCode: number;
+  nativeEvent: {isComposing: boolean};
+  shiftKey: boolean;
+}
+
+/**
+ * Whether a key pressed in a field of several lines asks to send what is written: Enter on its own, wherever
+ * Shift+Enter is there to start a new line instead. Never while a word is being composed, which Enter completes.
+ */
+export const isSendKey = (event: KeyPress): boolean => {
+  if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return false;
+  return !isTouchOnly();
+};

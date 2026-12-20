@@ -3,6 +3,7 @@ import {ImagePlus, Send} from 'lucide-react';
 
 import {TribesAction, TribesMessage} from 'types/tribes';
 import {captureGameplayEvent} from 'utils/gameplayAnalytics';
+import {isSendKey} from 'utils/textFields';
 
 import {forgetWords, useWords} from './drafts';
 import MentionField, {Taggable} from './MentionField';
@@ -100,7 +101,7 @@ const Composer = ({
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
+    if (!isSendKey(event)) return;
     event.preventDefault();
     event.currentTarget.form?.requestSubmit();
   };

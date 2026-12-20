@@ -15,14 +15,14 @@ describe('OutgoingMessage', () => {
 
   const button = (name: string) =>
     Array.from(container.querySelectorAll('button')).find((element) => element.textContent === name);
-  const render = (error: string | null, isContinuation = false) =>
+  const render = (error: string | null, isContinuation = false, images?: {id: number; image: string}[]) =>
     act(async () =>
       root.render(
         <MemoryRouter future={{v7_relativeSplatPath: true, v7_startTransition: true}}>
           <OutgoingMessage
             author={{avatar: '/me.png', avatar_thumbnail: null, id: 1, username: 'alex'}}
             isContinuation={isContinuation}
-            message={{clientId: 'a', content: 'On my way', createdDate: '2026-12-18T12:00:00Z', error}}
+            message={{clientId: 'a', content: 'On my way', createdDate: '2026-12-18T12:00:00Z', error, images}}
             onDiscard={onDiscard}
             onRetry={onRetry}
           />
@@ -69,5 +69,11 @@ describe('OutgoingMessage', () => {
     await act(async () => button('Discard')!.click());
     expect(onRetry).toHaveBeenCalledTimes(1);
     expect(onDiscard).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the images it carries while it is on its way', async () => {
+    await render(null, false, [{id: 5, image: '/chat/5.jpg'}]);
+
+    expect(container.querySelector('img[src="/chat/5.jpg"]')).not.toBeNull();
   });
 });

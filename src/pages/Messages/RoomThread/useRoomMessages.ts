@@ -2,6 +2,7 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 
 import {deleteRoomMessage, getRoomMessages, sendRoomMessage, updateRoomMessage} from 'api/rooms';
 import {store} from 'store';
+import {PostImage} from 'types';
 import {OutgoingDirectMessage} from 'types/directMessages';
 import {RoomMessage} from 'types/rooms';
 import {createClientId, getDirectMessageError} from 'utils/directMessages';
@@ -174,14 +175,19 @@ const useRoomMessages = (roomId: number, selfId: number | null, revision: number
   };
 
   // One send at a time preserves order. A retry reuses its original id even if the first response was lost.
-  const send = (content: string, clientId = createClientId()) => {
-    const draft = {clientId, content, createdDate: new Date().toISOString(), error: null};
+  // The images were uploaded before, so a retry sends the same ones again.
+  const send = (content: string, clientId = createClientId(), images?: PostImage[]) => {
+    const draft = {clientId, content, createdDate: new Date().toISOString(), error: null, images};
     setOutgoing((pending) => [...pending.filter((item) => item.clientId !== clientId), draft]);
     queue.current = queue.current.then(async () => {
       // The member may have signed out while an earlier send was pending.
       if (store.getState().self.id !== selfId) return;
       try {
-        const message = await sendRoomMessage(roomId, {client_id: clientId, content});
+        const message = await sendRoomMessage(roomId, {
+          client_id: clientId,
+          content,
+          ...(images?.length ? {image_ids: images.map(({id}) => id)} : {}),
+        });
         mutation.current += 1;
         setHistory((current) => {
           if (!current || current.results.some(({id}) => id === message.id)) return current;

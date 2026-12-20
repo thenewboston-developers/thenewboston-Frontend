@@ -10,6 +10,8 @@ import * as S from './Styles';
 
 export interface BylineProps {
   author: ConversationUser;
+  // What the member is to the channel, such as its owner
+  badge?: string;
   createdDate: string;
   editedDate?: string | null;
   // Follows a message of the same member closely enough to go without a heading of its own
@@ -20,7 +22,7 @@ export interface BylineProps {
  * Who wrote a message and when, the way the feed heads its posts: the avatar in the margin, the name and the time
  * above the text. A message that continues another one only has its time, which shows in the margin when pointed at.
  */
-const Byline = ({author, createdDate, editedDate, isContinuation}: BylineProps) => {
+const Byline = ({author, badge, createdDate, editedDate, isContinuation}: BylineProps) => {
   const time = getMessageTime(createdDate);
 
   if (isContinuation) {
@@ -40,6 +42,7 @@ const Byline = ({author, createdDate, editedDate, isContinuation}: BylineProps) 
       </Feed.AvatarLink>
       <Feed.Heading>
         <Feed.Username to={profilePath}>{author.username}</Feed.Username>
+        {badge ? <S.Badge>{badge}</S.Badge> : null}
         <S.Time dateTime={createdDate} title={longDate(createdDate)}>
           {time}
         </S.Time>

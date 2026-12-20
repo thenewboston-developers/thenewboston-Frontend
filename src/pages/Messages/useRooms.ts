@@ -90,9 +90,10 @@ const useRooms = (activeId: number | null, isGuest: boolean) => {
     if (isGuest) return undefined;
     loadList();
     let pending: number | undefined;
-    const unsubscribe = listenForRoomChanges(({kind, room_id}) => {
+    const unsubscribe = listenForRoomChanges(({change, kind, room_id}) => {
       if (kind === 'channel' && !joined.current.has(room_id)) return;
-      if (pending !== undefined) return;
+      // Nothing the list shows. Whoever is taken out of a channel is told of a membership change.
+      if (change === 'moderation' || pending !== undefined) return;
       pending = window.setTimeout(() => {
         pending = undefined;
         loadList();
@@ -129,7 +130,7 @@ const useRooms = (activeId: number | null, isGuest: boolean) => {
     let messagesChanged = false;
     const unsubscribe = listenForRoomChanges(({change, room_id}) => {
       if (room_id !== activeId || change === 'read') return;
-      detailChanged ||= change === 'membership';
+      detailChanged ||= change === 'membership' || change === 'moderation';
       messagesChanged ||= change === 'message';
       if (pending !== undefined) return;
       pending = window.setTimeout(() => {

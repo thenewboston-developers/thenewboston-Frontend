@@ -1,6 +1,7 @@
 import {Coins} from 'lucide-react';
 
 import Linkify from 'components/Linkify';
+import PostImages from 'components/Post/PostImages';
 import * as Feed from 'pages/Feed/Message/Styles';
 import {SFC} from 'types';
 import {ConversationUser, OutgoingDirectMessage} from 'types/directMessages';
@@ -64,6 +65,11 @@ const OutgoingMessage: SFC<OutgoingMessageProps> = ({
         <S.Content $isPending={isPending}>
           <Linkify>{message.content}</Linkify>
         </S.Content>
+      ) : null}
+      {message.images?.length ? (
+        <S.Pending $isPending={isPending}>
+          <PostImages images={message.images} />
+        </S.Pending>
       ) : null}
       {/* Where the receipt of the message that arrived will be, so nothing moves when it does */}
       <Feed.Footer>

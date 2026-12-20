@@ -3,6 +3,7 @@ import {Pencil, Pin, PinOff, SmilePlus, Trash2} from 'lucide-react';
 
 import {TribesActionData, TribesMessage, TribesMessageImage} from 'types/tribes';
 import {splitMentions} from 'utils/strings';
+import {isSendKey} from 'utils/textFields';
 import {extractYouTubeVideoId} from 'utils/youtube';
 
 import {date} from '../common';
@@ -84,7 +85,7 @@ const Editor = ({
     if (event.key === 'Escape') {
       event.preventDefault();
       onCancel();
-    } else if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+    } else if (isSendKey(event)) {
       event.preventDefault();
       event.currentTarget.form?.requestSubmit();
     }

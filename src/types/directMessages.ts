@@ -1,6 +1,7 @@
 import {CurrencyTinySerializer} from 'types/api/tradeHistory';
 import {Dict} from 'types/generic';
 import {PaginatedResponse} from 'types/pagination';
+import {PostImage} from 'types/posts';
 
 export interface ConversationUser {
   avatar: string | null;
@@ -24,6 +25,8 @@ export interface DirectMessage {
   created_date: string;
   edited_date: string | null;
   id: number;
+  // Only messages of channels and groups come with pictures
+  images?: PostImage[];
   price_amount?: number | null;
   price_currency?: CurrencyTinySerializer | null;
   // A user id
@@ -70,6 +73,8 @@ export interface OutgoingDirectMessage {
   content: string;
   createdDate: string;
   error: string | null;
+  // Uploaded already, so the message shows them while it is on its way
+  images?: PostImage[];
   transfer?: DirectMessageTransfer;
 }
 

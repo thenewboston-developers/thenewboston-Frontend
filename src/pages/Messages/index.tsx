@@ -78,6 +78,7 @@ const Chats: SFC<{isGuest?: boolean}> = ({className, isGuest = false}) => {
           onDetails={() => setDialog('details')}
           onJoin={isGuest ? undefined : handleJoin}
           onRead={loadList}
+          onRefresh={refresh}
           onUnavailable={handleUnavailable}
           revision={revision}
           room={room}

@@ -64,6 +64,16 @@ export const Count = styled.span`
   margin-left: auto;
 `;
 
+// Apart from the actions that only put things back, at the other end of their row
+export const Danger = styled(UTextButton)`
+  color: ${colors.palette.red[600]};
+  margin-right: auto;
+
+  &:hover {
+    background: ${colors.accentSoft};
+  }
+`;
+
 export const Description = styled.p`
   color: ${colors.secondary};
   font-size: 14px;
@@ -114,6 +124,22 @@ export const Modal = styled(UModal)`
   }
 `;
 
+// As tall for one tab as for the other, so the dialog stays where it is when a moderator goes between them
+export const Pane = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  height: min(420px, calc(100vh - 210px));
+  height: min(420px, calc(100dvh - 210px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  /* What is done with the channel itself stays at the foot of the dialog, however little there is to say about it */
+  > ${Actions}:last-child {
+    margin-top: auto;
+  }
+`;
+
 export const Remove = styled(UTextButton)`
   color: ${colors.palette.red[600]};
   margin-left: auto;
@@ -121,6 +147,12 @@ export const Remove = styled(UTextButton)`
   &:hover {
     background: ${colors.accentSoft};
   }
+`;
+
+export const Role = styled.span`
+  color: ${colors.secondary};
+  flex-shrink: 0;
+  font-size: 13px;
 `;
 
 export const Section = styled.div`

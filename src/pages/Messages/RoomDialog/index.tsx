@@ -2,7 +2,7 @@ import {FormEvent, useEffect, useRef, useState} from 'react';
 import {useSelector} from 'react-redux';
 import {Hash, LockKeyhole} from 'lucide-react';
 
-import {addRoomMembers, createRoom, leaveRoom, removeRoomMember} from 'api/rooms';
+import {addRoomMembers, createRoom, deleteRoom, leaveRoom, removeRoomMember, setRoomModerator} from 'api/rooms';
 import {ProfileMatch} from 'api/userSearch';
 import Avatar from 'components/Avatar';
 import Button, {ButtonColor, ButtonType} from 'components/Button';
@@ -11,6 +11,10 @@ import {SFC} from 'types';
 import {ConversationUser} from 'types/directMessages';
 import {Room} from 'types/rooms';
 import {getDirectMessageError} from 'utils/directMessages';
+
+import ModerationPanel from '../RoomModeration/ModerationPanel';
+import * as Moderation from '../RoomModeration/Styles';
+import {getViewerRank, OWNER_RANK} from '../RoomModeration/utils';
 
 import ChannelDirectory from './ChannelDirectory';
 import MemberPicker from './MemberPicker';
@@ -34,6 +38,8 @@ const getChannelError = (name: string) => {
 };
 
 const getLeaveMessage = (room: Room, isOwner: boolean) => {
+  if (room.kind === 'channel' && isOwner && room.member_count > 1)
+    return 'The channel goes to its longest-standing moderator, or else to its longest-standing member. You can rejoin at any time, but not as its owner.';
   if (room.kind === 'channel') return 'You can find and rejoin this channel at any time.';
   if (room.member_count === 1) return 'You’re the last member. Leaving will delete this group and its messages.';
   if (isOwner)
@@ -42,18 +48,22 @@ const getLeaveMessage = (room: Room, isOwner: boolean) => {
 };
 
 const CreateOrManageRoom: SFC<RoomDialogProps> = ({mode, onChanged, onClose, onLeave, onSelect, room}) => {
-  const [confirm, setConfirm] = useState<'leave' | ConversationUser | null>(null);
+  const [confirm, setConfirm] = useState<'delete' | 'leave' | ConversationUser | null>(null);
   const [error, setError] = useState('');
   const [hasBlurred, setHasBlurred] = useState(false);
   const [name, setName] = useState('');
   const [pending, setPending] = useState(false);
   const [selected, setSelected] = useState<ProfileMatch[]>([]);
+  // Whoever opens the details of a channel they moderate while reports are waiting has come for those
+  const [tab, setTab] = useState<'about' | 'moderation'>(() => (room?.open_report_count ? 'moderation' : 'about'));
   const details = useRef<HTMLDivElement>(null);
   const isChannel = (room?.kind ?? mode) === 'channel';
   const kind = isChannel ? 'channel' : 'group';
   const nameError = isChannel ? getChannelError(name) : '';
   const self = useSelector(getSelf);
   const isOwner = !!room && room.owner === self.id;
+  // In a channel the reader keeps in order: its owner, a moderator of it, or the staff of the site
+  const viewerRank = room && isChannel ? getViewerRank(room) : 0;
   const showNameError = !!nameError && (hasBlurred || name === 'general');
   const title = isChannel ? 'channel' : 'group chat';
   const valid = !!name.trim() && !nameError && (isChannel || selected.length > 0);
@@ -63,7 +73,7 @@ const CreateOrManageRoom: SFC<RoomDialogProps> = ({mode, onChanged, onClose, onL
     if (details.current && document.activeElement === document.body) details.current.focus();
   }, [confirm, pending]);
 
-  const askConfirmation = (target: 'leave' | ConversationUser | null) => {
+  const askConfirmation = (target: 'delete' | 'leave' | ConversationUser | null) => {
     setError('');
     setConfirm(target);
   };
@@ -99,7 +109,8 @@ const CreateOrManageRoom: SFC<RoomDialogProps> = ({mode, onChanged, onClose, onL
     });
   };
 
-  const renderConfirm = (current: Room, target: 'leave' | ConversationUser) => {
+  const renderConfirm = (current: Room, target: 'delete' | 'leave' | ConversationUser) => {
+    if (target === 'delete') return renderDeleteConfirm(current);
     const leaving = target === 'leave';
     return (
       <>
@@ -136,6 +147,29 @@ const CreateOrManageRoom: SFC<RoomDialogProps> = ({mode, onChanged, onClose, onL
       </>
     );
   };
+
+  const renderDeleteConfirm = (current: Room) => (
+    <>
+      <S.Description role="alert">
+        Delete #{current.name}? All of its messages and images are deleted for everyone, and its members lose the
+        channel. This can’t be undone.
+      </S.Description>
+      <S.Actions>
+        <Button color={ButtonColor.secondary} disabled={pending} onClick={() => askConfirmation(null)} text="Cancel" />
+        <Button
+          color={ButtonColor.danger}
+          isSubmitting={pending}
+          onClick={() =>
+            handleAction(async () => {
+              await deleteRoom(current.id);
+              onLeave();
+            })
+          }
+          text="Delete channel"
+        />
+      </S.Actions>
+    </>
+  );
 
   const renderCreate = () => (
     <form onSubmit={handleCreate}>
@@ -240,15 +274,109 @@ const CreateOrManageRoom: SFC<RoomDialogProps> = ({mode, onChanged, onClose, onL
           </S.List>
         )}
       </S.Section>
-      {current.is_member && (
+      {isChannel && renderModerators(current)}
+      {(current.is_member || viewerRank >= OWNER_RANK) && (
         <S.Actions>
-          <S.Remove disabled={pending} onClick={() => askConfirmation('leave')} type="button">
-            Leave {title}
-          </S.Remove>
+          {viewerRank >= OWNER_RANK && (
+            <S.Danger disabled={pending} onClick={() => askConfirmation('delete')} type="button">
+              Delete channel
+            </S.Danger>
+          )}
+          {current.is_member && (
+            <S.Remove disabled={pending} onClick={() => askConfirmation('leave')} type="button">
+              Leave {title}
+            </S.Remove>
+          )}
         </S.Actions>
       )}
     </>
   );
+
+  // Who keeps a channel in order is for everyone to see, like the channel itself
+  const renderModerators = (current: Room) => {
+    const moderators = current.moderators ?? [];
+    if (!moderators.length) return null;
+
+    return (
+      <S.Section>
+        <S.Label>Moderated by</S.Label>
+        <S.List>
+          {moderators.map((moderator) => (
+            <S.Member key={moderator.id}>
+              <Avatar
+                fallbackName={moderator.username}
+                size="32px"
+                src={moderator.avatar_thumbnail || moderator.avatar}
+              />
+              <S.Name>
+                {moderator.username}
+                {moderator.id === self.id ? ' (you)' : ''}
+              </S.Name>
+              <S.Role>{moderator.role === 'owner' ? 'Owner' : 'Moderator'}</S.Role>
+              {viewerRank >= OWNER_RANK && moderator.role === 'moderator' && (
+                <S.Remove
+                  aria-label={`Remove ${moderator.username} as a moderator`}
+                  disabled={pending}
+                  onClick={() =>
+                    handleAction(async () => {
+                      await setRoomModerator(current.id, moderator.id, false);
+                      onChanged();
+                    })
+                  }
+                  type="button"
+                >
+                  Remove
+                </S.Remove>
+              )}
+            </S.Member>
+          ))}
+        </S.List>
+        {viewerRank >= OWNER_RANK && (
+          <S.Description>
+            To make a member a moderator, open the menu on one of their messages and choose Make moderator.
+          </S.Description>
+        )}
+      </S.Section>
+    );
+  };
+
+  const renderTabs = (current: Room) => (
+    <Moderation.Tabs role="tablist">
+      <Moderation.Tab
+        $isActive={tab === 'about'}
+        aria-selected={tab === 'about'}
+        onClick={() => setTab('about')}
+        role="tab"
+        type="button"
+      >
+        About
+      </Moderation.Tab>
+      <Moderation.Tab
+        $isActive={tab === 'moderation'}
+        aria-selected={tab === 'moderation'}
+        onClick={() => setTab('moderation')}
+        role="tab"
+        type="button"
+      >
+        Moderation
+        {current.open_report_count ? <Moderation.TabCount>{current.open_report_count}</Moderation.TabCount> : null}
+      </Moderation.Tab>
+    </Moderation.Tabs>
+  );
+
+  const renderRoom = (current: Room) => {
+    if (confirm) return renderConfirm(current, confirm);
+    if (viewerRank === 0) return renderDetails(current);
+
+    return (
+      <>
+        {renderTabs(current)}
+        <S.Pane>
+          {tab === 'about' ? renderDetails(current) : <ModerationPanel onChanged={onChanged} room={current} />}
+        </S.Pane>
+      </>
+    );
+  };
 
   return (
     <S.Modal
@@ -270,7 +398,7 @@ const CreateOrManageRoom: SFC<RoomDialogProps> = ({mode, onChanged, onClose, onL
     >
       {room ? (
         <S.Body data-private="" ref={details} tabIndex={-1}>
-          {confirm ? renderConfirm(room, confirm) : renderDetails(room)}
+          {renderRoom(room)}
           {!!error && <S.Error role="alert">{error}</S.Error>}
         </S.Body>
       ) : (

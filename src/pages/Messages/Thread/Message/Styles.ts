@@ -9,6 +9,11 @@ export const Content = styled(UContent)<{$isPending?: boolean}>`
   overflow-wrap: anywhere;
 `;
 
+// The images of a message that is still on its way
+export const Pending = styled.div<{$isPending: boolean}>`
+  opacity: ${({$isPending}) => ($isPending ? 0.55 : 1)};
+`;
+
 export const Failed = styled.span`
   color: ${colors.accent};
 `;

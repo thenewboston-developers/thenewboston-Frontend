@@ -1,7 +1,8 @@
 import axios from 'axios';
 
-import {Room, RoomMessage} from 'types/rooms';
-import {authorizationHeaders} from 'utils/authentication';
+import {PostImage} from 'types';
+import {Room, RoomMessage, RoomModeration, RoomReportReason, RoomRestriction} from 'types/rooms';
+import {authorizationFormHeaders, authorizationHeaders} from 'utils/authentication';
 
 const options = () => ({...authorizationHeaders(), timeout: 20000});
 const BASE_URL = `${process.env.REACT_APP_API_URL}/api/rooms`;
@@ -13,8 +14,24 @@ export const addRoomMembers = async (id: number, memberIds: number[]): Promise<v
 export const createRoom = async (data: {kind: Room['kind']; member_ids?: number[]; name: string}): Promise<Room> =>
   (await axios.post<Room>(BASE_URL, data, options())).data;
 
+// An image of a message that is about to be sent. Its id is then listed in the message.
+export const createRoomImage = async (id: number, file: File, signal?: AbortSignal): Promise<PostImage> => {
+  const data = new FormData();
+  data.append('image', file);
+  return (await axios.post<PostImage>(`${BASE_URL}/${id}/images`, data, {...authorizationFormHeaders(), signal})).data;
+};
+
+export const deleteRoom = async (id: number): Promise<void> => {
+  await axios.delete(`${BASE_URL}/${id}`, options());
+};
+
 export const deleteRoomMessage = async (id: number, messageId: number): Promise<void> => {
   await axios.delete(`${BASE_URL}/${id}/messages/${messageId}`, options());
+};
+
+// Leaves a reported message where it is and takes it off the list of the moderators
+export const dismissRoomReports = async (id: number, messageId: number): Promise<void> => {
+  await axios.delete(`${BASE_URL}/${id}/messages/${messageId}/reports`, options());
 };
 
 export const getChannels = async (query: string, page: number, signal?: AbortSignal) =>
@@ -45,6 +62,9 @@ export const getRoomMessages = async (id: number, before?: number, limit?: numbe
     })
   ).data;
 
+export const getRoomModeration = async (id: number, signal?: AbortSignal): Promise<RoomModeration> =>
+  (await axios.get<RoomModeration>(`${BASE_URL}/${id}/moderation`, {...options(), signal})).data;
+
 export const getRooms = async (signal?: AbortSignal): Promise<Room[]> =>
   (await axios.get<{results: Room[]}>(BASE_URL, {...options(), signal})).data.results;
 
@@ -55,6 +75,10 @@ export const leaveRoom = async (id: number): Promise<void> => {
   await axios.post(`${BASE_URL}/${id}/leave`, {}, options());
 };
 
+export const liftRoomRestriction = async (id: number, userId: number): Promise<void> => {
+  await axios.delete(`${BASE_URL}/${id}/restrictions/${userId}`, options());
+};
+
 export const markRoomRead = async (id: number, messageId: number): Promise<void> => {
   await axios.post(`${BASE_URL}/${id}/read`, {message_id: messageId}, options());
 };
@@ -63,8 +87,32 @@ export const removeRoomMember = async (id: number, userId: number): Promise<void
   await axios.delete(`${BASE_URL}/${id}/members/${userId}`, options());
 };
 
-export const sendRoomMessage = async (id: number, data: {client_id: string; content: string}): Promise<RoomMessage> =>
-  (await axios.post<RoomMessage>(`${BASE_URL}/${id}/messages`, data, options())).data;
+export const reportRoomMessage = async (
+  id: number,
+  messageId: number,
+  data: {details: string; reason: RoomReportReason},
+): Promise<void> => {
+  await axios.post(`${BASE_URL}/${id}/messages/${messageId}/report`, data, options());
+};
+
+// A mute needs a duration, in seconds. A ban without one lasts until a moderator lifts it.
+export const restrictRoomMember = async (
+  id: number,
+  data: {duration: number | null; kind: RoomRestriction['kind']; reason: string; user_id: number},
+): Promise<void> => {
+  await axios.post(`${BASE_URL}/${id}/restrictions`, data, options());
+};
+
+export const sendRoomMessage = async (
+  id: number,
+  data: {client_id: string; content: string; image_ids?: number[]},
+): Promise<RoomMessage> => (await axios.post<RoomMessage>(`${BASE_URL}/${id}/messages`, data, options())).data;
+
+export const setRoomModerator = async (id: number, userId: number, isModerator: boolean): Promise<void> => {
+  const url = `${BASE_URL}/${id}/moderators/${userId}`;
+  if (isModerator) await axios.put(url, {}, options());
+  else await axios.delete(url, options());
+};
 
 export const updateRoomMessage = async (id: number, messageId: number, content: string): Promise<RoomMessage> =>
   (await axios.patch<RoomMessage>(`${BASE_URL}/${id}/messages/${messageId}`, {content}, options())).data;

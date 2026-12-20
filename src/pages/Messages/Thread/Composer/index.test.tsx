@@ -1,6 +1,7 @@
 import {act} from 'react';
 import {createRoot, Root} from 'react-dom/client';
 
+import {createRoomImage} from 'api/rooms';
 import {getAllUserWallets} from 'dispatchers/wallets';
 import {MESSAGE_MAX_LENGTH, sendTyping} from 'utils/directMessages';
 
@@ -17,10 +18,13 @@ jest.mock('react-redux', () => ({
   useSelector: (selector: (state: object) => unknown) =>
     selector({manager: {activeWallet: mockWallets[5]}, self: {id: 1}, wallets: {wallets: mockWallets}}),
 }));
+jest.mock('api/postImages', () => ({createPostImage: jest.fn()}));
+jest.mock('api/rooms', () => ({createRoomImage: jest.fn()}));
 jest.mock('components/EmojiPicker', () => () => null);
 jest.mock('dispatchers/wallets', () => ({getAllUserWallets: jest.fn()}));
 jest.mock('hooks', () => ({useIsMobile: () => false}));
 jest.mock('utils/directMessages', () => ({...jest.requireActual('utils/directMessages'), sendTyping: jest.fn()}));
+jest.mock('utils/toasts', () => ({displayErrorToast: jest.fn()}));
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
 
 const DRAFT_KEY = 'directMessageDraft:1:2';
@@ -42,7 +46,17 @@ describe('Composer', () => {
       field().dispatchEvent(new Event('input', {bubbles: true}));
     });
 
+  const pick = async (files: File[]) => {
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    Object.defineProperty(input, 'files', {configurable: true, value: files});
+    await act(async () => input.dispatchEvent(new Event('change', {bubbles: true})));
+  };
+  const renderRoom = () => act(async () => root.render(<Composer onSend={onSend} roomId={7} username="#games" />));
+
   beforeEach(() => {
+    jest.mocked(createRoomImage).mockReset();
+    URL.createObjectURL = jest.fn(() => 'blob:1');
+    URL.revokeObjectURL = jest.fn();
     sessionStorage.clear();
     onSend = jest.fn();
     container = document.createElement('div');
@@ -53,6 +67,63 @@ describe('Composer', () => {
   afterEach(() => {
     act(() => root.unmount());
     container.remove();
+    delete (window as {matchMedia?: unknown}).matchMedia;
+  });
+
+  it('starts a new line with Enter on a phone, where only the button sends', async () => {
+    window.matchMedia = jest.fn().mockReturnValue({matches: true});
+    await render();
+    await write('Hello');
+    await press({key: 'Enter'});
+
+    expect(onSend).not.toHaveBeenCalled();
+    expect(field().value).toBe('Hello');
+
+    await act(async () => sendButton().click());
+    expect(onSend.mock.calls).toEqual([['Hello']]);
+  });
+
+  it('takes images for a channel or a group, and none for a direct message', async () => {
+    await render();
+    expect(container.querySelector('button[aria-label="Add images"]')).toBeNull();
+    expect(container.querySelector('input[type="file"]')).toBeNull();
+
+    await renderRoom();
+    expect(container.querySelector('button[aria-label="Add images"]')).toBeEnabled();
+    expect(container.querySelector('button[aria-label="Send coins"]')).toBeNull();
+  });
+
+  it('uploads the picked images to the room, then sends them with what was written', async () => {
+    const stored = {height: 4, id: 31, image: '/chat/31.jpg', width: 8};
+    jest.mocked(createRoomImage).mockResolvedValueOnce(stored);
+    const file = new File(['content'], 'photo.png', {type: 'image/png'});
+    await renderRoom();
+    await write('Look');
+    await pick([file]);
+    expect(container.querySelectorAll('img[alt^="Image"]')).toHaveLength(1);
+
+    await act(async () => sendButton().click());
+
+    expect(createRoomImage).toHaveBeenCalledWith(7, file, expect.any(AbortSignal));
+    expect(onSend.mock.calls).toEqual([['Look', undefined, [stored]]]);
+    expect(container.querySelectorAll('img[alt^="Image"]')).toHaveLength(0);
+    expect(field().value).toBe('');
+  });
+
+  it('sends images on their own, and nothing when one could not be uploaded', async () => {
+    jest.mocked(createRoomImage).mockRejectedValueOnce(new Error('Network Error'));
+    jest.mocked(createRoomImage).mockResolvedValueOnce({id: 32, image: '/chat/32.jpg'});
+    await renderRoom();
+    expect(sendButton()).toBeDisabled();
+    await pick([new File(['content'], 'photo.png', {type: 'image/png'})]);
+    expect(sendButton()).toBeEnabled();
+
+    await act(async () => sendButton().click());
+    expect(onSend).not.toHaveBeenCalled();
+    expect(container.querySelectorAll('img[alt^="Image"]')).toHaveLength(1);
+
+    await act(async () => sendButton().click());
+    expect(onSend.mock.calls).toEqual([['', undefined, [{id: 32, image: '/chat/32.jpg'}]]]);
   });
 
   it('sends what was written with Enter, without the space around it, and empties the field', async () => {

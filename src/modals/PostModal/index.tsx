@@ -33,7 +33,6 @@ interface FormValues {
 }
 
 const hasFiles = (event: DragEvent): boolean => Array.from(event.dataTransfer?.types || []).includes('Files');
-const IMAGE_NOTE = 'Images are only available in #general.';
 
 /**
  * The form a post is written and edited in. It is laid out like the post it makes: the author, the text, the images.
@@ -43,6 +42,9 @@ const PostModal: SFC<PostModalProps> = ({className, close, post}) => {
   const [isConfirmingDiscard, setIsConfirmingDiscard] = useState(false);
   const [isDraggingFiles, setIsDraggingFiles] = useState(false);
   const [mentionedUsers, setMentionedUsers] = useState<UserReadSerializer[]>(post?.mentioned_users || []);
+  const destination = usePostChannel(!!post);
+  const {channel} = destination;
+  // A post of a channel is a message of it, so its images are uploaded to the channel
   const {
     addImages,
     failedImageKey,
@@ -53,10 +55,8 @@ const PostModal: SFC<PostModalProps> = ({className, close, post}) => {
     uploadImages,
     uploadedImageKeys,
     uploadProgress,
-  } = usePostImages(post?.images);
+  } = usePostImages(post?.images, {roomId: channel?.id});
   const addFilesRef = useRef<(files: File[]) => void>(() => undefined);
-  const destination = usePostChannel(!!post);
-  const {channel} = destination;
   const dispatch = useDispatch<AppDispatch>();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const formikRef = useRef<FormikProps<FormValues>>(null);
@@ -68,12 +68,11 @@ const PostModal: SFC<PostModalProps> = ({className, close, post}) => {
 
   const initialValues = useMemo((): FormValues => ({content: post?.content || ''}), [post?.content]);
 
-  const canAddImages = !channel && images.length < MAX_POST_IMAGES;
-  const imageRestriction = channel ? IMAGE_NOTE : `A post can have up to ${MAX_POST_IMAGES} images`;
+  const canAddImages = images.length < MAX_POST_IMAGES;
+  const imageRestriction = `A post can have up to ${MAX_POST_IMAGES} images`;
 
   const channelError = ({content}: FormValues) => {
     if (!channel) return null;
-    if (images.length) return 'Remove the images or switch back to #general to post them.';
     if (content.length <= MESSAGE_MAX_LENGTH) return null;
     const excess = Array.from(content.trim()).length - MESSAGE_MAX_LENGTH;
     return excess > 0 ? `Shorten your post by ${excess} ${excess === 1 ? 'character' : 'characters'}.` : null;
@@ -88,10 +87,6 @@ const PostModal: SFC<PostModalProps> = ({className, close, post}) => {
   };
 
   const addFiles = (files: File[]) => {
-    if (channel) {
-      displayErrorToast(IMAGE_NOTE);
-      return;
-    }
     const imageFiles = files.filter((file) => file.type.startsWith('image/'));
 
     if (!imageFiles.length) {
@@ -245,8 +240,12 @@ const PostModal: SFC<PostModalProps> = ({className, close, post}) => {
   const handleSubmit = async (values: FormValues, helpers: FormikHelpers<FormValues>): Promise<void> => {
     if (!destination.ready || channelError(values) || !hasContent(values)) return;
     if (channel) {
+      // An image that failed is marked on its preview, and nothing is posted
+      const imageIds = await uploadImages();
+      if (!imageIds) return;
+
       try {
-        await destination.sendToChannel(channel.id, values.content.trim());
+        await destination.sendToChannel(channel.id, values.content.trim(), imageIds);
         displayToast(`Posted in #${channel.name}`, ToastType.SUCCESS);
         closeForm();
       } catch (error) {
@@ -430,7 +429,6 @@ const PostModal: SFC<PostModalProps> = ({className, close, post}) => {
                   />
                   {renderVideoNote(values.content)}
                   <PostImagesInput
-                    canAdd={!channel}
                     disabled={isSubmitting}
                     failedImageKey={failedImageKey}
                     images={images}

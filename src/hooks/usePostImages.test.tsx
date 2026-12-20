@@ -2,6 +2,7 @@ import {act} from 'react';
 import {createRoot, Root} from 'react-dom/client';
 
 import {createPostImage} from 'api/postImages';
+import {createRoomImage} from 'api/rooms';
 import {MAX_POST_IMAGES} from 'constants/general';
 import {PostImage} from 'types';
 import {displayErrorToast} from 'utils/toasts';
@@ -9,6 +10,7 @@ import {displayErrorToast} from 'utils/toasts';
 import usePostImages from './usePostImages';
 
 jest.mock('api/postImages', () => ({createPostImage: jest.fn()}));
+jest.mock('api/rooms', () => ({createRoomImage: jest.fn()}));
 jest.mock('utils/toasts', () => ({displayErrorToast: jest.fn()}));
 
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
@@ -24,16 +26,18 @@ let container: HTMLDivElement;
 let hook: ReturnType<typeof usePostImages>;
 let root: Root;
 
-const Form = ({initialImages}: {initialImages?: PostImage[]}) => {
-  hook = usePostImages(initialImages);
+const uploadToRoom = createRoomImage as jest.MockedFunction<typeof createRoomImage>;
+
+const Form = ({initialImages, roomId}: {initialImages?: PostImage[]; roomId?: number}) => {
+  hook = usePostImages(initialImages, roomId === undefined ? undefined : {noun: 'message', roomId});
   return null;
 };
 
 const makeFile = (name: string, type = 'image/png') => new File(['content'], name, {type});
 
-const renderForm = (initialImages?: PostImage[]) => {
+const renderForm = (initialImages?: PostImage[], roomId?: number) => {
   act(() => {
-    root.render(<Form initialImages={initialImages} />);
+    root.render(<Form initialImages={initialImages} roomId={roomId} />);
   });
 };
 
@@ -111,6 +115,71 @@ describe('usePostImages', () => {
 
     expect(imageIds).toBeNull();
     expect(displayErrorToast).toHaveBeenCalledWith('Error uploading image 1');
+  });
+
+  it('uploads the images of a chat room to that room and keeps what the API returned', async () => {
+    const stored = {height: 600, id: 31, image: 'https://example.test/media/chat/31.jpg', width: 800};
+    uploadToRoom.mockResolvedValueOnce(stored);
+    renderForm(undefined, 7);
+    const file = makeFile('new.png');
+    act(() => hook.addImages([file]));
+
+    let imageIds: number[] | null = null;
+    await act(async () => {
+      imageIds = await hook.uploadImages();
+    });
+
+    expect(imageIds).toEqual([31]);
+    expect(uploadToRoom).toHaveBeenCalledWith(7, file, expect.any(AbortSignal));
+    expect(upload).not.toHaveBeenCalled();
+    expect(hook.getUploadedImage(31)).toEqual(stored);
+
+    act(() => hook.addImages(Array.from({length: MAX_POST_IMAGES}, (_, index) => makeFile(`${index}.png`))));
+    expect(displayErrorToast).toHaveBeenCalledWith(`A message can have up to ${MAX_POST_IMAGES} images`);
+  });
+
+  it('uploads an image again when what it is for changes, and not otherwise', async () => {
+    upload.mockResolvedValue({id: 7, image: 'https://example.test/media/images/7.png'});
+    uploadToRoom.mockResolvedValue({id: 31, image: 'https://example.test/media/chat/31.jpg'});
+    renderForm();
+    act(() => hook.addImages([makeFile('new.png')]));
+
+    await act(async () => {
+      await hook.uploadImages();
+      await hook.uploadImages();
+    });
+    expect(upload).toHaveBeenCalledTimes(1);
+
+    renderForm(undefined, 7);
+    let imageIds: number[] | null = null;
+    await act(async () => {
+      imageIds = await hook.uploadImages();
+    });
+
+    expect(imageIds).toEqual([31]);
+    expect(uploadToRoom).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts over once what was written has been sent', async () => {
+    uploadToRoom.mockResolvedValueOnce({id: 31, image: 'https://example.test/media/chat/31.jpg'});
+    uploadToRoom.mockResolvedValueOnce({id: 32, image: 'https://example.test/media/chat/32.jpg'});
+    renderForm(undefined, 7);
+    act(() => hook.addImages([makeFile('first.png')]));
+    await act(async () => {
+      await hook.uploadImages();
+    });
+
+    act(() => hook.clearImages());
+    expect(hook.images).toEqual([]);
+    expect(hook.uploadedImageKeys).toEqual([]);
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:1');
+
+    act(() => hook.addImages([makeFile('second.png')]));
+    let imageIds: number[] | null = null;
+    await act(async () => {
+      imageIds = await hook.uploadImages();
+    });
+    expect(imageIds).toEqual([32]);
   });
 
   it('moves an image to the place of another one', () => {
