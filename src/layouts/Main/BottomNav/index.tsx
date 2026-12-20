@@ -52,7 +52,7 @@ const BottomNav: SFC = ({className}) => {
   if (!isAuthenticated) {
     return (
       <S.Container {...analyticsArea('navigation')} aria-label="Main" className={className}>
-        <MenuItem icon={MessagesSquare} rootPath={PATH_HOME} text="Chats" to={PATH_HOME} />
+        <MenuItem icon={MessagesSquare} rootPath={PATH_HOME} text="Chats" to={PATH_MESSAGES} />
         <MenuItem icon={Gamepad2} rootPath={PATH_GAMES} text="Games" to={PATH_GAMES} />
         <MenuItem icon={Coins} rootPath="/currencies" text="Currencies" to="/currencies" />
         <MenuItem

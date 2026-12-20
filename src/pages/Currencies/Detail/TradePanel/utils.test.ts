@@ -3,6 +3,7 @@ import {ExchangeOrder} from 'types';
 import {
   cleanAmount,
   getBuyQuote,
+  getMaxQuantity,
   getOrderPrice,
   getPriceLevels,
   getTotal,
@@ -75,6 +76,48 @@ describe('getBuyQuote', () => {
   it('stops at what is for sale', () => {
     expect(getBuyQuote(ASKS, 50)).toEqual({available: 30, cost: 320, limitPrice: 12, lowestPrice: 10, quantity: 30});
     expect(getBuyQuote([], 5)).toEqual({available: 0, cost: 0, limitPrice: null, lowestPrice: null, quantity: 0});
+  });
+});
+
+describe('getMaxQuantity', () => {
+  it('is everything the member has when selling', () => {
+    expect(getMaxQuantity(sell({coinBalance: 100}))).toBe(100);
+    expect(getMaxQuantity(sell({coinBalance: 0}))).toBe(0);
+  });
+
+  it('is what the balance covers when buying from the sellers, cheapest first', () => {
+    expect(getMaxQuantity(buy({tnbBalance: 95}))).toBe(9);
+    expect(getMaxQuantity(buy({tnbBalance: 200}))).toBe(20);
+    expect(getMaxQuantity(buy({tnbBalance: 9}))).toBe(0);
+  });
+
+  it('reaches a dearer seller only when the balance covers every coin at their price', () => {
+    // The order is placed at 12 TNB as soon as it takes one coin of the second seller, and 21 coins at 12 TNB are
+    // more than 230 TNB
+    expect(getMaxQuantity(buy({tnbBalance: 230}))).toBe(20);
+    expect(getMaxQuantity(buy({tnbBalance: 252}))).toBe(21);
+    expect(getMaxQuantity(buy({tnbBalance: 300}))).toBe(25);
+  });
+
+  it.each([10, 95, 200, 230, 252, 300, 359, 360, 1000])(
+    'is an amount that %i TNB can place, and no less',
+    (tnbBalance) => {
+      const quantity = getMaxQuantity(buy({tnbBalance}));
+
+      expect(getTradeStatus(buy({quantity, tnbBalance})).canSubmit).toBe(true);
+      // One coin more is one too many
+      expect(getTradeStatus(buy({quantity: quantity + 1, tnbBalance})).canSubmit).toBe(false);
+    },
+  );
+
+  it('is no more than the sellers have', () => {
+    expect(getMaxQuantity(buy({tnbBalance: 1000}))).toBe(30);
+    expect(getMaxQuantity(buy({levels: [], tnbBalance: 1000}))).toBe(0);
+  });
+
+  it('is what the balance pays for at a price of the member, whatever the sellers have', () => {
+    expect(getMaxQuantity(buy({ownPrice: 7, tnbBalance: 1000}))).toBe(142);
+    expect(getMaxQuantity(buy({ownPrice: 0, tnbBalance: 1000}))).toBe(0);
   });
 });
 

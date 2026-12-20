@@ -10,8 +10,8 @@ import {displayErrorToast} from 'utils/toasts';
 
 const REFRESH_INTERVAL = 60000;
 
-// Keep private data scoped to this signed-in Chats screen. Never replace a new room with a late response.
-const useRooms = (activeId: number | null) => {
+// The personal room list belongs to members. Guests browse the separate public directory.
+const useRooms = (activeId: number | null, isGuest: boolean) => {
   const [detail, setDetail] = useState<Room | null>(null);
   const [failed, setFailed] = useState(false);
   const [joining, setJoining] = useState<number | null>(null);
@@ -27,6 +27,7 @@ const useRooms = (activeId: number | null) => {
   const previousSync = useRef(syncCount);
 
   const loadList = useCallback(async () => {
+    if (isGuest) return;
     // Let a slow response finish even if the socket keeps reporting changes.
     if (listRequest.current && !listRequest.current.signal.aborted) {
       reloadList.current = true;
@@ -49,7 +50,7 @@ const useRooms = (activeId: number | null) => {
         if (!controller.signal.aborted && reloadList.current) loadList();
       }
     }
-  }, []);
+  }, [isGuest]);
 
   const handleUnavailable = useCallback(() => {
     detailRequest.current?.abort();
@@ -66,6 +67,10 @@ const useRooms = (activeId: number | null) => {
     try {
       const result = await getRoom(activeId, controller.signal);
       if (controller.signal.aborted) return;
+      if (isGuest && result.kind !== 'channel') {
+        handleUnavailable();
+        return;
+      }
       setDetail(result);
       setFailed(false);
       setUnavailable(false);
@@ -74,7 +79,7 @@ const useRooms = (activeId: number | null) => {
       if ([403, 404].includes(error?.response?.status)) handleUnavailable();
       else setFailed(true);
     }
-  }, [activeId, handleUnavailable]);
+  }, [activeId, handleUnavailable, isGuest]);
 
   const refresh = useCallback(() => {
     loadDetail();
@@ -82,6 +87,7 @@ const useRooms = (activeId: number | null) => {
   }, [loadDetail, loadList]);
 
   useEffect(() => {
+    if (isGuest) return undefined;
     loadList();
     let pending: number | undefined;
     const unsubscribe = listenForRoomChanges(({kind, room_id}) => {
@@ -97,7 +103,7 @@ const useRooms = (activeId: number | null) => {
       window.clearTimeout(pending);
       listRequest.current?.abort();
     };
-  }, [loadList]);
+  }, [isGuest, loadList]);
 
   useEffect(() => {
     setDetail(null);
@@ -108,6 +114,7 @@ const useRooms = (activeId: number | null) => {
   }, [loadDetail]);
 
   useEffect(() => {
+    if (isGuest && !activeId) return undefined;
     const catchUp = () => {
       if (document.hidden) return;
       refresh();
@@ -141,7 +148,7 @@ const useRooms = (activeId: number | null) => {
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', catchUp);
     };
-  }, [activeId, loadDetail, refresh, syncCount]);
+  }, [activeId, isGuest, loadDetail, refresh, syncCount]);
 
   const handleJoin = async () => {
     if (!activeId || joining !== null) return;

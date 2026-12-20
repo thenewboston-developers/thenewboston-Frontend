@@ -1,4 +1,4 @@
-import styled from 'styled-components';
+import styled, {css} from 'styled-components';
 
 import {breakpoints, cardStyle, colors, controlStyle, eyebrowStyle, fonts, radii, shadows} from 'styles';
 import {NEGATIVE_TEXT_COLOR, POSITIVE_TEXT_COLOR} from 'styles/trading';
@@ -15,6 +15,31 @@ const sideColors: Record<TradeSide, {hover: string; solid: string}> = {
   [TradeSide.BUY]: {hover: colors.palette.green[900], solid: colors.palette.green[800]},
   [TradeSide.SELL]: {hover: colors.palette.red[800], solid: colors.palette.red[600]},
 };
+
+// A button that reads as a link beside the label of a field
+const linkButtonStyle = css<{$isHidden: boolean}>`
+  background: none;
+  border: none;
+  border-radius: 4px;
+  color: ${colors.palette.blue[600]};
+  cursor: pointer;
+  font-family: ${fonts.family.default};
+  font-size: 13px;
+  font-weight: ${fonts.weight.semiBold};
+  outline: none;
+  padding: 0;
+  text-align: right;
+  visibility: ${({$isHidden}) => ($isHidden ? 'hidden' : 'visible')};
+
+  &:focus-visible {
+    box-shadow: ${shadows.focusRing};
+  }
+
+  &:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+`;
 
 export const Container = styled.section`
   ${cardStyle};
@@ -145,28 +170,13 @@ export const MarketValue = styled.div<{$isEmpty?: boolean}>`
   white-space: nowrap;
 `;
 
+// Fills in the most coins the member can buy or sell. Looks and behaves like the switch of the price below it
+export const MaxButton = styled.button<{$isHidden: boolean}>`
+  ${linkButtonStyle};
+`;
+
 export const PriceSwitch = styled.button<{$isHidden: boolean}>`
-  background: none;
-  border: none;
-  border-radius: 4px;
-  color: ${colors.palette.blue[600]};
-  cursor: pointer;
-  font-family: ${fonts.family.default};
-  font-size: 13px;
-  font-weight: ${fonts.weight.semiBold};
-  outline: none;
-  padding: 0;
-  text-align: right;
-  visibility: ${({$isHidden}) => ($isHidden ? 'hidden' : 'visible')};
-
-  &:focus-visible {
-    box-shadow: ${shadows.focusRing};
-  }
-
-  &:hover {
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
+  ${linkButtonStyle};
 `;
 
 export const Side = styled.button<{$isActive: boolean; $side: TradeSide}>`

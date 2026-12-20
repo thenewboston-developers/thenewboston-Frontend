@@ -140,11 +140,21 @@ export const Form = styled.form`
 
 export const Hero = styled.section`
   background: radial-gradient(ellipse at 10% 0, ${chess.panel}, ${chess.ink} 70%);
+  border: 1px solid ${chess.edge};
   border-radius: 20px;
   color: ${chess.text};
   color-scheme: dark;
   isolation: isolate;
   position: relative;
+`;
+
+// What the chosen level means, in a line that never changes height
+export const Hint = styled.p`
+  color: ${chess.mist};
+  font-size: 13px;
+  line-height: 1.45;
+  margin: 7px 0 0;
+  min-height: 38px;
 `;
 
 export const Image = styled.img`
@@ -224,6 +234,15 @@ export const Stake = styled.label`
   }
 `;
 
+export const Tagline = styled.p`
+  color: ${chess.mist};
+  font-size: 15px;
+  line-height: 1.5;
+  margin: 0 0 22px;
+  max-width: 34ch;
+  text-shadow: 0 1px 8px #000a;
+`;
+
 export const Title = styled.h1`
   color: ${chess.ivory};
   font-family: Georgia, 'Times New Roman', serif;
@@ -231,6 +250,6 @@ export const Title = styled.h1`
   font-weight: normal;
   letter-spacing: -0.04em;
   line-height: 1;
-  margin: 0 0 24px;
+  margin: 0 0 10px;
   text-shadow: 0 2px 12px #0006;
 `;

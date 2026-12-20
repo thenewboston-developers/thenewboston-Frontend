@@ -13,7 +13,6 @@ import Home from '.';
 jest.mock('axios', () => ({isAxiosError: () => false}));
 jest.mock('api/chess', () => ({createChessMatch: jest.fn(), getChessMatches: jest.fn()}));
 jest.mock('components/AuthButtons', () => () => <button type="button">Sign In</button>);
-jest.mock('components/GameEarningsLeaderboard', () => ({game}: {game: string}) => <div>{game} rewards</div>);
 jest.mock(
   'components/UserSearchInput',
   () =>
@@ -32,6 +31,7 @@ jest.mock('react-redux', () => ({useDispatch: jest.fn(), useSelector: jest.fn()}
 jest.mock('react-router-dom', () => ({...jest.requireActual('react-router-dom'), useNavigate: () => mockNavigate}));
 jest.mock('utils/gameHelpAnalytics', () => ({captureGameRulesToggle: jest.fn()}));
 jest.mock('utils/guestGames', () => ({hasGuestGameSession: jest.fn()}));
+jest.mock('../Leaderboard', () => () => <div>chess rewards</div>);
 
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -75,6 +75,7 @@ const submit = async () => {
 };
 
 beforeEach(() => {
+  localStorage.clear();
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -159,6 +160,39 @@ it('submits the chosen color, level and clock only once while waiting for creati
   });
 });
 
+it('offers the choices from the last game again, and the usual ones when what was saved is not on offer', async () => {
+  await renderHome();
+  await click('[value="black"]');
+  await click('[value="hard"]');
+  await click('[value="300"]');
+  expect(container).toHaveTextContent('Looks several moves ahead');
+  await submit();
+  act(() => root.unmount());
+  root = createRoot(container);
+  await renderHome();
+  expect(container.querySelector('[value="black"]')).toBeChecked();
+  expect(container.querySelector('[value="hard"]')).toBeChecked();
+  expect(container.querySelector('[value="300"]')).toBeChecked();
+  localStorage.setItem('thenewboston.chess.setup', JSON.stringify({color: 'green', difficulty: 9, time: 1}));
+  act(() => root.unmount());
+  root = createRoot(container);
+  await renderHome();
+  expect(container.querySelector('[value="random"]')).toBeChecked();
+  expect(container.querySelector('[value="normal"]')).toBeChecked();
+  expect(container.querySelector('[value="900"]')).toBeChecked();
+});
+
+it('sends a free challenge when the stake is left empty', async () => {
+  await renderHome();
+  await click('[value="human"]');
+  expect(container.querySelector('[name="stake_amount"]')).toHaveValue(null);
+  expect(container).toHaveTextContent('Leave the stake empty to play for free');
+  await click('#choose');
+  await submit();
+  expect(createChessMatch).toHaveBeenCalledWith(expect.objectContaining({opponent_id: 12, stake_amount: 0}));
+  expect(getAllUserWallets).not.toHaveBeenCalled();
+});
+
 it('requires an unambiguous opponent before sending a challenge', async () => {
   await renderHome();
   await click('[value="human"]');
@@ -234,4 +268,58 @@ it('loads paginated invitations, turn details and past results', async () => {
   expect(row(42)).toHaveTextContent('White to move · Last move Nf6');
   expect(row(3)).toHaveTextContent('Alice won');
   expect(row(4)).toHaveTextContent('Draw');
+  expect(container).toHaveTextContent('Your games (3)');
+});
+
+it('marks the games that wait on the player and how each finished game ended for them', async () => {
+  const board = ['rnbqkbnr', 'pppp.ppp', '........', '....p...', '....P...', '........', 'PPPP.PPP', 'RNBQKBNR'];
+  (getChessMatches as jest.Mock).mockImplementation(({status}) => {
+    if (status === 'pending,active') {
+      return Promise.resolve({
+        ...emptyPage,
+        results: [
+          {...match, board, last_move: {move: 'e7e5', san: 'e5'}},
+          {...match, active_side: 'black', id: 2},
+          {...match, host_side: 'black', id: 5, status: 'pending'},
+          {...match, id: 6, status: 'pending'},
+        ],
+      });
+    }
+    if (status === 'finished') {
+      return Promise.resolve({
+        ...emptyPage,
+        results: [
+          {...match, id: 3, result_reason: 'checkmate', status: 'finished', winner: 'white'},
+          {...match, id: 4, result_reason: 'timeout', status: 'finished', winner: 'black'},
+          {...match, id: 7, result_reason: 'stalemate', status: 'finished', winner: null},
+        ],
+      });
+    }
+    return Promise.resolve(emptyPage);
+  });
+  await renderHome();
+  const row = (id: number) => container.querySelector(`a[href="/chess/matches/${id}"]`)!;
+  const waitsOnPlayer = (id: number) => row(id).getAttribute('data-waiting');
+  expect(row(42)).toHaveTextContent('Your move');
+  expect(row(2)).toHaveTextContent('Resume');
+  expect([42, 5, 2, 6].map(waitsOnPlayer)).toEqual(['true', 'true', 'false', 'false']);
+  // The position is drawn from the player's own side, with the last move marked
+  expect(row(42).querySelectorAll('svg svg')).toHaveLength(32);
+  expect(row(42).querySelectorAll('rect')).toHaveLength(66);
+  expect(row(3).querySelector('[data-outcome]')).toHaveAttribute('data-outcome', 'won');
+  expect(row(3)).toHaveTextContent('Alice won · Checkmate');
+  expect(row(4).querySelector('[data-outcome]')).toHaveAttribute('data-outcome', 'lost');
+  expect(row(4)).toHaveTextContent('Bob won · Time expired');
+  expect(row(7).querySelector('[data-outcome]')).toHaveAttribute('data-outcome', 'draw');
+});
+
+it('reports a failed load and loads again on request', async () => {
+  (getChessMatches as jest.Mock).mockRejectedValueOnce(new Error('Offline'));
+  await renderHome();
+  const alert = container.querySelector('[role="alert"]')!;
+  expect(alert).toHaveTextContent('We could not reach the game');
+  expect(container).not.toHaveTextContent('No public games are in progress.');
+  await act(async () => alert.querySelector('button')!.click());
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+  expect(container).toHaveTextContent('No public games are in progress.');
 });

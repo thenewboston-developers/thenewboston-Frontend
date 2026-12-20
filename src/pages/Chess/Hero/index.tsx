@@ -44,7 +44,46 @@ const MODES: Option<ChessMode>[] = [
   {icon: mdiAccountOutline, label: 'Challenge a player', value: 'human'},
 ];
 
+const DIFFICULTY_NOTES: Record<ChessDifficulty, string> = {
+  easy: 'Plays loosely and gives pieces away. A good place to learn.',
+  hard: 'Looks several moves ahead and punishes mistakes.',
+  normal: 'Looks a couple of moves ahead. A fair fight for most players.',
+};
+
+const SETUP_KEY = 'thenewboston.chess.setup';
 const TIMES = [5, 10, 15, 30].map((minutes) => ({label: `${minutes} min`, value: minutes * 60}));
+
+interface Setup {
+  color: ChessColorChoice;
+  difficulty: ChessDifficulty;
+  time: number;
+}
+
+const DEFAULT_SETUP: Setup = {color: 'random', difficulty: 'normal', time: 900};
+
+// The choices from the player's last game on this device, when they are still on offer
+const readSetup = (): Setup => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SETUP_KEY) ?? '{}');
+    return {
+      color: COLORS.some(({value}) => value === saved.color) ? saved.color : DEFAULT_SETUP.color,
+      difficulty: DIFFICULTIES.some(({value}) => value === saved.difficulty)
+        ? saved.difficulty
+        : DEFAULT_SETUP.difficulty,
+      time: TIMES.some(({value}) => value === saved.time) ? saved.time : DEFAULT_SETUP.time,
+    };
+  } catch {
+    return DEFAULT_SETUP;
+  }
+};
+
+const saveSetup = (setup: Setup) => {
+  try {
+    localStorage.setItem(SETUP_KEY, JSON.stringify(setup));
+  } catch {
+    // A browser that refuses storage simply starts from the usual choices next time
+  }
+};
 
 interface OptionsProps<T> {
   label: string;
@@ -85,13 +124,14 @@ interface Props {
 
 const Hero = ({authenticated, selfId}: Props) => {
   const [busy, setBusy] = useState(false);
-  const [color, setColor] = useState<ChessColorChoice>('random');
-  const [difficulty, setDifficulty] = useState<ChessDifficulty>('normal');
+  const [color, setColor] = useState<ChessColorChoice>(() => readSetup().color);
+  const [difficulty, setDifficulty] = useState<ChessDifficulty>(() => readSetup().difficulty);
   const [error, setError] = useState('');
   const [mode, setMode] = useState<ChessMode>('computer');
   const [opponent, setOpponent] = useState<UserReadSerializer | null>(null);
-  const [stake, setStake] = useState('0');
-  const [time, setTime] = useState(900);
+  // Left empty for a free game, so a stake is always something the player typed
+  const [stake, setStake] = useState('');
+  const [time, setTime] = useState(() => readSetup().time);
   const dispatch = useDispatch<AppDispatch>();
   const human = mode === 'human';
   const navigate = useNavigate();
@@ -140,6 +180,7 @@ const Hero = ({authenticated, selfId}: Props) => {
       current.id ||= crypto.randomUUID();
       const match = await createChessMatch({...options, request_id: current.id});
       if (request.current !== current) return;
+      saveSetup({color, difficulty, time});
       dispatch(upsertChessMatch(match));
       if (options.stake_amount) dispatch(getAllUserWallets()).catch(() => undefined);
       navigate(`/chess/matches/${match.id}`);
@@ -155,7 +196,7 @@ const Hero = ({authenticated, selfId}: Props) => {
     setError('');
     setMode(choice);
     setOpponent(null);
-    setStake('0');
+    setStake('');
   };
 
   return (
@@ -163,6 +204,7 @@ const Hero = ({authenticated, selfId}: Props) => {
       <S.Image alt="" fetchPriority="high" height={600} src={chessCover} width={900} />
       <S.Setup>
         <S.Title>Chess</S.Title>
+        <S.Tagline>Outplay the computer for free, or challenge a member with TNB on the line.</S.Tagline>
         <S.Form onSubmit={handleCreate}>
           <S.Controls disabled={busy}>
             <Options label="Opponent" name="mode" onChange={handleModeChange} options={MODES} value={mode} />
@@ -184,13 +226,16 @@ const Hero = ({authenticated, selfId}: Props) => {
                     value={opponent}
                   />
                 ) : (
-                  <Options
-                    label="Difficulty"
-                    name="difficulty"
-                    onChange={setDifficulty}
-                    options={DIFFICULTIES}
-                    value={difficulty}
-                  />
+                  <div>
+                    <Options
+                      label="Difficulty"
+                      name="difficulty"
+                      onChange={setDifficulty}
+                      options={DIFFICULTIES}
+                      value={difficulty}
+                    />
+                    <S.Hint aria-live="polite">{DIFFICULTY_NOTES[difficulty]}</S.Hint>
+                  </div>
                 )}
                 <Options label="Your color" name="color" onChange={setColor} options={COLORS} value={color} />
                 <Options
@@ -209,7 +254,7 @@ const Hero = ({authenticated, selfId}: Props) => {
                       min={0}
                       name="stake_amount"
                       onChange={(event) => setStake(event.target.value)}
-                      required
+                      placeholder="0 for a free game"
                       step={1}
                       type="number"
                       value={stake}
@@ -222,7 +267,7 @@ const Hero = ({authenticated, selfId}: Props) => {
                     <S.Detail>
                       {Number(stake) > 0
                         ? `${Number(stake).toLocaleString()} TNB locks when you send the challenge. The winner gets both stakes. Draws and unaccepted challenges are refunded.`
-                        : 'Set the stake to 0 to play for free. Challenges expire after 5 minutes.'}
+                        : 'Leave the stake empty to play for free. Challenges expire after 5 minutes.'}
                     </S.Detail>
                     <S.PlayButton disabled={busy} type="submit">
                       <Icon aria-hidden path={mdiSwordCross} size="20px" />

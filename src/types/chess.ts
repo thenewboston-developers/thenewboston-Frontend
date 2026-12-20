@@ -42,6 +42,8 @@ export interface ChessMatch {
   // Match detail includes algebraic notation and legal UCI moves (e.g. e2e4 or a7a8n).
   history?: string[];
   legal_moves?: string[];
+  // Every move played so far in UCI notation, in the same order as the history
+  moves?: string[];
   active_side: ChessSide | null;
   last_move: ChessLastMove | null;
   move_count: number;

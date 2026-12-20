@@ -15,6 +15,7 @@ import {displayToast} from 'utils/toasts';
 import * as S from './Styles';
 import {
   cleanAmount,
+  getMaxQuantity,
   getOrderPrice,
   getPriceLevels,
   getTotal,
@@ -92,6 +93,8 @@ const TradePanel: SFC<TradePanelProps> = ({
     ticker,
     tnbBalance,
   };
+  // The most the member can buy or sell here, which one click fills in
+  const maxQuantity = getMaxQuantity(params);
   const orderPrice = getOrderPrice(params);
   // The first order of the member's own among the offers this order would reach
   const ownOrder =
@@ -151,8 +154,9 @@ const TradePanel: SFC<TradePanelProps> = ({
 
   const renderMarket = () => {
     const figures = [
-      {label: 'Lowest price for sale', level: asks[0]},
-      {label: 'Highest offer to buy', level: bids[0]},
+      // Short enough to stay on one line in the column beside the page
+      {label: 'Lowest for sale', level: asks[0]},
+      {label: 'Highest offer', level: bids[0]},
     ];
 
     return (
@@ -253,6 +257,16 @@ const TradePanel: SFC<TradePanelProps> = ({
         <S.Field>
           <S.LabelRow>
             <S.Label htmlFor={quantityId}>How many {ticker}</S.Label>
+            {/* Keeps its place when there is nothing to fill in, so the fields do not move */}
+            <S.MaxButton
+              $isHidden={!maxQuantity}
+              disabled={!maxQuantity}
+              onClick={() => setQuantity(cleanAmount(String(maxQuantity)))}
+              title={isBuying ? `As many ${ticker} as your ${TNB} pays for` : `All the ${ticker} you can sell`}
+              type="button"
+            >
+              Max
+            </S.MaxButton>
           </S.LabelRow>
           <S.Control>
             <S.Input

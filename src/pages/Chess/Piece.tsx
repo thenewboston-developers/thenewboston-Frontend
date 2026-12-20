@@ -1,3 +1,5 @@
+import {SVGProps} from 'react';
+
 import {chess} from './theme';
 
 export const PIECE_NAMES: Record<string, string> = {
@@ -9,7 +11,7 @@ export const PIECE_NAMES: Record<string, string> = {
   r: 'rook',
 };
 
-const Piece = ({piece}: {piece: string}) => {
+const Piece = ({piece, ...props}: {piece: string} & SVGProps<SVGSVGElement>) => {
   const white = piece === piece.toUpperCase();
   const detail = white ? chess.ink : chess.ivory;
   const kind = piece.toLowerCase();
@@ -80,6 +82,7 @@ const Piece = ({piece}: {piece: string}) => {
       strokeLinejoin="round"
       strokeWidth={white ? 2 : 1.4}
       viewBox="0 0 48 48"
+      {...props}
     >
       {renderBody()}
       <path d="M12 37H36Q40 37 40 43H8Q8 37 12 37Z" />
