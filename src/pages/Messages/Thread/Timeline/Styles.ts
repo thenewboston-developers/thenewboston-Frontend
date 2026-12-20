@@ -1,8 +1,16 @@
-import styled from 'styled-components';
+import styled, {css} from 'styled-components';
 
+import {Day as UDay, DayLabel as UDayLabel, DaySection as UDaySection} from 'pages/Feed/Styles';
 import {breakpoints, colors, fonts, radii, shadows} from 'styles';
 
 import {TextButton as UTextButton} from '../../Inbox/Styles';
+
+// As wide as the feed lets its posts and the place to write them be
+const contentWidth = css`
+  margin-inline: auto;
+  max-width: 1180px;
+  width: 100%;
+`;
 
 export const Blocked = styled.div`
   align-items: center;
@@ -26,34 +34,14 @@ export const Container = styled.div`
   position: relative;
 `;
 
-// Stays at the top of the view while its day is read
-export const Day = styled.div`
-  display: flex;
-  justify-content: center;
-  pointer-events: none;
-  position: sticky;
-  top: 8px;
-  z-index: 2;
-`;
+export const Day = styled(UDay)``;
 
-export const DayLabel = styled.span`
-  background: ${colors.white};
-  border: 1px solid ${colors.borderSubtle};
-  border-radius: ${radii.pill};
-  color: ${colors.secondary};
-  font-family: ${fonts.family.navigation};
-  font-size: 12px;
-  font-weight: ${fonts.weight.semiBold};
-  line-height: 16px;
-  padding: 4px 12px;
-`;
+export const DayLabel = styled(UDayLabel)``;
 
-export const DaySection = styled.section`
-  min-width: 0;
-  padding-top: 16px;
-`;
+export const DaySection = styled(UDaySection)``;
 
 export const Footer = styled.div`
+  ${contentWidth};
   flex-shrink: 0;
   padding: 10px var(--thread-padding) 14px;
 
@@ -62,15 +50,15 @@ export const Footer = styled.div`
   }
 `;
 
+// Starts at the edge the messages under it start at
 export const Intro = styled.div`
-  align-items: center;
+  align-items: flex-start;
   color: ${colors.secondary};
   display: flex;
   flex-direction: column;
   font-size: 14px;
   line-height: 20px;
-  padding: 24px 12px 8px;
-  text-align: center;
+  padding: 24px 0 8px;
 `;
 
 export const IntroName = styled.strong`
@@ -114,13 +102,12 @@ export const Jump = styled.button<{$isNew: boolean}>`
 `;
 
 export const List = styled.div`
+  ${contentWidth};
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
-  margin: auto auto 0;
-  max-width: 860px;
+  margin-top: auto;
   padding: 4px var(--thread-padding) 10px;
-  width: 100%;
 `;
 
 // The room for it is always there, so the conversation does not grow while older messages are on their way

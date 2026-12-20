@@ -1,79 +1,50 @@
-import styled from 'styled-components';
+import styled, {css} from 'styled-components';
 
-import {Container as Video} from 'components/Post/PostVideo/Styles';
+import {Content as UContent} from 'components/Post/PostBody/Styles';
+import {CAN_HOVER} from 'pages/Feed/Message/Styles';
 import {colors, fonts, radii, shadows} from 'styles';
 
-export const Actions = styled.div`
-  align-self: center;
-  display: flex;
-  flex-shrink: 0;
-`;
-
-export const Bubble = styled.div<{$isOwn: boolean; $isPending?: boolean}>`
-  background: ${({$isOwn}) => ($isOwn ? colors.palette.blue[50] : colors.whiteHover)};
-  border-radius: 18px;
-  color: ${colors.primary};
-  font-size: 15px;
-  line-height: 21px;
-  max-width: min(560px, 78%);
-  min-width: 0;
-  opacity: ${({$isPending}) => ($isPending ? 0.6 : 1)};
+export const Content = styled(UContent)<{$isPending?: boolean}>`
+  opacity: ${({$isPending}) => ($isPending ? 0.55 : 1)};
   overflow-wrap: anywhere;
-  padding: 8px 14px;
-  white-space: pre-wrap;
-
-  ${Video} {
-    border-radius: ${radii.medium};
-    margin: 8px 0 2px;
-    max-width: 100%;
-    width: 400px;
-  }
-`;
-
-export const Container = styled.div<{$isContinuation: boolean}>`
-  margin-top: ${({$isContinuation}) => ($isContinuation ? '2px' : '12px')};
-  min-width: 0;
-
-  /* Show the filled bookmark even when other actions are tucked away. Touch controls stay visible. */
-  @media (hover: hover) and (pointer: fine) {
-    &:not(:hover, :focus-within) ${Actions} > button:not([aria-pressed='true'], [aria-expanded='true']) {
-      opacity: 0;
-    }
-  }
-`;
-
-export const Edited = styled.span`
-  font-size: 12px;
-  opacity: 0.7;
-  white-space: nowrap;
 `;
 
 export const Failed = styled.span`
   color: ${colors.accent};
 `;
 
-export const Line = styled.div<{$isOwn: boolean}>`
-  align-items: flex-end;
-  display: flex;
-  flex-direction: ${({$isOwn}) => ($isOwn ? 'row-reverse' : 'row')};
-  gap: 4px;
-`;
-
-export const Meta = styled.div<{$isOwn: boolean}>`
+// What is said under a message: that it is on its way, did not get there, or was seen
+export const Status = styled.div<{$isQuiet?: boolean}>`
   align-items: center;
   color: ${colors.secondary};
   display: flex;
   flex-wrap: wrap;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
-  gap: 2px 8px;
-  justify-content: ${({$isOwn}) => ($isOwn ? 'flex-end' : 'flex-start')};
+  gap: 0 10px;
   line-height: 16px;
-  margin-top: 3px;
-  padding: 0 6px;
+
+  /* As tall as the actions that share its row, or that take its place once the message has arrived */
+  @media not all and ${CAN_HOVER} {
+    min-height: 32px;
+  }
+
+  /* Nothing is written under the message once it has arrived, so this takes no room either */
+  ${({$isQuiet}) =>
+    $isQuiet &&
+    css`
+      @media ${CAN_HOVER} {
+        clip-path: inset(50%);
+        height: 1px;
+        overflow: hidden;
+        position: absolute;
+        white-space: nowrap;
+        width: 1px;
+      }
+    `}
 `;
 
-export const MetaButton = styled.button`
+export const StatusButton = styled.button`
   background: transparent;
   border: none;
   border-radius: ${radii.small};
@@ -81,7 +52,7 @@ export const MetaButton = styled.button`
   cursor: pointer;
   font: inherit;
   font-weight: ${fonts.weight.semiBold};
-  padding: 0 2px;
+  padding: 4px 0;
 
   &:hover {
     text-decoration: underline;
@@ -93,16 +64,25 @@ export const MetaButton = styled.button`
   }
 `;
 
-export const Transfer = styled.div`
+// Coins that were sent along, as a receipt above the note that came with them
+export const Transfer = styled.div<{$isPending?: boolean}>`
   align-items: center;
+  background: ${colors.white};
+  border: 1px solid ${colors.borderSubtle};
+  border-radius: ${radii.pill};
+  color: ${colors.primary};
   display: flex;
-  font-size: 16px;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
   font-weight: ${fonts.weight.semiBold};
-  gap: 8px;
-  padding: 4px 0;
+  gap: 7px;
+  margin: 3px 0;
+  opacity: ${({$isPending}) => ($isPending ? 0.55 : 1)};
+  padding: 5px 13px 5px 10px;
+  width: fit-content;
 
   svg {
+    color: ${colors.secondary};
     flex-shrink: 0;
   }
 `;

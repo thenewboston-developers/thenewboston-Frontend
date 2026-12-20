@@ -156,6 +156,20 @@ describe('Thread', () => {
     }
   });
 
+  it('heads the messages of both members alike, with their avatar and name', async () => {
+    jest.mocked(readConversation).mockImplementation(() => () => Promise.resolve());
+    await render(2, [
+      {...message, id: 99, sender: 2},
+      {...message, created_date: '2026-12-18T10:30:00Z'},
+    ]);
+    const incoming = container.querySelector('[data-message="99"]')!;
+    const own = container.querySelector('[data-message="100"]')!;
+    expect(incoming.querySelectorAll('a[href="/profile/2"]')).toHaveLength(2);
+    expect(incoming).toHaveTextContent('ada');
+    expect(own.querySelector('a[href="/profile/1"] img')).toHaveAttribute('src', '/me.png');
+    expect(own).toHaveTextContent('alex');
+  });
+
   it('retains typing, blocking and read receipts in a conversation with someone else', async () => {
     await render(2, [message]);
     expect(container).toHaveTextContent('Block ada');

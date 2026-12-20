@@ -1,11 +1,18 @@
 import {Coins} from 'lucide-react';
 
+import Linkify from 'components/Linkify';
+import * as Feed from 'pages/Feed/Message/Styles';
 import {SFC} from 'types';
-import {OutgoingDirectMessage} from 'types/directMessages';
+import {ConversationUser, OutgoingDirectMessage} from 'types/directMessages';
 
+import Byline from '../Byline';
 import * as S from '../Message/Styles';
 
 export interface OutgoingMessageProps {
+  // The member who is sending it
+  author: ConversationUser;
+  // Once it has arrived, the message says underneath whether it was seen
+  hasReceipt?: boolean;
   isContinuation: boolean;
   message: OutgoingDirectMessage;
   onDiscard(): void;
@@ -13,12 +20,20 @@ export interface OutgoingMessageProps {
 }
 
 /** A message the member just wrote, on its way to the other member, or one that did not get there. */
-const OutgoingMessage: SFC<OutgoingMessageProps> = ({className, isContinuation, message, onDiscard, onRetry}) => {
+const OutgoingMessage: SFC<OutgoingMessageProps> = ({
+  author,
+  className,
+  hasReceipt = false,
+  isContinuation,
+  message,
+  onDiscard,
+  onRetry,
+}) => {
   const {transfer} = message;
+  const isPending = !message.error;
 
-  // The line under the message is there from the start, so nothing moves when sending fails
-  const renderMeta = () => {
-    if (!message.error) return 'Sending…';
+  const renderStatus = () => {
+    if (isPending) return <span role="status">Sending…</span>;
 
     return (
       <>
@@ -26,31 +41,35 @@ const OutgoingMessage: SFC<OutgoingMessageProps> = ({className, isContinuation, 
           {transfer ? '' : 'Not sent. '}
           {message.error}
         </S.Failed>
-        <S.MetaButton onClick={onRetry} type="button">
+        <S.StatusButton onClick={onRetry} type="button">
           Try again
-        </S.MetaButton>
-        <S.MetaButton onClick={onDiscard} type="button">
+        </S.StatusButton>
+        <S.StatusButton onClick={onDiscard} type="button">
           Discard
-        </S.MetaButton>
+        </S.StatusButton>
       </>
     );
   };
 
   return (
-    <S.Container $isContinuation={isContinuation} className={className}>
-      <S.Line $isOwn>
-        <S.Bubble $isOwn $isPending={!message.error}>
-          {transfer ? (
-            <S.Transfer>
-              <Coins aria-hidden size={20} />
-              {transfer.amount.toLocaleString()} {transfer.currency.ticker}
-            </S.Transfer>
-          ) : null}
-          {message.content}
-        </S.Bubble>
-      </S.Line>
-      <S.Meta $isOwn>{renderMeta()}</S.Meta>
-    </S.Container>
+    <Feed.Container $isContinuation={isContinuation} $isHighlighted={false} className={className}>
+      <Byline author={author} createdDate={message.createdDate} isContinuation={isContinuation} />
+      {transfer ? (
+        <S.Transfer $isPending={isPending}>
+          <Coins aria-hidden size={18} />
+          {transfer.amount.toLocaleString()} {transfer.currency.ticker}
+        </S.Transfer>
+      ) : null}
+      {message.content ? (
+        <S.Content $isPending={isPending}>
+          <Linkify>{message.content}</Linkify>
+        </S.Content>
+      ) : null}
+      {/* Where the receipt of the message that arrived will be, so nothing moves when it does */}
+      <Feed.Footer>
+        <S.Status $isQuiet={isPending && !hasReceipt}>{renderStatus()}</S.Status>
+      </Feed.Footer>
+    </Feed.Container>
   );
 };
 

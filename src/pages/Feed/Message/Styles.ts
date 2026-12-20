@@ -17,7 +17,7 @@ const GUTTER = AVATAR_SIZE + 14;
 const PILL_HEIGHT = '28px';
 
 // A mouse can uncover the actions by pointing at a message. Everywhere else they have to be in view.
-const CAN_HOVER = '(hover: hover) and (pointer: fine)';
+export const CAN_HOVER = '(hover: hover) and (pointer: fine)';
 
 const highlight = keyframes`
   from {
@@ -290,7 +290,7 @@ export const Menu = styled(UDropdownMenu)`
   }
 `;
 
-const timeStyle = css`
+export const timeStyle = css`
   border-radius: 4px;
   color: ${colors.palette.gray[600]};
   font-size: 12px;
@@ -302,7 +302,8 @@ const timeStyle = css`
   }
 `;
 
-export const SideTime = styled(ULink)`
+// The time of a continued message, in the margin where the avatar of the first one is
+export const sideTimeStyle = css`
   ${timeStyle};
   font-size: 11px;
   font-variant-numeric: tabular-nums;
@@ -317,6 +318,10 @@ export const SideTime = styled(ULink)`
   ${Container}:hover &, &:focus-visible {
     opacity: 1;
   }
+`;
+
+export const SideTime = styled(ULink)`
+  ${sideTimeStyle};
 `;
 
 export const Time = styled(ULink)`

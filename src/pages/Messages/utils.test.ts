@@ -1,18 +1,23 @@
 import {DirectMessage, OutgoingDirectMessage} from 'types/directMessages';
 
-import {getInboxTime, getMessageTime, groupThread} from './utils';
+import {getInboxTime, getMessageTime, getSelfAuthor, groupThread} from './utils';
 
 const ADA = 8;
 const SELF = 1;
 
 const at = (day: number, hour: number, minute = 0) => new Date(2026, 11, day, hour, minute).toISOString();
 
-const message = (id: number, sender: number, created_date: string): DirectMessage => ({
+const message = (
+  id: number,
+  sender: number,
+  created_date: string,
+  edited_date: string | null = null,
+): DirectMessage => ({
   client_id: null,
   content: `Message ${id}`,
   conversation: 3,
   created_date,
-  edited_date: null,
+  edited_date,
   id,
   sender,
 });
@@ -46,19 +51,38 @@ describe('groupThread', () => {
     );
 
     expect(day.entries.map(({isContinuation}) => isContinuation)).toEqual([false, true, false, false]);
-    expect(day.entries.map(({isGroupEnd}) => isGroupEnd)).toEqual([false, true, true, true]);
+  });
+
+  it('starts over with a message that was edited, which says so in its heading', () => {
+    const [day] = groupThread(
+      [message(1, ADA, at(18, 9, 0)), message(2, ADA, at(18, 9, 1), at(18, 9, 3)), message(3, ADA, at(18, 9, 2))],
+      [],
+      SELF,
+    );
+
+    expect(day.entries.map(({isContinuation}) => isContinuation)).toEqual([false, false, true]);
   });
 
   it('puts the messages that are on their way at the end, as the own ones they are', () => {
     const [day] = groupThread([message(1, SELF, at(18, 9, 0))], [outgoing('abc', at(18, 9, 1))], SELF);
 
     expect(day.entries.map(({key}) => key)).toEqual(['message:1', 'outgoing:abc']);
-    expect(day.entries[1]).toMatchObject({isContinuation: true, isGroupEnd: true, message: undefined});
-    expect(day.entries[0].isGroupEnd).toBe(false);
+    expect(day.entries[1]).toMatchObject({isContinuation: true, message: undefined});
   });
 
   it('has nothing to show for an empty conversation', () => {
     expect(groupThread([], [], SELF)).toEqual([]);
+  });
+});
+
+describe('getSelfAuthor', () => {
+  it('names the signed-in member as the author of their own messages', () => {
+    expect(getSelfAuthor({avatar: '/me.png', id: SELF, username: 'alex'})).toEqual({
+      avatar: '/me.png',
+      avatar_thumbnail: null,
+      id: SELF,
+      username: 'alex',
+    });
   });
 });
 
