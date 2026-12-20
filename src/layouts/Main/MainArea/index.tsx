@@ -11,6 +11,7 @@ import {
   PATH_BLACKJACK,
   PATH_CASINO,
   PATH_CHECKERS,
+  PATH_CHESS,
   PATH_CONNECT_FIVE,
   PATH_CURRENCIES,
   PATH_DEFAULT,
@@ -48,6 +49,7 @@ const ShoalSurvey = lazyPage(() => import('pages/Battleship'));
 const Blackjack = lazyPage(() => import('pages/Blackjack'));
 const Casino = lazyPage(() => import('pages/Casino'));
 const Checkers = lazyPage(() => import('pages/Checkers'));
+const Chess = lazyPage(() => import('pages/Chess'));
 const ConnectFive = lazyPage(() => import('pages/ConnectFive'));
 const Currencies = lazyPage(() => import('pages/Currencies'));
 const DotsAndBoxes = lazyPage(() => import('pages/DotsAndBoxes'));
@@ -85,6 +87,7 @@ const MainArea: SFC = ({className}) => {
         <Route element={<Blackjack />} path={PATH_BLACKJACK} />
         <Route element={<Casino />} path={PATH_CASINO} />
         <Route element={<Checkers />} path={PATH_CHECKERS} />
+        <Route element={<Chess />} path={PATH_CHESS} />
         <Route path={PATH_CONNECT_FIVE} element={<ConnectFive />} />
         <Route path={PATH_CURRENCIES} element={<Currencies />} />
         <Route element={<DotsAndBoxes />} path={PATH_DOTS_AND_BOXES} />

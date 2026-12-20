@@ -16,6 +16,14 @@ export interface CheckersChallengePayload {
   time_limit_seconds: number;
 }
 
+export interface ChessChallengePayload {
+  challenger: Pick<UserReadSerializer, 'id' | 'username' | 'avatar'>;
+  match_id: number;
+  notification_type: NotificationType.CHESS_CHALLENGE;
+  stake_amount: number;
+  time_limit_seconds: number;
+}
+
 export interface BattleshipChallengePayload {
   challenger: Pick<UserReadSerializer, 'id' | 'username' | 'avatar'>;
   match_id: number;
@@ -369,6 +377,7 @@ export type NotificationPayload =
   | BackgammonChallengePayload
   | BattleshipChallengePayload
   | CheckersChallengePayload
+  | ChessChallengePayload
   | CommentMentionPayload
   | ConnectFiveChallengePayload
   | DotsAndBoxesChallengePayload

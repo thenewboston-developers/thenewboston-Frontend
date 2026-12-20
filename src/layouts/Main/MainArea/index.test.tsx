@@ -14,6 +14,7 @@ jest.mock('api/assetPairs', () => ({getAssetPair: jest.fn(async () => ({id: 12, 
 jest.mock('components/Logout', () => () => null);
 jest.mock('components/RequireAuthentication', () => () => null);
 jest.mock('pages/Messages', () => () => null);
+jest.mock('pages/Chess', () => () => <p>Chess game</p>);
 jest.mock('pages/Games', () => () => null);
 jest.mock('pages/Tribes/Tournaments', () => () => <p>Tournament list</p>);
 jest.mock('pages/Tribes', () => () => <p>Full game</p>);
@@ -76,6 +77,8 @@ it.each([
 });
 
 it.each([
+  ['/chess/home', 'Chess game'],
+  ['/chess/matches/42', 'Chess game'],
   ['/tribes', 'Tournament list'],
   ['/tribes/?source=home', 'Tournament list'],
   ['/tribes/guide', 'Full game'],

@@ -1,6 +1,7 @@
 import backgammonThumbnail from 'assets/backgammon-thumbnail.webp';
 import blackjackThumbnail from 'assets/blackjack-thumbnail.webp';
 import checkersThumbnail from 'assets/checkers-thumbnail.webp';
+import chessThumbnail from 'assets/chess-thumbnail.webp';
 import connectFiveThumbnail from 'assets/connect-five-classic-thumbnail.webp';
 import dotsAndBoxesThumbnail from 'assets/dots-and-boxes-thumbnail.webp';
 import hexThumbnail from 'assets/hex-thumbnail.webp';
@@ -27,6 +28,7 @@ const GAMES: Record<string, GameInfo> = {
   battleship: {art: shoalSurveyThumbnail, name: 'Shoal Survey', path: '/shoal-survey/home'},
   blackjack: {art: blackjackThumbnail, name: 'Blackjack', path: '/blackjack/home'},
   checkers: {art: checkersThumbnail, name: 'Checkers', path: '/checkers/home'},
+  chess: {art: chessThumbnail, name: 'Chess', path: '/chess/home'},
   connect_five: {art: connectFiveThumbnail, name: 'Connect Five', path: '/connect-five/home'},
   dots_and_boxes: {art: dotsAndBoxesThumbnail, name: 'Dots and Boxes', path: '/dots-and-boxes/home'},
   hex: {art: hexThumbnail, name: 'Hex', path: '/hex/home'},

@@ -8,7 +8,7 @@ import {analyticsArea, analyticsTarget} from 'utils/analyticsAttributes';
 
 import {getOpenGames, JumpRow} from './JumpBackIn/rows';
 import Billboard from './Billboard';
-import {BOARD_GAMES, CASINO_GAMES, CatalogGame} from './catalog';
+import {ALL_GAMES, BOARD_GAMES, CASINO_GAMES, CatalogGame} from './catalog';
 import GameTile, {GameTileProps} from './GameTile';
 import JumpBackIn from './JumpBackIn';
 import Players from './Players';
@@ -71,7 +71,8 @@ const Games: SFC = ({className}) => {
             <S.Eyebrow>The thenewboston arcade</S.Eyebrow>
             <S.Title>Great games. Good company.</S.Title>
             <S.Intro>
-              Fifteen games, right in your browser. Beat the computer, challenge a member, or build a country together.
+              Play {ALL_GAMES.length} games right in your browser. Beat the computer, challenge a member, or build a
+              country together.
             </S.Intro>
           </div>
           <S.Jump aria-label="Jump to a section">
@@ -100,7 +101,7 @@ const Games: SFC = ({className}) => {
             </div>
             <S.RewardSlot aria-live="polite">{renderReward()}</S.RewardSlot>
           </S.SectionHeader>
-          <S.BoardGrid>
+          <S.GameGrid>
             {BOARD_GAMES.map((game) => (
               <GameTile
                 badge={getBadge(game)}
@@ -111,7 +112,7 @@ const Games: SFC = ({className}) => {
                 termsNote={getPlayedNote(game)}
               />
             ))}
-          </S.BoardGrid>
+          </S.GameGrid>
         </section>
         <S.Rewards id="rewards">
           <GameFund onRewardChange={setReward} />
@@ -126,7 +127,7 @@ const Games: SFC = ({className}) => {
               <S.SectionDescription>Wager TNB. Every accepted bet has its payout covered.</S.SectionDescription>
             </div>
           </S.SectionHeader>
-          <S.CasinoGrid>
+          <S.GameGrid>
             {CASINO_GAMES.map((game) => (
               <GameTile
                 badge={getBadge(game)}
@@ -137,7 +138,7 @@ const Games: SFC = ({className}) => {
                 termsNote={getCasinoNote(game)}
               />
             ))}
-          </S.CasinoGrid>
+          </S.GameGrid>
         </section>
         <S.About aria-label="The games experience">
           <S.AboutItem>
