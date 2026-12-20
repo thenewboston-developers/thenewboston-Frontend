@@ -1,11 +1,13 @@
-import styled from 'styled-components';
+import styled, {css} from 'styled-components';
 
 import UModal, {ModalBody as UModalBody} from 'components/Modal';
+import UPostImagesInput from 'components/PostImagesInput';
+import {Grid} from 'components/PostImagesInput/Styles';
 import {breakpoints, colors, controlStyle, fonts, radii, shadows} from 'styles';
 
 import {IconButton as UIconButton} from '../../Inbox/Styles';
 
-export const Bar = styled.div`
+export const Bar = styled.div<{$isDropTarget?: boolean}>`
   align-items: flex-end;
   background: ${colors.whiteHover};
   border: 1px solid ${colors.borderSubtle};
@@ -22,6 +24,16 @@ export const Bar = styled.div`
     background: ${colors.white};
     border-color: ${colors.palette.blue[400]};
   }
+
+  ${({$isDropTarget}) =>
+    $isDropTarget &&
+    css`
+      && {
+        background: ${colors.palette.blue[50]};
+        border-color: ${colors.palette.blue[500]};
+        border-style: dashed;
+      }
+    `}
 `;
 
 export const Body = styled(UModalBody)`
@@ -36,7 +48,12 @@ export const CoinButton = styled(UIconButton)`
   height: 36px;
   width: 36px;
 
-  &:hover {
+  &:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+
+  &:hover:not(:disabled) {
     background: ${colors.palette.blue[50]};
     color: ${colors.palette.blue[600]};
   }
@@ -56,6 +73,24 @@ export const Count = styled.span<{$isFull: boolean}>`
   position: absolute;
   right: 12px;
   top: -10px;
+`;
+
+// Covers the field while images are held over it, so it is plain where they will land
+export const DropHint = styled.div`
+  align-items: center;
+  background: ${colors.palette.blue[50]};
+  border-radius: inherit;
+  color: ${colors.palette.blue[600]};
+  display: flex;
+  font-family: ${fonts.family.navigation};
+  font-size: 14px;
+  font-weight: ${fonts.weight.semiBold};
+  gap: 8px;
+  inset: 0;
+  justify-content: center;
+  pointer-events: none;
+  position: absolute;
+  z-index: 1;
 `;
 
 export const Error = styled.span`
@@ -83,11 +118,28 @@ export const Field = styled.label`
   }
 `;
 
+export const Form = styled.div`
+  min-width: 0;
+`;
+
 export const Modal = styled(UModal)`
   max-height: calc(100dvh - 24px);
   overflow-y: auto;
   overscroll-behavior: contain;
   width: 400px;
+`;
+
+// One row that scrolls sideways, so the conversation gives up as little room as it can
+export const Previews = styled(UPostImagesInput)`
+  margin-bottom: 6px;
+  overflow-x: auto;
+  padding: 3px;
+
+  ${Grid} {
+    grid-auto-columns: 80px;
+    grid-auto-flow: column;
+    grid-template-columns: none;
+  }
 `;
 
 export const Send = styled.button`

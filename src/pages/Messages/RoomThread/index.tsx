@@ -3,20 +3,26 @@ import {useSelector} from 'react-redux';
 import {Link} from 'react-router-dom';
 import {ArrowDown, ArrowLeft, Hash, Info, LockKeyhole} from 'lucide-react';
 
-import {markRoomRead} from 'api/rooms';
+import {markRoomRead, setRoomModerator} from 'api/rooms';
+import {DropdownMenuOption} from 'components/DropdownMenu';
 import Loader from 'components/Loader';
 import {PATH_AUTHENTICATION, PATH_MESSAGES} from 'constants/paths';
+import {ToastType} from 'enums';
 import ConfirmationModal from 'modals/ConfirmationModal';
 import {getDayLabel} from 'pages/Feed/messages';
 import useFeedScroll from 'pages/Feed/useFeedScroll';
 import {getSelf} from 'selectors/state';
-import {SFC} from 'types';
-import {Room} from 'types/rooms';
+import {PostImage, SFC} from 'types';
+import {ConversationUser, DirectMessage, DirectMessageTransfer} from 'types/directMessages';
+import {Room, RoomRestriction} from 'types/rooms';
 import {getAuthenticationPath} from 'utils/authentication';
 import {getDirectMessageError} from 'utils/directMessages';
 import {getRoomPath} from 'utils/rooms';
-import {displayErrorToast} from 'utils/toasts';
+import {displayErrorToast, displayToast} from 'utils/toasts';
 
+import ReportDialog from '../RoomModeration/ReportDialog';
+import RestrictDialog from '../RoomModeration/RestrictDialog';
+import {getMemberRank, getRestrictionEnd, getRoleBadge, getViewerRank, OWNER_RANK} from '../RoomModeration/utils';
 import Composer from '../Thread/Composer';
 import Message from '../Thread/Message';
 import OutgoingMessage from '../Thread/OutgoingMessage';
@@ -32,12 +38,20 @@ export interface RoomThreadProps {
   onDetails(): void;
   onJoin?(): void;
   onRead(roomId: number): void;
+  // Reads the room again: who moderates it, and what holds the reader back in it
+  onRefresh(): void;
   onUnavailable(): void;
   revision: number;
   room: Room;
 }
 
+type Dialog =
+  | {kind: 'report'; message: DirectMessage; sender: ConversationUser}
+  | {kind: RoomRestriction['kind']; sender: ConversationUser};
+
 const OLDER_DISTANCE = 240;
+// A timer cannot wait longer than this many milliseconds
+const MAX_DELAY = 2 ** 31 - 1;
 
 const RoomThread: SFC<RoomThreadProps> = ({
   className,
@@ -45,17 +59,21 @@ const RoomThread: SFC<RoomThreadProps> = ({
   onDetails,
   onJoin,
   onRead,
+  onRefresh,
   onUnavailable,
   revision,
   room,
 }) => {
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [dialog, setDialog] = useState<Dialog | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [isVisible, setIsVisible] = useState(() => document.visibilityState === 'visible');
   const isChannel = room.kind === 'channel';
   const name = isChannel ? `#${room.name}` : room.name;
   const readRequest = useRef<number | null>(null);
+  const restriction = room.restriction ?? null;
   const self = useSelector(getSelf);
+  const viewerRank = getViewerRank(room);
   const {
     discard,
     edit,
@@ -115,6 +133,42 @@ const RoomThread: SFC<RoomThreadProps> = ({
     if (area && area.scrollTop < OLDER_DISTANCE && olderStatus === 'idle') loadOlder();
   }, [loadOlder, olderStatus, viewport]);
 
+  // A mute or a ban ends on its own, and the form to write in comes back when it does
+  useEffect(() => {
+    if (!restriction?.expires_date) return undefined;
+    const delay = new Date(restriction.expires_date).getTime() - Date.now() + 1000;
+    const timer = window.setTimeout(onRefresh, Math.min(Math.max(delay, 0), MAX_DELAY));
+    return () => window.clearTimeout(timer);
+  }, [onRefresh, restriction?.expires_date]);
+
+  // What can be done with a message of someone else: moderating it, for whoever has more say than its sender in
+  // the room, or else reporting it to those who do
+  const getMenuOptions = (message: DirectMessage, sender: ConversationUser): DropdownMenuOption[] => {
+    if (!onJoin) return [];
+    const canModerate = viewerRank > getMemberRank(room, sender.id);
+    const deletion = {label: 'Delete', onClick: () => setDeletingId(message.id)};
+    if (!isChannel) return canModerate ? [deletion] : [];
+
+    const isModerator = room.moderators?.some(({id, role}) => id === sender.id && role === 'moderator') ?? false;
+    return [
+      ...(canModerate
+        ? [
+            {label: `Mute ${sender.username}`, onClick: () => setDialog({kind: 'mute', sender})},
+            {label: `Ban ${sender.username}`, onClick: () => setDialog({kind: 'ban', sender})},
+          ]
+        : [{label: 'Report message', onClick: () => setDialog({kind: 'report', message, sender})}]),
+      ...(viewerRank >= OWNER_RANK && canModerate
+        ? [
+            {
+              label: isModerator ? 'Remove as moderator' : 'Make moderator',
+              onClick: () => handleModerator(sender, !isModerator),
+            },
+          ]
+        : []),
+      ...(canModerate ? [deletion] : []),
+    ];
+  };
+
   const handleDelete = async (messageId: number) => {
     setDeletingId(null);
     try {
@@ -124,14 +178,56 @@ const RoomThread: SFC<RoomThreadProps> = ({
     }
   };
 
+  const handleModerator = async (sender: ConversationUser, isModerator: boolean) => {
+    try {
+      await setRoomModerator(room.id, sender.id, isModerator);
+      displayToast(
+        isModerator ? `${sender.username} now moderates ${name}` : `${sender.username} no longer moderates ${name}`,
+        ToastType.SUCCESS,
+      );
+      onRefresh();
+    } catch (error) {
+      displayErrorToast(getDirectMessageError(error, 'Couldn’t change the moderators. Please try again.'));
+    }
+  };
+
+  const handleRestricted = () => {
+    setDialog(null);
+    onRefresh();
+  };
+
   const handleScroll = () => {
     trackScroll();
     if ((viewport.current?.scrollTop ?? Infinity) < OLDER_DISTANCE && olderStatus === 'idle') loadOlder();
   };
 
-  const handleSend = (content: string) => {
+  const handleSend = (content: string, _transfer?: DirectMessageTransfer, images?: PostImage[]) => {
     jumpToLatest();
-    send(content);
+    send(content, undefined, images);
+  };
+
+  const renderDialog = () => {
+    if (!dialog) return null;
+    if (dialog.kind === 'report') {
+      return (
+        <ReportDialog
+          content={dialog.message.content}
+          messageId={dialog.message.id}
+          onClose={() => setDialog(null)}
+          room={room}
+          username={dialog.sender.username}
+        />
+      );
+    }
+    return (
+      <RestrictDialog
+        kind={dialog.kind}
+        onClose={() => setDialog(null)}
+        onDone={handleRestricted}
+        room={room}
+        user={dialog.sender}
+      />
+    );
   };
 
   const renderEmblem = () => (
@@ -147,7 +243,7 @@ const RoomThread: SFC<RoomThreadProps> = ({
           key={key}
           message={draft}
           onDiscard={() => discard(draft.clientId)}
-          onRetry={() => send(draft.content, draft.clientId)}
+          onRetry={() => send(draft.content, draft.clientId, draft.images)}
         />
       );
     }
@@ -158,12 +254,14 @@ const RoomThread: SFC<RoomThreadProps> = ({
     return (
       <Message
         author={isOwn ? selfAuthor : sender}
-        canEdit={room.is_member}
+        badge={getRoleBadge(room, sender.id)}
+        canEdit={room.is_member && !restriction}
         isContinuation={isContinuation}
         isEditing={editingId === message.id}
         isOwn={isOwn}
         key={key}
         kind="room_message"
+        menuOptions={isOwn ? undefined : getMenuOptions(message, sender)}
         message={message}
         onDelete={() => setDeletingId(message.id)}
         onEdit={() => setEditingId(message.id)}
@@ -180,6 +278,14 @@ const RoomThread: SFC<RoomThreadProps> = ({
           <Link to={getAuthenticationPath(PATH_AUTHENTICATION.SIGN_IN, getRoomPath(room.id))}>
             Sign in to join this channel
           </Link>
+        </Timeline.Blocked>
+      );
+    }
+    if (restriction) {
+      return (
+        <Timeline.Blocked role="status">
+          You are {restriction.kind === 'ban' ? 'banned from' : 'muted in'} this channel{' '}
+          {getRestrictionEnd(restriction.expires_date)}.{restriction.reason ? ` Reason: ${restriction.reason}` : ''}
         </Timeline.Blocked>
       );
     }
@@ -208,13 +314,19 @@ const RoomThread: SFC<RoomThreadProps> = ({
         type="button"
       >
         {renderEmblem()}
-        <Thread.MemberText>
+        <S.Text>
           <Thread.Name>{room.name}</Thread.Name>
           <Thread.Status $isTyping={false}>
             {isChannel ? 'Public channel' : 'Private group'} · {room.member_count.toLocaleString()}{' '}
             {room.member_count === 1 ? 'member' : 'members'}
           </Thread.Status>
-        </Thread.MemberText>
+        </S.Text>
+        {/* Only the moderators of a channel are told what was reported in it */}
+        {viewerRank > 0 && room.open_report_count ? (
+          <S.Reports>
+            {room.open_report_count} {room.open_report_count === 1 ? 'report' : 'reports'}
+          </S.Reports>
+        ) : null}
         <Info aria-hidden size={20} />
       </S.Details>
     </Thread.Header>
@@ -300,6 +412,7 @@ const RoomThread: SFC<RoomThreadProps> = ({
           onConfirm={() => handleDelete(deletingId)}
         />
       ) : null}
+      {renderDialog()}
     </Thread.Container>
   );
 };

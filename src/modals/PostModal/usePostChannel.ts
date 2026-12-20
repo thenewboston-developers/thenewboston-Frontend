@@ -12,7 +12,7 @@ const usePostChannel = (editing: boolean) => {
   const [selection, setSelection] = useState('');
   const channels = options && options !== 'error' ? options.channels : [];
   const channel = channels.find(({id}) => String(id) === selection);
-  const previousSend = useRef<{clientId: string; content: string; roomId: number} | null>(null);
+  const previousSend = useRef<{clientId: string; content: string; images: string; roomId: number} | null>(null);
   const ready = editing || selection === 'general' || !!channel;
 
   useEffect(() => {
@@ -37,12 +37,18 @@ const usePostChannel = (editing: boolean) => {
     setAttempt((value) => value + 1);
   };
 
-  const sendToChannel = async (roomId: number, content: string) => {
+  const sendToChannel = async (roomId: number, content: string, imageIds: number[] = []) => {
     // Reuse the id on retry in case the server saved the message but the response was lost.
+    const images = imageIds.join();
     const previous = previousSend.current;
-    const clientId = previous?.roomId === roomId && previous.content === content ? previous.clientId : createClientId();
-    previousSend.current = {clientId, content, roomId};
-    await sendRoomMessage(roomId, {client_id: clientId, content});
+    const isRetry = previous?.roomId === roomId && previous.content === content && previous.images === images;
+    const clientId = isRetry ? previous.clientId : createClientId();
+    previousSend.current = {clientId, content, images, roomId};
+    await sendRoomMessage(roomId, {
+      client_id: clientId,
+      content,
+      ...(imageIds.length ? {image_ids: imageIds} : {}),
+    });
     announceRoomChange({change: 'message', kind: 'channel', room_id: roomId});
   };
 

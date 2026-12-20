@@ -1,7 +1,15 @@
 import {act} from 'react';
 import {createRoot, Root} from 'react-dom/client';
 
-import {addRoomMembers, createRoom, getChannels, leaveRoom, removeRoomMember} from 'api/rooms';
+import {
+  addRoomMembers,
+  createRoom,
+  deleteRoom,
+  getChannels,
+  leaveRoom,
+  removeRoomMember,
+  setRoomModerator,
+} from 'api/rooms';
 import {searchProfiles} from 'api/userSearch';
 import {Room} from 'types/rooms';
 
@@ -10,10 +18,15 @@ import RoomDialog, {RoomDialogProps} from './index';
 jest.mock('api/rooms', () => ({
   addRoomMembers: jest.fn(),
   createRoom: jest.fn(),
+  deleteRoom: jest.fn(),
   getChannels: jest.fn(),
   leaveRoom: jest.fn(),
   removeRoomMember: jest.fn(),
+  setRoomModerator: jest.fn(),
 }));
+jest.mock('../RoomModeration/ModerationPanel', () => ({room}: {room: {name: string}}) => (
+  <div data-panel={room.name} />
+));
 jest.mock('api/userSearch', () => ({searchProfiles: jest.fn()}));
 jest.mock('react-redux', () => ({useSelector: (selector: (state: object) => unknown) => selector({self: {id: 1}})}));
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
@@ -164,5 +177,86 @@ describe('RoomDialog', () => {
     expect(modal).not.toHaveTextContent('game-night');
     await click('Open #music');
     expect(props.onSelect).toHaveBeenCalledWith(other);
+  });
+
+  describe('for a channel', () => {
+    const moderated: Room = {
+      ...channel,
+      member_count: 3,
+      moderators: [
+        {...members[0], role: 'owner'},
+        {...members[1], role: 'moderator'},
+      ],
+      open_report_count: 0,
+      restriction: null,
+      viewer_role: 'owner',
+    };
+    const tab = (name: string) =>
+      Array.from(modal.querySelectorAll('[role="tab"]')).find((element) => element.textContent?.startsWith(name));
+
+    it('shows everyone who moderates it, and members no way to moderate it', async () => {
+      await render('details', {...moderated, owner: 2, viewer_role: 'member'});
+
+      expect(modal).toHaveTextContent('Moderated by');
+      expect(modal).toHaveTextContent('ada (you)Owner');
+      expect(modal).toHaveTextContent('alexModerator');
+      expect(modal.querySelector('[role="tab"]')).toBeNull();
+      expect(button('Remove alex as a moderator')).toBeUndefined();
+      expect(button('Delete channel')).toBeUndefined();
+      expect(button('Leave channel')).toBeDefined();
+    });
+
+    it('lets the owner remove a moderator and delete the channel after confirming', async () => {
+      jest.mocked(deleteRoom).mockResolvedValue(undefined);
+      jest.mocked(setRoomModerator).mockResolvedValue(undefined);
+      await render('details', moderated);
+
+      await click('Remove alex as a moderator');
+      expect(setRoomModerator).toHaveBeenCalledWith(moderated.id, 2, false);
+      expect(props.onChanged).toHaveBeenCalledTimes(1);
+
+      await click('Delete channel');
+      expect(deleteRoom).not.toHaveBeenCalled();
+      expect(modal).toHaveTextContent('Delete #game-night?');
+      expect(modal).toHaveTextContent('This can’t be undone.');
+      await click('Delete channel');
+      expect(deleteRoom).toHaveBeenCalledWith(moderated.id);
+      expect(props.onLeave).toHaveBeenCalledTimes(1);
+    });
+
+    it('tells the owner who gets the channel when they leave', async () => {
+      await render('details', moderated);
+      await click('Leave channel');
+
+      expect(modal).toHaveTextContent('The channel goes to its longest-standing moderator');
+    });
+
+    it('keeps what moderators look at on a tab of its own, and opens on it when reports are waiting', async () => {
+      await render('details', {...moderated, owner: 3, viewer_role: 'moderator'});
+      expect(tab('About')).toHaveAttribute('aria-selected', 'true');
+      expect(modal.querySelector('[data-panel]')).toBeNull();
+      // A moderator keeps order in the channel, and does not decide who else does or whether it stays
+      expect(button('Remove alex as a moderator')).toBeUndefined();
+      expect(button('Delete channel')).toBeUndefined();
+
+      await act(async () => (tab('Moderation') as HTMLElement).click());
+      expect(modal.querySelector('[data-panel]')).toHaveAttribute('data-panel', 'game-night');
+      expect(modal).not.toHaveTextContent('Moderated by');
+    });
+
+    it('opens on the reports that are waiting', async () => {
+      await render('details', {...moderated, open_report_count: 2});
+
+      expect(tab('Moderation')).toHaveAttribute('aria-selected', 'true');
+      expect(tab('Moderation')).toHaveTextContent('Moderation2');
+      expect(modal.querySelector('[data-panel]')).not.toBeNull();
+    });
+
+    it('gives whoever is muted in it no part in moderating it', async () => {
+      await render('details', {...moderated, restriction: {expires_date: null, kind: 'mute', reason: ''}});
+
+      expect(modal.querySelector('[role="tab"]')).toBeNull();
+      expect(button('Delete channel')).toBeUndefined();
+    });
   });
 });

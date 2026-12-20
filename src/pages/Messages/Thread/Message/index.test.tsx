@@ -7,7 +7,9 @@ import {ConversationUser, DirectMessage} from 'types/directMessages';
 
 import Message from './index';
 
-jest.mock('components/DropdownMenu', () => () => <button>Actions</button>);
+jest.mock('components/DropdownMenu', () => ({options}: {options: {label: string}[]}) => (
+  <button data-options={options.map(({label}) => label).join()}>Actions</button>
+));
 jest.mock('components/SaveButton');
 jest.mock('../MessageEditor', () => () => null);
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
@@ -31,7 +33,12 @@ const plain: DirectMessage = {...receipt, id: 9, price_amount: null, price_curre
 const render = (
   message: DirectMessage,
   isOwn: boolean,
-  options: {isContinuation?: boolean; status?: ReactNode} = {},
+  options: {
+    badge?: string;
+    isContinuation?: boolean;
+    menuOptions?: {label: string; onClick(): void}[];
+    status?: ReactNode;
+  } = {},
 ) => {
   const container = document.createElement('div');
   const root = createRoot(container);
@@ -40,10 +47,12 @@ const render = (
       <MemoryRouter future={{v7_relativeSplatPath: true, v7_startTransition: true}}>
         <Message
           author={isOwn ? self : ada}
+          badge={options.badge}
           canEdit
           isContinuation={options.isContinuation ?? false}
           isEditing={false}
           isOwn={isOwn}
+          menuOptions={options.menuOptions}
           message={message}
           onDelete={jest.fn()}
           onEdit={jest.fn()}
@@ -119,4 +128,28 @@ it('tells incoming coins from the side of the member who sent them, even with no
 it('keeps the amount when a currency is deleted and still allows actions on plain messages', () => {
   expect(render({...receipt, price_currency: null}, true)).toHaveTextContent('Sent 25 coins (deleted currency)');
   expect(render(plain, true)).toHaveTextContent('Actions');
+});
+
+it('shows the images of a message under what it says', () => {
+  const container = render({...plain, images: [{height: 4, id: 5, image: '/chat/5.jpg', width: 8}]}, false);
+
+  expect(container.querySelector('img[src="/chat/5.jpg"]')).toHaveAttribute('aria-label', 'View image full screen');
+});
+
+it('offers what a room allows for a message of someone else, and says what its writer is to the room', () => {
+  const menuOptions = [
+    {label: 'Report message', onClick: jest.fn()},
+    {label: 'Delete', onClick: jest.fn()},
+  ];
+  const container = render(plain, false, {badge: 'Mod', menuOptions});
+
+  expect(container.querySelector('[data-options]')).toHaveAttribute('data-options', 'Report message,Delete');
+  expect(container).toHaveTextContent('adaMod');
+  // A message of the reader's own keeps its own menu, and one of someone else has none without the room's say
+  expect(render(plain, true, {menuOptions}).querySelector('[data-options]')).toHaveAttribute(
+    'data-options',
+    'Edit,Delete',
+  );
+  expect(render(plain, false).querySelector('[data-options]')).toBeNull();
+  expect(render(plain, false, {menuOptions: []}).querySelector('[data-options]')).toBeNull();
 });

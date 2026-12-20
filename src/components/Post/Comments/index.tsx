@@ -13,6 +13,7 @@ import CurrencySelectModal from 'modals/CurrencySelectModal';
 import {getCommentsOfPost, getManager} from 'selectors/state';
 import {AppDispatch, RootState, SFC, UserReadSerializer} from 'types';
 import {analyticsTarget} from 'utils/analyticsAttributes';
+import {isSendKey} from 'utils/textFields';
 import {displayErrorToast} from 'utils/toasts';
 import yup from 'utils/yup';
 
@@ -68,8 +69,7 @@ const Comments: SFC<CommentsProps> = ({className, highlightedCommentId, isPostOw
 
   const handleKeyDown = (event: KeyboardEvent<HTMLFormElement>, submit: () => void) => {
     // The mention picker gets first use of Enter to complete a username
-    if (event.target !== fieldRef.current || event.defaultPrevented || event.key !== 'Enter') return;
-    if (event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return;
+    if (event.target !== fieldRef.current || event.defaultPrevented || !isSendKey(event)) return;
     event.preventDefault();
     if (!event.repeat) submit();
   };

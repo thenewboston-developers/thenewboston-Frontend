@@ -2,7 +2,9 @@ import {ReactNode} from 'react';
 import {mdiDotsHorizontal} from '@mdi/js';
 import {Coins} from 'lucide-react';
 
+import {DropdownMenuOption} from 'components/DropdownMenu';
 import Linkify from 'components/Linkify';
+import PostImages from 'components/Post/PostImages';
 import PostVideo from 'components/Post/PostVideo';
 import SaveButton from 'components/SaveButton';
 import * as Feed from 'pages/Feed/Message/Styles';
@@ -19,6 +21,8 @@ import * as S from './Styles';
 export interface MessageProps {
   // The member who wrote it
   author: ConversationUser;
+  // What the member is to the channel the message is in, such as its owner, said next to their name
+  badge?: string;
   // Neither member has blocked the other, so what was written can still be rewritten
   canEdit: boolean;
   // Follows a message of the same member closely
@@ -26,6 +30,8 @@ export interface MessageProps {
   isEditing: boolean;
   isOwn: boolean;
   kind?: 'direct_message' | 'room_message';
+  // What can be done with a message that is not the reader's own, such as reporting it or moderating it
+  menuOptions?: DropdownMenuOption[];
   message: DirectMessage;
   onDelete(): void;
   onEdit(): void;
@@ -41,12 +47,14 @@ export interface MessageProps {
  */
 const Message: SFC<MessageProps> = ({
   author,
+  badge,
   canEdit,
   className,
   isContinuation,
   isEditing,
   isOwn,
   kind = 'direct_message',
+  menuOptions,
   message,
   onDelete,
   onEdit,
@@ -56,18 +64,33 @@ const Message: SFC<MessageProps> = ({
 }) => {
   const renderActions = () => {
     if (isEditing) return null;
-    const options = [...(canEdit ? [{label: 'Edit', onClick: onEdit}] : []), {label: 'Delete', onClick: onDelete}];
+    const own = [...(canEdit ? [{label: 'Edit', onClick: onEdit}] : []), {label: 'Delete', onClick: onDelete}];
+    const options = isOwn && message.price_amount == null ? own : (menuOptions ?? []);
 
     return (
       <Feed.Actions aria-label="Message actions" role="group">
         <SaveButton kind={kind} targetId={message.id} />
-        {isOwn && message.price_amount == null && <Feed.Menu icon={mdiDotsHorizontal} options={options} />}
+        {options.length ? <Feed.Menu icon={mdiDotsHorizontal} options={options} /> : null}
       </Feed.Actions>
     );
   };
 
   const renderBody = () => {
-    if (isEditing) return <MessageEditor content={message.content} onClose={onEditClose} onSave={onEditSave} />;
+    const images = message.images ?? [];
+
+    if (isEditing) {
+      return (
+        <>
+          <MessageEditor
+            canBeEmpty={images.length > 0}
+            content={message.content}
+            onClose={onEditClose}
+            onSave={onEditSave}
+          />
+          <PostImages images={images} />
+        </>
+      );
+    }
     const videoId = extractYouTubeVideoId(message.content);
 
     return (
@@ -84,6 +107,7 @@ const Message: SFC<MessageProps> = ({
             <Linkify>{message.content}</Linkify>
           </S.Content>
         ) : null}
+        <PostImages images={images} />
         {videoId ? <PostVideo key={videoId} videoId={videoId} /> : null}
       </>
     );
@@ -98,6 +122,7 @@ const Message: SFC<MessageProps> = ({
     >
       <Byline
         author={author}
+        badge={badge}
         createdDate={message.created_date}
         editedDate={message.edited_date}
         isContinuation={isContinuation}

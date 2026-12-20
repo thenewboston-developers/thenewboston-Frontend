@@ -14,6 +14,7 @@ import {analyticsArea, analyticsTarget} from 'utils/analyticsAttributes';
 import {sendFeedTyping} from 'utils/directMessages';
 import {handleFormikAPIError} from 'utils/forms';
 import {getPostImagesErrorMessage} from 'utils/postImages';
+import {isSendKey} from 'utils/textFields';
 import {displayErrorToast} from 'utils/toasts';
 
 import * as S from './Styles';
@@ -90,8 +91,7 @@ const Draft = ({autoFocus, onSent, storageKey}: DraftProps) => {
 
   const handleKeyDown = (event: KeyboardEvent<HTMLFormElement>, submit: () => void) => {
     // The mention picker gets first use of Enter to complete a username.
-    if (event.target !== field.current || event.defaultPrevented || event.key !== 'Enter') return;
-    if (event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return;
+    if (event.target !== field.current || event.defaultPrevented || !isSendKey(event)) return;
     event.preventDefault();
     if (!event.repeat) submit();
   };

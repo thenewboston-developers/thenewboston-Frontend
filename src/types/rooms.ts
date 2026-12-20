@@ -1,4 +1,20 @@
 import {ConversationUser} from 'types/directMessages';
+import {PostImage} from 'types/posts';
+
+// Whoever keeps a channel in order: its owner and the moderators the owner appointed
+export interface RoomModerator extends ConversationUser {
+  role: 'moderator' | 'owner';
+}
+
+export type RoomReportReason = 'harassment' | 'inappropriate' | 'other' | 'spam';
+
+// What keeps a user from writing in a channel (mute) or from being in it (ban)
+export interface RoomRestriction {
+  // Without one it lasts until a moderator lifts it
+  expires_date: string | null;
+  kind: 'ban' | 'mute';
+  reason: string;
+}
 
 export interface Room {
   has_unread: boolean;
@@ -8,8 +24,15 @@ export interface Room {
   member_count: number;
   // Only the detail of a private group includes the roster.
   members?: ConversationUser[];
+  // Only the detail of a channel says who moderates it, and what holds the reader back in it.
+  moderators?: RoomModerator[];
   name: string;
+  // Reported messages that wait for an answer. Only moderators are told.
+  open_report_count?: number;
   owner: number | null;
+  restriction?: RoomRestriction | null;
+  // What the reader is to the room. The staff of the site moderates every channel.
+  viewer_role?: 'member' | 'moderator' | 'owner' | 'staff' | null;
 }
 
 export interface RoomMessage {
@@ -18,5 +41,42 @@ export interface RoomMessage {
   created_date: string;
   edited_date: string | null;
   id: number;
+  images?: PostImage[];
   sender: ConversationUser;
+}
+
+export interface RoomModerationAction {
+  created_date: string;
+  // The reason that was given, or the start of the message that was deleted
+  detail: string;
+  id: number;
+  kind:
+    | 'add_moderator'
+    | 'ban'
+    | 'delete_message'
+    | 'dismiss_reports'
+    | 'mute'
+    | 'remove_moderator'
+    | 'unban'
+    | 'unmute';
+  moderator: ConversationUser | null;
+  target: ConversationUser | null;
+}
+
+export interface RoomReport {
+  created_date: string;
+  details: string;
+  reason: RoomReportReason;
+  reporter: ConversationUser | null;
+}
+
+/** What the moderators of a channel have to look at: reports, who is muted or banned, and what was done lately. */
+export interface RoomModeration {
+  log: RoomModerationAction[];
+  reports: {message: RoomMessage; reports: RoomReport[]}[];
+  restrictions: (RoomRestriction & {
+    created_by: ConversationUser | null;
+    created_date: string;
+    user: ConversationUser;
+  })[];
 }

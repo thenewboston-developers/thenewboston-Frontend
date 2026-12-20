@@ -2,6 +2,8 @@ import styled from 'styled-components';
 
 import {colors, fonts, radii, shadows} from 'styles';
 
+import {MemberText as UMemberText} from '../Thread/Styles';
+
 export const Details = styled.button`
   align-items: center;
   background: transparent;
@@ -28,7 +30,6 @@ export const Details = styled.button`
 
   > svg {
     flex-shrink: 0;
-    margin-left: auto;
   }
 `;
 
@@ -67,6 +68,24 @@ export const Join = styled.button`
     box-shadow: ${shadows.focusRing};
     outline: none;
   }
+`;
+
+// Reported messages that wait for a moderator, on the button that leads to them
+export const Reports = styled.span`
+  background: ${colors.palette.red[600]};
+  border-radius: ${radii.pill};
+  color: ${colors.white};
+  flex-shrink: 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: ${fonts.weight.semiBold};
+  line-height: 18px;
+  padding: 2px 9px;
+`;
+
+// Takes the room there is, so whatever follows it ends up at the far edge of the button
+export const Text = styled(UMemberText)`
+  flex: 1;
 `;
 
 export const Topic = styled.strong`

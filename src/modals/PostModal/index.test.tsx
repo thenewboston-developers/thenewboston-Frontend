@@ -3,7 +3,7 @@ import {createRoot, Root} from 'react-dom/client';
 import {useDispatch, useSelector} from 'react-redux';
 
 import {createPostImage} from 'api/postImages';
-import {getPostOptions, sendRoomMessage} from 'api/rooms';
+import {createRoomImage, getPostOptions, sendRoomMessage} from 'api/rooms';
 import {searchUsers} from 'api/userSearch';
 import {createPost, updatePost} from 'dispatchers/posts';
 import {Post} from 'types';
@@ -12,7 +12,7 @@ import PostModal from '.';
 
 jest.mock('axios', () => ({}));
 jest.mock('api/postImages', () => ({createPostImage: jest.fn()}));
-jest.mock('api/rooms', () => ({getPostOptions: jest.fn(), sendRoomMessage: jest.fn()}));
+jest.mock('api/rooms', () => ({createRoomImage: jest.fn(), getPostOptions: jest.fn(), sendRoomMessage: jest.fn()}));
 jest.mock('api/userSearch', () => ({searchUsers: jest.fn()}));
 jest.mock('dispatchers/posts', () => ({createPost: jest.fn(), updatePost: jest.fn()}));
 jest.mock('react-redux', () => ({useDispatch: jest.fn(), useSelector: jest.fn()}));
@@ -188,18 +188,37 @@ describe('PostModal', () => {
     expect(submitButton()).toBeEnabled();
   });
 
-  it('keeps images when switching channels and never sends a draft without its attachments', async () => {
+  it('uploads the images of a channel post to the channel and sends them with it', async () => {
+    jest.mocked(createRoomImage).mockResolvedValue({id: 31, image: '/media/chat/31.jpg'});
+    jest.mocked(sendRoomMessage).mockResolvedValue({} as Awaited<ReturnType<typeof sendRoomMessage>>);
+    await render();
+    const file = makeFile('photo.png');
+    await pickFiles([file]);
+    await selectChannel('7');
+    expect(dialog().querySelectorAll('img[alt^="Image"]')).toHaveLength(1);
+    expect(submitButton()).toBeEnabled();
+
+    await click(submitButton());
+
+    expect(createRoomImage).toHaveBeenCalledWith(7, file, expect.any(AbortSignal));
+    expect(createPostImage).not.toHaveBeenCalled();
+    expect(sendRoomMessage).toHaveBeenCalledWith(7, {client_id: expect.any(String), content: '', image_ids: [31]});
+    expect(createPost).not.toHaveBeenCalled();
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('posts nothing in a channel when one of its images could not be uploaded', async () => {
+    jest.mocked(createRoomImage).mockRejectedValue(new Error('Network Error'));
     await render();
     await type('Tree update');
     await pickFiles([makeFile('photo.png')]);
     await selectChannel('7');
-    expect(submitButton()).toBeDisabled();
-    await pressKey(textarea(), {key: 'Enter', metaKey: true});
+
+    await click(submitButton());
+
     expect(sendRoomMessage).not.toHaveBeenCalled();
-    expect(createPostImage).not.toHaveBeenCalled();
-    await selectChannel('general');
-    expect(dialog().querySelectorAll('img[alt^="Image"]')).toHaveLength(1);
-    expect(submitButton()).toBeEnabled();
+    expect(close).not.toHaveBeenCalled();
+    expect(textarea().value).toBe('Tree update');
   });
 
   it('preserves a long draft and enforces the channel character limit', async () => {
@@ -217,7 +236,7 @@ describe('PostModal', () => {
     await selectChannel('7');
     await type('hi @sam');
     expect(searchUsers).not.toHaveBeenCalled();
-    expect(dialog().querySelector('button[aria-label="Add images"]')).toBeDisabled();
+    expect(dialog().querySelector('button[aria-label="Add images"]')).toBeEnabled();
     await selectChannel('general');
     expect(searchUsers).toHaveBeenCalledWith('sam');
     expect(textarea().value).toBe('hi @sam');

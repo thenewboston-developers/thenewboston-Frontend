@@ -19,6 +19,8 @@ jest.mock('components/DropdownMenu', () => ({options}: {options: {label: string;
     ))}
   </>
 ));
+jest.mock('api/postImages', () => ({createPostImage: jest.fn()}));
+jest.mock('api/rooms', () => ({createRoomImage: jest.fn()}));
 jest.mock('components/EmojiPicker', () => () => null);
 jest.mock('components/SaveButton');
 jest.mock('dispatchers/directMessages', () => ({readConversation: jest.fn(), sendDirectMessage: jest.fn()}));
