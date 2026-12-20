@@ -125,6 +125,8 @@ describe('API analytics', () => {
     ['/posts', 'post_create'],
     ['/comments', 'comment_create'],
     ['/exchange-orders', 'exchange_order_create'],
+    ['/chess/matches', 'chess_match_create'],
+    ['/chess/matches/42/move', 'chess_move'],
     ['/connect-five/challenges/123/accept', 'game_challenge_accept'],
   ])('assigns a static operation to %s', (path, operation) => {
     const {onRequest} = getInterceptors();

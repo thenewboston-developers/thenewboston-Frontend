@@ -7,7 +7,9 @@ it('keeps the games opened last, newest first and each one once', () => {
   recordRecentGame('hex', 1);
   recordRecentGame('checkers', 2);
   recordRecentGame('hex', 3);
+  recordRecentGame('chess', 4);
   expect(getRecentGames()).toEqual([
+    {at: 4, game: 'chess'},
     {at: 3, game: 'hex'},
     {at: 2, game: 'checkers'},
   ]);
@@ -28,7 +30,7 @@ it('remembers no more than six games', () => {
 });
 
 it('ignores anything in storage that is not a game it knows', () => {
-  localStorage.setItem('tnb-recent-games', JSON.stringify([{at: 1, game: 'chess'}, {at: 'x', game: 'hex'}, null]));
+  localStorage.setItem('tnb-recent-games', JSON.stringify([{at: 1, game: 'unknown'}, {at: 'x', game: 'hex'}, null]));
   expect(getRecentGames()).toEqual([]);
   localStorage.setItem('tnb-recent-games', 'not json');
   expect(getRecentGames()).toEqual([]);

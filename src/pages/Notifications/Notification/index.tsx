@@ -50,6 +50,7 @@ const CHALLENGE_GAME_NAMES: {[type: string]: string} = {
   [NotificationType.BACKGAMMON_CHALLENGE]: 'Backgammon',
   [NotificationType.BATTLESHIP_CHALLENGE]: 'Shoal Survey',
   [NotificationType.CHECKERS_CHALLENGE]: 'Checkers',
+  [NotificationType.CHESS_CHALLENGE]: 'Chess',
   [NotificationType.CONNECT_FIVE_CHALLENGE]: 'Connect Five',
   [NotificationType.DOTS_AND_BOXES_CHALLENGE]: 'Dots and Boxes',
   [NotificationType.HEX_CHALLENGE]: 'Hex',
@@ -84,6 +85,7 @@ const getChallengeDetails = (payload: NotificationPayload): string[] => {
       ];
     case NotificationType.BATTLESHIP_CHALLENGE:
     case NotificationType.CHECKERS_CHALLENGE:
+    case NotificationType.CHESS_CHALLENGE:
     case NotificationType.MANCALA_CHALLENGE:
     case NotificationType.REVERSI_CHALLENGE:
       return [formatStake(payload.stake_amount), formatMinutesPerPlayer(payload.time_limit_seconds)];
@@ -119,6 +121,7 @@ const Notification: SFC<NotificationProps> = ({className, notification}) => {
       case NotificationType.BACKGAMMON_CHALLENGE:
       case NotificationType.BATTLESHIP_CHALLENGE:
       case NotificationType.CHECKERS_CHALLENGE:
+      case NotificationType.CHESS_CHALLENGE:
       case NotificationType.CONNECT_FIVE_CHALLENGE:
       case NotificationType.DOTS_AND_BOXES_CHALLENGE:
       case NotificationType.HEX_CHALLENGE:

@@ -1,6 +1,7 @@
 import backgammonThumbnail from 'assets/backgammon-thumbnail.webp';
 import blackjackThumbnail from 'assets/blackjack-thumbnail.webp';
 import checkersThumbnail from 'assets/checkers-thumbnail.webp';
+import chessThumbnail from 'assets/chess-thumbnail.webp';
 import connectFiveThumbnail from 'assets/connect-five-classic-thumbnail.webp';
 import dotsAndBoxesThumbnail from 'assets/dots-and-boxes-thumbnail.webp';
 import hexThumbnail from 'assets/hex-thumbnail.webp';
@@ -141,6 +142,16 @@ export const BOARD_GAMES: CatalogGame[] = [
     id: 'mancala' as const,
     name: 'Mancala',
     tint: '#3a1b12',
+  },
+  {
+    accent: '#f4cc7a',
+    art: chessThumbnail,
+    artDescription: 'An ivory knight facing a black king on a teal and ivory chessboard',
+    category: 'Classic strategy',
+    description: 'Take the center. Protect your king. Find a path to checkmate.',
+    id: 'chess' as const,
+    name: 'Chess',
+    tint: '#10353b',
   },
 ].map((entry) => game('board', entry));
 
