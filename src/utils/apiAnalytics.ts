@@ -10,7 +10,7 @@ import {
   getGameplayFailureReason,
 } from 'utils/gameplayAnalytics';
 
-// Only these method/path pairs may become analytics properties. Numeric IDs are normalized before lookup;
+// Only these method/path pairs may become analytics properties. IDs are normalized before lookup;
 // request bodies, query strings, headers, response data, and error messages never enter an event.
 const API_OPERATIONS: Record<string, string> = {
   'GET /casino': 'casino_load',
@@ -20,6 +20,10 @@ const API_OPERATIONS: Record<string, string> = {
   'POST /casino/commitments': 'casino_commitment_create',
   'POST /casino/bets': 'casino_wager',
   'POST /casino/bets/:id/actions': 'casino_action',
+  'GET /texas-holdem/tables': 'texas_holdem_tables_load',
+  'GET /texas-holdem/tables/:id': 'texas_holdem_table_load',
+  'POST /texas-holdem/tables': 'texas_holdem_table_create',
+  'POST /texas-holdem/tables/:id/actions': 'texas_holdem_action',
   'GET /tribes/catalog': 'tribes_catalog_load',
   'GET /tribes/tournaments': 'tribes_tournaments_load',
   'GET /tribes/state': 'tribes_state_load',
@@ -204,7 +208,7 @@ const getApiEndpoint = (config: AxiosRequestConfig): string | null => {
     if (requestUrl.origin !== apiRoot.origin || !requestUrl.pathname.startsWith(apiRoot.pathname)) return null;
 
     return `/${requestUrl.pathname.slice(apiRoot.pathname.length)}`
-      .replace(/^(\/casino\/bets)\/[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}(?=\/|$)/i, '$1/:id')
+      .replace(/^(\/casino\/bets|\/texas-holdem\/tables)\/[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}(?=\/|$)/i, '$1/:id')
       .replace(/\/\d+(?=\/|$)/g, '/:id')
       .replace(/\/$/, '');
   } catch {

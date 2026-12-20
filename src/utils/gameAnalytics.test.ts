@@ -34,6 +34,34 @@ it.each(['backgammon', 'battleship', 'checkers', 'connect-five', 'dots-and-boxes
   },
 );
 
+it('attributes guest poker sessions without the table ID or an earlier match ID', () => {
+  captureGamePage('/checkers/matches/27', false);
+  captureGamePage('/texas-holdem/home', false);
+  expect(getGameAttributionHeaders()).toEqual({
+    'X-POSTHOG-GAME': 'texas_holdem',
+    'X-POSTHOG-GAME-SOURCE': 'game_lobby',
+  });
+  captureGamePage('/texas-holdem/table/95f00f61-f4da-4477-a52e-51d2ce793716', false);
+  expect(captureAnalyticsEvent).toHaveBeenLastCalledWith('game_match_viewed', {
+    auth_state: 'guest',
+    game: 'texas_holdem',
+  });
+  expect(getGameAttributionHeaders()).toEqual({
+    'X-POSTHOG-GAME': 'texas_holdem',
+    'X-POSTHOG-GAME-SOURCE': 'game_match',
+  });
+});
+
+it('counts a poker invitation and a computer start without recording bets or invitees', () => {
+  captureGameStartRequest('/texas-holdem/tables', {mode: 'computer'});
+  captureGameStartRequest('/texas-holdem/tables', {mode: 'private'});
+  captureGameStartRequest('/texas-holdem/tables/:id/actions', {action: 'invite', user_id: 20});
+  captureGameStartRequest('/texas-holdem/tables/:id/actions', {action: 'raise', amount: 200});
+  expect(captureAnalyticsEvent).toHaveBeenCalledTimes(2);
+  expect(captureAnalyticsEvent).toHaveBeenCalledWith('game_start_requested', {game: 'texas_holdem', mode: 'computer'});
+  expect(captureAnalyticsEvent).toHaveBeenCalledWith('game_challenge_requested', {game: 'texas_holdem', mode: 'human'});
+});
+
 it('keeps attribution on the original game identifier after the public route changes', () => {
   expect(getGameFromPath('/shoal-survey/matches/27')).toEqual({game: 'battleship', matchId: 27, source: 'game_match'});
 });

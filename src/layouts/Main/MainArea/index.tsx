@@ -31,6 +31,7 @@ import {
   PATH_ROULETTE,
   PATH_SHOAL_SURVEY,
   PATH_SLOTS,
+  PATH_TEXAS_HOLDEM,
   PATH_TRIBES,
   PATH_VIDEO_POKER,
   PATH_WALLETS,
@@ -62,6 +63,7 @@ const Profile = lazyPage(() => import('pages/Profile'));
 const Reversi = lazyPage(() => import('pages/Reversi'));
 const Roulette = lazyPage(() => import('pages/Roulette'));
 const Slots = lazyPage(() => import('pages/Slots'));
+const TexasHoldem = lazyPage(() => import('pages/TexasHoldem'));
 const Tribes = lazyPage(() => import('pages/Tribes'));
 // The lobby can load its hero and tournament list without downloading the game, maps and guide.
 const TribesLobby = lazyPage(() => {
@@ -110,6 +112,9 @@ const MainArea: SFC = ({className}) => {
         <Route element={<Reversi />} path={PATH_REVERSI} />
         <Route element={<Roulette />} path={PATH_ROULETTE} />
         <Route element={<Slots />} path={PATH_SLOTS} />
+        <Route element={<TexasHoldem />} path={PATH_TEXAS_HOLDEM.HOME} />
+        <Route element={<TexasHoldem />} path={PATH_TEXAS_HOLDEM.TABLE} />
+        <Route element={<Navigate replace to={PATH_TEXAS_HOLDEM.HOME} />} path={PATH_TEXAS_HOLDEM.ROOT} />
         <Route element={<TribesLobby />} path="/tribes" />
         <Route element={<Tribes />} path={PATH_TRIBES} />
         <Route element={<VideoPoker />} path={PATH_VIDEO_POKER} />

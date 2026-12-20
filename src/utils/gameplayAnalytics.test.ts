@@ -15,6 +15,16 @@ it.each(GAMEPLAY_GAMES)('recognizes the canonical %s game route', (game) => {
   expect(getGameplayContext(`/${getGameSlug(game)}/home`)?.game).toBe(game);
 });
 
+it('recognizes a poker table without recording the private table ID', () => {
+  expect(getGameplayContext('/texas-holdem/home')).toEqual({game: 'texas_holdem', section: 'lobby'});
+  expect(getGameplayContext('/texas-holdem/table/95f00f61-f4da-4477-a52e-51d2ce793716')).toEqual({
+    game: 'texas_holdem',
+    section: 'match',
+  });
+  expect(getGameplayContext('/texas-holdem/table/other')).toBeNull();
+  expect(getGameplayContext('/texas-holdem/matches/9')).toBeNull();
+});
+
 it('recognizes real Tribes sections without treating arbitrary URLs as games', () => {
   expect(getGameplayContext('/tribes/tournaments/12/work')).toEqual({game: 'tribes', section: 'game'});
   expect(getGameplayContext('/tribes/tournaments/12/inventory')).toEqual({game: 'tribes', section: 'game'});

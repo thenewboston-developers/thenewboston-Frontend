@@ -1,5 +1,6 @@
 import {getGameId} from 'constants/gameRoutes';
 import {captureAnalyticsEvent, getAnalyticsHeaders} from 'utils/analytics';
+import {getGameplayContext} from 'utils/gameplayAnalytics';
 
 const GAME_NAMES = [
   'backgammon',
@@ -10,6 +11,7 @@ const GAME_NAMES = [
   'hex',
   'mancala',
   'reversi',
+  'texas_holdem',
 ];
 const ATTRIBUTION_KEY = 'tnb-game-attribution';
 const ATTRIBUTION_LIFETIME = 30 * 60 * 1000;
@@ -107,10 +109,18 @@ export const captureGameSignupClick = (source?: GameAnalyticsSource): void => {
 /** Counts intent only. The server records actual starts and outcomes after a committed state transition. */
 export const captureGameStartRequest = (endpoint: string, data: unknown): void => {
   const game = endpoint.split('/')[1]?.replace(/-/g, '_');
-  const connectFiveChallenge = endpoint === '/connect-five/challenges';
-  if (!GAME_NAMES.includes(game) || (!connectFiveChallenge && !/^\/[a-z-]+\/matches(?:\/computer)?$/.test(endpoint)))
-    return;
+  if (!GAME_NAMES.includes(game)) return;
   const request = data && typeof data === 'object' ? (data as Record<string, unknown>) : {};
+  if (game === 'texas_holdem') {
+    if (endpoint === '/texas-holdem/tables' && request.mode === 'computer') {
+      captureAnalyticsEvent('game_start_requested', {game, mode: 'computer'});
+    } else if (endpoint === '/texas-holdem/tables/:id/actions' && request.action === 'invite') {
+      captureAnalyticsEvent('game_challenge_requested', {game, mode: 'human'});
+    }
+    return;
+  }
+  const connectFiveChallenge = endpoint === '/connect-five/challenges';
+  if (!connectFiveChallenge && !/^\/[a-z-]+\/matches(?:\/computer)?$/.test(endpoint)) return;
   let {mode} = request;
   if (connectFiveChallenge) mode = 'human';
   else if (endpoint.endsWith('/computer')) mode = 'computer';
@@ -148,6 +158,11 @@ export const getGameAttributionHeaders = (): Record<string, string> => {
 export const getGameFromPath = (
   pathname: string,
 ): {game: string; matchId?: number; source: GameAnalyticsSource} | null => {
+  if (pathname.startsWith('/texas-holdem/')) {
+    // Table IDs stay out of events and guest attribution headers.
+    const context = getGameplayContext(pathname);
+    return context ? {game: context.game, source: context.section === 'lobby' ? 'game_lobby' : 'game_match'} : null;
+  }
   const match = /^\/([a-z-]+)\/(home|matches\/(\d+))\/?$/.exec(pathname);
   if (!match) return null;
   const game = getGameId(match[1]);

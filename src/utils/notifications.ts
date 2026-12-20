@@ -51,6 +51,8 @@ export const getNotificationPath = (payload: NotificationPayload): string | null
       return getPostDetailPath(payload.post_id);
     case NotificationType.PROFILE_FOLLOW:
       return `/profile/${payload.follower.id}`;
+    case NotificationType.TEXAS_HOLDEM_INVITE:
+      return `/texas-holdem/table/${payload.table_id}`;
     case NotificationType.TRIBES_APPLICATION_ANSWERED:
       // An approved applicant lands in their new country, a rejected one where they can apply elsewhere
       return getTribesPath(payload.tournament_id, payload.status === 'accepted' ? 'home' : 'rosters');

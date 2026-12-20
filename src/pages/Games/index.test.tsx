@@ -108,7 +108,7 @@ it('loads the billboard picture first and reserves space for every cover that lo
   const covers = [section('board-games-heading'), section('casino-games-heading')].flatMap((games) =>
     Array.from(games.querySelectorAll('img')),
   );
-  expect(covers).toHaveLength(14);
+  expect(covers).toHaveLength(15);
   for (const cover of covers) {
     expect(cover).toHaveAttribute('loading', 'lazy');
     expect(cover.width / cover.height).toBe(1.5);
@@ -182,10 +182,10 @@ it('lists the eight board games as free, in order, with their own links', async 
   expect(container).toHaveTextContent('Board-game reward fund');
 });
 
-it('keeps casino games apart as TNB wagers with the rule that matters on each cover', async () => {
+it('distinguishes free poker chips from TNB wagers on the casino tiles', async () => {
   await render();
   const casino = section('casino-games-heading');
-  expect(casino).toHaveTextContent('6 games · TNB wagers');
+  expect(casino).toHaveTextContent('Casino 7 games');
   expect(hrefs(casino)).toEqual([
     '/lumen-switchback/home',
     '/lantern-five/home',
@@ -193,7 +193,16 @@ it('keeps casino games apart as TNB wagers with the rule that matters on each co
     '/roulette/home',
     '/slots/home',
     '/video-poker/home',
+    '/texas-holdem/home',
   ]);
+  const holdem = link(casino, '/texas-holdem/home');
+  expect(holdem.querySelector('img')).toHaveAttribute('src', 'texas-holdem-thumbnail.webp');
+  expect(holdem).toHaveTextContent('Free chips');
+  expect(holdem).toHaveTextContent('Try the computer as a guest');
+  expect(holdem).toHaveTextContent('2–6 players');
+  expect(holdem).not.toHaveTextContent('TNB');
+  expect(holdem).toHaveAttribute('aria-label', "Texas Hold'em, play with free chips");
+  expect(holdem).toHaveAttribute('data-ph-capture-attribute-click_target', 'texas_holdem');
   const videoPoker = link(casino, '/video-poker/home');
   expect(videoPoker.querySelector('img')).toHaveAttribute('src', 'video-poker-thumbnail.webp');
   expect(videoPoker).toHaveTextContent('Jacks or better');
@@ -208,9 +217,9 @@ it('keeps casino games apart as TNB wagers with the rule that matters on each co
   expect(link(casino, '/lumen-switchback/home')).toHaveTextContent('Path puzzle');
   expect(link(casino, '/slots/home')).toHaveTextContent('Returns up to 100×');
   expect(link(casino, '/roulette/home')).toHaveTextContent('Single-zero wheel');
-  expect(Array.from(casino.querySelectorAll('a')).every((tile) => tile.textContent?.includes('TNB wagers'))).toBe(true);
-  expect(casino).not.toHaveTextContent('Free');
-  expect(casino).not.toHaveTextContent('players');
+  expect(
+    Array.from(casino.querySelectorAll('a')).filter((tile) => tile.textContent?.includes('TNB wagers')),
+  ).toHaveLength(6);
 });
 
 it('fills the panel beside the billboard before anything loads, so nothing moves when the answer arrives', async () => {
@@ -309,6 +318,27 @@ it('leads a member straight back to the matches that wait for them', async () =>
   expect(link(games, '/reversi/matches/7')).not.toHaveTextContent('Free to play');
   expect(link(casino, '/slots/home')).toHaveTextContent('TNB wagersVerifiable results');
   expect(casino).not.toHaveTextContent('Sign in');
+});
+
+it('opens poker invitations and active tables directly from the hub', async () => {
+  mockIsAuthenticated = true;
+  const invite = '95f00f61-f4da-4477-a52e-51d2ce793716';
+  const active = '572ce7db-ce6b-4256-a8e6-cfa6264d2fc8';
+  const waiting = 'a85d06f6-3776-4062-a98f-7db23574dd0d';
+  (getGamesHub as jest.Mock).mockResolvedValue({
+    ...emptyHub,
+    your_matches: [
+      match({game: 'texas_holdem', id: invite, needs_response: true, status: 'pending'}),
+      match({game: 'texas_holdem', id: active, mode: 'computer', opponent: null, your_turn: true}),
+      match({game: 'texas_holdem', id: waiting, opponent: null, status: 'pending'}),
+    ],
+  });
+  await render();
+  const panel = section('jump-back-in-title');
+  expect(link(panel, `/texas-holdem/table/${invite}`)).toHaveTextContent('ada invited you to play');
+  expect(link(panel, `/texas-holdem/table/${active}`)).toHaveTextContent('Your moveAgainst the computerResume');
+  expect(link(panel, `/texas-holdem/table/${waiting}`)).toHaveTextContent('Waiting for the first hand');
+  expect(link(section('casino-games-heading'), `/texas-holdem/table/${invite}`)).toHaveTextContent('Invitation');
 });
 
 it('does not call a game the most played on a handful of games', async () => {

@@ -15,6 +15,7 @@ export const GAMEPLAY_GAMES = [
   'reversi',
   'roulette',
   'slots',
+  'texas_holdem',
   'tribes',
   'video_poker',
 ] as const;
@@ -49,6 +50,11 @@ export type GameplayEvent = (typeof EVENTS)[number];
 // chat message, member name or user-entered action can accidentally enter these events.
 const STRINGS = {
   action: [
+    'join',
+    'leave',
+    'revoke',
+    'decline',
+    'move',
     'wager',
     'deal',
     'hit',
@@ -266,6 +272,9 @@ export const getGameplayContext = (pathname: string): {game: GameplayGame; secti
   if (['blackjack', 'let_it_ride', 'plinko', 'roulette', 'slots', 'video_poker'].includes(game))
     return suffix === 'home' ? {game, section: 'game'} : null;
   if (suffix === 'home') return {game, section: 'lobby'};
+  if (game === 'texas_holdem') {
+    return /^table\/[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(suffix) ? {game, section: 'match'} : null;
+  }
   if (/^matches\/[1-9]\d*$/.test(suffix)) return {game, section: 'match'};
   return null;
 };

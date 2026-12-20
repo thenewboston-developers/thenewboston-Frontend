@@ -22,8 +22,8 @@ export interface GamesHubWin {
 
 // A match of the visitor's own that is still open. A pending Connect Five entry is an invitation, not yet a match.
 export interface GamesHubMatch {
-  game: RewardGame;
-  id: number;
+  game: RewardGame | 'texas_holdem';
+  id: number | string;
   mode: 'computer' | 'human';
   needs_response: boolean;
   opponent: GamesHubPlayer | null;

@@ -8,7 +8,7 @@ import {analyticsArea, analyticsTarget} from 'utils/analyticsAttributes';
 
 import {getOpenGames, JumpRow} from './JumpBackIn/rows';
 import Billboard from './Billboard';
-import {BOARD_GAMES, CASINO_GAMES, CatalogGame} from './catalog';
+import {ALL_GAMES, BOARD_GAMES, CASINO_GAMES, CatalogGame} from './catalog';
 import GameTile, {GameTileProps} from './GameTile';
 import JumpBackIn from './JumpBackIn';
 import Players from './Players';
@@ -42,6 +42,7 @@ const Games: SFC = ({className}) => {
   };
 
   const getCasinoNote = (game: CatalogGame) => {
+    if (game.playChips) return isAuthenticated ? 'No TNB required' : 'Try the computer as a guest';
     if (isAuthenticated) return 'Verifiable results';
     return game.puzzle ? 'Try a puzzle as a guest' : 'Sign in to play';
   };
@@ -71,7 +72,8 @@ const Games: SFC = ({className}) => {
             <S.Eyebrow>The thenewboston arcade</S.Eyebrow>
             <S.Title>Great games. Good company.</S.Title>
             <S.Intro>
-              Fifteen games, right in your browser. Beat the computer, challenge a member, or build a country together.
+              {ALL_GAMES.length} games, right in your browser. Beat the computer, challenge a member, or build a country
+              together.
             </S.Intro>
           </div>
           <S.Jump aria-label="Jump to a section">
@@ -100,7 +102,7 @@ const Games: SFC = ({className}) => {
             </div>
             <S.RewardSlot aria-live="polite">{renderReward()}</S.RewardSlot>
           </S.SectionHeader>
-          <S.BoardGrid>
+          <S.GameGrid>
             {BOARD_GAMES.map((game) => (
               <GameTile
                 badge={getBadge(game)}
@@ -111,7 +113,7 @@ const Games: SFC = ({className}) => {
                 termsNote={getPlayedNote(game)}
               />
             ))}
-          </S.BoardGrid>
+          </S.GameGrid>
         </section>
         <S.Rewards id="rewards">
           <GameFund onRewardChange={setReward} />
@@ -121,23 +123,25 @@ const Games: SFC = ({className}) => {
           <S.SectionHeader>
             <div>
               <S.SectionTitle id="casino-games-heading">
-                Casino <S.Count>{CASINO_GAMES.length} games · TNB wagers</S.Count>
+                Casino <S.Count>{CASINO_GAMES.length} games</S.Count>
               </S.SectionTitle>
-              <S.SectionDescription>Wager TNB. Every accepted bet has its payout covered.</S.SectionDescription>
+              <S.SectionDescription>
+                Texas Hold&apos;em uses free chips. Every accepted TNB wager has its payout covered.
+              </S.SectionDescription>
             </div>
           </S.SectionHeader>
-          <S.CasinoGrid>
+          <S.GameGrid>
             {CASINO_GAMES.map((game) => (
               <GameTile
                 badge={getBadge(game)}
                 game={game}
                 key={game.id}
                 resume={open.get(game.id)}
-                terms="TNB wagers"
+                terms={game.playChips ? 'Free chips' : 'TNB wagers'}
                 termsNote={getCasinoNote(game)}
               />
             ))}
-          </S.CasinoGrid>
+          </S.GameGrid>
         </section>
         <S.About aria-label="The games experience">
           <S.AboutItem>

@@ -37,35 +37,6 @@ export const AboutTitle = styled.h2`
   font-weight: ${fonts.weight.semiBold};
   margin: 0;
 `;
-export const BoardGrid = styled.div`
-  display: grid;
-  gap: 20px;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-
-  /* Eight games make two full rows of four or four rows of two, never a row with a gap */
-  @container games-hub (max-width: 900px) {
-    gap: 18px;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  @container games-hub (max-width: 520px) {
-    gap: 12px;
-  }
-`;
-export const CasinoGrid = styled.div`
-  display: grid;
-  gap: 20px;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-
-  @container games-hub (max-width: 780px) {
-    gap: 18px;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  @container games-hub (max-width: 520px) {
-    gap: 12px;
-  }
-`;
 // The arcade is the one page with a night sky of its own, lit softly from the top corners
 export const Container = styled.div`
   ${pagePadding};
@@ -109,6 +80,20 @@ export const Eyebrow = styled.p`
   ${caption};
   color: ${hub.quiet};
   margin: 0 0 10px;
+`;
+export const GameGrid = styled.div`
+  display: grid;
+  gap: 20px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+
+  @container games-hub (max-width: 900px) {
+    gap: 18px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @container games-hub (max-width: 520px) {
+    gap: 12px;
+  }
 `;
 export const Header = styled.header`
   align-items: end;
