@@ -1,4 +1,3 @@
-# .github/workflows/frontend-deploy.yml
 name: React Frontend CI/CD
 
 on:
@@ -6,51 +5,81 @@ on:
     branches:
       - master
 
-jobs:
-  build-and-deploy:
-    runs-on: ubuntu-latest
-    env:
-      # Configure the production repository secrets and variables in GitHub.
-      REACT_APP_API_URL: ${{ secrets.PROD_API_URL }}
-      REACT_APP_WS_URL: ${{ secrets.PROD_WS_URL }}
-      REACT_APP_POSTHOG_HOST: ${{ secrets.PROD_POSTHOG_HOST }}
-      REACT_APP_POSTHOG_KEY: ${{ secrets.PROD_POSTHOG_KEY }}
-      REACT_APP_POSTHOG_UI_HOST: ${{ vars.PROD_POSTHOG_UI_HOST }}
+# Keep overlapping pushes from publishing bundles out of order.
+concurrency:
+  group: frontend-production
+  cancel-in-progress: false
 
+env:
+  REACT_APP_API_URL: ${{ secrets.PROD_API_URL }}
+  REACT_APP_WS_URL: ${{ secrets.PROD_WS_URL }}
+  REACT_APP_POSTHOG_HOST: ${{ secrets.PROD_POSTHOG_HOST }}
+  REACT_APP_POSTHOG_KEY: ${{ secrets.PROD_POSTHOG_KEY }}
+  REACT_APP_POSTHOG_UI_HOST: ${{ vars.PROD_POSTHOG_UI_HOST }}
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
     steps:
-      # 1. Checkout your code
-      - name: Checkout repo
-        uses: actions/checkout@v3
-      # 2. Setup Node.js
-      - name: Setup Node.js
-        uses: actions/setup-node@v3
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 22.16.0
+          cache: npm
+      - run: npm ci --legacy-peer-deps --prefer-offline
+      - run: npm run typecheck
+      - run: CI=true npm test -- --watchAll=false --maxWorkers=3
 
-      # 3. Install deps & build production bundle
-      - name: Install dependencies & build
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22.16.0
+          cache: npm
+      - run: npm ci --legacy-peer-deps --prefer-offline
+      - name: Build production bundle
         run: |
           test -n "$REACT_APP_POSTHOG_HOST" || { echo "Missing PROD_POSTHOG_HOST"; exit 1; }
           test -n "$REACT_APP_POSTHOG_KEY" || { echo "Missing PROD_POSTHOG_KEY"; exit 1; }
           test -n "$REACT_APP_POSTHOG_UI_HOST" || { echo "Missing PROD_POSTHOG_UI_HOST"; exit 1; }
-          npm ci --legacy-peer-deps
-          npm run typecheck
-          CI=true npm test -- --watchAll=false --runInBand
           npm run build
-        # REACT_APP_* vars are injected above, so the build picks up your prod URLs
+      - uses: actions/upload-artifact@v7
+        with:
+          name: production-build
+          path: build/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 1
+
+  build-and-deploy:
+    needs: [verify, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
+        with:
+          name: production-build
+          path: build/
+      - name: Check bundle before syncing to S3
+        run: |
+          test -s build/index.html
+          test -s build/asset-manifest.json
+          test -d build/static/js
 
       - name: Verify PostHog proxy before deployment
         run: python3 .github/scripts/verify_posthog_proxy.py
 
-      # 4. Configure AWS CLI
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v2
+        uses: aws-actions/configure-aws-credentials@v6
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ secrets.AWS_REGION }}
 
-      # 5. Sync build output to S3. The hashed assets go first, so the new index.html never names a file that is not
+      # Sync build output to S3. The hashed assets go first, so the new index.html never names a file that is not
       # there yet, and the old ones stay: a tab opened before this deploy still loads them when it opens another page.
       - name: Deploy build to S3
         run: |
@@ -59,7 +88,7 @@ jobs:
             --delete \
             --exclude 'static/*'
 
-      # 6. Invalidate CloudFront to serve fresh assets
+      # Invalidate CloudFront to serve fresh assets
       - name: Invalidate CloudFront cache
         run: |
           invalidation_id=$(aws cloudfront create-invalidation \
@@ -71,7 +100,7 @@ jobs:
             --distribution-id "${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }}" \
             --id "$invalidation_id"
 
-      # 7. Delete the old hashed assets that no deploy has uploaded for a week
+      # Delete the old hashed assets that no deploy has uploaded for a week
       - name: Remove old assets from S3
         run: |
           aws s3api list-objects-v2 \

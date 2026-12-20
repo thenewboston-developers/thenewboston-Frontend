@@ -4,19 +4,40 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
 
+concurrency:
+  group: qa-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
-  quality-assurance:
+  checks:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [static, test, build]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 22.16.0
           cache: npm
-      - run: npm ci --legacy-peer-deps
-      - run: npm run lint
-      - run: npm run prettier:check
-      - run: npm run typecheck
-      - run: CI=true npm test -- --watchAll=false --runInBand
-      - run: npm run build
+      - run: npm ci --legacy-peer-deps --prefer-offline
+      - if: matrix.check == 'static'
+        run: npm run lint
+      - if: matrix.check == 'static'
+        run: npm run prettier:check
+      - if: matrix.check == 'static'
+        run: npm run typecheck
+      - if: matrix.check == 'test'
+        run: CI=true npm test -- --watchAll=false --maxWorkers=3
+      - if: matrix.check == 'build'
+        run: npm run build
+
+  # Preserve the existing required check for all three jobs.
+  quality-assurance:
+    if: ${{ !cancelled() && !github.event.pull_request.draft }}
+    needs: checks
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.checks.result }}" = success
