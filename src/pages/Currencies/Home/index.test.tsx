@@ -12,7 +12,7 @@ jest.mock('api/currencies', () => ({getCurrencies: jest.fn()}));
 jest.mock('dispatchers/currencies', () => ({getCurrencies: (params: unknown) => params}));
 jest.mock('modals/CurrencyModal', () => () => <div>Currency modal</div>);
 jest.mock('utils/toasts', () => ({displayErrorToast: jest.fn()}));
-jest.mock('./FeaturedCurrency', () => () => <div>Featured currency</div>);
+jest.mock('./FeaturedCurrencies', () => () => <div>Featured currency</div>);
 let mockAuthenticated = false;
 const mockGetPage = jest.fn();
 const mockRequireAuthentication = jest.fn();

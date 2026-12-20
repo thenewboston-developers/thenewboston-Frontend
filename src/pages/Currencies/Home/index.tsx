@@ -23,7 +23,7 @@ import {ANALYTICS_SCROLL_ROOT_SELECTOR} from 'utils/analyticsAttributes';
 import {displayErrorToast} from 'utils/toasts';
 
 import CreateCurrencyBanner from './CreateCurrencyBanner';
-import FeaturedCurrency from './FeaturedCurrency';
+import FeaturedCurrencies from './FeaturedCurrencies';
 import * as S from './Styles';
 import {
   buildSearchParams,
@@ -403,7 +403,7 @@ const Home: SFC = ({className}) => {
               </S.IntroductionDescription>
             </div>
           </S.Introduction>
-          <FeaturedCurrency />
+          <FeaturedCurrencies />
           <S.Explore aria-labelledby="explore-currencies-title" ref={exploreRef}>
             <S.SectionHeader>
               <S.SectionHeading>
