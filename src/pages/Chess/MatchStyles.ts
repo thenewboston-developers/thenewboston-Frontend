@@ -1,3 +1,4 @@
+import {Link as ULink} from 'react-router-dom';
 import styled, {keyframes} from 'styled-components';
 
 import * as GameResult from 'components/GameResultPanel/Styles';
@@ -494,12 +495,65 @@ export const PlayerName = styled.div`
   }
 `;
 
+export const PlayerRating = styled.small`
+  color: ${chess.mist};
+  flex-shrink: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+
+  @container (max-width: 360px) {
+    b {
+      display: none;
+    }
+  }
+`;
+
 export const PlayerText = styled.div`
   display: flex;
   flex: 1;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+`;
+
+export const RatingChange = styled.b<{$delta: number}>`
+  color: ${({$delta}) => {
+    if ($delta < 0) return chess.rose;
+    return $delta > 0 ? chess.mint : chess.quiet;
+  }};
+`;
+
+export const RatingLink = styled(ULink)`
+  ${focusRing};
+  align-items: center;
+  background: ${chess.sunken};
+  border: 1px solid ${chess.edge};
+  border-radius: 12px;
+  color: ${chess.mint};
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 13px;
+  font-weight: ${fonts.weight.semiBold};
+  gap: 6px;
+  justify-content: space-between;
+  padding: 10px 14px;
+
+  strong {
+    color: ${chess.ivory};
+    display: block;
+    font-size: 22px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  b {
+    font-size: 15px;
+  }
+
+  &:hover {
+    border-color: ${chess.mint};
+    color: ${chess.mintLight};
+    text-decoration: none;
+  }
 `;
 
 // The winner's king, or both kings for a draw

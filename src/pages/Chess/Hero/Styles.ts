@@ -71,6 +71,22 @@ export const Choice = styled.label`
     width: 100%;
   }
 
+  input[name='time_limit_seconds'] + span {
+    flex-direction: column;
+    gap: 2px;
+    line-height: 1.35;
+  }
+
+  small {
+    color: ${chess.quiet};
+    font-size: 11px;
+    font-weight: ${fonts.weight.regular};
+  }
+
+  input:checked + span small {
+    color: ${chess.mintLight};
+  }
+
   svg {
     flex-shrink: 0;
     width: 22px;

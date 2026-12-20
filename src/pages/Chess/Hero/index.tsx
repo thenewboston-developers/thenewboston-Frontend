@@ -1,6 +1,6 @@
 import {FormEvent, useLayoutEffect, useRef, useState} from 'react';
 import {useDispatch} from 'react-redux';
-import {useNavigate} from 'react-router-dom';
+import {useNavigate, useSearchParams} from 'react-router-dom';
 import {
   mdiAccountOutline,
   mdiChessKnight,
@@ -21,11 +21,11 @@ import {AppDispatch, UserReadSerializer} from 'types';
 import {ChessColorChoice, ChessDifficulty, ChessMode} from 'types/chess';
 
 import Piece from '../Piece';
-import {getErrorMessage} from '../utils';
+import {getChessPool, getErrorMessage, POOL_LABELS} from '../utils';
 
 import * as S from './Styles';
 
-type Option<T> = {icon?: string; label: string; piece?: string; value: T};
+type Option<T> = {icon?: string; label: string; piece?: string; subtitle?: string; value: T};
 
 const COLORS: Option<ChessColorChoice>[] = [
   {label: 'White', piece: 'K', value: 'white'},
@@ -51,7 +51,11 @@ const DIFFICULTY_NOTES: Record<ChessDifficulty, string> = {
 };
 
 const SETUP_KEY = 'thenewboston.chess.setup';
-const TIMES = [5, 10, 15, 30].map((minutes) => ({label: `${minutes} min`, value: minutes * 60}));
+const TIMES = [5, 10, 15, 30].map((minutes) => ({
+  label: `${minutes} min`,
+  subtitle: POOL_LABELS[getChessPool(minutes * 60)],
+  value: minutes * 60,
+}));
 
 interface Setup {
   color: ChessColorChoice;
@@ -110,6 +114,7 @@ const Options = <T extends string | number>({label, name, onChange, options, val
             {option.icon && <Icon aria-hidden path={option.icon} size="20px" />}
             {option.piece && <Piece piece={option.piece} />}
             {option.label}
+            {option.subtitle && <small>{option.subtitle}</small>}
           </span>
         </S.Choice>
       ))}
@@ -123,15 +128,24 @@ interface Props {
 }
 
 const Hero = ({authenticated, selfId}: Props) => {
+  const [searchParams] = useSearchParams();
+  const [setup] = useState(() => {
+    const saved = readSetup();
+    const pool = authenticated ? searchParams.get('pool') : null;
+    const requested = TIMES.find(({value}) => getChessPool(value) === pool);
+    // Keep the player's preferred Rapid clock when it fits the link from Progress.
+    const time = requested && getChessPool(saved.time) !== pool ? requested.value : saved.time;
+    return {...saved, human: !!requested, time};
+  });
   const [busy, setBusy] = useState(false);
-  const [color, setColor] = useState<ChessColorChoice>(() => readSetup().color);
-  const [difficulty, setDifficulty] = useState<ChessDifficulty>(() => readSetup().difficulty);
+  const [color, setColor] = useState<ChessColorChoice>(setup.color);
+  const [difficulty, setDifficulty] = useState<ChessDifficulty>(setup.difficulty);
   const [error, setError] = useState('');
-  const [mode, setMode] = useState<ChessMode>('computer');
+  const [mode, setMode] = useState<ChessMode>(setup.human ? 'human' : 'computer');
   const [opponent, setOpponent] = useState<UserReadSerializer | null>(null);
   // Left empty for a free game, so a stake is always something the player typed
   const [stake, setStake] = useState('');
-  const [time, setTime] = useState(() => readSetup().time);
+  const [time, setTime] = useState(setup.time);
   const dispatch = useDispatch<AppDispatch>();
   const human = mode === 'human';
   const navigate = useNavigate();
@@ -204,7 +218,7 @@ const Hero = ({authenticated, selfId}: Props) => {
       <S.Image alt="" fetchPriority="high" height={600} src={chessCover} width={900} />
       <S.Setup>
         <S.Title>Chess</S.Title>
-        <S.Tagline>Outplay the computer for free, or challenge a member with TNB on the line.</S.Tagline>
+        <S.Tagline>Practice against the computer or play a rated game against another member.</S.Tagline>
         <S.Form onSubmit={handleCreate}>
           <S.Controls disabled={busy}>
             <Options label="Opponent" name="mode" onChange={handleModeChange} options={MODES} value={mode} />
@@ -239,7 +253,7 @@ const Hero = ({authenticated, selfId}: Props) => {
                 )}
                 <Options label="Your color" name="color" onChange={setColor} options={COLORS} value={color} />
                 <Options
-                  label="Time per player"
+                  label={`Time per player · ${human ? 'Rated' : 'Unrated'}`}
                   name="time_limit_seconds"
                   onChange={setTime}
                   options={TIMES}

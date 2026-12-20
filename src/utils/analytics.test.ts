@@ -252,6 +252,8 @@ describe('analytics data sanitization', () => {
     ['/profile/123?token=private#private', '/profile/:id'],
     ['/posts/123/', '/posts/:id'],
     ['/chess/home', '/chess/home'],
+    ['/chess/puzzles', '/chess/puzzles'],
+    ['/chess/progress?pool=puzzles', '/chess/progress'],
     ['/chess/matches/42?token=private', '/chess/matches/:id'],
     ['/connect-five/matches/456', '/connect-five/matches/:id'],
     ['/currencies/789?tab=order-book', '/currencies/:id'],

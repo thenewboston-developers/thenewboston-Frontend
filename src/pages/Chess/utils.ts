@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-import {ChessMatch, ChessSide} from 'types/chess';
+import {ChessGamePool, ChessMatch, ChessPool, ChessSide} from 'types/chess';
 
 export const RESULT_LABELS: Record<string, string> = {
   checkmate: 'Checkmate',
@@ -26,6 +26,11 @@ export const formatClock = (milliseconds: number): string => {
 };
 
 export const formatMinutes = (seconds: number): string => `${Math.round(seconds / 60)} min`;
+
+export const formatRatingDelta = (delta: number): string => {
+  if (delta === 0) return '±0';
+  return delta > 0 ? `+${delta}` : String(delta);
+};
 
 export const getErrorMessage = (error: unknown): string => {
   if (axios.isAxiosError(error)) {
@@ -53,4 +58,16 @@ export const getPlayerSide = (match: ChessMatch, selfId?: number | null): ChessS
   if (selfId === match.black?.id) return 'black';
   if (selfId === match.white?.id) return 'white';
   return null;
+};
+
+export const POOL_LABELS: Record<ChessPool, string> = {
+  blitz: 'Blitz',
+  classical: 'Classical',
+  puzzles: 'Puzzles',
+  rapid: 'Rapid',
+};
+
+export const getChessPool = (seconds: number): ChessGamePool => {
+  if (seconds < 480) return 'blitz';
+  return seconds < 1500 ? 'rapid' : 'classical';
 };

@@ -487,7 +487,13 @@ describe('chess match interaction', () => {
     match.status = 'pending';
     match.active_side = null;
     match.legal_moves = [];
+    match.ratings = {black: {delta: null, rating: 1200}, pool: 'rapid', white: {delta: null, rating: 1345}};
     await renderMatch();
+    expect(container).toHaveTextContent('Rated Rapid challenge');
+    expect(Array.from(container.querySelectorAll('[title="Rapid Elo"]'), (node) => node.textContent)).toEqual([
+      '1345',
+      '1200',
+    ]);
     expect(container.textContent).toContain('A challenge from Alice');
     expect(container.textContent).toContain('You play black. White moves first.');
     expect(container.textContent).toContain('Accepting locks your stake');
@@ -521,7 +527,9 @@ describe('chess match interaction', () => {
     match.active_side = null;
     match.legal_moves = [];
     match.result_reason = 'stalemate';
+    match.ratings = {black: {delta: 0, rating: 1200}, pool: 'rapid', white: {delta: 0, rating: 1200}};
     await renderMatch();
+    expect(container.querySelector('a[href="/chess/progress?pool=rapid"]')).toHaveTextContent('1200 ±0');
     expect(container.textContent).toContain('The game is a draw');
     expect(container.textContent).toContain('Stalemate');
     expect(container.textContent).toContain('Each player’s 10 TNB stake was returned.');
@@ -599,11 +607,33 @@ describe('chess match interaction', () => {
     await renderMatch();
     expect(container.textContent).toContain('Checkmate');
     expect(container.textContent).toContain('Alice wins');
+    expect(container).toHaveTextContent('Normal computer · Unrated');
+    expect(container.querySelector('a[href^="/chess/progress"]')).toBeNull();
     expect(container.textContent).toContain('+10 TNB game reward');
     expect(container.textContent).not.toContain('prize paid');
     expect(button('Play again')).toBeEnabled();
   });
 });
+
+it.each([
+  [11, '1224 +24'],
+  [12, '1176 -24'],
+  [99, null],
+] as const)(
+  'shows the Elo change and a progress link only for the playing side of viewer %s',
+  async (viewer, change) => {
+    selfId = viewer;
+    match.status = 'finished';
+    match.time_limit_seconds = 300;
+    match.winner = 'white';
+    match.ratings = {black: {delta: -24, rating: 1176}, pool: 'blitz', white: {delta: 24, rating: 1224}};
+    await renderMatch();
+    const progress = container.querySelector('a[href="/chess/progress?pool=blitz"]');
+    expect(progress?.querySelector('strong')?.textContent ?? null).toBe(change);
+    expect(container).toHaveTextContent('1176 -24');
+    expect(container).toHaveTextContent('1224 +24');
+  },
+);
 
 it.each([
   [11, 'win'],
@@ -617,6 +647,7 @@ it.each([
   const result = container.querySelector('[data-outcome]');
   expect(result).toHaveAttribute('data-outcome', outcome);
   expect(result).toHaveTextContent('20 TNB prize paid to Alice');
+  expect(result?.querySelector('a[href^="/chess/progress"]')).toBeNull();
   expect(result?.textContent?.includes('Offer rematch')).toBe(outcome !== 'complete');
 });
 

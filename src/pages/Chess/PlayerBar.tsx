@@ -3,11 +3,11 @@ import {mdiRobotOutline} from '@mdi/js';
 import Icon from '@mdi/react';
 
 import Avatar from 'components/Avatar';
-import {ChessPlayer, ChessSide} from 'types/chess';
+import {ChessMatch, ChessPlayer, ChessSide} from 'types/chess';
 
 import * as S from './MatchStyles';
 import Piece, {PIECE_NAMES} from './Piece';
-import {SIDE_LABELS} from './utils';
+import {formatRatingDelta, POOL_LABELS, SIDE_LABELS} from './utils';
 
 interface Props {
   // The pieces this player has taken, as lowercase letters from pawn to queen
@@ -18,6 +18,7 @@ interface Props {
   name: string;
   // Missing for the computer
   player: ChessPlayer | null;
+  ratings?: ChessMatch['ratings'];
   self: boolean;
   side: ChessSide;
 }
@@ -39,7 +40,8 @@ export const PlayerFace = ({player, side}: {player: ChessPlayer | null; side?: C
   </S.Face>
 );
 
-const PlayerBar = ({captured, clock, lead, name, player, self, side}: Props) => {
+const PlayerBar = ({captured, clock, lead, name, player, ratings, self, side}: Props) => {
+  const rating = ratings?.[side];
   let summary = captured.length ? `Has taken ${describe(captured)}` : 'Has taken nothing yet';
   if (lead > 0) summary += `, ahead by ${lead}`;
   return (
@@ -49,6 +51,14 @@ const PlayerBar = ({captured, clock, lead, name, player, self, side}: Props) => 
         <S.PlayerName>
           <strong>{name}</strong>
           {self && <span> (you)</span>}
+          {ratings && rating && (
+            <S.PlayerRating title={`${POOL_LABELS[ratings.pool]} Elo`}>
+              {rating.rating}
+              {rating.delta !== null && (
+                <S.RatingChange $delta={rating.delta}> {formatRatingDelta(rating.delta)}</S.RatingChange>
+              )}
+            </S.PlayerRating>
+          )}
         </S.PlayerName>
         <S.Captured aria-label={summary} role="img">
           {captured.map((kind, index) => (
