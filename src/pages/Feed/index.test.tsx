@@ -154,6 +154,13 @@ it.each([false, true])('keeps search available across feed states (signed in: %s
   expect(container.querySelector('input[role="combobox"]')).toBe(input);
 });
 
+it('links from #general to the channel list on guest phones', async () => {
+  jest.mocked(useIsAuthenticated).mockReturnValue(false);
+  jest.mocked(useWindowSize).mockReturnValue({height: 800, width: 375});
+  await render([message(1)]);
+  expect(container.querySelector('a[aria-label="Browse channels"]')).toHaveAttribute('href', '/messages');
+});
+
 it('loads what the drawer of a small screen shows once it is opened', async () => {
   jest.mocked(useWindowSize).mockReturnValue({height: 800, width: 375});
   await render([message(1)]);

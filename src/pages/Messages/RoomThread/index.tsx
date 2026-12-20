@@ -1,17 +1,20 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {useSelector} from 'react-redux';
+import {Link} from 'react-router-dom';
 import {ArrowDown, ArrowLeft, Hash, Info, LockKeyhole} from 'lucide-react';
 
 import {markRoomRead} from 'api/rooms';
 import Loader from 'components/Loader';
-import {PATH_MESSAGES} from 'constants/paths';
+import {PATH_AUTHENTICATION, PATH_MESSAGES} from 'constants/paths';
 import ConfirmationModal from 'modals/ConfirmationModal';
 import {getDayLabel} from 'pages/Feed/messages';
 import useFeedScroll from 'pages/Feed/useFeedScroll';
 import {getSelf} from 'selectors/state';
 import {SFC} from 'types';
 import {Room} from 'types/rooms';
+import {getAuthenticationPath} from 'utils/authentication';
 import {getDirectMessageError} from 'utils/directMessages';
+import {getRoomPath} from 'utils/rooms';
 import {displayErrorToast} from 'utils/toasts';
 
 import Composer from '../Thread/Composer';
@@ -27,7 +30,7 @@ import useRoomMessages from './useRoomMessages';
 export interface RoomThreadProps {
   isJoining: boolean;
   onDetails(): void;
-  onJoin(): void;
+  onJoin?(): void;
   onRead(roomId: number): void;
   onUnavailable(): void;
   revision: number;
@@ -171,6 +174,15 @@ const RoomThread: SFC<RoomThreadProps> = ({
   };
 
   const renderFooter = () => {
+    if (!onJoin) {
+      return (
+        <Timeline.Blocked>
+          <Link to={getAuthenticationPath(PATH_AUTHENTICATION.SIGN_IN, getRoomPath(room.id))}>
+            Sign in to join this channel
+          </Link>
+        </Timeline.Blocked>
+      );
+    }
     if (!room.is_member) {
       return (
         <Timeline.Blocked>
@@ -233,7 +245,7 @@ const RoomThread: SFC<RoomThreadProps> = ({
         {renderEmblem()}
         <S.Topic>{name}</S.Topic>
         {isChannel
-          ? 'Anyone signed in can read this channel.'
+          ? 'Anyone can read this channel.'
           : 'Only group members can read these messages, including people added later.'}
       </Timeline.Intro>
     );

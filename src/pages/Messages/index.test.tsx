@@ -1,10 +1,11 @@
-import {act, ReactNode} from 'react';
+import {act} from 'react';
 import {createRoot, Root} from 'react-dom/client';
 import {Provider} from 'react-redux';
-import {MemoryRouter, NavigateFunction, useNavigate} from 'react-router-dom';
+import {MemoryRouter, NavigateFunction, Route, Routes, useNavigate} from 'react-router-dom';
 import {configureStore} from '@reduxjs/toolkit';
 
-import {getRoom, getRooms, joinRoom} from 'api/rooms';
+import {getChannels, getRoom, getRooms, joinRoom} from 'api/rooms';
+import {getConversations} from 'dispatchers/directMessages';
 import {useIsAuthenticated, useWindowSize} from 'hooks';
 import directMessages from 'store/directMessages';
 import {Room} from 'types/rooms';
@@ -12,24 +13,19 @@ import {announceRoomChange} from 'utils/rooms';
 
 import Messages from './index';
 
-jest.mock('api/rooms', () => ({getRoom: jest.fn(), getRooms: jest.fn(), joinRoom: jest.fn()}));
+jest.mock('api/rooms', () => ({getChannels: jest.fn(), getRoom: jest.fn(), getRooms: jest.fn(), joinRoom: jest.fn()}));
 jest.mock('api/userSearch', () => ({}));
-jest.mock(
-  'components/RequireAuthentication',
-  () =>
-    ({children}: {children: ReactNode}) =>
-      children,
-);
-jest.mock('dispatchers/directMessages', () => ({getConversations: () => () => Promise.resolve()}));
+jest.mock('dispatchers/directMessages', () => ({getConversations: jest.fn()}));
 jest.mock('hooks', () => ({useIsAuthenticated: jest.fn(), useWindowSize: jest.fn()}));
 jest.mock('pages/Feed', () => () => <main>#general</main>);
+jest.mock('store', () => ({}));
 jest.mock('utils/toasts', () => ({displayErrorToast: jest.fn()}));
 jest.mock('./Saved', () => () => <main>My bookmarks</main>);
 jest.mock('./Thread', () => ({userId}: {userId: number}) => <main>Personal thread {userId}</main>);
-jest.mock('./RoomThread', () => ({room, onJoin, revision}: {room: Room; onJoin(): void; revision: number}) => (
+jest.mock('./RoomThread', () => ({room, onJoin, revision}: {room: Room; onJoin?(): void; revision: number}) => (
   <main>
     {room.kind} {room.name} revision {revision}
-    {!room.is_member && (
+    {!room.is_member && onJoin && (
       <button onClick={onJoin} type="button">
         Join
       </button>
@@ -53,7 +49,12 @@ let root: Root;
 
 const Page = () => {
   navigate = useNavigate();
-  return <Messages />;
+  return (
+    <Routes>
+      <Route element={<main>Sign in</main>} path="/sign-in" />
+      <Route element={<Messages />} path="*" />
+    </Routes>
+  );
 };
 
 const mount = async (path = '/') => {
@@ -81,6 +82,8 @@ beforeEach(() => {
   jest.resetAllMocks();
   jest.mocked(useIsAuthenticated).mockReturnValue(true);
   jest.mocked(useWindowSize).mockReturnValue({height: 800, width: 1280});
+  jest.mocked(getChannels).mockResolvedValue({next: null, results: [mockChannel]});
+  jest.mocked(getConversations).mockImplementation(() => () => Promise.resolve());
   jest.mocked(getRooms).mockResolvedValue([group]);
   jest.mocked(getRoom).mockImplementation(async (id) => (id === group.id ? group : mockChannel));
   container = document.createElement('div');
@@ -94,12 +97,81 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-it('shows guests #general without loading member conversations', async () => {
+it('lets guests switch between #general and public channels without loading their inbox', async () => {
   jest.mocked(useIsAuthenticated).mockReturnValue(false);
   await mount();
+  await tick();
+  expect(main()).toHaveTextContent('#general');
+  expect(getChannels).toHaveBeenCalledWith('', 1, expect.any(AbortSignal));
+  expect(container.querySelector('[aria-current="page"]')).toHaveTextContent('general');
+  expect(
+    container.querySelector('a[href="/messages/1"], a[href="/messages/saved"], [aria-label="Create channel"]'),
+  ).toBeNull();
+  await click('a[href="/messages/rooms/3"]');
+  expect(main()).toHaveTextContent('channel help');
+  expect(main()).not.toHaveTextContent('Join');
+  expect(container.querySelector('[aria-current="page"]')).toHaveTextContent('help');
+  await act(async () => jest.advanceTimersByTime(60000));
+  expect(getRoom).toHaveBeenCalledTimes(2);
+  await click('a[href="/"]');
   expect(main()).toHaveTextContent('#general');
   expect(getRooms).not.toHaveBeenCalled();
-  expect(container.querySelector('a[href="/messages/1"]')).toBeNull();
+  expect(getConversations).not.toHaveBeenCalled();
+  expect(joinRoom).not.toHaveBeenCalled();
+});
+
+it('lets guests page and search the public channel list on phones', async () => {
+  jest.mocked(useIsAuthenticated).mockReturnValue(false);
+  jest.mocked(useWindowSize).mockReturnValue({height: 800, width: 375});
+  const art = {...mockChannel, id: 6, name: 'art'};
+  jest
+    .mocked(getChannels)
+    .mockResolvedValueOnce({next: 'page2', results: [art]})
+    .mockResolvedValueOnce({next: null, results: [mockChannel]});
+  await mount('/messages');
+  await tick();
+  expect(main()).toBeNull();
+  expect(container.querySelector('a[href="/messages/rooms/6"]')).toHaveTextContent('art');
+  await click('[aria-label="Public channels"] button');
+  await tick();
+  expect(getChannels).toHaveBeenLastCalledWith('', 2, expect.any(AbortSignal));
+  expect(container.querySelector('a[href="/messages/rooms/3"]')).toHaveTextContent('help');
+
+  const input = container.querySelector<HTMLInputElement>('[aria-label="Search channels"]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, '#Help');
+    input.dispatchEvent(new Event('input', {bubbles: true}));
+  });
+  await tick();
+  expect(getChannels).toHaveBeenLastCalledWith('help', 1, expect.any(AbortSignal));
+  expect(container.querySelector('a[href="/messages/rooms/6"]')).toBeNull();
+  await click('a[href="/messages/rooms/3"]');
+  expect(main()).toHaveTextContent('channel help');
+});
+
+it('opens a public channel link even if the guest directory fails and keeps private groups hidden', async () => {
+  jest.mocked(useIsAuthenticated).mockReturnValue(false);
+  jest.mocked(getChannels).mockRejectedValueOnce(new Error('offline'));
+  await mount('/messages/rooms/3');
+  await tick();
+  expect(main()).toHaveTextContent('channel help');
+  expect(container).toHaveTextContent('Couldn’t load channels');
+  await click('[role="alert"] button');
+  await tick();
+  expect(container.querySelector('[aria-current="page"]')).toHaveTextContent('help');
+  jest.mocked(getRoom).mockRejectedValueOnce({response: {status: 404}});
+  await act(async () => navigate('/messages/rooms/2'));
+  expect(container).toHaveTextContent('no longer available');
+  expect(container).not.toHaveTextContent('Team');
+  expect(getRooms).not.toHaveBeenCalled();
+});
+
+it.each(['/messages/1', '/messages/saved'])('requires sign-in for a private link to %s', async (path) => {
+  jest.mocked(useIsAuthenticated).mockReturnValue(false);
+  await mount(path);
+  expect(main()).toHaveTextContent('Sign in');
+  expect(getRoom).not.toHaveBeenCalled();
+  expect(getRooms).not.toHaveBeenCalled();
 });
 
 it('moves between #general, private notes, another DM and a group without confusing their ids', async () => {
