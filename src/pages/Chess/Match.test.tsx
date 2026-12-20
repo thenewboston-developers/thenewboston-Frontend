@@ -37,10 +37,25 @@ let selfId: number;
 const dispatch = jest.fn(() => Promise.resolve());
 const mockPlaySound = jest.fn();
 
+// The buttons that act on the match, without the board's squares and the icon buttons around it
+const actionLabels = (): (string | null)[] =>
+  Array.from(container.querySelectorAll('button'))
+    .filter((element) => !element.closest('[aria-label="Chess board"]') && !element.hasAttribute('aria-label'))
+    .map((element) => element.textContent);
+
 const button = (text: string): HTMLButtonElement => {
   const found = Array.from(container.querySelectorAll('button')).find((element) => element.textContent === text);
   if (!found) throw new Error(`Button not found: ${text}`);
   return found;
+};
+
+// An action that is still on its way to the server
+const neverSettles = () => new Promise(() => {});
+
+const pointer = (type: string, target: Element, clientX: number, clientY: number, pointerType: string) => {
+  const event = new MouseEvent(type, {bubbles: true, button: 0, cancelable: true, clientX, clientY});
+  Object.defineProperties(event, {pointerId: {value: 1}, pointerType: {value: pointerType}});
+  target.dispatchEvent(event);
 };
 
 const renderMatch = async () => {
@@ -110,6 +125,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+  jest.restoreAllMocks();
   jest.useRealTimers();
 });
 
@@ -175,21 +191,193 @@ describe('chess match interaction', () => {
     expect(performChessAction).toHaveBeenCalledWith(match, 'move', {move: 'e2e4'});
   });
 
-  it('submits one legal drag and drop move', async () => {
+  describe('dragging a piece', () => {
+    // The board measures 400 by 400 px, so every square is 50 px and e2 is centred on (225, 325)
+    const E2: [number, number] = [225, 325];
+    const E4: [number, number] = [225, 225];
+
+    const drag = async (to: [number, number], pointerType = 'mouse') => {
+      const board = container.querySelector('[aria-label="Chess board"]')!;
+      act(() => pointer('pointerdown', square('e2'), ...E2, pointerType));
+      act(() => pointer('pointermove', board, E2[0] + 10, E2[1] - 10, pointerType));
+      act(() => pointer('pointermove', board, ...to, pointerType));
+      await act(async () => pointer('pointerup', board, ...to, pointerType));
+    };
+
+    beforeEach(() => {
+      jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+        bottom: 400,
+        height: 400,
+        left: 0,
+        right: 400,
+        top: 0,
+        width: 400,
+        x: 0,
+        y: 0,
+        toJSON: () => undefined,
+      });
+    });
+
+    it('plays a piece dropped on a legal square once', async () => {
+      await renderMatch();
+      await drag(E4);
+      expect(performChessAction).toHaveBeenCalledTimes(1);
+      expect(performChessAction).toHaveBeenCalledWith(match, 'move', {move: 'e2e4'});
+    });
+
+    it('puts a piece back when it is dropped where it cannot go', async () => {
+      await renderMatch();
+      await drag([225, 125]);
+      expect(performChessAction).not.toHaveBeenCalled();
+      expect(square('e2')).toHaveAttribute('aria-label', expect.stringContaining('White pawn'));
+    });
+
+    it('leaves a touch to tapping, so the page can still be scrolled over the board', async () => {
+      await renderMatch();
+      await drag(E4, 'touch');
+      expect(performChessAction).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a move on its way to the server', () => {
+    it('is shown and heard at once, with the turn passed to the opponent', async () => {
+      (performChessAction as jest.Mock).mockImplementation(neverSettles);
+      await renderMatch();
+      await act(async () => square('e2').click());
+      await act(async () => square('e4').click());
+      expect(square('e4')).toHaveAttribute('aria-label', 'e4: White pawn, last move');
+      expect(square('e2')).toHaveAttribute('aria-label', 'e2: empty, last move');
+      expect(container.textContent).toContain('Bob’s turn · Black');
+      expect(container.querySelectorAll('button[aria-label*="movable"]')).toHaveLength(0);
+      expect(mockPlaySound.mock.calls).toEqual([['move']]);
+    });
+
+    it('is not heard a second time when the server confirms it', async () => {
+      jest.useFakeTimers();
+      const confirmed: ChessMatch = {
+        ...match,
+        active_side: 'black',
+        last_move: {move: 'e2e4', san: 'e4', side: 'white'},
+        move_count: 1,
+        version: 5,
+      };
+      (performChessAction as jest.Mock).mockResolvedValue(confirmed);
+      await renderMatch();
+      await act(async () => square('e2').click());
+      await act(async () => square('e4').click());
+      expect(mockPlaySound.mock.calls).toEqual([['move']]);
+      // The opponent's answer is new, so it is heard
+      match = {
+        ...confirmed,
+        active_side: 'white',
+        last_move: {move: 'd7d5', san: 'd5', side: 'black'},
+        move_count: 2,
+        version: 6,
+      };
+      await act(async () => jest.advanceTimersByTime(2000));
+      expect(mockPlaySound.mock.calls).toEqual([['move'], ['move', 0]]);
+    });
+
+    it('is taken back with an explanation when the server refuses it', async () => {
+      (performChessAction as jest.Mock).mockRejectedValue(new Error('Refused'));
+      await renderMatch();
+      await act(async () => square('e2').click());
+      await act(async () => square('e4').click());
+      expect(square('e2')).toHaveAttribute('aria-label', expect.stringContaining('White pawn'));
+      expect(square('e4')).toHaveAttribute('aria-label', expect.stringContaining('empty'));
+      expect(container.querySelector('[role="alert"]')).toHaveTextContent('We could not reach the game');
+      expect(container.textContent).toContain('Your turn · White');
+    });
+  });
+
+  describe('looking back through the moves', () => {
+    beforeEach(() => {
+      match.board = ['rnbqkbnr', 'ppp.pppp', '........', '...P....', '........', '........', 'PPPP.PPP', 'RNBQKBNR'];
+      match.history = ['e4', 'd5', 'exd5'];
+      match.moves = ['e2e4', 'd7d5', 'e4d5'];
+      match.last_move = {move: 'e4d5', san: 'exd5', side: 'white'};
+      match.active_side = 'black';
+      match.legal_moves = [];
+      match.move_count = 3;
+    });
+
+    it('shows what each player has taken and who is ahead', async () => {
+      await renderMatch();
+      expect(container.querySelector('[aria-label="Has taken 1 pawn, ahead by 1"]')).toBeInTheDocument();
+      expect(container.querySelector('[aria-label="Has taken nothing yet"]')).toBeInTheDocument();
+    });
+
+    it('shows an earlier position without touching the game, and returns to it', async () => {
+      await renderMatch();
+      expect(container.textContent).not.toContain('Back to the game');
+      await act(async () => button('e4').click());
+      expect(square('e4')).toHaveAttribute('aria-label', 'e4: White pawn, last move');
+      expect(square('d7')).toHaveAttribute('aria-label', 'd7: Black pawn');
+      expect(container.textContent).toContain('Move 1 of 3');
+      expect(container.querySelector('[aria-label="Has taken 1 pawn, ahead by 1"]')).toBeNull();
+      expect(button('e4')).toHaveAttribute('aria-current', 'step');
+      await act(async () => button('Back to the game').click());
+      expect(square('d5')).toHaveAttribute('aria-label', 'd5: White pawn, last move');
+      expect(container.textContent).not.toContain('Move 1 of 3');
+      expect(performChessAction).not.toHaveBeenCalled();
+    });
+
+    it('steps through the moves with the buttons and the arrow keys', async () => {
+      await renderMatch();
+      const press = (key: string) =>
+        act(() => {
+          window.dispatchEvent(new KeyboardEvent('keydown', {bubbles: true, key}));
+        });
+      press('ArrowLeft');
+      expect(container.textContent).toContain('Move 2 of 3');
+      expect(square('d5')).toHaveAttribute('aria-label', 'd5: Black pawn, last move');
+      await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="First move"]')!.click());
+      expect(container.textContent).toContain('Move 0 of 3');
+      expect(square('e2')).toHaveAttribute('aria-label', 'e2: White pawn');
+      expect(container.querySelector('[aria-label="Previous move"]')).toBeDisabled();
+      press('ArrowRight');
+      expect(container.textContent).toContain('Move 1 of 3');
+      await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Latest move"]')!.click());
+      expect(container.textContent).not.toContain('Back to the game');
+      expect(container.querySelector('[aria-label="Next move"]')).toBeDisabled();
+    });
+
+    it('keeps the moves readable but locked when the positions before them are not known', async () => {
+      match.moves = undefined;
+      await renderMatch();
+      expect(container.querySelector('[aria-label="Move history"]')).toHaveTextContent('1.e4d52.exd5');
+      expect(button('e4')).toBeDisabled();
+      expect(container.querySelector('[aria-label="Previous move"]')).toBeDisabled();
+      expect(container.querySelector('[aria-label="Has taken 1 pawn, ahead by 1"]')).toBeInTheDocument();
+    });
+  });
+
+  it('turns the board around on request', async () => {
     await renderMatch();
-    const dataTransfer = {getData: () => 'e2', setData: jest.fn()};
-    const drag = (name: string, type: string) =>
-      square(name).dispatchEvent(Object.assign(new Event(type, {bubbles: true, cancelable: true}), {dataTransfer}));
-    act(() => {
-      drag('e2', 'dragstart');
-    });
-    expect(dataTransfer.setData).toHaveBeenCalledWith('text/plain', 'e2');
-    await act(async () => {
-      drag('e4', 'dragover');
-      drag('e4', 'drop');
-    });
-    expect(performChessAction).toHaveBeenCalledTimes(1);
-    expect(performChessAction).toHaveBeenCalledWith(match, 'move', {move: 'e2e4'});
+    const flip = container.querySelector<HTMLButtonElement>('[aria-label="Flip board"]')!;
+    expect(container.querySelector('[aria-label="Chess board"] button')).toEqual(square('a8'));
+    await act(async () => flip.click());
+    expect(flip).toHaveAttribute('aria-pressed', 'true');
+    expect(container.querySelector('[aria-label="Chess board"] button')).toEqual(square('h1'));
+    const timers = Array.from(container.querySelectorAll('[role="timer"]')).map((timer) =>
+      timer.getAttribute('aria-label'),
+    );
+    expect(timers).toEqual(['White time remaining', 'Black time remaining']);
+  });
+
+  it('counts tenths of a second and warns when a clock is nearly out', async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date('2026-12-20T12:00:00Z'));
+    match.turn_started_at = '2026-12-20T12:00:00Z';
+    match.server_time = '2026-12-20T12:00:00Z';
+    match.clock_white_ms = 8500;
+    await renderMatch();
+    const white = container.querySelector('[aria-label="White time remaining"]');
+    expect(white).toHaveTextContent('0:08.5');
+    expect(white).toHaveAttribute('data-flagging', 'true');
+    await act(async () => jest.advanceTimersByTime(300));
+    expect(white).toHaveTextContent('0:08.2');
+    expect(container.querySelector('[aria-label="Black time remaining"]')).toHaveAttribute('data-flagging', 'false');
   });
 
   it('runs just the active clock and accounts for client clock skew', async () => {
@@ -247,7 +435,8 @@ describe('chess match interaction', () => {
     selfId = 99;
     await renderMatch();
     expect(container.textContent).toContain('Spectating');
-    expect(container.querySelectorAll('button:not([disabled]):not([aria-label="Game sound"])')).toHaveLength(0);
+    expect(actionLabels()).toEqual([]);
+    expect(container.querySelectorAll('[aria-label="Chess board"] button:not([disabled])')).toHaveLength(0);
     expect(container.textContent).not.toContain('Resign match');
   });
 
@@ -302,7 +491,9 @@ describe('chess match interaction', () => {
     expect(container.textContent).toContain('A challenge from Alice');
     expect(container.textContent).toContain('You play black. White moves first.');
     expect(container.textContent).toContain('Accepting locks your stake');
-    expect(container.querySelector('[aria-label="Chess board"]')).toBeNull();
+    // The board waits behind the challenge, set up and locked
+    expect(container.querySelectorAll('[aria-label="Chess board"] button:not([disabled])')).toHaveLength(0);
+    expect(container.querySelector('[aria-label="Move history"]')).toBeNull();
     await act(async () => button('Accept · 10 TNB').click());
     expect(performChessAction).toHaveBeenCalledWith(match, 'accept', {});
   });
@@ -312,11 +503,7 @@ describe('chess match interaction', () => {
     match.active_side = null;
     await renderMatch();
     expect(container.textContent).toContain('Waiting for your opponent');
-    expect(
-      Array.from(container.querySelectorAll('button:not([aria-label="Game sound"])')).map(
-        (element) => element.textContent,
-      ),
-    ).toEqual(['Cancel challenge']);
+    expect(actionLabels()).toEqual(['Cancel challenge']);
   });
 
   it('asks before resigning a staked match', async () => {
