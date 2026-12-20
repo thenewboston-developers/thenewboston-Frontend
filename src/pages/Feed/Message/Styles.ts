@@ -3,6 +3,7 @@ import styled, {css, keyframes} from 'styled-components';
 
 import {Container as AvatarContainer} from 'components/Avatar/Styles';
 import UDropdownMenu from 'components/DropdownMenu';
+import UEmojiPicker from 'components/EmojiPicker';
 import {Container as CommentsContainer} from 'components/Post/Comments/Styles';
 import {Content} from 'components/Post/PostBody/Styles';
 import {Container as Images, Grid, SingleImage} from 'components/Post/PostImages/Styles';
@@ -18,6 +19,18 @@ const PILL_HEIGHT = '28px';
 
 // A mouse can uncover the actions by pointing at a message. Everywhere else they have to be in view.
 export const CAN_HOVER = '(hover: hover) and (pointer: fine)';
+
+const arrive = keyframes`
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+`;
 
 const highlight = keyframes`
   from {
@@ -74,6 +87,22 @@ export const Action = styled.button<{$isLiked?: boolean; $isRepeatedBelow?: bool
   }
 `;
 
+const actionStyle = css`
+  ${resetButton};
+  border-radius: ${radii.small};
+  color: ${colors.secondary};
+  height: 32px;
+  justify-content: center;
+  width: 34px;
+
+  @media (hover: hover) {
+    &:hover {
+      background: ${colors.whiteHover};
+      color: ${colors.primary};
+    }
+  }
+`;
+
 export const Actions = styled.div`
   align-items: center;
   display: flex;
@@ -106,6 +135,15 @@ export const AvatarLink = styled(ULink)`
   top: 10px;
 `;
 
+export const CommentAuthor = styled.span`
+  color: ${colors.primary};
+  font-weight: ${fonts.weight.medium};
+`;
+
+export const CommentCount = styled.span`
+  flex-shrink: 0;
+`;
+
 export const Comments = styled.div`
   ${CommentsContainer} {
     border-left: 2px solid ${colors.borderSubtle};
@@ -123,6 +161,7 @@ export const Comments = styled.div`
 
 export const Commenters = styled.span`
   display: flex;
+  flex-shrink: 0;
 
   ${AvatarContainer} {
     border: 2px solid ${colors.white};
@@ -131,6 +170,21 @@ export const Commenters = styled.span`
     &:not(:first-child) {
       margin-left: -7px;
     }
+  }
+`;
+
+// One line of the latest comment, cut off where the room ends
+export const CommentPreview = styled.span`
+  color: ${colors.secondary};
+  font-weight: ${fonts.weight.regular};
+  max-width: 340px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  @media (max-width: ${breakpoints.mini}) {
+    display: none;
   }
 `;
 
@@ -143,7 +197,10 @@ export const CommentSummary = styled.button`
   font-weight: ${fonts.weight.semiBold};
   gap: 7px;
   height: ${PILL_HEIGHT};
+  max-width: 100%;
+  min-width: 0;
   padding: 0 10px 0 3px;
+  text-align: left;
 
   @media (hover: hover) {
     &:hover {
@@ -154,7 +211,12 @@ export const CommentSummary = styled.button`
 `;
 
 // Every message keeps the same reading edge. The avatar, or the time of a continued message, is in the margin.
-export const Container = styled.article<{$isContinuation: boolean; $isHighlighted: boolean}>`
+export const Container = styled.article<{
+  $isContinuation: boolean;
+  $isFresh?: boolean;
+  $isHighlighted: boolean;
+  $mentionsViewer?: boolean;
+}>`
   --post-image-max-height: 360px;
 
   font-family: ${fonts.family.navigation};
@@ -168,17 +230,37 @@ export const Container = styled.article<{$isContinuation: boolean; $isHighlighte
     margin-top: ${({$isContinuation}) => ($isContinuation ? 0 : '8px')};
   }
 
+  /* A post that names the reader stands out from the rest of the conversation for as long as it is there */
+  ${({$mentionsViewer}) =>
+    $mentionsViewer &&
+    css`
+      background: ${colors.palette.blue[50]};
+      box-shadow: inset 3px 0 0 ${colors.palette.blue[400]};
+    `}
+
+  /* The keyboard uncovers the actions as well. A click leaves its focus behind, which must not keep them there. */
   @media ${CAN_HOVER} {
     &:hover,
-    &:focus-within {
-      background: #f8f9fb;
+    &:has(:focus-visible) {
+      background: ${({$mentionsViewer}) => ($mentionsViewer ? '#deeff8' : '#f8f9fb')};
     }
 
-    &:hover ${Actions}, &:focus-within ${Actions}, ${Actions}:has([aria-expanded='true']) {
+    &:hover ${Actions}, &:has(:focus-visible) ${Actions}, ${Actions}:has([aria-expanded='true']) {
       opacity: 1;
       pointer-events: auto;
     }
   }
+
+  /* Nothing around it moves: the room of a post that comes in is taken up from the start */
+  ${({$isFresh}) =>
+    $isFresh &&
+    css`
+      animation: ${arrive} 0.28s ease-out;
+
+      @media (prefers-reduced-motion: reduce) {
+        animation: none;
+      }
+    `}
 
   ${({$isHighlighted}) =>
     $isHighlighted &&
@@ -200,6 +282,18 @@ export const Container = styled.article<{$isContinuation: boolean; $isHighlighte
 
   ${Grid}, ${SingleImage}, ${Video} {
     border-radius: ${radii.medium};
+  }
+`;
+
+// Between what is said with an emoji and the other things to do with a post
+export const Divider = styled.span`
+  background: ${colors.borderSubtle};
+  height: 18px;
+  margin: 0 3px;
+  width: 1px;
+
+  @media not all and ${CAN_HOVER} {
+    display: none;
   }
 `;
 
@@ -287,6 +381,41 @@ export const Menu = styled(UDropdownMenu)`
   && {
     border-radius: ${radii.small};
     width: 34px;
+  }
+`;
+
+// Only where a mouse uncovers the actions: a row that is always there has no room for them
+export const QuickReaction = styled.button`
+  ${actionStyle};
+  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+  font-size: 17px;
+  line-height: 1;
+  transition: transform 0.12s ease;
+
+  @media (hover: hover) {
+    &:hover {
+      transform: scale(1.18);
+    }
+  }
+
+  @media not all and ${CAN_HOVER} {
+    display: none;
+  }
+`;
+
+export const ReactionPicker = styled(UEmojiPicker)<{$isRepeatedBelow: boolean}>`
+  button {
+    ${actionStyle};
+
+    &[aria-expanded='true'] {
+      background: ${colors.palette.blue[50]};
+      color: ${colors.palette.blue[600]};
+    }
+  }
+
+  /* The reactions of the post end in a button that does the same */
+  @media not all and ${CAN_HOVER} {
+    display: ${({$isRepeatedBelow}) => ($isRepeatedBelow ? 'none' : 'block')};
   }
 `;
 

@@ -1,5 +1,6 @@
 import {useState} from 'react';
 import {useSelector} from 'react-redux';
+import {MessageSquare} from 'lucide-react';
 
 import {OnlineMember} from 'api/userSearch';
 import Avatar from 'components/Avatar';
@@ -7,6 +8,7 @@ import Skeleton from 'components/Skeleton';
 import {getSelf} from 'selectors/state';
 import {analyticsArea, analyticsTarget} from 'utils/analyticsAttributes';
 import {getSmallAvatar} from 'utils/avatars';
+import {getMessagesPath} from 'utils/directMessages';
 
 import * as S from './Styles';
 
@@ -30,18 +32,38 @@ const Members = ({count, failed, members, retry}: MembersProps) => {
   // Reads as "you and the others", whoever else is there
   const sorted = members.slice().sort((a, b) => Number(b.id === self.id) - Number(a.id === self.id));
 
-  const renderMember = (member: OnlineMember) => (
-    <li key={member.id}>
-      <S.Profile {...analyticsTarget('open_profile')} title={member.username} to={`/profile/${member.id}`}>
-        <S.Portrait>
-          <Avatar fallbackName={member.username} loading="lazy" size="32px" src={getSmallAvatar(member)} />
-          <S.OnlineDot />
-        </S.Portrait>
-        <S.Username>{member.username}</S.Username>
-        {member.id === self.id && <S.You>You</S.You>}
-      </S.Profile>
-    </li>
-  );
+  const renderMember = (member: OnlineMember) => {
+    // A member who is here now is the one most likely to answer
+    const canMessage = !!self.id && member.id !== self.id;
+
+    return (
+      <S.Member key={member.id}>
+        <S.Profile
+          {...analyticsTarget('open_profile')}
+          $hasShortcut={canMessage}
+          title={member.username}
+          to={`/profile/${member.id}`}
+        >
+          <S.Portrait>
+            <Avatar fallbackName={member.username} loading="lazy" size="32px" src={getSmallAvatar(member)} />
+            <S.OnlineDot />
+          </S.Portrait>
+          <S.Username>{member.username}</S.Username>
+          {member.id === self.id && <S.You>You</S.You>}
+        </S.Profile>
+        {canMessage && (
+          <S.MessageLink
+            {...analyticsTarget('message_member')}
+            aria-label={`Message ${member.username}`}
+            title={`Message ${member.username}`}
+            to={getMessagesPath(member.id)}
+          >
+            <MessageSquare aria-hidden size={16} />
+          </S.MessageLink>
+        )}
+      </S.Member>
+    );
+  };
 
   const renderMembers = () => {
     if (failed) {

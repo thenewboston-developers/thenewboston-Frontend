@@ -22,7 +22,8 @@ const page = (results: OnlineMember[], count = results.length) => ({count, next:
 let container: HTMLDivElement;
 let root: Root;
 const button = () => container.querySelector('button');
-const links = () => Array.from(container.querySelectorAll('a'));
+const links = () => Array.from(container.querySelectorAll('a[href^="/profile/"]'));
+const messageLinks = () => Array.from(container.querySelectorAll('a[href^="/messages/"]'));
 const refresh = async () => act(async () => jest.advanceTimersByTime(45000));
 
 const OnlineList = () => <Members {...useOnlineMembers(true)} />;
@@ -63,6 +64,17 @@ it('lists who is online with links to their profiles, yourself first', async () 
   expect(links().map((link) => link.textContent)).toEqual(['JoYou', expect.stringContaining('Alex')]);
   expect(links()[0]).toHaveAttribute('href', '/profile/7');
   expect(links()[0].querySelector('img')).toHaveAttribute('src', '/thumbnail.webp');
+});
+
+it('offers a member a way to message everyone who is online but themselves', async () => {
+  directory.mockResolvedValue(page([alex, jo]));
+  await render(jo.id);
+  expect(messageLinks().map((link) => [link.getAttribute('href'), link.getAttribute('aria-label')])).toEqual([
+    ['/messages/4', 'Message Alex'],
+  ]);
+
+  await render();
+  expect(messageLinks()).toEqual([]);
 });
 
 it('keeps a long list short until it is opened, and counts whoever does not fit', async () => {

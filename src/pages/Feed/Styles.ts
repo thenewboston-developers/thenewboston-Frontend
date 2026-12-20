@@ -1,6 +1,7 @@
 import {Link as ULink} from 'react-router-dom';
-import styled, {css} from 'styled-components';
+import styled, {css, keyframes} from 'styled-components';
 
+import {Container as AvatarContainer} from 'components/Avatar/Styles';
 import {breakpoints, colors, fonts, radii, shadows} from 'styles';
 
 const contentWidth = css`
@@ -8,6 +9,20 @@ const contentWidth = css`
   max-width: 1180px;
   padding-inline: var(--feed-padding);
   width: 100%;
+`;
+
+const typingDot = keyframes`
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: none;
+  }
+
+  30% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
 `;
 
 const buttonStyle = css`
@@ -207,7 +222,7 @@ const floatingButtonStyle = css`
 export const Jump = styled.button<{$isNew: boolean}>`
   ${floatingButtonStyle};
   background: ${({$isNew}) => ($isNew ? colors.palette.blue[500] : colors.primary)};
-  bottom: 14px;
+  bottom: 36px;
 
   &:hover {
     background: ${({$isNew}) => ($isNew ? colors.palette.blue[800] : colors.buttonDarkHover)};
@@ -221,7 +236,8 @@ export const List = styled.div`
   flex-direction: column;
   flex-shrink: 0;
   min-height: 100%;
-  padding-block: 18px 16px;
+  /* The room under the last post is where it says who is typing, so that coming and going moves nothing */
+  padding-block: 18px 32px;
 
   /* Bottom-align short conversations without moving the list itself when the first page arrives. */
   > :first-child {
@@ -242,9 +258,10 @@ export const Missed = styled.button`
 
 export const OnlineButton = styled.button`
   ${buttonStyle};
+  gap: 8px;
   height: 40px;
   min-width: 60px;
-  padding: 0 6px;
+  padding: 0 10px 0 7px;
 
   @media (max-width: ${breakpoints.mini}) {
     min-width: 32px;
@@ -268,6 +285,33 @@ export const OnlineCount = styled.span`
     content: '';
     height: 8px;
     width: 8px;
+  }
+`;
+
+// The members who are online, overlapping like the commenters under a post
+export const OnlineFaces = styled.span`
+  display: flex;
+
+  ${AvatarContainer} {
+    border: 2px solid ${colors.white};
+    border-radius: 50%;
+
+    &:not(:first-child) {
+      margin-left: -9px;
+    }
+  }
+
+  @media (max-width: ${breakpoints.mini}) {
+    display: none;
+  }
+`;
+
+// Stands in for the faces until they are known, and where there is no room for them
+export const OnlineIcon = styled.span<{$hasFaces: boolean}>`
+  display: ${({$hasFaces}) => ($hasFaces ? 'none' : 'flex')};
+
+  @media (max-width: ${breakpoints.mini}) {
+    display: flex;
   }
 `;
 
@@ -345,6 +389,73 @@ export const Topic = styled.span`
 
   @media (max-width: 1180px) {
     display: none;
+  }
+`;
+
+// Over the room that the list keeps free under its last post
+export const Typing = styled.div`
+  bottom: 6px;
+  left: 0;
+  pointer-events: none;
+  position: absolute;
+  right: 0;
+  z-index: 3;
+`;
+
+// As wide as the avatars above, so the names start where the posts are read from
+export const TypingDots = styled.span`
+  align-items: center;
+  display: flex;
+  flex-shrink: 0;
+  gap: 3px;
+  justify-content: center;
+  width: 40px;
+
+  span {
+    animation: ${typingDot} 1.2s ease-in-out infinite;
+    background: ${colors.secondary};
+    border-radius: 50%;
+    height: 5px;
+    width: 5px;
+
+    &:nth-child(2) {
+      animation-delay: 0.15s;
+    }
+
+    &:nth-child(3) {
+      animation-delay: 0.3s;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    span {
+      animation: none;
+    }
+  }
+`;
+
+// Starts at the edge the posts are read from
+export const TypingLine = styled.div`
+  ${contentWidth};
+  align-items: center;
+  color: ${colors.secondary};
+  display: flex;
+  font-family: ${fonts.family.navigation};
+  font-size: 12px;
+  gap: 14px;
+  height: 20px;
+  line-height: 20px;
+`;
+
+export const TypingText = styled.span`
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  strong {
+    color: ${colors.primary};
+    font-weight: ${fonts.weight.semiBold};
   }
 `;
 

@@ -20,7 +20,7 @@ import {setCurrentDeployment, setUpdateAvailable} from 'store/frontendDeployment
 import {setNotification, setTotalUnreadCount, unsetNotification} from 'store/notifications';
 import {updateOrderBookOrder} from 'store/orderBook';
 import {unsetOutgoingPost} from 'store/outgoingPosts';
-import {receivePost, unsetPost, updatePostLikeStatus} from 'store/posts';
+import {receivePost, unsetPost, updatePostLikeStatus, updatePostReactions} from 'store/posts';
 import {processTrade} from 'store/tradePriceChartData';
 import {setTrade} from 'store/trades';
 import {setWallet} from 'store/wallets';
@@ -33,6 +33,7 @@ import {
   isReadingConversation as isReadingDirectMessages,
   TYPING_LIFETIME,
 } from 'utils/directMessages';
+import {announceFeedTyping} from 'utils/feedTyping';
 import {announceRoomChange} from 'utils/rooms';
 import {announceTribesMessage, getConversationKey, isReadingConversation} from 'utils/tribesChat';
 
@@ -286,6 +287,10 @@ const rootRouter = (dispatch: AppDispatch, event: MessageEvent) => {
     dispatch(unsetPost(socketData.post_id));
   } else if (type === SocketDataType.UPDATE_POST_LIKES) {
     handlePostLikes(dispatch, socketData);
+  } else if (type === SocketDataType.UPDATE_POST_REACTIONS) {
+    dispatch(updatePostReactions({postId: socketData.post_id, reactions: socketData.reactions}));
+  } else if (type === SocketDataType.UPDATE_FEED_TYPING) {
+    announceFeedTyping(socketData.user);
   } else if (type === SocketDataType.CREATE_NOTIFICATION) {
     handleCreateNotification(dispatch, socketData);
   } else if (type === SocketDataType.CREATE_TRADE) {

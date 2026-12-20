@@ -14,6 +14,7 @@ interface Stream {
   send(data: string): void;
 }
 
+let feedTypingSentAt = 0;
 let readingUserId: number | null = null;
 let stream: Stream | null = null;
 const typingSentAt: Record<number, number> = {};
@@ -51,6 +52,17 @@ export const getMessagesPath = (userId?: number): string => (userId ? `${PATH_ME
 
 /** Whether the member has the conversation with this member in front of them, at its latest message. */
 export const isReadingConversation = (userId: number): boolean => readingUserId === userId;
+
+/**
+ * Tells everyone who has the home channel open, now and then, that this member is writing a post. It travels over the
+ * member's own connection, because the one the channel is read on is open to anyone and takes nothing in.
+ */
+export const sendFeedTyping = () => {
+  const now = Date.now();
+  if (!stream || stream.readyState !== WebSocket.OPEN || now - feedTypingSentAt < TYPING_INTERVAL) return;
+  feedTypingSentAt = now;
+  stream.send(JSON.stringify({channel: 'general', type: 'typing'}));
+};
 
 /** Tells the other member, now and then, that this one is writing to them. */
 export const sendTyping = (userId: number) => {

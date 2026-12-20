@@ -12,8 +12,9 @@ import {
 } from 'store/directMessages';
 import {setNotification, setTotalUnreadCount, unsetNotification} from 'store/notifications';
 import {unsetOutgoingPost} from 'store/outgoingPosts';
-import {receivePost, unsetPost, updatePostLikeStatus} from 'store/posts';
+import {receivePost, unsetPost, updatePostLikeStatus, updatePostReactions} from 'store/posts';
 import {setReadingConversation as setReadingDirectMessages, TYPING_LIFETIME} from 'utils/directMessages';
+import {listenForFeedTyping} from 'utils/feedTyping';
 import {onTribesMessage, setReadingConversation} from 'utils/tribesChat';
 
 import rootRouter from './rootRouter';
@@ -247,6 +248,25 @@ describe('the home feed', () => {
       updatePostLikeStatus({isLiked: undefined, likeCount: 4, postId: 5}),
     ]);
     expect(receive({...likes, user_id: 1})).toEqual([updatePostLikeStatus({isLiked: true, likeCount: 4, postId: 5})]);
+  });
+
+  it('takes the reactions of a post the way the server sends them to everyone', () => {
+    const reactions = [{count: 2, emoji: '🔥', user_ids: [1, 8], usernames: ['me', 'ada']}];
+    expect(receive({post_id: 5, reactions, type: SocketDataType.UPDATE_POST_REACTIONS})).toEqual([
+      updatePostReactions({postId: 5, reactions}),
+    ]);
+  });
+
+  it('tells the open channel who is typing, without keeping it anywhere', () => {
+    const heard = jest.fn();
+    const stop = listenForFeedTyping(heard);
+    const user = {id: 8, username: 'ada'};
+    expect(receive({type: SocketDataType.UPDATE_FEED_TYPING, user})).toEqual([]);
+    expect(heard).toHaveBeenCalledWith(user);
+
+    stop();
+    receive({type: SocketDataType.UPDATE_FEED_TYPING, user});
+    expect(heard).toHaveBeenCalledTimes(1);
   });
 });
 

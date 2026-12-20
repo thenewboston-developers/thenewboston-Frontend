@@ -5,7 +5,7 @@ import {MemoryRouter, Route, Routes} from 'react-router-dom';
 
 import {getPostLikes} from 'api/postLikes';
 import {getWallets} from 'api/wallets';
-import {deletePost, likePost, unlikePost} from 'dispatchers/posts';
+import {deletePost, likePost, togglePostReaction, unlikePost} from 'dispatchers/posts';
 import {colors} from 'styles';
 import {Currency, Post as PostData, UserReadSerializer} from 'types';
 
@@ -13,7 +13,12 @@ jest.mock('axios', () => ({}));
 jest.mock('api/postLikes', () => ({getPostLikes: jest.fn()}));
 jest.mock('api/wallets', () => ({getWallets: jest.fn()}));
 jest.mock('components/SaveButton');
-jest.mock('dispatchers/posts', () => ({deletePost: jest.fn(), likePost: jest.fn(), unlikePost: jest.fn()}));
+jest.mock('dispatchers/posts', () => ({
+  deletePost: jest.fn(),
+  likePost: jest.fn(),
+  togglePostReaction: jest.fn(),
+  unlikePost: jest.fn(),
+}));
 jest.mock('react-redux', () => ({useDispatch: jest.fn(), useSelector: jest.fn()}));
 jest.mock('utils/analytics', () => ({captureAnalyticsEvent: jest.fn()}));
 jest.mock('utils/toasts', () => ({displayErrorToast: jest.fn(), displayToast: jest.fn()}));
@@ -46,6 +51,7 @@ const modal = document.createElement('div');
 let Message: typeof import('.').default;
 let container: HTMLDivElement;
 let root: Root;
+let state: {[slice: string]: object};
 
 const button = (label: string) =>
   Array.from(container.querySelectorAll('button')).find(
@@ -99,12 +105,13 @@ beforeEach(() => {
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
-  const state = {
+  state = {
     authentication: {accessToken: 'token'},
     comments: {3: reply, 4: {...reply, content: 'Unrelated reply', id: 4, post: 99}},
     manager: {activeCommentCurrency: null},
     self: viewer,
   };
+  jest.mocked(togglePostReaction).mockClear();
   (useDispatch as unknown as jest.Mock).mockReturnValue(jest.fn());
   (useSelector as unknown as jest.Mock).mockImplementation((selector) => selector(state));
 });
@@ -160,11 +167,54 @@ describe('Messages in the home feed', () => {
     expect(container.querySelector('[title="20 TNB in tips"]')).toHaveAttribute('href', '/currencies/8');
     await click(commentToggle());
     expect(commentToggle()).toHaveAttribute('aria-expanded', 'false');
-    expect(container).not.toHaveTextContent(reply.content);
+    expect(container.querySelector('textarea')).toBeNull();
     await click(commentToggle());
-    expect(container).toHaveTextContent(reply.content);
+    expect(container.querySelector('textarea')).toBeInTheDocument();
     await click(button('Tip Currency'));
     expect(modal).toHaveTextContent('Select a Currency');
+  });
+
+  it('previews the latest comment of a collapsed thread on one line', async () => {
+    state.comments = {3: reply, 5: {...reply, content: `Second\nthought ${'x'.repeat(200)}`, id: 5, owner: viewer}};
+    await render();
+    expect(commentToggle()).toHaveTextContent(/^2 commentsomar: Second thought x+/);
+    expect(commentToggle().textContent!.length).toBeLessThan(200);
+    await openComments();
+    expect(commentToggle()).toHaveTextContent('Hide comments');
+  });
+
+  it('shows who reacted with what, and lets a member add a reaction or take theirs back', async () => {
+    const reactions = [
+      {count: 2, emoji: '🔥', user_ids: [1, 2], usernames: ['maya', 'omar']},
+      {count: 14, emoji: '🎉', user_ids: [1], usernames: ['maya']},
+    ];
+    await render({reactions});
+    expect(button('You and maya reacted with 🔥')).toHaveAttribute('aria-pressed', 'true');
+    expect(button('You and maya reacted with 🔥')).toHaveTextContent('🔥2');
+    expect(button('maya and 13 others reacted with 🎉')).toHaveAttribute('aria-pressed', 'false');
+    await click(button('You and maya reacted with 🔥'));
+    expect(togglePostReaction).toHaveBeenLastCalledWith(expect.objectContaining({id: post.id}), '🔥');
+    await click(button('React with 👍'));
+    expect(togglePostReaction).toHaveBeenLastCalledWith(expect.objectContaining({id: post.id}), '👍');
+  });
+
+  it('picks any emoji as a reaction, with the usual ones up front', async () => {
+    await render();
+    expect(container.querySelector('[aria-label="Reactions"]')).toBeNull();
+    await click(button('Add a reaction'));
+    const picker = dropdown.querySelector('[role="dialog"]')!;
+    expect(picker.querySelector('[aria-label="Often used"]')).toHaveTextContent('👍😂🔥🎉👀🙏💯😮');
+    await click(picker.querySelector<HTMLElement>('[title="grinning face"]')!);
+    expect(togglePostReaction).toHaveBeenCalledWith(expect.objectContaining({id: post.id}), '😀');
+    expect(dropdown.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it('asks a visitor to sign in before they react', async () => {
+    state.authentication = {accessToken: null};
+    state.self = {id: null};
+    await render({reactions: [{count: 1, emoji: '🔥', user_ids: [1], usernames: ['maya']}]});
+    await click(button('maya reacted with 🔥'));
+    expect(togglePostReaction).not.toHaveBeenCalled();
   });
 
   it('opens the currency selector directly from the Tip shortcut on a collapsed thread', async () => {
@@ -226,6 +276,9 @@ describe('Messages in the home feed', () => {
     Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText}});
     await click(menuItem('Copy as JSON')!);
     expect(JSON.parse(writeText.mock.calls[0][0])).toMatchObject({comments: [{id: reply.id}], id: post.id});
+    await click(button('Open menu'));
+    await click(menuItem('Copy text')!);
+    expect(writeText).toHaveBeenLastCalledWith(post.content);
     await click(button('Open menu'));
     await click(menuItem('Go to post')!);
     expect(container).toHaveTextContent('Post details');

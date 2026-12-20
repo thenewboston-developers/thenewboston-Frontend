@@ -1,11 +1,13 @@
 import {memo, useState} from 'react';
 import {mdiDotsHorizontal, mdiHeart, mdiHeartOutline} from '@mdi/js';
-import {Coins, MessageCircle} from 'lucide-react';
+import {Coins, MessageCircle, SmilePlus} from 'lucide-react';
 
 import Avatar from 'components/Avatar';
 import Comments, {CommentsRequest} from 'components/Post/Comments';
 import PostBody from 'components/Post/PostBody';
 import usePostActions from 'components/Post/usePostActions';
+import PostReactions from 'components/PostReactions';
+import usePostReactions, {QUICK_REACTIONS} from 'components/PostReactions/usePostReactions';
 import SaveButton from 'components/SaveButton';
 import {Post, UserReadSerializer} from 'types';
 import {analyticsArea, analyticsTarget} from 'utils/analyticsAttributes';
@@ -23,15 +25,25 @@ interface MessageProps {
   post: Post;
 }
 
+// More of a comment than fits on the line it is previewed on
+const COMMENT_PREVIEW_LENGTH = 140;
+// A post that shows up this soon after it was written arrived while the conversation was open
+const FRESH_MS = 8000;
 const MAX_COMMENTERS = 3;
+// The reactions in the row of actions. The picker next to them has the rest.
+const TOOLBAR_REACTIONS = QUICK_REACTIONS.slice(0, 3);
 
 const Message = ({isContinuation, isHighlighted, post}: MessageProps) => {
   const [commentsRequest, setCommentsRequest] = useState<CommentsRequest | null>(null);
+  // Decided once, so the post does not come in again when something about it changes
+  const [isFresh] = useState(() => Math.abs(Date.now() - new Date(post.created_date).getTime()) < FRESH_MS);
   const [showComments, setShowComments] = useState(false);
   const {animateLike, comments, handleLikeClick, isOwner, menuOptions, modals, postPath, self, toggleLikesModal} =
     usePostActions(post);
-  const {created_date, id, is_liked, like_count, owner, tip_amounts} = post;
+  const {reactions, toggleReaction} = usePostReactions(post);
+  const {created_date, id, is_liked, like_count, mentioned_users, owner, tip_amounts} = post;
   const commentLabel = comments.length === 1 ? '1 comment' : `${comments.length.toLocaleString()} comments`;
+  const mentionsViewer = !isOwner && !!self.id && !!mentioned_users?.some((user) => user.id === self.id);
   const profilePath = `/profile/${owner.id}`;
   const time = new Date(created_date).toLocaleTimeString(undefined, {timeStyle: 'short'});
 
@@ -47,6 +59,28 @@ const Message = ({isContinuation, isHighlighted, post}: MessageProps) => {
 
   const renderActions = () => (
     <S.Actions aria-label="Post actions" role="group">
+      {TOOLBAR_REACTIONS.map((emoji) => (
+        <S.QuickReaction
+          {...analyticsTarget('quick_reaction')}
+          aria-label={`React with ${emoji}`}
+          key={emoji}
+          onClick={() => toggleReaction(emoji)}
+          title={`React with ${emoji}`}
+          type="button"
+        >
+          {emoji}
+        </S.QuickReaction>
+      ))}
+      <S.ReactionPicker
+        $isRepeatedBelow={reactions.length > 0}
+        displayMode="plain"
+        label="Add a reaction"
+        onSelect={toggleReaction}
+        quickEmojis={QUICK_REACTIONS}
+      >
+        <SmilePlus aria-hidden size={18} />
+      </S.ReactionPicker>
+      <S.Divider aria-hidden />
       <S.Action
         {...analyticsTarget('like')}
         $isLiked={is_liked}
@@ -93,6 +127,7 @@ const Message = ({isContinuation, isHighlighted, post}: MessageProps) => {
     for (let index = comments.length - 1; index >= 0 && commenters.size < MAX_COMMENTERS; index -= 1) {
       commenters.set(comments[index].owner.id, comments[index].owner);
     }
+    const latest = comments[comments.length - 1];
 
     return (
       <S.CommentSummary
@@ -114,8 +149,17 @@ const Message = ({isContinuation, isHighlighted, post}: MessageProps) => {
             ))}
           </S.Commenters>
         )}
-        {showComments ? 'Hide comments' : commentLabel}
-        {!showComments && <S.LastComment>{getTimeAgo(comments[comments.length - 1].created_date)}</S.LastComment>}
+        <S.CommentCount>{showComments ? 'Hide comments' : commentLabel}</S.CommentCount>
+        {!showComments && latest && (
+          <>
+            {/* What was said last, so the thread can be followed without opening it */}
+            <S.CommentPreview>
+              <S.CommentAuthor>{latest.owner.username}:</S.CommentAuthor>{' '}
+              {latest.content.replace(/\s+/g, ' ').trim().slice(0, COMMENT_PREVIEW_LENGTH)}
+            </S.CommentPreview>
+            <S.LastComment>{getTimeAgo(latest.created_date)}</S.LastComment>
+          </>
+        )}
       </S.CommentSummary>
     );
   };
@@ -151,7 +195,9 @@ const Message = ({isContinuation, isHighlighted, post}: MessageProps) => {
     <S.Container
       {...analyticsArea('post')}
       $isContinuation={isContinuation}
+      $isFresh={isFresh && !isOwner}
       $isHighlighted={isHighlighted}
+      $mentionsViewer={mentionsViewer}
       data-message={id}
     >
       {isContinuation ? (
@@ -185,6 +231,7 @@ const Message = ({isContinuation, isHighlighted, post}: MessageProps) => {
       <PostBody post={post} />
       <S.Footer>
         {renderLikes()}
+        <PostReactions post={post} />
         {tip_amounts?.length > 0 && <S.TipAmounts tipAmounts={tip_amounts} />}
         {renderCommentSummary()}
         {renderActions()}

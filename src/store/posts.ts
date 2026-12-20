@@ -1,7 +1,7 @@
 import {createSlice, PayloadAction} from '@reduxjs/toolkit';
 
 import {POSTS} from 'constants/store';
-import {PaginatedResponse, Post, Posts, RememberedFeed, TipAmount} from 'types';
+import {PaginatedResponse, Post, PostReaction, Posts, RememberedFeed, TipAmount} from 'types';
 
 const initialState: Posts = {
   feed: null,
@@ -92,6 +92,11 @@ const posts = createSlice({
         post.like_count = payload.likeCount;
       });
     },
+    updatePostReactions: (state, {payload}: PayloadAction<{postId: number; reactions: PostReaction[]}>) => {
+      findPosts(state, payload.postId).forEach((post) => {
+        post.reactions = payload.reactions;
+      });
+    },
     updatePostTipAmounts: (state, {payload}: PayloadAction<{postId: number; tipAmounts: TipAmount[]}>) => {
       findPosts(state, payload.postId).forEach((post) => {
         post.tip_amounts = payload.tipAmounts;
@@ -112,6 +117,7 @@ export const {
   syncPosts,
   unsetPost,
   updatePostLikeStatus,
+  updatePostReactions,
   updatePostTipAmounts,
 } = posts.actions;
 export default posts.reducer;

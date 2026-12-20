@@ -1,4 +1,4 @@
-import {CSSProperties, RefObject, useEffect, useLayoutEffect, useRef, useState} from 'react';
+import {CSSProperties, ReactNode, RefObject, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {mdiEmoticonOutline} from '@mdi/js';
 import Icon from '@mdi/react';
@@ -9,32 +9,48 @@ import {insertText, moveCaret} from 'utils/textFields';
 import {emojiData} from './emojiData';
 import * as S from './Styles';
 
-export type EmojiPickerDisplayMode = 'inline' | 'textarea' | 'toolbar';
+export type EmojiPickerDisplayMode = 'inline' | 'plain' | 'textarea' | 'toolbar';
 
 interface EmojiPickerProps {
   // What the picker must leave in view, such as the form being written in. The picker then opens under it, or over
   // it where there is no room underneath. Without it the picker is placed by its button alone.
   anchorRef?: RefObject<HTMLElement | null>;
+  // What the button shows in place of the face
+  children?: ReactNode;
   disabled?: boolean;
+  // A plain button brings no look of its own, and is the only one that small screens get to see
   displayMode?: EmojiPickerDisplayMode;
-  field: string;
+  field?: string;
   // The field the emoji goes into. With it an emoji lands where the cursor is, without it at the end of the text.
   inputRef?: RefObject<HTMLInputElement | HTMLTextAreaElement | null>;
-  setFieldValue: (field: string, value: string) => void;
-  value: string;
+  // What the button is for, when that is something else than writing an emoji
+  label?: string;
+  // Takes the emoji that was picked, after which the picker closes. Without it the emoji goes into the field.
+  onSelect?(emoji: string): void;
+  // Offered above the search, for a pick that needs none
+  quickEmojis?: string[];
+  setFieldValue?: (field: string, value: string) => void;
+  value?: string;
 }
+
+// Whoever has a keyboard at hand can start searching right away. On a touchscreen that would cover the emojis.
+const CAN_TYPE_AT_ONCE = '(hover: hover) and (pointer: fine)';
 
 const dropDownRoot = document.getElementById('dropdown-root') as HTMLElement;
 
 const EmojiPicker: SFC<EmojiPickerProps> = ({
   anchorRef,
+  children,
   className,
   disabled = false,
   displayMode = 'inline',
-  field,
+  field = '',
   inputRef,
+  label = 'Add an emoji',
+  onSelect,
+  quickEmojis,
   setFieldValue,
-  value,
+  value = '',
 }) => {
   const [emojiPickerPosition, setEmojiPickerPosition] = useState<CSSProperties | undefined>(undefined);
   const [isOpenEmojiPicker, setIsOpenEmojiPicker] = useState(false);
@@ -42,6 +58,8 @@ const EmojiPicker: SFC<EmojiPickerProps> = ({
   const [selectedGroup, setSelectedGroup] = useState(0);
   const emojiButtonRef = useRef<HTMLButtonElement>(null);
   const emojiPickerRef = useRef<HTMLDivElement>(null);
+  const picksOne = !!onSelect;
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   useLayoutEffect(() => {
     if (!isOpenEmojiPicker) {
@@ -133,6 +151,13 @@ const EmojiPicker: SFC<EmojiPickerProps> = ({
     };
   }, [isOpenEmojiPicker]);
 
+  // After the picker has its place, and without scrolling the page to where it was before that
+  useEffect(() => {
+    if (isOpenEmojiPicker && picksOne && window.matchMedia?.(CAN_TYPE_AT_ONCE).matches) {
+      searchInputRef.current?.focus({preventScroll: true});
+    }
+  }, [isOpenEmojiPicker, picksOne]);
+
   const getFilteredEmojis = () => {
     if (!searchQuery) {
       return emojiData[selectedGroup].emojis;
@@ -153,13 +178,21 @@ const EmojiPicker: SFC<EmojiPickerProps> = ({
   };
 
   const handleEmojiClick = (emoji: string) => {
+    if (onSelect) {
+      onSelect(emoji);
+      setIsOpenEmojiPicker(false);
+      setSearchQuery('');
+      emojiButtonRef.current?.focus();
+      return;
+    }
+
     if (!inputRef) {
-      setFieldValue(field, value + emoji);
+      setFieldValue?.(field, value + emoji);
       return;
     }
 
     const insertion = insertText(inputRef.current, value, emoji);
-    setFieldValue(field, insertion.value);
+    setFieldValue?.(field, insertion.value);
     moveCaret(() => inputRef.current, insertion.caret);
   };
 
@@ -171,24 +204,41 @@ const EmojiPicker: SFC<EmojiPickerProps> = ({
         $displayMode={displayMode}
         $isOpenEmojiPicker={isOpenEmojiPicker}
         aria-expanded={isOpenEmojiPicker}
-        aria-label="Add an emoji"
+        aria-haspopup="dialog"
+        aria-label={label}
         disabled={disabled}
         onClick={handleEmojiButtonClick}
         ref={emojiButtonRef}
-        title="Add an emoji"
+        title={label}
         type="button"
       >
-        <Icon path={mdiEmoticonOutline} size={displayMode === 'toolbar' ? '22px' : '24px'} />
+        {children ?? <Icon path={mdiEmoticonOutline} size={displayMode === 'toolbar' ? '22px' : '24px'} />}
       </S.EmojiButton>
       {isOpenEmojiPicker &&
         !disabled &&
         createPortal(
-          <S.EmojiPicker $displayMode={displayMode} ref={emojiPickerRef} style={emojiPickerPosition}>
+          <S.EmojiPicker
+            $displayMode={displayMode}
+            aria-label={label}
+            ref={emojiPickerRef}
+            role="dialog"
+            style={emojiPickerPosition}
+          >
+            {!!quickEmojis?.length && (
+              <S.QuickEmojis aria-label="Often used">
+                {quickEmojis.map((emoji) => (
+                  <S.EmojiItem aria-label={emoji} key={emoji} onClick={() => handleEmojiClick(emoji)} type="button">
+                    {emoji}
+                  </S.EmojiItem>
+                ))}
+              </S.QuickEmojis>
+            )}
             <S.SearchContainer>
               <S.SearchInput
                 aria-label="Search emojis"
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search emojis..."
+                ref={searchInputRef}
                 type="text"
                 value={searchQuery}
               />

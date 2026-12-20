@@ -2,7 +2,7 @@ import styled, {css} from 'styled-components';
 
 import {breakpoints, colors, fonts, inputStyle, shadows} from 'styles';
 
-type DisplayMode = 'inline' | 'textarea' | 'toolbar';
+type DisplayMode = 'inline' | 'plain' | 'textarea' | 'toolbar';
 
 export const Container = styled.div<{$displayMode: DisplayMode}>`
   ${({$displayMode}) => {
@@ -12,15 +12,16 @@ export const Container = styled.div<{$displayMode: DisplayMode}>`
       `;
     }
 
-    if ($displayMode === 'toolbar') return '';
+    if ($displayMode === 'plain' || $displayMode === 'toolbar') return '';
 
     return css`
       position: relative;
     `;
   }}
 
+  /* A phone has emojis on its keyboard, so the picker is only kept where it is the one way to choose one */
   @media (max-width: ${breakpoints.mini}) {
-    display: none;
+    display: ${({$displayMode}) => ($displayMode === 'plain' ? 'block' : 'none')};
   }
 `;
 
@@ -70,6 +71,15 @@ export const EmojiButton = styled.button<{
   }
 
   ${({$displayMode}) => {
+    // Whoever uses it gives it a look
+    if ($displayMode === 'plain') {
+      return css`
+        color: inherit;
+        font: inherit;
+        padding: 0;
+      `;
+    }
+
     if ($displayMode === 'textarea') {
       return css`
         height: 32px;
@@ -184,6 +194,13 @@ export const NoResults = styled.div`
   text-align: center;
 `;
 
+export const QuickEmojis = styled.div`
+  border-bottom: 1px solid ${colors.border};
+  display: flex;
+  justify-content: space-between;
+  padding: 8px;
+`;
+
 export const SearchContainer = styled.div`
   border-bottom: 1px solid ${colors.border};
   padding: 8px;
@@ -198,5 +215,6 @@ export const SearchInput = styled.input`
 
   &:focus {
     border-color: ${colors.palette.blue[500]};
+    outline: none;
   }
 `;

@@ -18,8 +18,10 @@ export enum SocketDataType {
   UPDATE_DIRECT_MESSAGE = 'update.direct_message',
   UPDATE_DIRECT_MESSAGE_TYPING = 'update.direct_message_typing',
   UPDATE_EXCHANGE_ORDER = 'update.exchange_order',
+  UPDATE_FEED_TYPING = 'update.feed_typing',
   UPDATE_FRONTEND_DEPLOYMENT = 'update.frontend_deployment',
   UPDATE_POST = 'update.post',
   UPDATE_POST_LIKES = 'update.post_likes',
+  UPDATE_POST_REACTIONS = 'update.post_reactions',
   UPDATE_WALLET = 'update.wallet',
 }

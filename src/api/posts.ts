@@ -6,6 +6,7 @@ import {
   PaginatedResponse,
   PopularPost,
   PostLike,
+  PostReaction,
   PostReadSerializer,
   TipAmount,
   UpdatePostRequest,
@@ -105,6 +106,16 @@ export const likePost = async (postId: number): Promise<PostLike> => {
   } catch (error) {
     throw error;
   }
+};
+
+// Adds the emoji to the reactions of the member, or takes it away again. Answers with the reactions of the post.
+export const setPostReaction = async (postId: number, emoji: string, isAdded: boolean): Promise<PostReaction[]> => {
+  const response = await axios.post<{reactions: PostReaction[]}>(
+    `${BASE_URL}/${postId}/${isAdded ? 'react' : 'unreact'}`,
+    {emoji},
+    authorizationHeaders(),
+  );
+  return response.data.reactions;
 };
 
 export const unlikePost = async (postId: number): Promise<void> => {

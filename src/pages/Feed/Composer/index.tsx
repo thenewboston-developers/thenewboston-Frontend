@@ -1,4 +1,4 @@
-import {ClipboardEvent, KeyboardEvent, useRef, useState} from 'react';
+import {ClipboardEvent, DragEvent, KeyboardEvent, useRef, useState} from 'react';
 import {useDispatch, useSelector} from 'react-redux';
 import {Form, Formik, FormikHelpers} from 'formik';
 import {ImagePlus, Send} from 'lucide-react';
@@ -11,6 +11,7 @@ import usePostImages from 'hooks/usePostImages';
 import {getSelf} from 'selectors/state';
 import {AppDispatch} from 'types';
 import {analyticsArea, analyticsTarget} from 'utils/analyticsAttributes';
+import {sendFeedTyping} from 'utils/directMessages';
 import {handleFormikAPIError} from 'utils/forms';
 import {getPostImagesErrorMessage} from 'utils/postImages';
 import {displayErrorToast} from 'utils/toasts';
@@ -53,6 +54,7 @@ const Draft = ({autoFocus, onSent, storageKey}: DraftProps) => {
   const {addImages, failedImageKey, images, moveImage, removeImage, uploadImages, uploadedImageKeys, uploadProgress} =
     usePostImages();
   const [initialValues] = useState<FormValues>(() => ({content: loadText(storageKey)}));
+  const [isDropTarget, setIsDropTarget] = useState(false);
   const dispatch = useDispatch<AppDispatch>();
   const field = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -66,6 +68,24 @@ const Draft = ({autoFocus, onSent, storageKey}: DraftProps) => {
     }
     addImages(selected);
     field.current?.focus();
+  };
+
+  const handleDragLeave = (event: DragEvent<HTMLFormElement>) => {
+    // Going from one part of the form to another leaves the first part, not the form
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsDropTarget(false);
+  };
+
+  const handleDragOver = (event: DragEvent<HTMLFormElement>) => {
+    if (!event.dataTransfer.types.includes('Files')) return;
+    event.preventDefault();
+    setIsDropTarget(true);
+  };
+
+  const handleDrop = (event: DragEvent<HTMLFormElement>) => {
+    setIsDropTarget(false);
+    if (!event.dataTransfer.files.length) return;
+    event.preventDefault();
+    addFiles(event.dataTransfer.files);
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLFormElement>, submit: () => void) => {
@@ -124,20 +144,17 @@ const Draft = ({autoFocus, onSent, storageKey}: DraftProps) => {
         const setContent = (_field: string, content: string) => {
           saveText(storageKey, content);
           setFieldValue('content', content);
+          // Clearing the field is not writing a post
+          if (content.trim()) sendFeedTyping();
         };
 
         return (
           <Form
             {...analyticsArea('post_form')}
             aria-label="New post"
-            onDragOver={(event) => {
-              if (event.dataTransfer.types.includes('Files')) event.preventDefault();
-            }}
-            onDrop={(event) => {
-              if (!event.dataTransfer.files.length) return;
-              event.preventDefault();
-              addFiles(event.dataTransfer.files);
-            }}
+            onDragLeave={handleDragLeave}
+            onDragOver={handleDragOver}
+            onDrop={handleDrop}
             onKeyDown={(event) => handleKeyDown(event, () => canSend && submitForm())}
           >
             <S.Previews
@@ -150,7 +167,12 @@ const Draft = ({autoFocus, onSent, storageKey}: DraftProps) => {
               uploadedImageKeys={uploadedImageKeys}
               uploadProgress={uploadProgress}
             />
-            <S.Bar>
+            <S.Bar $isDropTarget={isDropTarget}>
+              {isDropTarget && (
+                <S.DropHint>
+                  <ImagePlus aria-hidden size={18} /> Drop images to add them to your post
+                </S.DropHint>
+              )}
               <input
                 accept="image/*"
                 disabled={isSubmitting}
@@ -205,6 +227,11 @@ const Draft = ({autoFocus, onSent, storageKey}: DraftProps) => {
               >
                 {isSubmitting ? <Loader size={18} /> : <Send aria-hidden size={18} />}
               </S.Send>
+              {!!values.content.trim() && (
+                <S.KeyHint aria-hidden>
+                  <kbd>Enter</kbd> to send · <kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line
+                </S.KeyHint>
+              )}
             </S.Bar>
           </Form>
         );

@@ -1,4 +1,4 @@
-import {useEffect, useMemo, useRef, useState} from 'react';
+import {KeyboardEvent, useEffect, useMemo, useRef, useState} from 'react';
 import {shallowEqual, useDispatch, useSelector} from 'react-redux';
 import {mdiSend} from '@mdi/js';
 import MdiIcon from '@mdi/react';
@@ -65,6 +65,14 @@ const Comments: SFC<CommentsProps> = ({className, highlightedCommentId, isPostOw
     if (request?.action === 'comment') fieldRef.current?.focus();
     if (request?.action === 'tip') toggleCurrencySelectModal(true);
   }, [request, toggleCurrencySelectModal]);
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLFormElement>, submit: () => void) => {
+    // The mention picker gets first use of Enter to complete a username
+    if (event.target !== fieldRef.current || event.defaultPrevented || event.key !== 'Enter') return;
+    if (event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return;
+    event.preventDefault();
+    if (!event.repeat) submit();
+  };
 
   const handleSubmit = async (values: FormValues, {resetForm}: FormikHelpers<FormValues>): Promise<void> => {
     try {
@@ -162,8 +170,8 @@ const Comments: SFC<CommentsProps> = ({className, highlightedCommentId, isPostOw
         validateOnMount={false}
         validationSchema={validationSchema}
       >
-        {({dirty, errors, isSubmitting, isValid, touched, values, setFieldValue}) => (
-          <Form>
+        {({dirty, errors, isSubmitting, isValid, touched, values, setFieldValue, submitForm}) => (
+          <Form onKeyDown={(event) => handleKeyDown(event, () => !isSubmitting && submitForm())}>
             <S.CommentForm>
               <S.MentionTextareaWrapper>
                 <MentionTextarea
@@ -181,7 +189,12 @@ const Comments: SFC<CommentsProps> = ({className, highlightedCommentId, isPostOw
               <S.ControlsWrapper>
                 <EmojiPicker field="content" setFieldValue={setFieldValue} value={values.content} />
                 {canTip && renderTipCurrencyControl(errors, touched)}
-                <S.SendButton aria-label="Post comment" disabled={!dirty || isSubmitting || !isValid} type="submit">
+                <S.SendButton
+                  aria-label="Post comment"
+                  disabled={!dirty || isSubmitting || !isValid}
+                  title="Post comment (Enter). Shift+Enter for a new line."
+                  type="submit"
+                >
                   {isSubmitting ? <Loader size={12} /> : <MdiIcon path={mdiSend} size="18px" />}
                 </S.SendButton>
               </S.ControlsWrapper>

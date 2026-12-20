@@ -2,11 +2,13 @@ import {Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useS
 import {useSelector} from 'react-redux';
 import {ArrowDown, ArrowLeft, ArrowUp, Hash, Users, X} from 'lucide-react';
 
+import Avatar from 'components/Avatar';
 import {PATH_MESSAGES} from 'constants/paths';
 import {useIsAuthenticated, useWindowSize} from 'hooks';
 import {getOutgoingPosts, getSelf} from 'selectors/state';
 import {SFC} from 'types';
 import {analyticsScrollRoot, analyticsTarget} from 'utils/analyticsAttributes';
+import {getSmallAvatar} from 'utils/avatars';
 
 import Composer from './Composer';
 import FeedSkeleton from './FeedSkeleton';
@@ -20,11 +22,14 @@ import * as S from './Styles';
 import useFeed from './useFeed';
 import useFeedScroll from './useFeedScroll';
 import useOnlineMembers from './useOnlineMembers';
+import useTyping, {getTypingLabel} from './useTyping';
 import useUnread from './useUnread';
 import Welcome from './Welcome';
 
 // Older posts are requested this far ahead of the reader, in pixels, so they are usually there on arrival
 const LOAD_AHEAD = 900;
+// The faces on the button that opens the list of who is online
+const ONLINE_FACES = 3;
 
 const getCountLabel = (count: number, isPartial = false): string =>
   `${count.toLocaleString()}${isPartial ? '+' : ''} new ${count === 1 && !isPartial ? 'post' : 'posts'}`;
@@ -46,7 +51,9 @@ const Feed: SFC = ({className}) => {
   const compact = width <= (isAuthenticated ? 1450 : 960);
   const conversation = useRef<HTMLDivElement>(null);
   const drawer = useRef<HTMLDialogElement>(null);
+  const footer = useRef<HTMLDivElement>(null);
   const latest = messages[messages.length - 1];
+  const typing = getTypingLabel(useTyping(self.id, latest));
   const unreadLine = useRef<HTMLDivElement>(null);
   const {getPosition, highlightedId, isFollowing, jumpToLatest, list, showMessage, trackScroll, viewport} =
     useFeedScroll(ready ? latest?.id : undefined, isAuthenticated && latest?.owner.id === self.id, initialPosition);
@@ -108,6 +115,23 @@ const Feed: SFC = ({className}) => {
       panel.style.paddingBottom = '';
     };
   }, [compact]);
+
+  // Whoever starts typing with nothing selected is writing a post, the way it works in the chats they know
+  useEffect(() => {
+    if (!isAuthenticated) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const isText = event.key.length === 1 && event.key !== ' ';
+      if (!isText || event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return;
+      if (event.target !== document.body && event.target !== viewport.current) return;
+      // Not while something is open over the conversation
+      if (document.querySelector('dialog[open]') || document.getElementById('modal-root')?.childElementCount) return;
+      footer.current?.querySelector('textarea')?.focus();
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isAuthenticated, viewport]);
 
   const handleDrawerOpen = () => {
     setDrawerRequested(true);
@@ -204,6 +228,31 @@ const Feed: SFC = ({className}) => {
     ));
   };
 
+  const renderOnlineButton = () => {
+    const faces = online.members.slice(0, ONLINE_FACES);
+    return (
+      <S.OnlineButton
+        {...analyticsTarget('show_online')}
+        aria-haspopup="dialog"
+        aria-label={online.count === null ? 'Show who is online' : `Show who is online, ${online.count} now`}
+        onClick={handleDrawerOpen}
+        type="button"
+      >
+        {faces.length > 0 && (
+          <S.OnlineFaces aria-hidden>
+            {faces.map((member) => (
+              <Avatar fallbackName={member.username} key={member.id} size="26px" src={getSmallAvatar(member)} />
+            ))}
+          </S.OnlineFaces>
+        )}
+        <S.OnlineIcon $hasFaces={faces.length > 0}>
+          <Users aria-hidden size={20} />
+        </S.OnlineIcon>
+        {online.count !== null && <S.OnlineCount>{online.count.toLocaleString()}</S.OnlineCount>}
+      </S.OnlineButton>
+    );
+  };
+
   const renderSidebar = () => (
     <S.SidebarContent>
       <Members count={online.count} failed={online.failed} members={online.members} retry={online.retry} />
@@ -227,17 +276,7 @@ const Feed: SFC = ({className}) => {
           </S.Title>
           <S.Topic>Public</S.Topic>
           <PeopleSearch />
-          {compact && (
-            <S.OnlineButton
-              aria-haspopup="dialog"
-              aria-label={online.count === null ? 'Show who is online' : `Show who is online, ${online.count} now`}
-              onClick={handleDrawerOpen}
-              type="button"
-            >
-              <Users aria-hidden size={20} />
-              {online.count !== null && <S.OnlineCount>{online.count.toLocaleString()}</S.OnlineCount>}
-            </S.OnlineButton>
-          )}
+          {compact && renderOnlineButton()}
         </S.Header>
         <S.Timeline>
           <S.Viewport
@@ -256,8 +295,23 @@ const Feed: SFC = ({className}) => {
           </S.Viewport>
           {renderMissed()}
           {renderJump()}
+          {typing && (
+            <S.Typing>
+              <S.TypingLine>
+                <S.TypingDots aria-hidden>
+                  <span />
+                  <span />
+                  <span />
+                </S.TypingDots>
+                <S.TypingText>
+                  <strong>{typing.names}</strong>
+                  {typing.rest}
+                </S.TypingText>
+              </S.TypingLine>
+            </S.Typing>
+          )}
         </S.Timeline>
-        <S.Footer>
+        <S.Footer ref={footer}>
           <S.FooterContent>{isAuthenticated ? <Composer onSent={jumpToLatest} /> : <Welcome />}</S.FooterContent>
         </S.Footer>
       </S.Conversation>
