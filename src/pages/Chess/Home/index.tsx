@@ -1,5 +1,5 @@
 import {useSelector} from 'react-redux';
-import {mdiArrowLeft, mdiArrowRight} from '@mdi/js';
+import {mdiArrowRight} from '@mdi/js';
 import Icon from '@mdi/react';
 
 import {useIsAuthenticated} from 'hooks';
@@ -7,10 +7,11 @@ import {getSelf} from 'selectors/state';
 import {ChessMatch} from 'types/chess';
 import {hasGuestGameSession} from 'utils/guestGames';
 
+import ChessNavigation from '../ChessNavigation';
 import Hero from '../Hero';
 import Leaderboard from '../Leaderboard';
 import Rules from '../Rules';
-import {formatMinutes, getPlayerName, RESULT_LABELS, SIDE_LABELS} from '../utils';
+import {formatMinutes, formatRatingDelta, getPlayerName, POOL_LABELS, RESULT_LABELS, SIDE_LABELS} from '../utils';
 
 import * as S from './Styles';
 import useMatchLists from './useMatchLists';
@@ -90,11 +91,17 @@ const GameCard = ({match}: {match: ChessMatch}) => {
 
 const ResultRow = ({match}: {match: ChessMatch}) => {
   const outcome = getOutcome(match);
+  const score = match.your_side && match.ratings?.[match.your_side];
   return (
     <S.ResultRow to={`/chess/matches/${match.id}`}>
       {outcome && <S.Outcome data-outcome={outcome}>{OUTCOME_LABELS[outcome]}</S.Outcome>}
       <S.ResultText>
         <Players match={match} />
+        {match.ratings && score && score.delta !== null && (
+          <S.Rating $delta={score.delta}>
+            {POOL_LABELS[match.ratings.pool]} {score.rating} <span>{formatRatingDelta(score.delta)}</span>
+          </S.Rating>
+        )}
         <S.Terms>
           {getStatus(match)} · {getTerms(match)}
         </S.Terms>
@@ -135,13 +142,9 @@ const Lobby = ({authenticated, selfId}: LobbyProps) => {
   return (
     <S.Page>
       <S.Container>
-        <S.Navigation>
-          <S.TextLink to="/games">
-            <Icon aria-hidden path={mdiArrowLeft} size="16px" />
-            All games
-          </S.TextLink>
+        <ChessNavigation>
           {count > 0 && <S.JumpLink href="#your-games">Your games ({count}) ↓</S.JumpLink>}
-        </S.Navigation>
+        </ChessNavigation>
         <Hero authenticated={authenticated} selfId={selfId} />
         {count > 0 && (
           <div id="your-games" tabIndex={-1}>

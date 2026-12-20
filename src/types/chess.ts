@@ -18,6 +18,7 @@ export interface ChessLastMove {
 }
 
 export interface ChessMatch {
+  ratings?: {pool: ChessGamePool; white: ChessPlayerRating; black: ChessPlayerRating} | null;
   computer_reward?: ComputerReward | null;
   // A guest game belongs to a signed-out visitor's session and is private to it
   guest_mode?: boolean;
@@ -82,4 +83,72 @@ export type ChessAction = 'accept' | 'cancel' | 'decline' | 'move' | 'rematch' |
 
 export interface ChessState {
   matchesById: Record<number, ChessMatch>;
+}
+
+export type ChessGamePool = 'blitz' | 'rapid' | 'classical';
+export type ChessPool = ChessGamePool | 'puzzles';
+
+interface ChessPlayerRating {
+  rating: number;
+  delta: number | null;
+}
+
+export interface ChessRatingPoint {
+  date: string;
+  rating: number;
+}
+
+export interface ChessRatingResult extends ChessRatingPoint {
+  delta: number;
+  result: 'win' | 'loss' | 'draw';
+  opponent: string;
+  opponent_rating: number;
+  match_id: number | null;
+}
+
+export interface ChessPoolStats {
+  rating: number;
+  peak: number;
+  games: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  history: ChessRatingPoint[];
+  recent: ChessRatingResult[];
+}
+
+export interface ChessTrainingStats {
+  streak: number;
+  best_streak: number;
+  solved_today: number;
+  daily_goal: number;
+}
+
+export interface ChessProgress {
+  pools: Record<ChessPool, ChessPoolStats>;
+  training: ChessTrainingStats;
+}
+
+export interface ChessPuzzlePosition {
+  board: string[];
+  check: ChessSide | null;
+  legal_moves: string[];
+  move: string | null;
+  san: string | null;
+}
+
+export interface ChessPuzzle {
+  id: number;
+  ply: number;
+  rated: boolean;
+  status: 'active' | 'solved' | 'missed';
+  side: ChessSide;
+  goal: string;
+  theme: string;
+  difficulty: number;
+  position: ChessPuzzlePosition;
+  solution: ChessPuzzlePosition[] | null;
+  rating: number;
+  delta: number | null;
+  training: ChessTrainingStats;
 }

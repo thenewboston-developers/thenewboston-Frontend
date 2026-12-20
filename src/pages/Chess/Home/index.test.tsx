@@ -104,6 +104,8 @@ it('offers a free game to guests, keeps challenges private and lists only public
   );
   expect(container.querySelector('a[href="/chess/matches/42"]')).toHaveTextContent('Watch live');
   expect(container).toHaveTextContent('How to play Chess');
+  expect(container.querySelector('a[href="/chess/puzzles"]')).toHaveTextContent('Puzzles');
+  expect(container.querySelector('a[href="/chess/progress"]')).toHaveTextContent('Progress');
   expect(container).toHaveTextContent('chess rewards');
   await click('[value="human"]');
   expect(container).toHaveTextContent('Sign In');
@@ -253,7 +255,13 @@ it('loads paginated invitations, turn details and past results', async () => {
       return Promise.resolve({
         ...emptyPage,
         results: [
-          {...match, id: 3, status: 'finished', winner: 'white'},
+          {
+            ...match,
+            id: 3,
+            status: 'finished',
+            winner: 'white',
+            ratings: {pool: 'rapid', white: {rating: 1224, delta: 24}, black: {rating: 1176, delta: -24}},
+          },
           {...match, id: 4, status: 'finished', winner: null},
         ],
       });
@@ -267,6 +275,7 @@ it('loads paginated invitations, turn details and past results', async () => {
   expect(row(2)).toHaveTextContent('Awaiting reply');
   expect(row(42)).toHaveTextContent('White to move · Last move Nf6');
   expect(row(3)).toHaveTextContent('Alice won');
+  expect(row(3)).toHaveTextContent('Rapid 1224 +24');
   expect(row(4)).toHaveTextContent('Draw');
   expect(container).toHaveTextContent('Your games (3)');
 });

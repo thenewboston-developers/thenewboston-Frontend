@@ -31,10 +31,12 @@ import * as S from './Styles';
 import {
   formatClock,
   formatMinutes,
+  formatRatingDelta,
   getErrorMessage,
   getOpponent,
   getPlayerName,
   getPlayerSide,
+  POOL_LABELS,
   RESULT_LABELS,
   SIDE_LABELS,
 } from './utils';
@@ -141,7 +143,7 @@ const Match = () => {
   const board = match?.board;
   const history = match?.history;
   const moves = match?.moves;
-  const modeLabel = match?.mode === 'computer' ? `${DIFFICULTY_LABELS[match.difficulty]} computer` : 'Head to head';
+  const modeLabel = match?.ratings ? `Rated ${POOL_LABELS[match.ratings.pool]}` : 'Head to head';
   const total = history?.length ?? 0;
 
   // Every earlier position, when the moves that led to this one are all known
@@ -371,7 +373,7 @@ const Match = () => {
     const host = getPlayerName(current, current.host_side);
     return (
       <M.StatusCard>
-        <S.Eyebrow>Challenge</S.Eyebrow>
+        <S.Eyebrow>{current.ratings ? `Rated ${POOL_LABELS[current.ratings.pool]} challenge` : 'Challenge'}</S.Eyebrow>
         <S.TitleSmall>
           {isParticipant && !isHost ? `A challenge from ${host}` : 'Waiting for your opponent'}
         </S.TitleSmall>
@@ -449,6 +451,7 @@ const Match = () => {
   };
 
   const renderResult = (current: ChessMatch) => {
+    const rating = side && current.ratings?.[side];
     const rematchLabel = current.mode === 'computer' ? 'Play again' : 'Offer rematch';
     const {winner} = current;
     return (
@@ -475,6 +478,18 @@ const Match = () => {
           outcome={getGameResultOutcome(winner, side)}
           title={winner ? `${getPlayerName(current, winner)} wins` : 'The game is a draw'}
         >
+          {current.ratings && rating && rating.delta !== null && (
+            <M.RatingLink to={`/chess/progress?pool=${current.ratings.pool}`}>
+              <div>
+                <S.Eyebrow>{POOL_LABELS[current.ratings.pool]} Elo</S.Eyebrow>
+                <strong>
+                  {rating.rating}{' '}
+                  <M.RatingChange $delta={rating.delta}>{formatRatingDelta(rating.delta)}</M.RatingChange>
+                </strong>
+              </div>
+              View progress →
+            </M.RatingLink>
+          )}
           {current.mode === 'computer' && isParticipant && (
             <ComputerRewardNotice guest={current.guest_mode} reward={current.computer_reward} subdued />
           )}
@@ -619,6 +634,7 @@ const Match = () => {
       lead={Math.max(0, playerSide === 'white' ? balance : -balance)}
       name={getPlayerName(match, playerSide)}
       player={match[playerSide]}
+      ratings={match.ratings}
       self={side === playerSide}
       side={playerSide}
     />
@@ -633,7 +649,10 @@ const Match = () => {
             Chess lobby
           </S.TextLink>
           <M.Facts>
-            <span>{isParticipant ? modeLabel : 'Spectating'}</span>
+            <span>
+              {!isParticipant && 'Spectating · '}
+              {match.mode === 'computer' ? `${DIFFICULTY_LABELS[match.difficulty]} computer · Unrated` : modeLabel}
+            </span>
             <span>{formatMinutes(match.time_limit_seconds)}</span>
             {match.stake_amount > 0 && <span>{match.stake_amount.toLocaleString()} TNB each</span>}
           </M.Facts>

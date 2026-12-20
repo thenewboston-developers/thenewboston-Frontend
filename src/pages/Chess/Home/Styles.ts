@@ -7,7 +7,7 @@ import UMiniBoard from '../MiniBoard';
 import {boardPanel, caption, chess, focusRing, placeholder} from '../theme';
 
 export {Notices, SideDot} from '../MatchStyles';
-export {Button, Container, Detail, Navigation, Page, TextLink} from '../Styles';
+export {Button, Container, Detail, Page} from '../Styles';
 
 export const Action = styled.span<{$urgent?: boolean}>`
   align-items: center;
@@ -180,6 +180,18 @@ export const Players = styled.strong`
     color: ${chess.quiet};
     font-size: 12px;
     font-weight: ${fonts.weight.regular};
+  }
+`;
+
+export const Rating = styled.span<{$delta: number}>`
+  color: ${chess.ivory};
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  font-weight: ${fonts.weight.semiBold};
+
+  > span {
+    color: ${({$delta}) => ($delta < 0 ? chess.rose : chess.mint)};
+    margin-left: 3px;
   }
 `;
 

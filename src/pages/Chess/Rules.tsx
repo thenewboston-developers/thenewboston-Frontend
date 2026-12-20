@@ -140,6 +140,20 @@ const Rules = () => (
           </S.RulesPiece>
         ))}
       </S.RulesPieces>
+      <h3>Ratings and progress</h3>
+      <p>
+        Games against another member count toward your <strong>Blitz</strong> (5 minutes), <strong>Rapid</strong> (10 or
+        15 minutes) or <strong>Classical</strong> (30 minutes) rating. Resignations and timeouts count too. Computer
+        games and challenges that never start are unrated.
+      </p>
+      <p>
+        Each Elo rating starts at 1200 and changes faster for the first 10 results. Beating a stronger opponent earns
+        more points. A draw can earn points against a stronger player or cost points against a weaker one.
+      </p>
+      <p>
+        <strong>Puzzles</strong> have their own rating. Solve the entire line on your first try to earn points. A wrong
+        move or revealing the solution counts as a miss. You can replay the puzzle for practice.
+      </p>
       <h3>Good to know</h3>
       <S.RulesNotes>
         <p>
