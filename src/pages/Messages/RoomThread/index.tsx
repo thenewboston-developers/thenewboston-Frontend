@@ -1,12 +1,11 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {useSelector} from 'react-redux';
-import {Link} from 'react-router-dom';
 import {ArrowDown, ArrowLeft, Info, LockKeyhole} from 'lucide-react';
 
 import {markRoomRead, setRoomModerator} from 'api/rooms';
 import {DropdownMenuOption} from 'components/DropdownMenu';
 import Loader from 'components/Loader';
-import {PATH_AUTHENTICATION, PATH_MESSAGES} from 'constants/paths';
+import {PATH_MESSAGES} from 'constants/paths';
 import {ToastType} from 'enums';
 import ConfirmationModal from 'modals/ConfirmationModal';
 import {getDayLabel} from 'pages/Feed/messages';
@@ -15,12 +14,11 @@ import {getSelf} from 'selectors/state';
 import {PostImage, SFC} from 'types';
 import {ConversationUser, DirectMessage, DirectMessageTransfer} from 'types/directMessages';
 import {Room, RoomRestriction} from 'types/rooms';
-import {getAuthenticationPath} from 'utils/authentication';
 import {getDirectMessageError} from 'utils/directMessages';
-import {getRoomPath} from 'utils/rooms';
 import {displayErrorToast, displayToast} from 'utils/toasts';
 
 import ChannelAvatar from '../ChannelAvatar';
+import ChannelSidebar from '../ChannelSidebar';
 import ReportDialog from '../RoomModeration/ReportDialog';
 import RestrictDialog from '../RoomModeration/RestrictDialog';
 import {getMemberRank, getRestrictionEnd, getRoleBadge, getViewerRank, OWNER_RANK} from '../RoomModeration/utils';
@@ -35,9 +33,11 @@ import * as S from './Styles';
 import useRoomMessages from './useRoomMessages';
 
 export interface RoomThreadProps {
+  compact: boolean;
   isJoining: boolean;
   onDetails(): void;
   onJoin?(): void;
+  onLeave(): void;
   onRead(roomId: number): void;
   // Reads the room again: who moderates it, and what holds the reader back in it
   onRefresh(): void;
@@ -56,9 +56,11 @@ const MAX_DELAY = 2 ** 31 - 1;
 
 const RoomThread: SFC<RoomThreadProps> = ({
   className,
+  compact,
   isJoining,
   onDetails,
   onJoin,
+  onLeave,
   onRead,
   onRefresh,
   onUnavailable,
@@ -275,15 +277,6 @@ const RoomThread: SFC<RoomThreadProps> = ({
   };
 
   const renderFooter = () => {
-    if (!onJoin) {
-      return (
-        <Timeline.Blocked>
-          <Link to={getAuthenticationPath(PATH_AUTHENTICATION.SIGN_IN, getRoomPath(room.id))}>
-            Sign in to join this channel
-          </Link>
-        </Timeline.Blocked>
-      );
-    }
     if (restriction) {
       return (
         <Timeline.Blocked role="status">
@@ -292,17 +285,9 @@ const RoomThread: SFC<RoomThreadProps> = ({
         </Timeline.Blocked>
       );
     }
-    if (!room.is_member) {
-      return (
-        <Timeline.Blocked>
-          Join to send messages.
-          <S.Join disabled={isJoining} onClick={onJoin} type="button">
-            {isJoining ? 'Joining…' : 'Join channel'}
-          </S.Join>
-        </Timeline.Blocked>
-      );
-    }
-    return history ? <Composer onSend={handleSend} roomId={room.id} username={name} /> : null;
+    return onJoin && room.is_member && history ? (
+      <Composer onSend={handleSend} roomId={room.id} username={name} />
+    ) : null;
   };
 
   const renderHeader = () => (
@@ -320,14 +305,9 @@ const RoomThread: SFC<RoomThreadProps> = ({
         <S.Text>
           <Thread.Name>{room.name}</Thread.Name>
           <S.Subtitle $isTyping={false}>
-            {isChannel && room.description ? (
-              room.description
-            ) : (
-              <>
-                {isChannel ? 'Public channel' : 'Private group'} · {room.member_count.toLocaleString()}{' '}
-                {room.member_count === 1 ? 'member' : 'members'}
-              </>
-            )}
+            {isChannel
+              ? room.description || 'Public channel'
+              : `Private group · ${room.member_count.toLocaleString()} ${room.member_count === 1 ? 'member' : 'members'}`}
           </S.Subtitle>
         </S.Text>
         {/* Only the moderators of a channel are told what was reported in it */}
@@ -374,9 +354,14 @@ const RoomThread: SFC<RoomThreadProps> = ({
 
   if (unavailable) return null;
 
-  return (
+  const footer = renderFooter();
+  const sidebar = isChannel && (
+    <ChannelSidebar compact={compact} isJoining={isJoining} onJoin={onJoin} onLeave={onLeave} room={room} />
+  );
+  const thread = (
     <Thread.Container className={className}>
       {renderHeader()}
+      {compact && sidebar}
       {failed ? (
         <Timeline.Blocked role="alert">
           Couldn’t load messages.
@@ -411,7 +396,7 @@ const RoomThread: SFC<RoomThreadProps> = ({
           </Timeline.Jump>
         ) : null}
       </Timeline.Container>
-      <Timeline.Footer>{renderFooter()}</Timeline.Footer>
+      {footer && <Timeline.Footer>{footer}</Timeline.Footer>}
       {deletingId ? (
         <ConfirmationModal
           close={() => setDeletingId(null)}
@@ -423,6 +408,13 @@ const RoomThread: SFC<RoomThreadProps> = ({
       ) : null}
       {renderDialog()}
     </Thread.Container>
+  );
+
+  return (
+    <S.Layout>
+      {thread}
+      {!compact && sidebar}
+    </S.Layout>
   );
 };
 

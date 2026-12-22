@@ -24,17 +24,22 @@ jest.mock('store', () => ({}));
 jest.mock('utils/toasts', () => ({displayErrorToast: jest.fn()}));
 jest.mock('./Saved', () => () => <main>My bookmarks</main>);
 jest.mock('./Thread', () => ({userId}: {userId: number}) => <main>Personal thread {userId}</main>);
-jest.mock('./RoomThread', () => ({room, onDetails, onJoin, revision}: RoomThreadProps) => (
-  <main>
+jest.mock('./RoomThread', () => ({compact, isJoining, onDetails, onJoin, onLeave, revision, room}: RoomThreadProps) => (
+  <main data-layout={compact ? 'compact' : 'wide'}>
     {room.kind} {room.name} revision {revision} {room.description}
     {room.is_member && (
       <button onClick={onDetails} type="button">
         Details
       </button>
     )}
+    {room.is_member && room.kind === 'channel' && (
+      <button aria-label="Leave channel" onClick={onLeave} type="button">
+        Leave
+      </button>
+    )}
     {!room.is_member && onJoin && (
-      <button onClick={onJoin} type="button">
-        Join
+      <button disabled={isJoining} onClick={onJoin} type="button">
+        {isJoining ? 'Joining…' : 'Join'}
       </button>
     )}
   </main>
@@ -228,6 +233,57 @@ it('opens the list on phones and lets members preview and join a channel from th
   expect(joinRoom).toHaveBeenCalledWith(3);
   expect(main()).not.toHaveTextContent('Join');
   expect(container.querySelector('[aria-current="page"]')).toHaveTextContent('help');
+});
+
+it.each<[number, string]>([
+  [375, 'compact'],
+  [1279, 'compact'],
+  [1280, 'wide'],
+])('clears a pending leave after remote membership loss at width %s', async (width, layout) => {
+  const joined = {...mockChannel, is_member: true};
+  jest.mocked(useWindowSize).mockReturnValue({height: 800, width});
+  jest.mocked(getRoom).mockResolvedValueOnce(joined);
+  await mount('/messages/rooms/3');
+  expect(main()).toHaveAttribute('data-layout', layout);
+  await click('[aria-label="Leave channel"]');
+  expect(container.querySelector('[data-dialog="leave"]')).not.toBeNull();
+  announceRoomChange({change: 'membership', kind: 'channel', room_id: 3});
+  await tick();
+  expect(container.querySelector('[data-dialog]')).toBeNull();
+  jest.mocked(joinRoom).mockResolvedValueOnce(joined);
+  await click('main button');
+  expect(main()).toHaveTextContent('Leave');
+  expect(container.querySelector('[data-dialog]')).toBeNull();
+});
+
+it('keeps pending joins scoped to their channel and handles a return before the response arrives', async () => {
+  const art = {...mockChannel, id: 4, name: 'art'};
+  const joined = {...mockChannel, is_member: true};
+  let finishJoin!: (room: Room) => void;
+  jest.mocked(getRoom).mockImplementation(async (id) => (id === art.id ? art : mockChannel));
+  jest
+    .mocked(joinRoom)
+    .mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishJoin = resolve;
+      }),
+    )
+    .mockResolvedValueOnce({...art, is_member: true});
+  await mount('/messages/rooms/3');
+  await click('main button');
+  expect(main()!.querySelector('button')).toBeDisabled();
+  await act(async () => navigate('/messages/rooms/4'));
+  expect(main()!.querySelector('button')).toBeEnabled();
+  await click('main button');
+  expect(main()).toHaveTextContent('channel art');
+  expect(main()).toHaveTextContent('Leave');
+  await act(async () => navigate('/messages/rooms/3'));
+  expect(main()).toHaveTextContent('Joining…');
+  jest.mocked(getRoom).mockResolvedValueOnce(joined);
+  await act(async () => finishJoin(joined));
+  expect(main()).toHaveTextContent('channel help');
+  expect(main()).toHaveTextContent('Leave');
+  expect(jest.mocked(joinRoom).mock.calls).toEqual([[3], [4]]);
 });
 
 it('uses a saved channel immediately even if an older detail request finishes later', async () => {

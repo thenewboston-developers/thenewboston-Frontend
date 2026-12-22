@@ -2,6 +2,7 @@ import {act} from 'react';
 import {createRoot, Root} from 'react-dom/client';
 import {MemoryRouter} from 'react-router-dom';
 
+import {getPopularPosts} from 'api/posts';
 import {
   createRoomImage,
   deleteRoomMessage,
@@ -16,6 +17,9 @@ import {announceRoomChange} from 'utils/rooms';
 
 import RoomThread from './index';
 
+jest.mock('api/posts', () => ({getPopularPosts: jest.fn()}));
+jest.mock('pages/Feed/useOnlineMembers', () => () => ({count: 0, failed: false, members: [], retry: jest.fn()}));
+jest.mock('pages/Feed/WhatsNew', () => () => <div>What’s new for you</div>);
 jest.mock('api/postImages', () => ({createPostImage: jest.fn()}));
 jest.mock('api/rooms', () => ({
   createRoomImage: jest.fn(),
@@ -85,6 +89,7 @@ describe('RoomThread', () => {
   let root: Root;
   const onDetails = jest.fn();
   const onJoin = jest.fn();
+  const onLeave = jest.fn();
   const onRead = jest.fn();
   const onRefresh = jest.fn();
   const onUnavailable = jest.fn();
@@ -95,15 +100,17 @@ describe('RoomThread', () => {
     )!;
   const ids = () =>
     Array.from(container.querySelectorAll<HTMLElement>('[data-message]'), (node) => Number(node.dataset.message));
-  const render = (room: Room = group, revision = 0, guest = false) =>
+  const render = (room: Room = group, revision = 0, guest = false, compact = false, isJoining = false) =>
     act(async () =>
       root.render(
         <MemoryRouter future={{v7_relativeSplatPath: true, v7_startTransition: true}}>
           <RoomThread
-            isJoining={false}
+            compact={compact}
+            isJoining={isJoining}
             key={room.id}
             onDetails={onDetails}
             onJoin={guest ? undefined : onJoin}
+            onLeave={onLeave}
             onRead={onRead}
             onRefresh={onRefresh}
             onUnavailable={onUnavailable}
@@ -122,6 +129,17 @@ describe('RoomThread', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
+    jest.mocked(getPopularPosts).mockResolvedValue([
+      {
+        comment_count: 0,
+        content: 'A popular post',
+        cover_image: null,
+        created_date: new Date('2026-12-18T10:00:00Z'),
+        id: 1,
+        like_count: 10,
+        owner: message(1).sender,
+      },
+    ]);
     jest.mocked(getRoomMessages).mockResolvedValue(page(message(1), message(2, 3)));
     jest.mocked(markRoomRead).mockResolvedValue(undefined);
     sessionStorage.clear();
@@ -140,6 +158,8 @@ describe('RoomThread', () => {
     const visibility = jest.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
     await render({...group, has_unread: true});
     expect(container).toHaveTextContent('Private group · 3 members');
+    expect(container.querySelector('aside, dialog')).toBeNull();
+    expect(getPopularPosts).not.toHaveBeenCalled();
     expect(container.querySelector('[data-message="1"]')).toHaveTextContent('person2');
     expect(container.querySelectorAll('[data-message="1"] a[href="/profile/2"]')).toHaveLength(2);
     expect(container.querySelector('[data-message="2"]')).toHaveTextContent('person3');
@@ -217,14 +237,78 @@ describe('RoomThread', () => {
     expect(image()).toHaveAttribute('src', '/replacement.jpg');
     await render({...channel, avatar: null, description: ''}, 0, true);
     expect(header.querySelector('.lucide-hash')).not.toBeNull();
-    expect(header).toHaveTextContent('Public channel · 3 members');
+    expect(header).toHaveTextContent('Public channel');
+    expect(container.querySelector('aside')).toHaveTextContent('3 members');
     expect(getRoomMessages).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the public profile and membership alongside the thread, independently of site-wide activity', async () => {
+    const channel: Room = {
+      ...group,
+      avatar: '/games.jpg',
+      description: 'Daily <b>games</b>\nAll levels welcome!',
+      is_member: false,
+      kind: 'channel',
+      member_count: 0,
+      name: 'games',
+      owner: null,
+    };
+    await render(channel);
+    const rail = container.querySelector('aside')!;
+    const about = rail.querySelector('[aria-label="About #games"]')!;
+    expect(about.querySelector('img')).toHaveAttribute('src', '/games.jpg');
+    expect(about.querySelector('p')?.textContent).toBe(channel.description);
+    expect(about.querySelector('b')).toBeNull();
+    expect(about).toHaveTextContent('0 members');
+    expect(rail).toHaveTextContent('What’s new for you');
+    expect(rail).toHaveTextContent('Online');
+    expect(rail.querySelector('a[href="/posts/1"]')).toHaveTextContent('A popular post');
+    expect(about).toContainElement(button('Join channel'));
+    await render(channel, 0, false, false, true);
+    expect(button('Joining…')).toBeDisabled();
+    await render({...channel, description: 'Updated topic', is_member: true, member_count: 1});
+    expect(about).toHaveTextContent('Updated topic');
+    expect(about).toHaveTextContent('1 member');
+    expect(about).not.toHaveTextContent('1 members');
+    expect(button('Join channel')).toBeUndefined();
+    await act(async () => button('Leave channel').click());
+    expect(onLeave).toHaveBeenCalledTimes(1);
+    expect(getRoomMessages).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the action visible on phones and loads site activity only when the member count is opened', async () => {
+    const channel: Room = {...group, description: 'Weekly challenges', kind: 'channel', name: 'games'};
+    await render(channel, 0, false, true);
+    const drawer = container.querySelector('dialog')!;
+    drawer.showModal = jest.fn();
+    drawer.close = jest.fn();
+    expect(container.querySelector('aside')).toBeNull();
+    expect(getPopularPosts).not.toHaveBeenCalled();
+    expect(button('Leave channel')).toBeDefined();
+    expect(drawer).not.toHaveTextContent('Leave channel');
+    await act(async () => button('3 members').click());
+    expect(drawer.showModal).toHaveBeenCalledTimes(1);
+    expect(drawer).toHaveTextContent('Weekly challenges');
+    expect(drawer).toHaveTextContent('What’s new for you');
+    expect(drawer).toHaveTextContent('Online');
+    expect(drawer).toHaveTextContent('Popular this week');
+    await act(async () => drawer.querySelector<HTMLButtonElement>('[aria-haspopup="dialog"]')!.click());
+    expect(drawer.close).toHaveBeenCalledTimes(1);
+    expect(onLeave).toHaveBeenCalledTimes(1);
+    await act(async () => drawer.dispatchEvent(new Event('close')));
+    expect(drawer).not.toHaveTextContent('Online');
+    await render({...channel, is_member: false}, 0, false, true);
+    await act(async () => button('3 members').click());
+    await act(async () => drawer.querySelector<HTMLButtonElement>('section button')!.click());
+    expect(drawer.close).toHaveBeenCalledTimes(2);
+    expect(onJoin).toHaveBeenCalledTimes(1);
   });
 
   it('shows guests channel history and a sign-in link that returns to the same channel', async () => {
     await render({...group, is_member: false, kind: 'channel', name: 'games'}, 0, true);
     expect(ids()).toEqual([1, 2]);
-    expect(container.querySelector('a[href^="/sign-in"]')).toHaveAttribute(
+    expect(container.querySelector('aside')).not.toHaveTextContent('What’s new for you');
+    expect(container.querySelector('aside a[href^="/sign-in"]')).toHaveAttribute(
       'href',
       '/sign-in?next=%2Fmessages%2Frooms%2F7',
     );
@@ -485,6 +569,7 @@ describe('RoomThread', () => {
 
       expect(container.querySelector('textarea')).toBeNull();
       expect(container).toHaveTextContent('You are muted in this channel until');
+      expect(button('Leave channel')).toBeDefined();
       expect(container).toHaveTextContent('Reason: Off topic');
       // What was written before can be taken back, not rewritten
       expect(labels(1)).toEqual(['Delete']);

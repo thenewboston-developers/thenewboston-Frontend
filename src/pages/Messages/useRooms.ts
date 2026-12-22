@@ -14,7 +14,7 @@ const REFRESH_INTERVAL = 60000;
 const useRooms = (activeId: number | null, isGuest: boolean) => {
   const [detail, setDetail] = useState<Room | null>(null);
   const [failed, setFailed] = useState(false);
-  const [joining, setJoining] = useState<number | null>(null);
+  const [joining, setJoining] = useState<number[]>([]);
   const [listFailed, setListFailed] = useState(false);
   const [revision, setRevision] = useState(0);
   const [rooms, setRooms] = useState<Room[]>([]);
@@ -171,17 +171,21 @@ const useRooms = (activeId: number | null, isGuest: boolean) => {
   };
 
   const handleJoin = async () => {
-    if (!activeId || joining !== null) return;
-    setJoining(activeId);
+    if (!activeId || joining.includes(activeId)) return;
+    setJoining((pending) => [...pending, activeId]);
     const request = detailRequest.current;
     try {
       const result = await joinRoom(activeId);
-      if (request === detailRequest.current && !request?.controller.signal.aborted) setDetail(result);
+      if (detailRequest.current?.id === activeId && !detailRequest.current.controller.signal.aborted) {
+        if (request === detailRequest.current) setDetail(result);
+        // A refresh or a trip to another channel may have loaded the old membership while joining.
+        else loadDetail();
+      }
       loadList();
     } catch (error) {
       displayErrorToast(getDirectMessageError(error, 'Couldn’t join this channel. Please try again.'));
     } finally {
-      setJoining(null);
+      setJoining((pending) => pending.filter((id) => id !== activeId));
     }
   };
 
@@ -193,7 +197,7 @@ const useRooms = (activeId: number | null, isGuest: boolean) => {
     handleChanged,
     handleJoin,
     handleUnavailable,
-    isJoining: joining !== null,
+    isJoining: activeId !== null && joining.includes(activeId),
     listFailed,
     loadList,
     refresh,

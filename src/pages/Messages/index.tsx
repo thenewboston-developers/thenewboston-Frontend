@@ -58,6 +58,11 @@ const Chats: SFC<{isGuest?: boolean}> = ({className, isGuest = false}) => {
     setIsComposing(false);
   }, [pathname]);
 
+  // A membership change from another session also dismisses a pending confirmation.
+  useEffect(() => {
+    if (dialog === 'leave' && !room?.is_member) setDialog(null);
+  }, [dialog, room?.is_member]);
+
   const handleLeave = () => {
     setDialog(null);
     loadList();
@@ -74,10 +79,12 @@ const Chats: SFC<{isGuest?: boolean}> = ({className, isGuest = false}) => {
     if (room)
       return (
         <RoomThread
+          compact={width < 1280}
           isJoining={isJoining}
           key={room.id}
           onDetails={() => setDialog('details')}
           onJoin={isGuest ? undefined : handleJoin}
+          onLeave={() => setDialog('leave')}
           onRead={loadList}
           onRefresh={refresh}
           onUnavailable={handleUnavailable}
@@ -143,7 +150,7 @@ const Chats: SFC<{isGuest?: boolean}> = ({className, isGuest = false}) => {
               onCreateChannel={() => setDialog('channel')}
               onLeave={handleLeave}
               onSelect={handleSelect}
-              room={dialog === 'details' ? (room ?? undefined) : undefined}
+              room={dialog === 'details' || dialog === 'leave' ? (room ?? undefined) : undefined}
             />
           )}
         </Suspense>

@@ -32,7 +32,7 @@ import MemberPicker from './MemberPicker';
 import * as S from './Styles';
 
 export interface RoomDialogProps {
-  mode: 'browse' | 'channel' | 'details' | 'group';
+  mode: 'browse' | 'channel' | 'details' | 'group' | 'leave';
   onChanged(room?: Room): void;
   onClose(): void;
   onCreateChannel(): void;
@@ -149,7 +149,7 @@ const CreateOrManageRoom: SFC<RoomDialogProps> = ({mode, onChanged, onClose, onL
           <Button
             color={ButtonColor.secondary}
             disabled={pending}
-            onClick={() => askConfirmation(null)}
+            onClick={mode === 'leave' ? onClose : () => askConfirmation(null)}
             text="Cancel"
           />
           <Button
@@ -437,6 +437,7 @@ const CreateOrManageRoom: SFC<RoomDialogProps> = ({mode, onChanged, onClose, onL
   );
 
   const renderRoom = (current: Room) => {
+    if (mode === 'leave') return renderConfirm(current, 'leave');
     if (confirm) return renderConfirm(current, confirm);
     if (canEdit && channelDraft) return renderEdit(current, channelDraft);
     if (viewerRank === 0) return renderDetails(current);
@@ -485,8 +486,9 @@ const RoomDialog: SFC<RoomDialogProps> = (props) => {
   const {mode, onClose, onCreateChannel, onSelect, room} = props;
   if (mode === 'browse')
     return <ChannelDirectory onClose={onClose} onCreateChannel={onCreateChannel} onSelect={onSelect} />;
-  if (mode === 'details' && !room) return null;
-  return <CreateOrManageRoom key={room?.id ?? mode} {...props} room={mode === 'details' ? room : undefined} />;
+  if (mode === 'leave' && (room?.kind !== 'channel' || !room.is_member)) return null;
+  if (mode === 'details' || mode === 'leave') return room ? <CreateOrManageRoom key={room.id} {...props} /> : null;
+  return <CreateOrManageRoom key={mode} {...props} room={undefined} />;
 };
 
 export default RoomDialog;

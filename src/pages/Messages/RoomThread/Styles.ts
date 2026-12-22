@@ -46,29 +46,11 @@ export const Emblem = styled.span`
   width: 40px;
 `;
 
-export const Join = styled.button`
-  background: ${colors.palette.blue[500]};
-  border: none;
-  border-radius: ${radii.pill};
-  color: ${colors.white};
-  cursor: pointer;
-  font: inherit;
-  font-weight: ${fonts.weight.semiBold};
-  padding: 10px 18px;
-
-  &:hover:not(:disabled) {
-    background: ${colors.palette.blue[800]};
-  }
-
-  &:disabled {
-    cursor: default;
-    opacity: 0.6;
-  }
-
-  &:focus-visible {
-    box-shadow: ${shadows.focusRing};
-    outline: none;
-  }
+export const Layout = styled.div`
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
 `;
 
 // Reported messages that wait for a moderator, on the button that leads to them
