@@ -18,6 +18,7 @@ import {GamingStanding, GamingTournament, UserGaming} from 'types';
 
 export interface GameInfo {
   art?: string;
+  canChallenge?: boolean;
   name: string;
   // Where the game is played
   path?: string;
@@ -25,18 +26,23 @@ export interface GameInfo {
 
 // The games a record can name, by the key the server gives them
 const GAMES: Record<string, GameInfo> = {
-  backgammon: {art: backgammonThumbnail, name: 'Backgammon', path: '/backgammon/home'},
-  battleship: {art: shoalSurveyThumbnail, name: 'Shoal Survey', path: '/shoal-survey/home'},
+  backgammon: {art: backgammonThumbnail, canChallenge: true, name: 'Backgammon', path: '/backgammon/home'},
+  battleship: {art: shoalSurveyThumbnail, canChallenge: true, name: 'Shoal Survey', path: '/shoal-survey/home'},
   blackjack: {art: blackjackThumbnail, name: 'Blackjack', path: '/blackjack/home'},
-  checkers: {art: checkersThumbnail, name: 'Checkers', path: '/checkers/home'},
-  chess: {art: chessThumbnail, name: 'Chess', path: '/chess/home'},
-  connect_five: {art: connectFiveThumbnail, name: 'Connect Five', path: '/connect-five/home'},
-  dots_and_boxes: {art: dotsAndBoxesThumbnail, name: 'Dots and Boxes', path: '/dots-and-boxes/home'},
-  hex: {art: hexThumbnail, name: 'Hex', path: '/hex/home'},
+  checkers: {art: checkersThumbnail, canChallenge: true, name: 'Checkers', path: '/checkers/home'},
+  chess: {art: chessThumbnail, canChallenge: true, name: 'Chess', path: '/chess/home'},
+  connect_five: {art: connectFiveThumbnail, canChallenge: true, name: 'Connect Five', path: '/connect-five/home'},
+  dots_and_boxes: {
+    art: dotsAndBoxesThumbnail,
+    canChallenge: true,
+    name: 'Dots and Boxes',
+    path: '/dots-and-boxes/home',
+  },
+  hex: {art: hexThumbnail, canChallenge: true, name: 'Hex', path: '/hex/home'},
   let_it_ride: {art: lanternFiveThumbnail, name: 'Lantern Five', path: '/lantern-five/home'},
-  mancala: {art: mancalaThumbnail, name: 'Mancala', path: '/mancala/home'},
+  mancala: {art: mancalaThumbnail, canChallenge: true, name: 'Mancala', path: '/mancala/home'},
   plinko: {art: lumenSwitchbackThumbnail, name: 'Lumen Switchback', path: '/lumen-switchback/home'},
-  reversi: {art: reversiThumbnail, name: 'Reversi', path: '/reversi/home'},
+  reversi: {art: reversiThumbnail, canChallenge: true, name: 'Reversi', path: '/reversi/home'},
   roulette: {art: rouletteThumbnail, name: 'Roulette', path: '/roulette/home'},
   slots: {art: slotsThumbnail, name: 'Slots', path: '/slots/home'},
   texas_holdem: {art: texasHoldemThumbnail, name: "Texas Hold'em", path: '/texas-holdem/home'},

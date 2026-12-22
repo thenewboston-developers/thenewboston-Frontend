@@ -18,6 +18,7 @@ import {
 } from 'api/connectFive';
 import Avatar from 'components/Avatar';
 import GameInvite from 'components/GameInvite';
+import withProfileChallenge, {ChallengeProps} from 'components/withProfileChallenge';
 import {ConnectFiveChallengeStatus, ConnectFiveMatchStatus} from 'enums';
 import {useIsAuthenticated} from 'hooks';
 import {
@@ -177,7 +178,7 @@ const PlayerAvatar = ({side, size = 40, src}: {side: PlayerSide; size?: number; 
   </S.PlayerAvatar>
 );
 
-const ConnectFiveHome: SFC = ({className}) => {
+const ConnectFiveHome: SFC<ChallengeProps> = ({challengeRef, className, initialOpponent}) => {
   const [activeMatchesPage, setActiveMatchesPage] = useState(1);
   const [completedMatchesPage, setCompletedMatchesPage] = useState(1);
   const [eloError, setEloError] = useState<string | null>(null);
@@ -684,24 +685,34 @@ const ConnectFiveHome: SFC = ({className}) => {
 
   const renderChallengePanel = () => {
     return (
-      <S.Panel aria-labelledby="challenge-player">
+      <S.Panel aria-labelledby="challenge-player" ref={challengeRef} tabIndex={-1}>
         <S.PanelHeader>
           <RivalryEmblem />
           <div>
             <S.Eyebrow>Start a rivalry</S.Eyebrow>
             <S.PanelTitle id="challenge-player" tabIndex={-1}>
-              Challenge a player
+              {initialOpponent ? 'Connect Five challenge' : 'Challenge a player'}
             </S.PanelTitle>
           </div>
         </S.PanelHeader>
-        <GameInvite game="connect_five" />
-        <S.Lead>Or choose a member and set your own terms.</S.Lead>
-        <Formik initialValues={initialValues} onSubmit={handleChallengeSubmit} validationSchema={validationSchema}>
-          {({dirty, errors, handleSubmit, isSubmitting, isValid, setFieldTouched, setFieldValue, touched, values}) => (
+        {!initialOpponent && (
+          <>
+            <GameInvite game="connect_five" />
+            <S.Lead>Or choose a member and set your own terms.</S.Lead>
+          </>
+        )}
+        <Formik
+          initialValues={
+            initialOpponent ? {...initialValues, opponent: initialOpponent, stakeAmount: '0'} : initialValues
+          }
+          onSubmit={handleChallengeSubmit}
+          validationSchema={validationSchema}
+        >
+          {({errors, handleSubmit, isSubmitting, isValid, setFieldTouched, setFieldValue, touched, values}) => (
             <S.Form onSubmit={handleSubmit}>
               <S.MemberSearch
                 errors={errors}
-                label="Find a member"
+                label={values.opponent ? 'Opponent' : 'Find a member'}
                 name="opponent"
                 onChange={(user) => handleOpponentChange(user, setFieldTouched, setFieldValue)}
                 placeholder="Search by username"
@@ -715,7 +726,11 @@ const ConnectFiveHome: SFC = ({className}) => {
               <TimeOptions idPrefix="challenge" />
               <S.Terms>{getChallengeTerms(values)}</S.Terms>
               <S.PanelActions>
-                <S.PrimaryButton aria-busy={isSubmitting} disabled={!dirty || !isValid || isSubmitting} type="submit">
+                <S.PrimaryButton
+                  aria-busy={isSubmitting}
+                  disabled={!values.opponent || !isValid || isSubmitting}
+                  type="submit"
+                >
                   <Icon aria-hidden path={mdiSwordCross} size="20px" />
                   {isSubmitting ? 'Sending…' : 'Send challenge'}
                 </S.PrimaryButton>
@@ -1183,4 +1198,4 @@ const ConnectFiveHome: SFC = ({className}) => {
   );
 };
 
-export default ConnectFiveHome;
+export default withProfileChallenge(ConnectFiveHome);

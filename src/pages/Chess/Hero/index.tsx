@@ -16,9 +16,10 @@ import Icon from '@mdi/react';
 import {createChessMatch} from 'api/chess';
 import chessCover from 'assets/chess-thumbnail.webp';
 import GameInvite from 'components/GameInvite';
+import {ChallengeProps} from 'components/withProfileChallenge';
 import {getAllUserWallets} from 'dispatchers/wallets';
 import {upsertChessMatch} from 'store/chess';
-import {AppDispatch, UserReadSerializer} from 'types';
+import {AppDispatch} from 'types';
 import {ChessColorChoice, ChessDifficulty, ChessMode} from 'types/chess';
 
 import Piece from '../Piece';
@@ -123,12 +124,12 @@ const Options = <T extends string | number>({label, name, onChange, options, val
   </S.Fieldset>
 );
 
-interface Props {
+interface Props extends Partial<ChallengeProps> {
   authenticated: boolean;
   selfId?: number | null;
 }
 
-const Hero = ({authenticated, selfId}: Props) => {
+const Hero = ({authenticated, challengeRef, initialOpponent = null, selfId}: Props) => {
   const [searchParams] = useSearchParams();
   const [setup] = useState(() => {
     const saved = readSetup();
@@ -142,8 +143,8 @@ const Hero = ({authenticated, selfId}: Props) => {
   const [color, setColor] = useState<ChessColorChoice>(setup.color);
   const [difficulty, setDifficulty] = useState<ChessDifficulty>(setup.difficulty);
   const [error, setError] = useState('');
-  const [mode, setMode] = useState<ChessMode>(setup.human ? 'human' : 'computer');
-  const [opponent, setOpponent] = useState<UserReadSerializer | null>(null);
+  const [mode, setMode] = useState<ChessMode>(initialOpponent || setup.human ? 'human' : 'computer');
+  const [opponent, setOpponent] = useState(initialOpponent);
   // Left empty for a free game, so a stake is always something the player typed
   const [stake, setStake] = useState('');
   const [time, setTime] = useState(setup.time);
@@ -164,7 +165,6 @@ const Hero = ({authenticated, selfId}: Props) => {
     event.preventDefault();
     if (request.current?.pending || (human && !authenticated)) return;
 
-    // UserSearchInput retains the last selection while the player types another name.
     const username = new FormData(event.currentTarget).get('opponent');
     if (human && (!opponent || opponent.username !== username || opponent.id === selfId)) {
       setError('Choose another member from the search results.');
@@ -215,14 +215,18 @@ const Hero = ({authenticated, selfId}: Props) => {
   };
 
   return (
-    <S.Hero aria-label="Chess overview">
+    <S.Hero
+      aria-label={initialOpponent && human ? 'Chess challenge' : 'Chess overview'}
+      ref={challengeRef}
+      tabIndex={-1}
+    >
       <S.Image alt="" fetchPriority="high" height={600} src={chessCover} width={900} />
       <S.Setup>
         <S.Title>Chess</S.Title>
         <S.Tagline>Practice against the computer or play a rated game against another member.</S.Tagline>
         <S.Form onSubmit={handleCreate}>
           <S.Controls disabled={busy}>
-            <GameInvite game="chess" />
+            {!initialOpponent && <GameInvite game="chess" />}
             <Options label="Opponent" name="mode" onChange={handleModeChange} options={MODES} value={mode} />
             {human && !authenticated ? (
               <>
@@ -234,7 +238,7 @@ const Hero = ({authenticated, selfId}: Props) => {
                 {human ? (
                   <S.MemberSearch
                     errors={{}}
-                    label="Find a member"
+                    label={opponent ? 'Opponent' : 'Find a member'}
                     name="opponent"
                     onChange={setOpponent}
                     placeholder="Search by username"

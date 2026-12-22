@@ -9,11 +9,17 @@ export const ClearButton = styled.button`
   color: ${colors.palette.gray[600]};
   cursor: pointer;
   font-size: 20px;
-  padding: 0 8px;
+  min-height: 32px;
+  min-width: 32px;
+  padding: 0;
   position: absolute;
-  right: 8px;
+  right: 4px;
   top: 50%;
   transform: translateY(-50%);
+
+  &:focus-visible {
+    outline: 2px solid currentColor;
+  }
 
   &:hover {
     color: ${colors.palette.gray[800]};
@@ -45,6 +51,11 @@ export const DropdownItem = styled.div`
 
   &:hover {
     background: ${colors.palette.gray[100]};
+  }
+
+  &[aria-selected='true'] {
+    outline: 2px solid ${colors.palette.blue[400]};
+    outline-offset: -2px;
   }
 
   &:not(:last-child) {

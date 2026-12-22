@@ -158,6 +158,28 @@ export const CasinoList = styled.ul`
   padding: 0;
 `;
 
+export const Challenge = styled(ULink)`
+  ${focusRing};
+  align-items: center;
+  background: ${colors.palette.blue[50]};
+  border-radius: ${radii.medium};
+  color: ${colors.palette.blue[600]};
+  display: flex;
+  font-size: 14px;
+  font-weight: ${fonts.weight.semiBold};
+  gap: 8px;
+  justify-content: center;
+  margin-top: auto;
+  min-height: 44px;
+  padding: 10px 14px;
+
+  &:hover {
+    background: ${colors.palette.blue[100]};
+    color: ${colors.palette.blue[800]};
+    text-decoration: none;
+  }
+`;
+
 // On a phone the page has no padding of its own, the gutters line the tab up with the top of the profile
 export const Container = styled.div`
   margin: 0 auto;
