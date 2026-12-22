@@ -1,14 +1,15 @@
 import {GamingBoardGame, SFC} from 'types';
 import {getTimeAgo} from 'utils/dates';
 
-import {countOf, gameInfo, ordinal, winRate} from './catalog';
+import {countOf, formatWinRate, gameInfo, ordinal} from './catalog';
 import * as S from './Styles';
 
 export interface BoardGamesProps {
   games: GamingBoardGame[];
 }
 
-// One card for each board game the member has finished a match of: what they won and lost, and what it earned them
+const RESULTS = ['won', 'drawn', 'lost'] as const;
+
 const BoardGames: SFC<BoardGamesProps> = ({className, games}) => {
   const renderFacts = (game: GamingBoardGame) => (
     <S.GameFacts>
@@ -29,7 +30,6 @@ const BoardGames: SFC<BoardGamesProps> = ({className, games}) => {
 
   const renderGame = (game: GamingBoardGame) => {
     const info = gameInfo(game.game);
-    const record = `${countOf(game.played, 'match', 'matches')}: ${game.won} won, ${game.lost} lost${game.drawn ? `, ${game.drawn} drawn` : ''}`;
 
     return (
       <S.Game key={game.game}>
@@ -44,20 +44,21 @@ const BoardGames: SFC<BoardGamesProps> = ({className, games}) => {
             <S.GameCount>{countOf(game.played, 'match', 'matches')}</S.GameCount>
           </S.GameTitle>
           <S.WinRate>
-            <strong>{winRate(game.won, game.played)}%</strong>
-            won
+            <strong>{formatWinRate(game.won, game.played)}</strong> win rate
           </S.WinRate>
         </S.GameHead>
-        <S.Record aria-label={record} role="img">
-          <S.RecordBar>
-            <S.RecordPart $result="won" style={{flexGrow: game.won}} />
-            <S.RecordPart $result="drawn" style={{flexGrow: game.drawn}} />
-            <S.RecordPart $result="lost" style={{flexGrow: game.lost}} />
+        <S.Record>
+          <S.RecordBar aria-hidden="true">
+            {RESULTS.map((result) => (
+              <S.RecordPart $result={result} key={result} style={{flexGrow: game[result]}} />
+            ))}
           </S.RecordBar>
-          <S.RecordKey aria-hidden="true">
-            <S.RecordCount $result="won">{game.won.toLocaleString()} won</S.RecordCount>
-            {game.drawn ? <S.RecordCount $result="drawn">{game.drawn.toLocaleString()} drawn</S.RecordCount> : null}
-            <S.RecordCount $result="lost">{game.lost.toLocaleString()} lost</S.RecordCount>
+          <S.RecordKey>
+            {RESULTS.map((result) => (
+              <S.RecordCount $result={result} key={result}>
+                {game[result].toLocaleString()} {result}
+              </S.RecordCount>
+            ))}
           </S.RecordKey>
         </S.Record>
         {renderFacts(game)}

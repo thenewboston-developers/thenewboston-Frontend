@@ -72,5 +72,13 @@ export const currentTournament = (tournaments: GamingTournament[]) =>
   tournaments.find((tournament) => tournament.status === 'active') ??
   [...tournaments].reverse().find((tournament) => tournament.status === 'upcoming');
 
-// The share of decided and drawn matches that were won, in whole percent
-export const winRate = (won: number, played: number) => (played ? Math.round((won / played) * 100) : 0);
+// Reserve 0% and 100% for records that actually have no wins or only wins.
+export const formatWinRate = (won: number, played: number) => {
+  if (!played || !won) return '0%';
+  if (won === played) return '100%';
+
+  const percent = Math.round((100 * won) / played);
+  if (percent === 0) return '<1%';
+  if (percent === 100) return '>99%';
+  return `${percent}%`;
+};
