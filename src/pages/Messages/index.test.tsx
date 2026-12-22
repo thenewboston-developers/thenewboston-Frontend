@@ -12,6 +12,8 @@ import {Room} from 'types/rooms';
 import {announceRoomChange} from 'utils/rooms';
 
 import Messages from './index';
+import type {RoomDialogProps} from './RoomDialog';
+import type {RoomThreadProps} from './RoomThread';
 
 jest.mock('api/rooms', () => ({getChannels: jest.fn(), getRoom: jest.fn(), getRooms: jest.fn(), joinRoom: jest.fn()}));
 jest.mock('api/userSearch', () => ({}));
@@ -22,9 +24,14 @@ jest.mock('store', () => ({}));
 jest.mock('utils/toasts', () => ({displayErrorToast: jest.fn()}));
 jest.mock('./Saved', () => () => <main>My bookmarks</main>);
 jest.mock('./Thread', () => ({userId}: {userId: number}) => <main>Personal thread {userId}</main>);
-jest.mock('./RoomThread', () => ({room, onJoin, revision}: {room: Room; onJoin?(): void; revision: number}) => (
+jest.mock('./RoomThread', () => ({room, onDetails, onJoin, revision}: RoomThreadProps) => (
   <main>
-    {room.kind} {room.name} revision {revision}
+    {room.kind} {room.name} revision {revision} {room.description}
+    {room.is_member && (
+      <button onClick={onDetails} type="button">
+        Details
+      </button>
+    )}
     {!room.is_member && onJoin && (
       <button onClick={onJoin} type="button">
         Join
@@ -32,8 +39,14 @@ jest.mock('./RoomThread', () => ({room, onJoin, revision}: {room: Room; onJoin?(
     )}
   </main>
 ));
-jest.mock('./RoomDialog', () => ({mode, onSelect}: {mode: string; onSelect(room: Room): void}) => (
-  <button onClick={() => onSelect(mockChannel)} type="button">
+jest.mock('./RoomDialog', () => ({mode, onChanged, onSelect, room}: RoomDialogProps) => (
+  <button
+    data-dialog={mode}
+    onClick={() =>
+      room ? onChanged({...room, avatar: '/saved.jpg', description: 'Updated topic'}) : onSelect(mockChannel)
+    }
+    type="button"
+  >
     {mode}
   </button>
 ));
@@ -123,7 +136,7 @@ it('lets guests switch between #general and public channels without loading thei
 it('lets guests page and search the public channel list on phones', async () => {
   jest.mocked(useIsAuthenticated).mockReturnValue(false);
   jest.mocked(useWindowSize).mockReturnValue({height: 800, width: 375});
-  const art = {...mockChannel, id: 6, name: 'art'};
+  const art = {...mockChannel, avatar: '/art.jpg', id: 6, name: 'art'};
   jest
     .mocked(getChannels)
     .mockResolvedValueOnce({next: 'page2', results: [art]})
@@ -132,10 +145,13 @@ it('lets guests page and search the public channel list on phones', async () => 
   await tick();
   expect(main()).toBeNull();
   expect(container.querySelector('a[href="/messages/rooms/6"]')).toHaveTextContent('art');
+  expect(container.querySelector('a[href="/messages/rooms/6"] img')).toHaveAttribute('src', '/art.jpg');
+  expect(container.querySelector('a[href="/messages/rooms/6"] img')).toHaveAttribute('width', '20');
   await click('[aria-label="Public channels"] button');
   await tick();
   expect(getChannels).toHaveBeenLastCalledWith('', 2, expect.any(AbortSignal));
   expect(container.querySelector('a[href="/messages/rooms/3"]')).toHaveTextContent('help');
+  expect(container.querySelector('a[href="/messages/rooms/3"] .lucide-hash')).not.toBeNull();
 
   const input = container.querySelector<HTMLInputElement>('[aria-label="Search channels"]')!;
   await act(async () => {
@@ -212,6 +228,43 @@ it('opens the list on phones and lets members preview and join a channel from th
   expect(joinRoom).toHaveBeenCalledWith(3);
   expect(main()).not.toHaveTextContent('Join');
   expect(container.querySelector('[aria-current="page"]')).toHaveTextContent('help');
+});
+
+it('uses a saved channel immediately even if an older detail request finishes later', async () => {
+  const channel = {...mockChannel, is_member: true};
+  jest.mocked(getRooms).mockResolvedValue([channel]);
+  jest.mocked(getRoom).mockResolvedValue(channel);
+  await mount('/messages/rooms/3');
+  await click('main button');
+  let resolveDetail!: (room: Room) => void;
+  jest.mocked(getRoom).mockReturnValueOnce(
+    new Promise((resolve) => {
+      resolveDetail = resolve;
+    }),
+  );
+  announceRoomChange({change: 'moderation', kind: 'channel', room_id: 3});
+  await tick();
+  await click('[data-dialog="details"]');
+  await act(async () => resolveDetail(channel));
+  expect(main()).toHaveTextContent('Updated topic');
+  expect(container.querySelector('[aria-current="page"] img')).toHaveAttribute('src', '/saved.jpg');
+});
+
+it.each([375, 1280])('refreshes channel thumbnails without losing the unread marker at width %s', async (width) => {
+  const channel = {...mockChannel, avatar: '/old.jpg', has_unread: true, is_member: true};
+  jest.mocked(useWindowSize).mockReturnValue({height: 800, width});
+  jest.mocked(getRooms).mockResolvedValue([channel, group]);
+  await mount('/messages');
+  const row = container.querySelector('a[href="/messages/rooms/3"]')!;
+  expect(row.querySelector('img')).toHaveAttribute('width', '20');
+  expect(row.querySelector('img')).toHaveAttribute('src', '/old.jpg');
+  expect(container.querySelector('a[href="/messages/rooms/2"] .lucide-lock-keyhole')).not.toBeNull();
+  expect(container.querySelector('a[href="/"] .lucide-hash')).not.toBeNull();
+  jest.mocked(getRooms).mockResolvedValue([{...channel, avatar: '/new.jpg'}, group]);
+  announceRoomChange({change: 'membership', kind: 'channel', room_id: 3});
+  await tick();
+  expect(row.querySelector('img')).toHaveAttribute('src', '/new.jpg');
+  expect(row.querySelector('[aria-label="Unread"]')).not.toBeNull();
 });
 
 it('coalesces updates, ignores other channels and removes a revoked group even when left open', async () => {

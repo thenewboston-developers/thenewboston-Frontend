@@ -2,7 +2,16 @@ import {FormEvent, useEffect, useRef, useState} from 'react';
 import {useSelector} from 'react-redux';
 import {Hash, LockKeyhole} from 'lucide-react';
 
-import {addRoomMembers, createRoom, deleteRoom, leaveRoom, removeRoomMember, setRoomModerator} from 'api/rooms';
+import {
+  addRoomMembers,
+  ChannelChanges,
+  createRoom,
+  deleteRoom,
+  leaveRoom,
+  removeRoomMember,
+  setRoomModerator,
+  updateChannel,
+} from 'api/rooms';
 import {ProfileMatch} from 'api/userSearch';
 import Avatar from 'components/Avatar';
 import Button, {ButtonColor, ButtonType} from 'components/Button';
@@ -12,17 +21,19 @@ import {ConversationUser} from 'types/directMessages';
 import {Room} from 'types/rooms';
 import {getDirectMessageError} from 'utils/directMessages';
 
+import ChannelAvatar from '../ChannelAvatar';
 import ModerationPanel from '../RoomModeration/ModerationPanel';
 import * as Moderation from '../RoomModeration/Styles';
 import {getViewerRank, OWNER_RANK} from '../RoomModeration/utils';
 
 import ChannelDirectory from './ChannelDirectory';
+import ChannelFields, {getAvatarError} from './ChannelFields';
 import MemberPicker from './MemberPicker';
 import * as S from './Styles';
 
 export interface RoomDialogProps {
   mode: 'browse' | 'channel' | 'details' | 'group';
-  onChanged(): void;
+  onChanged(room?: Room): void;
   onClose(): void;
   onCreateChannel(): void;
   onLeave(): void;
@@ -48,6 +59,7 @@ const getLeaveMessage = (room: Room, isOwner: boolean) => {
 };
 
 const CreateOrManageRoom: SFC<RoomDialogProps> = ({mode, onChanged, onClose, onLeave, onSelect, room}) => {
+  const [channelDraft, setChannelDraft] = useState<ChannelChanges | null>(mode === 'channel' ? {} : null);
   const [confirm, setConfirm] = useState<'delete' | 'leave' | ConversationUser | null>(null);
   const [error, setError] = useState('');
   const [hasBlurred, setHasBlurred] = useState(false);
@@ -56,26 +68,34 @@ const CreateOrManageRoom: SFC<RoomDialogProps> = ({mode, onChanged, onClose, onL
   const [selected, setSelected] = useState<ProfileMatch[]>([]);
   // Whoever opens the details of a channel they moderate while reports are waiting has come for those
   const [tab, setTab] = useState<'about' | 'moderation'>(() => (room?.open_report_count ? 'moderation' : 'about'));
+  const avatarError = getAvatarError(channelDraft?.avatar);
   const details = useRef<HTMLDivElement>(null);
   const isChannel = (room?.kind ?? mode) === 'channel';
   const kind = isChannel ? 'channel' : 'group';
   const nameError = isChannel ? getChannelError(name) : '';
   const self = useSelector(getSelf);
-  const isOwner = !!room && room.owner === self.id;
+  const isOwner = self.id !== null && room?.owner === self.id;
+  const canEdit = isChannel && isOwner && room?.is_member && !room.restriction;
+  const editing = canEdit && !!channelDraft;
   // In a channel the reader keeps in order: its owner, a moderator of it, or the staff of the site
   const viewerRank = room && isChannel ? getViewerRank(room) : 0;
   const showNameError = !!nameError && (hasBlurred || name === 'general');
   const title = isChannel ? 'channel' : 'group chat';
-  const valid = !!name.trim() && !nameError && (isChannel || selected.length > 0);
+  const valid = !!name.trim() && !nameError && !avatarError && (isChannel || selected.length > 0);
 
   // Confirming or cancelling replaces the focused button. Keep keyboard navigation inside the dialog.
   useEffect(() => {
     if (details.current && document.activeElement === document.body) details.current.focus();
-  }, [confirm, pending]);
+  }, [confirm, editing, pending]);
 
   const askConfirmation = (target: 'delete' | 'leave' | ConversationUser | null) => {
     setError('');
     setConfirm(target);
+  };
+
+  const changeDraft = (draft: ChannelChanges | null) => {
+    setError('');
+    setChannelDraft(draft);
   };
 
   const changeSelection = (members: ProfileMatch[]) => {
@@ -103,11 +123,17 @@ const CreateOrManageRoom: SFC<RoomDialogProps> = ({mode, onChanged, onClose, onL
       const created = await createRoom({
         kind,
         name: name.trim(),
+        ...(channelDraft?.avatar && {avatar: channelDraft.avatar}),
+        ...(channelDraft?.description?.trim() && {description: channelDraft.description.trim()}),
         ...(!isChannel && {member_ids: selected.map(({id}) => id)}),
       });
       onSelect(created);
     });
   };
+
+  const renderChannelFields = (draft: ChannelChanges) => (
+    <ChannelFields avatarError={avatarError} disabled={pending} draft={draft} onChange={changeDraft} room={room} />
+  );
 
   const renderConfirm = (current: Room, target: 'delete' | 'leave' | ConversationUser) => {
     if (target === 'delete') return renderDeleteConfirm(current);
@@ -205,6 +231,7 @@ const CreateOrManageRoom: SFC<RoomDialogProps> = ({mode, onChanged, onClose, onL
             isChannel && <S.Description>Use 2–40 letters, numbers or hyphens.</S.Description>
           )}
         </S.Section>
+        {channelDraft && renderChannelFields(channelDraft)}
         {!isChannel && <MemberPicker disabled={pending} onChange={changeSelection} selected={selected} />}
         {!!error && <S.Error role="alert">{error}</S.Error>}
         <S.Actions>
@@ -217,6 +244,23 @@ const CreateOrManageRoom: SFC<RoomDialogProps> = ({mode, onChanged, onClose, onL
 
   const renderDetails = (current: Room) => (
     <>
+      {isChannel && (current.description || canEdit) && (
+        <S.Section>
+          <S.Label>
+            Description
+            {canEdit && (
+              <S.Edit disabled={pending} onClick={() => changeDraft({})} type="button">
+                Edit channel
+              </S.Edit>
+            )}
+          </S.Label>
+          {current.description ? (
+            <S.ChannelDescription>{current.description}</S.ChannelDescription>
+          ) : (
+            <S.Description>Tell people what this channel is for.</S.Description>
+          )}
+        </S.Section>
+      )}
       <S.Description>
         {isChannel
           ? 'Anyone can read this channel. Only channel members can send messages.'
@@ -292,6 +336,34 @@ const CreateOrManageRoom: SFC<RoomDialogProps> = ({mode, onChanged, onClose, onL
     </>
   );
 
+  const renderEdit = (current: Room, draft: ChannelChanges) => {
+    const changes: ChannelChanges = {};
+    if (draft.avatar !== undefined && (draft.avatar || current.avatar)) changes.avatar = draft.avatar;
+    if (draft.description !== undefined && draft.description.trim() !== (current.description ?? ''))
+      changes.description = draft.description.trim();
+    const canSave = !avatarError && Object.keys(changes).length > 0;
+
+    const handleSave = (event: FormEvent) => {
+      event.preventDefault();
+      if (!canSave) return;
+      handleAction(async () => {
+        const updated = await updateChannel(current.id, changes);
+        changeDraft(null);
+        onChanged(updated);
+      });
+    };
+
+    return (
+      <S.EditForm onSubmit={handleSave}>
+        {renderChannelFields(draft)}
+        <S.Actions>
+          <Button color={ButtonColor.secondary} disabled={pending} onClick={() => changeDraft(null)} text="Cancel" />
+          <Button isSubmitting={pending} isValid={canSave} text="Save changes" type={ButtonType.submit} />
+        </S.Actions>
+      </S.EditForm>
+    );
+  };
+
   // Who keeps a channel in order is for everyone to see, like the channel itself
   const renderModerators = (current: Room) => {
     const moderators = current.moderators ?? [];
@@ -366,6 +438,7 @@ const CreateOrManageRoom: SFC<RoomDialogProps> = ({mode, onChanged, onClose, onL
 
   const renderRoom = (current: Room) => {
     if (confirm) return renderConfirm(current, confirm);
+    if (canEdit && channelDraft) return renderEdit(current, channelDraft);
     if (viewerRank === 0) return renderDetails(current);
 
     return (
@@ -388,7 +461,7 @@ const CreateOrManageRoom: SFC<RoomDialogProps> = ({mode, onChanged, onClose, onL
       header={
         room ? (
           <S.Label data-private="">
-            {isChannel ? <Hash aria-hidden size={20} /> : <LockKeyhole aria-hidden size={20} />}
+            {isChannel ? <ChannelAvatar size={24} src={room.avatar} /> : <LockKeyhole aria-hidden size={20} />}
             <S.Name title={room.name}>{room.name}</S.Name>
           </S.Label>
         ) : (

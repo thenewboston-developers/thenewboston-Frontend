@@ -1,9 +1,10 @@
-import {Check, Hash} from 'lucide-react';
+import {Check} from 'lucide-react';
 
 import Button from 'components/Button';
 import {SFC} from 'types';
 import {Room} from 'types/rooms';
 
+import ChannelAvatar from '../ChannelAvatar';
 import {ChannelSearchInput, ChannelSearchStatus, useChannelSearch} from '../ChannelSearch';
 
 import * as S from './Styles';
@@ -32,7 +33,7 @@ const ChannelDirectory: SFC<Props> = ({onClose, onCreateChannel, onSelect}) => {
               onClick={() => onSelect(channel)}
               type="button"
             >
-              <Hash aria-hidden size={18} />
+              <ChannelAvatar size={20} src={channel.avatar} />
               <S.Name title={channel.name}>{channel.name}</S.Name>
               <S.Count>
                 {channel.member_count.toLocaleString()} {channel.member_count === 1 ? 'member' : 'members'}

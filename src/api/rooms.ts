@@ -7,12 +7,34 @@ import {authorizationFormHeaders, authorizationHeaders} from 'utils/authenticati
 const options = () => ({...authorizationHeaders(), timeout: 20000});
 const BASE_URL = `${process.env.REACT_APP_API_URL}/api/rooms`;
 
+export interface ChannelChanges {
+  avatar?: File | null;
+  description?: string;
+}
+
+type NewRoom = ChannelChanges & {kind: Room['kind']; member_ids?: number[]; name: string};
+
+// Keep ordinary creates and edits (including an explicit null to remove the avatar) as JSON.
+const roomRequest = (data: ChannelChanges | NewRoom) => {
+  if (!data.avatar) return {body: data, config: options()};
+  const body = new FormData();
+  if ('kind' in data) {
+    body.append('kind', data.kind);
+    body.append('name', data.name);
+  }
+  if (data.description !== undefined) body.append('description', data.description);
+  body.append('avatar', data.avatar);
+  return {body, config: {...authorizationFormHeaders(), timeout: 60000}};
+};
+
 export const addRoomMembers = async (id: number, memberIds: number[]): Promise<void> => {
   await axios.post(`${BASE_URL}/${id}/members`, {member_ids: memberIds}, options());
 };
 
-export const createRoom = async (data: {kind: Room['kind']; member_ids?: number[]; name: string}): Promise<Room> =>
-  (await axios.post<Room>(BASE_URL, data, options())).data;
+export const createRoom = async (data: NewRoom): Promise<Room> => {
+  const {body, config} = roomRequest(data);
+  return (await axios.post<Room>(BASE_URL, body, config)).data;
+};
 
 // An image of a message that is about to be sent. Its id is then listed in the message.
 export const createRoomImage = async (id: number, file: File, signal?: AbortSignal): Promise<PostImage> => {
@@ -112,6 +134,11 @@ export const setRoomModerator = async (id: number, userId: number, isModerator: 
   const url = `${BASE_URL}/${id}/moderators/${userId}`;
   if (isModerator) await axios.put(url, {}, options());
   else await axios.delete(url, options());
+};
+
+export const updateChannel = async (id: number, changes: ChannelChanges): Promise<Room> => {
+  const {body, config} = roomRequest(changes);
+  return (await axios.patch<Room>(`${BASE_URL}/${id}`, body, config)).data;
 };
 
 export const updateRoomMessage = async (id: number, messageId: number, content: string): Promise<RoomMessage> =>
