@@ -27,10 +27,10 @@ const secondId = '22222222-2222-4222-8222-222222222222';
 const randomUUID = jest.fn();
 const mockNavigate = jest.fn();
 
-const renderHome = async () => {
+const renderHome = async (path = '/checkers/home') => {
   await act(async () => {
     root.render(
-      <MemoryRouter future={{v7_startTransition: true, v7_relativeSplatPath: true}}>
+      <MemoryRouter future={{v7_startTransition: true, v7_relativeSplatPath: true}} initialEntries={[path]}>
         <Home />
       </MemoryRouter>,
     );
@@ -260,4 +260,17 @@ it.each([false, true])('starts the default game directly from the hero (authenti
     time_limit_seconds: 900,
   });
   expect(mockNavigate).toHaveBeenCalledWith('/checkers/matches/42');
+});
+
+it('opens the weekly challenge without auto-starting or asking a guest to register', async () => {
+  (useIsAuthenticated as jest.Mock).mockReturnValue(false);
+  (createCheckersMatch as jest.Mock).mockResolvedValue({id: 17, version: 1, guest_mode: true});
+  await renderHome('/checkers/home?challenge=full');
+  expect(container).toHaveTextContent('Your weekly challenge');
+  expect(createCheckersMatch).not.toHaveBeenCalled();
+  await choose('[aria-label="Checkers overview"] button');
+  expect(createCheckersMatch).toHaveBeenCalledWith(
+    expect.objectContaining({difficulty: 'normal', mode: 'computer', stake_amount: 0, time_limit_seconds: 900}),
+  );
+  expect(mockNavigate).toHaveBeenCalledWith('/checkers/matches/17');
 });

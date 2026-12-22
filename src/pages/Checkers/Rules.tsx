@@ -8,8 +8,8 @@ const Rules: SFC = ({className}) => (
     <summary>How to play Checkers</summary>
     <ol>
       <li>
-        Each player starts with 12 pieces on the dark squares. Ivory (white) moves first. Move a man one square
-        diagonally forward.
+        In a full game, each player starts with 12 pieces on the dark squares. Quick practice starts near the end, with
+        one ivory piece against two charcoal pieces. Ivory moves first. Move a man one square diagonally forward.
       </li>
       <li>
         Capture by jumping diagonally over an adjacent opponent into an empty square. If any capture is available, you

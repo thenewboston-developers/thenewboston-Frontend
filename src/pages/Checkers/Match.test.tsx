@@ -498,6 +498,105 @@ describe('Checkers match interaction', () => {
   });
 });
 
+describe('Quick Checkers practice', () => {
+  beforeEach(() => {
+    (useIsAuthenticated as jest.Mock).mockReturnValue(false);
+    (isCurrentGuestGame as jest.Mock).mockReturnValue(true);
+    selfId = 0;
+    match = {
+      ...match,
+      black: null,
+      board: Array(64).fill(0),
+      difficulty: 'easy',
+      guest_mode: true,
+      legal_moves: [[42, 28]],
+      mode: 'computer',
+      prize_pool_total: 0,
+      quick_play: true,
+      stake_amount: 0,
+      version: 1,
+      white: {id: 0, username: 'Guest', avatar: null},
+    };
+    match.board[42] = 1;
+    match.board[35] = -1;
+    match.board[12] = -1;
+  });
+
+  afterEach(() => localStorage.clear());
+
+  it.each([
+    [19, 10],
+    [21, 14],
+  ])('guides both jumps after a computer reply to square %i', async (reply, landing) => {
+    const next = Array(64).fill(0);
+    next[28] = 1;
+    next[reply] = -1;
+    const final = Array(64).fill(0);
+    final[landing] = 1;
+    (performCheckersAction as jest.Mock)
+      .mockImplementationOnce(async () => {
+        match = {
+          ...match,
+          board: next,
+          last_move: {captured: [], path: [12, reply], side: 'black'},
+          legal_moves: [[28, landing]],
+          version: 3,
+        };
+        return match;
+      })
+      .mockImplementationOnce(async () => {
+        match = {
+          ...match,
+          board: final,
+          finished_at: new Date().toISOString(),
+          last_move: {captured: [reply], path: [28, landing], side: 'white'},
+          legal_moves: [],
+          result_reason: 'no_moves',
+          status: 'finished',
+          version: 4,
+          winner: 'white',
+        };
+        return match;
+      });
+    await renderMatch();
+    expect(container).toHaveTextContent('Jump 1 of 2');
+    expect(container).toHaveTextContent('Select your ivory piece on c3');
+    expect(container).not.toHaveTextContent('Save progress');
+    cell('c3: white man').focus();
+    click('c3: white man');
+    expect(container).toHaveTextContent('Choose the gold dot on e5');
+    expect(cell('e5: empty, legal destination')).toHaveFocus();
+    await act(async () => cell('e5: empty, legal destination').click());
+    expect(performCheckersAction).toHaveBeenCalledWith(expect.objectContaining({version: 1}), 'move', {path: [42, 28]});
+    expect(container).toHaveTextContent('Jump 2 of 2');
+    expect(container).toHaveTextContent('Select your ivory piece on e5');
+    expect(cell('e5: white man')).toHaveFocus();
+    click('e5: white man');
+    expect(container).toHaveTextContent(`Choose the gold dot on ${cellName(landing)}`);
+    await act(async () => cell(`${cellName(landing)}: empty, legal destination`).click());
+    expect(performCheckersAction).toHaveBeenLastCalledWith(expect.objectContaining({version: 3}), 'move', {
+      path: [28, landing],
+    });
+    expect(container).toHaveTextContent('You won in two jumps!');
+    expect(document.activeElement).toContainElement(container.querySelector('[data-outcome]'));
+    expect(document.activeElement).not.toBe(document.body);
+    expect(container).toHaveTextContent('Save progress');
+    expect(container).toHaveTextContent('Next week’s challenge');
+    expect(container.querySelector('[data-outcome]')).not.toHaveTextContent('TNB');
+    expect(button('Play again')).toBeEnabled();
+    expect(getAllUserWallets).not.toHaveBeenCalled();
+  });
+
+  it.each(['resignation', 'timeout'])('shows an honest result for %s and offers another game', async (reason) => {
+    match = {...match, legal_moves: [], result_reason: reason, status: 'finished', winner: 'black'};
+    await renderMatch();
+    expect(container.querySelector('[data-outcome]')).toHaveAttribute('data-outcome', 'loss');
+    expect(container).not.toHaveTextContent('You won');
+    expect(container).toHaveTextContent('Save progress');
+    expect(button('Play again')).toBeEnabled();
+  });
+});
+
 it('lets a guest complete a legal move without requesting a wallet', async () => {
   (useIsAuthenticated as jest.Mock).mockReturnValue(false);
   (isCurrentGuestGame as jest.Mock).mockReturnValue(true);

@@ -32,6 +32,7 @@ export const BrowseLink = styled(ULink)`
   font-size: 13px;
   font-weight: ${fonts.weight.semiBold};
   gap: 4px;
+  flex-shrink: 0;
   min-height: 42px;
 
   &:focus-visible {
@@ -59,7 +60,7 @@ export const Games = styled.div`
   align-items: center;
   display: flex;
   flex: 1 1 294px;
-  gap: 12px;
+  gap: 8px;
 
   @media (max-width: ${breakpoints.mini}) {
     justify-content: space-between;
@@ -77,26 +78,32 @@ export const Heading = styled.h2`
   }
 `;
 
-export const PlayButton = styled.button`
+export const PlayButton = styled.button<{$featured: boolean}>`
   align-items: center;
-  background: #1f382c;
+  background: ${({$featured}) => ($featured ? 'linear-gradient(115deg, #1f382c, #33553b)' : '#1f382c')};
   border: none;
   border-radius: ${radii.medium};
   color: ${colors.white};
   cursor: pointer;
   display: flex;
+  flex: ${({$featured}) => ($featured ? '1 1 auto' : '0 1 auto')};
   font: inherit;
   font-size: 14px;
   font-weight: ${fonts.weight.bold};
   gap: 9px;
   line-height: 1.3;
+  min-height: 48px;
   padding: 6px 12px 6px 6px;
   text-align: left;
-  white-space: nowrap;
 
   img {
     border-radius: ${radii.small};
+    flex-shrink: 0;
     object-fit: cover;
+
+    @media (max-width: 380px) {
+      display: none;
+    }
   }
 
   small {
