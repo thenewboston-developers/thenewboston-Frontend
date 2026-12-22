@@ -73,7 +73,9 @@ export const calendarLink = (date: Date) => {
     `DTSTART:${start}`,
     'DURATION:PT15M',
     'SUMMARY:Checkers challenge',
-    'DESCRIPTION:Win a full game against the computer.',
+    // Calendar clients may drop URL on import. Fold the description at a CRLF and a space.
+    'DESCRIPTION:Win a full game against the computer.\\n',
+    ` ${url}`,
     `URL:${url}`,
     'BEGIN:VALARM',
     'TRIGGER:PT0S',

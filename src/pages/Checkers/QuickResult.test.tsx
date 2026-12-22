@@ -70,7 +70,10 @@ it('shows the next local calendar week and only downloads a reminder on request'
   const content = decodeURIComponent(calendar.href);
   expect(content).toContain('DTSTART:' + date.toISOString().replace(/[-:]/g, '').replace('.000', ''));
   expect(content).toContain('BEGIN:VALARM');
-  expect(content).toContain('/checkers/home?challenge=full');
+  expect(content).toContain('URL:' + window.location.origin + '/checkers/home?challenge=full');
+  expect(content.replace(/\r\n /g, '')).toContain(
+    'DESCRIPTION:Win a full game against the computer.\\n' + window.location.origin + '/checkers/home?challenge=full',
+  );
   expect(content).not.toContain('/matches/');
   expect(container.querySelector('a[href="/checkers/home?challenge=full"]')).not.toBeNull();
   expect(captureAnalyticsEvent).not.toHaveBeenCalled();
@@ -127,4 +130,17 @@ it('shows saved history without an outdated reminder or a second account request
   expect(container).toHaveTextContent('Saved to your Checkers history');
   expect(container.querySelector('a[download]')).toBeNull();
   expect(container.querySelector('button')).toBeNull();
+});
+
+it('uses earlier guest activity to keep the standard shortcut and tolerates unavailable storage', () => {
+  localStorage.setItem('feedLastRead:guest', '11');
+  expect(getWelcomeVariant()).toBe('standard');
+  const read = jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+    throw new Error('storage blocked');
+  });
+  try {
+    expect(getWelcomeVariant()).toBe('quick_play');
+  } finally {
+    read.mockRestore();
+  }
 });
