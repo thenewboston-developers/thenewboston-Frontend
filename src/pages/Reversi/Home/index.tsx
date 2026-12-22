@@ -5,6 +5,7 @@ import {mdiPlay, mdiSwapHorizontal} from '@mdi/js';
 import Icon from '@mdi/react';
 
 import {createReversiMatch, getReversiMatches} from 'api/reversi';
+import GameInvite from 'components/GameInvite';
 import withProfileChallenge, {ChallengeProps} from 'components/withProfileChallenge';
 import {getAllUserWallets} from 'dispatchers/wallets';
 import {useIsAuthenticated} from 'hooks';
@@ -367,6 +368,7 @@ const Home = ({challengeRef, initialOpponent}: ChallengeProps) => {
             </>
           ) : (
             <S.Form onSubmit={(event) => handleCreate(event, 'human')}>
+              {!initialOpponent && <GameInvite game="reversi" />}
               <S.MemberSearch
                 errors={{}}
                 label={opponent ? 'Opponent' : 'Find a member'}

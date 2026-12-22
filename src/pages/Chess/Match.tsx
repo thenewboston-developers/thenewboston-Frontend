@@ -454,6 +454,10 @@ const Match = () => {
     const rating = side && current.ratings?.[side];
     const rematchLabel = current.mode === 'computer' ? 'Play again' : 'Offer rematch';
     const {winner} = current;
+    const reason =
+      current.result_reason === 'timeout' && !winner
+        ? 'Time expired with insufficient mating material'
+        : (RESULT_LABELS[current.result_reason] ?? 'Game complete');
     return (
       <M.ResultWrap>
         <GameResultPanel
@@ -469,13 +473,10 @@ const Match = () => {
               )}
             </M.ResultArt>
           }
-          description={
-            current.result_reason === 'timeout' && !winner
-              ? 'Time expired with insufficient mating material'
-              : (RESULT_LABELS[current.result_reason] ?? 'Game complete')
-          }
+          description={reason}
           game="Chess"
           outcome={getGameResultOutcome(winner, side)}
+          share={{detail: reason, game: 'chess', match: current}}
           title={winner ? `${getPlayerName(current, winner)} wins` : 'The game is a draw'}
         >
           {current.ratings && rating && rating.delta !== null && (

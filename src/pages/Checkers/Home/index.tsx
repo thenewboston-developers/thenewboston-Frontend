@@ -5,6 +5,7 @@ import {mdiPlay, mdiSwordCross} from '@mdi/js';
 import Icon from '@mdi/react';
 
 import {getCheckersMatches} from 'api/checkers';
+import GameInvite from 'components/GameInvite';
 import withProfileChallenge, {ChallengeProps} from 'components/withProfileChallenge';
 import {useIsAuthenticated} from 'hooks';
 import {getSelf} from 'selectors/state';
@@ -296,6 +297,7 @@ const Home = ({challengeRef, initialOpponent}: ChallengeProps) => {
             </>
           ) : (
             <S.Form onSubmit={(event) => handleCreate(event, 'human')}>
+              {!initialOpponent && <GameInvite game="checkers" />}
               <S.MemberSearch
                 errors={{}}
                 label={opponent ? 'Opponent' : 'Find a member'}

@@ -15,6 +15,7 @@ import Icon from '@mdi/react';
 
 import {createChessMatch} from 'api/chess';
 import chessCover from 'assets/chess-thumbnail.webp';
+import GameInvite from 'components/GameInvite';
 import {ChallengeProps} from 'components/withProfileChallenge';
 import {getAllUserWallets} from 'dispatchers/wallets';
 import {upsertChessMatch} from 'store/chess';
@@ -225,6 +226,7 @@ const Hero = ({authenticated, challengeRef, initialOpponent = null, selfId}: Pro
         <S.Tagline>Practice against the computer or play a rated game against another member.</S.Tagline>
         <S.Form onSubmit={handleCreate}>
           <S.Controls disabled={busy}>
+            {!initialOpponent && <GameInvite game="chess" />}
             <Options label="Opponent" name="mode" onChange={handleModeChange} options={MODES} value={mode} />
             {human && !authenticated ? (
               <>

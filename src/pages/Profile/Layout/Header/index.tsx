@@ -4,10 +4,13 @@ import {useDispatch, useSelector} from 'react-redux';
 import {useNavigate, useParams} from 'react-router-dom';
 import {mdiCalendarMonthOutline, mdiLinkVariant, mdiMessageOutline, mdiPencilOutline, mdiSwapHorizontal} from '@mdi/js';
 import MdiIcon from '@mdi/react';
+import {UserPlus} from 'lucide-react';
 
 import {createFollower, deleteFollower} from 'api/followers';
 import DefaultAvatar from 'assets/default-avatar.svg';
 import BannerArt from 'components/BannerArt';
+import ShareActions from 'components/GameShare/ShareActions';
+import {Body, Modal, Note} from 'components/GameShare/Styles';
 import Linkify from 'components/Linkify';
 import Skeleton from 'components/Skeleton';
 import {getUserStats} from 'dispatchers/userStats';
@@ -32,6 +35,7 @@ const Header: SFC = ({className}) => {
   const [bannerModalIsOpen, toggleBannerModal] = useToggle(false);
   // What the follow button shows from a click until the profile's own figures say the same
   const [followOverride, setFollowOverride] = useState<boolean | null>(null);
+  const [inviteOpen, toggleInvite] = useToggle(false);
   const [isFollowPending, setIsFollowPending] = useState(false);
   const [profileEditModalIsOpen, toggleProfileEditModal] = useToggle(false);
   const [sendModalIsOpen, toggleSendModal] = useToggle(false);
@@ -118,10 +122,21 @@ const Header: SFC = ({className}) => {
     return (
       <S.Actions>
         {isOwnProfile ? (
-          <S.ActionButton {...analyticsTarget('edit_profile')} onClick={toggleProfileEditModal} type="button">
-            <MdiIcon aria-hidden="true" path={mdiPencilOutline} size="18px" />
-            Edit profile
-          </S.ActionButton>
+          <>
+            <S.ActionButton
+              {...analyticsTarget('invite_friends')}
+              aria-haspopup="dialog"
+              onClick={toggleInvite}
+              type="button"
+            >
+              <UserPlus aria-hidden size={18} />
+              Invite friends
+            </S.ActionButton>
+            <S.ActionButton {...analyticsTarget('edit_profile')} onClick={toggleProfileEditModal} type="button">
+              <MdiIcon aria-hidden="true" path={mdiPencilOutline} size="18px" />
+              Edit profile
+            </S.ActionButton>
+          </>
         ) : (
           <>
             <S.ActionButton {...analyticsTarget('message')} onClick={handleMessageClick} type="button">
@@ -275,6 +290,18 @@ const Header: SFC = ({className}) => {
       {bannerModalIsOpen && user?.banner ? (
         <FullScreenImageModal close={toggleBannerModal} images={[user.banner]} />
       ) : null}
+      {inviteOpen && isOwnProfile && (
+        <Modal close={toggleInvite} header="Invite friends">
+          <Body>
+            <Note>Send your profile link so friends can follow you, chat and play games together.</Note>
+            <ShareActions
+              text="Join me on thenewboston for a chat or a game!"
+              title="Join me on thenewboston"
+              url={profileUrl}
+            />
+          </Body>
+        </Modal>
+      )}
       {profileEditModalIsOpen ? <ProfileEditModal close={toggleProfileEditModal} /> : null}
       {sendModalIsOpen && user ? (
         <SendModal close={toggleSendModal} onSuccess={handleSendSuccess} recipient={user} />

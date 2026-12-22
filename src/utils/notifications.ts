@@ -1,3 +1,4 @@
+import {getGameSlug} from 'constants/gameRoutes';
 import {NotificationType} from 'enums';
 import {Notification} from 'types';
 import {NotificationPayload} from 'types/notifications';
@@ -45,6 +46,8 @@ export const getNotificationPath = (payload: NotificationPayload): string | null
       return payload.challenge_id ? `/connect-five/challenges/${payload.challenge_id}` : '/connect-five/home';
     case NotificationType.EXCHANGE_ORDER_FILLED:
       return '/wallets/orders';
+    case NotificationType.GAME_INVITE_ACCEPTED:
+      return `/${getGameSlug(payload.game)}/matches/${payload.match_id}`;
     case NotificationType.POST_COMMENT:
       return getPostDetailPath(payload.post_id, typeof payload.comment === 'object' ? payload.comment?.id : null);
     case NotificationType.POST_COIN_TRANSFER:

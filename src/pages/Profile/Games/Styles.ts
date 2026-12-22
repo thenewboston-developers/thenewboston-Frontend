@@ -178,11 +178,6 @@ export const Challenge = styled(ULink)`
     color: ${colors.palette.blue[800]};
     text-decoration: none;
   }
-
-  &:focus-visible {
-    outline: 2px solid transparent;
-    outline-offset: 2px;
-  }
 `;
 
 // On a phone the page has no padding of its own, the gutters line the tab up with the top of the profile
@@ -329,12 +324,13 @@ export const Loading = styled.div`
   gap: 24px;
 `;
 
-export const Match = styled.li`
+export const Match = styled.li<{$canShare: boolean}>`
   align-items: center;
   display: grid;
   gap: 4px 12px;
-  grid-template-areas: 'result game opponent time';
-  grid-template-columns: 52px minmax(0, 1fr) minmax(0, 1.2fr) 96px;
+  grid-template-areas: ${({$canShare}) =>
+    $canShare ? "'result game opponent time share'" : "'result game opponent time'"};
+  grid-template-columns: 52px minmax(0, 1fr) minmax(0, 1.2fr) 96px ${({$canShare}) => $canShare && '36px'};
   min-height: 52px;
   padding: 10px 20px;
 
@@ -343,9 +339,16 @@ export const Match = styled.li`
   }
 
   @media (max-width: ${breakpoints.mini}) {
-    grid-template-areas: 'result game time' 'result opponent opponent';
+    grid-template-areas: ${({$canShare}) =>
+      $canShare
+        ? "'result game share' 'result opponent share' 'result time share'"
+        : "'result game time' 'result opponent opponent'"};
     grid-template-columns: 52px minmax(0, 1fr) auto;
     padding: 12px 14px;
+
+    time {
+      text-align: ${({$canShare}) => ($canShare ? 'left' : 'right')};
+    }
   }
 `;
 
@@ -495,6 +498,10 @@ export const SectionTitle = styled.h2`
   font-weight: ${fonts.weight.bold};
   letter-spacing: -0.02em;
   line-height: 1.4;
+`;
+
+export const Share = styled.div`
+  grid-area: share;
 `;
 
 export const Standing = styled.span`

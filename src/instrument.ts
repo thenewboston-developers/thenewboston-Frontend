@@ -2,6 +2,7 @@ import {useEffect} from 'react';
 import {createRoutesFromChildren, matchRoutes, useLocation, useNavigationType} from 'react-router-dom';
 import * as Sentry from '@sentry/react';
 
+import {INVITE_LINK_SELECTOR, redactGameInvites} from 'utils/gameInvitePrivacy';
 import {hideTokens} from 'utils/sentry';
 
 /**
@@ -32,7 +33,15 @@ export const sentryOptions: Sentry.BrowserOptions = {
       useLocation,
       useNavigationType,
     }),
-    Sentry.replayIntegration({beforeAddRecordingEvent: hideTokens}),
+    // Replay metadata includes the initial browser URL outside the custom recording-event hook.
+    ...(redactGameInvites(window.location.href) === window.location.href
+      ? [
+          Sentry.replayIntegration({
+            beforeAddRecordingEvent: hideTokens,
+            block: ['[data-private]', INVITE_LINK_SELECTOR],
+          }),
+        ]
+      : []),
   ],
 
   // Capture Replay for 10% of all sessions,

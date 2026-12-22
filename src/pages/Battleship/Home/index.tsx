@@ -5,6 +5,7 @@ import {mdiPlay, mdiSendOutline} from '@mdi/js';
 import Icon from '@mdi/react';
 
 import {createBattleshipMatch, getBattleshipMatches} from 'api/battleship';
+import GameInvite from 'components/GameInvite';
 import withProfileChallenge, {ChallengeProps} from 'components/withProfileChallenge';
 import {getAllUserWallets} from 'dispatchers/wallets';
 import {useIsAuthenticated} from 'hooks';
@@ -332,6 +333,7 @@ const Home = ({challengeRef, initialOpponent}: ChallengeProps) => {
             </>
           ) : (
             <S.Form onSubmit={(event) => handleCreate(event, 'human')}>
+              {!initialOpponent && <GameInvite game="battleship" />}
               <S.MemberSearch
                 errors={{}}
                 label={opponent ? 'Opponent' : 'Find a member'}

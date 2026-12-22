@@ -102,7 +102,7 @@ const Games: SFC = ({className}) => {
             <S.SectionHead>
               <S.SectionTitle id="profile-games-recent">Recent matches</S.SectionTitle>
             </S.SectionHead>
-            <RecentMatches matches={gaming.recent} />
+            <RecentMatches canShare={isOwnProfile} matches={gaming.recent} />
           </S.Section>
         ) : null}
         {gaming.casino.length ? (

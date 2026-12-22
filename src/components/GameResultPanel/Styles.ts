@@ -446,6 +446,21 @@ export const ScoreVersus = styled.span`
   }
 `;
 
+export const ShareRow = styled.div`
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+
+  > button {
+    min-height: 40px;
+  }
+
+  @container (max-width: 480px) {
+    justify-content: center;
+  }
+`;
+
 export const Title = styled.h2`
   color: #ffffff;
   font-size: clamp(32px, 4vw, 50px);

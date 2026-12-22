@@ -1134,6 +1134,10 @@ export const Outcome = styled.div`
   gap: 12px 18px;
   justify-content: center;
 
+  &:empty {
+    display: none;
+  }
+
   > button {
     flex: none;
     min-width: 190px;

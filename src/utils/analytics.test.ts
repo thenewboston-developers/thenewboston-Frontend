@@ -100,6 +100,16 @@ describe('API analytics identity headers', () => {
 });
 
 describe('analytics initialization and identity', () => {
+  it('keeps the invitation URL out of replay snapshots', () => {
+    const invite = '/games/invite/01f5d703-e45c-4b60-ae10-c6b248bfe969';
+    jest.spyOn(window, 'location', 'get').mockReturnValue({...window.location, href: window.location.origin + invite});
+    analytics.initializeAnalytics();
+    expect(posthog.init).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({disable_session_recording: true}),
+    );
+  });
+
   it('initializes once with separate proxy and UI hosts and disables automatic pageviews', () => {
     analytics.initializeAnalytics();
     analytics.initializeAnalytics();
@@ -315,6 +325,20 @@ describe('analytics data sanitization', () => {
     ['http://[invalid', false],
   ])('recognizes whether %s only redirects to a real page', (path, expected) => {
     expect(analytics.isAnalyticsRedirectPath(path)).toBe(expected);
+  });
+
+  it('recognizes game invite views without retaining the token in events or recording share or sign-in links', () => {
+    const token = '01f5d703-e45c-4b60-ae10-c6b248bfe969';
+    const invite = `/games/invite/${token}`;
+    const signIn = `/sign-in?next=${encodeURIComponent(invite)}`;
+    expect(analytics.getAnalyticsPath(invite)).toBe('/games/invite/:id');
+    const event = buildEvent({$current_url: signIn, $pathname: invite, target: `GET /api/games/invites/${token}`});
+    expect(JSON.stringify(analytics.sanitizeAnalyticsEvent(event))).not.toContain(token);
+    const link = document.createElement('a');
+    for (const path of [invite, signIn]) {
+      link.href = path;
+      expect(link.matches(analytics.analyticsConfig.session_recording!.blockSelector!)).toBe(true);
+    }
   });
 
   it('removes secrets from same-origin and external URLs', () => {

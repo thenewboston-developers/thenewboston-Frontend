@@ -1,5 +1,10 @@
 import {ReactNode, useId} from 'react';
 
+import GameInvite from 'components/GameInvite';
+import ShareResult from 'components/GameShare/ShareResult';
+import type {RewardGame} from 'types/gameEarnings';
+
+import {type BoardMatch, getPublicBoardPath} from './publicBoard';
 import ResultArtwork from './ResultArtwork';
 import * as S from './Styles';
 
@@ -11,6 +16,12 @@ interface GameResultScore {
   winner?: boolean;
 }
 
+interface ResultShare {
+  detail?: string;
+  game: RewardGame;
+  match: BoardMatch & {status: string};
+}
+
 interface Props {
   // Replaces the default trophy crest, for games with their own result artwork
   artwork?: ReactNode;
@@ -20,6 +31,7 @@ interface Props {
   outcome: GameResultOutcome;
   scoreLabel?: string;
   scores?: [GameResultScore, GameResultScore];
+  share?: ResultShare;
   title: ReactNode;
 }
 
@@ -39,6 +51,26 @@ export const getGameResultOutcome = (
   return winner === viewer ? 'win' : 'loss';
 };
 
+// The sharer's score comes first, even if they played second or lost.
+export const getGameResultScore = (first: number, second: number, playedSecond: boolean) =>
+  playedSecond ? `${second}–${first}` : `${first}–${second}`;
+
+// Only member games with a public spectator board can link directly to the match.
+// All other results share a summary and point friends to the lobby.
+const ResultSharing = ({detail, game, match, outcome}: ResultShare & {outcome: GameResultOutcome}) => {
+  const finished = match.status === 'finished' || (game === 'connect_five' && match.status.startsWith('finished_'));
+  if (!finished || outcome === 'complete') return null;
+
+  const summary = match.mode === 'computer' ? [detail, 'vs. computer'].filter(Boolean).join(' · ') : detail;
+
+  return (
+    <S.ShareRow>
+      <ShareResult detail={summary} game={game} matchPath={getPublicBoardPath(game, match)} outcome={outcome} />
+      <GameInvite game={game} />
+    </S.ShareRow>
+  );
+};
+
 export const GameResultActions = S.Actions;
 export const GameResultNote = S.Note;
 
@@ -50,6 +82,7 @@ const GameResultPanel = ({
   outcome,
   scoreLabel = 'Final score',
   scores,
+  share,
   title,
 }: Props) => {
   const titleId = useId();
@@ -89,7 +122,10 @@ const GameResultPanel = ({
           </S.ScoreTrack>
         </S.Scoreboard>
       )}
-      <S.Content>{children}</S.Content>
+      <S.Content>
+        {children}
+        {share && <ResultSharing {...share} outcome={outcome} />}
+      </S.Content>
     </S.Panel>
   );
 };

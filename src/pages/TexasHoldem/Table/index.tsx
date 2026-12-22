@@ -1,10 +1,12 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
 
+import ShareResult from 'components/GameShare/ShareResult';
+
 import {describeEntry, isAction, View} from '../replay';
 import {Hand, Move, Room} from '../types';
 import useReplay from '../useReplay';
 
-import Actions from './Actions';
+import Actions, {ignoreTableShortcut} from './Actions';
 import Card from './Card';
 import Chips from './Chips';
 import {place, seatOrder, toPot} from './layout';
@@ -43,10 +45,6 @@ interface Ghost {
 }
 
 const STREETS = {complete: 'Hand over', flop: 'Flop', preflop: 'Pre-flop', river: 'River', turn: 'Turn'};
-
-const isTyping = (target: EventTarget | null) =>
-  target instanceof HTMLElement &&
-  (target.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName));
 
 const Table = ({busy, fast = false, onDeal, onMove, room, sounds}: Props) => {
   const {hand, players, viewer} = room;
@@ -125,7 +123,7 @@ const Table = ({busy, fast = false, onDeal, onMove, room, sounds}: Props) => {
   useEffect(() => {
     if (!canDeal || busy) return undefined;
     const onKey = (event: KeyboardEvent) => {
-      if (event.repeat || event.altKey || event.ctrlKey || event.metaKey || isTyping(event.target)) return;
+      if (ignoreTableShortcut(event)) return;
       if (event.key.toLowerCase() !== 'n') return;
       event.preventDefault();
       onDeal();
@@ -173,6 +171,17 @@ const Table = ({busy, fast = false, onDeal, onMove, room, sounds}: Props) => {
     if (hero && !hero.out && !hero.stack) return 'You are all in.';
     if (hero?.out) return 'You are out of chips. Watch until the table starts again.';
     return view.street === 'preflop' ? 'Dealing…' : STREETS[view.street];
+  };
+
+  const renderShare = () => {
+    // A friend can deal again while the viewer is writing a post. Keep the dialog mounted across hands.
+    const visible = view.settled && !!hero && !hero.out && view.winners.length > 0;
+    let outcome: 'win' | 'loss' | 'draw' = 'loss';
+    if (hero && hero.won > hero.committed) outcome = 'win';
+    if (hero?.won && hero.won === hero.committed) outcome = 'draw';
+    let detail = view.showdown ? 'Showdown' : 'Everyone else folded';
+    if (hero?.folded) detail = 'Folded';
+    return <ShareResult detail={detail} game="texas_holdem" outcome={outcome} visible={visible} />;
   };
 
   const history = (hand.log ?? []).slice(0, Math.min(step, hand.log?.length ?? 0));
@@ -303,24 +312,22 @@ const Table = ({busy, fast = false, onDeal, onMove, room, sounds}: Props) => {
             stack={hand.seats[viewer].stack}
           />
         )}
-        {view.settled && (
-          <S.Outcome>
-            {room.can_deal ? (
-              <S.Move $tone="call" aria-keyshortcuts="N" data-key="N" disabled={busy} onClick={onDeal} type="button">
-                {room.restart ? 'Play again' : 'Next hand'}
-              </S.Move>
-            ) : (
-              <span>{room.count === 1 ? 'Invite another player to continue.' : 'Waiting for the next deal.'}</span>
-            )}
-          </S.Outcome>
-        )}
-        {!view.settled && !myTurn && remaining > 2 && (
-          <S.Outcome>
+        <S.Outcome>
+          {canDeal && (
+            <S.Move $tone="call" aria-keyshortcuts="N" data-key="N" disabled={busy} onClick={onDeal} type="button">
+              {room.restart ? 'Play again' : 'Next hand'}
+            </S.Move>
+          )}
+          {view.settled && !room.can_deal && (
+            <span>{room.count === 1 ? 'Invite another player to continue.' : 'Waiting for the next deal.'}</span>
+          )}
+          {renderShare()}
+          {!view.settled && !myTurn && remaining > 2 && (
             <S.Quiet onClick={skip} type="button">
               Skip ahead
             </S.Quiet>
-          </S.Outcome>
-        )}
+          )}
+        </S.Outcome>
       </S.Dock>
 
       {history.length > 0 && (

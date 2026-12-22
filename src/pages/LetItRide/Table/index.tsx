@@ -2,6 +2,7 @@ import {useEffect, useRef, useState} from 'react';
 import {ArrowLeft, Layers, Lightbulb, Minus, Plus, Volume2, VolumeX, Wallet} from 'lucide-react';
 
 import FundControls from 'components/Casino/FundControls';
+import ShareRound from 'components/Casino/ShareRound';
 import {CasinoBet, LetItRideAction} from 'types/casino';
 import {getCasinoGameLink} from 'utils/casino';
 import {BETS, getBestPlay, getMadeHand} from 'utils/letItRide';
@@ -15,7 +16,7 @@ import Puzzle from '../Puzzle';
 import Rules from '../Rules';
 import useLetItRide, {isLetItRideBet} from '../useLetItRide';
 import useSounds from '../useSounds';
-import {describeOutcome, formatCountdown, formatTnb, getBet, getPulled, getVisibleCards} from '../utils';
+import {describeOutcome, formatCountdown, formatTnb, getBet, getHandLabel, getPulled, getVisibleCards} from '../utils';
 
 import * as S from './Styles';
 
@@ -381,6 +382,7 @@ const Table = () => {
           {hand.profit > 0 && pulled > 0 && ` · ${pulled === 1 ? '1 bet' : '2 bets'} banked`}
           {hand.settlement_reason === 'timeout' && ' · finished for you when the time ran out'}
         </span>
+        <ShareRound bet={hand} detail={getHandLabel(hand.result.hand)} />
       </S.Outcome>
     );
   };

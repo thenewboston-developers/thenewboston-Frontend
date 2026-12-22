@@ -6,10 +6,11 @@ import {announceRoomChange} from 'utils/rooms';
 
 // The feed has no room id. Keep a pending selection distinct from #general so a slow
 // request can never send a draft to the public feed before its destination is known.
-const usePostChannel = (editing: boolean) => {
+const usePostChannel = (editing: boolean, defaultToFeed = false) => {
   const [attempt, setAttempt] = useState(0);
   const [options, setOptions] = useState<PostOptions | 'error' | null>(null);
-  const [selection, setSelection] = useState('');
+  // An explicit Share to feed always targets #general, even after a channel post.
+  const [selection, setSelection] = useState(defaultToFeed ? 'general' : '');
   const channels = options && options !== 'error' ? options.channels : [];
   const channel = channels.find(({id}) => String(id) === selection);
   const previousSend = useRef<{clientId: string; content: string; images: string; roomId: number} | null>(null);

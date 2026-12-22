@@ -1,4 +1,5 @@
 import {CHAT_BUBBLES, DIRECT_MESSAGES} from 'constants/store';
+import {redactGameInvites} from 'utils/gameInvitePrivacy';
 
 const FILTERED = '[Filtered]';
 const MAX_DEPTH = 32;
@@ -22,7 +23,7 @@ const SECRET_KEYS = new Set([
 const isSecretKey = (key: string): boolean => SECRET_KEYS.has(key.replace(/[^a-z]/gi, '').toLowerCase());
 
 const hideString = (value: string): string =>
-  value.replace(TOKEN_PATTERN, FILTERED).replace(GUEST_TOKEN_PATTERN, FILTERED);
+  redactGameInvites(value).replace(TOKEN_PATTERN, FILTERED).replace(GUEST_TOKEN_PATTERN, FILTERED);
 
 const hide = (value: unknown, depth: number, ancestors: WeakSet<object>): unknown => {
   if (typeof value === 'string') return hideString(value);

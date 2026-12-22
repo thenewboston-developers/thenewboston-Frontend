@@ -6,6 +6,7 @@ import Icon from '@mdi/react';
 
 import {createBackgammonMatch, getBackgammonMatches} from 'api/backgammon';
 import AuthButtons from 'components/AuthButtons';
+import GameInvite from 'components/GameInvite';
 import UserSearchInput from 'components/UserSearchInput';
 import withProfileChallenge, {ChallengeProps} from 'components/withProfileChallenge';
 import {getAllUserWallets} from 'dispatchers/wallets';
@@ -356,6 +357,7 @@ const Home = ({challengeRef, initialOpponent}: ChallengeProps) => {
             </>
           ) : (
             <S.Form onSubmit={(event) => handleCreate(event, 'human')}>
+              {!initialOpponent && <GameInvite game="backgammon" />}
               <S.MemberSearch>
                 <UserSearchInput
                   errors={{}}

@@ -2,6 +2,7 @@ import {useState} from 'react';
 import {Coins, Flame, Gamepad2, MonitorSmartphone, Trophy} from 'lucide-react';
 
 import GameFund from 'components/GameFund';
+import GameInvite from 'components/GameInvite';
 import {useIsAuthenticated} from 'hooks';
 import {SFC} from 'types';
 import {analyticsArea, analyticsTarget} from 'utils/analyticsAttributes';
@@ -76,7 +77,8 @@ const Games: SFC = ({className}) => {
               country together.
             </S.Intro>
           </div>
-          <S.Jump aria-label="Jump to a section">
+          <S.Jump aria-label="Game actions and sections">
+            <GameInvite />
             <S.JumpLink {...analyticsTarget('jump_board_games')} href="#board-games-heading">
               Board games <span>{BOARD_GAMES.length}</span>
             </S.JumpLink>

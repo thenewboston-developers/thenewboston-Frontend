@@ -5,7 +5,12 @@ import {useNavigate, useParams} from 'react-router-dom';
 import {getBackgammonMatch, performBackgammonAction} from 'api/backgammon';
 import AuthButtons from 'components/AuthButtons';
 import ComputerRewardNotice from 'components/ComputerRewardNotice';
-import GameResultPanel, {GameResultActions, GameResultNote, getGameResultOutcome} from 'components/GameResultPanel';
+import GameResultPanel, {
+  GameResultActions,
+  GameResultNote,
+  getGameResultOutcome,
+  getGameResultScore,
+} from 'components/GameResultPanel';
 import {getAllUserWallets} from 'dispatchers/wallets';
 import {useIsAuthenticated} from 'hooks';
 import {getSelf} from 'selectors/state';
@@ -340,6 +345,11 @@ const Match = () => {
               winner: finished && match.winner === 'black',
             },
           ]}
+          share={{
+            detail: getGameResultScore(match.scores.white, match.scores.black, side === 'black'),
+            game: 'backgammon',
+            match,
+          }}
           title={title}
         >
           {finished && match.mode === 'computer' && isParticipant && match.computer_reward && (

@@ -243,12 +243,15 @@ it('lets a guest solve both stages of a practice puzzle without wagering', async
   expect(puzzle).toHaveTextContent('1 of 2 lit');
   expect(puzzle).toHaveTextContent('1 of 1,176 possible draws');
   expect(puzzle).toHaveTextContent('K♥ A♥');
+  expect(button('Share result')).toBeUndefined();
   await act(async () => button('Reveal fourth card')!.click());
   await act(async () => button('Straight flush')!.click());
   expect(puzzle).toHaveTextContent('The strongest finish is Straight.');
   expect(puzzle).toHaveTextContent('8 of 48 possible draws');
   expect(puzzle).toHaveTextContent('1 of 2 lit');
+  expect(button('Share result')).toBeEnabled();
   await act(async () => button('New puzzle')!.click());
+  expect(button('Share result')).toBeUndefined();
   expect(puzzle).toHaveTextContent('0 of 2 lit');
   expect(puzzle).toHaveTextContent('2 to come');
   expect(createCasinoCommitment).not.toHaveBeenCalled();
@@ -348,10 +351,12 @@ it('plays cues for the deal and turns, then announces the result only after the 
   expect(sounds.win).not.toHaveBeenCalled();
   expect(container).not.toHaveTextContent('Winner');
   expect(container.querySelector('[data-testid="lantern-five-outcome"]')).toBeNull();
+  expect(button('Share result')).toBeUndefined();
   act(() => {
     jest.advanceTimersByTime(750);
   });
   expect(sounds.win).toHaveBeenCalledTimes(1);
+  expect(button('Share result')).toBeEnabled();
   expect(container).toHaveTextContent('Winner');
   expect(button('Deal again · 3 TNB')).toBeEnabled();
 });

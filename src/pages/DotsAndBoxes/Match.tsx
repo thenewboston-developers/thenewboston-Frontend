@@ -4,7 +4,12 @@ import {useNavigate, useParams} from 'react-router-dom';
 
 import {getDotsAndBoxesMatch, performDotsAndBoxesAction} from 'api/dotsAndBoxes';
 import ComputerRewardNotice from 'components/ComputerRewardNotice';
-import GameResultPanel, {GameResultActions, GameResultNote, getGameResultOutcome} from 'components/GameResultPanel';
+import GameResultPanel, {
+  GameResultActions,
+  GameResultNote,
+  getGameResultOutcome,
+  getGameResultScore,
+} from 'components/GameResultPanel';
 import GameSoundToggle from 'components/GameSoundToggle';
 import {getAllUserWallets} from 'dispatchers/wallets';
 import {useIsAuthenticated} from 'hooks';
@@ -474,6 +479,14 @@ const Match = () => {
             {label: getPlayerName(match, 'blue'), value: getScore(match, 'blue'), winner: match.winner === 'blue'},
             {label: getPlayerName(match, 'red'), value: getScore(match, 'red'), winner: match.winner === 'red'},
           ]}
+          share={{
+            detail:
+              match.result_reason === 'completed'
+                ? getGameResultScore(match.score_blue, match.score_red, side === 'red')
+                : RESULT_LABELS[match.result_reason],
+            game: 'dots_and_boxes',
+            match,
+          }}
           title={title}
         >
           {match.mode === 'computer' && side === 'blue' && match.computer_reward && (

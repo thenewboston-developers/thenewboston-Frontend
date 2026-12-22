@@ -17,6 +17,7 @@ import {
   getConnectFiveMatches,
 } from 'api/connectFive';
 import Avatar from 'components/Avatar';
+import GameInvite from 'components/GameInvite';
 import withProfileChallenge, {ChallengeProps} from 'components/withProfileChallenge';
 import {ConnectFiveChallengeStatus, ConnectFiveMatchStatus} from 'enums';
 import {useIsAuthenticated} from 'hooks';
@@ -694,7 +695,12 @@ const ConnectFiveHome: SFC<ChallengeProps> = ({challengeRef, className, initialO
             </S.PanelTitle>
           </div>
         </S.PanelHeader>
-        <S.Lead>Pick an opponent, set your terms, and make the first move.</S.Lead>
+        {!initialOpponent && (
+          <>
+            <GameInvite game="connect_five" />
+            <S.Lead>Or choose a member and set your own terms.</S.Lead>
+          </>
+        )}
         <Formik
           initialValues={
             initialOpponent ? {...initialValues, opponent: initialOpponent, stakeAmount: '0'} : initialValues

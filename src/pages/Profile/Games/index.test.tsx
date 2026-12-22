@@ -221,6 +221,12 @@ describe('the Games tab of a profile', () => {
     expect(link('Connect Five').getAttribute('href')).toBe('/connect-five/home');
   });
 
+  test('lets a member share their own recent results', async () => {
+    mockSelfId = 1;
+    await render();
+    expect(section('profile-games-recent').querySelectorAll('button[aria-label="Share result"]')).toHaveLength(3);
+  });
+
   test('challenge links open the right player setup and leave the ordinary game links alone', async () => {
     (getUserGaming as jest.Mock).mockResolvedValue({
       ...RECORD,
@@ -302,6 +308,7 @@ describe('the Games tab of a profile', () => {
     await render();
     const matches = Array.from(section('profile-games-recent').querySelectorAll('li'));
 
+    expect(section('profile-games-recent').querySelector('button[aria-label="Share result"]')).toBeNull();
     expect(matches.map((match) => text(match).replace(/\d+ \w+ ago$|Just now$/, ''))).toEqual([
       'LostConnect Fivevsboris',
       'WonMancalavsComputer',

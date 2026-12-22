@@ -1,5 +1,6 @@
 import {memo} from 'react';
 
+import ShareResult from 'components/GameShare/ShareResult';
 import {TribesPanelProps} from 'types/tribes';
 
 import ItemIcon from '../art/ItemIcon';
@@ -101,14 +102,30 @@ const History = ({go, state, tribe}: TribesPanelProps) => {
   );
   const standings = standingsFor(state);
   const finished = state.tournament.status === 'finished';
+  const own = standings.find((row) => row.tribe_id === tribe?.id);
+  const shared = own && standings.some((row) => row.rank === own.rank && row.tribe_id !== own.tribe_id);
   const won = wonAwards(state.awards);
   const produced = Object.entries(state.viewer?.production ?? {}).sort(([, a], [, b]) => b - a);
   return (
     <S.Stack>
       {finished && (
         <S.Card $dark>
-          <S.Eyebrow $light>Tournament complete</S.Eyebrow>
-          <h2>The final standings</h2>
+          <S.PanelTitle>
+            <div>
+              <S.Eyebrow $light>Tournament complete</S.Eyebrow>
+              <h2>The final standings</h2>
+            </div>
+            <ShareResult
+              detail={
+                own
+                  ? `My country ${shared ? 'tied for' : 'finished'} #${own.rank} of ${standings.length} · ${signed(own.score)} net damage`
+                  : 'Final standings'
+              }
+              game="tribes"
+              matchPath={`/tribes/tournaments/${state.tournament.id}/history`}
+              outcome={own?.rank === 1 && !shared ? 'win' : 'complete'}
+            />
+          </S.PanelTitle>
           <S.Muted $dark>
             The tournament has ended. Every attack that landed before the clock stopped is included.
           </S.Muted>

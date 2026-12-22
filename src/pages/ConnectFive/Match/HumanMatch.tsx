@@ -924,6 +924,7 @@ const ConnectFiveMatch: SFC = ({className}) => {
           match={match}
           onPurchase={handlePurchase}
           onResignClick={() => setResignModalIsOpen(true)}
+          onViewResult={isAuthenticated && isParticipant ? () => setResultModalIsOpen(true) : undefined}
           participantId={participantId}
           playerAMatchPlayer={playerAMatchPlayer}
           playerBMatchPlayer={playerBMatchPlayer}

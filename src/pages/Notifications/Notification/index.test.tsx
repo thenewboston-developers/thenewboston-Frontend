@@ -79,6 +79,19 @@ afterEach(() => {
   container.remove();
 });
 
+it('opens the match from the notification that a friend accepted a link', async () => {
+  await render(
+    buildNotification({
+      game: 'battleship',
+      match_id: 42,
+      notification_type: NotificationType.GAME_INVITE_ACCEPTED,
+      opponent: commenter,
+    }),
+  );
+  expect(container).toHaveTextContent('demo_maya accepted your Shoal Survey invitation');
+  expect(query('a[aria-labelledby]')).toHaveAttribute('href', '/shoal-survey/matches/42');
+});
+
 it('links a poker invitation to the host’s table', async () => {
   const tableId = '95f00f61-f4da-4477-a52e-51d2ce793716';
   await render(

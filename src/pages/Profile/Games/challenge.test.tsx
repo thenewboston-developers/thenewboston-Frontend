@@ -94,6 +94,7 @@ it.each([
   expect(opponent().closest('section')).toHaveFocus();
   expect(document.activeElement).toHaveAccessibleName(/challenge/i);
   const form = opponent().form!;
+  expect(form).not.toHaveTextContent('Invite a friend');
   const send = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
   expect(send).toBeEnabled();
   expect(send).toHaveTextContent(/send challenge/i);

@@ -26,6 +26,7 @@ interface MatchSidebarProps {
   selfSide: 'black' | 'white' | null;
   onPurchase: (specialType: ConnectFiveSpecialType) => void;
   onResignClick: () => void;
+  onViewResult?: () => void;
 }
 
 const ORDERED_SPECIAL_TYPES: ConnectFiveSpecialType[] = [
@@ -114,6 +115,7 @@ const MatchSidebar: SFC<MatchSidebarProps> = ({
   selfSide,
   onPurchase,
   onResignClick,
+  onViewResult,
 }) => {
   const canPurchase = !!selfMatchPlayer && !isSpectator;
   const playerSide = (!isSpectator ? selfSide : 'black') ?? 'black';
@@ -142,6 +144,9 @@ const MatchSidebar: SFC<MatchSidebarProps> = ({
               {match.winner === match.player_a.id ? match.player_a.username : (match.player_b?.username ?? 'Computer')}
             </MatchStyles.InfoValue>
           </MatchStyles.InfoRow>
+        )}
+        {finishReason && onViewResult && (
+          <MatchStyles.Button color={ButtonColor.secondary} onClick={onViewResult} text="View and share result" />
         )}
       </MatchStyles.MatchInfo>
     );

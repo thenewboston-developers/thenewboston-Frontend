@@ -5,6 +5,7 @@ import {mdiPlay, mdiSwapHorizontal, mdiSwordCross} from '@mdi/js';
 import Icon from '@mdi/react';
 
 import {createHexMatch, getHexMatches} from 'api/hex';
+import GameInvite from 'components/GameInvite';
 import withProfileChallenge, {ChallengeProps} from 'components/withProfileChallenge';
 import {getAllUserWallets} from 'dispatchers/wallets';
 import {useIsAuthenticated} from 'hooks';
@@ -380,6 +381,7 @@ const Home = ({challengeRef, initialOpponent}: ChallengeProps) => {
             </>
           ) : (
             <S.Form onSubmit={(event) => handleCreate(event, 'human')}>
+              {!initialOpponent && <GameInvite game="hex" />}
               <S.MemberSearch
                 errors={{}}
                 label={opponent ? 'Opponent' : 'Find a member'}
