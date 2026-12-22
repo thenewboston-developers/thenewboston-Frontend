@@ -7,12 +7,13 @@ import {configureStore} from '@reduxjs/toolkit';
 
 import {getUnreadCount, getWhatsNew, updateNotification} from 'api/notifications';
 import {getPopularPosts, getPosts} from 'api/posts';
+import {getRoomPopularPosts} from 'api/rooms';
 import {getOnlineMembers} from 'api/userSearch';
 import {useIsAuthenticated, useWindowSize} from 'hooks';
 import commentsReducer from 'store/comments';
 import notificationsReducer, {setTotalUnreadCount} from 'store/notifications';
 import outgoingPostsReducer, {setOutgoingPost} from 'store/outgoingPosts';
-import postsReducer, {setPost} from 'store/posts';
+import postsReducer, {setPost, updatePostLikeStatus} from 'store/posts';
 import {Post} from 'types';
 import {FeedUpdate} from 'types/whatsNew';
 
@@ -33,6 +34,7 @@ jest.mock('api/notifications', () => ({
   updateNotification: jest.fn(),
 }));
 jest.mock('api/posts', () => ({getPopularPosts: jest.fn(), getPosts: jest.fn()}));
+jest.mock('api/rooms', () => ({getRoomPopularPosts: jest.fn()}));
 jest.mock('api/userSearch', () => ({getOnlineMembers: jest.fn(), searchProfiles: jest.fn()}));
 jest.mock('hooks', () => ({useIsAuthenticated: jest.fn(), useWindowSize: jest.fn()}));
 jest.mock(
@@ -136,6 +138,7 @@ beforeEach(() => {
     .mockReset()
     .mockResolvedValue({count: 0, results: []} as any);
   jest.mocked(getPopularPosts).mockReset().mockResolvedValue([]);
+  jest.mocked(getRoomPopularPosts).mockReset().mockResolvedValue([]);
   jest.mocked(getPosts).mockReset();
   jest.mocked(useIsAuthenticated).mockReturnValue(true);
   jest.mocked(useWindowSize).mockReturnValue({height: 800, width: 1600});
@@ -477,6 +480,29 @@ it('shows a popular post in the conversation when it is loaded, and on its own p
   expect(order()).toEqual(['Post 1']);
   await act(async () => links[1].click());
   expect(container).toHaveTextContent('Another page');
+});
+
+it('keeps popular hearts in sync with likes and unlikes in #general', async () => {
+  jest.mocked(getPopularPosts).mockResolvedValue([
+    {
+      comment_count: 0,
+      content: 'Popular',
+      cover_image: null,
+      created_date: new Date(),
+      id: 1,
+      is_liked: false,
+      like_count: 2,
+      owner: {avatar: null, id: 12, username: 'maya'},
+    },
+  ]);
+  await render([message(1, {is_liked: false, like_count: 2})]);
+  const link = container.querySelector('a[href="/posts/1"]')!;
+  expect(link.querySelector('svg')).toHaveAttribute('fill', 'none');
+  act(() => mockStore.dispatch(updatePostLikeStatus({isLiked: true, likeCount: 3, postId: 1})));
+  expect(link.querySelector('[aria-label="3 likes, liked by you"] svg')).toHaveAttribute('fill', 'currentColor');
+  act(() => mockStore.dispatch(updatePostLikeStatus({isLiked: false, likeCount: 2, postId: 1})));
+  expect(link.querySelector('[aria-label="2 likes"] svg')).toHaveAttribute('fill', 'none');
+  expect(getPopularPosts).toHaveBeenCalledTimes(1);
 });
 
 describe('What’s new for you', () => {

@@ -67,7 +67,7 @@ export interface OutgoingPost {
   key: string;
 }
 
-export interface PopularPost extends Pick<Post, 'content' | 'created_date' | 'id' | 'like_count'> {
+export interface PopularPost extends Pick<Post, 'content' | 'created_date' | 'id' | 'is_liked' | 'like_count'> {
   comment_count: number;
   cover_image: PostImage | null;
   owner: Pick<UserReadSerializer, 'avatar' | 'avatar_thumbnail' | 'id' | 'username'>;

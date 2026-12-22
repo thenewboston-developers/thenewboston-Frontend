@@ -441,7 +441,14 @@ const RoomThread: SFC<RoomThreadProps> = ({
 
   const footer = focusedId ? null : renderFooter();
   const sidebar = isChannel && (
-    <ChannelSidebar compact={compact} isJoining={isJoining} onJoin={onJoin} onLeave={onLeave} room={room} />
+    <ChannelSidebar
+      compact={compact}
+      isJoining={isJoining}
+      messages={focusedMessage ? [...(history?.results ?? []), focusedMessage] : (history?.results ?? [])}
+      onJoin={onJoin}
+      onLeave={onLeave}
+      room={room}
+    />
   );
   const thread = (
     <Thread.Container className={className}>

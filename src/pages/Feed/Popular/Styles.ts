@@ -69,8 +69,9 @@ export const List = styled.ul`
   padding: 0;
 `;
 
-export const Response = styled.span`
+export const Response = styled.span<{$isLiked?: boolean}>`
   align-items: center;
+  color: ${({$isLiked}) => ($isLiked ? colors.accent : 'inherit')};
   display: inline-flex;
   gap: 4px;
 `;
