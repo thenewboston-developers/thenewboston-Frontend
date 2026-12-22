@@ -260,7 +260,11 @@ const Feed: SFC = ({className}) => {
       {!compact && updates}
       <Members count={online.count} failed={online.failed} members={online.members} retry={online.retry} />
       {canLoadSidebar && (
-        <Popular membersReady={online.count !== null || online.failed} onSelect={handlePopularSelect} />
+        <Popular
+          loadedPosts={messages}
+          membersReady={online.count !== null || online.failed}
+          onSelect={handlePopularSelect}
+        />
       )}
     </S.SidebarContent>
   );

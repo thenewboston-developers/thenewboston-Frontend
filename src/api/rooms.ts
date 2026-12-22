@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-import {CreateCommentRequest, PaginatedResponse, PostImage, PostLike, PostReaction} from 'types';
+import {CreateCommentRequest, PaginatedResponse, PopularPost, PostImage, PostLike, PostReaction} from 'types';
 import {Room, RoomComment, RoomMessage, RoomModeration, RoomReportReason, RoomRestriction} from 'types/rooms';
 import {authorizationFormHeaders, authorizationHeaders} from 'utils/authentication';
 
@@ -86,6 +86,9 @@ export const getRoomMessages = async (id: number, before?: number, limit?: numbe
 
 export const getRoomModeration = async (id: number, signal?: AbortSignal): Promise<RoomModeration> =>
   (await axios.get<RoomModeration>(`${BASE_URL}/${id}/moderation`, {...options(), signal})).data;
+
+export const getRoomPopularPosts = async (id: number, signal: AbortSignal): Promise<PopularPost[]> =>
+  (await axios.get<PopularPost[]>(`${BASE_URL}/${id}/popular`, {...options(), signal})).data;
 
 export const getRooms = async (signal?: AbortSignal): Promise<Room[]> =>
   (await axios.get<{results: Room[]}>(BASE_URL, {...options(), signal})).data.results;

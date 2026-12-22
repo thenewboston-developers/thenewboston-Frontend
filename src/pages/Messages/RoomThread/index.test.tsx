@@ -8,8 +8,10 @@ import {
   deleteRoomMessage,
   getRoomMessage,
   getRoomMessages,
+  getRoomPopularPosts,
   markRoomRead,
   sendRoomMessage,
+  setRoomMessageLike,
   setRoomMessageReaction,
   setRoomModerator,
   updateRoomMessage,
@@ -29,8 +31,10 @@ jest.mock('api/rooms', () => ({
   deleteRoomMessage: jest.fn(),
   getRoomMessage: jest.fn(),
   getRoomMessages: jest.fn(),
+  getRoomPopularPosts: jest.fn(),
   markRoomRead: jest.fn(),
   sendRoomMessage: jest.fn(),
+  setRoomMessageLike: jest.fn(),
   setRoomModerator: jest.fn(),
   setRoomMessageReaction: jest.fn(),
   updateRoomMessage: jest.fn(),
@@ -154,13 +158,15 @@ describe('RoomThread', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
-    jest.mocked(getPopularPosts).mockResolvedValue([
+    jest.mocked(getPopularPosts).mockResolvedValue([]);
+    jest.mocked(getRoomPopularPosts).mockResolvedValue([
       {
         comment_count: 0,
         content: 'A popular post',
         cover_image: null,
         created_date: new Date('2026-12-18T10:00:00Z'),
         id: 1,
+        is_liked: false,
         like_count: 10,
         owner: message(1).sender,
       },
@@ -186,6 +192,7 @@ describe('RoomThread', () => {
     expect(container).toHaveTextContent('Private group · 3 members');
     expect(container.querySelector('aside, dialog')).toBeNull();
     expect(getPopularPosts).not.toHaveBeenCalled();
+    expect(getRoomPopularPosts).not.toHaveBeenCalled();
     expect(container.querySelector('[data-message="1"]')).toHaveTextContent('person2');
     expect(container.querySelectorAll('[data-message="1"] a[href="/profile/2"]')).toHaveLength(2);
     expect(container.querySelector('[data-message="2"]')).toHaveTextContent('person3');
@@ -288,7 +295,10 @@ describe('RoomThread', () => {
     expect(about).toHaveTextContent('0 members');
     expect(rail).toHaveTextContent('What’s new for you');
     expect(rail).toHaveTextContent('Online');
-    expect(rail.querySelector('a[href="/posts/1"]')).toHaveTextContent('A popular post');
+    expect(rail.querySelector('a[href="/messages/rooms/7?message=1"]')).toHaveTextContent('A popular post');
+    expect(getRoomPopularPosts).toHaveBeenCalledWith(7, expect.any(AbortSignal));
+    expect(getPopularPosts).not.toHaveBeenCalled();
+    expect(rail.querySelector('[aria-label="Across thenewboston"]')).not.toHaveTextContent('Popular this week');
     expect(about).toContainElement(button('Join channel'));
     await render(channel, 0, false, false, true);
     expect(button('Joining…')).toBeDisabled();
@@ -310,6 +320,7 @@ describe('RoomThread', () => {
     drawer.close = jest.fn();
     expect(container.querySelector('aside')).toBeNull();
     expect(getPopularPosts).not.toHaveBeenCalled();
+    expect(getRoomPopularPosts).not.toHaveBeenCalled();
     expect(button('Leave channel')).toBeDefined();
     expect(drawer).not.toHaveTextContent('Leave channel');
     await act(async () => button('3 members').click());
@@ -318,6 +329,7 @@ describe('RoomThread', () => {
     expect(drawer).toHaveTextContent('What’s new for you');
     expect(drawer).toHaveTextContent('Online');
     expect(drawer).toHaveTextContent('Popular this week');
+    expect(getRoomPopularPosts).toHaveBeenCalledWith(7, expect.any(AbortSignal));
     await act(async () => drawer.querySelector<HTMLButtonElement>('[aria-haspopup="dialog"]')!.click());
     expect(drawer.close).toHaveBeenCalledTimes(1);
     expect(onLeave).toHaveBeenCalledTimes(1);
@@ -328,6 +340,69 @@ describe('RoomThread', () => {
     await act(async () => drawer.querySelector<HTMLButtonElement>('section button')!.click());
     expect(drawer.close).toHaveBeenCalledTimes(2);
     expect(onJoin).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes the mobile drawer when opening a popular post in its channel', async () => {
+    jest.mocked(getRoomMessage).mockResolvedValue(message(1));
+    await render({...group, kind: 'channel', name: 'games'}, 0, false, true);
+    const drawer = container.querySelector('dialog')!;
+    drawer.showModal = jest.fn();
+    drawer.close = jest.fn();
+    await act(async () => button('3 members').click());
+    const link = drawer.querySelector<HTMLAnchorElement>('a[href="/messages/rooms/7?message=1"]')!;
+    await act(async () => link.click());
+    expect(drawer.close).toHaveBeenCalledTimes(1);
+    expect(getRoomMessage).toHaveBeenCalledWith(7, 1);
+    expect(button('Back to channel')).toBeDefined();
+    expect(ids()).toEqual([1]);
+  });
+
+  it.each([false, true])('synchronizes popular likes with channel posts (focused view: %s)', async (focused) => {
+    const postId = focused ? 99 : 1;
+    const initial = {...message(postId), is_liked: false, like_count: 10};
+    jest.mocked(getRoomMessages).mockResolvedValue(focused ? page(message(1)) : page(initial));
+    jest.mocked(getRoomMessage).mockResolvedValue(initial);
+    jest.mocked(getRoomPopularPosts).mockResolvedValue([
+      {
+        comment_count: 0,
+        content: 'Popular in this channel',
+        cover_image: null,
+        created_date: new Date(),
+        id: postId,
+        is_liked: false,
+        like_count: 10,
+        owner: initial.sender,
+      },
+    ]);
+    let reject!: (error: Error) => void;
+    jest.mocked(setRoomMessageLike).mockImplementationOnce(
+      () =>
+        new Promise((_resolve, onReject) => {
+          reject = onReject;
+        }),
+    );
+    await render(
+      {...group, kind: 'channel', name: 'games'},
+      0,
+      false,
+      false,
+      false,
+      `/messages/rooms/7${focused ? `?message=${postId}` : ''}`,
+    );
+    const popular = container.querySelector('aside section[aria-labelledby="popular-posts"]')!;
+    expect(popular.querySelector('[aria-label="10 likes"] svg')).toHaveAttribute('fill', 'none');
+    await act(async () => button('Like').click());
+    expect(setRoomMessageLike).toHaveBeenCalledWith(7, postId, true);
+    expect(popular.querySelector('[aria-label="11 likes, liked by you"] svg')).toHaveAttribute('fill', 'currentColor');
+    await act(async () => reject(new Error('offline')));
+    expect(popular.querySelector('[aria-label="10 likes"] svg')).toHaveAttribute('fill', 'none');
+    jest.mocked(setRoomMessageLike).mockResolvedValueOnce({is_liked: true, like_count: 11});
+    await act(async () => button('Like').click());
+    expect(popular.querySelector('[aria-label="11 likes, liked by you"] svg')).toHaveAttribute('fill', 'currentColor');
+    jest.mocked(setRoomMessageLike).mockResolvedValueOnce({is_liked: false, like_count: 10});
+    await act(async () => button('Like').click());
+    expect(popular.querySelector('[aria-label="10 likes"] svg')).toHaveAttribute('fill', 'none');
+    expect(getRoomPopularPosts).toHaveBeenCalledTimes(1);
   });
 
   it('shows guests channel history and a sign-in link that returns to the same channel', async () => {

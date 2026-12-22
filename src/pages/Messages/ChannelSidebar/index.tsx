@@ -8,7 +8,7 @@ import Popular from 'pages/Feed/Popular';
 import * as Feed from 'pages/Feed/Styles';
 import useOnlineMembers from 'pages/Feed/useOnlineMembers';
 import WhatsNew from 'pages/Feed/WhatsNew';
-import {Room} from 'types/rooms';
+import {Room, RoomMessage} from 'types/rooms';
 import {getAuthenticationPath} from 'utils/authentication';
 import {getRoomPath} from 'utils/rooms';
 
@@ -20,26 +20,39 @@ import * as S from './Styles';
 interface Props {
   compact: boolean;
   isJoining: boolean;
+  messages: RoomMessage[];
   onJoin?(): void;
   onLeave(): void;
   room: Room;
 }
 
-// Online and Popular cover the whole site. A popular post opens on its own page, outside this conversation.
-const Community = ({compact, isGuest}: {compact: boolean; isGuest: boolean}) => {
+const Community = ({
+  compact,
+  isGuest,
+  messages,
+  onSelect,
+  roomId,
+}: Pick<Props, 'compact' | 'messages'> & {isGuest: boolean; onSelect(id: number): boolean; roomId: number}) => {
   const online = useOnlineMembers(true);
 
   return (
-    <S.Community as="section" aria-label="Across thenewboston">
-      <S.CommunityLabel>Across thenewboston</S.CommunityLabel>
-      {!isGuest && <WhatsNew compact={compact} />}
-      <Members {...online} />
-      <Popular membersReady={online.count !== null || online.failed} onSelect={() => false} />
-    </S.Community>
+    <>
+      <S.Community as="section" aria-label="Across thenewboston">
+        <S.CommunityLabel>Across thenewboston</S.CommunityLabel>
+        {!isGuest && <WhatsNew compact={compact} />}
+        <Members {...online} />
+      </S.Community>
+      <Popular
+        loadedPosts={messages}
+        membersReady={online.count !== null || online.failed}
+        onSelect={onSelect}
+        roomId={roomId}
+      />
+    </>
   );
 };
 
-const ChannelSidebar = ({compact, isJoining, onJoin, onLeave, room}: Props) => {
+const ChannelSidebar = ({compact, isJoining, messages, onJoin, onLeave, room}: Props) => {
   const [open, setOpen] = useState(false);
   const drawer = useRef<HTMLDialogElement>(null);
   const members = `${room.member_count.toLocaleString()} ${room.member_count === 1 ? 'member' : 'members'}`;
@@ -54,6 +67,12 @@ const ChannelSidebar = ({compact, isJoining, onJoin, onLeave, room}: Props) => {
   const handleOpen = () => {
     setOpen(true);
     drawer.current?.showModal();
+  };
+
+  const handlePopularSelect = () => {
+    if (open) drawer.current?.close();
+    // Let the link open the channel's focused-post view, including posts outside loaded history.
+    return false;
   };
 
   const renderAction = () => {
@@ -95,7 +114,13 @@ const ChannelSidebar = ({compact, isJoining, onJoin, onLeave, room}: Props) => {
         </S.Description>
         {renderAction()}
       </S.About>
-      <Community compact={compact} isGuest={!onJoin} />
+      <Community
+        compact={compact}
+        isGuest={!onJoin}
+        messages={messages}
+        onSelect={handlePopularSelect}
+        roomId={room.id}
+      />
     </S.Panel>
   );
 
