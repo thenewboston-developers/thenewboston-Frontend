@@ -5,13 +5,16 @@ import {Provider} from 'react-redux';
 import {MemoryRouter, NavigateFunction, Route, Routes, useNavigate} from 'react-router-dom';
 import {configureStore} from '@reduxjs/toolkit';
 
+import {getUnreadCount, getWhatsNew, updateNotification} from 'api/notifications';
 import {getPopularPosts, getPosts} from 'api/posts';
 import {getOnlineMembers} from 'api/userSearch';
 import {useIsAuthenticated, useWindowSize} from 'hooks';
 import commentsReducer from 'store/comments';
+import notificationsReducer, {setTotalUnreadCount} from 'store/notifications';
 import outgoingPostsReducer, {setOutgoingPost} from 'store/outgoingPosts';
 import postsReducer, {setPost} from 'store/posts';
 import {Post} from 'types';
+import {FeedUpdate} from 'types/whatsNew';
 
 import Feed from '.';
 
@@ -24,6 +27,11 @@ interface FakeSocket {
 }
 
 jest.mock('react-dom', () => ({...jest.requireActual('react-dom'), preload: jest.fn()}));
+jest.mock('api/notifications', () => ({
+  getUnreadCount: jest.fn(),
+  getWhatsNew: jest.fn(),
+  updateNotification: jest.fn(),
+}));
 jest.mock('api/posts', () => ({getPopularPosts: jest.fn(), getPosts: jest.fn()}));
 jest.mock('api/userSearch', () => ({getOnlineMembers: jest.fn(), searchProfiles: jest.fn()}));
 jest.mock('hooks', () => ({useIsAuthenticated: jest.fn(), useWindowSize: jest.fn()}));
@@ -53,6 +61,7 @@ const createStore = () =>
     middleware: (getDefault) => getDefault({serializableCheck: false}),
     reducer: {
       comments: commentsReducer,
+      notifications: notificationsReducer,
       outgoingPosts: outgoingPostsReducer,
       posts: postsReducer,
       self: () => ({id: 22, username: 'me'}),
@@ -119,6 +128,9 @@ const scrollTo = async (scrollTop: number) => {
 beforeEach(() => {
   jest.useFakeTimers();
   jest.mocked(preload).mockClear();
+  jest.mocked(getUnreadCount).mockReset().mockResolvedValue({unread_count: 0});
+  jest.mocked(getWhatsNew).mockReset().mockResolvedValue({count: 0, results: []});
+  jest.mocked(updateNotification).mockReset().mockResolvedValue(undefined);
   jest
     .mocked(getOnlineMembers)
     .mockReset()
@@ -236,9 +248,11 @@ it('loads the posts before anything next to them', async () => {
   );
   await mount();
   expect(getOnlineMembers).not.toHaveBeenCalled();
+  expect(getWhatsNew).not.toHaveBeenCalled();
   expect(getPopularPosts).not.toHaveBeenCalled();
   await act(async () => finish(page([message(1)])));
   expect(getOnlineMembers).toHaveBeenCalledTimes(1);
+  expect(getWhatsNew).toHaveBeenCalledTimes(1);
   expect(getPopularPosts).toHaveBeenCalledTimes(1);
 });
 
@@ -463,4 +477,135 @@ it('shows a popular post in the conversation when it is loaded, and on its own p
   expect(order()).toEqual(['Post 1']);
   await act(async () => links[1].click());
   expect(container).toHaveTextContent('Another page');
+});
+
+describe('What’s new for you', () => {
+  const updated_at = '2026-01-01T10:00:00Z';
+  const turn = {game: 'battleship', id: 23, kind: 'turn', mode: 'human', opponent: 'river', updated_at} as const;
+  const reply = {
+    comment_id: 98,
+    id: 14,
+    kind: 'reply',
+    mentioned: false,
+    post_id: 7,
+    preview: 'Nice opening!',
+    updated_at,
+    username: 'maya',
+  } as const;
+  const results: FeedUpdate[] = [
+    turn,
+    {...turn, game: 'connect_five', kind: 'rematch'},
+    reply,
+    {...turn, game: 'connect_five'},
+    {...turn, game: 'texas_holdem', id: 'table-id', kind: 'invite'},
+    {...turn, game: 'chess', kind: 'rematch'},
+  ];
+  const section = () => container.querySelector<HTMLElement>('[data-ph-capture-attribute-click_area="whats_new"]');
+  const links = () => Array.from(section()!.querySelectorAll('a'), (link) => link.getAttribute('href'));
+
+  it('puts a short preview above Online and Popular and opens all destinations directly', async () => {
+    jest.mocked(getWhatsNew).mockResolvedValue({count: results.length, results});
+    jest.mocked(getPopularPosts).mockResolvedValue([message(1, {owner: {id: 1, username: 'maya'}})] as any);
+    await render([message(1)]);
+    expect(section()!.closest('aside')).toHaveAccessibleName('Community');
+    expect(section()!.nextElementSibling).toHaveAccessibleName('Online 0');
+    expect(section()!.nextElementSibling!.nextElementSibling).toHaveAccessibleName('Popular this week');
+    expect(section()).toHaveTextContent('Your turn');
+    expect(section()).toHaveTextContent('Shoal Survey vs. river');
+    expect(section()).toHaveTextContent('Rematch invite');
+    expect(section()).toHaveTextContent('maya replied');
+    expect(section()).toHaveTextContent('Nice opening!');
+    expect(links()).toEqual(['/shoal-survey/matches/23', '/connect-five/challenges/23', '/posts/7?comment=98']);
+    await act(async () => byText('See all')!.click());
+    expect(links().slice(3)).toEqual(['/connect-five/matches/23', '/texas-holdem/table/table-id', '/chess/matches/23']);
+    await act(async () => byText('Show less')!.click());
+    expect(links()).toHaveLength(3);
+    expect(updateNotification).not.toHaveBeenCalled();
+    await act(async () => section()!.querySelector<HTMLAnchorElement>('a[href^="/posts/"]')!.click());
+    expect(updateNotification).toHaveBeenCalledTimes(1);
+    expect(updateNotification).toHaveBeenCalledWith(14);
+    expect(container).toHaveTextContent('Another page');
+  });
+
+  it.each([375, 1450])('expands below the header at width %i and stays out of the community drawer', async (width) => {
+    jest.mocked(useWindowSize).mockReturnValue({height: 800, width});
+    jest.mocked(getWhatsNew).mockResolvedValue({count: results.length, results});
+    await render([message(1)]);
+    const bar = byText('What’s new for you')!;
+    expect(container.querySelector('header')!.nextElementSibling).toBe(section());
+    expect(bar).toHaveAttribute('aria-expanded', 'false');
+    expect(bar).toHaveTextContent('6');
+    expect(links()).toHaveLength(0);
+    await act(async () => bar.click());
+    expect(bar).toHaveAttribute('aria-expanded', 'true');
+    expect(links()).toHaveLength(3);
+    await act(async () => byText('See all')!.click());
+    expect(links()).toHaveLength(6);
+    await act(async () => bar.click());
+    expect(links()).toHaveLength(0);
+    expect(order()).toEqual(['Post 1']);
+    expect(container.querySelector('textarea')).toBeInTheDocument();
+    expect(getPopularPosts).not.toHaveBeenCalled();
+    expect(container.querySelector('dialog')).not.toHaveTextContent('What’s new for you');
+  });
+
+  it.each([375, 1451])('leaves no space for empty, loading or failed updates at width %i', async (width) => {
+    jest.mocked(useWindowSize).mockReturnValue({height: 800, width});
+    jest
+      .mocked(getWhatsNew)
+      .mockReturnValueOnce(new Promise(() => {}))
+      .mockRejectedValueOnce(new Error('offline'));
+    await render([message(1)]);
+    expect(section()).toBeNull();
+    await act(async () => mockStore.dispatch(setTotalUnreadCount(1)));
+    expect(jest.mocked(getWhatsNew).mock.calls[0][1].aborted).toBe(true);
+    expect(section()).toBeNull();
+    await act(async () => jest.advanceTimersByTime(60000));
+    expect(getWhatsNew).toHaveBeenCalledTimes(3);
+    expect(section()).toBeNull();
+    expect(order()).toEqual(['Post 1']);
+  });
+
+  it('does not fetch personalized data for guests', async () => {
+    jest.mocked(useIsAuthenticated).mockReturnValue(false);
+    await render([message(1)]);
+    expect(getWhatsNew).not.toHaveBeenCalled();
+    expect(section()).toBeNull();
+  });
+
+  it('refreshes for new notifications, keeps links through a transient error and hides when caught up', async () => {
+    await render([message(1)]);
+    jest
+      .mocked(getWhatsNew)
+      .mockResolvedValueOnce({count: 1, results: [{...reply, mentioned: true}]})
+      .mockRejectedValueOnce(new Error('offline'));
+    await act(async () => mockStore.dispatch(setTotalUnreadCount(1)));
+    expect(section()).toHaveTextContent('maya mentioned you');
+    expect(byText('See all')).toBeUndefined();
+    await act(async () => jest.advanceTimersByTime(60000));
+    expect(links()).toEqual(['/posts/7?comment=98']);
+    await act(async () => mockStore.dispatch(setTotalUnreadCount(0)));
+    expect(section()).toBeNull();
+  });
+
+  it('keeps links available while retrying more results and filters duplicates when pages shift', async () => {
+    jest
+      .mocked(getWhatsNew)
+      .mockResolvedValueOnce({count: 5, results: results.slice(0, 4)})
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce({count: 5, results: results.slice(3, 5)});
+    await render([message(1)]);
+    await act(async () => byText('See all')!.click());
+    await act(async () => byText('Load more')!.click());
+    expect(links()).toHaveLength(4);
+    await act(async () => byText('Try again')!.click());
+    expect(getWhatsNew).toHaveBeenLastCalledWith(4, expect.any(AbortSignal));
+    await act(async () => jest.advanceTimersByTime(60000));
+    expect(links()).toHaveLength(5);
+    expect(byText('Load more')).toBeUndefined();
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(section()).toBeNull();
+  });
 });

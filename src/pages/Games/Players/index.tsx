@@ -4,7 +4,7 @@ import Avatar from 'components/Avatar';
 import {SFC} from 'types';
 import {GamesHub} from 'types/gamesHub';
 import {analyticsArea} from 'utils/analyticsAttributes';
-import {getTimeAgo} from 'utils/dates';
+import {getShortTimeAgo, getTimeAgo} from 'utils/dates';
 
 import {findGame} from '../catalog';
 
@@ -18,15 +18,6 @@ export interface PlayersProps {
 // The rows are counted before the answer arrives, so the panel keeps its height
 const EARNERS = 5;
 const WINS = 3;
-
-/** "4m", "3h", "2d": short enough to leave the line to the win itself. */
-const getShortTimeAgo = (date: string): string => {
-  const minutes = Math.floor((Date.now() - Date.parse(date)) / 60000);
-  if (minutes < 1) return 'now';
-  if (minutes < 60) return `${minutes}m`;
-  if (minutes < 1440) return `${Math.floor(minutes / 60)}h`;
-  return `${Math.floor(minutes / 1440)}d`;
-};
 
 const Players: SFC<PlayersProps> = ({className, failed, hub}) => {
   const renderEarners = () => {

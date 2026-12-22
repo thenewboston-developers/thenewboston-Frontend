@@ -34,6 +34,15 @@ export const getTimeAgo = (date: Date | number | string): string => {
   return getPluralizedTime(years, 'year', 'years') + ' ago';
 };
 
+/** "4m", "3h", "2d": short enough to leave the line to the update itself. */
+export const getShortTimeAgo = (date: string): string => {
+  const minutes = Math.floor((Date.now() - Date.parse(date)) / 60000);
+  if (minutes < 1) return 'now';
+  if (minutes < 60) return `${minutes}m`;
+  if (minutes < 1440) return `${Math.floor(minutes / 60)}h`;
+  return `${Math.floor(minutes / 1440)}d`;
+};
+
 export const isToday = (date: Date): boolean => {
   const today = new Date();
   return (
