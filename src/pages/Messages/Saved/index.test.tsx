@@ -79,6 +79,14 @@ describe('Saved', () => {
         },
         {...note, kind: 'post', other_user: null, post_id: 2, images: [{id: 1, image: '/photo.jpg'}], content: ''},
         {...note, kind: 'comment', other_user: null, post_id: 13, content: 'A reply'},
+        {
+          ...note,
+          kind: 'room_comment',
+          message_id: 18,
+          other_user: null,
+          room: {id: 1, kind: 'channel', name: 'bonsai'},
+          content: 'A channel reply',
+        },
       ),
     );
     await render();
@@ -86,12 +94,13 @@ describe('Saved', () => {
     expect(container.querySelector('a[href="/messages/1"]')).toHaveTextContent('Ada (you)');
     expect(container.querySelector('a[href="/messages/8"]')).toHaveTextContent('DM with Sam');
     expect(container).toHaveTextContent('8 TNB');
-    expect(container.querySelector('a[href="/messages/rooms/1"]')).toHaveTextContent('#bonsai');
+    expect(container.querySelector('a[href="/messages/rooms/1?message=2"]')).toHaveTextContent('#bonsai');
     expect(container.querySelector('a[href="/posts/2"]')).toHaveTextContent('#general');
     expect(container.querySelector('a[href="/posts/13?comment=2"]')).toHaveTextContent('Reply');
+    expect(container.querySelector('a[href="/messages/rooms/1?message=18&comment=2"]')).toHaveTextContent('#bonsai');
     expect(container.querySelector('[aria-label="Play YouTube video"]')).not.toBeNull();
     expect(container.querySelector('img[src="/photo.jpg"]')).not.toBeNull();
-    expect(container.querySelectorAll('[aria-label="Remove from Saved"]')).toHaveLength(5);
+    expect(container.querySelectorAll('[aria-label="Remove from Saved"]')).toHaveLength(6);
   });
 
   it('removes only the bookmark and returns from a now empty last page', async () => {

@@ -1,5 +1,6 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {useSelector} from 'react-redux';
+import {useSearchParams} from 'react-router-dom';
 import {ArrowDown, ArrowLeft, Info, LockKeyhole} from 'lucide-react';
 
 import {markRoomRead, setRoomModerator} from 'api/rooms';
@@ -29,6 +30,7 @@ import * as Thread from '../Thread/Styles';
 import * as Timeline from '../Thread/Timeline/Styles';
 import {getSelfAuthor, groupThread, ThreadEntry} from '../utils';
 
+import ChannelMessage from './ChannelMessage';
 import * as S from './Styles';
 import useRoomMessages from './useRoomMessages';
 
@@ -71,6 +73,13 @@ const RoomThread: SFC<RoomThreadProps> = ({
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [isVisible, setIsVisible] = useState(() => document.visibilityState === 'visible');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const focusedId = /^[1-9]\d{0,14}$/.test(searchParams.get('message') ?? '')
+    ? Number(searchParams.get('message'))
+    : null;
+  const focusedCommentId = /^[1-9]\d{0,14}$/.test(searchParams.get('comment') ?? '')
+    ? Number(searchParams.get('comment'))
+    : null;
   const isChannel = room.kind === 'channel';
   const name = isChannel ? `#${room.name}` : room.name;
   const readRequest = useRef<number | null>(null);
@@ -78,19 +87,24 @@ const RoomThread: SFC<RoomThreadProps> = ({
   const self = useSelector(getSelf);
   const viewerRank = getViewerRank(room);
   const {
+    beginInteraction,
     discard,
     edit,
     failed,
+    focusedMessage,
+    focusedStatus,
     history,
     isCurrent,
     loadOlder,
     olderStatus,
     outgoing,
+    refreshMessage,
     remove,
     retry,
     send,
     unavailable,
-  } = useRoomMessages(room.id, self.id, revision, onUnavailable);
+    update,
+  } = useRoomMessages(room.id, self.id, revision, onUnavailable, focusedId);
   const latest = history?.results[history.results.length - 1];
   const {isFollowing, jumpToLatest, list, trackScroll, viewport} = useFeedScroll(
     latest?.id,
@@ -101,24 +115,34 @@ const RoomThread: SFC<RoomThreadProps> = ({
   const selfAuthor = useMemo(() => getSelfAuthor(self), [self]);
 
   // The same runs, date dividers, headings, editing and drafts as one-to-one conversations
-  const {days, senders} = useMemo(() => {
+  const {days, messagesById, senders} = useMemo(() => {
     const messages = history?.results ?? [];
     const entries = messages.map((message) => ({...message, conversation: room.id, sender: message.sender.id}));
     return {
       days: groupThread(entries, outgoing, self.id),
+      messagesById: new Map(messages.map((message) => [message.id, message])),
       senders: new Map(messages.map(({sender}) => [sender.id, sender])),
     };
   }, [history, outgoing, room.id, self.id]);
 
   useEffect(() => {
-    const update = () => setIsVisible(document.visibilityState === 'visible');
-    document.addEventListener('visibilitychange', update);
-    return () => document.removeEventListener('visibilitychange', update);
+    const updateVisibility = () => setIsVisible(document.visibilityState === 'visible');
+    document.addEventListener('visibilitychange', updateVisibility);
+    return () => document.removeEventListener('visibilitychange', updateVisibility);
   }, []);
 
   useEffect(() => {
     // The room list can report new messages while this view still shows the previous page.
-    if (!isCurrent || !room.is_member || !room.has_unread || !isVisible || !isFollowing || !latest || unavailable)
+    if (
+      focusedId ||
+      !isCurrent ||
+      !room.is_member ||
+      !room.has_unread ||
+      !isVisible ||
+      !isFollowing ||
+      !latest ||
+      unavailable
+    )
       return;
     if (readRequest.current === latest.id) return;
     readRequest.current = latest.id;
@@ -129,12 +153,23 @@ const RoomThread: SFC<RoomThreadProps> = ({
       .catch(() => {
         if (readRequest.current === latest.id) readRequest.current = null;
       });
-  }, [isCurrent, isFollowing, isVisible, latest, onRead, room.has_unread, room.id, room.is_member, unavailable]);
+  }, [
+    focusedId,
+    isCurrent,
+    isFollowing,
+    isVisible,
+    latest,
+    onRead,
+    room.has_unread,
+    room.id,
+    room.is_member,
+    unavailable,
+  ]);
 
   useEffect(() => {
     const area = viewport.current;
-    if (area && area.scrollTop < OLDER_DISTANCE && olderStatus === 'idle') loadOlder();
-  }, [loadOlder, olderStatus, viewport]);
+    if (!focusedId && area && area.scrollTop < OLDER_DISTANCE && olderStatus === 'idle') loadOlder();
+  }, [focusedId, loadOlder, olderStatus, viewport]);
 
   // A mute or a ban ends on its own, and the form to write in comes back when it does
   useEffect(() => {
@@ -201,7 +236,7 @@ const RoomThread: SFC<RoomThreadProps> = ({
 
   const handleScroll = () => {
     trackScroll();
-    if ((viewport.current?.scrollTop ?? Infinity) < OLDER_DISTANCE && olderStatus === 'idle') loadOlder();
+    if (!focusedId && (viewport.current?.scrollTop ?? Infinity) < OLDER_DISTANCE && olderStatus === 'idle') loadOlder();
   };
 
   const handleSend = (content: string, _transfer?: DirectMessageTransfer, images?: PostImage[]) => {
@@ -253,26 +288,76 @@ const RoomThread: SFC<RoomThreadProps> = ({
       );
     }
     if (!message) return null;
-    const sender = senders.get(message.sender)!;
+    const original = focusedMessage?.id === message.id && focusedId ? focusedMessage : messagesById.get(message.id);
+    const sender = original?.sender ?? senders.get(message.sender)!;
     const isOwn = room.is_member && sender.id === self.id;
-
-    return (
-      <Message
-        author={isOwn ? selfAuthor : sender}
-        badge={getRoleBadge(room, sender.id)}
-        canEdit={room.is_member && !restriction}
-        isContinuation={isContinuation}
-        isEditing={editingId === message.id}
-        isOwn={isOwn}
+    const props = {
+      author: isOwn ? selfAuthor : sender,
+      badge: getRoleBadge(room, sender.id),
+      canEdit: room.is_member && !restriction,
+      isContinuation,
+      isEditing: editingId === message.id,
+      isHighlighted: focusedId === message.id,
+      isOwn,
+      kind: 'room_message' as const,
+      menuOptions: isOwn ? undefined : getMenuOptions(message, sender),
+      message,
+      onDelete: () => setDeletingId(message.id),
+      onEdit: () => setEditingId(message.id),
+      onEditClose: () => setEditingId(null),
+      onEditSave: (content: string) => edit(message.id, content),
+    };
+    return isChannel && original ? (
+      <ChannelMessage
+        {...props}
+        highlightedCommentId={focusedId === message.id ? focusedCommentId : null}
+        isJoining={isJoining}
         key={key}
-        kind="room_message"
-        menuOptions={isOwn ? undefined : getMenuOptions(message, sender)}
-        message={message}
-        onDelete={() => setDeletingId(message.id)}
-        onEdit={() => setEditingId(message.id)}
-        onEditClose={() => setEditingId(null)}
-        onEditSave={(content) => edit(message.id, content)}
+        onBeginInteraction={beginInteraction}
+        onJoin={onJoin}
+        onRefreshMessage={() => refreshMessage(message.id)}
+        onUpdate={(change) => update(message.id, change)}
+        room={room}
+        roomMessage={original}
       />
+    ) : (
+      <Message {...props} key={key} />
+    );
+  };
+
+  const renderFocused = () => (
+    <>
+      <Timeline.Intro>
+        <Thread.TextButton onClick={() => setSearchParams({})} type="button">
+          {isChannel ? 'Back to channel' : 'Back to group'}
+        </Thread.TextButton>
+      </Timeline.Intro>
+      {renderFocusedPost()}
+    </>
+  );
+
+  const renderFocusedPost = () => {
+    if (focusedStatus === 'loading')
+      return (
+        <Timeline.Older aria-label="Loading post" role="status">
+          <Loader size={20} />
+        </Timeline.Older>
+      );
+    if (focusedMessage)
+      return renderEntry({
+        isContinuation: false,
+        key: `message:${focusedMessage.id}`,
+        message: {...focusedMessage, conversation: room.id, sender: focusedMessage.sender.id},
+      });
+    return (
+      <Timeline.Blocked role="alert">
+        {focusedStatus === 'notFound' ? 'This post is no longer available.' : 'Couldn’t load this post.'}
+        {focusedStatus === 'failed' && (
+          <Thread.TextButton onClick={retry} type="button">
+            Try again
+          </Thread.TextButton>
+        )}
+      </Timeline.Blocked>
     );
   };
 
@@ -354,7 +439,7 @@ const RoomThread: SFC<RoomThreadProps> = ({
 
   if (unavailable) return null;
 
-  const footer = renderFooter();
+  const footer = focusedId ? null : renderFooter();
   const sidebar = isChannel && (
     <ChannelSidebar compact={compact} isJoining={isJoining} onJoin={onJoin} onLeave={onLeave} room={room} />
   );
@@ -379,18 +464,19 @@ const RoomThread: SFC<RoomThreadProps> = ({
           tabIndex={0}
         >
           <Timeline.List ref={list}>
-            {renderHistory()}
-            {days.map(({date, entries, key}) => (
-              <Timeline.DaySection key={key}>
-                <Timeline.Day>
-                  <Timeline.DayLabel>{getDayLabel(date)}</Timeline.DayLabel>
-                </Timeline.Day>
-                {entries.map(renderEntry)}
-              </Timeline.DaySection>
-            ))}
+            {focusedId ? renderFocused() : renderHistory()}
+            {!focusedId &&
+              days.map(({date, entries, key}) => (
+                <Timeline.DaySection key={key}>
+                  <Timeline.Day>
+                    <Timeline.DayLabel>{getDayLabel(date)}</Timeline.DayLabel>
+                  </Timeline.Day>
+                  {entries.map(renderEntry)}
+                </Timeline.DaySection>
+              ))}
           </Timeline.List>
         </Timeline.Viewport>
-        {!isFollowing ? (
+        {!focusedId && !isFollowing ? (
           <Timeline.Jump $isNew={room.has_unread} onClick={jumpToLatest} type="button">
             {room.has_unread ? 'New messages' : 'Jump to latest'} <ArrowDown aria-hidden size={15} />
           </Timeline.Jump>

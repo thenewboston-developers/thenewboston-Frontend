@@ -1,10 +1,7 @@
-import {SmilePlus} from 'lucide-react';
-
 import {Post, SFC} from 'types';
-import {analyticsTarget} from 'utils/analyticsAttributes';
 
-import * as S from './Styles';
-import usePostReactions, {getReactionLabel, QUICK_REACTIONS} from './usePostReactions';
+import ReactionList from './ReactionList';
+import usePostReactions from './usePostReactions';
 
 export interface PostReactionsProps {
   post: Post;
@@ -17,35 +14,7 @@ export interface PostReactionsProps {
 const PostReactions: SFC<PostReactionsProps> = ({className, post}) => {
   const {reactions, selfId, toggleReaction} = usePostReactions(post);
 
-  if (!reactions.length) return null;
-
-  return (
-    <S.Container aria-label="Reactions" className={className} role="group">
-      {reactions.map((reaction) => {
-        const isOwn = selfId !== null && reaction.user_ids.includes(selfId);
-        const label = getReactionLabel(reaction, selfId);
-
-        return (
-          <S.Reaction
-            {...analyticsTarget('reaction')}
-            $isOwn={isOwn}
-            aria-label={label}
-            aria-pressed={isOwn}
-            key={reaction.emoji}
-            onClick={() => toggleReaction(reaction.emoji)}
-            title={label}
-            type="button"
-          >
-            <S.Emoji aria-hidden>{reaction.emoji}</S.Emoji>
-            {reaction.count.toLocaleString()}
-          </S.Reaction>
-        );
-      })}
-      <S.Picker displayMode="plain" label="Add a reaction" onSelect={toggleReaction} quickEmojis={QUICK_REACTIONS}>
-        <SmilePlus aria-hidden size={16} />
-      </S.Picker>
-    </S.Container>
-  );
+  return <ReactionList className={className} onToggle={toggleReaction} reactions={reactions} selfId={selfId} />;
 };
 
 export default PostReactions;

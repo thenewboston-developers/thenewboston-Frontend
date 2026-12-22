@@ -18,6 +18,7 @@ import * as S from './Styles';
 
 export interface PostLikesModalProps {
   close(): void;
+  loadLikes?(page: number): ReturnType<typeof getPostLikes>;
   // The number of likes the post is known to have, which gives the list its size while it loads
   likeCount?: number;
   // Likes the post for the viewer. With it, a post nobody has liked yet offers to be the first.
@@ -27,7 +28,7 @@ export interface PostLikesModalProps {
 
 const MAX_SKELETON_ROWS = 6;
 
-const PostLikesModal: SFC<PostLikesModalProps> = ({className, close, likeCount, onLike, postId}) => {
+const PostLikesModal: SFC<PostLikesModalProps> = ({className, close, likeCount, loadLikes, onLike, postId}) => {
   const [count, setCount] = useState<number | null>(null);
   // What the viewer changed here: user id -> whether the viewer follows them now
   const [followChanges, setFollowChanges] = useState<{[userId: number]: boolean}>({});
@@ -54,7 +55,7 @@ const PostLikesModal: SFC<PostLikesModalProps> = ({className, close, likeCount, 
     setIsLoading(true);
 
     try {
-      const response = await getPostLikes({page: 1, post: postId});
+      const response = await (loadLikes ? loadLikes(1) : getPostLikes({page: 1, post: postId}));
       if (request !== requestRef.current) return;
       setCount(response.count);
       setHasMore(!!response.next);
@@ -65,7 +66,7 @@ const PostLikesModal: SFC<PostLikesModalProps> = ({className, close, likeCount, 
     } finally {
       if (request === requestRef.current) setIsLoading(false);
     }
-  }, [postId]);
+  }, [loadLikes, postId]);
 
   const fetchMoreLikes = useCallback(async () => {
     if (!hasMore || isLoading || isLoadingMore) return;
@@ -74,7 +75,7 @@ const PostLikesModal: SFC<PostLikesModalProps> = ({className, close, likeCount, 
     setIsLoadingMore(true);
 
     try {
-      const response = await getPostLikes({page: page + 1, post: postId});
+      const response = await (loadLikes ? loadLikes(page + 1) : getPostLikes({page: page + 1, post: postId}));
       if (request !== requestRef.current) return;
       setCount(response.count);
       setHasMore(!!response.next);
@@ -91,7 +92,7 @@ const PostLikesModal: SFC<PostLikesModalProps> = ({className, close, likeCount, 
     } finally {
       setIsLoadingMore(false);
     }
-  }, [hasMore, isLoading, isLoadingMore, page, postId]);
+  }, [hasMore, isLoading, isLoadingMore, loadLikes, page, postId]);
 
   useEffect(() => {
     fetchLikes();

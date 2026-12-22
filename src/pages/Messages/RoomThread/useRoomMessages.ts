@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 
-import {deleteRoomMessage, getRoomMessages, sendRoomMessage, updateRoomMessage} from 'api/rooms';
+import {deleteRoomMessage, getRoomMessage, getRoomMessages, sendRoomMessage, updateRoomMessage} from 'api/rooms';
 import {store} from 'store';
 import {PostImage} from 'types';
 import {OutgoingDirectMessage} from 'types/directMessages';
@@ -42,9 +42,20 @@ const replaceLatest = (previous: Page | null, page: Page, updates: Map<number, R
 };
 
 /** Local to the open room. Socket events carry no private content. Each refresh checks membership on the server. */
-const useRoomMessages = (roomId: number, selfId: number | null, revision: number, onUnavailable: () => void) => {
+const useRoomMessages = (
+  roomId: number,
+  selfId: number | null,
+  revision: number,
+  onUnavailable: () => void,
+  focusedId: number | null = null,
+) => {
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
+  const [focused, setFocused] = useState<{
+    id: number;
+    message: RoomMessage | null;
+    status: 'failed' | 'loaded' | 'notFound';
+  } | null>(null);
   const [history, setHistory] = useState<Page | null>(null);
   const [olderStatus, setOlderStatus] = useState<'error' | 'idle' | 'loading'>('idle');
   const [outgoing, setOutgoing] = useState<OutgoingDirectMessage[]>([]);
@@ -52,10 +63,12 @@ const useRoomMessages = (roomId: number, selfId: number | null, revision: number
   const [settledRevision, setSettledRevision] = useState<number | null>(null);
   const [unavailable, setUnavailable] = useState(false);
   const changes = useRef(new Map<number, number>());
+  const deferredRefresh = useRef(false);
   const firstId = history?.results[0]?.id;
   const lastLoaded = useRef<number | undefined>(undefined);
   const mutation = useRef(0);
   const olderPending = useRef(false);
+  const pendingInteractions = useRef(0);
   const queue = useRef(Promise.resolve());
 
   const handleFailure = useCallback((error: any) => {
@@ -84,9 +97,79 @@ const useRoomMessages = (roomId: number, selfId: number | null, revision: number
 
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
 
+  const beginInteraction = useCallback(() => {
+    pendingInteractions.current += 1;
+    mutation.current += 1;
+    let finished = false;
+    return () => {
+      if (finished) return;
+      finished = true;
+      pendingInteractions.current -= 1;
+      mutation.current += 1;
+      if (!pendingInteractions.current && deferredRefresh.current) {
+        deferredRefresh.current = false;
+        retry();
+      }
+    };
+  }, [retry]);
+
+  // Scoped changes never enter the global #general feed. Older in-flight history cannot overwrite them.
+  const update = useCallback((messageId: number, change: (message: RoomMessage) => RoomMessage) => {
+    mutation.current += 1;
+    setHistory(
+      (current) =>
+        current && {
+          ...current,
+          results: current.results.map((message) => (message.id === messageId ? change(message) : message)),
+        },
+    );
+    setFocused((current) =>
+      current?.id === messageId && current.message ? {...current, message: change(current.message)} : current,
+    );
+  }, []);
+
+  const refreshMessage = useCallback(
+    async (messageId: number) => {
+      const version = mutation.current;
+      const message = await getRoomMessage(roomId, messageId);
+      if (pendingInteractions.current) {
+        deferredRefresh.current = true;
+        return;
+      }
+      if (version === mutation.current) update(messageId, () => message);
+    },
+    [roomId, update],
+  );
+
   useEffect(() => {
     if (unavailable) onUnavailable();
   }, [onUnavailable, unavailable]);
+
+  useEffect(() => {
+    if (!focusedId) return undefined;
+    let cancelled = false;
+    const version = mutation.current;
+    getRoomMessage(roomId, focusedId)
+      .then((message) => {
+        if (cancelled) return;
+        if (pendingInteractions.current) {
+          deferredRefresh.current = true;
+          return;
+        }
+        if (version !== mutation.current) {
+          retry();
+          return;
+        }
+        setFocused({id: focusedId, message, status: 'loaded'});
+      })
+      .catch((error) => {
+        if (!cancelled)
+          setFocused({id: focusedId, message: null, status: error?.response?.status === 404 ? 'notFound' : 'failed'});
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [attempt, focusedId, requestedRevision, retry, roomId, selfId]);
 
   useEffect(
     () =>
@@ -128,6 +211,13 @@ const useRoomMessages = (roomId: number, selfId: number | null, revision: number
         if (cancelled) return;
         const updates = await getOlderChanges(roomId, page, pendingChanges);
         if (cancelled) return;
+        // A GET begun during an optimistic write can still contain the server's old value.
+        // Keep what the user just did, then reconcile once every pending write has settled.
+        if (pendingInteractions.current) {
+          deferredRefresh.current = true;
+          setSettledRevision(requestedRevision);
+          return;
+        }
         // The request may predate the response to an edit, deletion or send on this page.
         if (version !== mutation.current) {
           retry();
@@ -161,17 +251,14 @@ const useRoomMessages = (roomId: number, selfId: number | null, revision: number
 
   const edit = async (messageId: number, content: string) => {
     const message = await updateRoomMessage(roomId, messageId, content);
-    mutation.current += 1;
-    setHistory(
-      (current) =>
-        current && {...current, results: current.results.map((item) => (item.id === messageId ? message : item))},
-    );
+    update(messageId, () => message);
   };
 
   const remove = async (messageId: number) => {
     await deleteRoomMessage(roomId, messageId);
     mutation.current += 1;
     setHistory((current) => current && {...current, results: current.results.filter((item) => item.id !== messageId)});
+    setFocused((current) => (current?.id === messageId ? {id: messageId, message: null, status: 'notFound'} : current));
   };
 
   // One send at a time preserves order. A retry reuses its original id even if the first response was lost.
@@ -203,18 +290,23 @@ const useRoomMessages = (roomId: number, selfId: number | null, revision: number
   };
 
   return {
+    beginInteraction,
     discard,
     edit,
     failed,
+    focusedMessage: focused?.id === focusedId ? focused.message : null,
+    focusedStatus: focused?.id === focusedId ? focused.status : 'loading',
     history,
     isCurrent: !failed && settledRevision === revision,
     loadOlder,
     olderStatus,
     outgoing,
+    refreshMessage,
     remove,
     retry,
     send,
     unavailable,
+    update,
   };
 };
 

@@ -1,7 +1,7 @@
 import axios from 'axios';
 
-import {PostImage} from 'types';
-import {Room, RoomMessage, RoomModeration, RoomReportReason, RoomRestriction} from 'types/rooms';
+import {CreateCommentRequest, PaginatedResponse, PostImage, PostLike, PostReaction} from 'types';
+import {Room, RoomComment, RoomMessage, RoomModeration, RoomReportReason, RoomRestriction} from 'types/rooms';
 import {authorizationFormHeaders, authorizationHeaders} from 'utils/authentication';
 
 const options = () => ({...authorizationHeaders(), timeout: 20000});
@@ -143,3 +143,60 @@ export const updateChannel = async (id: number, changes: ChannelChanges): Promis
 
 export const updateRoomMessage = async (id: number, messageId: number, content: string): Promise<RoomMessage> =>
   (await axios.patch<RoomMessage>(`${BASE_URL}/${id}/messages/${messageId}`, {content}, options())).data;
+
+export const createRoomComment = async (
+  id: number,
+  messageId: number,
+  data: Omit<CreateCommentRequest, 'post'> & {client_id: string},
+): Promise<RoomComment> =>
+  (await axios.post<RoomComment>(`${BASE_URL}/${id}/messages/${messageId}/comments`, data, options())).data;
+
+export const deleteRoomComment = async (id: number, messageId: number, commentId: number): Promise<void> => {
+  await axios.delete(`${BASE_URL}/${id}/messages/${messageId}/comments/${commentId}`, options());
+};
+
+export const getRoomMessage = async (id: number, messageId: number): Promise<RoomMessage> =>
+  (await axios.get<RoomMessage>(`${BASE_URL}/${id}/messages/${messageId}`, options())).data;
+
+export const getRoomMessageLikes = async (
+  id: number,
+  messageId: number,
+  page: number,
+): Promise<PaginatedResponse<PostLike>> =>
+  (
+    await axios.get<PaginatedResponse<PostLike>>(`${BASE_URL}/${id}/messages/${messageId}/likes`, {
+      ...options(),
+      params: {page},
+    })
+  ).data;
+
+export const setRoomMessageLike = async (
+  id: number,
+  messageId: number,
+  added: boolean,
+): Promise<{is_liked: boolean; like_count: number}> => {
+  const url = `${BASE_URL}/${id}/messages/${messageId}/like`;
+  return (added ? await axios.put(url, {}, options()) : await axios.delete(url, options())).data;
+};
+
+export const setRoomMessageReaction = async (
+  id: number,
+  messageId: number,
+  emoji: string,
+  added: boolean,
+): Promise<PostReaction[]> => {
+  const url = `${BASE_URL}/${id}/messages/${messageId}/reactions`;
+  const response = added
+    ? await axios.post(url, {emoji}, options())
+    : await axios.delete(url, {...options(), data: {emoji}});
+  return response.data.reactions;
+};
+
+export const updateRoomComment = async (
+  id: number,
+  messageId: number,
+  commentId: number,
+  data: Partial<Omit<CreateCommentRequest, 'post'>>,
+): Promise<RoomComment> =>
+  (await axios.patch<RoomComment>(`${BASE_URL}/${id}/messages/${messageId}/comments/${commentId}`, data, options()))
+    .data;

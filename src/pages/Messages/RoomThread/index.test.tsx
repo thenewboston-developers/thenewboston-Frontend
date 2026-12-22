@@ -6,9 +6,11 @@ import {getPopularPosts} from 'api/posts';
 import {
   createRoomImage,
   deleteRoomMessage,
+  getRoomMessage,
   getRoomMessages,
   markRoomRead,
   sendRoomMessage,
+  setRoomMessageReaction,
   setRoomModerator,
   updateRoomMessage,
 } from 'api/rooms';
@@ -17,6 +19,7 @@ import {announceRoomChange} from 'utils/rooms';
 
 import RoomThread from './index';
 
+jest.mock('axios', () => ({}));
 jest.mock('api/posts', () => ({getPopularPosts: jest.fn()}));
 jest.mock('pages/Feed/useOnlineMembers', () => () => ({count: 0, failed: false, members: [], retry: jest.fn()}));
 jest.mock('pages/Feed/WhatsNew', () => () => <div>What’s new for you</div>);
@@ -24,16 +27,18 @@ jest.mock('api/postImages', () => ({createPostImage: jest.fn()}));
 jest.mock('api/rooms', () => ({
   createRoomImage: jest.fn(),
   deleteRoomMessage: jest.fn(),
+  getRoomMessage: jest.fn(),
   getRoomMessages: jest.fn(),
   markRoomRead: jest.fn(),
   sendRoomMessage: jest.fn(),
   setRoomModerator: jest.fn(),
+  setRoomMessageReaction: jest.fn(),
   updateRoomMessage: jest.fn(),
 }));
 jest.mock('components/DropdownMenu', () => ({options}: {options: {label: string; onClick(): void}[]}) => (
   <>
     {options.map(({label, onClick}) => (
-      <button key={label} onClick={onClick} type="button">
+      <button data-menu-item key={label} onClick={onClick} type="button">
         {label}
       </button>
     ))}
@@ -42,13 +47,26 @@ jest.mock('components/DropdownMenu', () => ({options}: {options: {label: string;
 jest.mock('components/EmojiPicker', () => () => null);
 jest.mock('components/SaveButton');
 jest.mock('dispatchers/wallets', () => ({getAllUserWallets: jest.fn()}));
-jest.mock('hooks', () => ({useIsMobile: () => false}));
+jest.mock('hooks', () => ({
+  ...jest.requireActual('hooks'),
+  useIsMobile: () => false,
+  useRequireAuthentication: () => () => true,
+}));
 jest.mock('modals/ConfirmationModal', () => ({onConfirm}: {onConfirm(): void}) => (
   <button onClick={onConfirm} type="button">
     Confirm delete
   </button>
 ));
-jest.mock('react-redux', () => ({useSelector: (selector: (state: object) => unknown) => selector({self: {id: 1}})}));
+jest.mock('react-redux', () => ({
+  useDispatch: () => jest.fn(),
+  useSelector: (selector: (state: object) => unknown) =>
+    selector({
+      authentication: {accessToken: 'token'},
+      comments: {},
+      manager: {activeCommentCurrency: null},
+      self: {id: 1, username: 'person1'},
+    }),
+}));
 jest.mock('store', () => ({store: {getState: () => ({self: {id: 1}})}}));
 jest.mock('utils/toasts', () => ({displayErrorToast: jest.fn(), displayToast: jest.fn()}));
 jest.mock('../RoomModeration/ReportDialog', () => ({messageId, username}: {messageId: number; username: string}) => (
@@ -100,10 +118,17 @@ describe('RoomThread', () => {
     )!;
   const ids = () =>
     Array.from(container.querySelectorAll<HTMLElement>('[data-message]'), (node) => Number(node.dataset.message));
-  const render = (room: Room = group, revision = 0, guest = false, compact = false, isJoining = false) =>
+  const render = (
+    room: Room = group,
+    revision = 0,
+    guest = false,
+    compact = false,
+    isJoining = false,
+    path = '/messages/rooms/7',
+  ) =>
     act(async () =>
       root.render(
-        <MemoryRouter future={{v7_relativeSplatPath: true, v7_startTransition: true}}>
+        <MemoryRouter future={{v7_relativeSplatPath: true, v7_startTransition: true}} initialEntries={[path]}>
           <RoomThread
             compact={compact}
             isJoining={isJoining}
@@ -142,6 +167,7 @@ describe('RoomThread', () => {
     ]);
     jest.mocked(getRoomMessages).mockResolvedValue(page(message(1), message(2, 3)));
     jest.mocked(markRoomRead).mockResolvedValue(undefined);
+    Element.prototype.scrollIntoView = jest.fn();
     sessionStorage.clear();
     container = document.createElement('div');
     document.body.appendChild(container);
@@ -491,9 +517,9 @@ describe('RoomThread', () => {
       viewer_role: 'moderator',
     };
     const labels = (id: number) =>
-      Array.from(container.querySelectorAll(`[data-message="${id}"] button:not([data-save])`), (node) =>
+      Array.from(container.querySelectorAll(`[data-message="${id}"] button[data-menu-item]`), (node) =>
         node.textContent?.trim(),
-      );
+      ).filter((label) => !['Go to post', 'Copy text', 'Copy link', 'Copy as JSON'].includes(label ?? ''));
 
     beforeEach(() => {
       jest.mocked(getRoomMessages).mockResolvedValue(page(message(1, 2), message(2, 9)));
@@ -607,5 +633,86 @@ describe('RoomThread', () => {
 
     expect(sendRoomMessage).toHaveBeenCalledWith(7, {client_id: expect.any(String), content: '', image_ids: [31]});
     expect(container.querySelector('[data-message="2"] img[src="/chat/31.jpg"]')).not.toBeNull();
+  });
+
+  it('opens an older linked post directly with its replies without marking the latest channel messages read', async () => {
+    const linked = {
+      ...message(1),
+      comments: [
+        {
+          content: 'Linked reply',
+          created_date: '2026-12-21T12:00:00Z',
+          edited_date: null,
+          id: 9,
+          sender: message(1).sender as any,
+        },
+      ],
+    };
+    jest.mocked(getRoomMessages).mockResolvedValue(page(message(100), message(101)));
+    jest.mocked(getRoomMessage).mockResolvedValue(linked);
+    await render(
+      {...group, has_unread: true, kind: 'channel'},
+      0,
+      false,
+      false,
+      false,
+      '/messages/rooms/7?message=1&comment=9',
+    );
+    expect(getRoomMessage).toHaveBeenCalledWith(7, 1);
+    expect(ids()).toEqual([1]);
+    expect(container.querySelector('[data-comment="9"]')).toHaveTextContent('Linked reply');
+    expect(markRoomRead).not.toHaveBeenCalled();
+    expect(container.querySelector('[aria-label="Message #Project group"]')).toBeNull();
+    await act(async () => button('Back to channel').click());
+    expect(ids()).toEqual([100, 101]);
+    expect(container.querySelector('[aria-label="Message #Project group"]')).toBeInTheDocument();
+  });
+
+  it('retries a failed linked post and gives a clear state when it was deleted', async () => {
+    jest
+      .mocked(getRoomMessage)
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockRejectedValueOnce({response: {status: 404}});
+    await render({...group, kind: 'channel'}, 0, false, false, false, '/messages/rooms/7?message=99');
+    expect(container).toHaveTextContent('Couldn’t load this post.');
+    await act(async () => button('Try again').click());
+    expect(container).toHaveTextContent('This post is no longer available.');
+    expect(ids()).toEqual([]);
+    expect(onUnavailable).not.toHaveBeenCalled();
+    await act(async () => button('Back to channel').click());
+    expect(ids()).toEqual([1, 2]);
+  });
+
+  it('preserves an optimistic reaction across a refresh started during the write, then reconciles after it settles', async () => {
+    const channel: Room = {...group, kind: 'channel'};
+    const reactions = [{count: 1, emoji: '👍', user_ids: [1], usernames: ['person1']}];
+    let resolveWrite!: (value: typeof reactions) => void;
+    let resolveRead!: (value: ReturnType<typeof page>) => void;
+    jest.mocked(setRoomMessageReaction).mockImplementationOnce(
+      () =>
+        new Promise((done) => {
+          resolveWrite = done;
+        }),
+    );
+    jest
+      .mocked(getRoomMessages)
+      .mockResolvedValueOnce(page(message(1)))
+      .mockImplementationOnce(
+        () =>
+          new Promise((done) => {
+            resolveRead = done;
+          }),
+      )
+      .mockResolvedValueOnce(page({...message(1), reactions}));
+    await render(channel);
+    await act(async () => button('React with 👍').click());
+    expect(button('You reacted with 👍')).toBeDefined();
+    await render(channel, 1);
+    await act(async () => resolveRead(page(message(1))));
+    expect(button('You reacted with 👍')).toHaveAttribute('aria-pressed', 'true');
+    expect(getRoomMessages).toHaveBeenCalledTimes(2);
+    await act(async () => resolveWrite(reactions));
+    expect(getRoomMessages).toHaveBeenCalledTimes(3);
+    expect(button('You reacted with 👍')).toHaveAttribute('aria-pressed', 'true');
   });
 });

@@ -3,6 +3,8 @@ import {Room} from 'types/rooms';
 
 export const ROOM_PATH = `${PATH_MESSAGES}/rooms/:roomId`;
 export const getRoomPath = (id: number): string => `${PATH_MESSAGES}/rooms/${id}`;
+export const getRoomMessagePath = (roomId: number, messageId: number, commentId?: number | null): string =>
+  `${getRoomPath(roomId)}?message=${messageId}${commentId ? `&comment=${commentId}` : ''}`;
 
 // Room changes share the authenticated socket. Only change types and ids travel over the socket.
 // The server rechecks membership on every read, including for tabs left open after removal.

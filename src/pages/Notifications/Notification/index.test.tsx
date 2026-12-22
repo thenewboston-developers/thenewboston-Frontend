@@ -106,6 +106,39 @@ it('links a poker invitation to the host’s table', async () => {
   expect(query('a[aria-labelledby]')).toHaveAttribute('href', `/texas-holdem/table/${tableId}`);
 });
 
+describe('channel activity', () => {
+  it.each([
+    ['comment', 'commented on your post in #bonsai'],
+    ['mention', 'mentioned you in #bonsai'],
+    ['like', 'liked your post in #bonsai'],
+    ['reaction', 'reacted 🔥 to your post in #bonsai'],
+  ])('shows the channel and author for a %s and opens the relevant post or comment', async (activity, summary) => {
+    const commentId = activity === 'comment' || activity === 'mention' ? 12 : undefined;
+    await render(
+      buildNotification({
+        activity,
+        actor: commenter,
+        comment_id: commentId,
+        emoji: '🔥',
+        message_id: 7,
+        notification_type: NotificationType.CHAT_ROOM_ACTIVITY,
+        preview: 'A new branch on the bonsai',
+        room_id: 4,
+        room_name: 'bonsai',
+      }),
+    );
+
+    expect(container).toHaveTextContent(`demo_maya ${summary}`);
+    expect(container).toHaveTextContent('A new branch on the bonsai');
+    expect(container).toHaveTextContent(commentId ? 'Open comment' : 'Open post');
+    const link = query('a[aria-labelledby]');
+    expect(link).toHaveAttribute('href', `/messages/rooms/4?message=7${commentId ? '&comment=12' : ''}`);
+    expect(link).toHaveAccessibleName(new RegExp(summary));
+    await act(async () => link.click());
+    expect(updateNotification).toHaveBeenCalledWith(99);
+  });
+});
+
 describe('comment on your post', () => {
   const payload = {
     comment,

@@ -1,4 +1,4 @@
-import {KeyboardEvent, useEffect, useMemo, useRef, useState} from 'react';
+import {KeyboardEvent, ReactNode, useEffect, useMemo, useRef, useState} from 'react';
 import {shallowEqual, useDispatch, useSelector} from 'react-redux';
 import {mdiSend} from '@mdi/js';
 import MdiIcon from '@mdi/react';
@@ -11,13 +11,13 @@ import {createComment} from 'dispatchers/comments';
 import {useIsAuthenticated, useRequireAuthentication, useToggle} from 'hooks';
 import CurrencySelectModal from 'modals/CurrencySelectModal';
 import {getCommentsOfPost, getManager} from 'selectors/state';
-import {AppDispatch, RootState, SFC, UserReadSerializer} from 'types';
+import {AppDispatch, Comment as CommentData, CreateCommentRequest, RootState, SFC, UserReadSerializer} from 'types';
 import {analyticsTarget} from 'utils/analyticsAttributes';
 import {isSendKey} from 'utils/textFields';
 import {displayErrorToast} from 'utils/toasts';
 import yup from 'utils/yup';
 
-import Comment from './Comment';
+import Comment, {CommentSource} from './Comment';
 import * as S from './Styles';
 
 export interface CommentsRequest {
@@ -30,18 +30,30 @@ export interface CommentsProps {
   postId: number;
   // What the reader opened the comments for. A new object asks for it again.
   request?: CommentsRequest | null;
+  // Channel comments use this scoped source instead of the global #general comment store.
+  source?: {
+    comments: CommentData[];
+    composerNotice?: ReactNode;
+    getCommentSource(comment: CommentData): CommentSource;
+    onCreate(data: CreateCommentRequest): Promise<void>;
+  };
 }
 
 const COMMENTS_PER_PAGE = 4;
+const NO_COMMENTS: CommentData[] = [];
 
-const Comments: SFC<CommentsProps> = ({className, highlightedCommentId, isPostOwner, postId, request}) => {
-  const comments = useSelector((state: RootState) => getCommentsOfPost(state, postId), shallowEqual);
+const Comments: SFC<CommentsProps> = ({className, highlightedCommentId, isPostOwner, postId, request, source}) => {
+  const storedComments = useSelector(
+    (state: RootState) => (source ? NO_COMMENTS : getCommentsOfPost(state, postId)),
+    shallowEqual,
+  );
+  const comments = source?.comments ?? storedComments;
   const [currencySelectModalIsOpen, toggleCurrencySelectModal] = useToggle(false);
   const [earlierCount, setEarlierCount] = useState(() => Math.max(0, comments.length - COMMENTS_PER_PAGE));
   const [mentionedUsers, setMentionedUsers] = useState<UserReadSerializer[]>([]);
   const dispatch = useDispatch<AppDispatch>();
   const isAuthenticated = useIsAuthenticated();
-  const canTip = isAuthenticated && !isPostOwner;
+  const canTip = isAuthenticated && !isPostOwner && !source?.composerNotice;
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const highlightedIndex = comments.findIndex(({id}) => id === highlightedCommentId);
   // The latest comments are on display, along with everything from the one a notification points to
@@ -96,14 +108,15 @@ const Comments: SFC<CommentsProps> = ({className, highlightedCommentId, isPostOw
         price_amount,
         price_currency,
       };
-      await dispatch(createComment(requestData));
+      if (source) await source.onCreate(requestData);
+      else await dispatch(createComment(requestData));
       resetForm();
       setMentionedUsers([]);
     } catch (error) {
       const errorData = (error as {response?: {data?: unknown}}).response?.data;
       const errorText = JSON.stringify(errorData || '').toLowerCase();
 
-      if (errorText.includes('insufficient funds')) {
+      if (errorText.includes('insufficient')) {
         const tipCurrencyTicker = manager.activeCommentCurrency?.ticker;
         displayErrorToast(
           tipCurrencyTicker
@@ -130,6 +143,7 @@ const Comments: SFC<CommentsProps> = ({className, highlightedCommentId, isPostOw
           isFirst={index === 0}
           isHighlighted={comment.id === highlightedCommentId}
           key={comment.id}
+          source={source?.getCommentSource(comment)}
         />
       ));
   };
@@ -154,6 +168,7 @@ const Comments: SFC<CommentsProps> = ({className, highlightedCommentId, isPostOw
   };
 
   const renderComposer = () => {
+    if (source?.composerNotice) return source.composerNotice;
     // Signed-out visitors can read the comments. The stand-in keeps the look of the field and asks them to sign in.
     if (!isAuthenticated) {
       return (

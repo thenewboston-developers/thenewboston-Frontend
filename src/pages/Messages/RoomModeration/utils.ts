@@ -35,6 +35,7 @@ export const describeAction = ({kind, moderator, target}: RoomModerationAction):
   const what = {
     add_moderator: `made ${who} a moderator`,
     ban: `banned ${who}`,
+    delete_comment: `deleted a comment of ${who}`,
     delete_message: `deleted a message of ${who}`,
     dismiss_reports: `dismissed the reports of a message of ${who}`,
     mute: `muted ${who}`,

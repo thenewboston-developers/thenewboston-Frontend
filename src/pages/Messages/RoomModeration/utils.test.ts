@@ -79,6 +79,7 @@ describe('describeAction', () => {
     expect(describeAction(action('mute'))).toBe('person1 muted person3');
     expect(describeAction(action('unban'))).toBe('person1 lifted the ban of person3');
     expect(describeAction(action('delete_message'))).toBe('person1 deleted a message of person3');
+    expect(describeAction(action('delete_comment'))).toBe('person1 deleted a comment of person3');
     expect(describeAction(action('add_moderator'))).toBe('person1 made person3 a moderator');
   });
 

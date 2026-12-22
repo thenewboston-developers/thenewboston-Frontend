@@ -1,5 +1,6 @@
+import {CurrencyTinySerializer, UserReadSerializer} from 'types';
 import {ConversationUser} from 'types/directMessages';
-import {PostImage} from 'types/posts';
+import {PostImage, PostReaction, TipAmount} from 'types/posts';
 
 // Whoever keeps a channel in order: its owner and the moderators the owner appointed
 export interface RoomModerator extends ConversationUser {
@@ -41,12 +42,30 @@ export type RoomShortcut = Pick<Room, 'avatar' | 'has_unread' | 'id' | 'kind' | 
 
 export interface RoomMessage {
   client_id: string | null;
+  comments?: RoomComment[];
   content: string;
   created_date: string;
   edited_date: string | null;
   id: number;
   images?: PostImage[];
+  is_liked?: boolean;
+  like_count?: number;
+  reactions?: PostReaction[];
   sender: ConversationUser;
+  tip_amounts?: TipAmount[];
+}
+
+export interface RoomComment {
+  client_id?: string | null;
+  content: string;
+  created_date: string;
+  edited_date: string | null;
+  id: number;
+  mentioned_users?: UserReadSerializer[];
+  modified_date?: string;
+  price_amount?: number | null;
+  price_currency?: CurrencyTinySerializer | null;
+  sender: UserReadSerializer;
 }
 
 export interface RoomModerationAction {
@@ -57,6 +76,7 @@ export interface RoomModerationAction {
   kind:
     | 'add_moderator'
     | 'ban'
+    | 'delete_comment'
     | 'delete_message'
     | 'dismiss_reports'
     | 'mute'

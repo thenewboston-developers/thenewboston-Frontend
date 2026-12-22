@@ -19,20 +19,26 @@ import MessageEditor from '../MessageEditor';
 import * as S from './Styles';
 
 export interface MessageProps {
+  actions?: ReactNode;
   // The member who wrote it
   author: ConversationUser;
   // What the member is to the channel the message is in, such as its owner, said next to their name
   badge?: string;
   // Neither member has blocked the other, so what was written can still be rewritten
   canEdit: boolean;
+  children?: ReactNode;
+  extraMenuOptions?: DropdownMenuOption[];
+  footer?: ReactNode;
   // Follows a message of the same member closely
   isContinuation: boolean;
   isEditing: boolean;
+  isHighlighted?: boolean;
   isOwn: boolean;
   kind?: 'direct_message' | 'room_message';
   // What can be done with a message that is not the reader's own, such as reporting it or moderating it
   menuOptions?: DropdownMenuOption[];
   message: DirectMessage;
+  messagePath?: string;
   onDelete(): void;
   onEdit(): void;
   onEditClose(): void;
@@ -46,16 +52,22 @@ export interface MessageProps {
  * their avatar and name. A transfer stays as a receipt.
  */
 const Message: SFC<MessageProps> = ({
+  actions,
   author,
   badge,
   canEdit,
+  children,
   className,
+  extraMenuOptions = [],
+  footer,
   isContinuation,
   isEditing,
+  isHighlighted = false,
   isOwn,
   kind = 'direct_message',
   menuOptions,
   message,
+  messagePath,
   onDelete,
   onEdit,
   onEditClose,
@@ -65,10 +77,11 @@ const Message: SFC<MessageProps> = ({
   const renderActions = () => {
     if (isEditing) return null;
     const own = [...(canEdit ? [{label: 'Edit', onClick: onEdit}] : []), {label: 'Delete', onClick: onDelete}];
-    const options = isOwn && message.price_amount == null ? own : (menuOptions ?? []);
+    const options = [...extraMenuOptions, ...(isOwn && message.price_amount == null ? own : (menuOptions ?? []))];
 
     return (
       <Feed.Actions aria-label="Message actions" role="group">
+        {actions}
         <SaveButton kind={kind} targetId={message.id} />
         {options.length ? <Feed.Menu icon={mdiDotsHorizontal} options={options} /> : null}
       </Feed.Actions>
@@ -116,7 +129,7 @@ const Message: SFC<MessageProps> = ({
   return (
     <Feed.Container
       $isContinuation={isContinuation}
-      $isHighlighted={false}
+      $isHighlighted={isHighlighted}
       className={className}
       data-message={message.id}
     >
@@ -126,12 +139,15 @@ const Message: SFC<MessageProps> = ({
         createdDate={message.created_date}
         editedDate={message.edited_date}
         isContinuation={isContinuation}
+        messagePath={messagePath}
       />
       {renderBody()}
       <Feed.Footer>
+        {footer}
         {status ? <S.Status>{status}</S.Status> : null}
         {renderActions()}
       </Feed.Footer>
+      {children}
     </Feed.Container>
   );
 };

@@ -17,7 +17,7 @@ import {PaginatedResponse} from 'types';
 import {SavedItem} from 'types/savedItems';
 import {getTimeAgo, longDate} from 'utils/dates';
 import {getMessagesPath} from 'utils/directMessages';
-import {getRoomPath, listenForRoomChanges} from 'utils/rooms';
+import {getRoomMessagePath, getRoomPath, listenForRoomChanges} from 'utils/rooms';
 import {getPostDetailPath} from 'utils/urls';
 import {extractYouTubeVideoId} from 'utils/youtube';
 
@@ -30,7 +30,13 @@ const PAGE_SIZE = 30;
 const source = (item: SavedItem, selfId: number | null) => {
   const {kind, other_user, post_id, room, target_id} = item;
   if (room) {
-    return {name: room.kind === 'channel' ? `#${room.name}` : room.name, path: getRoomPath(room.id)};
+    const messageId = item.message_id ?? (kind === 'room_message' ? target_id : null);
+    return {
+      name: room.kind === 'channel' ? `#${room.name}` : room.name,
+      path: messageId
+        ? getRoomMessagePath(room.id, messageId, kind === 'room_comment' ? target_id : null)
+        : getRoomPath(room.id),
+    };
   }
   if (other_user) {
     const name = other_user.id === selfId ? `${other_user.username} (you)` : `DM with ${other_user.username}`;
@@ -85,7 +91,7 @@ const Saved = ({revision}: {revision: number}) => {
           setAttempt((value) => value + 1);
         } else if (
           changed_message_id &&
-          page?.results.some((item) => item.room && item.target_id === changed_message_id)
+          page?.results.some((item) => item.room && (item.message_id ?? item.target_id) === changed_message_id)
         ) {
           setAttempt((value) => value + 1);
         }
