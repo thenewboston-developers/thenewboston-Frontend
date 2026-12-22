@@ -342,6 +342,31 @@ describe('RoomDialog', () => {
       expect(props.onLeave).toHaveBeenCalledTimes(1);
     });
 
+    it('opens the same leave confirmation from the sidebar and keeps the warning on failure', async () => {
+      jest.mocked(leaveRoom).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(undefined);
+      await render('leave', {...moderated, open_report_count: 1});
+      expect(modal).toHaveTextContent('The channel goes to its longest-standing moderator');
+      expect(button('Delete channel')).toBeUndefined();
+      await click('Cancel');
+      expect(props.onClose).toHaveBeenCalledTimes(1);
+      expect(leaveRoom).not.toHaveBeenCalled();
+      await render('leave', moderated);
+      await click('Leave');
+      expect(modal).toHaveTextContent('Please try again.');
+      expect(props.onLeave).not.toHaveBeenCalled();
+      await click('Leave');
+      expect(leaveRoom).toHaveBeenLastCalledWith(moderated.id);
+      expect(props.onLeave).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not confirm leaving a channel after membership is revoked', async () => {
+      await render('leave', moderated);
+      expect(button('Leave')).toBeDefined();
+      await render('leave', {...moderated, is_member: false});
+      expect(modal.querySelector('[role="dialog"]')).toBeNull();
+      expect(leaveRoom).not.toHaveBeenCalled();
+    });
+
     it('tells the owner who gets the channel when they leave', async () => {
       await render('details', moderated);
       await click('Leave channel');
