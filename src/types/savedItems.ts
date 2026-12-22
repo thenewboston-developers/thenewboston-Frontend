@@ -2,7 +2,7 @@ import {CurrencyTinySerializer, PostImage} from 'types';
 import {ConversationUser} from 'types/directMessages';
 import {Room} from 'types/rooms';
 
-export type SavedKind = 'comment' | 'direct_message' | 'post' | 'room_message';
+export type SavedKind = 'comment' | 'direct_message' | 'post' | 'room_comment' | 'room_message';
 
 export interface SavedTarget {
   kind: SavedKind;
@@ -14,6 +14,7 @@ export interface SavedItem extends SavedTarget {
   content: string;
   created_date: string;
   images: PostImage[];
+  message_id?: number | null;
   other_user: ConversationUser | null;
   post_id: number | null;
   price_amount: number | null;

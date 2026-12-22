@@ -4,9 +4,22 @@ import {CurrencyTinySerializer} from 'types/api/tradeHistory';
 import {UserReadSerializer} from 'types/api/users';
 import {ConnectFiveChallenge} from 'types/connectFive';
 import {CreatedModified} from 'types/createdModified';
+import {ConversationUser} from 'types/directMessages';
 import {Dict} from 'types/generic';
 import {PaginatedResponse, Pagination} from 'types/pagination';
 import {TribesStanding} from 'types/tribes';
+
+export interface ChatRoomActivityPayload {
+  activity: 'comment' | 'mention' | 'like' | 'reaction';
+  actor: ConversationUser;
+  comment_id?: number | null;
+  emoji?: string;
+  message_id: number;
+  notification_type: NotificationType.CHAT_ROOM_ACTIVITY;
+  preview: string;
+  room_id: number;
+  room_name: string;
+}
 
 export interface TexasHoldemInvitePayload {
   challenger: Pick<UserReadSerializer, 'id' | 'username' | 'avatar'>;
@@ -399,6 +412,7 @@ export type TribesNotificationPayload =
 export type NotificationPayload =
   | BackgammonChallengePayload
   | BattleshipChallengePayload
+  | ChatRoomActivityPayload
   | CheckersChallengePayload
   | ChessChallengePayload
   | CommentMentionPayload

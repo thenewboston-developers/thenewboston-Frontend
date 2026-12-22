@@ -9,7 +9,7 @@ import MentionTextarea from 'components/MentionTextarea';
 import {ModalBody, ModalFooter} from 'components/Modal';
 import {updateComment} from 'dispatchers/comments';
 import {ToastType} from 'enums';
-import {AppDispatch, Comment, SFC, UserReadSerializer} from 'types';
+import {AppDispatch, Comment, CreateCommentRequest, SFC, UserReadSerializer} from 'types';
 import {handleFormikAPIError} from 'utils/forms';
 import {displayToast} from 'utils/toasts';
 import yup from 'utils/yup';
@@ -19,9 +19,10 @@ import * as S from './Styles';
 export interface CommentEditModalProps {
   close(): void;
   comment: Comment;
+  onUpdate?(data: Partial<CreateCommentRequest>): Promise<void>;
 }
 
-const CommentEditModal: SFC<CommentEditModalProps> = ({className, close, comment}) => {
+const CommentEditModal: SFC<CommentEditModalProps> = ({className, close, comment, onUpdate}) => {
   const dispatch = useDispatch<AppDispatch>();
   const [mentionedUsers, setMentionedUsers] = useState<UserReadSerializer[]>(comment.mentioned_users || []);
 
@@ -36,12 +37,12 @@ const CommentEditModal: SFC<CommentEditModalProps> = ({className, close, comment
 
   const handleSubmit = async (values: FormValues, helpers: any): Promise<void> => {
     try {
-      await dispatch(
-        updateComment(comment.id, {
-          content: values.content,
-          mentioned_user_ids: mentionedUsers.map((user) => user.id),
-        }),
-      );
+      const data = {
+        content: values.content,
+        mentioned_user_ids: mentionedUsers.map((user) => user.id),
+      };
+      if (onUpdate) await onUpdate(data);
+      else await dispatch(updateComment(comment.id, data));
       displayToast('Comment updated!', ToastType.SUCCESS);
       close();
     } catch (error) {

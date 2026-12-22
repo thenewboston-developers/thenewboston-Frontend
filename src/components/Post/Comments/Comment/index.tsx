@@ -11,7 +11,8 @@ import {ToastType} from 'enums';
 import {useToggle} from 'hooks';
 import CommentEditModal from 'modals/CommentEditModal';
 import {getSelf} from 'selectors/state';
-import {AppDispatch, Comment as TComment, SFC} from 'types';
+import {AppDispatch, Comment as TComment, CreateCommentRequest, SFC} from 'types';
+import {SavedKind} from 'types/savedItems';
 import {getSmallAvatar} from 'utils/avatars';
 import {shortDate} from 'utils/dates';
 import {displayErrorToast, displayToast} from 'utils/toasts';
@@ -23,6 +24,15 @@ export interface CommentProps {
   isFirst: boolean;
   // The comment a notification points to: it is scrolled into view and stays highlighted
   isHighlighted?: boolean;
+  source?: CommentSource;
+}
+
+export interface CommentSource {
+  canDelete: boolean;
+  canEdit: boolean;
+  onDelete(): Promise<void>;
+  onUpdate(data: Partial<CreateCommentRequest>): Promise<void>;
+  saveKind: SavedKind;
 }
 
 // Longest wait for images above the comment, which push it out of view when they finish loading after the scroll
@@ -46,7 +56,7 @@ const waitForImagesAbove = (element: HTMLElement) => {
   return Promise.race([Promise.all(imagesLoaded), timeout]);
 };
 
-const Comment: SFC<CommentProps> = ({className, comment, isFirst = false, isHighlighted = false}) => {
+const Comment: SFC<CommentProps> = ({className, comment, isFirst = false, isHighlighted = false, source}) => {
   const [commentEditModalIsOpen, toggleCommentEditModal] = useToggle(false);
   const [hasScrolledIntoView, setHasScrolledIntoView] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -75,7 +85,8 @@ const Comment: SFC<CommentProps> = ({className, comment, isFirst = false, isHigh
 
   const handleDelete = async () => {
     try {
-      await dispatch(deleteComment(id));
+      if (source) await source.onDelete();
+      else await dispatch(deleteComment(id));
       displayToast('Comment deleted!', ToastType.SUCCESS);
     } catch (error) {
       displayErrorToast('Error deleting comment');
@@ -83,14 +94,22 @@ const Comment: SFC<CommentProps> = ({className, comment, isFirst = false, isHigh
   };
 
   const menuOptions = [
-    {
-      label: 'Edit',
-      onClick: toggleCommentEditModal,
-    },
-    {
-      label: 'Delete',
-      onClick: handleDelete,
-    },
+    ...((source?.canEdit ?? self.id === owner.id)
+      ? [
+          {
+            label: 'Edit',
+            onClick: toggleCommentEditModal,
+          },
+        ]
+      : []),
+    ...((source?.canDelete ?? self.id === owner.id)
+      ? [
+          {
+            label: 'Delete',
+            onClick: handleDelete,
+          },
+        ]
+      : []),
   ];
 
   const renderMetadata = () => {
@@ -115,7 +134,7 @@ const Comment: SFC<CommentProps> = ({className, comment, isFirst = false, isHigh
 
   return (
     <>
-      <S.Container $isFirst={isFirst} className={className} ref={containerRef}>
+      <S.Container $isFirst={isFirst} className={className} data-comment={id} ref={containerRef}>
         <S.AvatarLink aria-hidden="true" tabIndex={-1} to={profilePath}>
           <Avatar fallbackName={owner.username} size="32px" src={getSmallAvatar(owner)} />
         </S.AvatarLink>
@@ -128,14 +147,16 @@ const Comment: SFC<CommentProps> = ({className, comment, isFirst = false, isHigh
               </S.Content>
             </S.Bubble>
             <S.Actions>
-              <SaveButton kind="comment" size={16} targetId={id} />
-              {self.id === owner.id && <DropdownMenu icon={mdiDotsVertical} options={menuOptions} />}
+              <SaveButton kind={source?.saveKind ?? 'comment'} size={16} targetId={id} />
+              {menuOptions.length > 0 && <DropdownMenu icon={mdiDotsVertical} options={menuOptions} />}
             </S.Actions>
           </S.BubbleRow>
           {renderMetadata()}
         </S.Main>
       </S.Container>
-      {commentEditModalIsOpen ? <CommentEditModal close={toggleCommentEditModal} comment={comment} /> : null}
+      {commentEditModalIsOpen && (source?.canEdit ?? self.id === owner.id) ? (
+        <CommentEditModal close={toggleCommentEditModal} comment={comment} onUpdate={source?.onUpdate} />
+      ) : null}
     </>
   );
 };

@@ -2,6 +2,7 @@ import {getGameSlug} from 'constants/gameRoutes';
 import {NotificationType} from 'enums';
 import {Notification} from 'types';
 import {NotificationPayload} from 'types/notifications';
+import {getRoomMessagePath} from 'utils/rooms';
 import {getPostDetailPath} from 'utils/urls';
 
 const MATCH_PATHS: {[type: string]: string} = {
@@ -40,6 +41,8 @@ export const getNotificationPath = (payload: NotificationPayload): string | null
     case NotificationType.MANCALA_CHALLENGE:
     case NotificationType.REVERSI_CHALLENGE:
       return `${MATCH_PATHS[payload.notification_type]}/${payload.match_id}`;
+    case NotificationType.CHAT_ROOM_ACTIVITY:
+      return getRoomMessagePath(payload.room_id, payload.message_id, payload.comment_id);
     case NotificationType.COMMENT_MENTION:
       return getPostDetailPath(payload.post_id, payload.comment_id ?? payload.comment?.id);
     case NotificationType.CONNECT_FIVE_CHALLENGE:

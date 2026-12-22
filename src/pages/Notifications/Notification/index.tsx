@@ -135,6 +135,32 @@ const Notification: SFC<NotificationProps> = ({className, notification}) => {
           body: renderDetails(getChallengeDetails(payload)),
           summary: `challenged you to ${CHALLENGE_GAME_NAMES[payload.notification_type]}`,
         };
+      case NotificationType.CHAT_ROOM_ACTIVITY: {
+        const {activity, actor, emoji, preview, room_name} = payload;
+        const isComment = activity === 'comment' || activity === 'mention';
+        const summaries = {
+          comment: `commented on your post in #${room_name}`,
+          like: `liked your post in #${room_name}`,
+          mention: `mentioned you in #${room_name}`,
+          reaction: `reacted ${emoji ?? ''} to your post in #${room_name}`,
+        };
+        const badges: Record<typeof activity, NotificationView['badge']> = {
+          comment: {icon: mdiCommentText, kind: 'comment'},
+          like: {icon: mdiHeart, kind: 'like'},
+          mention: {icon: mdiAt, kind: 'mention'},
+          reaction: {icon: mdiEmoticonHappy, kind: 'like'},
+        };
+
+        return {
+          action: {text: payload.comment_id ? 'Open comment' : 'Open post'},
+          actor,
+          badge: badges[activity],
+          body: isComment
+            ? renderComment({content: preview, tip: null}, false)
+            : renderPost({label: 'Your post', preview}),
+          summary: summaries[activity],
+        };
+      }
       case NotificationType.COMMENT_MENTION: {
         const {comment, comment_preview, mentioner, post_image_thumbnail, post_owner, post_preview} = payload;
         const postIsOwn = !!post_owner && post_owner.id === self.id;

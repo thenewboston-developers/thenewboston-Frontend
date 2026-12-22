@@ -16,16 +16,23 @@ export interface BylineProps {
   editedDate?: string | null;
   // Follows a message of the same member closely enough to go without a heading of its own
   isContinuation: boolean;
+  messagePath?: string;
 }
 
 /**
  * Who wrote a message and when, the way the feed heads its posts: the avatar in the margin, the name and the time
  * above the text. A message that continues another one only has its time, which shows in the margin when pointed at.
  */
-const Byline = ({author, badge, createdDate, editedDate, isContinuation}: BylineProps) => {
+const Byline = ({author, badge, createdDate, editedDate, isContinuation, messagePath}: BylineProps) => {
   const time = getMessageTime(createdDate);
 
   if (isContinuation) {
+    if (messagePath)
+      return (
+        <Feed.SideTime aria-label={`Open post from ${time}`} title={longDate(createdDate)} to={messagePath}>
+          {time}
+        </Feed.SideTime>
+      );
     return (
       <S.SideTime dateTime={createdDate} title={longDate(createdDate)}>
         {time}
@@ -43,9 +50,15 @@ const Byline = ({author, badge, createdDate, editedDate, isContinuation}: Byline
       <Feed.Heading>
         <Feed.Username to={profilePath}>{author.username}</Feed.Username>
         {badge ? <S.Badge>{badge}</S.Badge> : null}
-        <S.Time dateTime={createdDate} title={longDate(createdDate)}>
-          {time}
-        </S.Time>
+        {messagePath ? (
+          <Feed.Time aria-label={`Open post from ${time}`} title={longDate(createdDate)} to={messagePath}>
+            {time}
+          </Feed.Time>
+        ) : (
+          <S.Time dateTime={createdDate} title={longDate(createdDate)}>
+            {time}
+          </S.Time>
+        )}
         {editedDate ? <Feed.Edited title={longDate(editedDate)}>(edited)</Feed.Edited> : null}
       </Feed.Heading>
     </>

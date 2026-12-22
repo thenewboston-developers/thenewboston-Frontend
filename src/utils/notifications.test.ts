@@ -8,6 +8,24 @@ const user = {avatar: null, id: 7, username: 'demo_maya'};
 const path = (payload: object) => getNotificationPath(payload as NotificationPayload);
 
 describe('getNotificationPath', () => {
+  it.each(['comment', 'mention'])('opens a channel %s at its parent post and comment', (activity) => {
+    expect(
+      path({
+        activity,
+        comment_id: 12,
+        message_id: 7,
+        notification_type: NotificationType.CHAT_ROOM_ACTIVITY,
+        room_id: 4,
+      }),
+    ).toBe('/messages/rooms/4?message=7&comment=12');
+  });
+
+  it.each(['like', 'reaction'])('opens a channel %s at its post without a comment target', (activity) => {
+    expect(path({activity, message_id: 7, notification_type: NotificationType.CHAT_ROOM_ACTIVITY, room_id: 4})).toBe(
+      '/messages/rooms/4?message=7',
+    );
+  });
+
   it('opens the comment of a comment notification on its post', () => {
     expect(
       path({comment: {id: 12}, commenter: user, notification_type: NotificationType.POST_COMMENT, post_id: 4}),
