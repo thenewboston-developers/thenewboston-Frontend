@@ -23,6 +23,12 @@ describe('hideTokens', () => {
     expect(actions[1].payload.payload?.message_preview).toBe('Private preview');
   });
 
+  it('excludes room memberships and private group names from snapshots and actions', () => {
+    const rooms = [{name: 'Private group'}];
+    expect(hideTokens({roomLists: {rooms}})).toEqual({roomLists: '[Filtered]'});
+    expect(hideTokens({payload: {rooms}, type: 'roomLists/setMemberRooms'}).payload).toBe('[Filtered]');
+  });
+
   it.each([
     '/api/saved-items',
     '/api/saved-items/keys',

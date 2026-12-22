@@ -37,6 +37,8 @@ export interface Room {
   viewer_role?: 'member' | 'moderator' | 'owner' | 'staff' | null;
 }
 
+export type RoomShortcut = Pick<Room, 'avatar' | 'has_unread' | 'id' | 'kind' | 'name'>;
+
 export interface RoomMessage {
   client_id: string | null;
   content: string;

@@ -16,6 +16,7 @@ export const NOTIFICATIONS = 'notifications';
 export const ORDER_BOOK = 'orderBook';
 export const OUTGOING_POSTS = 'outgoingPosts';
 export const POSTS = 'posts';
+export const ROOM_LISTS = 'roomLists';
 export const SELF = 'self';
 export const TRADES = 'trades';
 export const TRADE_PRICE_CHART_DATA = 'tradePriceChartData';

@@ -9,7 +9,7 @@ import {getConversations} from 'dispatchers/directMessages';
 import {getDirectMessageConversations, getDirectMessageInbox, getDirectMessageTyping, getSelf} from 'selectors/state';
 import {AppDispatch, SFC} from 'types';
 import {Conversation} from 'types/directMessages';
-import {Room} from 'types/rooms';
+import {RoomShortcut} from 'types/rooms';
 import {analyticsArea, analyticsTarget} from 'utils/analyticsAttributes';
 import {getDirectMessagePreview, getMessagesPath} from 'utils/directMessages';
 import {getRoomPath} from 'utils/rooms';
@@ -32,7 +32,7 @@ export interface InboxProps {
   onCompose(isComposing: boolean): void;
   onDialog(mode: 'browse' | 'channel' | 'group'): void;
   onRetry(): void;
-  rooms: Room[];
+  rooms: RoomShortcut[];
 }
 
 const MAX_DISPLAY_COUNT = 99;
@@ -134,7 +134,7 @@ const Inbox: SFC<InboxProps> = ({
     );
   };
 
-  const renderRoom = ({avatar, has_unread, id, kind, name}: Room) => (
+  const renderRoom = ({avatar, has_unread, id, kind, name}: RoomShortcut) => (
     <S.Shortcut
       {...analyticsTarget(kind === 'channel' ? 'open_channel' : 'open_group')}
       $isActive={id === activeRoomId}

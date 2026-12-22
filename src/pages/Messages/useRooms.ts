@@ -1,12 +1,14 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {useSelector} from 'react-redux';
 
-import {getRoom, getRooms, joinRoom} from 'api/rooms';
+import {getRoom, joinRoom} from 'api/rooms';
 import {getDirectMessageSyncCount} from 'selectors/state';
 import {Room} from 'types/rooms';
 import {getDirectMessageError} from 'utils/directMessages';
 import {listenForRoomChanges} from 'utils/rooms';
 import {displayErrorToast} from 'utils/toasts';
+
+import useRoomList from './useRoomList';
 
 const REFRESH_INTERVAL = 60000;
 
@@ -15,49 +17,19 @@ const useRooms = (activeId: number | null, isGuest: boolean) => {
   const [detail, setDetail] = useState<Room | null>(null);
   const [failed, setFailed] = useState(false);
   const [joining, setJoining] = useState<number[]>([]);
-  const [listFailed, setListFailed] = useState(false);
   const [revision, setRevision] = useState(0);
-  const [rooms, setRooms] = useState<Room[]>([]);
   const [unavailable, setUnavailable] = useState(false);
   const detailRequest = useRef<{controller: AbortController; id: number} | undefined>(undefined);
-  const joined = useRef(new Set<number>());
-  const listRequest = useRef<AbortController | undefined>(undefined);
-  const reloadList = useRef(false);
+  const {listFailed, loadList, rooms, updateAvatar, updateMembership} = useRoomList(isGuest);
   const syncCount = useSelector(getDirectMessageSyncCount);
   const previousSync = useRef(syncCount);
-
-  const loadList = useCallback(async () => {
-    if (isGuest) return;
-    // Let a slow response finish even if the socket keeps reporting changes.
-    if (listRequest.current && !listRequest.current.signal.aborted) {
-      reloadList.current = true;
-      return;
-    }
-    reloadList.current = false;
-    const controller = new AbortController();
-    listRequest.current = controller;
-    try {
-      const result = await getRooms(controller.signal);
-      if (controller.signal.aborted) return;
-      joined.current = new Set(result.map(({id}) => id));
-      setRooms(result);
-      setListFailed(false);
-    } catch {
-      if (!controller.signal.aborted) setListFailed(true);
-    } finally {
-      if (controller === listRequest.current) {
-        listRequest.current = undefined;
-        if (!controller.signal.aborted && reloadList.current) loadList();
-      }
-    }
-  }, [isGuest]);
 
   const handleUnavailable = useCallback(() => {
     detailRequest.current?.controller.abort();
     setDetail(null);
     setUnavailable(true);
-    loadList();
-  }, [loadList]);
+    if (activeId) updateMembership(activeId);
+  }, [activeId, updateMembership]);
 
   const loadDetail = useCallback(async () => {
     if (!activeId) return;
@@ -85,26 +57,6 @@ const useRooms = (activeId: number | null, isGuest: boolean) => {
     loadDetail();
     loadList();
   }, [loadDetail, loadList]);
-
-  useEffect(() => {
-    if (isGuest) return undefined;
-    loadList();
-    let pending: number | undefined;
-    const unsubscribe = listenForRoomChanges(({change, kind, room_id}) => {
-      if (kind === 'channel' && !joined.current.has(room_id)) return;
-      // Nothing the list shows. Whoever is taken out of a channel is told of a membership change.
-      if (change === 'moderation' || pending !== undefined) return;
-      pending = window.setTimeout(() => {
-        pending = undefined;
-        loadList();
-      }, 300);
-    });
-    return () => {
-      unsubscribe();
-      window.clearTimeout(pending);
-      listRequest.current?.abort();
-    };
-  }, [isGuest, loadList]);
 
   useEffect(() => {
     setDetail(null);
@@ -159,15 +111,7 @@ const useRooms = (activeId: number | null, isGuest: boolean) => {
     // The edit response is already a full detail. Keep the current thread and its read cursor in place.
     if (detailRequest.current?.id === updated.id) detailRequest.current.controller.abort();
     setDetail((current) => (current?.id === updated.id ? updated : current));
-    setRooms((current) =>
-      current.map((item) =>
-        item.id === updated.id ? {...item, avatar: updated.avatar, description: updated.description} : item,
-      ),
-    );
-    if (listRequest.current) {
-      listRequest.current.abort();
-      loadList();
-    }
+    updateAvatar(updated);
   };
 
   const handleJoin = async () => {
@@ -176,12 +120,12 @@ const useRooms = (activeId: number | null, isGuest: boolean) => {
     const request = detailRequest.current;
     try {
       const result = await joinRoom(activeId);
+      if (!updateMembership(activeId, result)) return;
       if (detailRequest.current?.id === activeId && !detailRequest.current.controller.signal.aborted) {
         if (request === detailRequest.current) setDetail(result);
         // A refresh or a trip to another channel may have loaded the old membership while joining.
         else loadDetail();
       }
-      loadList();
     } catch (error) {
       displayErrorToast(getDirectMessageError(error, 'Couldn’t join this channel. Please try again.'));
     } finally {
@@ -205,6 +149,7 @@ const useRooms = (activeId: number | null, isGuest: boolean) => {
     room,
     rooms,
     unavailable,
+    updateMembership,
   };
 };
 

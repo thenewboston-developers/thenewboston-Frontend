@@ -1,10 +1,10 @@
-import {CHAT_BUBBLES, DIRECT_MESSAGES} from 'constants/store';
+import {CHAT_BUBBLES, DIRECT_MESSAGES, ROOM_LISTS} from 'constants/store';
 import {redactGameInvites} from 'utils/gameInvitePrivacy';
 
 const FILTERED = '[Filtered]';
 const MAX_DEPTH = 32;
 const CHAT_API = /\/api\/(?:conversations|rooms|saved-items)(?:[/?#]|$)/;
-const CHAT_SLICES = [CHAT_BUBBLES, DIRECT_MESSAGES];
+const CHAT_SLICES = [CHAT_BUBBLES, DIRECT_MESSAGES, ROOM_LISTS];
 
 // The API issues JWTs with JSON object headers and payloads, both encoded with an eyJ prefix.
 const TOKEN_PATTERN = /eyJ[\w-]+\.eyJ[\w-]+\.[\w-]*/g;

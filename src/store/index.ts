@@ -41,6 +41,7 @@ import orderBookReducer from 'store/orderBook';
 import outgoingPostsReducer from 'store/outgoingPosts';
 import postsReducer from 'store/posts';
 import reversiReducer from 'store/reversi';
+import roomListsReducer from 'store/roomLists';
 import selfReducer from 'store/self';
 import tradePriceChartDataReducer from 'store/tradePriceChartData';
 import tradesReducer from 'store/trades';
@@ -77,6 +78,7 @@ const rootReducer = combineReducers({
   outgoingPosts: outgoingPostsReducer,
   posts: postsReducer,
   reversi: reversiReducer,
+  roomLists: roomListsReducer,
   self: selfReducer,
   tradePriceChartData: tradePriceChartDataReducer,
   trades: tradesReducer,
@@ -115,6 +117,8 @@ const persistConfig = {
     'outgoingPosts',
     'posts',
     'reversi',
+    // Memberships and private group names live only for this session.
+    'roomLists',
   ],
 };
 

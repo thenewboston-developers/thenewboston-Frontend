@@ -1,13 +1,17 @@
-import {act} from 'react';
+import {act, Profiler} from 'react';
 import {createRoot, Root} from 'react-dom/client';
 import {Provider} from 'react-redux';
 import {MemoryRouter, NavigateFunction, Route, Routes, useNavigate} from 'react-router-dom';
-import {configureStore} from '@reduxjs/toolkit';
+import {combineReducers, configureStore, UnknownAction} from '@reduxjs/toolkit';
 
 import {getChannels, getRoom, getRooms, joinRoom} from 'api/rooms';
 import {getConversations} from 'dispatchers/directMessages';
-import {useIsAuthenticated, useWindowSize} from 'hooks';
+import {useWindowSize} from 'hooks';
+import {LOGOUT_USER, logoutUser} from 'store/actions';
+import authentication, {setAuthentication} from 'store/authentication';
 import directMessages from 'store/directMessages';
+import roomLists from 'store/roomLists';
+import self, {setSelf} from 'store/self';
 import {Room} from 'types/rooms';
 import {announceRoomChange} from 'utils/rooms';
 
@@ -18,7 +22,10 @@ import type {RoomThreadProps} from './RoomThread';
 jest.mock('api/rooms', () => ({getChannels: jest.fn(), getRoom: jest.fn(), getRooms: jest.fn(), joinRoom: jest.fn()}));
 jest.mock('api/userSearch', () => ({}));
 jest.mock('dispatchers/directMessages', () => ({getConversations: jest.fn()}));
-jest.mock('hooks', () => ({useIsAuthenticated: jest.fn(), useWindowSize: jest.fn()}));
+jest.mock('hooks', () => ({
+  useIsAuthenticated: jest.requireActual('hooks/useIsAuthenticated').default,
+  useWindowSize: jest.fn(),
+}));
 jest.mock('pages/Feed', () => () => <main>#general</main>);
 jest.mock('store', () => ({}));
 jest.mock('utils/toasts', () => ({displayErrorToast: jest.fn()}));
@@ -44,12 +51,14 @@ jest.mock('./RoomThread', () => ({compact, isJoining, onDetails, onJoin, onLeave
     )}
   </main>
 ));
-jest.mock('./RoomDialog', () => ({mode, onChanged, onSelect, room}: RoomDialogProps) => (
+jest.mock('./RoomDialog', () => ({mode, onChanged, onLeave, onSelect, room}: RoomDialogProps) => (
   <button
     data-dialog={mode}
-    onClick={() =>
-      room ? onChanged({...room, avatar: '/saved.jpg', description: 'Updated topic'}) : onSelect(mockChannel)
-    }
+    onClick={() => {
+      if (mode === 'leave') onLeave();
+      else if (room) onChanged({...room, avatar: '/saved.jpg', description: 'Updated topic'});
+      else onSelect(mode === 'channel' ? {...mockChannel, is_member: true} : mockChannel);
+    }}
     type="button"
   >
     {mode}
@@ -61,22 +70,59 @@ jest.mock('./RoomDialog', () => ({mode, onChanged, onSelect, room}: RoomDialogPr
 const group: Room = {has_unread: true, id: 2, is_member: true, kind: 'group', member_count: 3, name: 'Team', owner: 1};
 const mockChannel: Room = {...group, has_unread: false, id: 3, is_member: false, kind: 'channel', name: 'help'};
 
+const joinedChannel = {...mockChannel, is_member: true};
+const artChannel = {...joinedChannel, id: 4, name: 'art'};
+const reducer = combineReducers({authentication, directMessages, roomLists, self});
+const makeStore = () =>
+  configureStore({
+    reducer: (state: ReturnType<typeof reducer> | undefined, action: UnknownAction) =>
+      reducer(action.type === LOGOUT_USER ? undefined : state, action),
+  });
+
 let container: HTMLDivElement;
 let navigate: NavigateFunction;
 let root: Root;
+let store: ReturnType<typeof makeStore>;
+
+const signIn = (id: number) => {
+  store.dispatch(setAuthentication({accessToken: String(id), refreshToken: null}));
+  store.dispatch(setSelf({...store.getState().self, id}));
+};
+
+const shortcuts = () =>
+  Array.from(container.querySelectorAll('[role="navigation"] a[href^="/messages/rooms/"]'), (a) => a.textContent);
+const visits: (string | null)[][] = [];
+const recordList = () => {
+  if (container.querySelector('[role="navigation"] a[href="/"]')) visits.push(shortcuts());
+};
+
+const defer = <T,>() => {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return {promise, resolve};
+};
 
 const Page = () => {
   navigate = useNavigate();
   return (
     <Routes>
       <Route element={<main>Sign in</main>} path="/sign-in" />
-      <Route element={<Messages />} path="*" />
+      <Route element={<main>Games</main>} path="/games" />
+      <Route
+        element={
+          <Profiler id="chats" onRender={recordList}>
+            <Messages />
+          </Profiler>
+        }
+        path="*"
+      />
     </Routes>
   );
 };
 
 const mount = async (path = '/') => {
-  const store = configureStore({reducer: {directMessages, self: () => ({id: 1})}});
   await act(async () =>
     root.render(
       <Provider store={store}>
@@ -98,7 +144,9 @@ const tick = async () =>
 beforeEach(() => {
   jest.useFakeTimers();
   jest.resetAllMocks();
-  jest.mocked(useIsAuthenticated).mockReturnValue(true);
+  visits.length = 0;
+  store = makeStore();
+  signIn(1);
   jest.mocked(useWindowSize).mockReturnValue({height: 800, width: 1280});
   jest.mocked(getChannels).mockResolvedValue({next: null, results: [mockChannel]});
   jest.mocked(getConversations).mockImplementation(() => () => Promise.resolve());
@@ -116,7 +164,7 @@ afterEach(() => {
 });
 
 it('lets guests switch between #general and public channels without loading their inbox', async () => {
-  jest.mocked(useIsAuthenticated).mockReturnValue(false);
+  store.dispatch(logoutUser());
   await mount();
   await tick();
   expect(main()).toHaveTextContent('#general');
@@ -139,7 +187,7 @@ it('lets guests switch between #general and public channels without loading thei
 });
 
 it('lets guests page and search the public channel list on phones', async () => {
-  jest.mocked(useIsAuthenticated).mockReturnValue(false);
+  store.dispatch(logoutUser());
   jest.mocked(useWindowSize).mockReturnValue({height: 800, width: 375});
   const art = {...mockChannel, avatar: '/art.jpg', id: 6, name: 'art'};
   jest
@@ -171,7 +219,7 @@ it('lets guests page and search the public channel list on phones', async () => 
 });
 
 it('opens a public channel link even if the guest directory fails and keeps private groups hidden', async () => {
-  jest.mocked(useIsAuthenticated).mockReturnValue(false);
+  store.dispatch(logoutUser());
   jest.mocked(getChannels).mockRejectedValueOnce(new Error('offline'));
   await mount('/messages/rooms/3');
   await tick();
@@ -188,7 +236,7 @@ it('opens a public channel link even if the guest directory fails and keeps priv
 });
 
 it.each(['/messages/1', '/messages/saved'])('requires sign-in for a private link to %s', async (path) => {
-  jest.mocked(useIsAuthenticated).mockReturnValue(false);
+  store.dispatch(logoutUser());
   await mount(path);
   expect(main()).toHaveTextContent('Sign in');
   expect(getRoom).not.toHaveBeenCalled();
@@ -356,4 +404,202 @@ it('finishes a slow list request then fetches missed changes even across navigat
   await act(async () => resolveList([]));
   expect(getRooms).toHaveBeenCalledTimes(2);
   expect(container).toHaveTextContent('Team');
+});
+
+it.each<[number, string]>([
+  [1280, '/'],
+  [375, '/messages'],
+])(
+  'shows the full list from the first commit on return at width %s and reconciles the refresh',
+  async (width, path) => {
+    jest.mocked(useWindowSize).mockReturnValue({height: 800, width});
+    const refresh = defer<Room[]>();
+    jest
+      .mocked(getRooms)
+      .mockResolvedValueOnce([artChannel, joinedChannel, group])
+      .mockReturnValueOnce(refresh.promise);
+    await mount(path);
+    await act(async () => navigate('/games'));
+    expect(main()).toHaveTextContent('Games');
+    visits.length = 0;
+    await act(async () => navigate(-1));
+    expect(getRooms).toHaveBeenCalledTimes(2);
+    expect(visits[0]).toEqual(['art', 'help', 'Team']);
+    expect(visits.every((list) => list.length === 3)).toBe(true);
+    expect(container).not.toHaveTextContent('Loading channels');
+    const row = container.querySelector('a[href="/messages/rooms/3"]');
+    expect(row).not.toBeNull();
+    await act(async () =>
+      refresh.resolve([
+        {...joinedChannel, avatar: '/new.jpg', has_unread: true},
+        {...artChannel, id: 5, name: 'music'},
+      ]),
+    );
+    expect(shortcuts()).toEqual(['help', 'music']);
+    expect(container.querySelector('a[href="/messages/rooms/3"]')).toBe(row);
+    expect(row!.querySelector('img')).toHaveAttribute('src', '/new.jpg');
+    expect(row!.querySelector('[aria-label="Unread"]')).not.toBeNull();
+  },
+);
+
+it('keeps general usable on a cold failure and a successful list on refresh failure, including retry to empty', async () => {
+  jest
+    .mocked(getRooms)
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce([joinedChannel])
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce([]);
+  await mount();
+  expect(main()).toHaveTextContent('#general');
+  expect(shortcuts()).toEqual([]);
+  await click('[role="alert"] button');
+  expect(shortcuts()).toEqual(['help']);
+  await act(async () => navigate('/games'));
+  await act(async () => navigate('/'));
+  expect(container).toHaveTextContent('Couldn’t refresh channels and groups');
+  expect(shortcuts()).toEqual(['help']);
+  await click('[role="alert"] button');
+  expect(shortcuts()).toEqual([]);
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+});
+
+it('applies a join and a confirmed leave immediately, even across remounts and out-of-order list responses', async () => {
+  const beforeJoin = defer<Room[]>();
+  const beforeLeave = defer<Room[]>();
+  jest
+    .mocked(getRooms)
+    .mockReturnValueOnce(beforeJoin.promise)
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockReturnValueOnce(beforeLeave.promise)
+    .mockRejectedValue(new Error('offline'));
+  jest.mocked(joinRoom).mockResolvedValue(joinedChannel);
+  await mount('/messages/rooms/3');
+  await click('main button');
+  await act(async () => beforeJoin.resolve([]));
+  expect(shortcuts()).toEqual(['help']);
+  await act(async () => navigate('/games'));
+  jest.mocked(getRoom).mockResolvedValue(joinedChannel);
+  await act(async () => navigate(-1));
+  expect(shortcuts()).toEqual(['help']);
+  await click('[aria-label="Leave channel"]');
+  expect(shortcuts()).toEqual(['help']);
+  await click('[data-dialog="leave"]');
+  expect(main()).toHaveTextContent('#general');
+  expect(shortcuts()).toEqual([]);
+  await act(async () => beforeLeave.resolve([joinedChannel]));
+  await act(async () => navigate('/games'));
+  await act(async () => navigate('/'));
+  expect(shortcuts()).toEqual([]);
+});
+
+it('updates a new visit when a join finishes away from its original page', async () => {
+  const join = defer<Room>();
+  const refresh = defer<Room[]>();
+  jest.mocked(joinRoom).mockReturnValueOnce(join.promise);
+  jest
+    .mocked(getRooms)
+    .mockResolvedValueOnce([artChannel])
+    .mockReturnValueOnce(refresh.promise)
+    .mockResolvedValue([artChannel, joinedChannel]);
+  await mount('/messages/rooms/3');
+  await click('main button');
+  await act(async () => navigate('/games'));
+  await act(async () => navigate('/'));
+  await act(async () => join.resolve(joinedChannel));
+  expect(shortcuts()).toEqual(['art', 'help']);
+  await act(async () => refresh.resolve([artChannel]));
+  expect(getRooms).toHaveBeenCalledTimes(3);
+  expect(shortcuts()).toEqual(['art', 'help']);
+});
+
+it('clears memberships on account changes and sign-out, rejecting old lists and joins', async () => {
+  const join = defer<Room>();
+  const oldList = defer<Room[]>();
+  const newList = defer<Room[]>();
+  jest.mocked(joinRoom).mockReturnValueOnce(join.promise);
+  jest
+    .mocked(getRooms)
+    .mockResolvedValueOnce([artChannel, group])
+    .mockReturnValueOnce(oldList.promise)
+    .mockReturnValueOnce(newList.promise);
+  await mount('/messages/rooms/3');
+  await click('main button');
+  announceRoomChange({change: 'message', kind: 'channel', room_id: artChannel.id});
+  await tick();
+  await act(async () => store.dispatch(setSelf({...store.getState().self, id: 2})));
+  expect(shortcuts()).toEqual([]);
+  await act(async () => newList.resolve([{...joinedChannel, name: 'books'}]));
+  await act(async () => oldList.resolve([artChannel, group]));
+  await act(async () => join.resolve(joinedChannel));
+  expect(shortcuts()).toEqual(['books']);
+  await act(async () => navigate('/games'));
+  await act(async () => store.dispatch(logoutUser()));
+  await act(async () => navigate('/'));
+  expect(shortcuts()).toEqual([]);
+  await tick();
+  expect(shortcuts()).toEqual(['help']);
+  jest.mocked(getRooms).mockRejectedValue(new Error('offline'));
+  await act(async () => signIn(2));
+  expect(shortcuts()).toEqual([]);
+  expect(store.getState().roomLists.publicChannels).toBeNull();
+});
+
+it('retains unfiltered public pages through search and failed background refreshes, then reconciles a shorter directory', async () => {
+  store.dispatch(logoutUser());
+  const second = defer<Awaited<ReturnType<typeof getChannels>>>();
+  jest
+    .mocked(getChannels)
+    .mockResolvedValueOnce({next: 'p2', results: [artChannel]})
+    .mockResolvedValueOnce({next: null, results: [mockChannel]})
+    .mockResolvedValueOnce({next: null, results: [mockChannel]})
+    .mockResolvedValueOnce({next: 'p2', results: [mockChannel]})
+    .mockReturnValueOnce(second.promise)
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce({next: null, results: [artChannel]});
+  await mount();
+  expect(container).not.toHaveTextContent('Loading channels');
+  await tick();
+  await click('[aria-label="Public channels"] button');
+  await tick();
+  expect(shortcuts()).toEqual(['art', 'help']);
+  const input = container.querySelector<HTMLInputElement>('[aria-label="Search channels"]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'help');
+    input.dispatchEvent(new Event('input', {bubbles: true}));
+  });
+  await tick();
+  expect(shortcuts()).toEqual(['help']);
+  await act(async () => navigate('/games'));
+  visits.length = 0;
+  await act(async () => navigate('/'));
+  expect(visits[0]).toEqual(['art', 'help']);
+  await tick();
+  expect(getChannels).toHaveBeenLastCalledWith('', 2, expect.any(AbortSignal));
+  expect(shortcuts()).toEqual(['art', 'help']);
+  expect(container).not.toHaveTextContent('Loading channels');
+  await act(async () => second.resolve({next: null, results: [mockChannel, {...artChannel, name: 'music'}]}));
+  expect(shortcuts()).toEqual(['help', 'music']);
+  await act(async () => navigate('/games'));
+  await act(async () => navigate('/'));
+  await tick();
+  expect(shortcuts()).toEqual(['help', 'music']);
+  await click('[role="alert"] button');
+  await tick();
+  expect(shortcuts()).toEqual(['art']);
+});
+
+it('keeps the existing list on a failed join and adds a created channel without waiting for a refresh', async () => {
+  jest.mocked(getRooms).mockResolvedValueOnce([artChannel]).mockRejectedValue(new Error('offline'));
+  jest.mocked(joinRoom).mockRejectedValue(new Error('offline'));
+  await mount('/messages/rooms/3');
+  await click('main button');
+  expect(shortcuts()).toEqual(['art']);
+  expect(main()).toHaveTextContent('Join');
+  await click('[aria-label="Create channel"]');
+  await click('[data-dialog="channel"]');
+  expect(shortcuts()).toEqual(['art', 'help']);
+  await act(async () => navigate('/games'));
+  await act(async () => store.dispatch(setSelf({...store.getState().self, username: 'updated'})));
+  await act(async () => navigate('/'));
+  expect(shortcuts()).toEqual(['art', 'help']);
 });

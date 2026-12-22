@@ -1,7 +1,11 @@
+import {useCallback} from 'react';
+import {useDispatch, useSelector} from 'react-redux';
 import {Hash} from 'lucide-react';
 
 import {PATH_HOME} from 'constants/paths';
-import {SFC} from 'types';
+import {getPublicChannels} from 'selectors/state';
+import {type ChannelList, setPublicChannels} from 'store/roomLists';
+import {AppDispatch, SFC} from 'types';
 import {analyticsArea, analyticsTarget} from 'utils/analyticsAttributes';
 import {getRoomPath} from 'utils/rooms';
 
@@ -16,7 +20,10 @@ interface Props {
 }
 
 const PublicChannels: SFC<Props> = ({activeRoomId, className, isGeneral}) => {
-  const search = useChannelSearch();
+  const cached = useSelector(getPublicChannels);
+  const dispatch = useDispatch<AppDispatch>();
+  const save = useCallback((list: ChannelList) => dispatch(setPublicChannels(list)), [dispatch]);
+  const search = useChannelSearch(cached, save);
   // #general lives at the home page and is not a room in the directory.
   const showGeneral = 'general'.includes(search.query);
 

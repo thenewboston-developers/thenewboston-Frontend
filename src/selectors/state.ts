@@ -1,6 +1,9 @@
 import {createSelector} from '@reduxjs/toolkit';
 
 import {Comment, RootState} from 'types';
+import {RoomShortcut} from 'types/rooms';
+
+const NO_ROOMS: RoomShortcut[] = [];
 
 export const getAssetPairs = (state: RootState) => state.assetPairs;
 export const getAuthPrompt = (state: RootState) => state.authPrompt;
@@ -24,12 +27,15 @@ export const getFrontendDeployments = (state: RootState) => state.frontendDeploy
 export const getInvitationLimits = (state: RootState) => state.invitationLimits;
 export const getInvitations = (state: RootState) => state.invitations;
 export const getManager = (state: RootState) => state.manager;
+export const getMemberRooms = (state: RootState) =>
+  state.roomLists.ownerId === state.self.id ? state.roomLists.rooms : NO_ROOMS;
 export const getMints = (state: RootState) => state.mints;
 export const getNotifications = (state: RootState) => state.notifications.notifications || {};
 export const getOrderBookBuyOrders = (state: RootState) => state.orderBook.buyOrders;
 export const getOrderBookSellOrders = (state: RootState) => state.orderBook.sellOrders;
 export const getOutgoingPosts = (state: RootState) => state.outgoingPosts;
 export const getPosts = (state: RootState) => state.posts.posts;
+export const getPublicChannels = (state: RootState) => state.roomLists.publicChannels;
 export const getRememberedFeed = (state: RootState) => state.posts.feed;
 export const getSelf = (state: RootState) => state.self;
 export const getTotalUnreadDirectMessageCount = (state: RootState) => state.directMessages.totalUnreadCount;
