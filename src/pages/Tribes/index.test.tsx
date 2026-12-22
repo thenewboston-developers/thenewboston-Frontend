@@ -17,6 +17,10 @@ jest.mock('store', () => ({store: {getState: () => ({authentication: {accessToke
 jest.mock('api/tribes', () => ({getTribesActivity: jest.fn(), getTribesMessages: jest.fn(), getTribesPlot: jest.fn()}));
 jest.mock('./useTribes', () => ({useTribes: jest.fn(), errorMessage: () => 'Could not load plot.'}));
 jest.mock('./art/HeroScene', () => () => null);
+jest.mock('components/GameShare/ResultDialog', () => (props: unknown) => (
+  <div data-share={JSON.stringify(props)} role="dialog" />
+));
+
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
 
 let container: HTMLDivElement;
@@ -2109,6 +2113,7 @@ test('shows running country scores and a public war log throughout the tournamen
   ];
   await render('history');
   expect(container).toHaveTextContent('Running standings');
+  expect(button('Share result')).toBeUndefined();
   expect(container).toHaveTextContent('War log');
   expect(container).toHaveTextContent('United States+204020');
   expect(container).toHaveTextContent('No attacks have landed');
@@ -2189,6 +2194,14 @@ test('puts countries with equal scores on the same podium step in score-only res
   };
   await render('history');
   expect(step(1)).toHaveTextContent('United StatesIndiaTied at +40 net1');
+  await act(async () => button('Share result').click());
+  const dialog = container.querySelector<HTMLElement>('[data-share]')!;
+  expect(JSON.parse(dialog.dataset.share!)).toEqual({
+    detail: 'My country tied for #1 of 4 · +40 net damage',
+    game: 'tribes',
+    matchPath: '/tribes/tournaments/1/history',
+    outcome: 'complete',
+  });
   expect(step(2)).toBeNull();
   expect(step(3)).toHaveTextContent('Brazil-30 net3');
 });

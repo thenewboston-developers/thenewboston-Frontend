@@ -5,6 +5,7 @@ import {mdiPlay, mdiSendOutline} from '@mdi/js';
 import Icon from '@mdi/react';
 
 import {createBattleshipMatch, getBattleshipMatches} from 'api/battleship';
+import GameInvite from 'components/GameInvite';
 import {getAllUserWallets} from 'dispatchers/wallets';
 import {useIsAuthenticated} from 'hooks';
 import {getSelf} from 'selectors/state';
@@ -330,6 +331,7 @@ const Home = () => {
             </>
           ) : (
             <S.Form onSubmit={(event) => handleCreate(event, 'human')}>
+              <GameInvite game="battleship" />
               <S.MemberSearch
                 errors={{}}
                 label="Find a member"

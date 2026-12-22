@@ -1,6 +1,8 @@
 import {useState} from 'react';
 import {RotateCcw, RotateCw} from 'lucide-react';
 
+import ShareResult from 'components/GameShare/ShareResult';
+
 import {Circuit} from './Board';
 import * as S from './Styles';
 
@@ -77,9 +79,12 @@ const TracePuzzle = () => {
           )}
         </div>
         {guess !== null && (
-          <S.Button onClick={handleNextPuzzle} type="button">
-            Next puzzle
-          </S.Button>
+          <>
+            <S.Button onClick={handleNextPuzzle} type="button">
+              Next puzzle
+            </S.Button>
+            <ShareResult detail="Free beam puzzle" game="plinko" outcome={guess === exit ? 'win' : 'loss'} />
+          </>
         )}
       </S.Controls>
       <S.BoardColumn>

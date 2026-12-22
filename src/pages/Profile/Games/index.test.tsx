@@ -220,6 +220,12 @@ describe('the Games tab of a profile', () => {
     expect(link('Connect Five').getAttribute('href')).toBe('/connect-five/home');
   });
 
+  test('lets a member share their own recent results', async () => {
+    mockSelfId = 1;
+    await render();
+    expect(section('profile-games-recent').querySelectorAll('button[aria-label="Share result"]')).toHaveLength(3);
+  });
+
   test.each([
     ['dots_and_boxes', 'Dots and Boxes', 1, 0, 15, '6%'],
     ['battleship', 'Shoal Survey', 1, 0, 16, '6%'],
@@ -258,6 +264,7 @@ describe('the Games tab of a profile', () => {
     await render();
     const matches = Array.from(section('profile-games-recent').querySelectorAll('li'));
 
+    expect(section('profile-games-recent').querySelector('button[aria-label="Share result"]')).toBeNull();
     expect(matches.map((match) => text(match).replace(/\d+ \w+ ago$|Just now$/, ''))).toEqual([
       'LostConnect Fivevsboris',
       'WonMancalavsComputer',

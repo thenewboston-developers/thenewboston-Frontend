@@ -52,6 +52,18 @@ describe('hideTokens', () => {
     expect(hideTokens(value)).toBe(expected);
   });
 
+  it('redacts game invite links, API calls and encoded authentication destinations', () => {
+    const token = '01f5d703-e45c-4b60-ae10-c6b248bfe969';
+    const url = `/games/invite/${token}`;
+    const to = `/sign-in?next=${encodeURIComponent(url)}`;
+    const xhr = `POST https://thenewboston.network/api/games/invites/${token}/accept`;
+    const event = {request: {url}, breadcrumbs: [{to}], spans: [{description: xhr}]};
+    const sanitized = hideTokens(event);
+    expect(JSON.stringify(sanitized)).not.toContain(token);
+    expect(sanitized.spans[0].description).toContain('/api/games/invites/[Filtered]/accept');
+    expect(event.request.url).toContain(token);
+  });
+
   it('finds a token however deep it sits', () => {
     const action = {
       payload: {authentication: {accessToken: TOKEN, refreshToken: TOKEN}, self: {id: 5}},

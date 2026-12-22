@@ -203,7 +203,9 @@ describe('the mancala lobby', () => {
     (createMancalaMatch as jest.Mock).mockResolvedValue({id: 43, version: 1});
     await renderHome();
     await act(async () => {
-      (container.querySelector('#mancala-challenge button[type="button"]') as HTMLButtonElement).click();
+      Array.from(container.querySelectorAll<HTMLButtonElement>('#mancala-challenge button'))
+        .find((button) => button.textContent === 'Find a member')!
+        .click();
       (container.querySelector('#human-time-900') as HTMLInputElement).click();
     });
     expect(container.querySelector('#computer-time-600')).toBeChecked();

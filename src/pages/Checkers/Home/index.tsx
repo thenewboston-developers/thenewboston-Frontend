@@ -5,6 +5,7 @@ import {mdiPlay, mdiSwordCross} from '@mdi/js';
 import Icon from '@mdi/react';
 
 import {getCheckersMatches} from 'api/checkers';
+import GameInvite from 'components/GameInvite';
 import {useIsAuthenticated} from 'hooks';
 import {getSelf} from 'selectors/state';
 import {UserReadSerializer} from 'types';
@@ -297,6 +298,7 @@ const Home = () => {
             </>
           ) : (
             <S.Form onSubmit={(event) => handleCreate(event, 'human')}>
+              <GameInvite game="checkers" />
               <S.MemberSearch
                 errors={{}}
                 label="Find a member"

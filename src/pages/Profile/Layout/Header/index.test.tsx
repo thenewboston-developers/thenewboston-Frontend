@@ -133,6 +133,7 @@ it('offers to message, send coins to, and follow another member', async () => {
   expect(button('Send')).toBeDefined();
   expect(button('Follow bucky')!.textContent).toBe('Follow');
   expect(button('Edit profile')).toBeUndefined();
+  expect(button('Invite friends')).toBeUndefined();
 });
 
 it('offers to edit the profile in place of the other actions on the own profile', async () => {
@@ -140,6 +141,7 @@ it('offers to edit the profile in place of the other actions on the own profile'
   await render();
 
   expect(button('Edit profile')).toBeDefined();
+  expect(button('Invite friends')).toBeDefined();
   expect(button('Message')).toBeUndefined();
   expect(button('Send')).toBeUndefined();
   expect(button('Follow bucky')).toBeUndefined();

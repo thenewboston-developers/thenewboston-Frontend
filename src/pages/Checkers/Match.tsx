@@ -510,6 +510,7 @@ const Match = () => {
         description={description}
         game="Checkers"
         outcome={getGameResultOutcome(match.winner, side)}
+        share={{detail: quickPractice ? 'Quick practice' : RESULT_LABELS[match.result_reason], game: 'checkers', match}}
         title={capturedBoth ? 'You won in two jumps!' : title}
       >
         {quickPractice && <QuickResult match={match} />}

@@ -18,6 +18,7 @@ import Avatar from 'components/Avatar';
 import CurrencyLogo from 'components/CurrencyLogo';
 import {updateNotification} from 'dispatchers/notifications';
 import {ExchangeOrderSide, NotificationType} from 'enums';
+import {findGame} from 'pages/Games/catalog';
 import {getSelf} from 'selectors/state';
 import {AppDispatch, CommentReadSerializer, CurrencyTinySerializer, Notification as TNotification, SFC} from 'types';
 import {NotificationPayload} from 'types/notifications';
@@ -172,6 +173,13 @@ const Notification: SFC<NotificationProps> = ({className, notification}) => {
           } was filled`,
         };
       }
+      case NotificationType.GAME_INVITE_ACCEPTED:
+        return {
+          action: {isPrimary: true, text: 'Open match'},
+          actor: payload.opponent,
+          badge: {icon: mdiGamepadVariant, kind: 'neutral'},
+          summary: `accepted your ${findGame(payload.game)?.name ?? 'game'} invitation`,
+        };
       case NotificationType.POST_COIN_TRANSFER: {
         const {owner, post_image_thumbnail, post_preview, price_amount, price_currency_ticker} = payload;
 

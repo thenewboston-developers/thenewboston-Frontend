@@ -117,6 +117,19 @@ afterEach(() => {
 });
 
 describe('PostModal', () => {
+  it('previews an editable game share on the feed even if the last post went to a channel', async () => {
+    jest.mocked(getPostOptions).mockResolvedValueOnce({channels, last_channel_id: 7});
+    const draft = 'Chess · Win\nhttps://thenewboston.net/chess/matches/8';
+    await act(async () => root.render(<PostModal close={close} feedDraft={draft} />));
+    expect(channelPicker()).toHaveValue('general');
+    expect(textarea()).toHaveValue(draft);
+    expect(createPost).not.toHaveBeenCalled();
+    await type(`What a finish! ${draft}`);
+    await click(submitButton());
+    expect(createPost).toHaveBeenCalledWith({content: `What a finish! ${draft}`, image_ids: []});
+    expect(sendRoomMessage).not.toHaveBeenCalled();
+  });
+
   it('starts in the text with nothing to post yet', async () => {
     await render();
 

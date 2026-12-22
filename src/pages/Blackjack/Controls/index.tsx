@@ -2,6 +2,7 @@ import {ChangeEvent, useRef} from 'react';
 import {mdiClose, mdiHandBackRight, mdiPlusThick, mdiTimerOutline, mdiUndoVariant} from '@mdi/js';
 import Icon from '@mdi/react';
 
+import ShareRound from 'components/Casino/ShareRound';
 import {BlackjackAction, BlackjackBet} from 'types/casino';
 import {getCasinoGameLink} from 'utils/casino';
 
@@ -274,6 +275,12 @@ const Controls = ({
               {formatTnb(result.payout)} returned · {formatSigned(result.profit)} TNB net
             </span>
           </S.Result>
+        )}
+        {result && (
+          <ShareRound
+            bet={result}
+            detail={`${result.result.player_total} against the dealer’s ${result.result.dealer_total}`}
+          />
         )}
         {foreign && (
           <S.Note>

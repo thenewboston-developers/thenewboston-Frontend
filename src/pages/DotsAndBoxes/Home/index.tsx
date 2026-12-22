@@ -5,6 +5,7 @@ import {mdiPlay, mdiSwordCross} from '@mdi/js';
 import Icon from '@mdi/react';
 
 import {createDotsAndBoxesMatch, getDotsAndBoxesMatches} from 'api/dotsAndBoxes';
+import GameInvite from 'components/GameInvite';
 import {getAllUserWallets} from 'dispatchers/wallets';
 import {useIsAuthenticated} from 'hooks';
 import {getSelf} from 'selectors/state';
@@ -413,6 +414,7 @@ const Home = () => {
             </>
           ) : (
             <S.Form onSubmit={(event) => handleCreate(event, 'human')}>
+              <GameInvite game="dots_and_boxes" />
               <S.MemberSearch
                 errors={{}}
                 label="Find a member"

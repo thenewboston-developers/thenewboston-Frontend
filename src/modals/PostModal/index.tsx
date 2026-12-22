@@ -25,6 +25,7 @@ import usePostChannel from './usePostChannel';
 
 export interface PostModalProps {
   close(): void;
+  feedDraft?: string;
   post?: Post;
 }
 
@@ -38,11 +39,11 @@ const hasFiles = (event: DragEvent): boolean => Array.from(event.dataTransfer?.t
  * The form a post is written and edited in. It is laid out like the post it makes: the author, the text, the images.
  * Images are picked, pasted or dropped anywhere on the page, and put in order by dragging them.
  */
-const PostModal: SFC<PostModalProps> = ({className, close, post}) => {
+const PostModal: SFC<PostModalProps> = ({className, close, feedDraft, post}) => {
   const [isConfirmingDiscard, setIsConfirmingDiscard] = useState(false);
   const [isDraggingFiles, setIsDraggingFiles] = useState(false);
   const [mentionedUsers, setMentionedUsers] = useState<UserReadSerializer[]>(post?.mentioned_users || []);
-  const destination = usePostChannel(!!post);
+  const destination = usePostChannel(!!post, feedDraft !== undefined);
   const {channel} = destination;
   // A post of a channel is a message of it, so its images are uploaded to the channel
   const {
@@ -66,7 +67,10 @@ const PostModal: SFC<PostModalProps> = ({className, close, post}) => {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const wasConfirmingDiscardRef = useRef(false);
 
-  const initialValues = useMemo((): FormValues => ({content: post?.content || ''}), [post?.content]);
+  const initialValues = useMemo(
+    (): FormValues => ({content: post?.content ?? feedDraft ?? ''}),
+    [feedDraft, post?.content],
+  );
 
   const canAddImages = images.length < MAX_POST_IMAGES;
   const imageRestriction = `A post can have up to ${MAX_POST_IMAGES} images`;
@@ -83,7 +87,9 @@ const PostModal: SFC<PostModalProps> = ({className, close, post}) => {
 
   // Whether closing the form would lose something
   const hasChanges = (values: FormValues): boolean => {
-    return post ? values.content !== initialValues.content || hasImageChanges : hasContent(values);
+    return post || feedDraft !== undefined
+      ? values.content !== initialValues.content || hasImageChanges
+      : hasContent(values);
   };
 
   const addFiles = (files: File[]) => {

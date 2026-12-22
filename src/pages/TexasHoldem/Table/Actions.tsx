@@ -14,9 +14,15 @@ interface Props {
   stack: number;
 }
 
-const isTyping = (target: EventTarget | null) =>
-  target instanceof HTMLElement &&
-  (target.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName));
+export const ignoreTableShortcut = ({altKey, ctrlKey, metaKey, repeat, target}: KeyboardEvent) =>
+  repeat ||
+  altKey ||
+  ctrlKey ||
+  metaKey ||
+  (target instanceof HTMLElement &&
+    (target.isContentEditable ||
+      ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName) ||
+      !!target.closest('[role="dialog"]')));
 
 const Actions = ({bigBlind, busy, currentBet, legal, onMove, pot, stack}: Props) => {
   const {call, check, fold, max_raise_to: maximum, min_raise_to: minimum} = legal;
@@ -72,7 +78,7 @@ const Actions = ({bigBlind, busy, currentBet, legal, onMove, pot, stack}: Props)
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const now = latest.current;
-      if (now.busy || event.repeat || event.altKey || event.ctrlKey || event.metaKey || isTyping(event.target)) return;
+      if (now.busy || ignoreTableShortcut(event)) return;
       const key = event.key.toLowerCase();
       if (key === 'f' && now.fold) now.onMove('fold');
       else if (key === 'c' && now.check) now.onMove('check');

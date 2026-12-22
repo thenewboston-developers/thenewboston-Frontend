@@ -5,6 +5,10 @@ import {HandSeat, LogEntry} from '../types';
 
 import Table from './index';
 
+jest.mock('components/GameShare/ResultDialog', () => (props: unknown) => (
+  <div data-share={JSON.stringify(props)} role="dialog" />
+));
+
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
 
 type TableRoom = ComponentProps<typeof Table>['room'];
@@ -264,7 +268,7 @@ it('reveals hands and all payouts at showdown, and deals only with permission', 
   expect(player('Lou')).toHaveTextContent('Won 10');
   expect(status()).toHaveTextContent('Ada wins 10 · Straight, Six high');
   expect(status()).toHaveTextContent('You win 10 · Straight, Six high');
-  expect(container.querySelector('button')).toBeNull();
+  expect(button('Next hand')).toBeUndefined();
   expect(container).toHaveTextContent('Waiting for the next deal.');
   press('n');
   expect(onDeal).not.toHaveBeenCalled();
@@ -274,6 +278,26 @@ it('reveals hands and all payouts at showdown, and deals only with permission', 
   render({...room, can_deal: true, hand: finished, restart: true});
   click('Play again');
   expect(onDeal).toHaveBeenCalledTimes(3);
+});
+
+it('keeps the finished result private and stable when a new hand arrives while sharing', async () => {
+  render({...room, can_deal: true, hand: finished});
+  await act(async () => button('Share result').click());
+  const dialog = container.querySelector<HTMLElement>('[role="dialog"]')!;
+  // No table ID, cards, names or chips go to the dialog.
+  expect(JSON.parse(dialog.dataset.share!)).toEqual({
+    detail: 'Showdown',
+    game: 'texas_holdem',
+    outcome: 'draw',
+  });
+  press('n', dialog);
+  expect(onDeal).not.toHaveBeenCalled();
+  render({...room, hand_number: 2, version: 2});
+  expect(button('Share result')).toBeUndefined();
+  expect(dialog).toBeInTheDocument();
+  expect(JSON.parse(dialog.dataset.share!).outcome).toBe('draw');
+  press('f', dialog);
+  expect(onMove).not.toHaveBeenCalled();
 });
 
 it('says how a hand ended when nobody had to show their cards', () => {
@@ -474,7 +498,9 @@ describe('with motion allowed', () => {
   it('starts the next hand from the deal', () => {
     render({...dealt, hand: {...finished, dealer: 0}, players: bots.slice(0, 2)});
     expect(board()).toHaveLength(5);
+    expect(button('Share result')).toBeEnabled();
     render({...dealt, hand_number: 2, version: 3});
+    expect(button('Share result')).toBeUndefined();
     expect(board()).toHaveLength(0);
     expect(container).toHaveTextContent('Hand 2 · Pre-flop');
     expect(container).toHaveTextContent('Pot 0');

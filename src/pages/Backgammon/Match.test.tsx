@@ -272,6 +272,7 @@ it.each([
   expect(result).toHaveAttribute('data-outcome', outcome);
   expect(result).toHaveTextContent('20 TNB prize paid to Alice');
   expect(result?.textContent?.includes('Offer rematch')).toBe(outcome !== 'complete');
+  expect(result?.textContent?.includes('Share result')).toBe(outcome !== 'complete');
 });
 
 it('uses the current game winner between games and keeps the next-game action', async () => {
@@ -283,5 +284,6 @@ it('uses the current game winner between games and keeps the next-game action', 
   const result = container.querySelector('[data-outcome]');
   expect(result).toHaveAttribute('data-outcome', 'win');
   expect(result).toHaveTextContent('Alice wins the game');
+  expect(result).not.toHaveTextContent('Share result');
   expect(button('Next game')).toBeEnabled();
 });

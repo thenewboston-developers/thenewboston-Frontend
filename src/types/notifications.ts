@@ -57,6 +57,13 @@ export interface ExchangeOrderFilledPayload {
   secondary_currency: CurrencyTinySerializer;
 }
 
+export interface GameInviteAcceptedPayload {
+  game: string;
+  match_id: number;
+  notification_type: NotificationType.GAME_INVITE_ACCEPTED;
+  opponent: Pick<UserReadSerializer, 'id' | 'username' | 'avatar'>;
+}
+
 export interface HexChallengePayload {
   board_size: number;
   challenger: Pick<UserReadSerializer, 'id' | 'username' | 'avatar'>;
@@ -398,6 +405,7 @@ export type NotificationPayload =
   | ConnectFiveChallengePayload
   | DotsAndBoxesChallengePayload
   | ExchangeOrderFilledPayload
+  | GameInviteAcceptedPayload
   | HexChallengePayload
   | MancalaChallengePayload
   | PostCoinTransferPayload

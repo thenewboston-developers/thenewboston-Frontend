@@ -1,5 +1,6 @@
 import {useState} from 'react';
 
+import ShareResult from 'components/GameShare/ShareResult';
 import {LetItRideHand} from 'types/casino';
 
 import lantern from '../lantern.svg';
@@ -114,6 +115,13 @@ const Puzzle = ({cards, isTurning}: PuzzleProps) => {
       </summary>
       <p>{practice ? 'Free practice · No wager' : 'Free puzzle · Your answers never affect your bet or payout.'}</p>
       {renderChallenge()}
+      {practice && revealed && answer && (
+        <ShareResult
+          detail={`Free puzzle · ${score} of 2 lanterns lit`}
+          game="let_it_ride"
+          outcome={score === 2 ? 'win' : 'complete'}
+        />
+      )}
     </S.Puzzle>
   );
 };
