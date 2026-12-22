@@ -164,3 +164,14 @@ it('records only safe start intent properties, never credentials or authoritativ
   captureGameStartRequest('/unknown/matches', {mode: 'computer'});
   expect(captureAnalyticsEvent).toHaveBeenCalledTimes(3);
 });
+
+it('keeps quick play signup attribution without reward claims or guest credentials', () => {
+  window.history.replaceState({}, '', '/checkers/matches/27');
+  captureGamePage(window.location.pathname, false);
+  captureGameSignupClick('quick_play');
+  expect(getGameAttributionHeaders()).toEqual({
+    'X-POSTHOG-GAME': 'checkers',
+    'X-POSTHOG-GAME-MATCH-ID': '27',
+    'X-POSTHOG-GAME-SOURCE': 'quick_play',
+  });
+});

@@ -24,6 +24,7 @@ interface Props {
   board: CheckersPiece[];
   disabled?: boolean;
   draggable?: number[];
+  guided?: boolean;
   lastMove?: number[];
   mustCapture?: boolean;
   onDragStart?: (index: number) => void;
@@ -74,6 +75,7 @@ const Board = ({
   board,
   disabled = false,
   draggable = [],
+  guided = false,
   lastMove = [],
   mustCapture = false,
   onDragStart,
@@ -90,6 +92,8 @@ const Board = ({
   const [tracked, setTracked] = useState(() => trackBoard(board));
   const dragRef = useRef<Drag | null>(null);
   const dropRef = useRef<Drop | null>(null);
+  const guidedCell = useRef<HTMLButtonElement>(null);
+  const keyboardSelection = useRef<HTMLButtonElement | null>(null);
   const latest = useRef({disabled, onDragStart, onDrop, side});
   const layerRef = useRef<HTMLDivElement>(null);
   const moveAnimation = useRef<Animation | null>(null);
@@ -97,6 +101,7 @@ const Board = ({
   const suppressClick = useRef(false);
   const cells = Array.from({length: 64}, (_, index) => (side === 'black' ? 63 - index : index));
   const current = path.length ? path[path.length - 1] : null;
+  const nextSquare = guided ? (targets[0] ?? selectable[0]) : undefined;
   latest.current = {disabled, onDragStart, onDrop, side};
 
   // Follow each piece from one board to the next so a move travels instead of popping into place
@@ -194,6 +199,15 @@ const Board = ({
     if (disabled) cancelDrag();
   }, [cancelDrag, disabled]);
 
+  // Both legal landings in the short game come before the selected piece in tab order.
+  useLayoutEffect(() => {
+    if (disabled || !keyboardSelection.current) return;
+    if (document.activeElement === keyboardSelection.current || document.activeElement === document.body) {
+      guidedCell.current?.focus();
+    }
+    keyboardSelection.current = null;
+  }, [disabled, nextSquare]);
+
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') cancelDrag();
@@ -264,8 +278,9 @@ const Board = ({
     return display.entering.includes(id) ? 'entering' : 'idle';
   };
 
-  const handleCellClick = (index: number) => {
+  const handleCellClick = (index: number, keyboardCell: HTMLButtonElement | null) => {
     if (suppressClick.current) return;
+    keyboardSelection.current = guided ? keyboardCell : null;
     onSelect(index);
   };
 
@@ -319,8 +334,9 @@ const Board = ({
               aria-pressed={selected}
               disabled={disabled || (!selectable.includes(index) && !target && !draggable.includes(index))}
               key={index}
-              onClick={() => handleCellClick(index)}
+              onClick={(event) => handleCellClick(index, event.detail === 0 ? event.currentTarget : null)}
               onPointerDown={(event) => handlePointerDown(event, index)}
+              ref={index === nextSquare ? guidedCell : undefined}
               type="button"
             >
               <S.Coordinate $dark={dark} aria-hidden="true">

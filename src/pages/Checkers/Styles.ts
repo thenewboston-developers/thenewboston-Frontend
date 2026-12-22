@@ -231,6 +231,13 @@ export const MatchLink = styled(Link)`
 `;
 
 export const MatchResult = styled.div`
+  scroll-margin-top: 16px;
+
+  &:focus-visible {
+    outline: 2px solid ${board.gold};
+    outline-offset: 4px;
+  }
+
   ${GameResult.Panel} {
     background: linear-gradient(145deg, ${board.forest}, ${board.edge});
     border-color: ${board.line};
@@ -535,7 +542,7 @@ export const Status = styled.div`
   padding: 18px 22px;
 `;
 
-export const MoveToolbar = styled(Status)`
+export const MoveToolbar = styled(Status)<{$guided?: boolean}>`
   background: ${board.edge};
   border-color: ${board.line};
   color: ${board.ivoryLight};
@@ -546,6 +553,7 @@ export const MoveToolbar = styled(Status)`
 
   p {
     color: ${board.mist};
+    font-size: ${({$guided}) => ($guided ? '15px' : '13px')};
     margin-top: 4px;
   }
 
@@ -559,6 +567,11 @@ export const MoveToolbar = styled(Status)`
 
   @media (max-width: 550px) {
     padding: 12px;
+
+    p {
+      /* Keep the squares stationary when the landing hint takes a second line. */
+      min-height: ${({$guided}) => ($guided ? '3.4em' : '0')};
+    }
   }
 `;
 

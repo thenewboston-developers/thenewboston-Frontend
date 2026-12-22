@@ -39,6 +39,14 @@ export const isCurrentGuestGame = (match: {guest_mode?: boolean; guest_session_i
   return !!match.guest_mode && !!session && match.guest_session_id === session.session_id;
 };
 
+// Only the explicit result-save action needs both proofs of ownership.
+export const guestResultHeaders = () => {
+  const {headers} = authorizationHeaders();
+  const session = readSession();
+  if (!headers.Authorization || !session) return null;
+  return {headers: {...headers, 'X-Guest-Token': session.token}};
+};
+
 /** Keep the guest capability scoped to game requests; never add it to global axios defaults. */
 export const gameHeaders = async (createSession = false) => {
   const authenticated = authorizationHeaders();

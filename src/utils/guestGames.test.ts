@@ -2,7 +2,7 @@ import axios from 'axios';
 
 import {authorizationHeaders} from 'utils/authentication';
 
-import {gameHeaders, hasGuestGameSession, isCurrentGuestGame} from './guestGames';
+import {gameHeaders, guestResultHeaders, hasGuestGameSession, isCurrentGuestGame} from './guestGames';
 
 jest.mock('axios', () => ({post: jest.fn()}));
 jest.mock('utils/authentication', () => ({authorizationHeaders: jest.fn()}));
@@ -68,4 +68,16 @@ it('forgets the capability after browser storage is deliberately cleared', () =>
   expect(hasGuestGameSession()).toBe(true);
   localStorage.removeItem('tnb-guest-games');
   expect(hasGuestGameSession()).toBe(false);
+});
+
+it('limits the combined guest and account credentials to explicit result saves', async () => {
+  localStorage.setItem('tnb-guest-games', JSON.stringify(savedSession()));
+  expect(guestResultHeaders()).toBeNull();
+  (authorizationHeaders as jest.Mock).mockReturnValue({headers: {Authorization: 'Bearer account-token'}});
+  expect(guestResultHeaders()).toEqual({
+    headers: {Authorization: 'Bearer account-token', 'X-Guest-Token': 'guest-capability'},
+  });
+  expect(await gameHeaders()).toEqual({headers: {Authorization: 'Bearer account-token'}});
+  localStorage.clear();
+  expect(guestResultHeaders()).toBeNull();
 });

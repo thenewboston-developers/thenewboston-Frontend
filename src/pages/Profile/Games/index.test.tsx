@@ -3,6 +3,7 @@ import {createRoot, Root} from 'react-dom/client';
 import {MemoryRouter, Route, Routes} from 'react-router-dom';
 
 import {getUserGaming} from 'api/gaming';
+import {colors} from 'styles';
 import {UserGaming} from 'types';
 
 import GamingStrip from '../Layout/GamingStrip';
@@ -209,11 +210,10 @@ describe('the Games tab of a profile', () => {
     await render();
     const cards = Array.from(section('profile-games-board').querySelectorAll('li'));
 
-    expect(cards.map((card) => card.querySelector('[role="img"]')!.getAttribute('aria-label'))).toEqual([
-      '19 matches: 11 won, 8 lost',
-      '2 matches: 1 won, 0 lost, 1 drawn',
-    ]);
-    expect(text(cards[0])).toContain('58%won');
+    expect(cards[0]).toHaveTextContent('19 matches');
+    expect(cards[0]).toHaveTextContent('58% win rate');
+    expect(cards[1]).toHaveTextContent('2 matches');
+    expect(cards[1]).toHaveTextContent('50% win rate');
     expect(text(cards[0])).toContain('Rating 1,584, 2nd of all players');
     expect(text(cards[0])).toContain('Earned 200 TNB');
     expect(text(cards[1])).not.toContain('Rating');
@@ -263,6 +263,40 @@ describe('the Games tab of a profile', () => {
     expect(container).not.toHaveTextContent('Challenge');
     expect(link('Connect Five')).toHaveAttribute('href', '/connect-five/home');
   });
+
+  test.each([
+    ['dots_and_boxes', 'Dots and Boxes', 1, 0, 15, '6%'],
+    ['battleship', 'Shoal Survey', 1, 0, 16, '6%'],
+    ['chess', 'Chess', 1, 2, 1, '25%'],
+    ['checkers', 'Checkers', 0, 0, 1, '0%'],
+    ['mancala', 'Mancala', 0, 2, 0, '0%'],
+    ['hex', 'Hex', 3, 0, 0, '100%'],
+  ] as const)(
+    '%s shows exact counts in text and sizes the bar from unrounded results',
+    async (game, name, won, drawn, lost, rate) => {
+      (getUserGaming as jest.Mock).mockResolvedValue({
+        ...EMPTY,
+        games: [{...RECORD.games[1], drawn, game, lost, played: won + drawn + lost, won}],
+      });
+      await render();
+
+      const card = link(name).closest('li')!;
+      expect(card).toHaveTextContent(`${rate} win rate`);
+      const bar = card.querySelector('[aria-hidden="true"]')!;
+      expect(Array.from(bar.children, (part) => (part as HTMLElement).style.flexGrow)).toEqual(
+        [won, drawn, lost].map(String),
+      );
+      expect(bar.lastElementChild).toHaveStyle({backgroundColor: colors.borderSubtle});
+      const labels = Array.from(card.querySelectorAll('span')).filter((label) =>
+        / (won|drawn|lost)$/.test(text(label)),
+      );
+      expect(labels.map(text)).toEqual([`${won} won`, `${drawn} drawn`, `${lost} lost`]);
+      labels.forEach((label) => {
+        expect(label).toBeVisible();
+        expect(label.closest('[aria-hidden="true"]')).toBeNull();
+      });
+    },
+  );
 
   test('recent matches name the result, the game and the opponent', async () => {
     await render();

@@ -2,7 +2,7 @@ import axios from 'axios';
 
 import {CheckersAction, CheckersActionData, CheckersMatch, CheckersPage, CreateCheckersMatch} from 'types/checkers';
 import {authorizationHeaders} from 'utils/authentication';
-import {gameHeaders} from 'utils/guestGames';
+import {gameHeaders, guestResultHeaders} from 'utils/guestGames';
 
 const BASE_URL = `${process.env.REACT_APP_API_URL}/api/checkers/matches`;
 
@@ -21,6 +21,13 @@ export const getCheckersMatches = async (
   signal?: AbortSignal,
 ): Promise<CheckersPage> => {
   const response = await axios.get<CheckersPage>(BASE_URL, {...authorizationHeaders(), params, signal});
+  return response.data;
+};
+
+export const saveCheckersResult = async (id: number): Promise<CheckersMatch | null> => {
+  const config = guestResultHeaders();
+  if (!config) return null;
+  const response = await axios.post<CheckersMatch>(`${BASE_URL}/${id}/save-result`, {}, config);
   return response.data;
 };
 

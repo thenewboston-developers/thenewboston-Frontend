@@ -19,6 +19,7 @@ import {isCancellationError} from 'utils/errors';
 import {isCurrentGuestGame} from 'utils/guestGames';
 
 import Board from './Board';
+import QuickResult from './QuickResult';
 import Rules from './Rules';
 import * as S from './Styles';
 import {
@@ -61,6 +62,7 @@ const Match = () => {
   const {playSound, soundEnabled, toggleSound, unlockSound} = useArcadeSounds('checkers');
   const actionGeneration = useRef(0);
   const actionLock = useRef(false);
+  const activeQuickId = useRef<number | null>(null);
   const currentViewer = useRef<{id: number; userId?: number | null; authenticated: boolean}>({
     id: 0,
     authenticated: false,
@@ -76,6 +78,7 @@ const Match = () => {
   );
   const navigate = useNavigate();
   const pollSoon = useRef<() => void>(() => undefined);
+  const resultPanel = useRef<HTMLDivElement>(null);
   const self = useSelector(getSelf);
   // Never render a cached private board for a different signed-in account.
   const match =
@@ -89,6 +92,9 @@ const Match = () => {
   latestSnapshot.current = match;
   const side = match?.your_side;
   const status = match?.status;
+  const quickPractice = !!match?.quick_play && match.mode === 'computer' && side === 'white';
+  const matchBadge = Number.isSafeInteger(id) ? `Match ${id}` : 'Match';
+  const stakeLabel = match?.stake_amount ? `${match.stake_amount.toLocaleString()} TNB per player` : 'Free play';
   const canAct = !!match && !!side && !busyAction && !loadError && !isLoading;
   const canMove = canAct && status === 'active' && match.active_side === side;
   const path = selection?.version === match?.version ? (selection?.path ?? []) : [];
@@ -152,6 +158,15 @@ const Match = () => {
     },
     [dispatch, observeSoundEvents],
   );
+
+  useEffect(() => {
+    // The result replaces the instructions above the board. A phone may still be scrolled to the last jump.
+    if (quickPractice && activeQuickId.current === id && status === 'finished' && match?.winner === side) {
+      resultPanel.current?.focus({preventScroll: true});
+      resultPanel.current?.scrollIntoView?.({block: 'start'});
+    }
+    activeQuickId.current = quickPractice && status === 'active' ? id : null;
+  }, [id, match?.winner, quickPractice, side, status]);
 
   useEffect(() => {
     mounted.current = true;
@@ -243,10 +258,10 @@ const Match = () => {
   }, []);
 
   useEffect(() => {
-    if (isAuthenticated && side && status && !['pending', 'active'].includes(status)) {
+    if (isAuthenticated && side && status && !quickPractice && !['pending', 'active'].includes(status)) {
       dispatch(getAllUserWallets()).catch(() => undefined);
     }
-  }, [dispatch, id, isAuthenticated, side, status]);
+  }, [dispatch, id, isAuthenticated, quickPractice, side, status]);
 
   const handleAction = async (action: CheckersAction, data: CheckersActionData = {}) => {
     if (!match || !canAct || actionLock.current) return;
@@ -269,12 +284,19 @@ const Match = () => {
       receiveMatch(updated);
       if (
         isAuthenticated &&
+        !quickPractice &&
         (['accept', 'cancel', 'decline', 'resign', 'rematch'].includes(action) || updated.status === 'finished')
       ) {
         dispatch(getAllUserWallets()).catch(() => undefined);
       }
       if (action === 'rematch') navigate(`/checkers/matches/${updated.id}`);
-      else if (action === 'move' && updated.mode === 'computer' && updated.status === 'active') pollSoon.current();
+      else if (
+        action === 'move' &&
+        updated.mode === 'computer' &&
+        updated.status === 'active' &&
+        updated.active_side !== side
+      )
+        pollSoon.current();
       setSelection(null);
     } catch (error) {
       if (!isCurrent()) return;
@@ -340,15 +362,22 @@ const Match = () => {
     if (captureRequired)
       instruction = 'A capture is available, so you must jump. Pieces that can capture are outlined in gold.';
     if (path.length > 1 && !complete) instruction = 'Keep jumping with the same piece: move it to the next gold dot.';
+    let turnLabel = captureRequired ? 'Your turn · Capture required' : 'Your turn';
+    if (quickPractice && captureRequired) {
+      const finalJump = countPieces(match.board, 'black') === 1;
+      turnLabel = finalJump ? 'Jump 2 of 2 · One piece left' : 'Jump 1 of 2 · Capture both pieces';
+      instruction = targets.length
+        ? `Choose the gold dot on ${cellLabel(targets[0])} to jump over the dark piece.`
+        : `Select your ivory piece on ${cellLabel(legalMoves[0][0])}.`;
+    }
     if (busyAction === 'move') instruction = 'Playing your move…';
-    const turnLabel = captureRequired ? 'Your turn · Capture required' : 'Your turn';
     let waitingLabel =
       match.mode === 'computer' ? 'The computer is planning its next move…' : 'Waiting for your opponent to move.';
     if (!side) waitingLabel = 'You are watching this match.';
     return (
       <>
         {status === 'active' && (
-          <S.MoveToolbar aria-live="polite">
+          <S.MoveToolbar $guided={quickPractice} aria-atomic="true" aria-live="polite">
             <div>
               <strong>
                 {match.active_side === side ? turnLabel : `${getPlayerName(match, match.active_side!)}’s turn`}
@@ -376,6 +405,7 @@ const Match = () => {
           board={previewBoard(match.board, path)}
           disabled={!canMove}
           draggable={draggable}
+          guided={quickPractice}
           lastMove={path.length ? [] : match.last_move?.path}
           mustCapture={captureRequired && path.length === 0}
           onDragStart={handleDragStart}
@@ -469,15 +499,21 @@ const Match = () => {
 
   const renderResult = () => {
     if (!match || status !== 'finished') return null;
+    const capturedBoth = quickPractice && match.winner === side && match.result_reason === 'no_moves';
+    const description = capturedBoth
+      ? 'You captured both of the computer’s pieces.'
+      : (RESULT_LABELS[match.result_reason] ?? 'Match complete');
     const rematchLabel = match.mode === 'computer' ? 'Play again' : 'Offer rematch';
+    const title = match.winner ? `${getPlayerName(match, match.winner)} wins the match` : 'Draw · stakes refunded';
     return (
       <GameResultPanel
-        description={<>{RESULT_LABELS[match.result_reason] ?? 'Match complete'}</>}
+        description={description}
         game="Checkers"
         outcome={getGameResultOutcome(match.winner, side)}
-        title={match.winner ? `${getPlayerName(match, match.winner)} wins the match` : 'Draw · stakes refunded'}
+        title={capturedBoth ? 'You won in two jumps!' : title}
       >
-        {match.mode === 'computer' && side === 'white' && (
+        {quickPractice && <QuickResult match={match} />}
+        {!quickPractice && match.mode === 'computer' && side === 'white' && (
           <S.MatchReward $paid={match.computer_reward?.status === 'paid'}>
             <ComputerRewardNotice guest={match.guest_mode} reward={match.computer_reward} />
           </S.MatchReward>
@@ -515,7 +551,7 @@ const Match = () => {
           <h1>Checkers</h1>
         </S.MatchHeading>
         <S.Actions>
-          <S.Badge>{Number.isSafeInteger(id) ? `Match ${id}` : 'Match'}</S.Badge>
+          <S.Badge>{quickPractice ? 'Quick practice' : matchBadge}</S.Badge>
           <GameSoundToggle onToggle={toggleSound} soundEnabled={soundEnabled} />
         </S.Actions>
       </S.MatchNavigation>
@@ -566,15 +602,15 @@ const Match = () => {
               </S.PlayerGrid>
               <S.MatchInfo>
                 <span>{match.mode === 'computer' ? `${match.difficulty} computer` : 'Head to head'}</span>
-                <span>
-                  {match.stake_amount ? `${match.stake_amount.toLocaleString()} TNB per player` : 'Free play'}
-                </span>
+                <span>{match.quick_play ? 'Practice · No coins' : stakeLabel}</span>
                 {match.stake_amount > 0 && <span>{match.prize_pool_total.toLocaleString()} TNB in prize pool</span>}
               </S.MatchInfo>
             </S.MatchSidebar>
             <S.MatchBoard>
               {renderPending()}
-              <S.MatchResult>{renderResult()}</S.MatchResult>
+              <S.MatchResult ref={resultPanel} tabIndex={quickPractice && status === 'finished' ? -1 : undefined}>
+                {renderResult()}
+              </S.MatchResult>
               {renderBoard()}
               {['cancelled', 'declined', 'expired'].includes(match.status) && (
                 <S.Empty>

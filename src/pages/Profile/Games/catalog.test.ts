@@ -3,12 +3,12 @@ import {GamingTournament, UserGaming} from 'types';
 import {
   countOf,
   currentTournament,
+  formatWinRate,
   gameInfo,
   hasPlayed,
   matchesPlayed,
   ordinal,
   standingText,
-  winRate,
 } from './catalog';
 
 const EMPTY: UserGaming = {
@@ -73,9 +73,14 @@ describe('the words of a gaming record', () => {
     expect(gameInfo('go_fish')).toEqual({name: 'Go fish'});
   });
 
-  test('the win rate is a whole percent, and nothing played is no rate at all', () => {
-    expect(winRate(11, 19)).toBe(58);
-    expect(winRate(0, 0)).toBe(0);
+  test('the win rate rounds to a whole percent without rounding away a rare win or loss', () => {
+    expect(formatWinRate(11, 19)).toBe('58%');
+    expect(formatWinRate(29, 200)).toBe('15%');
+    expect(formatWinRate(1, 300)).toBe('<1%');
+    expect(formatWinRate(199, 200)).toBe('>99%');
+    expect(formatWinRate(0, 0)).toBe('0%');
+    expect(formatWinRate(0, 1)).toBe('0%');
+    expect(formatWinRate(1, 1)).toBe('100%');
   });
 });
 

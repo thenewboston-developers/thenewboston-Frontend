@@ -16,9 +16,15 @@ const GAME_NAMES = [
 ];
 const ATTRIBUTION_KEY = 'tnb-game-attribution';
 const ATTRIBUTION_LIFETIME = 30 * 60 * 1000;
-const SOURCES = ['games_hub', 'game_lobby', 'game_match', 'guest_reward', 'game_fund'];
+const SOURCES = ['games_hub', 'game_lobby', 'game_match', 'guest_reward', 'game_fund', 'quick_play'];
 
-export type GameAnalyticsSource = 'games_hub' | 'game_lobby' | 'game_match' | 'guest_reward' | 'game_fund';
+export type GameAnalyticsSource =
+  | 'games_hub'
+  | 'game_lobby'
+  | 'game_match'
+  | 'guest_reward'
+  | 'game_fund'
+  | 'quick_play';
 type Properties = Record<string, string | number | boolean | null>;
 interface Attribution {
   distinctId: string;
@@ -129,6 +135,7 @@ export const captureGameStartRequest = (endpoint: string, data: unknown): void =
   captureAnalyticsEvent(mode === 'computer' ? 'game_start_requested' : 'game_challenge_requested', {
     game,
     mode,
+    ...(game === 'checkers' && request.quick_play === true ? {quick_play: true} : {}),
     ...(typeof request.difficulty === 'string' && ['easy', 'normal', 'hard'].includes(request.difficulty)
       ? {difficulty: request.difficulty}
       : {}),

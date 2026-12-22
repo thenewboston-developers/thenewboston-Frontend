@@ -1,5 +1,6 @@
 import {FormEvent, useEffect, useState} from 'react';
 import {useSelector} from 'react-redux';
+import {useSearchParams} from 'react-router-dom';
 import {mdiPlay, mdiSwordCross} from '@mdi/js';
 import Icon from '@mdi/react';
 
@@ -8,6 +9,7 @@ import withProfileChallenge, {ChallengeProps} from 'components/withProfileChalle
 import {useIsAuthenticated} from 'hooks';
 import {getSelf} from 'selectors/state';
 import {CheckersDifficulty, CheckersMatch, CheckersMode, CheckersStatus} from 'types/checkers';
+import {captureAnalyticsEvent} from 'utils/analytics';
 import {isCancellationError} from 'utils/errors';
 
 import {HopLoader, JumpScene, JumpTile, Matchup, MoveTile} from '../Emblems';
@@ -86,6 +88,7 @@ const DifficultyOptions = () => (
 const MatchRow = ({match, selfId}: {match: CheckersMatch; selfId?: number | null}) => {
   const isIncoming = match.status === 'pending' && match.black?.id === selfId;
   const isOutgoing = match.status === 'pending' && match.white.id === selfId;
+  const stakes = match.stake_amount ? `${match.stake_amount.toLocaleString()} TNB each` : 'Free play';
   const tone = getMatchTone(match, selfId);
   let label = match.status === 'finished' ? 'View result' : 'Open board';
   if (isIncoming) label = 'Review challenge';
@@ -100,7 +103,7 @@ const MatchRow = ({match, selfId}: {match: CheckersMatch; selfId?: number | null
         </S.Opponents>
         <S.MatchMeta>
           <S.StatusText $tone={tone}>{getStatusLabel(match, tone)}</S.StatusText> ·{' '}
-          {match.stake_amount ? `${match.stake_amount.toLocaleString()} TNB each` : 'Free play'}
+          {match.quick_play ? 'Quick practice' : stakes}
           {match.winner ? ` · ${getPlayerName(match, match.winner)} won` : ''}
         </S.MatchMeta>
       </S.MatchInfo>
@@ -150,9 +153,11 @@ const Home = ({challengeRef, initialOpponent}: ChallengeProps) => {
   const [mine, setMine] = useState<CheckersMatch[]>([]);
   const [opponent, setOpponent] = useState(initialOpponent);
   const [retryKey, setRetryKey] = useState(0);
+  const [search] = useSearchParams();
   const [stake, setStake] = useState('0');
   const {createError, createMatch, creatingMode} = useCreateCheckersMatch();
   const isAuthenticated = useIsAuthenticated();
+  const isWeekly = search.get('challenge') === 'full';
   const self = useSelector(getSelf);
 
   useEffect(() => {
@@ -240,7 +245,14 @@ const Home = ({challengeRef, initialOpponent}: ChallengeProps) => {
         <S.TextLink to="/games">← All games</S.TextLink>
         <S.Badge>Classic strategy · Think a move ahead</S.Badge>
       </S.Navigation>
-      <Hero isCreating={!!creatingMode} onPlay={() => createMatch()} />
+      <Hero
+        isCreating={!!creatingMode}
+        isWeekly={isWeekly}
+        onPlay={() => {
+          if (isWeekly) captureAnalyticsEvent('game_selected', {game: 'checkers', source: 'quick_weekly_challenge'});
+          createMatch();
+        }}
+      />
       {createError && <S.Alert role="alert">{createError}</S.Alert>}
       <S.Boards>
         <S.Panel id="checkers-computer" tabIndex={-1}>
