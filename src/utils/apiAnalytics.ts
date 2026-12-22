@@ -116,6 +116,7 @@ const API_OPERATIONS: Record<string, string> = {
   'POST /checkers/matches/:id/move': 'checkers_move',
   'POST /checkers/matches/:id/rematch': 'checkers_rematch',
   'POST /checkers/matches/:id/resign': 'checkers_resign',
+  'POST /checkers/matches/:id/save-result': 'checkers_save_result',
   'POST /chess/matches': 'chess_match_create',
   'POST /chess/matches/:id/accept': 'chess_challenge_accept',
   'POST /chess/matches/:id/cancel': 'chess_challenge_cancel',

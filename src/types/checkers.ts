@@ -17,6 +17,7 @@ export interface CheckersMatch {
   guest_session_id?: string | null;
   id: number;
   mode: CheckersMode;
+  quick_play?: boolean;
   difficulty: CheckersDifficulty;
   white: CheckersPlayer;
   black: CheckersPlayer | null;
@@ -48,6 +49,7 @@ export interface CreateCheckersMatch {
   request_id: string;
   difficulty: CheckersDifficulty;
   mode: CheckersMode;
+  quick_play?: boolean;
   opponent_id?: number;
   stake_amount: number;
   time_limit_seconds: number;

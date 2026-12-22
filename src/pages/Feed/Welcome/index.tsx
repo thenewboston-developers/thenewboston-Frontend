@@ -1,8 +1,10 @@
-import {useEffect, useRef} from 'react';
+import {useEffect, useState} from 'react';
 import {ArrowRight} from 'lucide-react';
 
 import checkersThumbnail from 'assets/checkers-thumbnail.webp';
 import {PATH_AUTHENTICATION, PATH_GAMES} from 'constants/paths';
+import useAnalyticsExposure from 'hooks/useAnalyticsExposure';
+import {getWelcomeVariant, QUICK_GAME, rememberWelcome} from 'pages/Checkers/quickPlay';
 import useCreateCheckersMatch from 'pages/Checkers/useCreateCheckersMatch';
 import {SFC} from 'types';
 import {captureAnalyticsEvent} from 'utils/analytics';
@@ -10,22 +12,22 @@ import {analyticsArea, analyticsTarget} from 'utils/analyticsAttributes';
 
 import * as S from './Styles';
 
+const OFFERS = {
+  challenge: {detail: 'Checkers · Beat the computer', label: 'Try the full board'},
+  quick_play: {detail: 'Checkers vs. computer', label: 'Play a quick game'},
+  standard: {detail: 'Free vs. computer', label: 'Play Checkers'},
+};
+
 const Welcome: SFC = ({className}) => {
+  const [variant] = useState(getWelcomeVariant);
   const {createError, createMatch, creatingMode} = useCreateCheckersMatch();
+  const {detail, label} = OFFERS[variant];
+  const isQuick = variant === 'quick_play';
+  const play = useAnalyticsExposure<HTMLButtonElement>(variant, () => {
+    captureAnalyticsEvent('welcome_game_shown', {game: 'checkers', variant});
+  });
 
-  const play = useRef<HTMLButtonElement>(null);
-
-  // Count a visible offer once per visit, including guests who never start a match.
-  useEffect(() => {
-    if (!play.current || typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver((entries) => {
-      if (!entries.some((entry) => entry.isIntersecting)) return;
-      observer.disconnect();
-      captureAnalyticsEvent('welcome_game_shown', {game: 'checkers'});
-    });
-    observer.observe(play.current);
-    return () => observer.disconnect();
-  }, []);
+  useEffect(rememberWelcome, []);
 
   const handleAuthenticationNavigate = (authenticationPath: string) => {
     captureAnalyticsEvent('welcome_action_clicked', {
@@ -38,9 +40,9 @@ const Welcome: SFC = ({className}) => {
   };
 
   const handlePlayClick = () => {
-    captureAnalyticsEvent('welcome_action_clicked', {action: 'play_checkers'});
-    captureAnalyticsEvent('game_selected', {game: 'checkers', source: 'welcome'});
-    createMatch();
+    captureAnalyticsEvent('welcome_action_clicked', {action: 'play_checkers', variant});
+    captureAnalyticsEvent('game_selected', {game: 'checkers', source: 'welcome', variant});
+    createMatch(isQuick ? QUICK_GAME : undefined);
   };
 
   return (
@@ -48,6 +50,7 @@ const Welcome: SFC = ({className}) => {
       <S.Games>
         <S.PlayButton
           {...analyticsTarget('play_checkers')}
+          $featured={variant !== 'standard'}
           aria-busy={!!creatingMode}
           disabled={!!creatingMode}
           onClick={handlePlayClick}
@@ -57,8 +60,9 @@ const Welcome: SFC = ({className}) => {
         >
           <img alt="" height={34} src={checkersThumbnail} width={44} />
           <span>
-            {creatingMode ? 'Starting…' : 'Play Checkers'}
-            <small>Free vs. computer</small>
+            {creatingMode ? 'Starting…' : label}
+            <small>{detail}</small>
+            {isQuick && <small>2 jumps to win · No signup</small>}
           </span>
         </S.PlayButton>
         <S.BrowseLink {...analyticsTarget('play_free_games')} onClick={handleBrowseClick} to={PATH_GAMES}>
