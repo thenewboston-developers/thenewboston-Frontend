@@ -159,6 +159,7 @@ describe('sharing a completed board game', () => {
 
   it.each([
     {game: 'battleship', match},
+    {game: 'checkers', match: {...match, guest_mode: false, mode: 'computer', quick_play: true}},
     {game: 'connect_five', match: {...match, mode: 'computer', status: 'finished_connect5'}},
     {game: 'chess', match: {...match, guest_mode: true, mode: 'computer'}},
     {game: 'hex', match: {...match, guest_session_id: 'private-session', mode: 'computer'}},
