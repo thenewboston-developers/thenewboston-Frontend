@@ -25,6 +25,7 @@ import useOnlineMembers from './useOnlineMembers';
 import useTyping, {getTypingLabel} from './useTyping';
 import useUnread from './useUnread';
 import Welcome from './Welcome';
+import WhatsNew from './WhatsNew';
 
 // Older posts are requested this far ahead of the reader, in pixels, so they are usually there on arrival
 const LOAD_AHEAD = 900;
@@ -55,6 +56,7 @@ const Feed: SFC = ({className}) => {
   const latest = messages[messages.length - 1];
   const typing = getTypingLabel(useTyping(self.id, latest));
   const unreadLine = useRef<HTMLDivElement>(null);
+  const updates = isAuthenticated && canLoadSidebar && <WhatsNew compact={compact} key={self.id} />;
   const {getPosition, highlightedId, isFollowing, jumpToLatest, list, showMessage, trackScroll, viewport} =
     useFeedScroll(ready ? latest?.id : undefined, isAuthenticated && latest?.owner.id === self.id, initialPosition);
   const {clearMissed, firstUnreadId, missed, newCount} = useUnread({
@@ -255,6 +257,7 @@ const Feed: SFC = ({className}) => {
 
   const renderSidebar = () => (
     <S.SidebarContent>
+      {!compact && updates}
       <Members count={online.count} failed={online.failed} members={online.members} retry={online.retry} />
       {canLoadSidebar && (
         <Popular membersReady={online.count !== null || online.failed} onSelect={handlePopularSelect} />
@@ -276,6 +279,7 @@ const Feed: SFC = ({className}) => {
           <PeopleSearch />
           {compact && renderOnlineButton()}
         </S.Header>
+        {compact && updates}
         <S.Timeline>
           <S.Viewport
             {...analyticsScrollRoot}
