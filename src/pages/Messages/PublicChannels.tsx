@@ -7,6 +7,7 @@ import {getRoomPath} from 'utils/rooms';
 
 import * as S from './Inbox/Styles';
 import {Field} from './NewMessage/Styles';
+import ChannelAvatar from './ChannelAvatar';
 import {ChannelSearchInput, ChannelSearchStatus, useChannelSearch} from './ChannelSearch';
 
 interface Props {
@@ -38,7 +39,7 @@ const PublicChannels: SFC<Props> = ({activeRoomId, className, isGeneral}) => {
             <Hash aria-hidden size={19} /> general
           </S.Shortcut>
         )}
-        {search.channels.map(({id, name}) => (
+        {search.channels.map(({avatar, id, name}) => (
           <S.Shortcut
             {...analyticsTarget('open_channel')}
             $isActive={id === activeRoomId}
@@ -47,7 +48,7 @@ const PublicChannels: SFC<Props> = ({activeRoomId, className, isGeneral}) => {
             title={name}
             to={getRoomPath(id)}
           >
-            <Hash aria-hidden size={19} />
+            <ChannelAvatar size={20} src={avatar} />
             <S.RoomName $isUnread={false}>{name}</S.RoomName>
           </S.Shortcut>
         ))}

@@ -39,6 +39,7 @@ const Chats: SFC<{isGuest?: boolean}> = ({className, isGuest = false}) => {
   const mobile = width <= parseInt(breakpoints.mobile);
   const {
     failed,
+    handleChanged,
     handleJoin,
     handleUnavailable,
     isJoining,
@@ -137,7 +138,7 @@ const Chats: SFC<{isGuest?: boolean}> = ({className, isGuest = false}) => {
           {dialog && (
             <RoomDialog
               mode={dialog}
-              onChanged={refresh}
+              onChanged={handleChanged}
               onClose={() => setDialog(null)}
               onCreateChannel={() => setDialog('channel')}
               onLeave={handleLeave}

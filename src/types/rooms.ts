@@ -17,6 +17,8 @@ export interface RoomRestriction {
 }
 
 export interface Room {
+  avatar?: string | null;
+  description?: string;
   has_unread: boolean;
   id: number;
   is_member: boolean;

@@ -14,6 +14,7 @@ import {analyticsArea, analyticsTarget} from 'utils/analyticsAttributes';
 import {getDirectMessagePreview, getMessagesPath} from 'utils/directMessages';
 import {getRoomPath} from 'utils/rooms';
 
+import ChannelAvatar from '../ChannelAvatar';
 import NewMessage from '../NewMessage';
 import useDirectMessageSync from '../useDirectMessageSync';
 import {getInboxTime} from '../utils';
@@ -133,7 +134,7 @@ const Inbox: SFC<InboxProps> = ({
     );
   };
 
-  const renderRoom = ({has_unread, id, kind, name}: Room) => (
+  const renderRoom = ({avatar, has_unread, id, kind, name}: Room) => (
     <S.Shortcut
       {...analyticsTarget(kind === 'channel' ? 'open_channel' : 'open_group')}
       $isActive={id === activeRoomId}
@@ -142,7 +143,7 @@ const Inbox: SFC<InboxProps> = ({
       title={name}
       to={getRoomPath(id)}
     >
-      {kind === 'channel' ? <Hash aria-hidden size={19} /> : <LockKeyhole aria-hidden size={17} />}
+      {kind === 'channel' ? <ChannelAvatar size={20} src={avatar} /> : <LockKeyhole aria-hidden size={17} />}
       <S.RoomName $isUnread={has_unread}>{name}</S.RoomName>
       {has_unread && <S.UnreadDot aria-label="Unread" role="img" />}
     </S.Shortcut>

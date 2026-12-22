@@ -9,6 +9,7 @@ import {
   leaveRoom,
   removeRoomMember,
   setRoomModerator,
+  updateChannel,
 } from 'api/rooms';
 import {searchProfiles} from 'api/userSearch';
 import {Room} from 'types/rooms';
@@ -23,12 +24,14 @@ jest.mock('api/rooms', () => ({
   leaveRoom: jest.fn(),
   removeRoomMember: jest.fn(),
   setRoomModerator: jest.fn(),
+  updateChannel: jest.fn(),
 }));
 jest.mock('../RoomModeration/ModerationPanel', () => ({room}: {room: {name: string}}) => (
   <div data-panel={room.name} />
 ));
 jest.mock('api/userSearch', () => ({searchProfiles: jest.fn()}));
-jest.mock('react-redux', () => ({useSelector: (selector: (state: object) => unknown) => selector({self: {id: 1}})}));
+const mockSelf: {id: number | null} = {id: 1};
+jest.mock('react-redux', () => ({useSelector: (selector: (state: object) => unknown) => selector({self: mockSelf})}));
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
 
 const members = ['ada', 'alex', 'alicia'].map((username, index) => ({
@@ -59,12 +62,17 @@ describe('RoomDialog', () => {
       (element) => element.textContent === name || element.getAttribute('aria-label') === name,
     );
   const click = (name: string) => act(async () => button(name)!.click());
+  const pick = async (file: File) => {
+    const input = modal.querySelector<HTMLInputElement>('input[type="file"]')!;
+    Object.defineProperty(input, 'files', {configurable: true, value: [file]});
+    await act(async () => input.dispatchEvent(new Event('change', {bubbles: true})));
+  };
   const render = (mode: RoomDialogProps['mode'], room?: Room) =>
     act(async () => root.render(<RoomDialog {...props} mode={mode} room={room} />));
   const type = async (name: string, value: string) => {
-    const field = modal.querySelector<HTMLInputElement>(`input[aria-label="${name}"]`)!;
+    const field = modal.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[aria-label="${name}"]`)!;
     await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, value);
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value')!.set!.call(field, value);
       field.dispatchEvent(new Event('input', {bubbles: true}));
     });
     await act(async () => jest.advanceTimersByTime(250));
@@ -72,6 +80,9 @@ describe('RoomDialog', () => {
 
   beforeEach(() => {
     jest.useFakeTimers();
+    mockSelf.id = 1;
+    URL.createObjectURL = jest.fn(() => 'blob:preview');
+    URL.revokeObjectURL = jest.fn();
     jest.mocked(searchProfiles).mockResolvedValue(members);
     modal = document.createElement('div');
     modal.id = 'modal-root';
@@ -115,6 +126,7 @@ describe('RoomDialog', () => {
   it('requires other members and excludes self and existing selections', async () => {
     jest.mocked(createRoom).mockResolvedValueOnce(group);
     await render('group');
+    expect(modal.querySelector('textarea, input[type="file"]')).toBeNull();
     await type('Group name', ' Team ');
     expect(button('Create group chat')).toBeDisabled();
     await type('Search members', '@al');
@@ -131,6 +143,7 @@ describe('RoomDialog', () => {
 
   it('warns the owner about chat history, excludes members, and confirms removals', async () => {
     await render('details', group);
+    expect(button('Edit channel')).toBeUndefined();
     expect(modal).toHaveTextContent('full chat history');
     expect(modal.querySelector('[role="dialog"]')).toHaveClass('ph-no-capture');
     expect(modal.querySelector('input')!.closest('[data-private]')).not.toBeNull();
@@ -161,7 +174,7 @@ describe('RoomDialog', () => {
   });
 
   it('paginates the directory and resets the page on search', async () => {
-    const other = {...channel, id: 22, is_member: false, name: 'music'};
+    const other = {...channel, avatar: 'music.jpg', id: 22, is_member: false, name: 'music'};
     jest
       .mocked(getChannels)
       .mockResolvedValueOnce({next: 'page2', results: [channel]})
@@ -175,6 +188,7 @@ describe('RoomDialog', () => {
     await type('Search channels', '#Music');
     expect(getChannels).toHaveBeenLastCalledWith('music', 1, expect.any(AbortSignal));
     expect(modal).not.toHaveTextContent('game-night');
+    expect(button('Open #music')!.querySelector('img[src="music.jpg"]')).toHaveAttribute('width', '20');
     await click('Open #music');
     expect(props.onSelect).toHaveBeenCalledWith(other);
   });
@@ -193,6 +207,110 @@ describe('RoomDialog', () => {
     };
     const tab = (name: string) =>
       Array.from(modal.querySelectorAll('[role="tab"]')).find((element) => element.textContent?.startsWith(name));
+
+    it('previews a channel image and submits it with a trimmed description at creation', async () => {
+      const avatar = new File(['bytes'], 'knight.png', {type: 'image/png'});
+      jest.mocked(createRoom).mockResolvedValueOnce(channel);
+      await render('channel');
+      expect(modal.querySelector('textarea')).toHaveAttribute('maxlength', '500');
+      await type('Channel name', 'game-night');
+      await type('Channel description', '  Find a chess partner  ');
+      await pick(avatar);
+      expect(modal.querySelector('img[src="blob:preview"]')).toBeInTheDocument();
+      await click('Create channel');
+      expect(createRoom).toHaveBeenCalledWith({
+        avatar,
+        description: 'Find a chess partner',
+        kind: 'channel',
+        name: 'game-night',
+      });
+    });
+
+    it('blocks invalid images and lets the owner discard a bad selection', async () => {
+      await render('channel');
+      await type('Channel name', 'game-night');
+      await pick(new File(['text'], 'file.svg', {type: 'image/svg+xml'}));
+      expect(modal).toHaveTextContent('Choose a JPEG, PNG or WebP image.');
+      expect(button('Create channel')).toBeDisabled();
+      const large = new File(['bytes'], 'large.jpg', {type: 'image/jpeg'});
+      Object.defineProperty(large, 'size', {value: 10 * 1024 * 1024 + 1});
+      await pick(large);
+      expect(modal).toHaveTextContent('Choose an image no larger than 10 MB.');
+      expect(button('Create channel')).toBeDisabled();
+      expect(URL.createObjectURL).not.toHaveBeenCalled();
+      await click('Discard file');
+      expect(button('Create channel')).toBeEnabled();
+    });
+
+    it('preserves the draft after a failed save and sends only the changed description', async () => {
+      const current = {...moderated, avatar: 'old.jpg', description: 'Find a chess partner'};
+      const updated = {...current, description: 'Play on Fridays'};
+      jest
+        .mocked(updateChannel)
+        .mockRejectedValueOnce({response: {data: {description: ['Try another description.']}}})
+        .mockResolvedValueOnce(updated);
+      await render('details', current);
+      await click('Edit channel');
+      expect(modal.querySelector('textarea')).toHaveValue(current.description);
+      expect(button('Save changes')).toBeDisabled();
+      await type('Channel description', 'Play on Fridays');
+      await click('Save changes');
+      expect(modal).toHaveTextContent('Try another description.');
+      expect(modal.querySelector('textarea')).toHaveValue(updated.description);
+      expect(props.onChanged).not.toHaveBeenCalled();
+      await click('Save changes');
+      expect(updateChannel).toHaveBeenLastCalledWith(channel.id, {description: updated.description});
+      expect(props.onChanged).toHaveBeenCalledWith(updated);
+      expect(button('Edit channel')).toBeDefined();
+    });
+
+    it('allows replacing and clearing the avatar, and releases previews on cancel and save', async () => {
+      const avatar = new File(['bytes'], 'knight.webp', {type: 'image/webp'});
+      const current = {...moderated, avatar: 'old.jpg', description: 'Chess'};
+      const updated = {...current, avatar: 'new.jpg'};
+      jest
+        .mocked(updateChannel)
+        .mockResolvedValueOnce(updated)
+        .mockResolvedValueOnce({...current, avatar: null, description: ''});
+      await render('details', current);
+      await click('Edit channel');
+      expect(button('Change image')).toBeDefined();
+      await pick(avatar);
+      await click('Cancel');
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:preview');
+      expect(updateChannel).not.toHaveBeenCalled();
+      await click('Edit channel');
+      await pick(avatar);
+      await click('Save changes');
+      expect(updateChannel).toHaveBeenLastCalledWith(channel.id, {avatar});
+      expect(URL.revokeObjectURL).toHaveBeenCalledTimes(2);
+      await render('details', updated);
+      await click('Edit channel');
+      await click('Remove image');
+      expect(button('Add image')).toBeDefined();
+      await type('Channel description', ' ');
+      await click('Save changes');
+      expect(updateChannel).toHaveBeenLastCalledWith(channel.id, {avatar: null, description: ''});
+    });
+
+    it.each(['member', 'moderator', 'staff', null] as const)(
+      'shows the description as plain text and hides editing with viewer role %s',
+      async (viewerRole) => {
+        const description = 'Training <b>together</b>';
+        mockSelf.id = viewerRole ? 1 : null;
+        await render('details', {
+          ...moderated,
+          avatar: 'chess.jpg',
+          description,
+          is_member: !!viewerRole,
+          owner: viewerRole ? 2 : null,
+          viewer_role: viewerRole,
+        });
+        expect(modal).toHaveTextContent(description);
+        expect(modal.querySelector('img[src="chess.jpg"]')).toBeInTheDocument();
+        expect(button('Edit channel')).toBeUndefined();
+      },
+    );
 
     it('shows everyone who moderates it, and members no way to moderate it', async () => {
       await render('details', {...moderated, owner: 2, viewer_role: 'member'});
@@ -257,6 +375,7 @@ describe('RoomDialog', () => {
 
       expect(modal.querySelector('[role="tab"]')).toBeNull();
       expect(button('Delete channel')).toBeUndefined();
+      expect(button('Edit channel')).toBeUndefined();
     });
   });
 });
