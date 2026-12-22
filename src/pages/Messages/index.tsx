@@ -50,6 +50,7 @@ const Chats: SFC<{isGuest?: boolean}> = ({className, isGuest = false}) => {
     room,
     rooms,
     unavailable,
+    updateMembership,
   } = useRooms(roomId, isGuest);
   const isGeneral = pathname === PATH_HOME || (isList && !mobile);
 
@@ -63,15 +64,21 @@ const Chats: SFC<{isGuest?: boolean}> = ({className, isGuest = false}) => {
     if (dialog === 'leave' && !room?.is_member) setDialog(null);
   }, [dialog, room?.is_member]);
 
-  const handleLeave = () => {
+  const backToChats = () => {
     setDialog(null);
-    loadList();
     navigate(mobile ? PATH_MESSAGES : PATH_HOME, {replace: true});
   };
 
+  const handleLeave = () => {
+    if (roomId && updateMembership(roomId)) backToChats();
+  };
+
   const handleSelect = (selected: Room) => {
+    // A directory entry can be stale. Only a successful create confirms a new membership here.
+    if (dialog === 'browse') {
+      if (selected.is_member) loadList();
+    } else if (!updateMembership(selected.id, selected)) return;
     setDialog(null);
-    if (selected.is_member) loadList();
     navigate(getRoomPath(selected.id));
   };
 
@@ -101,7 +108,7 @@ const Chats: SFC<{isGuest?: boolean}> = ({className, isGuest = false}) => {
     return (
       <S.Status role="alert">
         {unavailable ? 'This chat is no longer available to you.' : 'Couldn’t load this chat.'}
-        <S.Action onClick={unavailable ? handleLeave : refresh} type="button">
+        <S.Action onClick={unavailable ? backToChats : refresh} type="button">
           {unavailable ? 'Back to chats' : 'Try again'}
         </S.Action>
       </S.Status>
