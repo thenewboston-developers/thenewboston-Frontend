@@ -45,6 +45,10 @@ jest.mock('react-redux', () => ({
     }),
 }));
 
+jest.mock('components/GameShare/ResultDialog', () => (props: unknown) => (
+  <div data-share={JSON.stringify(props)} role="dialog" />
+));
+
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
 let container: HTMLDivElement;
 let root: Root;
@@ -256,12 +260,20 @@ it('persists a move before sending and prevents duplicate submissions in the sam
     button('Double').click();
   });
   expect(actOnCasinoBet).toHaveBeenCalledTimes(1);
+  expect(button('Share result')).toBeUndefined();
   const saved = readPendingBlackjackAction(7)!;
   expect(saved.payload).toEqual({action: 'double', action_id: 'uuid-1', expected_revision: 0});
   expect(actOnCasinoBet).toHaveBeenCalledWith('request-id', saved.payload);
   await act(async () => finish({...settled, total_stake: 20, payout: 40, profit: 20}));
   expect(readPendingBlackjackAction(7)).toBeNull();
   expect(container).toHaveTextContent('40 TNB returned');
+  await act(async () => button('Share result').click());
+  const dialog = container.querySelector<HTMLElement>('[data-share]')!;
+  expect(JSON.parse(dialog.dataset.share!)).toEqual({
+    detail: '16 against the dealer’s 23',
+    game: 'blackjack',
+    outcome: 'win',
+  });
 });
 
 it('retries a lost move response after reload using the exact same action ID and revision', async () => {

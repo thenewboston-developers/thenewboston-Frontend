@@ -5,7 +5,12 @@ import {useNavigate, useParams} from 'react-router-dom';
 import {getReversiMatch, performReversiAction} from 'api/reversi';
 import AuthButtons from 'components/AuthButtons';
 import ComputerRewardNotice from 'components/ComputerRewardNotice';
-import GameResultPanel, {GameResultActions, GameResultNote, getGameResultOutcome} from 'components/GameResultPanel';
+import GameResultPanel, {
+  GameResultActions,
+  GameResultNote,
+  getGameResultOutcome,
+  getGameResultScore,
+} from 'components/GameResultPanel';
 import GameSoundToggle from 'components/GameSoundToggle';
 import Loader from 'components/Loader';
 import {getAllUserWallets} from 'dispatchers/wallets';
@@ -304,6 +309,14 @@ const Match = () => {
           }
           game="Reversi"
           outcome={getGameResultOutcome(winner, side)}
+          share={{
+            detail:
+              match.result_reason === 'disk_count' || match.result_reason === 'draw'
+                ? getGameResultScore(match.scores.black, match.scores.white, side === 'white')
+                : RESULT_LABELS[match.result_reason],
+            game: 'reversi',
+            match,
+          }}
           title={winner ? `${getPlayerName(match, winner)} wins` : 'The game is a draw'}
         >
           {match.mode === 'computer' && isParticipant && (

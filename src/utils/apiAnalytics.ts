@@ -54,6 +54,10 @@ const API_OPERATIONS: Record<string, string> = {
   'GET /battleship/matches/:id': 'battleship_match_load',
   'GET /game-fund': 'game_fund_load',
   'GET /games/hub': 'games_hub_load',
+  'GET /games/invites/:id': 'game_invite_load',
+  'POST /games/invites': 'game_invite_create',
+  'POST /games/invites/:id/accept': 'game_invite_accept',
+  'POST /games/invites/:id/cancel': 'game_invite_cancel',
   'GET /backgammon/matches': 'backgammon_matches_load',
   'GET /backgammon/matches/:id': 'backgammon_match_load',
   'GET /mancala/matches': 'mancala_matches_load',
@@ -221,7 +225,10 @@ const getApiEndpoint = (config: AxiosRequestConfig): string | null => {
     if (requestUrl.origin !== apiRoot.origin || !requestUrl.pathname.startsWith(apiRoot.pathname)) return null;
 
     return `/${requestUrl.pathname.slice(apiRoot.pathname.length)}`
-      .replace(/^(\/casino\/bets|\/texas-holdem\/tables)\/[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}(?=\/|$)/i, '$1/:id')
+      .replace(
+        /^(\/casino\/bets|\/games\/invites|\/texas-holdem\/tables)\/[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}(?=\/|$)/i,
+        '$1/:id',
+      )
       .replace(/\/\d+(?=\/|$)/g, '/:id')
       .replace(/\/$/, '');
   } catch {

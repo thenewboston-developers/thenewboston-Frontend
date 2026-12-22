@@ -475,6 +475,7 @@ const Match = () => {
         description={<>{RESULT_LABELS[match.result_reason] ?? 'Match complete'}</>}
         game="Checkers"
         outcome={getGameResultOutcome(match.winner, side)}
+        share={{detail: RESULT_LABELS[match.result_reason], game: 'checkers', match}}
         title={match.winner ? `${getPlayerName(match, match.winner)} wins the match` : 'Draw · stakes refunded'}
       >
         {match.mode === 'computer' && side === 'white' && (

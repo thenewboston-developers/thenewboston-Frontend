@@ -325,6 +325,7 @@ const ComputerMatch: SFC<{match: ConnectFiveMatch}> = ({className, match}) => {
               description={`${match.difficulty} difficulty · Free play · ELO unchanged`}
               game="Connect Five"
               outcome={match.status === 'cancelled' ? 'complete' : getGameResultOutcome(match.winner_side, 'a')}
+              share={{detail: `${match.difficulty} difficulty`, game: 'connect_five', match}}
               title={outcome}
             >
               <ComputerRewardNotice guest={match.guest_mode} reward={match.computer_reward} />

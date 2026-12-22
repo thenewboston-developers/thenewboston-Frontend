@@ -188,6 +188,7 @@ it('reveals a win on the payline, the paytable, the meters, the session and the 
   expect(container.querySelector('li[data-lit]')).toHaveTextContent('2×');
   expect(container).toHaveTextContent('Paid2TNB');
   expect(container).toHaveTextContent('1 spin');
+  expect(button('Share result')).toBeEnabled();
   expect(container).toHaveTextContent('Wagered1Returned2Net+1');
   expect(container.querySelector('#slots-history-heading')?.closest('section')).toHaveTextContent('Three lemons');
 });
@@ -237,6 +238,7 @@ it('settles a pending roulette bet from the slots page without spinning the reel
   expect(container).toHaveTextContent('6 TNB returned');
   expect(container).toHaveTextContent('Roulette 17 black · Stake: 3 TNB · Net +3 TNB');
   expect(container).toHaveTextContent('0 spins');
+  expect(button('Share result')).toBeUndefined();
   expect(container.querySelector('li[data-lit]')).toBeNull();
 });
 

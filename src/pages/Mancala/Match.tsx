@@ -4,7 +4,12 @@ import {useNavigate, useParams} from 'react-router-dom';
 
 import {getMancalaMatch, performMancalaAction} from 'api/mancala';
 import ComputerRewardNotice from 'components/ComputerRewardNotice';
-import GameResultPanel, {GameResultActions, GameResultNote, getGameResultOutcome} from 'components/GameResultPanel';
+import GameResultPanel, {
+  GameResultActions,
+  GameResultNote,
+  getGameResultOutcome,
+  getGameResultScore,
+} from 'components/GameResultPanel';
 import GameSoundToggle from 'components/GameSoundToggle';
 import {getAllUserWallets} from 'dispatchers/wallets';
 import {useIsAuthenticated} from 'hooks';
@@ -309,6 +314,14 @@ const Match = () => {
             {label: getPlayerName(match, 'host'), value: match.board[STORE.host], winner: match.winner === 'host'},
             {label: getPlayerName(match, 'guest'), value: match.board[STORE.guest], winner: match.winner === 'guest'},
           ]}
+          share={{
+            detail:
+              match.result_reason === 'stones' || match.result_reason === 'draw'
+                ? getGameResultScore(match.board[STORE.host], match.board[STORE.guest], side === 'guest')
+                : RESULT_LABELS[match.result_reason],
+            game: 'mancala',
+            match,
+          }}
           title={title}
         >
           {match.mode === 'computer' && isParticipant && (

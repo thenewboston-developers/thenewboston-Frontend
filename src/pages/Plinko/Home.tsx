@@ -3,6 +3,7 @@ import {ShieldCheck, Sparkles, Volume2, VolumeX} from 'lucide-react';
 
 import FundControls from 'components/Casino/FundControls';
 import CasinoSession from 'components/Casino/Session';
+import ShareRound from 'components/Casino/ShareRound';
 import useCasinoWager from 'components/Casino/useCasinoWager';
 import useMotion from 'pages/Slots/useMotion';
 import {CasinoBet} from 'types/casino';
@@ -374,6 +375,12 @@ const PlinkoGame = () => {
                 >
                   <strong>{resultTitle}</strong>
                   <span>{resultDetail}</span>
+                  {lastResult && !busy && !activeBets.length && (
+                    <ShareRound
+                      bet={lastResult}
+                      detail={`Exit ${lastResult.result.slot + 1} of ${lastResult.result.path.length + 1}`}
+                    />
+                  )}
                 </S.Result>
               </S.BoardColumn>
             </S.Layout>

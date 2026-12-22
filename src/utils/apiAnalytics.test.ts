@@ -136,6 +136,7 @@ describe('API analytics', () => {
 
   it.each([
     ['/texas-holdem/tables', 'texas_holdem_table_create'],
+    ['/games/invites', 'game_invite_create'],
     ['/login', 'sign_in'],
     ['/users', 'sign_up'],
     ['/posts', 'post_create'],
@@ -151,6 +152,16 @@ describe('API analytics', () => {
     onRequest({method: 'post', url: `${API_URL}/api${path}`});
 
     expect(captureAnalyticsEvent).toHaveBeenCalledWith('api_operation_started', expect.objectContaining({operation}));
+  });
+
+  it.each(['accept', 'cancel'])('omits the single-use invite token on %s', (action) => {
+    const {onRequest} = getInterceptors();
+    onRequest({method: 'post', url: `${API_URL}/api/games/invites/01f5d703-e45c-4b60-ae10-c6b248bfe969/${action}`});
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith('api_operation_started', {
+      endpoint: `/games/invites/:id/${action}`,
+      method: 'POST',
+      operation: `game_invite_${action}`,
+    });
   });
 
   it('reports a read failure without forwarding the error or changing its rejection', async () => {

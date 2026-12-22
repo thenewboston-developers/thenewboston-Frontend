@@ -557,6 +557,7 @@ const Match = () => {
         description={RESULT_LABELS[match.result_reason] ?? 'Match complete'}
         game="Shoal Survey"
         outcome={outcome}
+        share={{detail: RESULT_LABELS[match.result_reason], game: 'battleship', match}}
         title={match.winner ? `${getPlayerName(match, match.winner)} wins the survey` : 'Match ended · stakes refunded'}
       >
         {match.mode === 'computer' && <ComputerRewardNotice guest={match.guest_mode} reward={match.computer_reward} />}

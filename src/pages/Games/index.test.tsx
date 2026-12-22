@@ -447,7 +447,8 @@ it('promises a reward only once the fund says a win pays, and tells a guest what
 
 it('offers a way to every part of the page', async () => {
   await render();
-  const jump = container.querySelector('nav[aria-label="Jump to a section"]')!;
+  const jump = container.querySelector('nav[aria-label="Game actions and sections"]')!;
+  expect(jump.querySelector('button')).toHaveTextContent('Invite a friend');
   expect(hrefs(jump)).toEqual(['#board-games-heading', '#casino-games-heading', '#rewards']);
   for (const href of hrefs(jump)) expect(container.querySelector(href!)).not.toBeNull();
 });

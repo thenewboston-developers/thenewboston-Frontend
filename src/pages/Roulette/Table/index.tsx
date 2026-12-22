@@ -5,6 +5,7 @@ import {mdiFlash, mdiFlashOff, mdiVolumeHigh, mdiVolumeOff} from '@mdi/js';
 import Icon from '@mdi/react';
 
 import FundControls from 'components/Casino/FundControls';
+import ShareRound from 'components/Casino/ShareRound';
 import useCasinoWager from 'components/Casino/useCasinoWager';
 import {CasinoBet} from 'types/casino';
 import {getCasinoGameLink} from 'utils/casino';
@@ -638,6 +639,7 @@ const Table = () => {
                         ? `${winnings.toLocaleString()} TNB returned`
                         : `No payout this round · ${formatTnb(outcome.amount)} staked`}
                     </span>
+                    {!isSpinning && <ShareRound bet={outcome} detail={`Landed on ${outcome.result.number}`} />}
                   </>
                 ) : (
                   <>

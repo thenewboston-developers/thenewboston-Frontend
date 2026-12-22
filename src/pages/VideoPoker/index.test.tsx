@@ -341,6 +341,7 @@ it('deals five cards, holds the tapped ones and draws to the final hand', async 
   expect(cardLabels()).toEqual(['King of spades', 'King of hearts', '4 of diamonds', '7 of clubs', 'King of diamonds']);
   expect(container.querySelector('[aria-live]')).toHaveTextContent('Three of a Kind');
   expect(container.querySelector('tr[data-lit]')).toHaveAttribute('data-hand', 'three_of_a_kind');
+  expect(button('Share result')).toBeUndefined();
   expect(button('Deal')).toBeUndefined();
   expect(button('Bet one')).toBeDisabled();
   act(() => card('King of spades').click());
@@ -357,6 +358,7 @@ it('deals five cards, holds the tapped ones and draws to the final hand', async 
     action_id: 'uuid-3',
     expected_revision: 0,
   });
+  expect(button('Share result')).toBeEnabled();
   expect(cardLabels()).toEqual([
     'King of spades, held',
     'King of hearts, held',

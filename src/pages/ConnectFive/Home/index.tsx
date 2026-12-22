@@ -17,6 +17,7 @@ import {
   getConnectFiveMatches,
 } from 'api/connectFive';
 import Avatar from 'components/Avatar';
+import GameInvite from 'components/GameInvite';
 import {ConnectFiveChallengeStatus, ConnectFiveMatchStatus} from 'enums';
 import {useIsAuthenticated} from 'hooks';
 import {
@@ -693,7 +694,8 @@ const ConnectFiveHome: SFC = ({className}) => {
             </S.PanelTitle>
           </div>
         </S.PanelHeader>
-        <S.Lead>Pick an opponent, set your terms, and make the first move.</S.Lead>
+        <GameInvite game="connect_five" />
+        <S.Lead>Or choose a member and set your own terms.</S.Lead>
         <Formik initialValues={initialValues} onSubmit={handleChallengeSubmit} validationSchema={validationSchema}>
           {({dirty, errors, handleSubmit, isSubmitting, isValid, setFieldTouched, setFieldValue, touched, values}) => (
             <S.Form onSubmit={handleSubmit}>

@@ -1,6 +1,7 @@
 import posthog, {CaptureResult, PostHogConfig} from 'posthog-js';
 
 import {ANALYTICS_SCROLL_ROOT_SELECTOR} from 'utils/analyticsAttributes';
+import {INVITE_LINK_SELECTOR, redactGameInvites} from 'utils/gameInvitePrivacy';
 
 type AnalyticsProperties = Record<string, string | number | boolean | null>;
 
@@ -45,6 +46,7 @@ const redirectRoutes = [
 const routes = [
   '/',
   '/games',
+  '/games/invite/:id',
   '/slots/home',
   '/lumen-switchback/home',
   '/roulette/home',
@@ -159,7 +161,7 @@ const sanitizeProperties = (properties: Record<string, any>): Record<string, any
       if (Array.isArray(value))
         return [[key, value.map((item) => (typeof item === 'object' && item ? sanitizeProperties(item) : item))]];
       if (value && typeof value === 'object') return [[key, sanitizeProperties(value)]];
-      return [[key, value]];
+      return [[key, typeof value === 'string' ? redactGameInvites(value) : value]];
     }),
   );
 };
@@ -214,7 +216,7 @@ export const analyticsConfig: Partial<PostHogConfig> = {
   scroll_root_selector: [ANALYTICS_SCROLL_ROOT_SELECTOR, '#main-scrollable-area', 'html'],
   session_recording: {
     // Explicit values override older project-wide masking settings as well as SDK defaults.
-    blockSelector: '[data-private], .ph-no-capture',
+    blockSelector: `[data-private], .ph-no-capture, ${INVITE_LINK_SELECTOR}`,
     captureCanvas: {recordCanvas: true},
     captureJsonLd: false,
     maskAllElementAttributes: false,
@@ -263,7 +265,14 @@ export const initializeAnalytics = (): void => {
   const uiHost = process.env.REACT_APP_POSTHOG_UI_HOST;
   if (initialized || process.env.NODE_ENV !== 'production' || !apiHost || !projectToken || !uiHost) return;
   try {
-    posthog.init(projectToken, {...analyticsConfig, api_host: apiHost, ui_host: uiHost});
+    // The recorder includes the initial page URL in its compressed snapshots, before event sanitization.
+    const privateInvite = redactGameInvites(window.location.href) !== window.location.href;
+    posthog.init(projectToken, {
+      ...analyticsConfig,
+      api_host: apiHost,
+      ...(privateInvite && {disable_session_recording: true}),
+      ui_host: uiHost,
+    });
     initialized = true;
   } catch {
     // The app remains usable if analytics is unavailable.

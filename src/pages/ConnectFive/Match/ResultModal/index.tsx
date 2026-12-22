@@ -168,6 +168,7 @@ const ResultModal: SFC<ResultModalProps> = ({
           description={resultDescriptions[match.status]}
           game="Connect Five"
           outcome={resultVariant}
+          share={{detail: resultDescriptions[match.status], game: 'connect_five', match}}
           title={resultLabel}
         >
           {match.mode !== 'computer' && viewer !== null && (

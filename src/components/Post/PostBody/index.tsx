@@ -8,6 +8,7 @@ import {extractYouTubeVideoId} from 'utils/youtube';
 import PostImages from '../PostImages';
 import PostVideo from '../PostVideo';
 
+import GamePreview from './GamePreview';
 import * as S from './Styles';
 
 export interface PostBodyProps {
@@ -35,6 +36,7 @@ const PostBody: SFC<PostBodyProps> = ({post}) => {
             content={isLongContent && !showFullContent ? content.substring(0, CONTENT_PREVIEW_LENGTH) + '...' : content}
             mentionedUsers={mentioned_users || []}
           />
+          {!youtubeVideoId && (!isLongContent || showFullContent) && <GamePreview content={content} />}
           {isLongContent && (
             <S.TextLink
               {...analyticsTarget('see_more')}

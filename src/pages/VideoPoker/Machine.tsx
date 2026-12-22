@@ -4,6 +4,7 @@ import {mdiVolumeHigh, mdiVolumeOff} from '@mdi/js';
 import Icon from '@mdi/react';
 
 import FundControls from 'components/Casino/FundControls';
+import ShareRound from 'components/Casino/ShareRound';
 import useAnalyticsExposure from 'hooks/useAnalyticsExposure';
 import {getCasinoGameLink} from 'utils/casino';
 import {captureGameplayEvent} from 'utils/gameplayAnalytics';
@@ -514,6 +515,7 @@ const Machine = () => {
             </S.BetRow>
             <S.Service>
               {renderService()}
+              {isSettled && hand && <ShareRound bet={hand} detail={categoryName(hand.result.category)} />}
               {otherGame?.status === 'settled' && otherLink && (
                 <p>
                   Your previous {otherLink.name} wager was confirmed: {otherGame.payout.toLocaleString()} TNB returned.

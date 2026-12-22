@@ -340,6 +340,7 @@ it('recovers a pending different-game bet without animating a false Lumen Switch
   expect(container.querySelector('[aria-label="Lumen Switchback result"]')).toHaveTextContent(
     'Your Slots bet was confirmed',
   );
+  expect(button('Share result')).toBeUndefined();
   expect(container.querySelector('[aria-label="Lumen Switchback board"] [data-selected="true"]')).toBeNull();
 });
 
@@ -463,10 +464,12 @@ it('accepts a second wager while the first beam is moving and reveals each recei
   advance(BEAM_DURATION);
   expect(container.querySelectorAll('[data-beam-id]')).toHaveLength(1);
   expect(container.querySelector('[aria-label="Lumen Switchback result"]')).toHaveTextContent('3 TNB returned');
+  expect(button('Share result')).toBeUndefined();
   expect(container.querySelectorAll('[aria-labelledby="lumen-history-heading"] tbody tr')).toHaveLength(1);
   advance(BEAM_DURATION + 500);
   expect(container.querySelectorAll('[data-beam-id]')).toHaveLength(0);
   expect(container.querySelector('[aria-label="Lumen Switchback result"]')).toHaveTextContent('50 TNB returned');
+  expect(button('Share result')).toBeEnabled();
   expect(container.querySelectorAll('[aria-labelledby="lumen-history-heading"] tbody tr')).toHaveLength(2);
   expect(mockPlayLaunch).toHaveBeenCalledTimes(2);
   expect(mockPlayLanding).toHaveBeenNthCalledWith(1, 3);
@@ -554,7 +557,9 @@ it('lets guests trace a puzzle and reveal the correct exit without wagering', as
   expect(container).toHaveTextContent(`Correct! The beam reaches exit ${correct}.`);
   expect(container.querySelector('[data-selected="true"] title')).toHaveTextContent(`Exit ${correct}`);
   expect(choice(correct)).toBeDisabled();
+  expect(button('Share result')).toBeEnabled();
   act(() => button('Next puzzle').click());
+  expect(button('Share result')).toBeUndefined();
   expect(container.querySelector('[data-selected="true"]')).toBeNull();
   expect(choice(correct)).toBeEnabled();
   const next = container.querySelectorAll('[aria-label="Clockwise"]').length + 1;

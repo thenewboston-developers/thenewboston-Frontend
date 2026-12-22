@@ -82,6 +82,7 @@ it.each([
   expect(modal).toHaveTextContent('Five in a row');
   expect(modal.textContent?.includes('Your ELO')).toBe(viewer !== 99);
   expect(modal.textContent?.includes('Rematch')).toBe(viewer !== 99);
+  expect(modal.textContent?.includes('Share result')).toBe(viewer !== 99);
   expect(modal.textContent?.includes('+20 TNB')).toBe(viewer !== 99);
   expect(modal.textContent?.includes('1216')).toBe(viewer === 11);
   expect(modal.textContent?.includes('1184')).toBe(viewer === 12);
@@ -95,6 +96,7 @@ it('labels a full-board draw without victory graphics', async () => {
   expect(modal.querySelector('[data-outcome]')).toHaveAttribute('data-outcome', 'draw');
   expect(modal).toHaveTextContent('The board is full');
   expect(modal).toHaveTextContent('It’s a draw');
+  expect(modal).toHaveTextContent('Share result');
 });
 
 it('keeps accepting a rematch available from the result dialog', async () => {
@@ -104,4 +106,11 @@ it('keeps accepting a rematch available from the result dialog', async () => {
   expect(accept).toBeEnabled();
   act(() => accept?.click());
   expect(onRematchAccept).toHaveBeenCalledTimes(1);
+});
+
+it('does not share a cancelled match', async () => {
+  match.status = 'cancelled';
+  match.winner = null;
+  await renderResult();
+  expect(modal).not.toHaveTextContent('Share result');
 });

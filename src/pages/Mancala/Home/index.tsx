@@ -5,6 +5,7 @@ import {mdiPlay} from '@mdi/js';
 import Icon from '@mdi/react';
 
 import {createMancalaMatch, getMancalaMatches} from 'api/mancala';
+import GameInvite from 'components/GameInvite';
 import {getAllUserWallets} from 'dispatchers/wallets';
 import {useIsAuthenticated} from 'hooks';
 import {getSelf} from 'selectors/state';
@@ -359,6 +360,7 @@ const Home = () => {
             </S.GuestBody>
           ) : (
             <S.Form onSubmit={(event) => handleCreate(event, 'human')}>
+              <GameInvite game="mancala" />
               <S.MemberSearch
                 errors={{}}
                 label="Find a member"

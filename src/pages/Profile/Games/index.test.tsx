@@ -220,10 +220,17 @@ describe('the Games tab of a profile', () => {
     expect(link('Connect Five').getAttribute('href')).toBe('/connect-five/home');
   });
 
+  test('lets a member share their own recent results', async () => {
+    mockSelfId = 1;
+    await render();
+    expect(section('profile-games-recent').querySelectorAll('button[aria-label="Share result"]')).toHaveLength(3);
+  });
+
   test('recent matches name the result, the game and the opponent', async () => {
     await render();
     const matches = Array.from(section('profile-games-recent').querySelectorAll('li'));
 
+    expect(section('profile-games-recent').querySelector('button[aria-label="Share result"]')).toBeNull();
     expect(matches.map((match) => text(match).replace(/\d+ \w+ ago$|Just now$/, ''))).toEqual([
       'LostConnect Fivevsboris',
       'WonMancalavsComputer',

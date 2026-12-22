@@ -3,6 +3,7 @@ import {ShieldCheck, Volume2, VolumeX} from 'lucide-react';
 
 import FundControls from 'components/Casino/FundControls';
 import CasinoSession from 'components/Casino/Session';
+import ShareRound from 'components/Casino/ShareRound';
 import useCasinoWager from 'components/Casino/useCasinoWager';
 import {CasinoBet} from 'types/casino';
 import {getCasinoGameName} from 'utils/casino';
@@ -408,6 +409,9 @@ const SlotsGame = () => {
                       {revealed.profit.toLocaleString()} TNB
                     </span>
                   </S.Result>
+                )}
+                {revealed?.game === 'slots' && !spinning && (
+                  <ShareRound bet={revealed} detail={describeBet(revealed)} />
                 )}
                 {isAuthenticated && !pending && stake > maxBet && available && (
                   <S.Alert role="alert">

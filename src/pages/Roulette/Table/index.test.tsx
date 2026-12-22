@@ -403,6 +403,7 @@ describe('a table that settles several bets in one spin', () => {
     );
     expect(mockThrowBall).toHaveBeenCalledWith(23);
     // The wager is already settled, but nothing gives the result away while the ball is rolling
+    expect(button('Share result')).toBeUndefined();
     expect(container).toHaveTextContent('No more bets');
     expect(result()).toHaveTextContent('?');
     expect(container).not.toHaveTextContent('you won');
@@ -413,6 +414,7 @@ describe('a table that settles several bets in one spin', () => {
     await act(async () => mockLandBall!());
     expect(result()).toHaveTextContent('23');
     expect(result()).toHaveTextContent('Red · Odd · 19–36');
+    expect(button('Share result')).toBeEnabled();
     expect(result()).toHaveTextContent('20 TNB returned');
     expect(container).toHaveTextContent('23 Red — you won 20 TNB');
     expect(container.querySelector('[data-testid="wheel"]')).toHaveAttribute('data-winning', '23');
