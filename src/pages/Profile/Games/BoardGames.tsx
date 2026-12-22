@@ -1,4 +1,7 @@
-import {GamingBoardGame, SFC} from 'types';
+import {mdiSwordCross} from '@mdi/js';
+import Icon from '@mdi/react';
+
+import {GamingBoardGame, SFC, UserReadSerializer} from 'types';
 import {getTimeAgo} from 'utils/dates';
 
 import {countOf, gameInfo, ordinal, winRate} from './catalog';
@@ -6,10 +9,11 @@ import * as S from './Styles';
 
 export interface BoardGamesProps {
   games: GamingBoardGame[];
+  opponent: UserReadSerializer | null;
 }
 
 // One card for each board game the member has finished a match of: what they won and lost, and what it earned them
-const BoardGames: SFC<BoardGamesProps> = ({className, games}) => {
+const BoardGames: SFC<BoardGamesProps> = ({className, games, opponent}) => {
   const renderFacts = (game: GamingBoardGame) => (
     <S.GameFacts>
       {game.rating !== null ? (
@@ -61,6 +65,15 @@ const BoardGames: SFC<BoardGamesProps> = ({className, games}) => {
           </S.RecordKey>
         </S.Record>
         {renderFacts(game)}
+        {opponent && info.canChallenge && info.path && (
+          <S.Challenge
+            aria-label={`Challenge ${opponent.username} to ${info.name}`}
+            to={`${info.path}?opponent=${opponent.id}`}
+          >
+            <Icon aria-hidden path={mdiSwordCross} size="18px" />
+            Challenge
+          </S.Challenge>
+        )}
       </S.Game>
     );
   };

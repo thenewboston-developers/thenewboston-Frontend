@@ -5,11 +5,12 @@ import {mdiPlay, mdiSwordCross} from '@mdi/js';
 import Icon from '@mdi/react';
 
 import {createDotsAndBoxesMatch, getDotsAndBoxesMatches} from 'api/dotsAndBoxes';
+import withProfileChallenge, {ChallengeProps} from 'components/withProfileChallenge';
 import {getAllUserWallets} from 'dispatchers/wallets';
 import {useIsAuthenticated} from 'hooks';
 import {getSelf} from 'selectors/state';
 import {upsertDotsAndBoxesMatch} from 'store/dotsAndBoxes';
-import {AppDispatch, UserReadSerializer} from 'types';
+import {AppDispatch} from 'types';
 import {
   DotsAndBoxesBoardSize,
   DotsAndBoxesDifficulty,
@@ -200,14 +201,14 @@ const TimeOptions = ({prefix}: {prefix: string}) => (
   </S.Fieldset>
 );
 
-const Home = () => {
+const Home = ({challengeRef, initialOpponent}: ChallengeProps) => {
   const [createError, setCreateError] = useState('');
   const [creatingMode, setCreatingMode] = useState<DotsAndBoxesMode | null>(null);
   const [error, setError] = useState('');
   const [history, setHistory] = useState<DotsAndBoxesMatch[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [mine, setMine] = useState<DotsAndBoxesMatch[]>([]);
-  const [opponent, setOpponent] = useState<UserReadSerializer | null>(null);
+  const [opponent, setOpponent] = useState(initialOpponent);
   const [retryKey, setRetryKey] = useState(0);
   const [stake, setStake] = useState('0');
   const activeViewer = useRef<{authenticated: boolean; userId?: number | null}>({authenticated: false});
@@ -234,7 +235,6 @@ const Home = () => {
     setCreateError('');
     setMine([]);
     setHistory([]);
-    setOpponent(null);
   }, [isAuthenticated, self.id]);
 
   useEffect(() => {
@@ -383,12 +383,14 @@ const Home = () => {
             </S.Actions>
           </S.Form>
         </S.Panel>
-        <S.Panel id="dots-and-boxes-challenge" tabIndex={-1}>
+        <S.Panel aria-labelledby="challenge-title" id="dots-and-boxes-challenge" ref={challengeRef} tabIndex={-1}>
           <S.PanelHeader>
             <RivalryEmblem />
             <div>
               <S.Eyebrow $side="blue">Make it a rivalry</S.Eyebrow>
-              <S.Title>Challenge a player</S.Title>
+              <S.Title id="challenge-title">
+                {initialOpponent ? 'Dots and Boxes challenge' : 'Challenge a player'}
+              </S.Title>
             </div>
           </S.PanelHeader>
           {!isAuthenticated ? (
@@ -415,7 +417,7 @@ const Home = () => {
             <S.Form onSubmit={(event) => handleCreate(event, 'human')}>
               <S.MemberSearch
                 errors={{}}
-                label="Find a member"
+                label={opponent ? 'Opponent' : 'Find a member'}
                 name="opponent"
                 onChange={setOpponent}
                 placeholder="Search by username"
@@ -497,4 +499,4 @@ const Home = () => {
   );
 };
 
-export default Home;
+export default withProfileChallenge(Home);

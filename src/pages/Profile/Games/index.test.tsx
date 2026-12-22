@@ -13,6 +13,7 @@ import Games from './index';
 jest.mock('api/gaming', () => ({getUserGaming: jest.fn()}));
 let mockSelfId: number | null = null;
 jest.mock('hooks', () => ({
+  useIsAuthenticated: () => !!mockSelfId,
   useScrollRestoration: () => ({current: null}),
   useUser: (id: string) => ({id: Number(id), username: 'ada'}),
 }));
@@ -218,6 +219,49 @@ describe('the Games tab of a profile', () => {
     expect(text(cards[1])).not.toContain('Rating');
     expect(text(cards[1])).not.toContain('Earned');
     expect(link('Connect Five').getAttribute('href')).toBe('/connect-five/home');
+  });
+
+  test('challenge links open the right player setup and leave the ordinary game links alone', async () => {
+    (getUserGaming as jest.Mock).mockResolvedValue({
+      ...RECORD,
+      games: [
+        'backgammon',
+        'battleship',
+        'checkers',
+        'chess',
+        'connect_five',
+        'dots_and_boxes',
+        'hex',
+        'mancala',
+        'reversi',
+        'go_fish',
+        'slots',
+      ].map((game) => ({...RECORD.games[0], game})),
+    });
+    await render('/profile/12/games');
+    const challenges = Array.from(container.querySelectorAll('a[aria-label^="Challenge "]'));
+    expect(challenges.map((action) => [action.getAttribute('aria-label'), action.getAttribute('href')])).toEqual([
+      ['Challenge ada to Backgammon', '/backgammon/home?opponent=12'],
+      ['Challenge ada to Shoal Survey', '/shoal-survey/home?opponent=12'],
+      ['Challenge ada to Checkers', '/checkers/home?opponent=12'],
+      ['Challenge ada to Chess', '/chess/home?opponent=12'],
+      ['Challenge ada to Connect Five', '/connect-five/home?opponent=12'],
+      ['Challenge ada to Dots and Boxes', '/dots-and-boxes/home?opponent=12'],
+      ['Challenge ada to Hex', '/hex/home?opponent=12'],
+      ['Challenge ada to Mancala', '/mancala/home?opponent=12'],
+      ['Challenge ada to Reversi', '/reversi/home?opponent=12'],
+    ]);
+    expect(link('Shoal Survey').getAttribute('href')).toBe('/shoal-survey/home');
+    expect(challenges[0]).toHaveStyle({minHeight: '44px'});
+    expect(challenges[0]).toHaveAccessibleName('Challenge ada to Backgammon');
+    expect(section('profile-games-board')).toHaveTextContent('Go fish');
+  });
+
+  test.each([null, 1])('does not offer challenges to guests or yourself (viewer %s)', async (viewer) => {
+    mockSelfId = viewer;
+    await render();
+    expect(container).not.toHaveTextContent('Challenge');
+    expect(link('Connect Five')).toHaveAttribute('href', '/connect-five/home');
   });
 
   test('recent matches name the result, the game and the opponent', async () => {

@@ -7,11 +7,12 @@ import Icon from '@mdi/react';
 import {createBackgammonMatch, getBackgammonMatches} from 'api/backgammon';
 import AuthButtons from 'components/AuthButtons';
 import UserSearchInput from 'components/UserSearchInput';
+import withProfileChallenge, {ChallengeProps} from 'components/withProfileChallenge';
 import {getAllUserWallets} from 'dispatchers/wallets';
 import {useIsAuthenticated} from 'hooks';
 import {getSelf} from 'selectors/state';
 import {upsertBackgammonMatch} from 'store/backgammon';
-import {AppDispatch, UserReadSerializer} from 'types';
+import {AppDispatch} from 'types';
 import {BackgammonDifficulty, BackgammonMatch, BackgammonMode, BackgammonSide} from 'types/backgammon';
 import {isCancellationError} from 'utils/errors';
 
@@ -161,14 +162,14 @@ const TimeOptions = ({prefix}: {prefix: string}) => (
   </S.Fieldset>
 );
 
-const Home = () => {
+const Home = ({challengeRef, initialOpponent}: ChallengeProps) => {
   const [createError, setCreateError] = useState('');
   const [creatingMode, setCreatingMode] = useState<BackgammonMode | null>(null);
   const [error, setError] = useState('');
   const [history, setHistory] = useState<BackgammonMatch[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [mine, setMine] = useState<BackgammonMatch[]>([]);
-  const [opponent, setOpponent] = useState<UserReadSerializer | null>(null);
+  const [opponent, setOpponent] = useState(initialOpponent);
   const [publicMatches, setPublicMatches] = useState<BackgammonMatch[]>([]);
   const [retryKey, setRetryKey] = useState(0);
   const [stake, setStake] = useState('0');
@@ -196,7 +197,6 @@ const Home = () => {
     setCreateError('');
     setMine([]);
     setHistory([]);
-    setOpponent(null);
   }, [isAuthenticated, self.id]);
 
   useEffect(() => {
@@ -336,11 +336,13 @@ const Home = () => {
             </S.PlayButton>
           </S.Form>
         </S.Panel>
-        <S.Panel aria-labelledby="challenge-title" id="backgammon-challenge" tabIndex={-1}>
+        <S.Panel aria-labelledby="challenge-title" id="backgammon-challenge" ref={challengeRef} tabIndex={-1}>
           <S.PanelHeader>
             <div>
               <S.Eyebrow>Make it a rivalry</S.Eyebrow>
-              <S.PanelTitle id="challenge-title">Challenge a player</S.PanelTitle>
+              <S.PanelTitle id="challenge-title">
+                {initialOpponent ? 'Backgammon challenge' : 'Challenge a player'}
+              </S.PanelTitle>
             </div>
             <S.PanelCube value={2} />
           </S.PanelHeader>
@@ -357,7 +359,7 @@ const Home = () => {
               <S.MemberSearch>
                 <UserSearchInput
                   errors={{}}
-                  label="Find a member"
+                  label={opponent ? 'Opponent' : 'Find a member'}
                   name="opponent"
                   onChange={setOpponent}
                   placeholder="Search by username"
@@ -494,4 +496,4 @@ const Home = () => {
   );
 };
 
-export default Home;
+export default withProfileChallenge(Home);

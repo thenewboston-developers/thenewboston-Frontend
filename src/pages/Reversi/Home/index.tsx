@@ -5,11 +5,12 @@ import {mdiPlay, mdiSwapHorizontal} from '@mdi/js';
 import Icon from '@mdi/react';
 
 import {createReversiMatch, getReversiMatches} from 'api/reversi';
+import withProfileChallenge, {ChallengeProps} from 'components/withProfileChallenge';
 import {getAllUserWallets} from 'dispatchers/wallets';
 import {useIsAuthenticated} from 'hooks';
 import {getSelf} from 'selectors/state';
 import {upsertReversiMatch} from 'store/reversi';
-import {AppDispatch, UserReadSerializer} from 'types';
+import {AppDispatch} from 'types';
 import {ReversiColorChoice, ReversiDifficulty, ReversiMatch, ReversiMode} from 'types/reversi';
 import {isCancellationError} from 'utils/errors';
 
@@ -172,14 +173,14 @@ const TimeOptions = ({prefix}: {prefix: string}) => (
   </S.Fieldset>
 );
 
-const Home = () => {
+const Home = ({challengeRef, initialOpponent}: ChallengeProps) => {
   const [createError, setCreateError] = useState('');
   const [creatingMode, setCreatingMode] = useState<ReversiMode | null>(null);
   const [error, setError] = useState('');
   const [history, setHistory] = useState<ReversiMatch[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [mine, setMine] = useState<ReversiMatch[]>([]);
-  const [opponent, setOpponent] = useState<UserReadSerializer | null>(null);
+  const [opponent, setOpponent] = useState(initialOpponent);
   const [publicMatches, setPublicMatches] = useState<ReversiMatch[]>([]);
   const [retryKey, setRetryKey] = useState(0);
   const [stake, setStake] = useState('0');
@@ -208,7 +209,6 @@ const Home = () => {
     setCreateError('');
     setMine([]);
     setHistory([]);
-    setOpponent(null);
   }, [isAuthenticated, self.id]);
 
   useEffect(() => {
@@ -351,12 +351,12 @@ const Home = () => {
             </S.Actions>
           </S.Form>
         </S.Panel>
-        <S.Panel id="reversi-challenge" tabIndex={-1}>
+        <S.Panel aria-labelledby="challenge-title" id="reversi-challenge" ref={challengeRef} tabIndex={-1}>
           <S.PanelHeader>
             <RivalsEmblem />
             <div>
               <S.Eyebrow>Make it a rivalry</S.Eyebrow>
-              <S.Title>Challenge a player</S.Title>
+              <S.Title id="challenge-title">{initialOpponent ? 'Reversi challenge' : 'Challenge a player'}</S.Title>
             </div>
           </S.PanelHeader>
           {!isAuthenticated ? (
@@ -369,7 +369,7 @@ const Home = () => {
             <S.Form onSubmit={(event) => handleCreate(event, 'human')}>
               <S.MemberSearch
                 errors={{}}
-                label="Find a member"
+                label={opponent ? 'Opponent' : 'Find a member'}
                 name="opponent"
                 onChange={setOpponent}
                 placeholder="Search by username"
@@ -455,4 +455,4 @@ const Home = () => {
   );
 };
 
-export default Home;
+export default withProfileChallenge(Home);

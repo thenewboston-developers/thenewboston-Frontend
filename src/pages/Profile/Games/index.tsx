@@ -3,7 +3,7 @@ import {useParams} from 'react-router-dom';
 import {mdiAlertCircleOutline, mdiGamepadVariantOutline} from '@mdi/js';
 
 import Skeleton from 'components/Skeleton';
-import {useScrollRestoration, useUser} from 'hooks';
+import {useIsAuthenticated, useScrollRestoration, useUser} from 'hooks';
 import {getSelf} from 'selectors/state';
 import {SFC} from 'types';
 
@@ -22,12 +22,14 @@ import TribesRecord from './TribesRecord';
 // record in each board game, the matches they finished last, and the casino games they have tried
 const Games: SFC = ({className}) => {
   const {id} = useParams();
+  const isAuthenticated = useIsAuthenticated();
   const self = useSelector(getSelf);
   const user = useUser(id);
   const userId = id ? parseInt(id, 10) : null;
   const {failed, gaming, onRetry} = useGaming(userId);
   const containerRef = useScrollRestoration<HTMLDivElement>(!!gaming);
   const isOwnProfile = !!userId && userId === self.id;
+  const opponent = isAuthenticated && !isOwnProfile && user?.id === userId ? user : null;
   const username = user?.username || 'this member';
 
   const renderContent = () => {
@@ -92,7 +94,7 @@ const Games: SFC = ({className}) => {
               <S.SectionTitle id="profile-games-board">Board games</S.SectionTitle>
               <S.SectionNote>Finished matches, against members and the computer</S.SectionNote>
             </S.SectionHead>
-            <BoardGames games={gaming.games} />
+            <BoardGames games={gaming.games} opponent={opponent} />
           </S.Section>
         ) : null}
         {gaming.recent.length ? (

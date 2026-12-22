@@ -2,6 +2,7 @@ import {useSelector} from 'react-redux';
 import {mdiArrowRight} from '@mdi/js';
 import Icon from '@mdi/react';
 
+import withProfileChallenge, {ChallengeProps} from 'components/withProfileChallenge';
 import {useIsAuthenticated} from 'hooks';
 import {getSelf} from 'selectors/state';
 import {ChessMatch} from 'types/chess';
@@ -128,12 +129,9 @@ const CardSection = ({id, matches, title}: {id: string; matches: ChessMatch[]; t
   </S.Section>
 );
 
-interface LobbyProps {
-  authenticated: boolean;
-  selfId?: number | null;
-}
-
-const Lobby = ({authenticated, selfId}: LobbyProps) => {
+const Home = ({challengeRef, initialOpponent}: ChallengeProps) => {
+  const authenticated = useIsAuthenticated();
+  const self = useSelector(getSelf);
   const {active, challenges, error, history, live, loading, retry} = useMatchLists(
     authenticated || hasGuestGameSession(),
   );
@@ -145,7 +143,12 @@ const Lobby = ({authenticated, selfId}: LobbyProps) => {
         <ChessNavigation>
           {count > 0 && <S.JumpLink href="#your-games">Your games ({count}) ↓</S.JumpLink>}
         </ChessNavigation>
-        <Hero authenticated={authenticated} selfId={selfId} />
+        <Hero
+          authenticated={authenticated}
+          challengeRef={challengeRef}
+          initialOpponent={initialOpponent}
+          selfId={self.id}
+        />
         {count > 0 && (
           <div id="your-games" tabIndex={-1}>
             {challenges.length > 0 && <CardSection id="chess-challenges" matches={challenges} title="Challenges" />}
@@ -208,11 +211,4 @@ const Lobby = ({authenticated, selfId}: LobbyProps) => {
   );
 };
 
-// A different player needs fresh form fields, match lists and creation keys.
-const Home = () => {
-  const authenticated = useIsAuthenticated();
-  const self = useSelector(getSelf);
-  return <Lobby authenticated={authenticated} key={authenticated ? self.id : 'guest'} selfId={self.id} />;
-};
-
-export default Home;
+export default withProfileChallenge(Home);
