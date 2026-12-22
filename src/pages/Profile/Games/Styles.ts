@@ -6,11 +6,17 @@ import {breakpoints, cardStyle, colors, eyebrowStyle, fonts, radii} from 'styles
 type MatchResult = 'drawn' | 'lost' | 'won';
 type TournamentStatus = 'active' | 'finished' | 'upcoming';
 
-// A win is green and a loss is red. Each is also said in words, so the color is never the only sign.
-const RESULT_COLORS: Record<MatchResult, {background: string; bar: string; text: string}> = {
-  drawn: {background: colors.palette.gray[100], bar: colors.palette.gray[400], text: colors.secondary},
-  lost: {background: '#fdecec', bar: colors.palette.red[300], text: colors.palette.red[600]},
-  won: {background: colors.palette.green[50], bar: colors.palette.green[600], text: colors.palette.green[800]},
+// Use the same fills in the bar and its key. A stripe distinguishes draws even in grayscale.
+const RECORD_FILLS: Record<MatchResult, string> = {
+  drawn: `repeating-linear-gradient(120deg, ${colors.palette.blue[500]} 0 2px, ${colors.palette.blue[200]} 2px 4px)`,
+  lost: colors.borderSubtle,
+  won: colors.palette.green[700],
+};
+
+const RESULT_COLORS: Record<MatchResult, {background: string; text: string}> = {
+  drawn: {background: colors.palette.gray[100], text: colors.secondary},
+  lost: {background: '#fdecec', text: colors.palette.red[600]},
+  won: {background: colors.palette.green[50], text: colors.palette.green[800]},
 };
 
 const STATUS_COLORS: Record<TournamentStatus, {background: string; text: string}> = {
@@ -24,7 +30,8 @@ const focusRing = css`
     box-shadow:
       0 0 0 2px ${colors.white},
       0 0 0 4px ${colors.palette.blue[500]};
-    outline: none;
+    outline: 2px solid transparent;
+    outline-offset: 2px;
   }
 `;
 
@@ -388,42 +395,48 @@ export const Record = styled.div`
   gap: 8px;
 `;
 
-// How the finished matches split, as one bar
+// No gaps or minimum widths, so a zero count takes no space.
 export const RecordBar = styled.div`
-  background: ${colors.palette.gray[200]};
   border-radius: ${radii.pill};
   display: flex;
-  gap: 2px;
   height: 8px;
   overflow: hidden;
+
+  @media (forced-colors: active) {
+    display: none;
+  }
 `;
 
 export const RecordCount = styled.span<{$result: MatchResult}>`
   align-items: center;
-  color: ${({$result}) => RESULT_COLORS[$result].text};
+  color: ${({$result}) => ($result === 'won' ? colors.palette.green[800] : colors.secondary)};
   display: inline-flex;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
-  font-weight: ${fonts.weight.semiBold};
+  font-weight: ${({$result}) => ($result === 'won' ? fonts.weight.bold : fonts.weight.semiBold)};
   gap: 6px;
 
   &::before {
-    background: ${({$result}) => RESULT_COLORS[$result].bar};
+    background: ${({$result}) => RECORD_FILLS[$result]};
     border-radius: 2px;
     content: '';
-    height: 8px;
-    width: 8px;
+    height: 10px;
+    width: 10px;
+
+    @media (forced-colors: active) {
+      display: none;
+    }
   }
 `;
 
 export const RecordKey = styled.div`
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 14px;
+  gap: 6px 16px;
 `;
 
 export const RecordPart = styled.span<{$result: MatchResult}>`
-  background: ${({$result}) => RESULT_COLORS[$result].bar};
+  background: ${({$result}) => RECORD_FILLS[$result]};
   flex-basis: 0;
 `;
 
