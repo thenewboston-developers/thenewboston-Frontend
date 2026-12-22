@@ -19,6 +19,7 @@ import RoomThread from './index';
 
 jest.mock('api/posts', () => ({getPopularPosts: jest.fn()}));
 jest.mock('pages/Feed/useOnlineMembers', () => () => ({count: 0, failed: false, members: [], retry: jest.fn()}));
+jest.mock('pages/Feed/WhatsNew', () => () => <div>What’s new for you</div>);
 jest.mock('api/postImages', () => ({createPostImage: jest.fn()}));
 jest.mock('api/rooms', () => ({
   createRoomImage: jest.fn(),
@@ -259,6 +260,7 @@ describe('RoomThread', () => {
     expect(about.querySelector('p')?.textContent).toBe(channel.description);
     expect(about.querySelector('b')).toBeNull();
     expect(about).toHaveTextContent('0 members');
+    expect(rail).toHaveTextContent('What’s new for you');
     expect(rail).toHaveTextContent('Online');
     expect(rail.querySelector('a[href="/posts/1"]')).toHaveTextContent('A popular post');
     expect(about).toContainElement(button('Join channel'));
@@ -287,6 +289,7 @@ describe('RoomThread', () => {
     await act(async () => button('3 members').click());
     expect(drawer.showModal).toHaveBeenCalledTimes(1);
     expect(drawer).toHaveTextContent('Weekly challenges');
+    expect(drawer).toHaveTextContent('What’s new for you');
     expect(drawer).toHaveTextContent('Online');
     expect(drawer).toHaveTextContent('Popular this week');
     await act(async () => drawer.querySelector<HTMLButtonElement>('[aria-haspopup="dialog"]')!.click());
@@ -304,6 +307,7 @@ describe('RoomThread', () => {
   it('shows guests channel history and a sign-in link that returns to the same channel', async () => {
     await render({...group, is_member: false, kind: 'channel', name: 'games'}, 0, true);
     expect(ids()).toEqual([1, 2]);
+    expect(container.querySelector('aside')).not.toHaveTextContent('What’s new for you');
     expect(container.querySelector('aside a[href^="/sign-in"]')).toHaveAttribute(
       'href',
       '/sign-in?next=%2Fmessages%2Frooms%2F7',

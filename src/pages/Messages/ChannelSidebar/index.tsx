@@ -7,6 +7,7 @@ import Members from 'pages/Feed/Members';
 import Popular from 'pages/Feed/Popular';
 import * as Feed from 'pages/Feed/Styles';
 import useOnlineMembers from 'pages/Feed/useOnlineMembers';
+import WhatsNew from 'pages/Feed/WhatsNew';
 import {Room} from 'types/rooms';
 import {getAuthenticationPath} from 'utils/authentication';
 import {getRoomPath} from 'utils/rooms';
@@ -25,12 +26,13 @@ interface Props {
 }
 
 // Online and Popular cover the whole site. A popular post opens on its own page, outside this conversation.
-const Community = () => {
+const Community = ({compact, isGuest}: {compact: boolean; isGuest: boolean}) => {
   const online = useOnlineMembers(true);
 
   return (
     <S.Community as="section" aria-label="Across thenewboston">
       <S.CommunityLabel>Across thenewboston</S.CommunityLabel>
+      {!isGuest && <WhatsNew compact={compact} />}
       <Members {...online} />
       <Popular membersReady={online.count !== null || online.failed} onSelect={() => false} />
     </S.Community>
@@ -93,7 +95,7 @@ const ChannelSidebar = ({compact, isJoining, onJoin, onLeave, room}: Props) => {
         </S.Description>
         {renderAction()}
       </S.About>
-      <Community />
+      <Community compact={compact} isGuest={!onJoin} />
     </S.Panel>
   );
 
