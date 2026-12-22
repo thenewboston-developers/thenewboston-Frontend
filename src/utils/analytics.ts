@@ -63,6 +63,7 @@ const routes = [
   '/messages/:id',
   '/checkers/home',
   '/checkers/matches/:id',
+  '/checkers/save/:id',
   '/chess/home',
   '/chess/matches/:id',
   '/chess/progress',

@@ -1,7 +1,7 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {useSelector} from 'react-redux';
 import {Link} from 'react-router-dom';
-import {ArrowDown, ArrowLeft, Hash, Info, LockKeyhole} from 'lucide-react';
+import {ArrowDown, ArrowLeft, Info, LockKeyhole} from 'lucide-react';
 
 import {markRoomRead, setRoomModerator} from 'api/rooms';
 import {DropdownMenuOption} from 'components/DropdownMenu';
@@ -20,6 +20,7 @@ import {getDirectMessageError} from 'utils/directMessages';
 import {getRoomPath} from 'utils/rooms';
 import {displayErrorToast, displayToast} from 'utils/toasts';
 
+import ChannelAvatar from '../ChannelAvatar';
 import ReportDialog from '../RoomModeration/ReportDialog';
 import RestrictDialog from '../RoomModeration/RestrictDialog';
 import {getMemberRank, getRestrictionEnd, getRoleBadge, getViewerRank, OWNER_RANK} from '../RoomModeration/utils';
@@ -231,7 +232,9 @@ const RoomThread: SFC<RoomThreadProps> = ({
   };
 
   const renderEmblem = () => (
-    <S.Emblem>{isChannel ? <Hash aria-hidden size={22} /> : <LockKeyhole aria-hidden size={19} />}</S.Emblem>
+    <S.Emblem>
+      {isChannel ? <ChannelAvatar size={40} src={room.avatar} /> : <LockKeyhole aria-hidden size={19} />}
+    </S.Emblem>
   );
 
   const renderEntry = ({isContinuation, key, message, outgoing: draft}: ThreadEntry) => {
@@ -316,10 +319,16 @@ const RoomThread: SFC<RoomThreadProps> = ({
         {renderEmblem()}
         <S.Text>
           <Thread.Name>{room.name}</Thread.Name>
-          <Thread.Status $isTyping={false}>
-            {isChannel ? 'Public channel' : 'Private group'} · {room.member_count.toLocaleString()}{' '}
-            {room.member_count === 1 ? 'member' : 'members'}
-          </Thread.Status>
+          <S.Subtitle $isTyping={false}>
+            {isChannel && room.description ? (
+              room.description
+            ) : (
+              <>
+                {isChannel ? 'Public channel' : 'Private group'} · {room.member_count.toLocaleString()}{' '}
+                {room.member_count === 1 ? 'member' : 'members'}
+              </>
+            )}
+          </S.Subtitle>
         </S.Text>
         {/* Only the moderators of a channel are told what was reported in it */}
         {viewerRank > 0 && room.open_report_count ? (

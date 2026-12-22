@@ -37,9 +37,10 @@ const Location = () => {
 const originalObserver = window.IntersectionObserver;
 const disconnect = jest.fn();
 const observe = jest.fn();
-let visibility: (entries: {isIntersecting: boolean}[]) => void;
+let visibility: (entries: {isIntersecting: boolean; intersectionRatio: number}[]) => void;
 
 beforeEach(() => {
+  localStorage.clear();
   window.IntersectionObserver = jest.fn((callback) => {
     visibility = callback;
     return {disconnect, observe};
@@ -74,30 +75,40 @@ afterEach(() => {
 
 it('records a guest offer when the shortcut becomes visible', () => {
   expect(observe).toHaveBeenCalledWith(playButton());
-  visibility([{isIntersecting: false}]);
+  visibility([{isIntersecting: true, intersectionRatio: 0.2}]);
   expect(captureAnalyticsEvent).not.toHaveBeenCalled();
-  visibility([{isIntersecting: true}]);
-  expect(captureAnalyticsEvent).toHaveBeenCalledWith('welcome_game_shown', {game: 'checkers'});
+  visibility([{isIntersecting: true, intersectionRatio: 0.5}]);
+  visibility([{isIntersecting: true, intersectionRatio: 1}]);
+  expect(captureAnalyticsEvent).toHaveBeenCalledTimes(1);
+  expect(captureAnalyticsEvent).toHaveBeenCalledWith('welcome_game_shown', {game: 'checkers', variant: 'quick_play'});
   expect(disconnect).toHaveBeenCalledTimes(1);
 });
 
-it('opens a free guest board directly from home with the lobby defaults', async () => {
+it('opens a free guest board directly from home with the short guided endgame', async () => {
   (createCheckersMatch as jest.Mock).mockResolvedValueOnce(match);
-  expect(playButton()).toHaveTextContent('Play Checkers');
-  expect(playButton()).toHaveTextContent('Free vs. computer');
+  expect(playButton()).toHaveTextContent('Play a quick game');
+  expect(playButton()).toHaveTextContent('2 jumps to win · No signup');
   await act(async () => playButton().click());
 
   expect(createCheckersMatch).toHaveBeenCalledWith({
-    difficulty: 'normal',
+    difficulty: 'easy',
+    quick_play: true,
     mode: 'computer',
     request_id: '6cee70ee-0bbd-444f-a997-8037953c7fc0',
     stake_amount: 0,
-    time_limit_seconds: 900,
+    time_limit_seconds: 300,
   });
   expect(store.getState().checkers.matchesById[123]).toEqual(match);
   expect(container.querySelector('output')).toHaveTextContent('/checkers/matches/123');
-  expect(captureAnalyticsEvent).toHaveBeenCalledWith('welcome_action_clicked', {action: 'play_checkers'});
-  expect(captureAnalyticsEvent).toHaveBeenCalledWith('game_selected', {game: 'checkers', source: 'welcome'});
+  expect(captureAnalyticsEvent).toHaveBeenCalledWith('welcome_action_clicked', {
+    action: 'play_checkers',
+    variant: 'quick_play',
+  });
+  expect(captureAnalyticsEvent).toHaveBeenCalledWith('game_selected', {
+    game: 'checkers',
+    source: 'welcome',
+    variant: 'quick_play',
+  });
 });
 
 it('shows a recoverable error and retries a lost response without starting a second match', async () => {
@@ -150,4 +161,22 @@ it.each([
   expect(container.querySelector('output')).toHaveTextContent(path);
   expect(captureAnalyticsEvent).toHaveBeenCalledTimes(1);
   expect(captureAnalyticsEvent).toHaveBeenCalledWith('welcome_action_clicked', {action});
+});
+
+it('keeps the regular shortcut on subsequent visits', async () => {
+  act(() =>
+    root.render(
+      <Provider store={store}>
+        <MemoryRouter future={{v7_relativeSplatPath: true, v7_startTransition: true}} key="return">
+          <Welcome />
+        </MemoryRouter>
+      </Provider>,
+    ),
+  );
+  expect(playButton()).toHaveTextContent('Play Checkers');
+  (createCheckersMatch as jest.Mock).mockResolvedValueOnce(match);
+  await act(async () => playButton().click());
+  expect(createCheckersMatch).toHaveBeenCalledWith(
+    expect.objectContaining({mode: 'computer', difficulty: 'normal', time_limit_seconds: 900}),
+  );
 });

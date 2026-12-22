@@ -1,6 +1,7 @@
 import axios from 'axios';
 
 import {NotificationPaginatedResponse} from 'types';
+import {FeedUpdates} from 'types/whatsNew';
 import {authorizationHeaders} from 'utils/authentication';
 
 const BASE_URL = `${process.env.REACT_APP_API_URL}/api/notifications`;
@@ -13,6 +14,15 @@ export const getNotifications = async (url?: string): Promise<NotificationPagina
   } catch (error) {
     throw error;
   }
+};
+
+export const getWhatsNew = async (offset: number, signal: AbortSignal): Promise<FeedUpdates> => {
+  const {data} = await axios.get<FeedUpdates>(`${BASE_URL}/whats-new`, {
+    ...authorizationHeaders(),
+    params: {offset},
+    signal,
+  });
+  return data;
 };
 
 export const markAllNotificationsAsRead = async (): Promise<{success: boolean; unread_count: number}> => {

@@ -23,6 +23,13 @@ export const Body = styled.div`
   padding: 16px;
 `;
 
+export const ChannelDescription = styled.p`
+  line-height: 1.5;
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+`;
+
 export const Chip = styled.button`
   align-items: center;
   background: ${colors.palette.blue[50]};
@@ -82,12 +89,45 @@ export const Description = styled.p`
   overflow-wrap: anywhere;
 `;
 
+export const Edit = styled(UTextButton)`
+  margin: -4px 0 -4px auto;
+`;
+
+export const EditForm = styled.form`
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+`;
+
 export const Error = styled(Description)`
   color: ${colors.palette.red[600]};
 `;
 
 export const Field = styled(UField)`
   margin: 0;
+`;
+
+export const ImageControls = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  margin-left: -8px;
+  min-width: 0;
+
+  > button {
+    margin-left: 0;
+  }
+
+  > p {
+    font-size: 13px;
+    padding-left: 8px;
+    width: 100%;
+  }
+`;
+
+export const ImageRow = styled.div`
+  align-items: center;
+  display: flex;
+  gap: 12px;
 `;
 
 export const Label = styled.div`

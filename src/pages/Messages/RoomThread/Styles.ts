@@ -2,7 +2,7 @@ import styled from 'styled-components';
 
 import {colors, fonts, radii, shadows} from 'styles';
 
-import {MemberText as UMemberText} from '../Thread/Styles';
+import {MemberText as UMemberText, Status as UStatus} from '../Thread/Styles';
 
 export const Details = styled.button`
   align-items: center;
@@ -42,6 +42,7 @@ export const Emblem = styled.span`
   flex-shrink: 0;
   height: 40px;
   justify-content: center;
+  overflow: hidden;
   width: 40px;
 `;
 
@@ -81,6 +82,13 @@ export const Reports = styled.span`
   font-weight: ${fonts.weight.semiBold};
   line-height: 18px;
   padding: 2px 9px;
+`;
+
+// Keep the same two-line header on narrow screens. Channel details show the full text.
+export const Subtitle = styled(UStatus)`
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 `;
 
 // Takes the room there is, so whatever follows it ends up at the far edge of the button

@@ -19,7 +19,7 @@ const useRooms = (activeId: number | null, isGuest: boolean) => {
   const [revision, setRevision] = useState(0);
   const [rooms, setRooms] = useState<Room[]>([]);
   const [unavailable, setUnavailable] = useState(false);
-  const detailRequest = useRef<AbortController | undefined>(undefined);
+  const detailRequest = useRef<{controller: AbortController; id: number} | undefined>(undefined);
   const joined = useRef(new Set<number>());
   const listRequest = useRef<AbortController | undefined>(undefined);
   const reloadList = useRef(false);
@@ -53,7 +53,7 @@ const useRooms = (activeId: number | null, isGuest: boolean) => {
   }, [isGuest]);
 
   const handleUnavailable = useCallback(() => {
-    detailRequest.current?.abort();
+    detailRequest.current?.controller.abort();
     setDetail(null);
     setUnavailable(true);
     loadList();
@@ -61,9 +61,9 @@ const useRooms = (activeId: number | null, isGuest: boolean) => {
 
   const loadDetail = useCallback(async () => {
     if (!activeId) return;
-    detailRequest.current?.abort();
+    detailRequest.current?.controller.abort();
     const controller = new AbortController();
-    detailRequest.current = controller;
+    detailRequest.current = {controller, id: activeId};
     try {
       const result = await getRoom(activeId, controller.signal);
       if (controller.signal.aborted) return;
@@ -111,7 +111,7 @@ const useRooms = (activeId: number | null, isGuest: boolean) => {
     setFailed(false);
     setUnavailable(false);
     loadDetail();
-    return () => detailRequest.current?.abort();
+    return () => detailRequest.current?.controller.abort();
   }, [loadDetail]);
 
   useEffect(() => {
@@ -151,13 +151,32 @@ const useRooms = (activeId: number | null, isGuest: boolean) => {
     };
   }, [activeId, isGuest, loadDetail, refresh, syncCount]);
 
+  const handleChanged = (updated?: Room) => {
+    if (!updated) {
+      refresh();
+      return;
+    }
+    // The edit response is already a full detail. Keep the current thread and its read cursor in place.
+    if (detailRequest.current?.id === updated.id) detailRequest.current.controller.abort();
+    setDetail((current) => (current?.id === updated.id ? updated : current));
+    setRooms((current) =>
+      current.map((item) =>
+        item.id === updated.id ? {...item, avatar: updated.avatar, description: updated.description} : item,
+      ),
+    );
+    if (listRequest.current) {
+      listRequest.current.abort();
+      loadList();
+    }
+  };
+
   const handleJoin = async () => {
     if (!activeId || joining !== null) return;
     setJoining(activeId);
     const request = detailRequest.current;
     try {
       const result = await joinRoom(activeId);
-      if (request === detailRequest.current && !request?.signal.aborted) setDetail(result);
+      if (request === detailRequest.current && !request?.controller.signal.aborted) setDetail(result);
       loadList();
     } catch (error) {
       displayErrorToast(getDirectMessageError(error, 'Couldn’t join this channel. Please try again.'));
@@ -171,6 +190,7 @@ const useRooms = (activeId: number | null, isGuest: boolean) => {
     detail && detail.id === activeId ? {...detail, has_unread: summary?.has_unread ?? detail.has_unread} : null;
   return {
     failed,
+    handleChanged,
     handleJoin,
     handleUnavailable,
     isJoining: joining !== null,

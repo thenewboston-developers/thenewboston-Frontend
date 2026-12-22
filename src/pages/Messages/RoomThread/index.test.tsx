@@ -197,6 +197,30 @@ describe('RoomThread', () => {
     expect(ids()).toEqual([1, 2, 3]);
   });
 
+  it('keeps the description in one header line and falls back to the hash until a working avatar is available', async () => {
+    const description = 'A long description '.repeat(25);
+    const channel: Room = {...group, avatar: '/first.jpg', description, is_member: false, kind: 'channel'};
+    await render(channel, 0, true);
+    const header = container.querySelector<HTMLButtonElement>('[title="Channel details"]')!;
+    const image = () => header.querySelector('img');
+    expect(image()).toHaveAttribute('src', '/first.jpg');
+    expect(image()).toHaveAttribute('width', '40');
+    expect(image()).toHaveAttribute('alt', '');
+    expect(header.querySelector('.lucide-hash')).toBeNull();
+    const subtitle = Array.from(header.querySelectorAll('span')).find((span) => span.textContent === description);
+    expect(subtitle).toHaveStyle({overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'});
+    await act(async () => header.click());
+    expect(onDetails).toHaveBeenCalled();
+    await act(async () => image()!.dispatchEvent(new Event('error')));
+    expect(header.querySelector('.lucide-hash')).not.toBeNull();
+    await render({...channel, avatar: '/replacement.jpg'}, 0, true);
+    expect(image()).toHaveAttribute('src', '/replacement.jpg');
+    await render({...channel, avatar: null, description: ''}, 0, true);
+    expect(header.querySelector('.lucide-hash')).not.toBeNull();
+    expect(header).toHaveTextContent('Public channel · 3 members');
+    expect(getRoomMessages).toHaveBeenCalledTimes(1);
+  });
+
   it('shows guests channel history and a sign-in link that returns to the same channel', async () => {
     await render({...group, is_member: false, kind: 'channel', name: 'games'}, 0, true);
     expect(ids()).toEqual([1, 2]);
