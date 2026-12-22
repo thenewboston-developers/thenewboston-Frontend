@@ -1,6 +1,6 @@
 import {useSelector} from 'react-redux';
 import {useLocation} from 'react-router-dom';
-import {Bell, Gamepad2, LogIn, LogOut, MessagesSquare, UserRound, Wallet} from 'lucide-react';
+import {Bell, Gamepad2, LogIn, LogOut, MessagesSquare, Wallet} from 'lucide-react';
 
 import logo from 'assets/logo192.png';
 import {PATH_AUTHENTICATION, PATH_GAMES, PATH_HOME} from 'constants/paths';
@@ -65,8 +65,7 @@ const LeftNav: SFC = ({className}) => {
     );
   };
 
-  // Notifications, messages, the profile and the wallet belong to a member, so signed-out visitors only see the
-  // public sections. The wallet follows the currencies, which is where its coins are bought and sold
+  // Signed-out visitors only see public sections. The wallet follows Currencies, where coins are bought and sold.
   const renderMenu = () => {
     return (
       <S.Menu aria-label="Main">
@@ -81,7 +80,6 @@ const LeftNav: SFC = ({className}) => {
         )}
         <MenuLink icon={Coins} rootPath="/currencies" text="Currencies" to="/currencies" />
         {isAuthenticated && <MenuLink icon={Wallet} rootPath="/wallets" text="Wallet" to="/wallets" />}
-        {isAuthenticated && <MenuLink icon={UserRound} rootPath={profilePath} text="Profile" to={profilePath} />}
       </S.Menu>
     );
   };
