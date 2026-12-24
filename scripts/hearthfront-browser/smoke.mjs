@@ -143,6 +143,14 @@ try {
   });
   const game = page.locator('#hearthfront-root');
   const navigation = game.getByRole('navigation', {name: 'Main navigation'});
+  async function navigateGame(label) {
+    // The host sidebar can make the compact menu appropriate at desktop viewport widths.
+    if (!(await navigation.isVisible())) {
+      await game.getByRole('button', {name: 'Toggle navigation', exact: true}).click();
+      await navigation.waitFor();
+    }
+    await navigation.getByRole('button', {name: label, exact: true}).click();
+  }
 
   await check('Games opens the guest Hearthfront route', async () => {
     await page.goto(`${origin}/games`);
@@ -176,7 +184,7 @@ try {
   ];
   for (const destination of destinations) {
     await check(`${destination.label} loads through game navigation`, async () => {
-      await navigation.getByRole('button', {name: destination.label, exact: true}).click();
+      await navigateGame(destination.label);
       await page.waitForURL((url) => url.hash === destination.hash);
       await game.getByRole('heading', {name: destination.heading, exact: true}).waitFor();
       if (destination.label === 'Collection') {
@@ -196,7 +204,7 @@ try {
   }
 
   await check('390px navigation is operable without page overflow', async () => {
-    await navigation.getByRole('button', {name: 'The keep', exact: true}).click();
+    await navigateGame('The keep');
     await page.setViewportSize({width: 390, height: 844});
     const toggle = game.getByRole('button', {name: 'Toggle navigation', exact: true});
     await toggle.click();
