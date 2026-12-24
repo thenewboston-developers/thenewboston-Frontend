@@ -170,6 +170,11 @@ const GameFund = ({className, onRewardChange}: GameFundProps) => {
             yesterday’s puzzles qualify (UTC). You can sign in after playing; if a reward is unavailable, save your
             result and retry your claim within that window. Practice does not earn TNB.
           </S.DetailsText>
+          <S.DetailsText>
+            <strong>Cometline: </strong>
+            Every coin your comet picks up is 1 TNB while the fund has coins, up to 100 TNB a day (UTC) per account.
+            Guests can play freely, and today’s best flight is saved when they sign in.
+          </S.DetailsText>
         </S.RewardDetails>
         <S.ContributeLink
           aria-haspopup="dialog"

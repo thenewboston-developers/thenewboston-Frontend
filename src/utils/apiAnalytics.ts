@@ -211,6 +211,7 @@ const API_OPERATIONS: Record<string, string> = {
   'POST /wallets/:id/deposit': 'wallet_deposit',
   'POST /wallets/:id/withdraw': 'wallet_withdraw',
   'POST /whitepapers': 'whitepaper_create',
+  'PUT /cometline/comets': 'cometline_comet_fly',
 };
 
 interface RequestAnalytics {

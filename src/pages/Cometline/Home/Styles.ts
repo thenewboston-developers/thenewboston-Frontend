@@ -292,13 +292,14 @@ export const Spark = styled.svg<{$on: boolean}>`
   fill: ${({$on}) => ($on ? 'currentColor' : 'none')};
 `;
 
-export const Stage = styled.section`
+export const Stage = styled.section<{$flying: boolean}>`
   cursor: pointer;
   height: 100%;
   min-height: 420px;
   overflow: hidden;
   position: relative;
-  touch-action: manipulation;
+  /* A tap with a moving finger must not scroll the page away in the middle of a flight */
+  touch-action: ${({$flying}) => ($flying ? 'none' : 'manipulation')};
   user-select: none;
   -webkit-tap-highlight-color: transparent;
   -webkit-touch-callout: none;

@@ -1,4 +1,4 @@
-import {PointerEvent, useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {MouseEvent, PointerEvent, useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {Play, Volume2, VolumeX, Zap} from 'lucide-react';
 
 import {useRequireAuthentication} from 'hooks';
@@ -87,14 +87,13 @@ const Home = () => {
     game.start();
     const observer = new ResizeObserver(() => game.resize());
     observer.observe(canvas);
-    const handleHide = () => {
-      if (document.hidden) game.pause();
-    };
-    document.addEventListener('visibilitychange', handleHide);
-    window.addEventListener('blur', handleHide);
+    // Looking away, at another tab or another window, never costs a flight
+    const handleAway = () => game.pause();
+    document.addEventListener('visibilitychange', handleAway);
+    window.addEventListener('blur', handleAway);
     return () => {
-      document.removeEventListener('visibilitychange', handleHide);
-      window.removeEventListener('blur', handleHide);
+      document.removeEventListener('visibilitychange', handleAway);
+      window.removeEventListener('blur', handleAway);
       observer.disconnect();
       game.destroy();
       gameRef.current = null;
@@ -159,8 +158,13 @@ const Home = () => {
     return () => document.removeEventListener('keydown', handleKey);
   }, [press, toggleSound]);
 
+  // After a flight only a whole click counts, so swiping down to the leaderboard does not start the next one
+  const handleClick = (event: MouseEvent<HTMLElement>) => {
+    if (result && !(event.target as Element).closest(INTERACTIVE)) press();
+  };
+
   const handlePointerDown = (event: PointerEvent<HTMLElement>) => {
-    if (event.button !== 0 || !event.isPrimary || (event.target as Element).closest(INTERACTIVE)) return;
+    if (result || event.button !== 0 || !event.isPrimary || (event.target as Element).closest(INTERACTIVE)) return;
     // Pressing the game takes the focus from any button, so the space bar flies the comet again
     (document.activeElement as HTMLElement | null)?.blur?.();
     press();
@@ -248,7 +252,12 @@ const Home = () => {
   return (
     <S.Container {...analyticsArea('cometline')}>
       <S.Layout>
-        <S.Stage aria-label="Cometline game" onPointerDown={handlePointerDown}>
+        <S.Stage
+          $flying={hud.phase === 'flying'}
+          aria-label="Cometline game"
+          onClick={handleClick}
+          onPointerDown={handlePointerDown}
+        >
           <S.Canvas
             aria-label="A comet circling a star. Press space, click or tap to let go and fly to the next star."
             ref={canvasRef}

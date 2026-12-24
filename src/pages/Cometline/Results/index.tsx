@@ -66,8 +66,11 @@ const Results = ({best, landing, onAgain, onShare, onSignIn, outcome, today}: Re
   const getStanding = () => {
     if (outcome.message) return outcome.message;
     if (outcome.state === 'saving') return ' ';
-    if (!you)
-      return best > landing.score ? `Your best today is ${best.toLocaleString()}` : 'Not on the leaderboard yet';
+    if (!you) {
+      if (best > landing.score) return `Your best today is ${best.toLocaleString()}`;
+      const guestPlace = today.board.filter(({score}) => score >= landing.score).length + 1;
+      return guestPlace <= LISTED ? `Good enough for ${getOrdinal(guestPlace)} place today` : 'Your best flight today';
+    }
     const place = `${getOrdinal(you.rank)} of ${count(today.players, 'player')} today`;
     if (!today.rival) return you.rank === 1 ? `${place}. You lead!` : place;
     const gap = today.rival.score - you.score;

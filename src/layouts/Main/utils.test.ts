@@ -33,6 +33,8 @@ describe('isPathActive', () => {
     '/lumen-switchback',
     '/lumen-switchback/home',
     '/slots',
+    '/cometline',
+    '/cometline/home',
     '/startrail',
     '/startrail/home',
     '/slots/home',
