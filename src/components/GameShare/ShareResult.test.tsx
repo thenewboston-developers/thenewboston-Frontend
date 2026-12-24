@@ -60,6 +60,22 @@ it('previews before composing an editable feed post with the match URL', async (
   expect(container.querySelector('textarea')).toHaveValue(`${text}\n${url}`);
 });
 
+it('shares Startrail scores with the same daily puzzle and keeps the route out of the result', async () => {
+  await open(
+    <ShareResult
+      detail="2026-12-24 · 8/8 stars · 18 moves"
+      game="startrail"
+      matchPath="/startrail/home?date=2026-12-24"
+      outcome="complete"
+    />,
+  );
+  expect(modal).toHaveTextContent('Your route stays private.');
+  await click('Copy result');
+  expect(copy).toHaveBeenCalledWith(
+    `Startrail on thenewboston · Final result · 2026-12-24 · 8/8 stars · 18 moves\n${window.location.origin}/startrail/home?date=2026-12-24`,
+  );
+});
+
 it('allows sharing without signing in but gates the feed', async () => {
   mockRequireAuthentication.mockReturnValue(false);
   await open(<ShareResult detail="vs. computer" game="battleship" outcome="loss" />);

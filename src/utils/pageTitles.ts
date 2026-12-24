@@ -28,6 +28,7 @@ import {
   PATH_SAVED,
   PATH_SHOAL_SURVEY,
   PATH_SLOTS,
+  PATH_STARTRAIL,
   PATH_TEXAS_HOLDEM,
   PATH_TRIBES,
   PATH_VIDEO_POKER,
@@ -54,6 +55,7 @@ const GAME_TITLES: [string, string][] = [
   [PATH_REVERSI, 'Reversi'],
   [PATH_ROULETTE, 'Roulette'],
   [PATH_SLOTS, 'Slots'],
+  [PATH_STARTRAIL, 'Startrail'],
   [PATH_VIDEO_POKER, 'Video Poker'],
 ];
 

@@ -81,10 +81,20 @@ export interface GamingCasinoGame {
   rounds: number;
 }
 
+export interface GamingPuzzle {
+  completed_days: number;
+  earned: number;
+  game: string;
+  last_played_at: string | null;
+  perfect_days: number;
+}
+
 export interface UserGaming {
   casino: GamingCasinoGame[];
   // The most played first
   games: GamingBoardGame[];
+  // Optional while older backend deployments are still serving profile records.
+  puzzles?: GamingPuzzle[];
   // The matches finished last, newest first
   recent: GamingMatch[];
   tribes: GamingTribes;
