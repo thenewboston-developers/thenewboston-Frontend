@@ -14,6 +14,19 @@ module.exports = {
   ],
   overrides: [
     {
+      // Preserve the imported game's render helpers and explicit fire-and-forget
+      // effects; the host's type, accessibility and correctness rules still apply.
+      files: ['src/pages/Hearthfront/**/*.{ts,tsx}'],
+      rules: {
+        'no-nested-ternary': 'off',
+        'react/jsx-no-bind': 'off',
+        'no-void': 'off',
+        'no-continue': 'off',
+        'no-plusplus': 'off',
+        'no-bitwise': 'off',
+      },
+    },
+    {
       files: ['*.ts', '*.tsx'],
       rules: {
         '@typescript-eslint/no-throw-literal': 'off',

@@ -1,0 +1,390 @@
+/* The recipient's border takes on the attacker's element for each landed hit. */
+.hearthfront .hit-aura {
+  --aura-glow: #ffb15c;
+  --aura-edge: #ffe1a6;
+  --aura-pulse: #ffd78a;
+  opacity: 0;
+  animation:
+    hearthfront-hit-aura-in 150ms ease-out var(--aura-delay) both,
+    hearthfront-hit-aura-out 260ms ease-in var(--aura-out-delay) forwards;
+}
+.hearthfront .hit-aura[data-element='fire'] {
+  --aura-glow: #ff4a12;
+  --aura-edge: #ffb347;
+  --aura-pulse: #ff9d3b;
+}
+.hearthfront .hit-aura[data-element='lightning'] {
+  --aura-glow: #8f4dff;
+  --aura-edge: #e2d0ff;
+  --aura-pulse: #c9a6ff;
+}
+.hearthfront .hit-aura[data-element='water'] {
+  --aura-glow: #0fa8d8;
+  --aura-edge: #7fe8f7;
+  --aura-pulse: #62d8f0;
+}
+.hearthfront .hit-aura[data-element='nature'] {
+  --aura-glow: #3a9a22;
+  --aura-edge: #a9e27a;
+  --aura-pulse: #9ee06a;
+}
+.hearthfront .hit-aura-glow {
+  fill: none;
+  stroke: var(--aura-glow);
+  stroke-width: 8px;
+  animation: hearthfront-hit-aura-breathe 280ms ease-in-out infinite alternate;
+}
+.hearthfront .hit-aura-edge {
+  fill: none;
+  stroke: var(--aura-edge);
+  stroke-width: 1.5px;
+  opacity: 0.9;
+}
+.hearthfront .hit-aura-pulse {
+  fill: none;
+  stroke: var(--aura-pulse);
+  opacity: 0;
+  animation: hearthfront-hit-aura-pulse 380ms ease-out var(--impact-delay) both;
+}
+/* Blocked strikes flash softly, in the colors of their Guard and Ward labels. */
+.hearthfront .hit-aura-strike[data-kind='guard'] {
+  --aura-pulse: #d0dfeb;
+  --pulse-peak: 0.6;
+}
+.hearthfront .hit-aura-strike[data-kind='shield'] {
+  --aura-pulse: #bbd9ff;
+  --pulse-peak: 0.6;
+}
+.hearthfront .hit-aura-strike[data-kind='overkill'] {
+  --aura-pulse: #c6bca6;
+  --pulse-peak: 0.6;
+}
+
+/* Fire: tongues of flame ignite around the border and flicker, shedding embers. */
+.hearthfront .hit-flame-ignite {
+  transform-box: fill-box;
+  transform-origin: 50% 90%;
+  animation: hearthfront-hit-flame-ignite 280ms cubic-bezier(0.2, 0.8, 0.3, 1.25)
+    calc(var(--aura-delay) + var(--ignite-delay, 0ms)) both;
+}
+.hearthfront .hit-flames {
+  mix-blend-mode: screen;
+}
+.hearthfront .hit-flame {
+  transform-box: fill-box;
+  transform-origin: 50% 90%;
+  animation: hearthfront-hit-flame-flicker var(--flicker, 180ms) ease-in-out var(--flicker-delay, 0ms) infinite
+    alternate;
+}
+.hearthfront .hit-ember {
+  fill: #ffd27a;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: hearthfront-hit-ember-rise var(--ember-duration, 700ms) ease-out var(--ember-delay, 0ms) infinite;
+}
+
+/* Lightning: jagged arcs crackle around the edge; each strike throws sparks. */
+.hearthfront .hit-arc {
+  opacity: 0;
+  animation: hearthfront-hit-arc-flicker 210ms linear infinite;
+}
+.hearthfront .hit-arc:nth-child(2) {
+  animation-delay: -70ms;
+}
+.hearthfront .hit-arc:nth-child(3) {
+  animation-delay: -140ms;
+}
+.hearthfront .hit-arc-glow,
+.hearthfront .hit-arc-core {
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.hearthfront .hit-arc-glow {
+  stroke: #a872ff;
+  stroke-width: 5px;
+  opacity: 0.8;
+}
+.hearthfront .hit-arc-core {
+  stroke: #ffffff;
+  stroke-width: 1.6px;
+}
+.hearthfront .hit-spark {
+  opacity: 0;
+  animation: hearthfront-hit-spark-flash 220ms linear var(--impact-delay) both;
+}
+
+/* Water: currents circle a swelling border; each strike splashes droplets. */
+.hearthfront .hit-water-swell {
+  fill: none;
+  stroke: #1597c9;
+  stroke-linejoin: round;
+  animation: hearthfront-hit-water-swell 420ms ease-in-out infinite alternate;
+}
+.hearthfront .hit-wave {
+  fill: none;
+  stroke: var(--aura-edge);
+  stroke-width: 2.8px;
+  stroke-linecap: round;
+  stroke-dasharray: 26px 14px;
+  animation: hearthfront-hit-wave-flow 700ms linear infinite;
+}
+.hearthfront .hit-wave + .hit-wave {
+  stroke: #effdff;
+  stroke-width: 1.6px;
+  stroke-dasharray: 8px 32px;
+  opacity: 0.85;
+  animation-duration: 950ms;
+  animation-direction: reverse;
+}
+.hearthfront .hit-bubble {
+  fill: none;
+  stroke: #d8fbff;
+  stroke-width: 1px;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: hearthfront-hit-bubble-rise var(--bubble-duration, 900ms) ease-out var(--bubble-delay, 0ms) infinite;
+}
+.hearthfront .hit-droplet {
+  fill: #bff4fc;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: hearthfront-hit-droplet-splash 480ms cubic-bezier(0.15, 0.7, 0.35, 1) var(--impact-delay) both;
+}
+
+/* Nature: vines wrap the border and sprout leaves; each strike shakes some loose. */
+.hearthfront .hit-vine {
+  fill: none;
+  stroke: #255a18;
+  stroke-width: 3.6px;
+  stroke-linecap: round;
+  animation: hearthfront-hit-vine-grow var(--vine-growth, 520ms) cubic-bezier(0.3, 0.6, 0.3, 1) var(--aura-delay) both;
+}
+.hearthfront .hit-vine + .hit-vine {
+  stroke: #8bd052;
+  stroke-width: 2.2px;
+}
+.hearthfront .hit-leaf {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: hearthfront-hit-leaf-pop 320ms cubic-bezier(0.2, 0.9, 0.3, 1.4)
+    calc(var(--aura-delay) + var(--leaf-offset, 0ms)) both;
+}
+.hearthfront .hit-leaf-burst {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: hearthfront-hit-leaf-burst 520ms ease-out var(--impact-delay) both;
+}
+
+@keyframes hearthfront-hit-aura-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes hearthfront-hit-aura-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes hearthfront-hit-aura-breathe {
+  from {
+    opacity: 0.6;
+    stroke-width: 6px;
+  }
+  to {
+    opacity: 1;
+    stroke-width: 12px;
+  }
+}
+@keyframes hearthfront-hit-aura-pulse {
+  0% {
+    opacity: 0;
+    stroke-width: 3px;
+  }
+  15% {
+    opacity: var(--pulse-peak, 1);
+    stroke-width: 6px;
+  }
+  100% {
+    opacity: 0;
+    stroke-width: 18px;
+  }
+}
+@keyframes hearthfront-hit-flame-ignite {
+  from {
+    opacity: 0;
+    transform: scale(0.15);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes hearthfront-hit-flame-flicker {
+  0% {
+    transform: scale(0.9, 0.74) skewX(-6deg);
+  }
+  55% {
+    transform: scale(1.06, 1.14) skewX(4deg);
+  }
+  100% {
+    transform: scale(0.95, 0.9) skewX(-2deg);
+  }
+}
+@keyframes hearthfront-hit-ember-rise {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(1);
+  }
+  18% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) scale(0.35);
+  }
+}
+@keyframes hearthfront-hit-arc-flicker {
+  0%,
+  30% {
+    opacity: 1;
+  }
+  34%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes hearthfront-hit-spark-flash {
+  0% {
+    opacity: 0;
+  }
+  8%,
+  40% {
+    opacity: 1;
+  }
+  52% {
+    opacity: 0.25;
+  }
+  64% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes hearthfront-hit-wave-flow {
+  to {
+    stroke-dashoffset: -80px;
+  }
+}
+@keyframes hearthfront-hit-water-swell {
+  from {
+    opacity: 0.4;
+    stroke-width: 5px;
+  }
+  to {
+    opacity: 0.6;
+    stroke-width: 9px;
+  }
+}
+@keyframes hearthfront-hit-bubble-rise {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.6);
+  }
+  20% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) scale(1.1);
+  }
+}
+@keyframes hearthfront-hit-droplet-splash {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.5);
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) scale(1);
+  }
+}
+@keyframes hearthfront-hit-vine-grow {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes hearthfront-hit-leaf-pop {
+  from {
+    opacity: 0;
+    transform: scale(0) rotate(-35deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(0);
+  }
+}
+@keyframes hearthfront-hit-leaf-burst {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) rotate(0) scale(0.6);
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) rotate(var(--spin)) scale(0.9);
+  }
+}
+
+/* Reduced motion keeps a still, element-colored border from the first impact. */
+@media (prefers-reduced-motion: reduce) {
+  .hearthfront .hit-aura,
+  .hearthfront .hit-aura-glow,
+  .hearthfront .hit-flame-ignite,
+  .hearthfront .hit-flame,
+  .hearthfront .hit-arc,
+  .hearthfront .hit-water-swell,
+  .hearthfront .hit-wave,
+  .hearthfront .hit-vine,
+  .hearthfront .hit-leaf {
+    animation: none;
+  }
+  .hearthfront .hit-aura {
+    opacity: 1;
+  }
+  .hearthfront .hit-aura:not([data-active='true']) {
+    visibility: hidden;
+  }
+  .hearthfront .hit-aura-strike,
+  .hearthfront .hit-embers,
+  .hearthfront .hit-bubbles,
+  .hearthfront .hit-arc:not(:first-child) {
+    display: none;
+  }
+  .hearthfront .hit-water-swell {
+    stroke-width: 7px;
+    opacity: 0.5;
+  }
+  .hearthfront .hit-arc {
+    opacity: 1;
+  }
+  .hearthfront .hit-vine {
+    stroke-dashoffset: 0;
+  }
+}

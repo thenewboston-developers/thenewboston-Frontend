@@ -1,0 +1,348 @@
+.hearthfront .battle-main {
+  max-width: 1500px;
+}
+.hearthfront .battle-layout {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+.hearthfront .battle-stage {
+  min-width: 0;
+}
+.hearthfront .combat-history {
+  position: sticky;
+  top: 24px;
+  background: #faf9ef;
+  border: 1px solid #dce1cd;
+  border-radius: 8px;
+  overflow: hidden;
+  scroll-margin-top: 20px;
+}
+.hearthfront .combat-history > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 18px 16px 10px;
+  color: #697e52;
+}
+.hearthfront .combat-history h3 {
+  font-size: 20px;
+}
+.hearthfront .combat-history > header > span {
+  font-size: 9px;
+  margin-left: auto;
+  white-space: nowrap;
+  color: #8b977b;
+}
+.hearthfront .combat-history-intro {
+  font-size: 10px;
+  line-height: 1.6;
+  padding: 0 16px 15px;
+}
+.hearthfront .combat-history-scroll {
+  max-height: min(760px, calc(100vh - 150px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #bdc7a8 transparent;
+  scrollbar-width: thin;
+}
+.hearthfront .combat-round {
+  border-top: 1px solid #e1e5d4;
+}
+.hearthfront .combat-round-toggle {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 16px;
+  text-align: left;
+  background: #eef0e3;
+  color: #5c7251;
+  border: 0;
+}
+.hearthfront .combat-round-toggle strong {
+  font-size: 12px;
+  font-weight: 600;
+}
+.hearthfront .combat-round-toggle span {
+  font-size: 9px;
+  color: #8c997c;
+  margin-left: auto;
+}
+.hearthfront .combat-round-toggle svg {
+  transition: transform 180ms;
+}
+.hearthfront .combat-round-toggle svg:not(.open) {
+  transform: rotate(-90deg);
+}
+.hearthfront .combat-events {
+  list-style: none;
+  padding: 0 14px;
+  margin: 0;
+}
+.hearthfront .combat-entry {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 7px;
+  padding: 14px 0;
+  border-bottom: 1px solid #e8e9dc;
+}
+.hearthfront .combat-entry:last-child {
+  border-bottom: 0;
+}
+.hearthfront .combat-event-icon {
+  display: flex;
+  justify-content: center;
+  padding-top: 2px;
+  color: #8d997c;
+}
+.hearthfront .combat-attack .combat-event-icon,
+.hearthfront .combat-death .combat-event-icon {
+  color: #b4775b;
+}
+.hearthfront .combat-rest .combat-event-icon,
+.hearthfront .combat-item .combat-event-icon {
+  color: #779364;
+}
+.hearthfront .combat-event-meta {
+  display: flex;
+  gap: 9px;
+  color: #9aa18b;
+  font-size: 7px;
+  letter-spacing: 0.8px;
+  margin-bottom: 5px;
+}
+.hearthfront .combat-event-meta > span:first-child {
+  color: #6e885c;
+}
+.hearthfront .combat-event-meta > .enemy-event:first-child {
+  color: #a27964;
+}
+.hearthfront .combat-event-title {
+  color: #41533b;
+  font-size: 11px;
+  line-height: 1.6;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.hearthfront .combat-event-detail {
+  font-size: 10px;
+  line-height: 1.6;
+  margin-top: 3px;
+  color: #8b927c;
+}
+.hearthfront .combat-health-change {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  border-radius: 3px;
+  font-size: 9px;
+  margin-top: 6px;
+  background: #e9eedc;
+  color: #6a8455;
+}
+.hearthfront .combat-health-change.damage {
+  color: #a06850;
+  background: #f0e7da;
+}
+.hearthfront .combat-mitigation {
+  font-size: 9px;
+  line-height: 1.6;
+  color: #a18f61;
+  margin-top: 6px;
+}
+.hearthfront .combat-history-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 35px 20px;
+  text-align: center;
+  color: #9ca88a;
+}
+.hearthfront .combat-history-empty strong {
+  font-size: 12px;
+  font-weight: 500;
+  color: #718460;
+}
+.hearthfront .combat-history-empty p,
+.hearthfront .combat-empty-round {
+  font-size: 11px;
+  line-height: 1.7;
+}
+.hearthfront .combat-empty-round {
+  padding: 15px 0;
+  color: #8c987e;
+}
+.hearthfront .combat-recap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid #dcdfcb;
+  background: #f1f0df;
+  border-radius: 7px;
+  padding: 12px 16px;
+  margin-bottom: 13px;
+  color: #809266;
+}
+.hearthfront .combat-recap > svg {
+  flex-shrink: 0;
+}
+.hearthfront .combat-recap strong {
+  font-size: 12px;
+  font-weight: 500;
+  color: #60784b;
+}
+.hearthfront .combat-recap p {
+  font-size: 10px;
+  margin-top: 4px;
+  line-height: 1.5;
+}
+.hearthfront .combat-recap .text-button {
+  font-size: 9px;
+  margin-left: auto;
+  flex-shrink: 0;
+  gap: 5px;
+}
+.hearthfront .plan-controls {
+  position: relative;
+  overflow: hidden;
+  padding-top: 22px;
+  flex-wrap: wrap;
+  gap: 15px;
+}
+.hearthfront .plan-timer-track {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 6px;
+  background: #19372e;
+  box-shadow: inset 0 0 0 1px #ccb57955;
+}
+.hearthfront .plan-timer-track > div {
+  height: 100%;
+  background: #2bd19b;
+  box-shadow:
+    inset 0 1px 0 #ffffff80,
+    inset 0 -1px 0 #00000026;
+  transition:
+    width 250ms linear,
+    background-color 250ms;
+}
+.hearthfront .plan-timer-track.running-low > div {
+  background: #f3b43e;
+}
+.hearthfront .plan-timer-track.urgent > div {
+  background: #ff695b;
+}
+.hearthfront .energy-dots {
+  display: flex;
+  margin-left: 4px;
+  gap: 3px;
+}
+.hearthfront .energy-dots > i {
+  width: 8px;
+  height: 18px;
+}
+.hearthfront .energy-display > div > b > small {
+  font-size: 9px;
+}
+.hearthfront .timer {
+  flex-wrap: wrap;
+}
+.hearthfront .timer .plan-save-status {
+  flex-basis: 100%;
+  text-align: center;
+}
+.hearthfront[data-hf-width~='max1100'] .battle-layout {
+  grid-template-columns: 230px minmax(0, 1fr);
+  gap: 16px;
+}
+.hearthfront[data-hf-width~='max1100'] .combat-history > header {
+  padding-left: 12px;
+  padding-right: 12px;
+}
+.hearthfront[data-hf-width~='max1100'] .combat-history h3 {
+  font-size: 18px;
+}
+.hearthfront[data-hf-width~='max1100'] .combat-recap {
+  flex-wrap: wrap;
+}
+.hearthfront[data-hf-width~='max1100'] .combat-recap .text-button {
+  margin-left: 30px;
+}
+.hearthfront[data-hf-width~='max1100'] .battle-stage .battlefield {
+  padding-left: 12px;
+  padding-right: 12px;
+}
+.hearthfront[data-hf-width~='max1100'] .battle-stage .battle-lanes {
+  gap: 8px;
+}
+.hearthfront[data-hf-width~='max900'] .battle-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.hearthfront[data-hf-width~='max900'] .battle-stage {
+  width: 100%;
+}
+.hearthfront[data-hf-width~='max900'] .combat-history {
+  position: static;
+  order: 2;
+  width: 100%;
+}
+.hearthfront[data-hf-width~='max900'] .combat-history-scroll {
+  max-height: 360px;
+}
+.hearthfront[data-hf-width~='max900'] .combat-recap .text-button {
+  margin-left: auto;
+}
+.hearthfront[data-hf-width~='max900'] .combat-history h3 {
+  font-size: 21px;
+}
+.hearthfront[data-hf-width~='max900'] .combat-event-title {
+  font-size: 12px;
+}
+.hearthfront[data-hf-width~='max900'] .combat-event-detail {
+  font-size: 11px;
+}
+.hearthfront[data-hf-width~='max740'] .plan-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding-top: 20px;
+}
+.hearthfront[data-hf-width~='max740'] .plan-controls > .button {
+  width: auto;
+  order: initial;
+  justify-self: end;
+}
+.hearthfront[data-hf-width~='max740'] .plan-controls > .text-button {
+  margin-left: 0;
+  justify-self: start;
+}
+.hearthfront[data-hf-width~='max740'] .energy-dots > i {
+  height: 15px;
+  width: 6px;
+}
+.hearthfront[data-hf-width~='max740'] .combat-recap {
+  padding: 11px 12px;
+  gap: 9px;
+}
+.hearthfront[data-hf-width~='max740'] .combat-recap p {
+  font-size: 9px;
+}
+.hearthfront[data-hf-width~='max740'] .combat-recap .text-button {
+  margin-left: 27px;
+}
+.hearthfront[data-hf-width~='max740'] .timer .plan-save-status {
+  font-size: 7px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hearthfront .plan-timer-track > div,
+  .hearthfront .combat-round-toggle svg {
+    transition: none;
+  }
+}

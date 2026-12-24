@@ -1,0 +1,145 @@
+.hearthfront .header-profile-button {
+  display: grid;
+  place-items: center;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  border-radius: 50%;
+}
+.hearthfront .header-signout {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 36px;
+  border: 0;
+  background: transparent;
+  color: #c5cbaa;
+}
+.hearthfront .header-signout:hover {
+  color: #fff2c3;
+}
+.hearthfront .header nav .mobile-profile-link {
+  display: none;
+}
+.hearthfront .guest-community-link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+  color: #ebdfbe;
+  font-size: 12px;
+}
+.hearthfront .header-guest-controls {
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+.hearthfront .modal.card-detail {
+  width: min(1060px, calc(100vw - 48px));
+  max-width: 1060px;
+  max-height: calc(100dvh - 48px);
+  grid-template-columns: minmax(320px, 44%) minmax(0, 1fr);
+  overflow: auto;
+}
+.hearthfront .modal.card-detail > .detail-card-preview {
+  padding: 30px;
+}
+.hearthfront .modal.card-detail .detail-content {
+  padding: 45px 35px;
+  align-self: center;
+}
+.hearthfront .modal.card-detail .detail-content h2 {
+  font-size: 36px;
+  line-height: 1.2;
+}
+.hearthfront .modal.card-detail .detail-content > p {
+  font-size: 13px;
+  line-height: 1.8;
+}
+.hearthfront .modal.card-detail .detail-content .eyebrow {
+  font-size: 10px;
+}
+.hearthfront[data-hf-width~='max1100'] .header-guest-controls .header-tagline {
+  display: none;
+}
+.hearthfront[data-hf-width~='max1100'] .header-inner {
+  gap: 15px;
+}
+.hearthfront[data-hf-width~='max1100'] .header nav button {
+  padding-left: 11px;
+  padding-right: 11px;
+}
+.hearthfront[data-hf-width~='max1100'] .header-account {
+  gap: 9px;
+}
+.hearthfront[data-hf-width~='min741'][data-hf-width~='max980'] .header-inner {
+  gap: 10px;
+}
+.hearthfront[data-hf-width~='min741'][data-hf-width~='max980'] .header nav button {
+  padding-inline: 6px;
+  font-size: 10px;
+}
+.hearthfront[data-hf-width~='max740'] .header-inner:has(.header-guest-controls) {
+  gap: 8px;
+}
+.hearthfront[data-hf-width~='max740'] .header-inner:has(.header-guest-controls) .brand-link {
+  flex-shrink: 0;
+}
+.hearthfront[data-hf-width~='max740'] .header-guest-controls {
+  gap: 8px;
+  white-space: nowrap;
+}
+.hearthfront[data-hf-width~='max740'] .header-guest-controls > .button {
+  min-height: 36px;
+  padding: 8px 10px;
+  font-size: 11px;
+}
+.hearthfront[data-hf-width~='max740'] .header-signout {
+  display: none;
+}
+.hearthfront[data-hf-width~='max740'] .header nav .mobile-profile-link {
+  display: flex;
+}
+.hearthfront[data-hf-width~='max740'] .modal.card-detail {
+  width: calc(100vw - 28px);
+  max-width: 520px;
+  max-height: calc(100dvh - 28px);
+  grid-template-columns: minmax(0, 1fr);
+}
+.hearthfront[data-hf-width~='max740'] .modal.card-detail > .detail-card-preview {
+  display: flex;
+  justify-content: center;
+  padding: 22px;
+  border-right: 0;
+  border-bottom: 1px solid #a08956;
+}
+.hearthfront[data-hf-width~='max740'] .modal.card-detail > .detail-card-preview .trading-card {
+  max-width: 290px;
+}
+.hearthfront[data-hf-width~='max740'] .modal.card-detail > .detail-art {
+  display: none;
+}
+.hearthfront[data-hf-width~='max740'] .modal.card-detail .detail-content {
+  padding: 26px 23px;
+}
+.hearthfront[data-hf-width~='max740'] .modal.card-detail .detail-content h2 {
+  font-size: 28px;
+}
+.hearthfront[data-hf-width~='max740'] .header-guest-controls .header-tagline {
+  display: none;
+}
+.hearthfront[data-hf-width~='max740'] .guest-community-link {
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 7px 0;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.hearthfront[data-hf-width~='max370'] .header-guest-controls .guest-community-link {
+  justify-content: center;
+  width: 32px;
+  padding: 7px;
+}
+.hearthfront[data-hf-width~='max370'] .header-guest-controls .guest-community-link > span {
+  display: none;
+}

@@ -1,0 +1,105 @@
+{
+  "FORT_HEALTH": 25,
+  "XP_THRESHOLDS": [
+    0,
+    3,
+    8,
+    15,
+    24,
+    35,
+    48,
+    63,
+    80,
+    99
+  ],
+  "LEVEL_BONUSES": [
+    [
+      0,
+      0
+    ],
+    [
+      1,
+      0
+    ],
+    [
+      1,
+      0
+    ],
+    [
+      2,
+      0
+    ],
+    [
+      2,
+      1
+    ],
+    [
+      3,
+      1
+    ],
+    [
+      3,
+      2
+    ],
+    [
+      4,
+      2
+    ],
+    [
+      5,
+      2
+    ],
+    [
+      5,
+      3
+    ]
+  ],
+  "ELEMENT_BEATS": {
+    "water": "fire",
+    "fire": "nature",
+    "nature": "lightning",
+    "lightning": "water"
+  },
+  "practiceCards": {
+    "gary-the-gnome": [
+      "Gary the Gnome",
+      1,
+      1,
+      2,
+      3,
+      "nature"
+    ],
+    "steve-the-goose": [
+      "Steve the Goose",
+      1,
+      1,
+      3,
+      1,
+      "water"
+    ],
+    "bruce-the-bear": [
+      "Bruce the Bear",
+      4,
+      2,
+      5,
+      6,
+      "nature"
+    ],
+    "derek-the-damp": [
+      "Derek the Damp",
+      1,
+      1,
+      1,
+      5,
+      "water"
+    ],
+    "kevin": [
+      "Kevin",
+      5,
+      1,
+      6,
+      7,
+      "nature"
+    ]
+  }
+}

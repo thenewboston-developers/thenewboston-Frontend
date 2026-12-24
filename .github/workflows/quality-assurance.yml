@@ -31,6 +31,8 @@ jobs:
         run: npm run typecheck
       - if: matrix.check == 'test'
         run: CI=true npm test -- --watchAll=false --maxWorkers=3
+      - if: matrix.check == 'test'
+        run: npm run test:hearthfront
       - if: matrix.check == 'build'
         run: npm run build
 

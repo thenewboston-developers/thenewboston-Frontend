@@ -9,7 +9,7 @@ import {analyticsArea, analyticsTarget} from 'utils/analyticsAttributes';
 
 import {getOpenGames, JumpRow} from './JumpBackIn/rows';
 import Billboard from './Billboard';
-import {ALL_GAMES, BOARD_GAMES, CASINO_GAMES, CatalogGame} from './catalog';
+import {ADVENTURE_GAMES, ALL_GAMES, BOARD_GAMES, CASINO_GAMES, CatalogGame} from './catalog';
 import GameTile, {GameTileProps} from './GameTile';
 import JumpBackIn from './JumpBackIn';
 import Players from './Players';
@@ -94,6 +94,30 @@ const Games: SFC = ({className}) => {
           <Billboard />
           <JumpBackIn hub={hub} />
         </S.Spotlight>
+        <section aria-labelledby="adventure-games-heading">
+          <S.SectionHeader>
+            <div>
+              <S.SectionTitle id="adventure-games-heading">
+                Strategy &amp; adventures <S.Count>{ADVENTURE_GAMES.length} games</S.Count>
+              </S.SectionTitle>
+              <S.SectionDescription>Build something of your own, then take on the world together.</S.SectionDescription>
+            </div>
+          </S.SectionHeader>
+          <S.GameGrid>
+            {ADVENTURE_GAMES.map((game) => (
+              <GameTile
+                badge={getBadge(game)}
+                game={game}
+                key={game.id}
+                resume={open.get(game.id)}
+                terms="Free to start"
+                termsNote={
+                  game.id === 'hearthfront' ? 'Free starter deck · in-game coins' : 'Team strategy tournaments'
+                }
+              />
+            ))}
+          </S.GameGrid>
+        </section>
         <section aria-labelledby="board-games-heading">
           <S.SectionHeader>
             <div>

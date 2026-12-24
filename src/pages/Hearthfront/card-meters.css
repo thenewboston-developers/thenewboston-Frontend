@@ -1,0 +1,153 @@
+/* Character health and energy costs remain readable on every card. */
+.hearthfront .game-card.trading-card {
+  container-type: inline-size;
+}
+.hearthfront .trading-card .card-meters {
+  --health-color: #4b754b;
+  margin-top: 0;
+  padding-top: 0;
+  border: 0;
+}
+.hearthfront .trading-card .card-meters.wounded {
+  --health-color: #a36a24;
+}
+.hearthfront .trading-card .card-meters.critical {
+  --health-color: #a64032;
+}
+.hearthfront .trading-card .card-combat-numbers {
+  display: grid;
+  grid-template-columns: 1fr 1.16fr;
+  align-items: stretch;
+  gap: 6px;
+}
+.hearthfront .trading-card .card-attack-number,
+.hearthfront .trading-card .card-health-number {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 35px;
+  padding: 4px 5px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  white-space: nowrap;
+}
+.hearthfront .trading-card .card-attack-number {
+  color: #2e513a;
+}
+.hearthfront .trading-card .card-health-number {
+  color: var(--health-color);
+}
+.hearthfront .trading-card .card-combat-numbers svg {
+  flex: 0 0 auto;
+}
+.hearthfront .trading-card .card-combat-numbers b {
+  font: 700 22px/1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.hearthfront .trading-card .card-combat-numbers > span > span {
+  color: #5f573f;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.15px;
+}
+.hearthfront .trading-card .card-health-number b > span {
+  color: #736950;
+  font-size: 12px;
+  font-weight: 400;
+}
+.hearthfront .trading-card .card-health-track {
+  height: 7px;
+  overflow: hidden;
+  background: #c5b99a;
+  border: 1px solid #8a785440;
+  border-radius: 2px;
+  margin: 7px 0 9px;
+  box-shadow: inset 0 1px 2px #40361f25;
+}
+.hearthfront .trading-card .card-health-track > span {
+  display: block;
+  height: 100%;
+  background: var(--health-color);
+  box-shadow: inset 0 1px #ffffff45;
+  border-radius: inherit;
+  transition: width 400ms ease-out;
+}
+.hearthfront .trading-card .card-energy-costs {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 5px 9px;
+  min-height: 16px;
+}
+.hearthfront .trading-card .card-energy-cost {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.hearthfront .trading-card .card-cost-label {
+  color: #65563b;
+  font-size: 10px;
+  font-weight: 600;
+}
+.hearthfront .trading-card .card-cost-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: #79531c;
+  font-size: 12px;
+}
+.hearthfront .trading-card .card-cost-value b {
+  font-weight: 700;
+}
+.hearthfront .trading-card .card-cost-value svg {
+  flex-shrink: 0;
+  fill: #c69b4566;
+}
+.hearthfront .trading-card .card-cost-pips {
+  display: inline-flex;
+  gap: 2px;
+}
+.hearthfront .trading-card .card-cost-pips > i {
+  width: 3px;
+  height: 7px;
+  background: #ab8035;
+  border-radius: 1px;
+  transform: skew(-12deg);
+}
+@container (max-width: 230px) {
+  .hearthfront .trading-card .card-cost-pips {
+    display: none;
+  }
+}
+@container (max-width: 170px) {
+  .hearthfront .trading-card .card-combat-numbers {
+    gap: 4px;
+  }
+  .hearthfront .trading-card .card-attack-number,
+  .hearthfront .trading-card .card-health-number {
+    gap: 3px;
+    padding: 4px 3px;
+    min-height: 31px;
+  }
+  .hearthfront .trading-card .card-combat-numbers b {
+    font-size: 18px;
+  }
+  .hearthfront .trading-card .card-combat-numbers svg {
+    width: 12px;
+    height: 12px;
+  }
+  .hearthfront .trading-card .card-health-number b > span {
+    font-size: 11px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hearthfront .trading-card .card-health-track > span {
+    transition: none;
+  }
+}

@@ -46,6 +46,7 @@ const redirectRoutes = [
 const routes = [
   '/',
   '/games',
+  '/hearthfront',
   '/games/invite/:id',
   '/slots/home',
   '/lumen-switchback/home',

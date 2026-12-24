@@ -1,0 +1,34 @@
+.hearthfront .async-button[aria-busy='true'] {
+  cursor: progress;
+}
+.hearthfront .async-button > .async-button-spinner {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 1em;
+  height: 1em;
+  padding: 0;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  vertical-align: -0.12em;
+  animation: hearthfront-async-button-spin 0.75s linear infinite;
+}
+.hearthfront .async-button > .async-button-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@keyframes hearthfront-async-button-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hearthfront .async-button > .async-button-spinner {
+    animation: none;
+  }
+}

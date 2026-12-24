@@ -1,0 +1,144 @@
+.hearthfront .analytics-choice {
+  position: fixed;
+  z-index: 80;
+  right: 18px;
+  bottom: 18px;
+  width: min(340px, calc(100vw - 36px));
+  padding: 20px;
+  border: 1px solid #85704b;
+  border-radius: 14px;
+  background: #172022;
+  color: #f7ecd9;
+  box-shadow: 0 12px 38px #0008;
+}
+.hearthfront .analytics-choice strong {
+  font-family: 'Outfit', sans-serif;
+  font-size: 18px;
+}
+.hearthfront .analytics-choice p {
+  margin: 10px 0 16px;
+  color: #d1cabb;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.hearthfront .analytics-choice-actions {
+  display: flex;
+  gap: 10px;
+}
+.hearthfront .analytics-choice-actions button {
+  flex: 1;
+  min-height: 40px;
+  padding: 8px;
+  border: 1px solid #85704b;
+  border-radius: 8px;
+  background: #263031;
+  color: #f7ecd9;
+  font-size: 13px;
+  cursor: pointer;
+}
+.hearthfront .analytics-choice-actions button:last-child {
+  background: #dbc28e;
+  color: #1d2627;
+}
+.hearthfront .analytics-preferences-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.hearthfront .analytics-choice-dialog {
+  inset: 0;
+  height: fit-content;
+  max-height: calc(100dvh - 40px);
+  margin: auto;
+  overflow: auto;
+}
+.hearthfront .analytics-choice-dialog::backdrop {
+  background: #091312bb;
+}
+.hearthfront .analytics-choice-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.hearthfront .analytics-choice-close {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid #85704b;
+  border-radius: 8px;
+  background: transparent;
+  color: #f7ecd9;
+  font-size: 25px;
+  line-height: 1;
+  cursor: pointer;
+}
+.hearthfront .profile-analytics-content {
+  padding: 20px 25px 25px;
+}
+.hearthfront .profile-analytics-settings > summary {
+  cursor: pointer;
+  list-style: none;
+}
+.hearthfront .profile-analytics-settings > summary::-webkit-details-marker {
+  display: none;
+}
+.hearthfront .profile-analytics-settings > summary::after {
+  content: '+';
+  font-size: 22px;
+}
+.hearthfront .profile-analytics-settings[open] > summary::after {
+  content: '−';
+}
+.hearthfront .profile-analytics-settings > summary:focus-visible {
+  outline: 2px solid #85704b;
+  outline-offset: -4px;
+}
+.hearthfront .profile-analytics-content > strong {
+  color: #2c402f;
+  font-family: 'Outfit', sans-serif;
+  font-size: 16px;
+}
+.hearthfront .profile-analytics-content > p {
+  margin: 10px 0 16px;
+  color: #727a6a;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.hearthfront .profile-analytics-content > .analytics-choice-status {
+  color: #2c402f;
+  font-weight: 600;
+}
+.hearthfront .profile-analytics-settings .analytics-choice-actions {
+  flex-wrap: wrap;
+}
+.hearthfront .profile-analytics-settings .analytics-choice-actions button {
+  min-height: 44px;
+}
+.hearthfront .analytics-choice-actions button[aria-pressed='true'] {
+  outline: 2px solid #b39961;
+  outline-offset: 2px;
+}
+.hearthfront .app-error {
+  max-width: 560px;
+  margin: 15vh auto;
+  padding: 32px;
+  text-align: center;
+}
+.hearthfront .app-error h1 {
+  font-family: 'Outfit', sans-serif;
+}
+.hearthfront .app-error button {
+  margin-top: 12px;
+}

@@ -17,6 +17,7 @@ export const PATH_DOTS_AND_BOXES = `/dots-and-boxes/${WILDCARD}`;
 export const PATH_EXCHANGE = `/exchange/${WILDCARD}`;
 export const PATH_GAMES = '/games';
 export const PATH_GAME_INVITE = '/games/invite/:token';
+export const PATH_HEARTHFRONT = '/hearthfront';
 export const PATH_HEX = `/hex/${WILDCARD}`;
 export const PATH_HOME = '/';
 export const PATH_LANTERN_FIVE = `/lantern-five/${WILDCARD}`;

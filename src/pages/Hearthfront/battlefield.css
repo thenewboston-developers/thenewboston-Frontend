@@ -1,0 +1,1003 @@
+/* Arena chrome is independent of the premium card frames. */
+.hearthfront .battle-scroll-hint {
+  display: none;
+}
+.hearthfront[data-hf-width~='max1000'] .battle-scroll-hint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin: 13px 0 0;
+  color: #c8bb93;
+  font-size: 10px;
+}
+.hearthfront .battle-stage .battlefield {
+  --arena-gold: #c0a46c;
+  position: relative;
+  isolation: isolate;
+  padding: 18px;
+  overflow: hidden;
+  border: 1px solid #7a704e;
+  border-radius: 10px;
+  background:
+    radial-gradient(ellipse at 50% 38%, #41534455, transparent 66%),
+    repeating-linear-gradient(105deg, transparent 0 92px, #ad9d6e05 93px 94px),
+    linear-gradient(155deg, #26342d, #17291f 47%, #263a2d);
+  box-shadow:
+    inset 0 0 0 4px #101f1780,
+    inset 0 0 0 5px #b6a4751c,
+    0 12px 30px #16271f1a;
+}
+.hearthfront .battle-stage .battlefield::before {
+  content: '';
+  position: absolute;
+  inset: 12px;
+  border: 1px solid #c0a46c16;
+  pointer-events: none;
+  z-index: -1;
+}
+.hearthfront .fort-end {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 110px;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  margin: 0 auto;
+}
+.hearthfront .enemy-end {
+  padding-bottom: 19px;
+  border-bottom: 1px solid #ae967638;
+}
+.hearthfront .player-end {
+  padding-top: 19px;
+  border-top: 1px solid #ae967638;
+}
+.hearthfront .stronghold-scene {
+  --fort-tint: #9bb583;
+  position: relative;
+  isolation: isolate;
+  min-height: 192px;
+  overflow: hidden;
+  border: 1px solid #94a67b60;
+  border-radius: 5px;
+  background: linear-gradient(120deg, #182e24 10%, #3f574240 100%);
+  box-shadow: 0 3px 12px #071c1955;
+}
+.hearthfront .enemy-end .stronghold-scene {
+  --fort-tint: #c49c79;
+  border-color: #b596725c;
+  background: linear-gradient(120deg, #322923, #54433270);
+}
+.hearthfront .stronghold-landscape,
+.hearthfront .stronghold-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+.hearthfront .stronghold-art {
+  position: absolute;
+  right: 0;
+  top: 0;
+  height: 100%;
+  width: 62%;
+  display: block;
+  object-fit: contain;
+  object-position: right center;
+  opacity: 0.95;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 93%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 14%, #000 93%, transparent);
+  transition:
+    filter 500ms,
+    opacity 500ms;
+}
+.hearthfront .stronghold-vignette {
+  z-index: 1;
+  background: linear-gradient(90deg, #182c22 7%, #182c22e3 34%, #182c2230 66%, transparent 85%);
+}
+.hearthfront .enemy-end .stronghold-vignette {
+  background: linear-gradient(90deg, #302823 7%, #302823e3 34%, #30282330 66%, transparent 85%);
+}
+.hearthfront .stronghold-info {
+  position: relative;
+  z-index: 2;
+  padding: 22px 19px 0;
+  max-width: 64%;
+}
+.hearthfront .stronghold-owner {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  letter-spacing: 1px;
+  color: var(--fort-tint);
+  line-height: 1.5;
+}
+.hearthfront .stronghold-owner svg {
+  flex-shrink: 0;
+}
+.hearthfront .stronghold-info h3 {
+  font-size: clamp(18px, 1.7vw, 25px);
+  line-height: 1.1;
+  letter-spacing: -0.25px;
+  color: #efe8cc;
+  margin-top: 7px;
+  text-wrap: balance;
+}
+.hearthfront .stronghold-info p {
+  margin-top: 5px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #c4c6ae;
+}
+.hearthfront .stronghold-vitals {
+  position: relative;
+  z-index: 2;
+  width: min(220px, 56%);
+  padding: 16px 19px 18px;
+}
+.hearthfront .stronghold-health-numbers {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--fort-tint);
+  margin-bottom: 6px;
+}
+.hearthfront .stronghold-health-numbers > svg {
+  flex-shrink: 0;
+  fill: currentColor;
+  fill-opacity: 0.13;
+}
+.hearthfront .stronghold-health-numbers strong {
+  color: #f0ead2;
+  font-family: var(--font-display);
+  font-size: 23px;
+  font-weight: 400;
+  line-height: 1;
+}
+.hearthfront .stronghold-health-numbers small {
+  color: #b0b49a;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px;
+}
+.hearthfront .stronghold-health-numbers > span {
+  font-size: 10px;
+  letter-spacing: 0.8px;
+  margin-left: auto;
+  line-height: 1.3;
+  max-width: 54px;
+}
+.hearthfront .stronghold-health-track {
+  height: 6px;
+  background: #101811a8;
+  border: 1px solid #b7aa7140;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.hearthfront .stronghold-health-track > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #6c895b, #b4c58c);
+  box-shadow: 0 0 9px #95ab6760;
+  transition:
+    width 550ms ease-out,
+    background-color 550ms;
+}
+.hearthfront .enemy-end .stronghold-health-track > i {
+  background: linear-gradient(90deg, #956f51, #c6a06f);
+}
+.hearthfront .stronghold-condition {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  font-size: 10px;
+  color: #bac8a9;
+}
+.hearthfront .enemy-end .stronghold-condition {
+  color: #b9a88b;
+}
+.hearthfront .fort-battered .stronghold-art {
+  filter: saturate(0.72) sepia(0.12) brightness(0.88);
+}
+.hearthfront .fort-critical .stronghold-art,
+.hearthfront .fort-fallen .stronghold-art {
+  filter: saturate(0.48) sepia(0.3) brightness(0.64);
+}
+.hearthfront .stronghold-scene.fort-battered {
+  --fort-tint: #c6a35d;
+}
+.hearthfront .stronghold-scene.fort-critical,
+.hearthfront .stronghold-scene.fort-fallen {
+  --fort-tint: #d89464;
+  border-color: #a065427a;
+}
+.hearthfront .stronghold-scene.fort-battered .stronghold-health-track > i {
+  background: linear-gradient(90deg, #a88a46, #d6bc78);
+}
+.hearthfront .stronghold-scene.fort-critical .stronghold-health-track > i {
+  background: linear-gradient(90deg, #af6245, #e59861);
+}
+.hearthfront .stronghold-scene.fort-critical .stronghold-condition,
+.hearthfront .stronghold-scene.fort-fallen .stronghold-condition {
+  color: #e0a580;
+}
+.hearthfront .fort-cracks {
+  position: absolute;
+  right: 3%;
+  bottom: 0;
+  width: 55%;
+  height: 95%;
+  opacity: 0;
+  stroke: #191a11;
+  stroke-width: 1.3px;
+  filter: drop-shadow(1px 0 0 #bd865344);
+  transition: opacity 500ms;
+}
+.hearthfront .fort-battered .fort-cracks {
+  opacity: 0.4;
+}
+.hearthfront .fort-critical .fort-cracks,
+.hearthfront .fort-fallen .fort-cracks {
+  opacity: 0.75;
+}
+.hearthfront .fort-embers {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  height: 80%;
+  width: 60%;
+  opacity: 0;
+  overflow: hidden;
+  transition: opacity 500ms;
+}
+.hearthfront .fort-critical .fort-embers,
+.hearthfront .fort-fallen .fort-embers {
+  opacity: 1;
+}
+.hearthfront .fort-embers > i {
+  position: absolute;
+  left: calc(17% + var(--ember-index) * 11%);
+  bottom: -5px;
+  width: 2px;
+  height: 3px;
+  background: #efbd75;
+  border-radius: 50%;
+  box-shadow: 0 0 5px #e7a45e;
+  animation: hearthfront-fort-ember 4.8s linear infinite;
+  animation-delay: calc(var(--ember-index) * -0.73s);
+}
+@keyframes hearthfront-fort-ember {
+  0% {
+    transform: translate(0, 0) scale(1);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.65;
+  }
+  85% {
+    opacity: 0.3;
+  }
+  100% {
+    transform: translate(15px, -110px) scale(0.3);
+    opacity: 0;
+  }
+}
+.hearthfront .draw-pile {
+  --deck-paper: #c7ba91;
+  --deck-edge: #797256;
+  color: #a7b291;
+  align-self: center;
+  text-align: center;
+  padding: 0 11px;
+}
+.hearthfront .draw-pile-cards {
+  position: relative;
+  width: 76px;
+  height: 99px;
+  margin: 0 auto calc(var(--pile-depth) + 8px);
+}
+.hearthfront .deck-layer,
+.hearthfront .deck-back {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--deck-edge);
+  border-radius: 5px;
+}
+.hearthfront .deck-layer {
+  background: var(--deck-paper);
+  box-shadow:
+    inset 0 -2px 0 #665d4225,
+    1px 2px 2px #00000029;
+}
+.hearthfront .deck-back {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background:
+    repeating-linear-gradient(45deg, #c8ac6810 0 1px, transparent 1px 6px),
+    linear-gradient(140deg, #345443, #193b2d 45%, #172e24);
+  color: #c4af71;
+  border-color: #ac9562;
+  box-shadow:
+    inset 0 0 0 3px #213629,
+    inset 0 0 0 4px #b7a36750,
+    0 3px 9px #00000055;
+}
+.hearthfront .enemy-deck .deck-back {
+  background:
+    repeating-linear-gradient(45deg, #c8ac6810 0 1px, transparent 1px 6px),
+    linear-gradient(140deg, #634839, #3a2926 45%, #322722);
+  box-shadow:
+    inset 0 0 0 3px #3a2b23,
+    inset 0 0 0 4px #b7a36750,
+    0 3px 9px #00000055;
+}
+.hearthfront .deck-crest {
+  width: 46px;
+  height: 58px;
+}
+.hearthfront .deck-back-wordmark {
+  font-size: 8px;
+  letter-spacing: 0.45px;
+  line-height: 1.1;
+  margin-top: 4px;
+  color: #c3b081;
+}
+.hearthfront .deck-corner {
+  position: absolute;
+  color: #bda771;
+  font-size: 8px;
+  line-height: 1;
+}
+.hearthfront .corner-top {
+  top: 8px;
+  left: 8px;
+}
+.hearthfront .corner-bottom {
+  bottom: 8px;
+  right: 8px;
+}
+.hearthfront .draw-pile-count {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.hearthfront .draw-pile-count b {
+  font: 21px/1 var(--font-display);
+  color: #e6d8ae;
+}
+.hearthfront .draw-pile-count span {
+  font-size: 12px;
+  color: #bec4ab;
+}
+.hearthfront .draw-pile-label {
+  display: block;
+  margin-top: 5px;
+  font-size: 10px;
+  letter-spacing: 0.6px;
+  line-height: 1.35;
+  color: #bbc4a4;
+}
+.hearthfront .enemy-deck .draw-pile-label,
+.hearthfront .enemy-deck .draw-pile-count span {
+  color: #c8b89b;
+}
+.hearthfront .empty-deck-outline {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 9px;
+  border: 1px dashed #b4a26a50;
+  border-radius: 5px;
+  color: #9ca88566;
+  background: #0b1d1550;
+}
+.hearthfront .empty-deck-outline > span {
+  font-size: 10px;
+  letter-spacing: 1.4px;
+}
+.hearthfront .draw-pile.is-empty .draw-pile-count b {
+  color: #a5a68d;
+}
+.hearthfront .battle-board-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #b19a6170 #0c211930;
+  padding: 15px 0;
+  margin: 1px 0;
+}
+.hearthfront .battle-board-scroll:focus-visible {
+  outline: 1px solid #b9a26a;
+  outline-offset: -2px;
+  border-radius: 4px;
+}
+.hearthfront .battle-board {
+  min-width: 680px;
+  padding: 0 4px;
+}
+.hearthfront .battlefield .battle-lanes {
+  gap: clamp(12px, 2vw, 22px);
+  max-width: 830px;
+}
+.hearthfront .battlefield .lane {
+  min-width: 0;
+  padding: 5px 5px 8px;
+  border: 1px solid #ae9b6640;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #ffffff04, #00000017);
+  box-shadow: inset 0 0 16px #0c1e1450;
+}
+.hearthfront .battlefield .enemy-lanes .lane {
+  background: linear-gradient(180deg, #83593c12, #0000001a);
+  border-color: #b7957040;
+}
+.hearthfront .battlefield .lane .lane-label {
+  color: #bdba91;
+  font-size: 10px;
+  letter-spacing: 2px;
+  margin: 5px 0 9px;
+}
+.hearthfront .battlefield .player-lanes .lane-label {
+  margin: 10px 0 1px;
+}
+.hearthfront .battlefield .lane .lane-empty {
+  min-height: 295px;
+  max-width: none;
+  border: 1px dashed #a2ae7860;
+  color: #a3b18a;
+  background: radial-gradient(ellipse at center, #5d754229, transparent 70%), #15281b55;
+}
+.hearthfront .battlefield .enemy-lanes .lane-empty {
+  color: #a89b80;
+  border-color: #a9926960;
+  background: radial-gradient(ellipse at center, #92704519, transparent 70%), #271f1a55;
+}
+.hearthfront .battlefield .lane .lane-empty:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.hearthfront .battlefield .lane .lane-empty > small {
+  font-size: 11px;
+  letter-spacing: 0.2px;
+}
+.hearthfront .battlefield .lane.placeable .lane-empty {
+  border: 1px dashed #dbbd6e;
+  background: #8d81432b;
+  color: #f1d590;
+  box-shadow: inset 0 0 35px #a2933623;
+  cursor: pointer;
+}
+.hearthfront .battlefield .lane.placeable {
+  border-color: #ceaf705c;
+}
+.hearthfront .battlefield .lane.attachable {
+  border-color: #dfc172a6;
+  box-shadow: inset 0 0 15px #ad96521a;
+}
+.hearthfront .battlefield .battle-divider {
+  margin: 16px auto;
+  max-width: 815px;
+  gap: 14px;
+}
+.hearthfront .battlefield .battle-divider > span {
+  background: linear-gradient(90deg, transparent, #bcaa635c, transparent);
+}
+.hearthfront .battlefield .battle-divider > div {
+  color: #c1b58e;
+  font-size: 10px;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+}
+.hearthfront .battlefield .orders {
+  max-width: none;
+  margin-top: 8px;
+}
+.hearthfront .battlefield .orders > select {
+  border-color: #ad9f606b;
+  color: #d0d4b5;
+  background: #233825;
+  font-size: 11px;
+  padding: 8px 19px 8px 9px;
+}
+.hearthfront .battlefield .orders > select option {
+  background: #233825;
+  color: #efead0;
+}
+.hearthfront .battlefield .orders > svg {
+  color: #beb589;
+  width: 11px;
+  right: 6px;
+}
+.hearthfront .battlefield .last-order {
+  font-size: 10px;
+  min-height: 13px;
+  color: #b9ad93;
+  margin-top: 8px;
+}
+.hearthfront .battlefield .undo-place {
+  color: #b9c29e;
+  font-size: 10px;
+}
+.hearthfront .battlefield .attached-item {
+  color: #e0cf98;
+  border-color: #af986444;
+  background: #9c87552b;
+  font-size: 10px;
+}
+.hearthfront .battlefield.revealing::after {
+  background: #12261ade;
+  color: #e7d29b;
+  font-size: 12px;
+  letter-spacing: 2px;
+}
+.hearthfront .hand-draw-rule {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: -3px 0 12px;
+  font-size: 11px;
+  line-height: 1.7;
+  color: #8a8b76;
+}
+.hearthfront .hand-draw-rule > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: #ab925b;
+}
+.hearthfront[data-hf-width~='max1100'] .fort-end {
+  grid-template-columns: minmax(0, 1fr) 86px;
+  gap: 11px;
+}
+.hearthfront[data-hf-width~='max1100'] .stronghold-info {
+  padding-left: 14px;
+  max-width: 78%;
+}
+.hearthfront[data-hf-width~='max1100'] .stronghold-info h3 {
+  font-size: 20px;
+}
+.hearthfront[data-hf-width~='max1100'] .stronghold-vitals {
+  padding-left: 14px;
+  width: 57%;
+}
+.hearthfront[data-hf-width~='max1100'] .stronghold-owner {
+  font-size: 10px;
+  letter-spacing: 1.1px;
+}
+.hearthfront[data-hf-width~='max1100'] .draw-pile {
+  padding: 0 4px;
+}
+.hearthfront[data-hf-width~='max1100'] .draw-pile-cards {
+  width: 65px;
+  height: 86px;
+}
+.hearthfront[data-hf-width~='max1100'] .deck-crest {
+  width: 40px;
+  height: 49px;
+}
+.hearthfront[data-hf-width~='max1100'] .deck-back-wordmark {
+  font-size: 8px;
+  letter-spacing: 0.45px;
+}
+.hearthfront[data-hf-width~='max1100'] .draw-pile-count b {
+  font-size: 20px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-stage .battlefield {
+  padding: 12px;
+  border-radius: 7px;
+}
+.hearthfront[data-hf-width~='max740'] .fort-end {
+  grid-template-columns: minmax(0, 1fr) 82px;
+  gap: 12px;
+}
+.hearthfront[data-hf-width~='max740'] .enemy-end {
+  padding-bottom: 13px;
+}
+.hearthfront[data-hf-width~='max740'] .player-end {
+  padding-top: 13px;
+}
+.hearthfront[data-hf-width~='max740'] .stronghold-scene {
+  min-height: 185px;
+}
+.hearthfront[data-hf-width~='max740'] .stronghold-art {
+  width: 78%;
+  opacity: 0.83;
+}
+.hearthfront[data-hf-width~='max740'] .stronghold-info {
+  max-width: 84%;
+  padding: 13px 12px 0;
+}
+.hearthfront[data-hf-width~='max740'] .stronghold-info h3 {
+  font-size: 20px;
+  max-width: 165px;
+}
+.hearthfront[data-hf-width~='max740'] .stronghold-info p {
+  max-width: 150px;
+  font-size: 11px;
+  margin-top: 6px;
+}
+.hearthfront[data-hf-width~='max740'] .stronghold-vitals {
+  width: 67%;
+  max-width: 170px;
+  padding: 14px 12px 12px;
+}
+.hearthfront[data-hf-width~='max740'] .stronghold-health-numbers strong {
+  font-size: 22px;
+}
+.hearthfront[data-hf-width~='max740'] .stronghold-health-numbers > span {
+  display: none;
+}
+.hearthfront[data-hf-width~='max740'] .stronghold-health-numbers > svg {
+  width: 13px;
+}
+.hearthfront[data-hf-width~='max740'] .stronghold-health-numbers small {
+  font-size: 12px;
+}
+.hearthfront[data-hf-width~='max740'] .stronghold-condition {
+  font-size: 10px;
+}
+.hearthfront[data-hf-width~='max740'] .stronghold-vignette {
+  background: linear-gradient(90deg, #182c22e0, #182c2290 45%, #182c2205 100%);
+}
+.hearthfront[data-hf-width~='max740'] .enemy-end .stronghold-vignette {
+  background: linear-gradient(90deg, #302823e0, #30282390 45%, #30282305 100%);
+}
+.hearthfront[data-hf-width~='max740'] .draw-pile-cards {
+  width: 61px;
+  height: 81px;
+}
+.hearthfront[data-hf-width~='max740'] .deck-crest {
+  width: 37px;
+  height: 45px;
+}
+.hearthfront[data-hf-width~='max740'] .deck-corner {
+  font-size: 8px;
+}
+.hearthfront[data-hf-width~='max740'] .draw-pile-label {
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+.hearthfront[data-hf-width~='max740'] .draw-pile-count {
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.hearthfront[data-hf-width~='max740'] .draw-pile-count b {
+  font-size: 21px;
+}
+.hearthfront[data-hf-width~='max740'] .draw-pile-count span {
+  font-size: 12px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-board-scroll {
+  padding: 10px 0;
+}
+.hearthfront[data-hf-width~='max740'] .battle-board {
+  min-width: 680px;
+}
+.hearthfront[data-hf-width~='max740'] .battlefield .battle-lanes {
+  gap: 15px;
+}
+.hearthfront[data-hf-width~='max740'] .battlefield .lane {
+  padding: 5px 5px 8px;
+}
+.hearthfront[data-hf-width~='max740'] .battlefield .lane .lane-empty {
+  min-height: 295px;
+}
+.hearthfront[data-hf-width~='max740'] .battlefield .lane .lane-label {
+  font-size: 10px;
+}
+.hearthfront[data-hf-width~='max740'] .battlefield .orders > select {
+  font-size: 11px;
+}
+.hearthfront[data-hf-width~='max740'] .battlefield .last-order {
+  font-size: 10px;
+}
+.hearthfront[data-hf-width~='max740'] .hand-draw-rule {
+  font-size: 11px;
+  margin-bottom: 10px;
+}
+.hearthfront[data-hf-width~='max420'] .battle-stage .battlefield {
+  padding: 10px;
+}
+.hearthfront[data-hf-width~='max420'] .fort-end {
+  grid-template-columns: minmax(0, 1fr) 65px;
+  gap: 9px;
+}
+.hearthfront[data-hf-width~='max420'] .stronghold-scene {
+  min-height: 185px;
+}
+.hearthfront[data-hf-width~='max420'] .stronghold-info {
+  max-width: 95%;
+  padding-top: 12px;
+}
+.hearthfront[data-hf-width~='max420'] .stronghold-info h3 {
+  font-size: 18px;
+  max-width: 150px;
+}
+.hearthfront[data-hf-width~='max420'] .stronghold-owner {
+  font-size: 10px;
+  letter-spacing: 0.4px;
+  gap: 4px;
+}
+.hearthfront[data-hf-width~='max420'] .stronghold-owner > svg {
+  width: 10px;
+}
+.hearthfront[data-hf-width~='max420'] .stronghold-info p {
+  font-size: 11px;
+}
+.hearthfront[data-hf-width~='max420'] .stronghold-vitals {
+  width: 76%;
+  padding-top: 13px;
+  padding-bottom: 11px;
+}
+.hearthfront[data-hf-width~='max420'] .stronghold-health-numbers strong {
+  font-size: 21px;
+}
+.hearthfront[data-hf-width~='max420'] .draw-pile {
+  padding: 0;
+}
+.hearthfront[data-hf-width~='max420'] .draw-pile-cards {
+  width: 52px;
+  height: 82px;
+}
+.hearthfront[data-hf-width~='max420'] .deck-crest {
+  width: 32px;
+  height: 39px;
+}
+.hearthfront[data-hf-width~='max420'] .deck-back-wordmark {
+  font-size: 8px;
+  letter-spacing: 0.45px;
+}
+.hearthfront[data-hf-width~='max420'] .draw-pile-count b {
+  font-size: 20px;
+}
+.hearthfront[data-hf-width~='max420'] .draw-pile-count span {
+  font-size: 12px;
+}
+.hearthfront[data-hf-width~='max420'] .draw-pile-label {
+  font-size: 10px;
+  letter-spacing: 0.8px;
+}
+.hearthfront[data-hf-width~='max420'] .stronghold-art {
+  width: 90%;
+  object-position: right bottom;
+}
+.hearthfront[data-hf-width~='max420'] .empty-deck-outline {
+  gap: 7px;
+}
+.hearthfront[data-hf-width~='max420'] .empty-deck-outline > svg {
+  width: 19px;
+}
+.hearthfront[data-hf-width~='max420'] .empty-deck-outline > span {
+  font-size: 10px;
+}
+.hearthfront[data-hf-width~='max420'] .battlefield.revealing::after {
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hearthfront .fort-embers > i {
+    animation: none;
+    opacity: 0;
+  }
+  .hearthfront .stronghold-art,
+  .hearthfront .fort-cracks,
+  .hearthfront .fort-embers,
+  .hearthfront .stronghold-health-track > i {
+    transition: none;
+  }
+}
+
+/* A field journal: dark cover, warm paper, and comfortably legible event text. */
+.hearthfront .battle-layout .combat-history {
+  border-color: #b4a17b;
+  border-radius: 7px;
+  background: #f2ead9;
+  box-shadow:
+    0 4px 14px #3c33250a,
+    inset 0 0 0 3px #fff8e855;
+}
+.hearthfront .battle-layout .combat-history > header {
+  padding: 18px 15px 10px;
+  gap: 8px;
+  color: #c9b07b;
+  background: linear-gradient(110deg, #223b2d, #1a3025);
+}
+.hearthfront .battle-layout .combat-history h3 {
+  font-size: 21px;
+  color: #f0e6c8;
+  letter-spacing: -0.25px;
+}
+.hearthfront .battle-layout .combat-history > header > span {
+  font-size: 10px;
+  color: #bcbea1;
+}
+.hearthfront .battle-layout .combat-history-intro {
+  background: #1c3226;
+  padding: 0 15px 17px;
+  color: #b8c0a6;
+  font-size: 11px;
+  line-height: 1.7;
+  border-bottom: 2px solid #aa8e54;
+}
+.hearthfront .battle-layout .combat-history-scroll {
+  scrollbar-color: #b7a885 #e8dfcb;
+  background: linear-gradient(90deg, #e7ddc930, #fff9e950 20%, #f2ead9 95%);
+}
+.hearthfront .battle-layout .combat-round {
+  border-color: #c9b99466;
+}
+.hearthfront .battle-layout .combat-round-toggle {
+  background: linear-gradient(90deg, #e5dbc4, #ede4d1);
+  color: #425840;
+  padding: 13px 15px;
+  border-bottom: 1px solid #cfbf9d60;
+}
+.hearthfront .battle-layout .combat-round-toggle:hover {
+  background: #e4d7bb;
+}
+.hearthfront .battle-layout .combat-round-toggle strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+.hearthfront .battle-layout .combat-round-toggle span {
+  font-size: 11px;
+  color: #857455;
+}
+.hearthfront .battle-layout .combat-events {
+  padding: 0 14px;
+}
+.hearthfront .battle-layout .combat-entry {
+  padding: 16px 0;
+  border-color: #cabc9d66;
+  gap: 9px;
+}
+.hearthfront .battle-layout .combat-event-icon {
+  color: #9a895e;
+}
+.hearthfront .battle-layout .combat-attack .combat-event-icon,
+.hearthfront .battle-layout .combat-death .combat-event-icon {
+  color: #a06043;
+}
+.hearthfront .battle-layout .combat-rest .combat-event-icon,
+.hearthfront .battle-layout .combat-item .combat-event-icon {
+  color: #718047;
+}
+.hearthfront .battle-layout .combat-event-meta {
+  font-size: 10px;
+  letter-spacing: 0.4px;
+  color: #8c7d60;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-bottom: 7px;
+}
+.hearthfront .battle-layout .combat-event-meta > span:first-child {
+  color: #637c4b;
+  font-weight: 600;
+}
+.hearthfront .battle-layout .combat-event-meta > .enemy-event:first-child {
+  color: #9c664b;
+}
+.hearthfront .battle-layout .combat-event-title {
+  font-size: 12px;
+  color: #3e4e37;
+  line-height: 1.65;
+}
+.hearthfront .battle-layout .combat-event-detail {
+  font-size: 11px;
+  color: #86785d;
+  line-height: 1.7;
+}
+.hearthfront .battle-layout .combat-health-change {
+  background: #e2e6cd;
+  color: #607448;
+  border: 1px solid #c3caa469;
+  padding: 4px 7px;
+  font-size: 11px;
+  margin-top: 8px;
+}
+.hearthfront .battle-layout .combat-health-change.damage {
+  background: #eddcc6;
+  color: #9b6446;
+  border-color: #d4b39166;
+}
+.hearthfront .battle-layout .combat-mitigation {
+  font-size: 10px;
+  line-height: 1.8;
+  color: #9b7e42;
+}
+.hearthfront .battle-layout .combat-history-empty {
+  padding: 32px 20px;
+  color: #a28b57;
+}
+.hearthfront .battle-layout .combat-history-empty strong {
+  font-size: 13px;
+  color: #546747;
+}
+.hearthfront .battle-layout .combat-history-empty p,
+.hearthfront .battle-layout .combat-empty-round {
+  font-size: 12px;
+  color: #928165;
+}
+.hearthfront .battle-stage .combat-recap {
+  border-color: #687752;
+  border-left: 3px solid #c7a366;
+  border-radius: 5px;
+  padding: 14px 17px;
+  background: linear-gradient(105deg, #122d26, #203c2f);
+  color: #d9bd7f;
+  box-shadow:
+    inset 0 1px #ffffff0d,
+    0 2px 8px #0b251314;
+}
+.hearthfront .battle-stage .combat-recap strong {
+  font: 18px/1.2 var(--font-display);
+  color: #f3ecd6;
+}
+.hearthfront .battle-stage .combat-recap p {
+  font-size: 11px;
+  line-height: 1.7;
+  color: #bccbb0;
+  margin-top: 6px;
+}
+.hearthfront .battle-stage .combat-recap .text-button {
+  font-size: 11px;
+  color: #edd8a5;
+  gap: 7px;
+  padding: 1px 7px;
+  border: 1px solid #c7a66b70;
+  border-radius: 4px;
+  background: #d0bb7d0d;
+  line-height: 1.2;
+}
+.hearthfront .battle-stage .combat-recap .text-button:hover {
+  border-color: #d9be82;
+  background: #c5a46526;
+  color: #fff1ce;
+}
+.hearthfront .battle-stage .combat-recap .text-button:focus-visible {
+  outline: 2px solid #f0d493;
+  outline-offset: 2px;
+}
+.hearthfront[data-hf-width~='max1100'] .battle-layout .combat-history h3 {
+  font-size: 18px;
+}
+.hearthfront[data-hf-width~='max1100'] .battle-layout .combat-history > header {
+  padding-inline: 12px;
+  gap: 6px;
+}
+.hearthfront[data-hf-width~='max1100'] .battle-layout .combat-history > header > svg {
+  width: 15px;
+}
+.hearthfront[data-hf-width~='max740'] .stronghold-info p {
+  font-size: 10px;
+}
+.hearthfront[data-hf-width~='max740'] .stronghold-health-numbers small {
+  font-size: 11px;
+}
+.hearthfront[data-hf-width~='max740'] .stronghold-owner {
+  letter-spacing: 0.55px;
+}
+.hearthfront[data-hf-width~='max740'] .stronghold-vitals {
+  width: 78%;
+}
+.hearthfront[data-hf-width~='max740'] .draw-pile-label {
+  letter-spacing: 0.4px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-layout .combat-history > header > span,
+.hearthfront[data-hf-width~='max740'] .battle-layout .combat-round-toggle span {
+  font-size: 11px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-stage .combat-recap {
+  padding: 13px 14px;
+}

@@ -1,0 +1,580 @@
+{
+  "assets": [
+    {
+      "edition": "oddwick",
+      "name": "Harry the Hot Dog",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/harry-the-hot-dog.webp"
+    },
+    {
+      "edition": "oddwick",
+      "name": "Meatball Jones",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/meatball-jones.webp"
+    },
+    {
+      "edition": "oddwick",
+      "name": "Dinky the Donut",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/dinky-the-donut.webp"
+    },
+    {
+      "edition": "oddwick",
+      "name": "Cheese Face",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/cheese-face.webp"
+    },
+    {
+      "edition": "oddwick",
+      "name": "Uncle Umbrella",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/uncle-umbrella.webp"
+    },
+    {
+      "edition": "oddwick",
+      "name": "Pudding Pete",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/pudding-pete.webp"
+    },
+    {
+      "edition": "oddwick",
+      "name": "Barry the Banana",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/barry-the-banana.webp"
+    },
+    {
+      "edition": "oddwick",
+      "name": "Velvet Vivienne",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/velvet-vivienne.webp"
+    },
+    {
+      "edition": "oddwick",
+      "name": "Professor Pickle",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/professor-pickle.webp"
+    },
+    {
+      "edition": "oddwick",
+      "name": "Pixel Penny",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/pixel-penny.webp"
+    },
+    {
+      "edition": "oddwick",
+      "name": "Sir Sofa",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/sir-sofa.webp"
+    },
+    {
+      "edition": "oddwick",
+      "name": "Madame Macaroni",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/madame-macaroni.webp"
+    },
+    {
+      "edition": "oddwick",
+      "name": "The Marshmallow Marquis",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/the-marshmallow-marquis.webp"
+    },
+    {
+      "edition": "oddwick",
+      "name": "King Casserole",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/king-casserole.webp"
+    },
+    {
+      "edition": "oddwick",
+      "name": "Morris the Mug",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/morris-the-mug.webp"
+    },
+    {
+      "edition": "oddwick",
+      "name": "Lady Lollipop",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/lady-lollipop.webp"
+    },
+    {
+      "edition": "oddwick",
+      "name": "Bert the Biscuit",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/bert-the-biscuit.webp"
+    },
+    {
+      "edition": "oddwick",
+      "name": "Gloria Glitterbrain",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/gloria-glitterbrain.webp"
+    },
+    {
+      "edition": "oddwick",
+      "name": "Randy the Radish",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/randy-the-radish.webp"
+    },
+    {
+      "edition": "oddwick",
+      "name": "Mildred Moonspoon",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/mildred-moonspoon.webp"
+    },
+    {
+      "edition": "oddwick",
+      "name": "Wobble Walter",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/wobble-walter.webp"
+    },
+    {
+      "edition": "oddwick",
+      "name": "Neil the Napkin",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/neil-the-napkin.webp"
+    },
+    {
+      "edition": "oddwick",
+      "name": "Tessa Teacup",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/tessa-teacup.webp"
+    },
+    {
+      "edition": "oddwick",
+      "name": "Captain Croissant",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/captain-croissant.webp"
+    },
+    {
+      "edition": "oddwick",
+      "name": "Dr. Dottie Dumpling",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/dr-dottie-dumpling.webp"
+    },
+    {
+      "edition": "oddwick",
+      "name": "Louie the Lava Lamp",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/louie-the-lava-lamp.webp"
+    },
+    {
+      "edition": "oddwick",
+      "name": "Count Crouton",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/count-crouton.webp"
+    },
+    {
+      "edition": "oddwick",
+      "name": "Duchess Doodle",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/duchess-doodle.webp"
+    },
+    {
+      "edition": "oddwick",
+      "name": "The Grand Flan",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/the-grand-flan.webp"
+    },
+    {
+      "edition": "oddwick",
+      "name": "Suspicious Soup",
+      "type": "item",
+      "asset": "public/static/hearthfront/images/items/suspicious-soup.webp"
+    },
+    {
+      "edition": "oddwick",
+      "name": "Pepper Pop",
+      "type": "item",
+      "asset": "public/static/hearthfront/images/items/pepper-pop.webp"
+    },
+    {
+      "edition": "oddwick",
+      "name": "Porcelain Promise",
+      "type": "item",
+      "asset": "public/static/hearthfront/images/items/porcelain-promise.webp"
+    },
+    {
+      "edition": "starfall",
+      "name": "Blip the Arrival",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/blip-the-arrival.webp"
+    },
+    {
+      "edition": "starfall",
+      "name": "Gloop Gardener",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/gloop-gardener.webp"
+    },
+    {
+      "edition": "starfall",
+      "name": "Zippy Zog",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/zippy-zog.webp"
+    },
+    {
+      "edition": "starfall",
+      "name": "Moss Moonling",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/moss-moonling.webp"
+    },
+    {
+      "edition": "starfall",
+      "name": "Orb the Tourist",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/orb-the-tourist.webp"
+    },
+    {
+      "edition": "starfall",
+      "name": "Puddle Pilot",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/puddle-pilot.webp"
+    },
+    {
+      "edition": "starfall",
+      "name": "Fizz Bix",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/fizz-bix.webp"
+    },
+    {
+      "edition": "starfall",
+      "name": "Nova Nyx",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/nova-nyx.webp"
+    },
+    {
+      "edition": "starfall",
+      "name": "Kelp from Kepler",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/kelp-from-kepler.webp"
+    },
+    {
+      "edition": "starfall",
+      "name": "Dr. Lyra Lens",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/dr-lyra-lens.webp"
+    },
+    {
+      "edition": "starfall",
+      "name": "Crater Carl",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/crater-carl.webp"
+    },
+    {
+      "edition": "starfall",
+      "name": "Vesper Voidseer",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/vesper-voidseer.webp"
+    },
+    {
+      "edition": "starfall",
+      "name": "The Nebula Nanny",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/the-nebula-nanny.webp"
+    },
+    {
+      "edition": "starfall",
+      "name": "Emperor Eclipse",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/emperor-eclipse.webp"
+    },
+    {
+      "edition": "starfall",
+      "name": "Tilt the Tinkerer",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/tilt-the-tinkerer.webp"
+    },
+    {
+      "edition": "starfall",
+      "name": "Admiral Azura",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/admiral-azura-v2.webp"
+    },
+    {
+      "edition": "starfall",
+      "name": "Pebble Probe",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/pebble-probe.webp"
+    },
+    {
+      "edition": "starfall",
+      "name": "Stella Spore",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/stella-spore.webp"
+    },
+    {
+      "edition": "starfall",
+      "name": "Wriggle Watt",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/wriggle-watt.webp"
+    },
+    {
+      "edition": "starfall",
+      "name": "Bubbles Bellatrix",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/bubbles-bellatrix.webp"
+    },
+    {
+      "edition": "starfall",
+      "name": "Sproutnik",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/sproutnik.webp"
+    },
+    {
+      "edition": "starfall",
+      "name": "Flop the Faraway",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/flop-the-faraway.webp"
+    },
+    {
+      "edition": "starfall",
+      "name": "Mira Meteor",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/mira-meteor.webp"
+    },
+    {
+      "edition": "starfall",
+      "name": "Captain Quasar",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/captain-quasar.webp"
+    },
+    {
+      "edition": "starfall",
+      "name": "Professor Parallax",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/professor-parallax.webp"
+    },
+    {
+      "edition": "starfall",
+      "name": "Rubble Rover",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/rubble-rover.webp"
+    },
+    {
+      "edition": "starfall",
+      "name": "The Comet Corsair",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/the-comet-corsair.webp"
+    },
+    {
+      "edition": "starfall",
+      "name": "Matriarch Mycelia",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/matriarch-mycelia.webp"
+    },
+    {
+      "edition": "starfall",
+      "name": "Aster the Infinite",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/aster-the-infinite.webp"
+    },
+    {
+      "edition": "starfall",
+      "name": "Nebula Nectar",
+      "type": "item",
+      "asset": "public/static/hearthfront/images/items/nebula-nectar.webp"
+    },
+    {
+      "edition": "starfall",
+      "name": "Comet Concentrate",
+      "type": "item",
+      "asset": "public/static/hearthfront/images/items/comet-concentrate.webp"
+    },
+    {
+      "edition": "starfall",
+      "name": "Orbit Veil",
+      "type": "item",
+      "asset": "public/static/hearthfront/images/items/orbit-veil.webp"
+    },
+    {
+      "edition": "neon-nexus",
+      "name": "Beep the Intern",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/beep-the-intern.webp"
+    },
+    {
+      "edition": "neon-nexus",
+      "name": "Compost Bot",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/compost-bot.webp"
+    },
+    {
+      "edition": "neon-nexus",
+      "name": "Splash Cache",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/splash-cache.webp"
+    },
+    {
+      "edition": "neon-nexus",
+      "name": "Patch the Medic",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/patch-the-medic.webp"
+    },
+    {
+      "edition": "neon-nexus",
+      "name": "Toast 2000",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/toast-2000.webp"
+    },
+    {
+      "edition": "neon-nexus",
+      "name": "Buffer Betty",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/buffer-betty.webp"
+    },
+    {
+      "edition": "neon-nexus",
+      "name": "Cable Carl",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/cable-carl.webp"
+    },
+    {
+      "edition": "neon-nexus",
+      "name": "Ruby Runtime",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/ruby-runtime.webp"
+    },
+    {
+      "edition": "neon-nexus",
+      "name": "Fern Firmware",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/fern-firmware.webp"
+    },
+    {
+      "edition": "neon-nexus",
+      "name": "Ada Overclock",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/ada-overclock.webp"
+    },
+    {
+      "edition": "neon-nexus",
+      "name": "Bulkhead Bob",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/bulkhead-bob.webp"
+    },
+    {
+      "edition": "neon-nexus",
+      "name": "Oracle Omega",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/oracle-omega.webp"
+    },
+    {
+      "edition": "neon-nexus",
+      "name": "Mother Mainframe",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/mother-mainframe.webp"
+    },
+    {
+      "edition": "neon-nexus",
+      "name": "The Singularity Smith",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/the-singularity-smith.webp"
+    },
+    {
+      "edition": "neon-nexus",
+      "name": "Ping the Custodian",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/ping-the-custodian.webp"
+    },
+    {
+      "edition": "neon-nexus",
+      "name": "Warden Verdant",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/warden-verdant.webp"
+    },
+    {
+      "edition": "neon-nexus",
+      "name": "Floppy Frank",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/floppy-frank.webp"
+    },
+    {
+      "edition": "neon-nexus",
+      "name": "Dr. Daisy Debug",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/dr-daisy-debug.webp"
+    },
+    {
+      "edition": "neon-nexus",
+      "name": "Cinder Sprocket",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/cinder-sprocket.webp"
+    },
+    {
+      "edition": "neon-nexus",
+      "name": "Vera Variables",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/vera-variables.webp"
+    },
+    {
+      "edition": "neon-nexus",
+      "name": "Sprig Processor",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/sprig-processor.webp"
+    },
+    {
+      "edition": "neon-nexus",
+      "name": "Wally Wi-Fi",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/wally-wifi.webp"
+    },
+    {
+      "edition": "neon-nexus",
+      "name": "Celeste Chrome",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/celeste-chrome.webp"
+    },
+    {
+      "edition": "neon-nexus",
+      "name": "Captain Kernel",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/captain-kernel.webp"
+    },
+    {
+      "edition": "neon-nexus",
+      "name": "Quantum Quinn",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/quantum-quinn.webp"
+    },
+    {
+      "edition": "neon-nexus",
+      "name": "Rocket Rivet",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/rocket-rivet.webp"
+    },
+    {
+      "edition": "neon-nexus",
+      "name": "The Firewall Duke",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/the-firewall-duke.webp"
+    },
+    {
+      "edition": "neon-nexus",
+      "name": "Archivist Ivy",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/archivist-ivy.webp"
+    },
+    {
+      "edition": "neon-nexus",
+      "name": "Nexus Nine",
+      "type": "character",
+      "asset": "public/static/hearthfront/images/characters/nexus-nine.webp"
+    },
+    {
+      "edition": "neon-nexus",
+      "name": "Repair Gel",
+      "type": "item",
+      "asset": "public/static/hearthfront/images/items/repair-gel.webp"
+    },
+    {
+      "edition": "neon-nexus",
+      "name": "Overclock Cell",
+      "type": "item",
+      "asset": "public/static/hearthfront/images/items/overclock-cell.webp"
+    },
+    {
+      "edition": "neon-nexus",
+      "name": "Backup Barrier",
+      "type": "item",
+      "asset": "public/static/hearthfront/images/items/backup-barrier.webp"
+    }
+  ]
+}

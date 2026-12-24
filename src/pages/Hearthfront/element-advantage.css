@@ -1,0 +1,131 @@
+/* Element cues explain attack power; they never stand in for the HP counter. */
+.hearthfront .element-advantage-status,
+.hearthfront .element-advantage-history,
+.hearthfront .element-advantage-cue,
+.hearthfront .element-advantage-recap {
+  --element-cue-color: #e9c77f;
+}
+
+.hearthfront .element-advantage-history[data-element='water'],
+.hearthfront .element-advantage-cue[data-element='water'] {
+  --element-cue-color: #a2e4f2;
+}
+
+.hearthfront .element-advantage-history[data-element='fire'],
+.hearthfront .element-advantage-cue[data-element='fire'] {
+  --element-cue-color: #ffc296;
+}
+
+.hearthfront .element-advantage-history[data-element='nature'],
+.hearthfront .element-advantage-cue[data-element='nature'] {
+  --element-cue-color: #c1e7a1;
+}
+
+.hearthfront .element-advantage-history[data-element='lightning'],
+.hearthfront .element-advantage-cue[data-element='lightning'] {
+  --element-cue-color: #dfc2ff;
+}
+
+.hearthfront .element-advantage-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 7px;
+  margin-top: 5px;
+  color: var(--element-cue-color);
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.hearthfront .element-advantage-status > span {
+  color: #d2d9cf;
+  font-size: 10px;
+}
+
+.hearthfront .element-advantage-cue {
+  position: absolute;
+  /* Above the replay status wash that now covers the card. */
+  z-index: 25;
+  left: 50%;
+  top: calc(var(--replay-label-center, 50%) + 25px);
+  width: max-content;
+  max-width: calc(100% - 10px);
+  padding: 6px 8px;
+  border: 1px solid color-mix(in srgb, var(--element-cue-color), transparent 48%);
+  border-radius: 7px;
+  background: #10221cf2;
+  color: var(--element-cue-color);
+  box-shadow: 0 3px 13px #0009;
+  transform: translateX(-50%);
+  text-align: center;
+  pointer-events: none;
+}
+
+.hearthfront .element-advantage-cue b,
+.hearthfront .element-advantage-history strong {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.hearthfront .element-advantage-cue small {
+  display: block;
+  margin-top: 2px;
+  color: #e0e7dc;
+  font-size: 9px;
+  line-height: 1.3;
+}
+
+.hearthfront .element-advantage-history {
+  display: grid;
+  gap: 3px;
+  margin: 7px 0;
+  padding: 7px 9px;
+  border-left: 2px solid var(--element-cue-color);
+  border-radius: 0 5px 5px 0;
+  background: #10251f;
+  box-shadow: inset 0 0 0 1px #ffffff0c;
+  color: var(--element-cue-color);
+}
+
+.hearthfront .element-advantage-history strong {
+  justify-content: flex-start;
+}
+
+.hearthfront .element-advantage-history > span {
+  color: #c6cebd;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.hearthfront .battle-page .combat-recap .element-advantage-recap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin-top: 5px;
+  color: var(--element-cue-color);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.hearthfront .element-advantage-recap > span {
+  color: #c6cebd;
+  font-size: 10px;
+}
+
+.hearthfront[data-hf-width~='max740'] .element-advantage-cue {
+  top: calc(var(--replay-label-center, 50%) + 22px);
+  padding: 5px 6px;
+}
+
+.hearthfront[data-hf-width~='max740'] .element-advantage-cue b {
+  font-size: 10px;
+}
+
+.hearthfront[data-hf-width~='max740'] .element-advantage-cue b svg {
+  display: none;
+}

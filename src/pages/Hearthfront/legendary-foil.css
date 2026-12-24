@@ -1,0 +1,261 @@
+/* Legendary foil follows the card's element. All effects are background paint,
+   so the collection, hand, and battlefield keep their existing card geometry. */
+.hearthfront .game-card.trading-card.rarity-frame-legendary {
+  --card-metal: #6fa38a;
+  --card-metal-light: #d6f5d6;
+  --card-dark: #142e26;
+  --card-tint: #365d47;
+  --foil-mid: #577e62;
+  --foil-pearl: #dceec7;
+  --foil-prism: #a9dce2;
+  --foil-ink: #355b45;
+  --foil-glow: #8ac9a14d;
+  --foil-wash: #8ec69e4d;
+  --foil-paper-edge: #cedfca;
+  --foil-paper-light: #f2f4df;
+  --foil-paper-shade: #cdded4;
+  --foil-shadow: #0c1c18;
+  --foil-bevel:
+    inset 0 0 0 1px var(--card-metal-light), inset 0 3px 2px #ffffffbf, inset 2px 0 2px #ffffff4d,
+    inset -2px -3px 2px #07110dc7;
+  --foil-heading:
+    linear-gradient(
+      112deg,
+      transparent 40%,
+      #bdeaf411 44%,
+      #f6ffe852 48%,
+      #fffdf078 49%,
+      #ecd1ff36 51%,
+      transparent 56%
+    ),
+    linear-gradient(
+      110deg,
+      transparent 9%,
+      #b3dcff26 21%,
+      #e6f8de40 29%,
+      #fffce35c 31%,
+      #f8ddff30 33%,
+      transparent 45%,
+      transparent 75%,
+      #d9e6ff24 82%,
+      transparent 91%
+    ),
+    linear-gradient(
+      180deg,
+      var(--foil-mid),
+      var(--card-tint) 12%,
+      var(--card-dark) 46%,
+      var(--card-dark) 49%,
+      var(--card-tint) 51%,
+      var(--card-tint) 60%,
+      var(--card-dark) 100%
+    );
+  --foil-paper:
+    linear-gradient(
+      125deg,
+      #ffffff63 0%,
+      transparent 12%,
+      #a7deed5c 23%,
+      #dcc3ef70 33%,
+      #fff9d9a6 42%,
+      #fffffff2 45%,
+      #ffffffd6 46%,
+      #bfd9e347 49%,
+      transparent 61%,
+      #f3d6ee59 73%,
+      #e5f1ffad 84%,
+      #ffffffe6 86%,
+      transparent 96%
+    ),
+    repeating-linear-gradient(115deg, #ffffff30 0 1px, transparent 1px 4px),
+    radial-gradient(ellipse at 100% 0, var(--foil-wash), transparent 80%),
+    linear-gradient(115deg, var(--foil-paper-edge), var(--foil-paper-light) 48%, var(--foil-paper-shade));
+  border-color: var(--card-metal);
+  background:
+    repeating-linear-gradient(115deg, #ffffff26 0 1px, transparent 1px 4px),
+    conic-gradient(
+      from 145deg at 50% 50%,
+      var(--card-dark),
+      var(--foil-mid) 10%,
+      var(--foil-pearl) 16%,
+      #ffffff 18%,
+      var(--foil-prism) 21%,
+      var(--card-dark) 24%,
+      var(--card-metal) 37%,
+      var(--foil-pearl) 40%,
+      var(--card-dark) 44%,
+      var(--foil-mid) 55%,
+      var(--foil-pearl) 60%,
+      #ffffff 63%,
+      var(--foil-prism) 66%,
+      var(--card-dark) 70%,
+      var(--foil-mid) 85%,
+      var(--foil-pearl) 88%,
+      var(--card-dark) 93%,
+      var(--card-dark)
+    );
+  box-shadow:
+    var(--foil-bevel),
+    0 0 0 1px var(--foil-shadow),
+    0 3px 0 var(--foil-shadow),
+    0 0 13px var(--foil-glow),
+    0 8px 22px #19231d26;
+}
+.hearthfront .game-card.trading-card.rarity-frame-legendary.fire {
+  --card-metal: #c38365;
+  --card-metal-light: #ffe2b8;
+  --card-dark: #3e201f;
+  --card-tint: #784034;
+  --foil-mid: #a45f46;
+  --foil-pearl: #f9d9af;
+  --foil-prism: #e5b1cf;
+  --foil-ink: #82482f;
+  --foil-glow: #e89d694d;
+  --foil-wash: #eaa77d4d;
+  --foil-paper-edge: #edd3c3;
+  --foil-paper-light: #fff0d9;
+  --foil-paper-shade: #e9c9c2;
+  --foil-shadow: #2e1716;
+}
+.hearthfront .game-card.trading-card.rarity-frame-legendary.lightning {
+  --card-metal: #a48bcc;
+  --card-metal-light: #eee0ff;
+  --card-dark: #2b1d42;
+  --card-tint: #60477f;
+  --foil-mid: #896bad;
+  --foil-pearl: #eddef8;
+  --foil-prism: #b7dcee;
+  --foil-ink: #60477f;
+  --foil-glow: #b89cde4d;
+  --foil-wash: #b18bdb4d;
+  --foil-paper-edge: #ded1ee;
+  --foil-paper-light: #f8eef5;
+  --foil-paper-shade: #d7d2ec;
+  --foil-shadow: #21172f;
+}
+.hearthfront .game-card.trading-card.rarity-frame-legendary.water {
+  --card-metal: #79a9bb;
+  --card-metal-light: #d6f3f5;
+  --card-dark: #153039;
+  --card-tint: #365f70;
+  --foil-mid: #5e8eaa;
+  --foil-pearl: #d6edf1;
+  --foil-prism: #d4c6ee;
+  --foil-ink: #365f70;
+  --foil-glow: #91c9e04d;
+  --foil-wash: #91c8df4d;
+  --foil-paper-edge: #ccdfeb;
+  --foil-paper-light: #eef6ec;
+  --foil-paper-shade: #cce4e6;
+  --foil-shadow: #11242d;
+}
+.hearthfront .game-card.trading-card.rarity-frame-legendary > .card-titlebar,
+.hearthfront .battle-hand-panel .hand .game-card.trading-card.rarity-frame-legendary > .card-titlebar {
+  background-image: var(--foil-heading);
+  background-size:
+    240% 100%,
+    100% 100%,
+    100% 100%;
+  background-position:
+    100% 0,
+    0 0,
+    0 0;
+  background-repeat: no-repeat;
+  box-shadow:
+    inset 0 1px 0 #f8fff0c7,
+    inset 0 2px 0 #ffffff26,
+    inset 0 -1px 0 #060d1380;
+}
+.hearthfront .game-card.trading-card.rarity-frame-legendary .card-name {
+  text-shadow:
+    0 1px 1px #070a0dfa,
+    0 0 4px #060b10b3;
+}
+.hearthfront .game-card.trading-card.rarity-frame-legendary > .card-body,
+.hearthfront .battle-hand-panel .hand .game-card.trading-card.rarity-frame-legendary > .card-body {
+  background: var(--foil-paper);
+  border-color: var(--card-metal);
+  box-shadow:
+    inset 1px 0 0 #ffffff8c,
+    inset -1px 0 0 #ffffff73;
+}
+.hearthfront .game-card.trading-card.rarity-frame-legendary > .card-type,
+.hearthfront .battle-hand-panel .hand .game-card.trading-card.rarity-frame-legendary > .card-type {
+  background:
+    linear-gradient(
+      110deg,
+      #ffffff14,
+      var(--foil-wash) 25%,
+      #fffffff2 39%,
+      #ffffff33 44%,
+      var(--foil-wash) 72%,
+      #ffffff80 94%
+    ),
+    linear-gradient(var(--foil-pearl), var(--foil-paper-shade) 48%, var(--foil-paper-light) 51%, var(--foil-pearl));
+  border-color: var(--card-metal);
+  box-shadow:
+    inset 0 1px 0 #ffffffb3,
+    inset 0 -1px 0 #42594733;
+}
+.hearthfront .game-card.trading-card.rarity-frame-legendary .rarity-legendary {
+  color: var(--foil-ink);
+  text-shadow: 0 1px #ffffff80;
+}
+.hearthfront .game-card.trading-card.rarity-frame-legendary > .card-footer {
+  background:
+    linear-gradient(110deg, transparent 30%, #eaffef12 48%, transparent 72%),
+    linear-gradient(110deg, var(--card-dark), var(--card-tint));
+  color: #f0e6cc;
+}
+.hearthfront .game-card.trading-card.rarity-frame-legendary::before,
+.hearthfront .game-card.trading-card.rarity-frame-legendary::after {
+  width: 13px;
+  height: 13px;
+  border-width: 2px;
+  filter: drop-shadow(0 0 3px var(--card-metal-light));
+}
+
+/* Board cards use artwork behind their text, so preserve the protective dark
+   gradients and keep the element badge transparent instead of adding paper. */
+.hearthfront .battle-board .game-card.trading-card.rarity-frame-legendary {
+  --foil-heading:
+    linear-gradient(112deg, transparent 40%, #e4f8ff30 47%, #fffdf052 49%, #ecd1ff25 51%, transparent 56%),
+    linear-gradient(110deg, transparent 15%, #d6f2ff18 30%, #fff9e329 40%, #e4d1ff18 47%, transparent 60%),
+    linear-gradient(180deg, var(--card-dark), color-mix(in srgb, var(--card-dark) 82%, transparent) 58%, transparent);
+  --foil-paper: linear-gradient(
+    0deg,
+    var(--card-dark),
+    color-mix(in srgb, var(--card-dark) 90%, transparent) 62%,
+    transparent
+  );
+}
+.hearthfront .battle-board .game-card.trading-card.rarity-frame-legendary > .card-type {
+  background: none;
+  box-shadow: none;
+}
+.hearthfront .battle-board .game-card.trading-card.rarity-frame-legendary > .card-body {
+  box-shadow: none;
+}
+
+/* One sheen pass per hover or keyboard focus; nothing moves while at rest. */
+@media (prefers-reduced-motion: no-preference) {
+  .hearthfront .game-card.trading-card.rarity-frame-legendary > .card-titlebar {
+    transition: background-position 720ms ease;
+  }
+  .hearthfront
+    .game-card.trading-card.rarity-frame-legendary:not(:disabled):is(:hover, :focus-visible)
+    > .card-titlebar {
+    background-position:
+      0 0,
+      0 0,
+      0 0;
+  }
+}
+.hearthfront .game-card.trading-card.rarity-frame-legendary:not(:disabled):is(:hover, :focus-visible) {
+  box-shadow:
+    var(--foil-bevel),
+    0 0 0 1px var(--card-metal-light),
+    0 3px 0 var(--foil-shadow),
+    0 0 17px var(--foil-glow),
+    0 9px 24px #19231d33;
+}

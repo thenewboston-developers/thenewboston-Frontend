@@ -1,0 +1,130 @@
+.hearthfront .coin-earning-prompt {
+  padding: 16px 0;
+  color: #465840;
+  border-top: 1px solid #d7dbc8;
+}
+.hearthfront .coin-earning-prompt p {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.6;
+}
+.hearthfront .coin-earning-prompt p svg {
+  margin-right: 4px;
+  color: #886729;
+  vertical-align: -3px;
+}
+.hearthfront .coin-earning-prompt .text-button {
+  min-height: 44px;
+  margin-top: 4px;
+  font-size: 15px;
+}
+.hearthfront .coin-earning-panel {
+  --coin-panel-ink: #244333;
+  --coin-panel-muted: #546353;
+  --coin-panel-border: #d7dbc8;
+  --coin-panel-track: #dfe5d3;
+  padding: 24px;
+  border: 1px solid var(--coin-panel-border);
+  border-radius: 16px;
+  background: linear-gradient(125deg, #f8f8ed, #f0f3e9);
+  color: var(--coin-panel-ink);
+  text-align: left;
+}
+.hearthfront .coin-earning-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+}
+.hearthfront .coin-earning-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 43px;
+  height: 43px;
+  border-radius: 13px;
+  background: #dac1852b;
+  color: #8a6928;
+}
+.hearthfront .coin-earning-panel h3 {
+  margin: 0;
+  color: var(--coin-panel-ink);
+  font: 600 23px/1.2 var(--font-display);
+}
+.hearthfront .coin-earning-panel p {
+  margin: 8px 0 0;
+  color: var(--coin-panel-muted);
+  font-size: 16px;
+  line-height: 1.6;
+}
+.hearthfront .coin-earning-progress {
+  margin-top: 19px;
+}
+.hearthfront .coin-earning-progress > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+  font-size: 14px;
+}
+.hearthfront .coin-earning-progress > div span {
+  color: var(--coin-panel-muted);
+}
+.hearthfront .coin-earning-progress progress {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 8px;
+  margin-top: 9px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 10px;
+  background: var(--coin-panel-track);
+  color: #5a815c;
+}
+.hearthfront .coin-earning-progress progress::-webkit-progress-bar {
+  background: var(--coin-panel-track);
+}
+.hearthfront .coin-earning-progress progress::-webkit-progress-value {
+  border-radius: 10px;
+  background: #5a815c;
+}
+.hearthfront .coin-earning-progress progress::-moz-progress-bar {
+  border-radius: 10px;
+  background: #5a815c;
+}
+.hearthfront .coin-earning-panel .coin-earning-action {
+  min-height: 44px;
+  margin-top: 17px;
+  font-size: 15px;
+}
+.hearthfront .coin-earning-panel.is-compact {
+  padding: 18px;
+}
+.hearthfront .coin-earning-panel.is-compact h3 {
+  font-size: 20px;
+}
+.hearthfront .coin-earning-panel.is-compact p {
+  font-size: 14px;
+}
+.hearthfront .coin-earning-panel.is-compact .coin-earning-icon {
+  display: none;
+}
+.hearthfront .coin-earning-panel.is-compact .coin-earning-progress {
+  margin-top: 14px;
+}
+.hearthfront .coin-earning-panel.is-compact .coin-earning-action {
+  width: 100%;
+  justify-content: center;
+}
+.hearthfront[data-hf-width~='max520'] .coin-earning-panel {
+  padding: 19px;
+}
+.hearthfront[data-hf-width~='max520'] .coin-earning-panel h3 {
+  font-size: 21px;
+}
+.hearthfront[data-hf-width~='max520'] .coin-earning-icon {
+  display: none;
+}
+.hearthfront[data-hf-width~='max520'] .coin-earning-panel .coin-earning-action {
+  width: 100%;
+  justify-content: center;
+}

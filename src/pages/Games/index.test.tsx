@@ -159,7 +159,7 @@ it('puts the tournament being played first and sends a newcomer to pick a countr
 it('lists the nine board games as free, in order, with their own links', async () => {
   await render();
   const games = section('board-games-heading');
-  expect(container).toHaveTextContent('Play 17 games right in your browser');
+  expect(container).toHaveTextContent('Play 18 games right in your browser');
   expect(games).toHaveTextContent('Board games 9 games');
   expect(hrefs(games)).toEqual([
     '/connect-five/home',
@@ -451,4 +451,24 @@ it('offers a way to every part of the page', async () => {
   expect(jump.querySelector('button')).toHaveTextContent('Invite a friend');
   expect(hrefs(jump)).toEqual(['#board-games-heading', '#casino-games-heading', '#rewards']);
   for (const href of hrefs(jump)) expect(container.querySelector(href!)).not.toBeNull();
+});
+
+it('discovers Hearthfront and resumes its current battle from both game hub entries', async () => {
+  mockIsAuthenticated = true;
+  (getGamesHub as jest.Mock).mockResolvedValue({
+    ...emptyHub,
+    your_matches: [
+      match({
+        game: 'hearthfront',
+        id: 'fa47f641-4ec9-47b7-91ed-074694b98bbf',
+        mode: 'computer',
+        opponent: null,
+        your_turn: true,
+      }),
+    ],
+  });
+  await render();
+  expect(link(section('adventure-games-heading'), '/hearthfront#battle')).toHaveTextContent('Hearthfront');
+  expect(link(section('adventure-games-heading'), '/hearthfront#battle')).toHaveTextContent('Resume');
+  expect(link(section('jump-back-in-title'), '/hearthfront#battle')).toHaveTextContent('Your move');
 });

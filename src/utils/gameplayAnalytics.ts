@@ -9,6 +9,7 @@ export const GAMEPLAY_GAMES = [
   'chess',
   'connect_five',
   'dots_and_boxes',
+  'hearthfront',
   'hex',
   'let_it_ride',
   'mancala',
@@ -260,6 +261,7 @@ export const getGameplayContext = (pathname: string): {game: GameplayGame; secti
   const game = getGameId(match[1]) as GameplayGame;
   if (!(GAMEPLAY_GAMES as readonly string[]).includes(game)) return null;
   const suffix = match[2] || '';
+  if (game === 'hearthfront' && suffix === '') return {game, section: 'game'};
   if (game === 'tribes') {
     if (['', 'home', 'guide'].includes(suffix)) return {game, section: 'lobby'};
     if (

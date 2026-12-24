@@ -1,0 +1,72 @@
+/* Two compact rows fit inside the 25px collectible-card footer.
+   Battle and hand layouts intentionally keep that entire footer hidden. */
+.hearthfront .game-card.trading-card .card-level-progress {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+.hearthfront .game-card.trading-card .card-level-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  min-width: 0;
+  min-height: 11px;
+  font-size: 10px;
+  line-height: 11px;
+}
+.hearthfront .game-card.trading-card .card-level-caption .card-provenance {
+  gap: 3px;
+  white-space: nowrap;
+}
+.hearthfront .game-card.trading-card .card-xp-label {
+  flex: 0 0 auto;
+  color: #c9e8f0;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 11px;
+  letter-spacing: 0.5px;
+}
+.hearthfront .game-card.trading-card .card-xp-track {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  width: 100%;
+  height: 3px;
+  min-height: 3px;
+}
+/* Levels 7 to 10 need up to 19 XP; keep every segment visible. */
+.hearthfront .game-card.trading-card .card-xp-track.is-dense {
+  gap: 1px;
+}
+.hearthfront .game-card.trading-card .card-xp-track > i {
+  display: block;
+  flex: 1 1 0;
+  min-width: 0;
+  border: 1px solid #bce7f236;
+  border-radius: 1px;
+  background: #0b191c;
+}
+.hearthfront .game-card.trading-card .card-xp-track > i.is-filled {
+  border-color: #bdeaf3;
+  background: #87cbdf;
+}
+.hearthfront .game-card.trading-card .card-xp-label.is-max {
+  color: #ffe4a0;
+}
+.hearthfront .game-card.trading-card .card-xp-track.is-max > i {
+  border-color: #ffe9b3;
+  background: #ddbc6e;
+}
+.hearthfront .game-card.trading-card .has-card-xp > .card-badge,
+.hearthfront .game-card.trading-card .has-card-xp > .selected-mark {
+  flex-shrink: 0;
+  margin-left: 0;
+}
+@container (max-width: 210px) {
+  .hearthfront .game-card.trading-card .card-level-caption .card-starter-label {
+    display: none;
+  }
+}

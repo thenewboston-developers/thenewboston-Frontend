@@ -1,0 +1,34 @@
+/* Severity is explicit so ordinary API failures never look like successes. */
+.hearthfront .toast.toast-error {
+  color: #fff1e8;
+  border-color: #d79280;
+  background: linear-gradient(125deg, #79382e, #582625);
+  box-shadow: 0 7px 32px #451a1b45;
+}
+.hearthfront .toast.toast-success {
+  color: #f8f1db;
+  border-color: #a8b488;
+  background: linear-gradient(125deg, #36553e, #243f30);
+}
+.hearthfront .toast:is(.toast-error, .toast-success) {
+  gap: 11px;
+}
+.hearthfront .toast .toast-icon {
+  flex-shrink: 0;
+  color: currentColor;
+}
+.hearthfront .toast .toast-message {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.hearthfront .toast:is(.toast-error, .toast-success) button {
+  margin-left: 5px;
+  border-radius: 4px;
+}
+.hearthfront .toast:is(.toast-error, .toast-success) button:hover {
+  background: #ffffff1a;
+}
+.hearthfront .toast:is(.toast-error, .toast-success) button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}

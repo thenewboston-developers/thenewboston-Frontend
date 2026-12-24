@@ -1,0 +1,105 @@
+.hearthfront .battle-notice {
+  width: min(480px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 32px;
+  overflow: auto;
+  border: 1px solid #b8aa86;
+  border-radius: 14px;
+  background: #fffcf4;
+  color: #203e32;
+  box-shadow: 0 24px 80px #071b1655;
+}
+.hearthfront .battle-notice::backdrop {
+  background: #071b16b3;
+  backdrop-filter: blur(5px);
+}
+.hearthfront .battle-notice-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: #566755;
+  background: #ebe6d8;
+}
+.hearthfront .battle-notice-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 22px;
+  border: 1px solid #dccda9;
+  border-radius: 12px;
+  background: #f1e7d1;
+  color: #85642f;
+}
+.hearthfront .battle-notice h2 {
+  margin: 9px 0 14px;
+  font-family: var(--font-display);
+  font-size: 30px;
+  line-height: 1.1;
+}
+.hearthfront .battle-notice p {
+  color: #5c6a5d;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.hearthfront .battle-notice-timer {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 20px 0;
+  padding: 16px;
+  border: 1px solid #ded7c3;
+  border-radius: 8px;
+  background: #f2efdf;
+}
+.hearthfront .battle-notice-timer > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.hearthfront .battle-notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 24px;
+}
+.hearthfront .active-battle-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 11px 20px;
+  background: #e8ddbe;
+  color: #344330;
+  border-bottom: 1px solid #cfbf92;
+  font-size: 12px;
+}
+.hearthfront .active-battle-banner > svg {
+  flex-shrink: 0;
+}
+.hearthfront .active-battle-banner .text-button {
+  color: #244d38;
+  white-space: nowrap;
+}
+.hearthfront .battle-notice button:focus-visible {
+  outline: 3px solid #bc9650;
+  outline-offset: 3px;
+}
+.hearthfront[data-hf-width~='max480'] .battle-notice {
+  padding: 28px 22px;
+}
+.hearthfront[data-hf-width~='max480'] .battle-notice-actions .button {
+  width: 100%;
+}
+.hearthfront[data-hf-width~='max480'] .active-battle-banner {
+  flex-wrap: wrap;
+  gap: 5px 10px;
+  font-size: 11px;
+}

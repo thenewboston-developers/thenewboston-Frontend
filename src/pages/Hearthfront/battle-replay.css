@@ -1,0 +1,631 @@
+/* Replay messages share the persistent status bar above the arena. */
+.hearthfront .battle-stage > .combat-recap {
+  display: flex;
+}
+.hearthfront .battle-stage > .combat-recap.battle-replay-status {
+  height: auto;
+  min-height: 48px;
+  overflow: hidden;
+}
+.hearthfront .battle-replay-status .replay-copy {
+  flex: 1;
+  min-width: 0;
+}
+.hearthfront .battle-replay-status .replay-copy strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hearthfront .battle-stage > .battle-replay-status .replay-copy p {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: normal;
+  line-height: 1.35;
+}
+.hearthfront .replay-motion-label {
+  display: block;
+  margin: 2px 0;
+  color: #c1d2b4;
+  font-size: 10px;
+  line-height: 1.2;
+}
+.hearthfront .battle-stage > .combat-recap.battle-replay-status.is-reduced-motion {
+  min-height: 84px;
+}
+.hearthfront .replay-still-path,
+.hearthfront .replay-still-source,
+.hearthfront .replay-still-target {
+  fill: none;
+  stroke: var(--attack-color);
+  stroke-width: 2px;
+}
+.hearthfront .replay-still-path {
+  opacity: 0.4;
+}
+.hearthfront .replay-still-target {
+  stroke-width: 3px;
+}
+.hearthfront .replay-still-label-bg {
+  fill: #17261bf5;
+  stroke: var(--attack-color);
+  stroke-width: 1px;
+}
+.hearthfront .replay-still-label,
+.hearthfront .replay-still-detail {
+  fill: #fff5de;
+  text-anchor: middle;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+}
+.hearthfront .replay-still-detail {
+  fill: #e1ead8;
+  font-size: 10px;
+  font-weight: 500;
+}
+.hearthfront .replay-status-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+.hearthfront .replay-lane-progress {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #c5d1b5;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.hearthfront .replay-lane-progress > i {
+  width: 14px;
+  height: 4px;
+  border-radius: 2px;
+  background: #61755f;
+}
+.hearthfront .replay-lane-progress > i.is-complete {
+  background: #a1c58b;
+}
+.hearthfront .replay-lane-progress > i.is-active {
+  background: #f5cf73;
+  box-shadow: 0 0 6px #f0cb7159;
+}
+.hearthfront .replay-lane-progress > span {
+  margin-left: 2px;
+}
+.hearthfront .replay-hit-count {
+  min-width: 69px;
+  color: #dbe6ca;
+  font-variant-numeric: tabular-nums;
+}
+.hearthfront .replay-hit-count > b {
+  color: #ffe3a1;
+  font-weight: 700;
+}
+.hearthfront .replay-skip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex-shrink: 0;
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 1px solid #ead29a;
+  border-radius: 4px;
+  color: #233829;
+  background: #dfc082;
+  box-shadow: inset 0 1px #fff7cf66;
+  font-size: 11px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.hearthfront .replay-skip:hover {
+  color: #192d20;
+  background: #f3d79b;
+  border-color: #fff0c0;
+}
+.hearthfront .replay-skip:focus-visible {
+  outline: 2px solid #f6e5b4;
+  outline-offset: 2px;
+}
+.hearthfront .battle-attack-effect {
+  position: absolute;
+  z-index: 26;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+.hearthfront .replay-attack-path {
+  fill: none;
+  stroke: var(--attack-color);
+  stroke-width: 1.5px;
+  stroke-dasharray: 4 9;
+  opacity: 0.2;
+}
+.hearthfront .replay-projectile {
+  opacity: 0;
+  animation: hearthfront-replay-projectile-visible var(--flight-duration) linear var(--flight-delay) both;
+}
+.hearthfront .replay-source-ring {
+  fill: none;
+  stroke: var(--attack-color);
+  stroke-width: 1.5px;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: hearthfront-replay-source-flash 180ms ease-out var(--launch-delay, 0ms) both;
+}
+.hearthfront .replay-strike-impact {
+  --strike-color: var(--attack-color);
+  color: var(--strike-color);
+}
+.hearthfront .replay-strike-impact.strike-guard {
+  --strike-color: #d0dfeb;
+}
+.hearthfront .replay-strike-impact.strike-shield {
+  --strike-color: #bbd9ff;
+}
+.hearthfront .replay-strike-impact.strike-overkill {
+  --strike-color: #c6bca6;
+}
+.hearthfront .replay-strike-ring {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2px;
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: hearthfront-replay-impact-burst 210ms ease-out var(--impact-delay) both;
+}
+.hearthfront .replay-strike-rays {
+  stroke: currentColor;
+  stroke-width: 2px;
+  stroke-linecap: round;
+  opacity: 0;
+  animation: hearthfront-replay-impact-flash 170ms ease-out var(--impact-delay) both;
+}
+.hearthfront .replay-strike-text {
+  fill: #fff0dc;
+  stroke: #132016;
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  text-anchor: middle;
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 700;
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: hearthfront-replay-point-float 320ms ease-out var(--impact-delay) both;
+}
+.hearthfront .replay-strike-text.is-label {
+  fill: currentColor;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  stroke-width: 3px;
+}
+.hearthfront .lane-replay-float {
+  position: absolute;
+  z-index: 28;
+  top: 28%;
+  right: 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 7px;
+  border: 1px solid #e3b78c99;
+  border-radius: 5px;
+  color: #ffe1d2;
+  background: #5a2925ed;
+  box-shadow: 0 2px 12px #15080677;
+  font: 700 20px/1 var(--font-display);
+  text-shadow: 0 1px 3px #0008;
+  pointer-events: none;
+  animation: hearthfront-replay-damage-float 1000ms ease-out both;
+}
+.hearthfront .lane-replay-float.is-heal {
+  color: #e5f7d1;
+  background: #314f2cf0;
+  border-color: #c4da9eaa;
+}
+.hearthfront .battle-main .battlefield .lane.replay-active-lane {
+  outline: 1px solid #e9ce8799;
+  outline-offset: -2px;
+  box-shadow:
+    inset 0 0 15px #d6ae3326,
+    0 0 10px #d0a43420;
+}
+.hearthfront .battlefield .replay-entering {
+  --enter-offset: 22px;
+}
+.hearthfront .battlefield .enemy-lanes .replay-entering {
+  --enter-offset: -22px;
+}
+/* An arriving card's status travels in with it. */
+.hearthfront .battlefield .replay-entering > .game-card,
+.hearthfront .battlefield .replay-entering > .lane-replay-badge {
+  animation: hearthfront-replay-card-enter 1400ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.hearthfront .battlefield .replay-retreating > .game-card {
+  animation: hearthfront-replay-card-retreat 950ms ease-in both;
+}
+.hearthfront .battlefield .replay-dying > .game-card {
+  mask-image: linear-gradient(145deg, #000 38%, transparent 66%);
+  mask-size: 320% 320%;
+  animation: hearthfront-replay-card-death 1000ms ease-in both;
+}
+/* A status wash fades in as its icon and word pop into place. When the status
+   ends with its frame, the words scale up and fade out as the wash clears. */
+.hearthfront .battlefield .lane > .lane-replay-badge::before {
+  animation: hearthfront-replay-status-wash-in 220ms ease-out both;
+}
+.hearthfront .battlefield .lane > .lane-replay-badge > * {
+  animation: hearthfront-replay-status-pop 460ms cubic-bezier(0.2, 0.8, 0.3, 1) var(--status-delay, 0ms) both;
+}
+.hearthfront .battlefield .lane > .lane-replay-badge > span {
+  animation-delay: calc(var(--status-delay, 0ms) + 70ms);
+}
+.hearthfront .battlefield .lane > .lane-replay-badge.is-leaving::before {
+  animation:
+    hearthfront-replay-status-wash-in 220ms ease-out both,
+    hearthfront-replay-status-wash-out 260ms ease-in var(--leave-delay) forwards;
+}
+.hearthfront .battlefield .lane > .lane-replay-badge.is-leaving > * {
+  animation:
+    hearthfront-replay-status-pop 460ms cubic-bezier(0.2, 0.8, 0.3, 1) var(--status-delay, 0ms) both,
+    hearthfront-replay-status-lift 260ms ease-in var(--leave-delay) forwards;
+}
+.hearthfront .battlefield .lane > .lane-replay-badge.is-leaving > span {
+  animation-delay: calc(var(--status-delay, 0ms) + 70ms), var(--leave-delay);
+}
+/* Arrivals pop as their card lands; retreating and fallen washes follow their cards. */
+.hearthfront .battlefield .replay-entering > .lane-replay-badge {
+  --status-delay: 280ms;
+}
+.hearthfront .battlefield .lane.replay-retreating > .lane-replay-badge::before,
+.hearthfront .battlefield .lane.replay-retreating > .lane-replay-badge.is-leaving::before {
+  animation: hearthfront-replay-status-wash-retreat 950ms ease-in both;
+}
+.hearthfront .battlefield .lane.replay-dying > .lane-replay-badge::before,
+.hearthfront .battlefield .lane.replay-dying > .lane-replay-badge.is-leaving::before {
+  animation: hearthfront-replay-status-wash-fall 1000ms ease-in both;
+}
+.hearthfront .battlefield .replay-dying::after {
+  content: '';
+  position: absolute;
+  z-index: 22;
+  top: 44%;
+  left: 48%;
+  width: 3px;
+  height: 3px;
+  border-radius: 1px;
+  color: #d2c7ad;
+  background: currentColor;
+  box-shadow:
+    -31px -7px,
+    21px 9px,
+    9px -22px,
+    -16px 19px,
+    36px -18px,
+    -42px 25px,
+    44px 28px,
+    -6px 36px,
+    25px -33px,
+    -24px -29px;
+  animation: hearthfront-replay-card-ash 1100ms ease-out both;
+  pointer-events: none;
+}
+.hearthfront .battlefield .replay-attacker > .game-card {
+  animation: hearthfront-replay-attacker-glow 700ms ease-out both;
+}
+@keyframes hearthfront-replay-projectile-visible {
+  0% {
+    opacity: 0;
+  }
+  8%,
+  83% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes hearthfront-replay-source-flash {
+  from {
+    opacity: 0.8;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+}
+@keyframes hearthfront-replay-impact-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  18% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+@keyframes hearthfront-replay-impact-flash {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.85;
+  }
+}
+@keyframes hearthfront-replay-damage-float {
+  0% {
+    opacity: 0;
+    transform: translateY(9px) scale(0.9);
+  }
+  15%,
+  65% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-23px);
+  }
+}
+@keyframes hearthfront-replay-card-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(var(--enter-offset)) scale(0.9);
+    filter: brightness(1.6);
+  }
+  48% {
+    opacity: 1;
+    transform: translateY(-3px) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+@keyframes hearthfront-replay-card-retreat {
+  0%,
+  15% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(32px) scale(0.86);
+    filter: blur(2px);
+  }
+}
+@keyframes hearthfront-replay-status-wash-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes hearthfront-replay-status-wash-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes hearthfront-replay-status-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.45);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes hearthfront-replay-status-lift {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.2);
+  }
+}
+@keyframes hearthfront-replay-status-wash-retreat {
+  0% {
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(32px) scale(0.86);
+    filter: blur(2px);
+  }
+}
+@keyframes hearthfront-replay-status-wash-fall {
+  0% {
+    opacity: 0;
+  }
+  12%,
+  28% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-18px);
+  }
+}
+@keyframes hearthfront-replay-card-death {
+  0% {
+    filter: brightness(1);
+    opacity: 1;
+    mask-position: 0% 0%;
+  }
+  28% {
+    filter: brightness(0.28) grayscale(1);
+    opacity: 1;
+  }
+  100% {
+    filter: brightness(0.15) grayscale(1);
+    opacity: 0;
+    transform: translateY(-18px);
+    mask-position: 100% 100%;
+  }
+}
+@keyframes hearthfront-replay-card-ash {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  20% {
+    opacity: 0.65;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-47px) scale(1.5);
+  }
+}
+@keyframes hearthfront-replay-attacker-glow {
+  0%,
+  100% {
+    filter: none;
+  }
+  35% {
+    filter: brightness(1.18);
+    box-shadow:
+      0 0 0 1px #f1d090,
+      0 0 18px #d4a12c66;
+  }
+}
+@keyframes hearthfront-replay-point-float {
+  0% {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  18%,
+  55% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-15px);
+  }
+}
+.hearthfront[data-hf-width~='max1100'] .replay-lane-progress > i {
+  display: none;
+}
+.hearthfront[data-hf-width~='max1100'] .replay-status-controls {
+  gap: 8px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-stage > .combat-recap.battle-replay-status {
+  min-height: 43px;
+  padding: 4px 8px;
+  gap: 6px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-stage > .battle-replay-status > svg {
+  display: none;
+}
+.hearthfront[data-hf-width~='max740'] .battle-stage > .battle-replay-status .replay-copy strong {
+  font-size: 13px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-stage > .battle-replay-status .replay-copy p {
+  font-size: 10px;
+}
+.hearthfront[data-hf-width~='max740'] .replay-lane-progress {
+  font-size: 10px;
+}
+.hearthfront[data-hf-width~='max740'] .replay-hit-count {
+  min-width: 60px;
+}
+.hearthfront[data-hf-width~='max740'] .replay-status-controls {
+  gap: 6px;
+}
+.hearthfront[data-hf-width~='max740'] .replay-skip {
+  min-height: 30px;
+  padding-inline: 6px;
+}
+.hearthfront[data-hf-width~='max740'] .replay-skip-extra {
+  display: none;
+}
+.hearthfront[data-hf-width~='max740'] .lane-replay-float {
+  font-size: 17px;
+  right: 5px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hearthfront .lane-replay-float,
+  .hearthfront .replay-strike-ring,
+  .hearthfront .replay-strike-text,
+  .hearthfront .battlefield .replay-entering > .game-card,
+  .hearthfront .battlefield .replay-entering > .lane-replay-badge,
+  .hearthfront .battlefield .replay-retreating > .game-card,
+  .hearthfront .battlefield .replay-dying > .game-card,
+  .hearthfront .battlefield .lane > .lane-replay-badge::before,
+  .hearthfront .battlefield .lane > .lane-replay-badge > *,
+  .hearthfront .battlefield .lane > .lane-replay-badge.is-leaving::before,
+  .hearthfront .battlefield .lane > .lane-replay-badge.is-leaving > *,
+  .hearthfront .battlefield .lane.replay-retreating > .lane-replay-badge::before,
+  .hearthfront .battlefield .lane.replay-retreating > .lane-replay-badge.is-leaving::before,
+  .hearthfront .battlefield .lane.replay-dying > .lane-replay-badge::before,
+  .hearthfront .battlefield .lane.replay-dying > .lane-replay-badge.is-leaving::before,
+  .hearthfront .battlefield .replay-attacker > .game-card,
+  .hearthfront .battlefield .replay-dying::after {
+    animation: none;
+    transform: none;
+  }
+  .hearthfront .replay-projectiles,
+  .hearthfront .replay-source-ring,
+  .hearthfront .replay-strike-rays,
+  .hearthfront .battlefield .replay-dying::after {
+    display: none;
+  }
+  .hearthfront .replay-strike-impact:not([data-latest='true']) {
+    visibility: hidden;
+  }
+  .hearthfront .replay-strike-ring {
+    opacity: 0.7;
+  }
+  .hearthfront .replay-strike-text {
+    opacity: 1;
+  }
+  .hearthfront .replay-attack-path {
+    opacity: 0.5;
+  }
+  .hearthfront .lane-replay-float {
+    opacity: 1;
+  }
+  .hearthfront .battlefield .lane > .lane-replay-badge > *,
+  .hearthfront .battlefield .lane > .lane-replay-badge::before {
+    opacity: 1;
+  }
+  .hearthfront .battlefield .replay-dying > .game-card {
+    mask-image: none;
+    opacity: 0.35;
+    filter: grayscale(1);
+  }
+  .hearthfront .battlefield .replay-retreating > .game-card {
+    opacity: 0.5;
+  }
+}

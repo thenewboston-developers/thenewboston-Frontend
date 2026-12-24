@@ -1,0 +1,61 @@
+.hearthfront {
+  isolation: isolate;
+  min-height: 100%;
+  min-width: 0;
+  overflow-x: clip;
+  color-scheme: light;
+}
+.hearthfront .hearthfront-back {
+  align-items: center;
+  color: #cdd8c8;
+  display: inline-flex;
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 600;
+  min-height: 44px;
+  text-decoration: none;
+}
+.hearthfront .hearthfront-auth-actions {
+  display: grid;
+  gap: 12px;
+  margin: 24px 0;
+}
+.hearthfront .hearthfront-auth-actions a {
+  text-decoration: none;
+}
+.hearthfront .header-inner {
+  gap: 16px;
+}
+.hearthfront .brand-link {
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+.hearthfront .battle-brand-wordmark {
+  gap: 0;
+}
+.hearthfront .battle-brand-battle {
+  font-size: 24px;
+}
+.hearthfront .header nav {
+  gap: 4px;
+}
+.hearthfront .header nav button {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+.hearthfront[data-hf-width~='max600'] .hearthfront-back {
+  font-size: 11px;
+}
+.hearthfront[data-hf-width~='max600'] .header-inner {
+  gap: 10px;
+  padding-left: 12px;
+  padding-right: 12px;
+}
+.hearthfront[data-hf-width~='max600'] .battle-brand-battle {
+  font-size: 20px;
+}
+.hearthfront[data-hf-width~='max600'] .battle-brand-crest {
+  height: 32px;
+  width: 32px;
+}

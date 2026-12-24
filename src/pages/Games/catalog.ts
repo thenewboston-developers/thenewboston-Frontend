@@ -31,7 +31,7 @@ export interface CatalogGame {
   fact?: string;
   // The name saved matches, analytics and wager receipts use, which the address in the browser may not share
   id: GameplayGame;
-  kind: 'board' | 'casino' | 'tribes';
+  kind: 'board' | 'casino' | 'tribes' | 'adventure';
   name: string;
   path: string;
   // These tables use free chips and have no TNB wagers or payouts
@@ -241,7 +241,23 @@ export const CASINO_GAMES: CatalogGame[] = [
   },
 ].map((entry) => game('casino', entry));
 
-export const ALL_GAMES = [TRIBES, ...BOARD_GAMES, ...CASINO_GAMES];
+export const HEARTHFRONT: CatalogGame = {
+  accent: '#efc87d',
+  art: '/static/hearthfront/images/world/responsive/woodland-keep-hero-c006f52b6ee4-640.webp',
+  artDescription: 'A welcoming woodland fortress with warm windows, timber walls and colorful banners',
+  artSize: [640, 360],
+  category: 'Collectible card adventure',
+  description: 'Build your deck. Defend your keep. Explore chapters, craft gear, and rally an alliance.',
+  fact: 'Campaigns & alliance wars',
+  id: 'hearthfront',
+  kind: 'adventure',
+  name: 'Hearthfront',
+  path: '/hearthfront',
+  tint: '#183a2e',
+};
+
+export const ADVENTURE_GAMES = [HEARTHFRONT, TRIBES];
+export const ALL_GAMES = [...ADVENTURE_GAMES, ...BOARD_GAMES, ...CASINO_GAMES];
 
 const BY_ID = new Map(ALL_GAMES.map((entry) => [entry.id as string, entry]));
 

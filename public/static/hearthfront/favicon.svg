@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="gold" x1="12" y1="4" x2="48" y2="60" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFF0BB"/>
+      <stop offset=".44" stop-color="#DBB56D"/>
+      <stop offset="1" stop-color="#A77838"/>
+    </linearGradient>
+    <linearGradient id="stone" x1="17" y1="16" x2="49" y2="45" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFAE5"/>
+      <stop offset="1" stop-color="#DCC086"/>
+    </linearGradient>
+    <linearGradient id="enamel" x1="32" y1="5" x2="32" y2="58" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#29453E"/>
+      <stop offset="1" stop-color="#0C211E"/>
+    </linearGradient>
+  </defs>
+  <path d="M32 1 60 11 57 36C55 48 46 57 32 63 18 57 9 48 7 36L4 11 32 1Z" fill="url(#gold)"/>
+  <path d="m32 5 24 9-3 22c-2 10-9 18-21 23C20 54 13 46 11 36L8 14 32 5Z" fill="url(#enamel)"/>
+  <path d="m32 8 21 8-3 20c-1 8-8 15-18 20" stroke="#EED498" stroke-opacity=".25"/>
+  <path d="M14 20h6v6h5V16h5v6h4v-6h5v10h5v-6h6v24l-10 5V35l-8-6-8 6v14l-10-5V20Z" fill="url(#stone)"/>
+  <path d="M39 26h5v-6h6v24l-10 5V35l-1-.75V26Z" fill="#C9A665"/>
+  <path d="m32 34 6 7-6 8-6-8 6-7Z" fill="#8EE3C4"/>
+  <path d="m32 34 6 7h-6v-7Z" fill="#D5FFEA"/>
+  <path d="m32 41 6 0-6 8v-8Z" fill="#4AAB8A"/>
+  <path d="m25 51 7 4 7-4" stroke="#E7C889" stroke-width="2" stroke-linecap="square"/>
+</svg>

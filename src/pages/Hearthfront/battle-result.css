@@ -1,0 +1,1093 @@
+.hearthfront .battle-result-dialog {
+  --result-accent: #e5c579;
+  --result-light: #fff0b7;
+  --result-muted: #b9c9af;
+  --result-glow: #f2d58630;
+  width: min(640px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid #c8b57c96;
+  border-radius: 16px;
+  color: #eef1dc;
+  background: #172b23;
+  box-shadow:
+    0 30px 110px #000a,
+    0 0 90px var(--result-glow),
+    inset 0 0 0 5px #16271f;
+  animation: hearthfront-battle-result-arrive 580ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.hearthfront .battle-result-dialog::backdrop {
+  background: #07120ed6;
+  backdrop-filter: blur(5px);
+  animation: hearthfront-battle-result-backdrop 350ms ease-out both;
+}
+.hearthfront .battle-result-dialog.result-defeat {
+  --result-accent: #d8a59a;
+  --result-light: #f4d1be;
+  --result-muted: #c1b6ad;
+  --result-glow: #bb6d6130;
+  border-color: #977f73;
+  background: #292220;
+}
+.hearthfront .battle-result-dialog.result-draw {
+  --result-accent: #a8c3d4;
+  --result-light: #e0edf0;
+  --result-muted: #b0c1ca;
+  --result-glow: #91b6d330;
+  border-color: #7e9baa;
+  background: #1c2a32;
+}
+.hearthfront .battle-result-scene {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 100%;
+  padding: 30px 42px 24px;
+  text-align: center;
+  background: radial-gradient(ellipse at 50% 18%, var(--result-glow), transparent 58%);
+}
+.hearthfront .battle-result-scene::before {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  content: '';
+  background:
+    linear-gradient(180deg, #11261c28, #14271fe8 61%, #14271f),
+    var(--world-keep-background) center top / 100% auto no-repeat;
+  opacity: 0.5;
+}
+.hearthfront .result-defeat .battle-result-scene::before {
+  filter: grayscale(1);
+  opacity: 0.17;
+}
+.hearthfront .result-draw .battle-result-scene::before {
+  filter: grayscale(0.7);
+  opacity: 0.26;
+}
+.hearthfront .battle-result-scene::after {
+  position: absolute;
+  z-index: -1;
+  inset: 8px;
+  border: 1px solid color-mix(in srgb, var(--result-accent) 28%, transparent);
+  border-radius: 9px;
+  content: '';
+  pointer-events: none;
+}
+.hearthfront .battle-result-dialog .battle-result-close {
+  position: absolute;
+  z-index: 2;
+  top: 16px;
+  right: 16px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: var(--result-muted);
+  border: 1px solid #ffffff26;
+  border-radius: 50%;
+  background: #11201980;
+  cursor: pointer;
+}
+.hearthfront .battle-result-dialog .battle-result-close:hover {
+  color: #fff9e6;
+  background: #ffffff17;
+}
+.hearthfront .battle-result-dialog button:focus-visible {
+  outline: 2px solid var(--result-light);
+  outline-offset: 4px;
+}
+.hearthfront .battle-result-dialog .battle-result-eyebrow {
+  margin: 6px 0 0;
+  color: var(--result-accent);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+}
+.hearthfront .battle-result-crest {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 220px;
+  height: 163px;
+  margin: 0 auto -4px;
+  color: var(--result-accent);
+  animation: hearthfront-battle-result-crest 900ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.hearthfront .battle-result-laurel {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  stroke: currentColor;
+  stroke-width: 1.1;
+}
+.hearthfront .battle-result-laurel g > path + path {
+  fill: currentColor;
+  fill-opacity: 0.17;
+  stroke-width: 0.8;
+}
+.hearthfront .battle-result-medallion {
+  display: grid;
+  place-items: center;
+  width: 100px;
+  height: 112px;
+  margin-top: -2px;
+  color: var(--result-light);
+  background: linear-gradient(140deg, #ffebbd24, #111d18b5 58%, #e2c27e18);
+  border: 1px solid var(--result-accent);
+  border-radius: 42px 42px 46px 46px;
+  box-shadow:
+    inset 0 0 0 5px #182a2166,
+    inset 0 0 0 6px #ddc6953b,
+    0 0 35px var(--result-glow);
+}
+.hearthfront .battle-result-medallion svg {
+  filter: drop-shadow(0 2px 8px var(--result-glow));
+}
+.hearthfront .battle-result-dialog h2 {
+  margin: 0;
+  padding: 0 0 3px;
+  font-family: var(--font-display);
+  font-size: clamp(48px, 11vw, 76px);
+  font-weight: 800;
+  line-height: 1.06;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  color: var(--result-light);
+  background: linear-gradient(180deg, #fffbed 5%, var(--result-light) 40%, var(--result-accent) 76%, #b5945a);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow: 0 5px 35px var(--result-glow);
+  animation: hearthfront-battle-result-title 650ms 120ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.hearthfront .battle-result-dialog h2:focus {
+  outline: none;
+}
+.hearthfront .battle-result-dialog .battle-result-subtitle {
+  margin: 11px 0 5px;
+  color: #fff6e2;
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+.hearthfront .battle-result-dialog .battle-result-description {
+  margin: 0;
+  color: var(--result-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.hearthfront .battle-result-score {
+  display: grid;
+  grid-template-columns: 1fr 26px 1fr;
+  align-items: center;
+  gap: 16px;
+  margin: 25px 0 17px;
+  padding: 17px 26px 14px;
+  border-block: 1px solid color-mix(in srgb, var(--result-accent) 24%, transparent);
+  background: linear-gradient(90deg, transparent, #ffffff07, transparent);
+}
+.hearthfront .battle-result-score > svg {
+  justify-self: center;
+  color: var(--result-accent);
+  opacity: 0.65;
+}
+.hearthfront .battle-result-score > div > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--result-muted);
+  font-size: 10px;
+  letter-spacing: 0.9px;
+  text-transform: uppercase;
+}
+.hearthfront .battle-result-score strong {
+  display: block;
+  margin-top: 3px;
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 650;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+.hearthfront .battle-result-score small {
+  color: var(--result-muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+.hearthfront .battle-result-recap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  color: var(--result-muted);
+  font-size: 11px;
+}
+.hearthfront .battle-result-recap b {
+  margin-left: 4px;
+  color: #fff4dd;
+  font-size: 12px;
+}
+.hearthfront .battle-result-recap i {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--result-accent);
+}
+.hearthfront .battle-result-dialog .battle-result-aftermath {
+  margin: 13px 0 22px;
+  color: var(--result-muted);
+  font-size: 11px;
+  line-height: 1.65;
+}
+.hearthfront .battle-result-actions {
+  display: grid;
+  gap: 9px;
+  justify-items: center;
+}
+.hearthfront .battle-result-dialog .button.primary {
+  justify-content: center;
+  gap: 20px;
+  width: min(100%, 310px);
+  min-height: 45px;
+  color: #213326;
+  background: linear-gradient(180deg, #f1d798, #d9b570);
+  border: 1px solid #ffebb7;
+  border-radius: 6px;
+  box-shadow:
+    inset 0 1px #fff5cf,
+    0 3px 18px #0002;
+  font-size: 13px;
+  font-weight: 650;
+}
+.hearthfront .battle-result-dialog .button.primary:hover {
+  background: linear-gradient(180deg, #ffe9b1, #e4c181);
+  border-color: #fff7d9;
+}
+.hearthfront .result-defeat .button.primary,
+.hearthfront .result-draw .button.primary {
+  background: #d5c9b7;
+  border-color: #eadfd0;
+}
+.hearthfront .battle-result-dialog .battle-result-review {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 35px;
+  padding: 5px 12px;
+  color: var(--result-muted);
+  background: none;
+  border: 0;
+  border-radius: 3px;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.hearthfront .battle-result-dialog .battle-result-review:hover {
+  color: #fff6df;
+  background: #ffffff0a;
+}
+.hearthfront .battle-result-motes {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  mask-image: linear-gradient(#000, transparent 72%);
+}
+.hearthfront .battle-result-motes > i {
+  position: absolute;
+  top: 44%;
+  left: calc(5% + var(--mote) * 6.9%);
+  width: 3px;
+  height: 6px;
+  border-radius: 70% 0 70% 0;
+  background: var(--result-light);
+  box-shadow: 0 0 9px var(--result-accent);
+  opacity: 0;
+  animation: hearthfront-battle-result-mote 2400ms calc(var(--mote) * 65ms) ease-out both;
+}
+.hearthfront .result-defeat .battle-result-motes {
+  display: none;
+}
+/* A cleared chapter stage: the chapter's own art and colors, confetti, and the path. */
+.hearthfront .battle-result-dialog.result-stage-clear {
+  --result-accent: var(--stage-accent, #e5c579);
+  --result-glow: var(--stage-glow, #f2d58630);
+  border-color: color-mix(in srgb, var(--stage-accent, #c8b57c) 72%, transparent);
+  background: var(--stage-deep, #172b23);
+}
+.hearthfront .result-stage-clear.edition-theme-oddwick {
+  --stage-accent: #f2b39e;
+  --stage-glow: #d9786a3d;
+  --stage-deep: #2a1b22;
+}
+.hearthfront .result-stage-clear.edition-theme-starfall {
+  --stage-accent: #9fdfe8;
+  --stage-glow: #4fb5c43d;
+  --stage-deep: #10263a;
+}
+.hearthfront .result-stage-clear.edition-theme-neon-nexus {
+  --stage-accent: #c9b9ff;
+  --stage-glow: #8f78e03d;
+  --stage-deep: #1c1934;
+}
+.hearthfront .result-stage-clear .battle-result-scene::before {
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--stage-deep) 55%, transparent),
+      color-mix(in srgb, var(--stage-deep) 22%, transparent) 20%,
+      color-mix(in srgb, var(--stage-deep) 90%, transparent) 52%,
+      var(--stage-deep)
+    ),
+    var(--result-art) center top / 100% auto no-repeat;
+  opacity: 0.85;
+}
+.hearthfront .result-stage-clear .battle-result-eyebrow,
+.hearthfront .result-stage-clear .battle-result-subtitle,
+.hearthfront .result-stage-clear .battle-result-description {
+  text-shadow:
+    0 1px 2px #000d,
+    0 0 16px #000b;
+}
+.hearthfront .result-boss-clear .battle-result-medallion {
+  box-shadow:
+    inset 0 0 0 5px #182a2166,
+    inset 0 0 0 6px #ddc6953b,
+    0 0 50px var(--result-glow),
+    0 0 90px var(--result-glow);
+}
+.hearthfront .battle-result-stage-number {
+  display: grid;
+  justify-items: center;
+  color: var(--result-light);
+  font: 800 56px/0.92 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 3px 22px var(--result-glow);
+}
+.hearthfront .battle-result-stage-number small {
+  margin-bottom: 5px;
+  color: var(--result-accent);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 2.5px;
+}
+.hearthfront .battle-result-confetti {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.hearthfront .battle-result-confetti > i {
+  --drift: 26px;
+  position: absolute;
+  top: -14px;
+  left: calc(2% + var(--piece) * 3.5%);
+  width: 6px;
+  height: 11px;
+  border-radius: 1px;
+  background: var(--result-accent);
+  opacity: 0;
+  animation: hearthfront-result-confetti-fall 2700ms calc(250ms + var(--piece) * 42ms) cubic-bezier(0.25, 0.7, 0.35, 1)
+    both;
+}
+.hearthfront .battle-result-confetti > i:nth-child(4n + 1) {
+  background: #f1d798;
+}
+.hearthfront .battle-result-confetti > i:nth-child(4n + 2) {
+  background: var(--result-light);
+  animation-duration: 3200ms;
+}
+.hearthfront .battle-result-confetti > i:nth-child(4n + 3) {
+  width: 4px;
+  height: 7px;
+  background: #fff6df;
+  animation-duration: 2300ms;
+}
+.hearthfront .battle-result-confetti > i:nth-child(2n) {
+  --drift: -34px;
+}
+.hearthfront .result-stage-path {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  max-width: 390px;
+  margin: 20px auto 2px;
+  padding: 0;
+  list-style: none;
+}
+.hearthfront .result-stage-path li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 7px;
+}
+.hearthfront .result-stage-path li + li::before {
+  position: absolute;
+  top: 15px;
+  right: 50%;
+  width: 100%;
+  height: 2px;
+  content: '';
+  background: #ffffff1f;
+  transform-origin: left center;
+}
+.hearthfront .result-stage-path li.is-complete + li.is-complete::before {
+  background: var(--result-accent);
+}
+.hearthfront .result-stage-path li.is-new::before {
+  animation: hearthfront-result-stage-line 450ms 350ms ease-out both;
+}
+.hearthfront .result-stage-node {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 31px;
+  height: 31px;
+  color: var(--result-muted);
+  border: 1.5px solid #ffffff3b;
+  border-radius: 50%;
+  background: #0f1c17;
+  font: 700 13px/1 var(--font-display);
+}
+.hearthfront .is-boss > .result-stage-node {
+  border-radius: 10px;
+}
+.hearthfront .is-complete > .result-stage-node {
+  color: var(--result-light);
+  border-color: var(--result-accent);
+  background: color-mix(in srgb, var(--result-accent) 24%, #0f1c17);
+}
+.hearthfront .is-current > .result-stage-node {
+  width: 37px;
+  height: 37px;
+  margin-top: -3px;
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--result-accent) 22%, transparent),
+    0 0 24px var(--result-glow);
+}
+.hearthfront .is-new > .result-stage-node {
+  animation: hearthfront-result-stage-stamp 650ms 700ms cubic-bezier(0.2, 0.9, 0.25, 1.35) both;
+}
+.hearthfront .is-next > .result-stage-node {
+  color: var(--result-light);
+  border-style: dashed;
+  border-color: var(--result-light);
+  animation: hearthfront-result-stage-beckon 1800ms 1500ms ease-in-out infinite;
+}
+.hearthfront .result-stage-path small {
+  color: var(--result-muted);
+  font-size: 9px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.hearthfront .result-stage-path .is-current small,
+.hearthfront .result-stage-path .is-next small {
+  color: var(--result-light);
+}
+.hearthfront .battle-result-rewards {
+  margin: 20px 0 2px;
+  padding: 15px 15px 13px;
+  text-align: left;
+  border: 1px solid color-mix(in srgb, var(--result-accent) 26%, transparent);
+  border-radius: 10px;
+  background: #0a15108f;
+}
+.hearthfront .result-coin-reward {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  color: #f3d98d;
+}
+.hearthfront .result-coin-reward + .result-xp {
+  margin-top: 13px;
+  padding-top: 13px;
+  border-top: 1px solid #ffffff14;
+}
+.hearthfront .result-coin-reward > svg {
+  animation: hearthfront-result-coin-pop 600ms 600ms cubic-bezier(0.2, 0.9, 0.3, 1.5) both;
+}
+.hearthfront .result-coin-reward strong {
+  color: #ffe7a6;
+  font: 700 27px/1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.hearthfront .result-coin-reward span {
+  color: var(--result-muted);
+  font-size: 12px;
+}
+.hearthfront .result-xp h3 {
+  margin: 0 0 10px;
+  color: var(--result-accent);
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 2px;
+  text-align: center;
+  text-transform: uppercase;
+}
+.hearthfront .result-xp-awards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hearthfront .result-xp-awards li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 9px 6px 6px;
+  border: 1px solid #ffffff17;
+  border-radius: 8px;
+  background: #ffffff08;
+  animation: hearthfront-result-xp-in 380ms calc(550ms + var(--i, 0) * 70ms) ease-out both;
+}
+.hearthfront .result-xp-awards li.is-level-up {
+  border-color: #e9c77aa6;
+  background: linear-gradient(135deg, #e9c77a29, #ffffff06);
+  box-shadow: 0 0 18px #e9c77a1f;
+}
+.hearthfront .xp-award-portrait {
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  overflow: hidden;
+  border: 1px solid #ffffff30;
+  border-radius: 50%;
+  background: #0d1a14;
+}
+.hearthfront .xp-award-portrait > * {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: var(--portrait-focus, 50% 0%);
+}
+.hearthfront .xp-award-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.hearthfront .xp-award-copy b,
+.hearthfront .xp-award-copy > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.hearthfront .xp-award-copy b {
+  color: #fff4dc;
+  font-size: 11.5px;
+  font-weight: 650;
+}
+.hearthfront .xp-award-copy > span {
+  color: var(--result-muted);
+  font-size: 10.5px;
+}
+.hearthfront .xp-award-copy strong {
+  color: #bfe6f0;
+  font-weight: 700;
+}
+.hearthfront .is-level-up .xp-award-copy > span {
+  color: #f6dc9a;
+}
+.hearthfront .xp-award-level {
+  position: absolute;
+  top: -7px;
+  right: -5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 2px 6px 2px 4px;
+  color: #2a2412;
+  border-radius: 99px;
+  background: linear-gradient(180deg, #ffe7a6, #dcb865);
+  box-shadow: 0 2px 8px #0006;
+  font: 800 11px/1 var(--font-display);
+  animation: hearthfront-result-level-pop 520ms calc(900ms + var(--i, 0) * 70ms) cubic-bezier(0.2, 0.9, 0.3, 1.5) both;
+}
+.hearthfront .result-xp-note {
+  margin: 9px 0 0;
+  color: var(--result-muted);
+  font-size: 11px;
+  text-align: center;
+}
+.hearthfront .battle-result-dialog .button.primary.result-continue {
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 54px;
+  padding-inline: 18px;
+  text-align: left;
+}
+.hearthfront .battle-result-dialog .result-continue > span {
+  display: grid;
+  align-items: start;
+  justify-items: start;
+  gap: 3px;
+  min-width: 0;
+}
+.hearthfront .result-continue b {
+  font-size: 14px;
+  font-weight: 700;
+}
+.hearthfront .result-continue small {
+  overflow: hidden;
+  font-size: 10.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  opacity: 0.8;
+}
+.hearthfront .battle-result-dialog .battle-result-secondary {
+  width: min(100%, 310px);
+  min-height: 38px;
+  padding: 6px 14px;
+  color: #fff4dd;
+  border: 1px solid #ffffff29;
+  border-radius: 6px;
+  background: #ffffff0d;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.hearthfront .battle-result-dialog .battle-result-secondary:hover:not(:disabled) {
+  background: #ffffff17;
+}
+.hearthfront .battle-result-dialog button:disabled {
+  cursor: progress;
+  opacity: 0.75;
+}
+@keyframes hearthfront-result-confetti-fall {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -20px, 0) rotate(0deg);
+  }
+  10% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--drift), 560px, 0) rotate(540deg);
+  }
+}
+@keyframes hearthfront-result-stage-line {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes hearthfront-result-stage-stamp {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.25);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes hearthfront-result-stage-beckon {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--result-light) 0%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--result-light) 22%, transparent);
+  }
+}
+@keyframes hearthfront-result-coin-pop {
+  from {
+    transform: scale(0.3) rotate(-25deg);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+}
+@keyframes hearthfront-result-xp-in {
+  from {
+    transform: translateY(6px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+@keyframes hearthfront-result-level-pop {
+  from {
+    transform: scale(0);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+@keyframes hearthfront-battle-result-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(22px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes hearthfront-battle-result-backdrop {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes hearthfront-battle-result-crest {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.82);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes hearthfront-battle-result-title {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+    letter-spacing: 0.055em;
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    letter-spacing: 0.01em;
+  }
+}
+@keyframes hearthfront-battle-result-mote {
+  0% {
+    opacity: 0;
+    transform: translateY(0) rotate(-30deg);
+  }
+  20% {
+    opacity: 0.65;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-250px) rotate(140deg);
+  }
+}
+.hearthfront[data-hf-width~='max500'] .battle-result-scene {
+  padding: 26px 22px 20px;
+}
+.hearthfront[data-hf-width~='max500'] .battle-result-crest {
+  width: 190px;
+  height: 145px;
+}
+.hearthfront[data-hf-width~='max500'] .battle-result-medallion {
+  width: 85px;
+  height: 98px;
+}
+.hearthfront[data-hf-width~='max500'] .battle-result-dialog .battle-result-subtitle {
+  font-size: 18px;
+}
+.hearthfront[data-hf-width~='max500'] .battle-result-score {
+  gap: 8px;
+  margin-top: 20px;
+  padding: 15px 5px 12px;
+}
+.hearthfront[data-hf-width~='max500'] .battle-result-recap {
+  gap: 8px;
+  font-size: 10px;
+}
+.hearthfront[data-hf-width~='max500'] .battle-result-close {
+  top: 12px;
+  right: 12px;
+}
+@media (max-height: 740px) and (min-width: 501px) {
+  .hearthfront .battle-result-scene {
+    padding-block: 20px;
+  }
+  .hearthfront .battle-result-crest {
+    height: 130px;
+  }
+  .hearthfront .battle-result-medallion {
+    width: 85px;
+    height: 95px;
+  }
+  .hearthfront .battle-result-dialog h2 {
+    font-size: 64px;
+  }
+  .hearthfront .battle-result-score {
+    margin-top: 18px;
+    padding-block: 12px;
+  }
+  .hearthfront .battle-result-dialog .battle-result-aftermath {
+    margin-block: 11px 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hearthfront .battle-result-dialog,
+  .hearthfront .battle-result-dialog::backdrop,
+  .hearthfront .battle-result-dialog *,
+  .hearthfront .battle-result-dialog *::before,
+  .hearthfront .battle-result-dialog *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .hearthfront .battle-result-motes {
+    display: none;
+  }
+}
+.hearthfront[data-hf-width~='max500'] .battle-result-rewards {
+  padding-inline: 10px;
+}
+/* One award per row keeps each level-up readable on a phone. */
+.hearthfront[data-hf-width~='max500'] .result-xp-awards {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+}
+.hearthfront[data-hf-width~='max500'] .result-stage-path li + li::before {
+  top: 13px;
+}
+.hearthfront[data-hf-width~='max500'] .result-stage-node {
+  width: 27px;
+  height: 27px;
+  font-size: 12px;
+}
+.hearthfront[data-hf-width~='max500'] .is-current > .result-stage-node {
+  width: 33px;
+  height: 33px;
+}
+.hearthfront[data-hf-width~='max500'] .battle-result-stage-number {
+  font-size: 48px;
+}
+
+/* Keep the outcome, rewards, and next action together before optional detail. */
+.hearthfront .battle-result-dialog .battle-result-scene {
+  padding: 24px 30px 18px;
+}
+.hearthfront .battle-result-heading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding-right: 20px;
+  text-align: left;
+}
+.hearthfront .battle-result-dialog .battle-result-crest {
+  flex: 0 0 106px;
+  width: 106px;
+  height: 100px;
+  margin: 0;
+}
+.hearthfront .battle-result-dialog .battle-result-medallion {
+  width: 62px;
+  height: 72px;
+}
+.hearthfront .battle-result-medallion > svg {
+  width: 34px;
+  height: 34px;
+}
+.hearthfront .battle-result-dialog .battle-result-stage-number {
+  font-size: 35px;
+}
+.hearthfront .battle-result-stage-number small {
+  font-size: 7px;
+}
+.hearthfront .battle-result-dialog .battle-result-heading h2 {
+  margin: 4px 0;
+  font-size: clamp(36px, 8vw, 50px);
+}
+.hearthfront .battle-result-dialog .battle-result-eyebrow {
+  margin: 0;
+  font-size: 9px;
+  letter-spacing: 1.5px;
+}
+.hearthfront .battle-result-dialog .battle-result-subtitle {
+  margin: 0;
+  font-size: 16px;
+}
+.hearthfront .battle-result-dialog .battle-result-description {
+  margin-top: 5px;
+}
+.hearthfront .battle-result-dialog .result-stage-path {
+  margin-top: 13px;
+}
+.hearthfront .battle-result-dialog .battle-earned-crest {
+  margin-block: 13px;
+  padding: 10px 12px;
+}
+.hearthfront .battle-result-dialog .battle-earned-crest > .edition-crest {
+  flex: 0 0 46px;
+  width: 46px;
+  height: 46px;
+}
+.hearthfront .battle-result-dialog .battle-earned-crest h3 {
+  margin: 0;
+  font-size: 19px;
+}
+.hearthfront .battle-result-dialog .battle-earned-crest p {
+  margin: 0 0 4px;
+}
+.hearthfront .battle-result-dialog .battle-result-rewards {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 22px;
+  margin: 14px 0 0;
+  padding: 11px 12px;
+}
+.hearthfront .battle-result-dialog .result-coin-reward,
+.hearthfront .battle-result-dialog .result-xp-summary {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 3px 6px;
+  color: var(--result-light);
+}
+.hearthfront .battle-result-dialog .result-coin-reward strong,
+.hearthfront .result-xp-summary strong {
+  font: 700 23px/1.2 var(--font-display);
+}
+.hearthfront .battle-result-dialog .result-coin-reward > span,
+.hearthfront .result-xp-summary > span {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  text-align: center;
+  color: var(--result-muted);
+}
+.hearthfront .battle-result-dialog .result-supply-reward {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  gap: 7px;
+}
+.hearthfront .battle-result-dialog .result-supply-reward strong {
+  color: var(--result-light);
+  font-size: 14px;
+}
+.hearthfront .battle-result-dialog .result-supply-reward img {
+  width: 34px;
+  height: 34px;
+}
+.hearthfront .battle-result-dialog .result-supply-reward span {
+  max-width: 150px;
+  font-size: 10px;
+  color: var(--result-muted);
+}
+.hearthfront .battle-result-dialog .battle-result-score {
+  margin: 13px 0 9px;
+  padding: 10px 18px;
+}
+.hearthfront .battle-result-dialog .battle-result-score strong {
+  font-size: 26px;
+}
+.hearthfront .battle-result-dialog .battle-result-actions {
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 8px;
+  margin-top: 17px;
+}
+.hearthfront .battle-result-dialog .battle-result-actions > .button.primary {
+  grid-column: 1 / -1;
+  width: min(100%, 360px);
+}
+.hearthfront .battle-result-dialog .battle-result-review {
+  justify-self: start;
+}
+.hearthfront .battle-result-dialog .battle-result-review:only-of-type,
+.hearthfront .battle-result-dialog .battle-result-actions > .button.primary + .battle-result-review {
+  grid-column: 1 / -1;
+  justify-self: center;
+}
+.hearthfront .battle-result-dialog .battle-result-secondary {
+  justify-self: end;
+  width: auto;
+  min-height: 35px;
+  border: 0;
+  background: none;
+}
+.hearthfront .battle-result-dialog .battle-result-aftermath {
+  margin: 12px 0 0;
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+.hearthfront .result-xp-details {
+  margin-top: 12px;
+  text-align: left;
+  border-top: 1px solid #ffffff20;
+}
+.hearthfront .result-xp-details > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 42px;
+  gap: 8px;
+  color: var(--result-light);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.hearthfront .result-xp-details > summary::-webkit-details-marker {
+  display: none;
+}
+.hearthfront .result-xp-details > summary:focus-visible {
+  outline: 2px solid var(--result-light);
+  outline-offset: 2px;
+}
+.hearthfront .result-xp-details[open] > summary > svg {
+  transform: rotate(180deg);
+}
+.hearthfront .result-xp-details .result-xp h3 {
+  display: none;
+}
+.hearthfront[data-hf-width~='max500'] .battle-result-dialog .battle-result-scene {
+  padding: 43px 18px 16px;
+}
+.hearthfront[data-hf-width~='max500'] .battle-result-heading {
+  padding-right: 0;
+  gap: 4px;
+}
+.hearthfront[data-hf-width~='max500'] .battle-result-dialog .battle-result-crest {
+  flex-basis: 78px;
+  width: 78px;
+  height: 80px;
+}
+.hearthfront[data-hf-width~='max500'] .battle-result-dialog .battle-result-medallion {
+  width: 49px;
+  height: 60px;
+}
+.hearthfront[data-hf-width~='max500'] .battle-result-dialog .battle-result-subtitle {
+  font-size: 14px;
+}
+.hearthfront[data-hf-width~='max500'] .battle-result-dialog .battle-result-rewards {
+  gap: 10px 15px;
+}
+.hearthfront[data-hf-width~='max500'] .battle-result-dialog .result-supply-reward {
+  justify-content: center;
+}

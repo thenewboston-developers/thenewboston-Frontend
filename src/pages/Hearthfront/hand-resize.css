@@ -1,0 +1,39 @@
+.hearthfront .battle-hand-resizer {
+  display: none;
+}
+.hearthfront[data-hf-width~='min741'] .battle-hand-resizer {
+  position: absolute;
+  display: flex;
+  z-index: 28;
+  top: -10px;
+  left: 0;
+  width: 100%;
+  height: 16px;
+  align-items: center;
+  justify-content: center;
+  cursor: row-resize;
+  touch-action: none;
+  outline: none;
+}
+.hearthfront[data-hf-width~='min741'] .hand-resize-grip {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 13px;
+  border: 1px solid #b5a174;
+  border-radius: 6px;
+  color: #72633e;
+  background: #e4d8b9;
+}
+.hearthfront[data-hf-width~='min741'] .battle-hand-resizer:hover .hand-resize-grip,
+.hearthfront[data-hf-width~='min741'] .battle-hand-resizer:focus-visible .hand-resize-grip {
+  color: #fff1c9;
+  background: #385b49;
+  outline: 2px solid #497c63;
+}
+.hearthfront[data-hf-width~='min741'] .battle-layout[data-hand-resizing='true'],
+.hearthfront[data-hf-width~='min741'] .battle-layout[data-hand-resizing='true'] * {
+  cursor: row-resize !important;
+  user-select: none;
+  -webkit-user-select: none;
+}
