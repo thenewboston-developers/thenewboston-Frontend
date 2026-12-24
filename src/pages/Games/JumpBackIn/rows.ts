@@ -17,7 +17,7 @@ export interface JumpRow {
 }
 
 // Quick to learn and quick to finish, so a first visit starts well
-const FIRST_PICKS = ['dots_and_boxes', 'checkers', 'reversi', 'battleship'];
+const FIRST_PICKS = ['cometline', 'dots_and_boxes', 'checkers', 'reversi', 'battleship'];
 
 const matchRow = (match: GamesHubMatch, game: CatalogGame): JumpRow => {
   const opponent = match.opponent?.username;

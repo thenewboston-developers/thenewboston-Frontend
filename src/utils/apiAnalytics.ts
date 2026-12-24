@@ -52,6 +52,8 @@ const API_OPERATIONS: Record<string, string> = {
   'GET /chess/matches': 'chess_matches_load',
   'GET /chess/matches/:id': 'chess_match_load',
   'GET /chess/progress': 'chess_progress_load',
+  'GET /cometline/records': 'cometline_records_load',
+  'GET /cometline/today': 'cometline_sky_load',
   'GET /hex/matches': 'hex_matches_load',
   'GET /hex/matches/:id': 'hex_match_load',
   'GET /battleship/matches': 'battleship_matches_load',
@@ -134,6 +136,8 @@ const API_OPERATIONS: Record<string, string> = {
   'POST /chess/matches/:id/resign': 'chess_resign',
   'POST /chess/puzzles': 'chess_puzzle_open',
   'POST /chess/puzzles/:id/move': 'chess_puzzle_move',
+  'POST /cometline/comets': 'cometline_comet_buy',
+  'POST /cometline/flights': 'cometline_flight_record',
   'POST /hex/matches': 'hex_match_create',
   'POST /hex/matches/:id/accept': 'hex_accept',
   'POST /hex/matches/:id/cancel': 'hex_cancel',
@@ -207,6 +211,7 @@ const API_OPERATIONS: Record<string, string> = {
   'POST /wallets/:id/deposit': 'wallet_deposit',
   'POST /wallets/:id/withdraw': 'wallet_withdraw',
   'POST /whitepapers': 'whitepaper_create',
+  'PUT /cometline/comets': 'cometline_comet_fly',
 };
 
 interface RequestAnalytics {
