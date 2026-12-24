@@ -7,6 +7,7 @@ export const GAMEPLAY_GAMES = [
   'blackjack',
   'checkers',
   'chess',
+  'cometline',
   'connect_five',
   'dots_and_boxes',
   'hex',
@@ -270,7 +271,7 @@ export const getGameplayContext = (pathname: string): {game: GameplayGame; secti
       return {game, section: 'game'};
     return null;
   }
-  if (['blackjack', 'let_it_ride', 'plinko', 'roulette', 'slots', 'video_poker'].includes(game))
+  if (['blackjack', 'cometline', 'let_it_ride', 'plinko', 'roulette', 'slots', 'video_poker'].includes(game))
     return suffix === 'home' ? {game, section: 'game'} : null;
   if (suffix === 'home') return {game, section: 'lobby'};
   if (game === 'texas_holdem') {
