@@ -104,9 +104,9 @@ function DrawPile({count, enemy, onInspect}: {count: number; enemy: boolean; onI
                 <path d="M28 69h24M34 74h12M40 17v5M21 27l5 3m33-3-5 3" stroke="currentColor" strokeWidth="1" />
               </svg>
               <span className="deck-back-wordmark">
-                BATTLE
+                HEARTH
                 <br />
-                CORE
+                FRONT
               </span>
               <span className="deck-corner corner-bottom">◆</span>
             </div>

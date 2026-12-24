@@ -315,7 +315,7 @@ function PublicTransferHistory({username, onProfile}: {username: string; onProfi
     <section className="community-panel profile-transfers" aria-label="Public coin transfers" aria-busy={loading}>
       <div className="community-panel-heading">
         <div>
-          <span className="eyebrow">ON THE CORE LEDGER</span>
+          <span className="eyebrow">HEARTHFRONT COINS</span>
           <h2>Coin transfers</h2>
           <p>Public transfers to and from this keeper's account.</p>
         </div>
