@@ -7,6 +7,9 @@
 
 # Testing
 /coverage
+/test-results
+/.hearthfront-backend
+/scripts/hearthfront-browser/__pycache__
 
 # Production
 /build

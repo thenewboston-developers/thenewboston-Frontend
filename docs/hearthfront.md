@@ -26,6 +26,25 @@ Run the repository's type, test, lint, formatting, and production-build checks. 
 
 Backend rules, operational checks, database behavior, and the data-import boundary are documented in [the backend Hearthfront guide](https://github.com/thenewboston-developers/thenewboston-Backend/blob/master/docs/hearthfront.md).
 
+## Browser integration check
+
+The separate **Hearthfront Browser Smoke** workflow runs for changes to the game, its assets, Games, and shared integration code. It builds the frontend with Node 22.16.0, checks out backend `master`, and installs that checkout's locked dependencies with Python 3.13 and Poetry 1.8.3. PostgreSQL 16 and Redis 6 are disposable workflow services; Playwright 1.57.0 and Chromium are installed only in the runner's temporary directory. The workflow uses no deployment credentials and does not deploy.
+
+The harness in `scripts/hearthfront-browser/` creates a fresh database and an ordinary site user, migrates the real backend, runs `verify_hearthfront`, and serves the production build with an HTTP API proxy to Daphne. The browser signs in through the normal site form. It checks Collection, Chapters, Marketplace, Workshop, Alliance, mobile navigation and a turn submitted at 390px width, campaign start, resuming the same battle from Games, conceding, keyboard hand resizing, remaining-deck dismissal, requested images, and Games style isolation after leaving the route. Browser HTTP requests are restricted to the two local test origins, preventing the production shell's analytics tags from sending fixture traffic. The harness drops its temporary database and stops its servers on exit.
+
+Every run preserves `test-results/hearthfront/` as a GitHub Actions artifact, including screenshots, the Playwright trace, a JSON result summary, and bootstrap/API/browser logs. The backend commit tested is recorded in `bootstrap.log`. A failed check prevents a successful browser job; the existing quality-assurance and deployment workflows are unchanged.
+
+For a local run, provide PostgreSQL and Redis on loopback using the workflow's test-only database credentials, a checkout of the backend, and a production frontend build made with `REACT_APP_API_URL=''`, `REACT_APP_WS_URL=ws://127.0.0.1:18766`, and `GENERATE_SOURCEMAP=false`. Set `HEARTHFRONT_PLAYWRIGHT_DIR` to a temporary npm prefix containing `playwright@1.57.0`, install its Chromium browser, then run the harness using the backend's Poetry environment:
+
+```sh
+poetry run python /path/to/thenewboston-Frontend/scripts/hearthfront-browser/run.py \
+  --backend-dir /path/to/thenewboston-Backend \
+  --frontend-build /path/to/thenewboston-Frontend/build \
+  --artifacts /path/to/thenewboston-Frontend/test-results/hearthfront
+```
+
+`--postgres-port` and `--redis-port` support alternate local service ports. The harness always binds its API and frontend servers to loopback and isolates Django settings from inherited deployment overrides.
+
 ## Source attribution
 
 The user supplied `Battle-Core-master.zip`. Its code and visual assets were migrated into the existing app rather than embedding or contacting the standalone deployment. The original MIT notice is retained in `docs/licenses/hearthfront-MIT.txt`.
