@@ -159,7 +159,7 @@ it('puts the tournament being played first and sends a newcomer to pick a countr
 it('lists the nine board games as free, in order, with their own links', async () => {
   await render();
   const games = section('board-games-heading');
-  expect(container).toHaveTextContent('Play 19 games right in your browser');
+  expect(container).toHaveTextContent('Play 20 games right in your browser');
   expect(games).toHaveTextContent('Board games 9 games');
   expect(hrefs(games)).toEqual([
     '/connect-five/home',
@@ -232,7 +232,7 @@ it('fills the panel beside the billboard before anything loads, so nothing moves
   await render();
   const panel = section('jump-back-in-title');
   expect(panel).toHaveTextContent('Start playing');
-  expect(hrefs(panel)).toEqual(['/dots-and-boxes/home', '/checkers/home', '/reversi/home', '/shoal-survey/home']);
+  expect(hrefs(panel)).toEqual(['/cometline/home', '/dots-and-boxes/home', '/checkers/home', '/reversi/home']);
   expect(panel).not.toHaveTextContent('Your move');
   // The rankings keep their rows open too
   const earners = section('top-earners-title');
@@ -252,7 +252,7 @@ it('brings a returning visitor back to the games this browser opened last', asyn
   await render();
   const panel = section('jump-back-in-title');
   expect(panel).toHaveTextContent('Jump back in');
-  expect(hrefs(panel)).toEqual(['/lumen-switchback/home', '/tribes', '/dots-and-boxes/home', '/checkers/home']);
+  expect(hrefs(panel)).toEqual(['/lumen-switchback/home', '/tribes', '/cometline/home', '/dots-and-boxes/home']);
   expect(link(panel, '/lumen-switchback/home')).toHaveTextContent('Lumen SwitchbackPlayed 2 hours agoPlay');
   act(() => link(panel, '/tribes').click());
   expect(captureAnalyticsEvent).toHaveBeenCalledWith('game_selected', {game: 'tribes', source: 'games_hub_recent'});
@@ -449,7 +449,13 @@ it('offers a way to every part of the page', async () => {
   await render();
   const jump = container.querySelector('nav[aria-label="Game actions and sections"]')!;
   expect(jump.querySelector('button')).toHaveTextContent('Invite a friend');
-  expect(hrefs(jump)).toEqual(['#daily-puzzle-heading', '#board-games-heading', '#casino-games-heading', '#rewards']);
+  expect(hrefs(jump)).toEqual([
+    '#arcade-heading',
+    '#daily-puzzle-heading',
+    '#board-games-heading',
+    '#casino-games-heading',
+    '#rewards',
+  ]);
   for (const href of hrefs(jump)) expect(container.querySelector(href!)).not.toBeNull();
 });
 
@@ -471,6 +477,18 @@ it('discovers Hearthfront and resumes its current battle from both game hub entr
   expect(link(section('adventure-games-heading'), '/hearthfront#battle')).toHaveTextContent('Hearthfront');
   expect(link(section('adventure-games-heading'), '/hearthfront#battle')).toHaveTextContent('Resume');
   expect(link(section('jump-back-in-title'), '/hearthfront#battle')).toHaveTextContent('Your move');
+});
+
+it('offers Cometline free to everyone and says what its coins are worth', async () => {
+  await render();
+  const arcade = section('arcade-heading');
+  const play = link(arcade, '/cometline/home');
+  expect(play).toHaveAttribute('aria-label', 'Cometline, play now');
+  expect(play).toHaveTextContent('Every coin you pick up is 1 TNB, up to 100 a day');
+  expect(play).toHaveTextContent('Free to play · No account needed');
+  expect(play).not.toHaveTextContent('flights');
+  act(() => play.click());
+  expect(captureAnalyticsEvent).toHaveBeenCalledWith('game_selected', {game: 'cometline', source: 'games_hub'});
 });
 
 it('offers Startrail as a free solo puzzle with conditional daily rewards', async () => {

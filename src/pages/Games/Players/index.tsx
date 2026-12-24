@@ -47,7 +47,8 @@ const Players: SFC<PlayersProps> = ({className, failed, hub}) => {
               <S.MemberText>
                 <S.Username>{user.username}</S.Username>
                 <S.EarnerNote>
-                  {wins.toLocaleString()} rewarded {wins === 1 ? 'win' : 'wins'}
+                  {/* Coins picked up in Cometline are earned without a win */}
+                  {wins ? `${wins.toLocaleString()} rewarded ${wins === 1 ? 'win' : 'wins'}` : 'Coins from Cometline'}
                 </S.EarnerNote>
               </S.MemberText>
             </S.Member>

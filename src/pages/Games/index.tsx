@@ -8,6 +8,7 @@ import {SFC} from 'types';
 import {analyticsArea, analyticsTarget} from 'utils/analyticsAttributes';
 
 import {getOpenGames, JumpRow} from './JumpBackIn/rows';
+import Arcade from './Arcade';
 import Billboard from './Billboard';
 import {ADVENTURE_GAMES, ALL_GAMES, BOARD_GAMES, CASINO_GAMES, CatalogGame} from './catalog';
 import DailyPuzzle from './DailyPuzzle';
@@ -80,6 +81,9 @@ const Games: SFC = ({className}) => {
           </div>
           <S.Jump aria-label="Game actions and sections">
             <GameInvite />
+            <S.JumpLink {...analyticsTarget('jump_arcade')} href="#arcade-heading">
+              Arcade
+            </S.JumpLink>
             <S.JumpLink {...analyticsTarget('jump_daily_puzzle')} href="#daily-puzzle-heading">
               Daily puzzle
             </S.JumpLink>
@@ -122,6 +126,7 @@ const Games: SFC = ({className}) => {
             ))}
           </S.GameGrid>
         </section>
+        <Arcade plays={hub?.plays.cometline?.total ?? 0} />
         <DailyPuzzle rewardAmount={reward} />
         <section aria-labelledby="board-games-heading">
           <S.SectionHeader>

@@ -25,6 +25,11 @@ it('recognizes a poker table without recording the private table ID', () => {
   expect(getGameplayContext('/texas-holdem/matches/9')).toBeNull();
 });
 
+it('recognizes Cometline as a game without a lobby', () => {
+  expect(getGameplayContext('/cometline/home')).toEqual({game: 'cometline', section: 'game'});
+  expect(getGameplayContext('/cometline/matches/1')).toBeNull();
+});
+
 it('recognizes Startrail as a playable puzzle rather than a match lobby', () => {
   expect(getGameplayContext('/startrail/home')).toEqual({game: 'startrail', section: 'game'});
   expect(getGameplayContext('/startrail/matches/1')).toBeNull();

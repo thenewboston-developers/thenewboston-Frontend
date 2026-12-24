@@ -2,6 +2,7 @@ import backgammonThumbnail from 'assets/backgammon-thumbnail.webp';
 import blackjackThumbnail from 'assets/blackjack-thumbnail.webp';
 import checkersThumbnail from 'assets/checkers-thumbnail.webp';
 import chessThumbnail from 'assets/chess-thumbnail.webp';
+import cometlineThumbnail from 'assets/cometline-thumbnail.webp';
 import connectFiveThumbnail from 'assets/connect-five-classic-thumbnail.webp';
 import dotsAndBoxesThumbnail from 'assets/dots-and-boxes-thumbnail.webp';
 import hexThumbnail from 'assets/hex-thumbnail.webp';
@@ -32,7 +33,7 @@ export interface CatalogGame {
   fact?: string;
   // The name saved matches, analytics and wager receipts use, which the address in the browser may not share
   id: GameplayGame;
-  kind: 'adventure' | 'board' | 'casino' | 'puzzle' | 'tribes';
+  kind: 'adventure' | 'arcade' | 'board' | 'casino' | 'puzzle' | 'tribes';
   name: string;
   path: string;
   // These tables use free chips and have no TNB wagers or payouts
@@ -62,6 +63,18 @@ export const TRIBES = game('tribes', {
   id: 'tribes',
   name: 'Tribes',
   tint: '#15301f',
+});
+
+export const COMETLINE = game('arcade', {
+  accent: '#74dc9f',
+  art: cometlineThumbnail,
+  artDescription: 'A comet with a bright tail swinging around a glowing star, with a line of green coins leading on',
+  artSize: [1200, 800],
+  category: 'One-button arcade',
+  description: 'Swing around a star. Let go at the right moment. See how far you can fly.',
+  id: 'cometline',
+  name: 'Cometline',
+  tint: '#10163a',
 });
 
 export const STARTRAIL = game('puzzle', {
@@ -271,7 +284,7 @@ export const HEARTHFRONT: CatalogGame = {
 };
 
 export const ADVENTURE_GAMES = [HEARTHFRONT, TRIBES];
-export const ALL_GAMES = [...ADVENTURE_GAMES, STARTRAIL, ...BOARD_GAMES, ...CASINO_GAMES];
+export const ALL_GAMES = [...ADVENTURE_GAMES, COMETLINE, STARTRAIL, ...BOARD_GAMES, ...CASINO_GAMES];
 
 const BY_ID = new Map(ALL_GAMES.map((entry) => [entry.id as string, entry]));
 
