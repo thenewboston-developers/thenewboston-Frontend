@@ -1,7 +1,6 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap');
 .hearthfront {
-  --font-display: 'Outfit', 'DM Sans', system-ui, sans-serif;
-  font-family: 'DM Sans', sans-serif;
+  --font-display: 'Inter Variable', OpenSans, system-ui, sans-serif;
+  font-family: OpenSans, sans-serif;
   color: #293d32;
   background: #f6f4ed;
   font-synthesis: none;
@@ -387,7 +386,7 @@
 .hearthfront .hero-number span {
   font-size: 8px;
   letter-spacing: 2px;
-  font-family: 'DM Sans', sans-serif;
+  font-family: OpenSans, sans-serif;
 }
 .hearthfront .stats-strip {
   display: grid;
@@ -1679,7 +1678,7 @@
   font-size: 29px;
 }
 .hearthfront .battle-round h2 > span {
-  font-family: 'DM Sans', sans-serif;
+  font-family: OpenSans, sans-serif;
   font-size: 10px;
   color: #8b987b;
   letter-spacing: 0;
@@ -2017,7 +2016,7 @@
 .hearthfront .hand-title h3 > span {
   display: grid;
   place-items: center;
-  font-family: 'DM Sans', sans-serif;
+  font-family: OpenSans, sans-serif;
   font-size: 9px;
   width: 20px;
   height: 20px;

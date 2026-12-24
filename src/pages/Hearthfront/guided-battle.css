@@ -40,7 +40,7 @@
 
 .hearthfront .practice-page-heading h1 {
   margin: 10px 0;
-  font: 600 clamp(30px, 4vw, 44px) / 1.1 var(--font-display, 'Outfit', sans-serif);
+  font: 600 clamp(30px, 4vw, 44px) / 1.1 var(--font-display, 'Inter Variable', sans-serif);
   letter-spacing: -0.03em;
 }
 
@@ -108,7 +108,7 @@
   height: 27px;
   border: 1px solid #bdc6b2;
   border-radius: 50%;
-  font-family: var(--font-display, 'Outfit', sans-serif);
+  font-family: var(--font-display, 'Inter Variable', sans-serif);
 }
 
 .hearthfront .practice-progress .is-current,
@@ -142,7 +142,7 @@
 
 .hearthfront .practice-lesson h2 {
   margin: 14px 0 12px;
-  font: 600 clamp(25px, 2.6vw, 31px) / 1.16 var(--font-display, 'Outfit', sans-serif);
+  font: 600 clamp(25px, 2.6vw, 31px) / 1.16 var(--font-display, 'Inter Variable', sans-serif);
   letter-spacing: -0.02em;
 }
 
@@ -166,7 +166,7 @@
 }
 
 .hearthfront .practice-energy strong {
-  font: 600 27px/1.2 var(--font-display, 'Outfit', sans-serif);
+  font: 600 27px/1.2 var(--font-display, 'Inter Variable', sans-serif);
 }
 
 .hearthfront .practice-energy strong span {
@@ -246,7 +246,7 @@
 }
 
 .hearthfront .practice-hand-card-copy strong {
-  font: 600 17px/1.25 var(--font-display, 'Outfit', sans-serif);
+  font: 600 17px/1.25 var(--font-display, 'Inter Variable', sans-serif);
 }
 
 .hearthfront .practice-hand-card-copy > span {
@@ -377,7 +377,7 @@
 }
 
 .hearthfront .practice-fort > div > span {
-  font: 600 18px var(--font-display, 'Outfit', sans-serif);
+  font: 600 18px var(--font-display, 'Inter Variable', sans-serif);
 }
 
 .hearthfront .practice-fort > strong {
@@ -385,7 +385,7 @@
   align-items: center;
   gap: 4px;
   padding-right: 13px;
-  font: 600 26px var(--font-display, 'Outfit', sans-serif);
+  font: 600 26px var(--font-display, 'Inter Variable', sans-serif);
   white-space: nowrap;
 }
 
@@ -488,7 +488,7 @@
 }
 
 .hearthfront .practice-place-plus {
-  font: 300 34px/1 var(--font-display, 'Outfit', sans-serif);
+  font: 300 34px/1 var(--font-display, 'Inter Variable', sans-serif);
 }
 
 .hearthfront .practice-frontline {
@@ -550,7 +550,7 @@
   position: relative;
   padding: 2px 6px;
   background: linear-gradient(transparent, #142e20 35%);
-  font: 600 16px var(--font-display, 'Outfit', sans-serif);
+  font: 600 16px var(--font-display, 'Inter Variable', sans-serif);
 }
 
 .hearthfront .practice-character-stats {

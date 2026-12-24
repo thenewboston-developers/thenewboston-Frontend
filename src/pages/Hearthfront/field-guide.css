@@ -15,7 +15,7 @@
   box-shadow: 0 8px 30px #051d1712;
 }
 .hearthfront .field-guide-page :is(h1, h2, h3, h4) {
-  font-family: var(--font-display, 'Outfit', sans-serif);
+  font-family: var(--font-display, 'Inter Variable', sans-serif);
   color: var(--guide-ink);
   font-weight: 650;
   letter-spacing: -0.025em;
@@ -231,7 +231,7 @@
   color: #667f56;
 }
 .hearthfront .field-guide-key-stats b {
-  font-family: var(--font-display, 'Outfit', sans-serif);
+  font-family: var(--font-display, 'Inter Variable', sans-serif);
   font-size: 25px;
   line-height: 1.1;
   color: #254b34;
@@ -659,7 +659,7 @@
 }
 .hearthfront .field-guide-xp-awards strong {
   display: block;
-  font-family: var(--font-display, 'Outfit', sans-serif);
+  font-family: var(--font-display, 'Inter Variable', sans-serif);
   font-size: 35px;
   line-height: 1;
   color: #456637;

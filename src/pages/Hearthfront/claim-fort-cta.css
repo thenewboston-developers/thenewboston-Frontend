@@ -44,7 +44,7 @@
 .hearthfront .claim-fort-cta .claim-fort-heading {
   margin: 0 0 12px;
   color: #fff5dc;
-  font-family: var(--font-display, 'Outfit', sans-serif);
+  font-family: var(--font-display, 'Inter Variable', sans-serif);
   font-size: clamp(28px, 3.2vw, 38px);
   line-height: 1.15;
   font-weight: 650;
@@ -88,7 +88,7 @@
   border-radius: 8px;
   background: #f3e5bc;
   color: #234333;
-  font-family: var(--font-display, 'Outfit', sans-serif);
+  font-family: var(--font-display, 'Inter Variable', sans-serif);
   font-size: 18px;
   font-weight: 650;
   white-space: nowrap;

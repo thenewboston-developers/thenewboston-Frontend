@@ -156,7 +156,7 @@
 }
 .hearthfront .stronghold-health-numbers small {
   color: #b0b49a;
-  font-family: 'DM Sans', sans-serif;
+  font-family: OpenSans, sans-serif;
   font-size: 12px;
 }
 .hearthfront .stronghold-health-numbers > span {

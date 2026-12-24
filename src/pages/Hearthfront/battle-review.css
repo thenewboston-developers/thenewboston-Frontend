@@ -72,7 +72,7 @@
 }
 .hearthfront .review-hero h1 {
   margin: 6px 0;
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Inter Variable', sans-serif;
   font-size: clamp(30px, 4vw, 48px);
   line-height: 1.08;
   font-weight: 600;
@@ -363,7 +363,7 @@
 }
 .hearthfront .review-card-info h4 {
   min-height: 30px;
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Inter Variable', sans-serif;
   font-size: 12px;
   font-weight: 500;
   line-height: 1.3;

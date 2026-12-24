@@ -22,7 +22,7 @@
   gap: 10px;
   margin: 0 0 12px;
   font:
-    650 23px/1.2 Outfit,
+    650 23px/1.2 'Inter Variable',
     sans-serif;
   color: #294534;
 }
@@ -32,7 +32,7 @@
 }
 .hearthfront .alliance-panel h3 {
   font:
-    650 18px/1.25 Outfit,
+    650 18px/1.25 'Inter Variable',
     sans-serif;
   margin: 0 0 9px;
   color: #294534;
@@ -95,12 +95,12 @@
   align-items: center;
   color: #8c6f2d;
   font:
-    650 27px Outfit,
+    650 27px 'Inter Variable',
     sans-serif;
 }
 .hearthfront .alliance-balance small {
   font:
-    12px Outfit,
+    12px 'Inter Variable',
     sans-serif;
   color: #77816b;
 }
@@ -171,7 +171,7 @@
   color: #294534;
   padding: 10px 12px;
   font:
-    14px Outfit,
+    14px 'Inter Variable',
     sans-serif;
 }
 .hearthfront .alliance-page input:focus,
@@ -325,7 +325,7 @@
   padding: 9px 14px;
   color: #7a8568;
   font:
-    500 13px Outfit,
+    500 13px 'Inter Variable',
     sans-serif;
   cursor: pointer;
 }
@@ -357,7 +357,7 @@
   cursor: pointer;
   color: #5c7046;
   font:
-    600 14px Outfit,
+    600 14px 'Inter Variable',
     sans-serif;
   margin-bottom: 14px;
 }
@@ -771,7 +771,7 @@
 }
 .hearthfront .craft-project h4 {
   font:
-    600 14px Outfit,
+    600 14px 'Inter Variable',
     sans-serif;
   margin: 0 0 6px;
   color: #526c40;
@@ -1108,7 +1108,7 @@
 .hearthfront .alliance-hero h1 {
   margin: 0 0 16px;
   font:
-    600 clamp(32px, 4vw, 48px) / 1.05 Outfit,
+    600 clamp(32px, 4vw, 48px) / 1.05 'Inter Variable',
     sans-serif;
   letter-spacing: -0.7px;
   color: #fff9e8;
@@ -1142,7 +1142,7 @@
   align-items: center;
   gap: 8px;
   font:
-    500 12px Outfit,
+    500 12px 'Inter Variable',
     sans-serif;
   color: #eadcbb;
 }
@@ -1167,7 +1167,7 @@
 .hearthfront .alliance-hero-stats strong {
   display: block;
   font:
-    600 26px/1.1 Outfit,
+    600 26px/1.1 'Inter Variable',
     sans-serif;
   color: #fff5db;
 }
@@ -1643,7 +1643,7 @@
   display: block;
   color: #5a7440;
   font:
-    600 17px Outfit,
+    600 17px 'Inter Variable',
     sans-serif;
 }
 .hearthfront .result-supply-reward span {
@@ -1878,7 +1878,7 @@
   color: #725c28;
   white-space: nowrap;
   font:
-    600 16px Outfit,
+    600 16px 'Inter Variable',
     sans-serif;
 }
 .hearthfront .forge-tier-track {

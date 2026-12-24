@@ -18,10 +18,11 @@ let context;
 let page;
 const checks = [];
 const errors = [];
+const resourceErrors = [];
 const failedResponses = [];
 const blockedExternalRequests = [];
 const consoleMessages = [];
-const report = {status: 'running', checks, errors, failedResponses, blockedExternalRequests};
+const report = {status: 'running', checks, errors, resourceErrors, failedResponses, blockedExternalRequests};
 
 async function check(name, action) {
   await action();
@@ -96,6 +97,24 @@ try {
   browser = await chromium.launch({headless: true});
   context = await browser.newContext({viewport: {width: 1440, height: 1000}, reducedMotion: 'reduce'});
   context.setDefaultTimeout(30000);
+  await context.exposeBinding('__recordHearthfrontResourceError', (_, resource) => resourceErrors.push(resource));
+  await context.addInitScript(() => {
+    // Lazy route boundaries can catch stylesheet/script failures before pageerror sees them.
+    document.addEventListener(
+      'error',
+      (event) => {
+        const element = event.target;
+        if (!(element instanceof HTMLLinkElement || element instanceof HTMLScriptElement)) return;
+        const source = element instanceof HTMLLinkElement ? element.href : element.src;
+        if (!source) return;
+        const url = new URL(source, document.baseURI);
+        window
+          .__recordHearthfrontResourceError({type: element.localName, url: `${url.origin}${url.pathname}`})
+          .catch(() => {});
+      },
+      true,
+    );
+  });
   const allowedOrigins = new Set([
     new URL(origin).origin,
     new URL(process.env.HEARTHFRONT_TEST_API_ORIGIN || 'http://127.0.0.1:18766').origin,

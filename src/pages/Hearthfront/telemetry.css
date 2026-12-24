@@ -12,7 +12,7 @@
   box-shadow: 0 12px 38px #0008;
 }
 .hearthfront .analytics-choice strong {
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Inter Variable', sans-serif;
   font-size: 18px;
 }
 .hearthfront .analytics-choice p {
@@ -107,7 +107,7 @@
 }
 .hearthfront .profile-analytics-content > strong {
   color: #2c402f;
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Inter Variable', sans-serif;
   font-size: 16px;
 }
 .hearthfront .profile-analytics-content > p {
@@ -137,7 +137,7 @@
   text-align: center;
 }
 .hearthfront .app-error h1 {
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Inter Variable', sans-serif;
 }
 .hearthfront .app-error button {
   margin-top: 12px;
