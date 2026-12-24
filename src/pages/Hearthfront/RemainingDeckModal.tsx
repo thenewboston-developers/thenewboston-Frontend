@@ -44,8 +44,11 @@ export default function RemainingDeckModal({cards, onClose}: {cards: CardData[];
             event.clientX > bounds.right ||
             event.clientY < bounds.top ||
             event.clientY > bounds.bottom
-          )
+          ) {
+            // Keep the ensuing mouse focus change from overriding the restored opener.
+            event.preventDefault();
             onClose();
+          }
         }
       }}
     >
