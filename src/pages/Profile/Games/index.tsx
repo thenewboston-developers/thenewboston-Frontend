@@ -14,6 +14,7 @@ import useGaming from '../useGaming';
 import BoardGames from './BoardGames';
 import CasinoGames from './CasinoGames';
 import {hasPlayed, matchesPlayed} from './catalog';
+import PuzzleGames from './PuzzleGames';
 import RecentMatches from './RecentMatches';
 import * as S from './Styles';
 import TribesRecord from './TribesRecord';
@@ -105,6 +106,15 @@ const Games: SFC = ({className}) => {
             <RecentMatches canShare={isOwnProfile} matches={gaming.recent} />
           </S.Section>
         ) : null}
+        {gaming.puzzles?.length ? (
+          <S.Section aria-labelledby="profile-games-puzzles">
+            <S.SectionHead>
+              <S.SectionTitle id="profile-games-puzzles">Daily puzzles</S.SectionTitle>
+              <S.SectionNote>Completed puzzles, eight-star days, and earned rewards</S.SectionNote>
+            </S.SectionHead>
+            <PuzzleGames puzzles={gaming.puzzles} />
+          </S.Section>
+        ) : null}
         {gaming.casino.length ? (
           <S.Section aria-labelledby="profile-games-casino">
             <S.SectionHead>
@@ -123,11 +133,22 @@ const Games: SFC = ({className}) => {
     if (!hasPlayed(gaming)) return 'No games yet';
 
     const matches = matchesPlayed(gaming);
+    const puzzles = (gaming.puzzles ?? []).reduce((sum, puzzle) => sum + puzzle.completed_days, 0);
     const tournaments = gaming.tribes.summary.entered;
 
     return (
       <>
-        <strong>{matches.toLocaleString()}</strong> {matches === 1 ? 'match' : 'matches'} played
+        {matches > 0 || !puzzles ? (
+          <>
+            <strong>{matches.toLocaleString()}</strong> {matches === 1 ? 'match' : 'matches'} played
+          </>
+        ) : null}
+        {puzzles ? (
+          <>
+            {matches > 0 ? ' · ' : ''}
+            <strong>{puzzles.toLocaleString()}</strong> daily {puzzles === 1 ? 'puzzle' : 'puzzles'} completed
+          </>
+        ) : null}
         {tournaments ? (
           <>
             {' · '}

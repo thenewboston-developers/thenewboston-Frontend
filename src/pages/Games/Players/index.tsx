@@ -32,7 +32,7 @@ const Players: SFC<PlayersProps> = ({className, failed, hub}) => {
       );
     }
     if (!hub.top_earners.length) {
-      return <S.Empty>Nobody has won a reward yet. Beat the computer and take first place.</S.Empty>;
+      return <S.Empty>Nobody has won a reward yet. Finish a qualifying game and take first place.</S.Empty>;
     }
     return (
       <S.Earners>
@@ -67,7 +67,7 @@ const Players: SFC<PlayersProps> = ({className, failed, hub}) => {
         <Avatar fallbackName={win.user.username} loading="lazy" size="22px" src={win.user.avatar} />
         <S.WinName>{win.user.username}</S.WinName>
         <S.WinText>
-          won {win.amount.toLocaleString()} TNB at {findGame(win.game)?.name ?? 'a board game'}
+          won {win.amount.toLocaleString()} TNB at {findGame(win.game)?.name ?? 'a game'}
         </S.WinText>
         <S.WinTime dateTime={win.created_date} title={getTimeAgo(win.created_date)}>
           {getShortTimeAgo(win.created_date)}

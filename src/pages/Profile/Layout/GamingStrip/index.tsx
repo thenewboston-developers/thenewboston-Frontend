@@ -21,10 +21,12 @@ const GamingStrip: SFC = ({className}) => {
 
   const renderCounts = (record: UserGaming) => {
     const matches = matchesPlayed(record);
+    const puzzles = (record.puzzles ?? []).reduce((sum, puzzle) => sum + puzzle.completed_days, 0);
     const tournaments = record.tribes.summary.entered;
     const parts = [];
     if (tournaments) parts.push(countOf(tournaments, 'tournament'));
     if (matches) parts.push(countOf(matches, 'match', 'matches'));
+    if (puzzles) parts.push(countOf(puzzles, 'daily puzzle'));
     if (!parts.length) parts.push(countOf(record.casino.length, 'casino game'));
     return parts.join(' · ');
   };

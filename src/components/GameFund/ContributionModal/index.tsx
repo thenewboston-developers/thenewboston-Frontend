@@ -224,8 +224,8 @@ const ContributionModal = ({close, onSuccess, rewardAmount}: ContributionModalPr
           <>
             <S.Description>
               This transfers {confirmAmount.toLocaleString()} TNB from your wallet into the community game fund.
-              Contributions are final and cannot be withdrawn. The coins fund eligible computer-game rewards for all
-              players.
+              Contributions are final and cannot be withdrawn. The coins fund eligible computer-game and Startrail daily
+              rewards for all players.
             </S.Description>
             {error && <S.Error role="alert">{error}</S.Error>}
             {isSubmitting && <S.Note role="status">Contributing {confirmAmount.toLocaleString()} TNB…</S.Note>}

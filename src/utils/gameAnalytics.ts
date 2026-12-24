@@ -12,6 +12,7 @@ const GAME_NAMES = [
   'hex',
   'mancala',
   'reversi',
+  'startrail',
   'texas_holdem',
 ];
 const ATTRIBUTION_KEY = 'tnb-game-attribution';

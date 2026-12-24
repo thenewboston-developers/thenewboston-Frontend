@@ -159,7 +159,7 @@ it('puts the tournament being played first and sends a newcomer to pick a countr
 it('lists the nine board games as free, in order, with their own links', async () => {
   await render();
   const games = section('board-games-heading');
-  expect(container).toHaveTextContent('Play 17 games right in your browser');
+  expect(container).toHaveTextContent('Play 18 games right in your browser');
   expect(games).toHaveTextContent('Board games 9 games');
   expect(hrefs(games)).toEqual([
     '/connect-five/home',
@@ -449,6 +449,33 @@ it('offers a way to every part of the page', async () => {
   await render();
   const jump = container.querySelector('nav[aria-label="Game actions and sections"]')!;
   expect(jump.querySelector('button')).toHaveTextContent('Invite a friend');
-  expect(hrefs(jump)).toEqual(['#board-games-heading', '#casino-games-heading', '#rewards']);
+  expect(hrefs(jump)).toEqual(['#daily-puzzle-heading', '#board-games-heading', '#casino-games-heading', '#rewards']);
   for (const href of hrefs(jump)) expect(container.querySelector(href!)).not.toBeNull();
+});
+
+it('offers Startrail as a free solo puzzle with conditional daily rewards', async () => {
+  await render();
+  const puzzle = section('daily-puzzle-heading');
+  const play = link(puzzle, '/startrail/home');
+  expect(play).toHaveAttribute('aria-label', 'Startrail, play the daily puzzle');
+  expect(play).toHaveTextContent('No account needed');
+  expect(play).toHaveTextContent('Unlimited practice');
+  expect(play).toHaveTextContent('earn TNB when rewards are available');
+  expect(play).toHaveTextContent('Sign in to claim once per account per daily puzzle');
+  expect(play).not.toHaveTextContent('100 TNB');
+  expect(play.querySelector('img')).toHaveAttribute('src', 'startrail-thumbnail.webp');
+  act(() => play.click());
+  expect(captureAnalyticsEvent).toHaveBeenCalledWith('game_selected', {game: 'startrail', source: 'games_hub'});
+});
+
+it('uses the funded reward amount for the daily puzzle without promising a payout', async () => {
+  mockReward = 250;
+  await render();
+  expect(section('daily-puzzle-heading')).toHaveTextContent('earn 250 TNB when rewards are available');
+});
+
+it('includes Startrail in recent games so a visitor can return to their saved route', async () => {
+  localStorage.setItem('tnb-recent-games', JSON.stringify([{at: Date.now(), game: 'startrail'}]));
+  await render();
+  expect(hrefs(section('jump-back-in-title'))[0]).toBe('/startrail/home');
 });

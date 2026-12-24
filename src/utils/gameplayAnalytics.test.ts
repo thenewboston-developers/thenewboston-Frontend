@@ -25,6 +25,11 @@ it('recognizes a poker table without recording the private table ID', () => {
   expect(getGameplayContext('/texas-holdem/matches/9')).toBeNull();
 });
 
+it('recognizes Startrail as a playable puzzle rather than a match lobby', () => {
+  expect(getGameplayContext('/startrail/home')).toEqual({game: 'startrail', section: 'game'});
+  expect(getGameplayContext('/startrail/matches/1')).toBeNull();
+});
+
 it('recognizes real Tribes sections without treating arbitrary URLs as games', () => {
   expect(getGameplayContext('/tribes/tournaments/12/work')).toEqual({game: 'tribes', section: 'game'});
   expect(getGameplayContext('/tribes/tournaments/12/inventory')).toEqual({game: 'tribes', section: 'game'});

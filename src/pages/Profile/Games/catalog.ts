@@ -12,6 +12,7 @@ import reversiThumbnail from 'assets/reversi-thumbnail.webp';
 import rouletteThumbnail from 'assets/roulette-thumbnail.webp';
 import shoalSurveyThumbnail from 'assets/shoal-survey-thumbnail.webp';
 import slotsThumbnail from 'assets/slots-thumbnail.webp';
+import startrailThumbnail from 'assets/startrail-thumbnail.webp';
 import texasHoldemThumbnail from 'assets/texas-holdem-thumbnail.webp';
 import videoPokerThumbnail from 'assets/video-poker-thumbnail.webp';
 import {GamingStanding, GamingTournament, UserGaming} from 'types';
@@ -45,6 +46,7 @@ const GAMES: Record<string, GameInfo> = {
   reversi: {art: reversiThumbnail, canChallenge: true, name: 'Reversi', path: '/reversi/home'},
   roulette: {art: rouletteThumbnail, name: 'Roulette', path: '/roulette/home'},
   slots: {art: slotsThumbnail, name: 'Slots', path: '/slots/home'},
+  startrail: {art: startrailThumbnail, name: 'Startrail', path: '/startrail/home'},
   texas_holdem: {art: texasHoldemThumbnail, name: "Texas Hold'em", path: '/texas-holdem/home'},
   video_poker: {art: videoPokerThumbnail, name: 'Video Poker', path: '/video-poker/home'},
 };
@@ -67,7 +69,10 @@ export const ordinal = (value: number) => `${value.toLocaleString()}${ORDINAL_SU
 
 // Whether the record holds anything at all
 export const hasPlayed = (gaming: UserGaming) =>
-  gaming.tribes.tournaments.length > 0 || gaming.games.length > 0 || gaming.casino.length > 0;
+  gaming.tribes.tournaments.length > 0 ||
+  gaming.games.length > 0 ||
+  gaming.casino.length > 0 ||
+  !!gaming.puzzles?.length;
 
 // "1st of 4", or "Tied 1st of 4" when other countries have the same war score
 export const standingText = (standing: GamingStanding) =>

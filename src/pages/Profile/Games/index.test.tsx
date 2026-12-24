@@ -325,6 +325,24 @@ describe('the Games tab of a profile', () => {
     );
   });
 
+  test('daily puzzles show completed days and earned coins without a match or challenge record', async () => {
+    (getUserGaming as jest.Mock).mockResolvedValue({
+      ...EMPTY,
+      puzzles: [{completed_days: 3, earned: 200, game: 'startrail', last_played_at: null, perfect_days: 2}],
+    });
+    await render();
+
+    expect(headings()).toEqual(['Daily puzzles']);
+    expect(section('profile-games-puzzles')).toHaveTextContent('3 daily puzzles completed');
+    expect(section('profile-games-puzzles')).toHaveTextContent('2 eight-star days');
+    expect(section('profile-games-puzzles')).toHaveTextContent('Earned 200 TNB');
+    expect(link('Startrail')).toHaveAttribute('href', '/startrail/home');
+    expect(section('profile-games-puzzles').querySelector('[aria-label^="Challenge"]')).toBeNull();
+    expect(strip()).toHaveTextContent('3 daily puzzles played');
+    expect(container.querySelector('[aria-live="polite"]')).toHaveTextContent('3 daily puzzles completed');
+    expect(container).not.toHaveTextContent('0 matches played');
+  });
+
   test('a member who has played nothing gets a plain note', async () => {
     (getUserGaming as jest.Mock).mockResolvedValue(EMPTY);
     await render();

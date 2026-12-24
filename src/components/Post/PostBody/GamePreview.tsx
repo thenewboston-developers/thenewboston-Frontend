@@ -63,6 +63,17 @@ export const getGamePreview = (content: string) => {
   if (!game) return null;
 
   if (path === game.path) return {action: 'Play now', game, path};
+  if (game.id === 'startrail' && /^\/startrail\/home\?date=\d{4}-\d{2}-\d{2}$/.test(path)) {
+    const date = path.slice(-10);
+    const parsed = new Date(`${date}T00:00:00Z`);
+    if (Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date)
+      return {action: 'Play this daily puzzle', game, path};
+    return null;
+  }
+  if (game.id === 'startrail' && /^\/startrail\/home\?seed=(0|[1-9]\d{0,9})$/.test(path)) {
+    if (Number(path.split('=')[1]) <= 4294967295) return {action: 'Play this practice puzzle', game, path};
+    return null;
+  }
   if (game.id === 'tribes' && /^\/tribes\/tournaments\/[1-9]\d*\/history$/.test(path)) {
     return {action: 'See standings', game, path};
   }
