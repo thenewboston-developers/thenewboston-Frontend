@@ -12,6 +12,7 @@ import reversiThumbnail from 'assets/reversi-thumbnail.webp';
 import rouletteThumbnail from 'assets/roulette-thumbnail.webp';
 import shoalSurveyThumbnail from 'assets/shoal-survey-thumbnail.webp';
 import slotsThumbnail from 'assets/slots-thumbnail.webp';
+import startrailThumbnail from 'assets/startrail-thumbnail.webp';
 import texasHoldemThumbnail from 'assets/texas-holdem-thumbnail.webp';
 import tribesThumbnail from 'assets/tribes-thumbnail.webp';
 import videoPokerThumbnail from 'assets/video-poker-thumbnail.webp';
@@ -31,7 +32,7 @@ export interface CatalogGame {
   fact?: string;
   // The name saved matches, analytics and wager receipts use, which the address in the browser may not share
   id: GameplayGame;
-  kind: 'board' | 'casino' | 'tribes' | 'adventure';
+  kind: 'adventure' | 'board' | 'casino' | 'puzzle' | 'tribes';
   name: string;
   path: string;
   // These tables use free chips and have no TNB wagers or payouts
@@ -61,6 +62,19 @@ export const TRIBES = game('tribes', {
   id: 'tribes',
   name: 'Tribes',
   tint: '#15301f',
+});
+
+export const STARTRAIL = game('puzzle', {
+  accent: '#64e8d2',
+  art: startrailThumbnail,
+  artDescription: 'A glowing turquoise trail collecting golden stars on a floating board, leading to a violet portal',
+  artSize: [1536, 1024],
+  category: 'Daily route puzzle',
+  description: 'Collect the stars. Make every move count. Find your way to the portal.',
+  fact: 'Daily + unlimited practice',
+  id: 'startrail',
+  name: 'Startrail',
+  tint: '#092333',
 });
 
 export const BOARD_GAMES: CatalogGame[] = [
@@ -257,7 +271,7 @@ export const HEARTHFRONT: CatalogGame = {
 };
 
 export const ADVENTURE_GAMES = [HEARTHFRONT, TRIBES];
-export const ALL_GAMES = [...ADVENTURE_GAMES, ...BOARD_GAMES, ...CASINO_GAMES];
+export const ALL_GAMES = [...ADVENTURE_GAMES, STARTRAIL, ...BOARD_GAMES, ...CASINO_GAMES];
 
 const BY_ID = new Map(ALL_GAMES.map((entry) => [entry.id as string, entry]));
 

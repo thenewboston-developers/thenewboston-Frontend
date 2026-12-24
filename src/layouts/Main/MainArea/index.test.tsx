@@ -17,6 +17,7 @@ jest.mock('pages/Messages', () => () => null);
 jest.mock('pages/Chess', () => () => <p>Chess game</p>);
 jest.mock('pages/GameInvite', () => () => <p>Invitation preview</p>);
 jest.mock('pages/Games', () => () => null);
+jest.mock('pages/Startrail', () => () => <p>Startrail puzzle</p>);
 jest.mock('pages/TexasHoldem', () => () => {
   const {useParams} = jest.requireActual('react-router-dom');
   const {id} = useParams();
@@ -93,6 +94,7 @@ it.each([
 it.each([
   ['/games/invite/1d14a893-86b7-4e33-babf-65c6b06c9321', 'Invitation preview'],
   ['/chess/home', 'Chess game'],
+  ['/startrail/home?date=2026-12-24', 'Startrail puzzle'],
   ['/chess/matches/42', 'Chess game'],
   ['/texas-holdem', 'Poker lobby'],
   ['/texas-holdem/home', 'Poker lobby'],

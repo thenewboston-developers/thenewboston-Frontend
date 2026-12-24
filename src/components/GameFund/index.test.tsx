@@ -93,6 +93,10 @@ it('uses the live reward amount and explains eligibility even to guests', async 
   expect(container).toHaveTextContent('fewer than 25 TNB');
   expect(container).toHaveTextContent('Sign in before starting a computer match');
   expect(container).toHaveTextContent('Guest wins do not earn coins');
+  expect(container).toHaveTextContent('Startrail: Save an all-eight-star daily result while signed in');
+  expect(container).toHaveTextContent('Each daily puzzle can pay once per account');
+  expect(container).toHaveTextContent('You can sign in after playing');
+  expect(container).toHaveTextContent('Practice does not earn TNB');
 });
 
 it('distinguishes an empty pool from paused rewards without promising available rewards', async () => {

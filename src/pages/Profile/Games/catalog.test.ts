@@ -67,6 +67,8 @@ describe('the words of a gaming record', () => {
     expect(gameInfo('connect_five')).toMatchObject({name: 'Connect Five', path: '/connect-five/home'});
     expect(gameInfo('texas_holdem')).toMatchObject({name: "Texas Hold'em", path: '/texas-holdem/home'});
     expect(gameInfo('video_poker')).toMatchObject({name: 'Video Poker', path: '/video-poker/home'});
+    expect(gameInfo('startrail')).toMatchObject({name: 'Startrail', path: '/startrail/home'});
+    expect(gameInfo('startrail').canChallenge).toBeUndefined();
   });
 
   test('a game the page does not know yet is still named, without a link', () => {

@@ -12,6 +12,7 @@ type LeaderboardProps = {game: RewardGame};
 
 const Leaderboard = ({game}: LeaderboardProps) => {
   const {data, error, loading, page, retry, setPage, totalPages} = useGameEarnings(game);
+  const rewardUnit = game === 'startrail' ? 'day' : 'win';
 
   return (
     <S.Card aria-labelledby={`${game}-earners-title`} id="top-earners">
@@ -40,7 +41,11 @@ const Leaderboard = ({game}: LeaderboardProps) => {
       {!loading && !error && !data?.results.length && (
         <S.Message>
           <strong>The first spot is up for grabs.</strong>
-          <span>Win an eligible computer game with an account to earn TNB while the fund has coins.</span>
+          <span>
+            {game === 'startrail'
+              ? 'Save an eight-star daily result with an account to earn TNB while the fund has coins.'
+              : 'Win an eligible computer game with an account to earn TNB while the fund has coins.'}
+          </span>
         </S.Message>
       )}
       {!loading && !error && !!data?.results.length && (
@@ -64,7 +69,7 @@ const Leaderboard = ({game}: LeaderboardProps) => {
                     <UserLabel
                       avatar={entry.user.avatar}
                       avatarSize="36px"
-                      description={`${entry.rewarded_wins.toLocaleString()} rewarded ${entry.rewarded_wins === 1 ? 'win' : 'wins'}`}
+                      description={`${entry.rewarded_wins.toLocaleString()} rewarded ${rewardUnit}${entry.rewarded_wins === 1 ? '' : 's'}`}
                       id={entry.user.id}
                       username={entry.user.username}
                     />

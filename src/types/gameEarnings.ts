@@ -1,4 +1,4 @@
-export type RewardGame =
+export type BoardRewardGame =
   | 'backgammon'
   | 'battleship'
   | 'checkers'
@@ -8,6 +8,8 @@ export type RewardGame =
   | 'hex'
   | 'mancala'
   | 'reversi';
+
+export type RewardGame = BoardRewardGame | 'startrail';
 
 export interface GameEarningsEntry {
   rank: number;
