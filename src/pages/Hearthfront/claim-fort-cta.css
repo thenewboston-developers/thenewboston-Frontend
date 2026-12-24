@@ -1,0 +1,169 @@
+.hearthfront .claim-fort-cta {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 30px;
+  padding: clamp(28px, 4vw, 52px);
+  overflow: hidden;
+  border: 1px solid #688065;
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse at 0% 0%, #6b804438, transparent 65%),
+    radial-gradient(ellipse at 100% 100%, #b99d491f, transparent 65%), #173b2e;
+  box-shadow: 0 14px 35px #18392a0d;
+  color: #f9f2df;
+}
+.hearthfront .claim-fort-cta::before {
+  position: absolute;
+  inset: 7px;
+  z-index: -1;
+  border: 1px solid #e0c58120;
+  border-radius: 12px;
+  content: '';
+  pointer-events: none;
+}
+.hearthfront .claim-fort-crest {
+  width: 104px;
+  height: 104px;
+  filter: drop-shadow(0 8px 12px #071b2060);
+}
+.hearthfront .claim-fort-content {
+  min-width: 0;
+}
+.hearthfront .claim-fort-eyebrow {
+  display: block;
+  margin-bottom: 10px;
+  color: #d7c28b;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: 0.12em;
+}
+.hearthfront .claim-fort-cta .claim-fort-heading {
+  margin: 0 0 12px;
+  color: #fff5dc;
+  font-family: var(--font-display, 'Inter Variable', sans-serif);
+  font-size: clamp(28px, 3.2vw, 38px);
+  line-height: 1.15;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+}
+.hearthfront .claim-fort-cta .claim-fort-copy {
+  max-width: 540px;
+  margin: 0;
+  color: #e1e7d5;
+  font-size: 16px;
+  line-height: 1.65;
+}
+.hearthfront .claim-fort-benefits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+  color: #d0dcba;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.hearthfront .claim-fort-benefits li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.hearthfront .claim-fort-benefits svg {
+  flex-shrink: 0;
+  color: #bdcc97;
+}
+.hearthfront .claim-fort-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 14px 23px;
+  border: 1px solid #e3cf92;
+  border-radius: 8px;
+  background: #f3e5bc;
+  color: #234333;
+  font-family: var(--font-display, 'Inter Variable', sans-serif);
+  font-size: 18px;
+  font-weight: 650;
+  white-space: nowrap;
+  box-shadow: 0 3px 0 #091f2459;
+  transition: background 160ms ease;
+}
+.hearthfront .claim-fort-button:hover {
+  background: #fff1cb;
+}
+.hearthfront .claim-fort-button:focus-visible {
+  outline: 3px solid #ffe8a9;
+  outline-offset: 5px;
+}
+.hearthfront .claim-fort-cta.is-compact {
+  grid-template-columns: 62px minmax(0, 1fr);
+  gap: 20px;
+  padding: 27px;
+}
+.hearthfront .claim-fort-cta.is-compact .claim-fort-crest {
+  width: 62px;
+  height: 62px;
+  align-self: start;
+}
+.hearthfront .claim-fort-cta.is-compact .claim-fort-heading {
+  font-size: 28px;
+}
+.hearthfront .claim-fort-cta.is-compact .claim-fort-button {
+  grid-column: 1 / -1;
+  justify-self: stretch;
+}
+.hearthfront .field-guide-panel > .claim-fort-cta {
+  margin-top: 30px;
+}
+.hearthfront .leaderboard-page > .claim-fort-cta {
+  margin-top: 32px;
+}
+.hearthfront[data-hf-width~='max1050'] .claim-fort-cta:not(.is-compact) {
+  grid-template-columns: 86px minmax(0, 1fr);
+  gap: 24px;
+}
+.hearthfront[data-hf-width~='max1050'] .claim-fort-cta:not(.is-compact) .claim-fort-crest {
+  width: 86px;
+  height: 86px;
+}
+.hearthfront[data-hf-width~='max1050'] .claim-fort-cta:not(.is-compact) .claim-fort-button {
+  grid-column: 2;
+  justify-self: start;
+}
+.hearthfront[data-hf-width~='max560'] .claim-fort-cta,
+.hearthfront[data-hf-width~='max560'] .claim-fort-cta:not(.is-compact),
+.hearthfront[data-hf-width~='max560'] .claim-fort-cta.is-compact {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 20px;
+  padding: 30px 24px;
+  text-align: center;
+}
+.hearthfront[data-hf-width~='max560'] .claim-fort-cta .claim-fort-crest,
+.hearthfront[data-hf-width~='max560'] .claim-fort-cta:not(.is-compact) .claim-fort-crest {
+  width: 70px;
+  height: 70px;
+}
+.hearthfront[data-hf-width~='max560'] .claim-fort-cta .claim-fort-heading {
+  font-size: 30px;
+}
+.hearthfront[data-hf-width~='max560'] .claim-fort-benefits {
+  justify-content: center;
+}
+.hearthfront[data-hf-width~='max560'] .claim-fort-cta:not(.is-compact) .claim-fort-button,
+.hearthfront[data-hf-width~='max560'] .claim-fort-cta.is-compact .claim-fort-button {
+  grid-column: 1;
+  justify-self: stretch;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hearthfront .claim-fort-button {
+    transition: none;
+  }
+}

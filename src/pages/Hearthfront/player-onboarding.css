@@ -1,0 +1,143 @@
+.hearthfront .first-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+  padding: 24px;
+  margin: 24px 0;
+  list-style: none;
+  border: 1px solid #d5cdb8;
+  border-radius: 12px;
+  background: #fffdf5;
+}
+.hearthfront .first-steps li {
+  display: flex;
+  gap: 12px;
+  min-width: 0;
+  align-items: flex-start;
+}
+.hearthfront .first-steps li > span {
+  display: grid;
+  place-items: center;
+  flex: 0 0 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid #c9cbb1;
+  background: #edf0df;
+  color: #3c5c3d;
+  font: 600 18px var(--font-display);
+}
+.hearthfront .first-steps li.is-complete > span {
+  color: #fff6df;
+  background: #30563d;
+}
+.hearthfront .first-steps strong {
+  display: block;
+  color: #2b4432;
+  font: 600 19px var(--font-display);
+  margin: 3px 0 8px;
+}
+.hearthfront .first-steps p {
+  font-size: 14px;
+  line-height: 1.65;
+  color: #5e6b53;
+  margin: 0;
+}
+.hearthfront .collection-growth {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 28px;
+  align-items: center;
+  padding: 28px;
+  margin-bottom: 22px;
+  border-radius: 12px;
+  border: 1px solid #d5cdb8;
+  background: linear-gradient(130deg, #fffdf6, #edeedc);
+}
+.hearthfront .collection-growth h2 {
+  font: 600 28px/1.15 var(--font-display);
+  margin: 9px 0 12px;
+}
+.hearthfront .collection-growth p {
+  color: #516047;
+  font-size: 16px;
+  line-height: 1.7;
+  max-width: 620px;
+}
+.hearthfront .collection-growth-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.hearthfront .collection-growth-actions .button,
+.hearthfront .collection-growth-actions .text-button {
+  min-height: 44px;
+  font-size: 14px;
+}
+.hearthfront .market-coin-shortfall {
+  font-size: 14px;
+  line-height: 1.6;
+  color: #725a3f;
+  margin: 12px 0 0;
+}
+.hearthfront .keep-pack-feature .keep-pack-earning {
+  font-size: 14px;
+  line-height: 1.6;
+  color: #57694d;
+  margin-top: 12px;
+}
+.hearthfront .practice-blocked {
+  max-width: 670px;
+  margin: 40px auto;
+}
+.hearthfront .practice-blocked h1 {
+  font-size: 34px;
+}
+.hearthfront .practice-blocked p {
+  font-size: 17px;
+  line-height: 1.7;
+  margin: 16px 0 24px;
+}
+.hearthfront[data-hf-width~='max800'] .first-steps,
+.hearthfront[data-hf-width~='max800'] .collection-growth {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 22px;
+}
+.hearthfront[data-hf-width~='max800'] .first-steps {
+  gap: 20px;
+}
+.hearthfront[data-hf-width~='max400'] .first-steps,
+.hearthfront[data-hf-width~='max400'] .collection-growth {
+  padding: 18px;
+}
+.hearthfront[data-hf-width~='max400'] .collection-growth-actions .button {
+  width: 100%;
+  justify-content: center;
+}
+
+.hearthfront .shared-deck-help {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: -6px 0 22px;
+  color: var(--text-muted, #6f766b);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.hearthfront .shared-deck-help svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.hearthfront .deck-refill-banner {
+  background: #eaf0df;
+  color: #394e31;
+}
+.hearthfront .deck-refill-banner > span {
+  max-width: 850px;
+}
+
+.hearthfront .deck-refill-cards {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+  line-height: 1.5;
+}

@@ -1,0 +1,770 @@
+.hearthfront .guided-battle {
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 36px 28px 64px;
+  color: #24392e;
+}
+
+.hearthfront .guided-battle button {
+  font: inherit;
+  cursor: pointer;
+}
+
+.hearthfront .guided-battle button:focus-visible {
+  outline: 3px solid #bd862d;
+  outline-offset: 4px;
+}
+
+.hearthfront .guided-battle button:disabled {
+  cursor: default;
+}
+
+.hearthfront .practice-page-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 22px;
+  align-items: flex-start;
+}
+
+.hearthfront .practice-eyebrow,
+.hearthfront .practice-round-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #576c4b;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.hearthfront .practice-page-heading h1 {
+  margin: 10px 0;
+  font: 600 clamp(30px, 4vw, 44px) / 1.1 var(--font-display, 'Inter Variable', sans-serif);
+  letter-spacing: -0.03em;
+}
+
+.hearthfront .practice-page-heading p {
+  max-width: 570px;
+  margin: 0;
+  color: #66705e;
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+.hearthfront .practice-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hearthfront .practice-page-actions button,
+.hearthfront .practice-replay {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid #cbd0bd;
+  border-radius: 7px;
+  background: #fffdf7;
+  color: #344e3c;
+  min-height: 42px;
+  padding: 9px 13px;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.hearthfront .practice-page-actions button:hover,
+.hearthfront .practice-replay:hover {
+  background: #e9eeda;
+}
+
+.hearthfront .practice-progress {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  list-style: none;
+  margin: 26px 0 20px;
+  padding: 0;
+}
+
+.hearthfront .practice-progress li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 12px 15px;
+  border: 1px solid #d7d9cb;
+  border-radius: 9px;
+  color: #717768;
+  background: #f5f5eccc;
+  font-size: 15px;
+}
+
+.hearthfront .practice-progress li > span {
+  display: grid;
+  place-items: center;
+  flex: 0 0 27px;
+  height: 27px;
+  border: 1px solid #bdc6b2;
+  border-radius: 50%;
+  font-family: var(--font-display, 'Inter Variable', sans-serif);
+}
+
+.hearthfront .practice-progress .is-current,
+.hearthfront .practice-progress .is-done {
+  color: #29513b;
+  border-color: #86a782;
+  background: #edf3e4;
+}
+
+.hearthfront .practice-progress .is-current > span,
+.hearthfront .practice-progress .is-done > span {
+  color: #fff;
+  background: #3e674b;
+  border-color: #3e674b;
+}
+
+.hearthfront .practice-layout {
+  display: grid;
+  grid-template-columns: minmax(290px, 0.85fr) minmax(400px, 1.25fr);
+  align-items: start;
+  gap: 22px;
+}
+
+.hearthfront .practice-coach {
+  padding: 25px;
+  border: 1px solid #d4d3be;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #fffef8, #f7f5e9);
+  box-shadow: 0 12px 28px #2d483b09;
+}
+
+.hearthfront .practice-lesson h2 {
+  margin: 14px 0 12px;
+  font: 600 clamp(25px, 2.6vw, 31px) / 1.16 var(--font-display, 'Inter Variable', sans-serif);
+  letter-spacing: -0.02em;
+}
+
+.hearthfront .practice-lesson p {
+  margin: 0;
+  font-size: 17px;
+  color: #53634f;
+  line-height: 1.65;
+}
+
+.hearthfront .practice-energy {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  margin: 20px 0;
+  border: 1px solid #dac889;
+  border-radius: 9px;
+  background: #fbf0d2;
+  color: #77571e;
+}
+
+.hearthfront .practice-energy strong {
+  font: 600 27px/1.2 var(--font-display, 'Inter Variable', sans-serif);
+}
+
+.hearthfront .practice-energy strong span {
+  font-size: 18px;
+}
+
+.hearthfront .practice-energy small {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.hearthfront .practice-hand-heading {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+
+.hearthfront .practice-hand-heading > span {
+  color: #67755f;
+  font-size: 12px;
+}
+
+.hearthfront .practice-hand-card {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 11px;
+  text-align: left;
+  padding: 8px;
+  border: 1px solid #ccd3bf;
+  border-radius: 8px;
+  background: #fffef9;
+  color: #304b35;
+  margin-bottom: 10px;
+}
+
+.hearthfront .practice-hand-card:disabled {
+  opacity: 0.58;
+}
+
+.hearthfront .practice-hand-card.is-selected,
+.hearthfront .practice-hand-card.is-next {
+  opacity: 1;
+  border-color: #528451;
+  background: #eff5e7;
+  box-shadow: 0 0 0 2px #52845124;
+}
+
+.hearthfront .practice-hand-portrait {
+  flex: 0 0 67px;
+  height: 60px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: #ced7ba;
+}
+
+.hearthfront .practice-hand-portrait img,
+.hearthfront .practice-hand-portrait svg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+}
+
+.hearthfront .practice-hand-card-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.hearthfront .practice-hand-card-copy > * {
+  display: block;
+}
+
+.hearthfront .practice-hand-card-copy strong {
+  font: 600 17px/1.25 var(--font-display, 'Inter Variable', sans-serif);
+}
+
+.hearthfront .practice-hand-card-copy > span {
+  font-size: 14px;
+  margin-top: 4px;
+  font-weight: 700;
+}
+
+.hearthfront .practice-hand-card-copy small {
+  font-size: 12px;
+  margin-top: 3px;
+  color: #5e6b57;
+}
+
+.hearthfront .practice-empty-hand {
+  padding: 12px 0 3px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #65745c;
+}
+
+.hearthfront .practice-order-action {
+  margin-top: 18px;
+}
+
+.hearthfront .practice-order-action > span {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.hearthfront .practice-primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 49px;
+  padding: 12px 15px;
+  border: 1px solid #284b32;
+  border-radius: 8px;
+  color: #fff9e9;
+  background: linear-gradient(#496f46, #345936);
+  box-shadow: inset 0 1px #fff3;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.hearthfront .practice-primary:hover:not(:disabled) {
+  background: #294d32;
+}
+
+.hearthfront .practice-primary:disabled {
+  border-color: #d4d8c9;
+  box-shadow: none;
+  background: #e4e7da;
+  color: #76816c;
+}
+
+.hearthfront .practice-next-action {
+  margin-top: 20px;
+}
+
+.hearthfront .practice-next-action p {
+  margin: 9px 0 0;
+  color: #64735a;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.hearthfront .practice-rule-note {
+  border-top: 1px solid #d9dccb;
+  margin: 22px 0 0;
+  padding-top: 17px;
+  font-size: 13px;
+  color: #65735d;
+  line-height: 1.6;
+}
+
+.hearthfront .practice-board {
+  padding: 16px;
+  border: 1px solid #5d785a;
+  border-radius: 14px;
+  background: radial-gradient(ellipse at 50% 50%, #375441, #1c382c 85%);
+  color: #f5f0df;
+  box-shadow:
+    0 16px 35px #172e3020,
+    inset 0 1px #ecf6d62e;
+}
+
+.hearthfront .practice-fort {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 68px;
+  border: 1px solid #95ad806b;
+  border-radius: 8px;
+  background: #112e22;
+  overflow: hidden;
+}
+
+.hearthfront .practice-fort.is-enemy {
+  border-color: #ac8b6980;
+  background: #342d24;
+}
+
+.hearthfront .practice-fort-art {
+  flex: 0 0 86px;
+  height: 72px;
+  overflow: hidden;
+}
+
+.hearthfront .practice-fort-art picture,
+.hearthfront .practice-fort-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.hearthfront .practice-fort > div:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+
+.hearthfront .practice-fort > div > span {
+  font: 600 18px var(--font-display, 'Inter Variable', sans-serif);
+}
+
+.hearthfront .practice-fort > strong {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 13px;
+  font: 600 26px var(--font-display, 'Inter Variable', sans-serif);
+  white-space: nowrap;
+}
+
+.hearthfront .practice-fort > strong small {
+  font-size: 15px;
+  color: #bcc6aa;
+}
+
+.hearthfront .practice-health-track {
+  height: 6px;
+  margin-top: 8px;
+  border-radius: 9px;
+  overflow: hidden;
+  background: #051b13;
+}
+
+.hearthfront .practice-health-track > i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #84a76a, #ccdd86);
+  transition: width 0.35s ease;
+}
+
+.hearthfront .practice-side-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 16px 1px 10px;
+  color: #cee1b1;
+  font-size: 15px;
+}
+
+.hearthfront .practice-side-label.is-enemy {
+  color: #edceb0;
+}
+
+.hearthfront .practice-side-label > span {
+  margin-left: auto;
+  color: #bacbb5;
+  font-size: 12px;
+}
+
+.hearthfront .practice-lanes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.hearthfront .practice-lane {
+  min-width: 0;
+}
+
+.hearthfront .practice-lane-number {
+  display: block;
+  text-align: center;
+  margin: 6px 0;
+  color: #ccd6ba;
+  font-size: 12px;
+}
+
+.hearthfront .practice-empty-lane,
+.hearthfront .practice-character {
+  height: 150px;
+  border-radius: 8px;
+  box-sizing: border-box;
+}
+
+.hearthfront .practice-empty-lane {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  width: 100%;
+  gap: 6px;
+  padding: 10px;
+  border: 1px dashed #7b96715e;
+  background: #1731265c;
+  color: #b8c9af;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.hearthfront .enemy-practice-lanes .practice-empty-lane {
+  border-color: #b1947354;
+  background: #332d252e;
+}
+
+.hearthfront .practice-empty-lane.is-target {
+  color: #f1ffdb;
+  background: #557f3c7a;
+  border: 2px solid #c3e986;
+  box-shadow:
+    inset 0 0 25px #b5db5140,
+    0 0 0 3px #b5db5120;
+}
+
+.hearthfront .practice-empty-lane.is-target:hover {
+  background: #65894cad;
+}
+
+.hearthfront .practice-place-plus {
+  font: 300 34px/1 var(--font-display, 'Inter Variable', sans-serif);
+}
+
+.hearthfront .practice-frontline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  color: #dfc992;
+  font-size: 12px;
+  font-weight: 600;
+  margin-top: 15px;
+  padding: 9px 0;
+  border-block: 1px solid #c4b16a4f;
+  background: #10251b5c;
+}
+
+.hearthfront .practice-frontline > span {
+  flex: 1;
+  max-width: 36px;
+  height: 3px;
+  border-block: 1px solid #b7a46680;
+}
+
+.hearthfront .practice-character {
+  position: relative;
+  border: 1px solid #a3ba7a;
+  overflow: hidden;
+  color: #fff5dd;
+  background: #142e20;
+}
+
+.hearthfront .practice-character.element-water {
+  border-color: #81b8b4;
+  background: #173832;
+}
+
+.hearthfront .practice-character.is-next {
+  outline: 3px solid #e6c36d;
+  outline-offset: 2px;
+}
+
+.hearthfront .practice-portrait {
+  height: 87px;
+  position: relative;
+  overflow: hidden;
+}
+
+.hearthfront .practice-portrait img,
+.hearthfront .practice-portrait svg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+}
+
+.hearthfront .practice-character-name {
+  display: block;
+  margin-top: -17px;
+  position: relative;
+  padding: 2px 6px;
+  background: linear-gradient(transparent, #142e20 35%);
+  font: 600 16px var(--font-display, 'Inter Variable', sans-serif);
+}
+
+.hearthfront .practice-character-stats {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 3px 6px;
+  font-size: 12px;
+}
+
+.hearthfront .practice-character-stats > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.hearthfront .practice-character-order {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 2px;
+  border-top: 1px solid #99bb8047;
+  background: #163b2c;
+  color: #d7e5c4;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.hearthfront .practice-character-order.order-attack {
+  color: #ffe3b8;
+  background: #7a482b;
+}
+
+.hearthfront .practice-character-order.order-guard {
+  color: #e1edbc;
+  background: #47603b;
+}
+
+.hearthfront .practice-character-order.order-hidden {
+  color: #d9cebb;
+  background: #3a382e;
+}
+
+.hearthfront .your-practice-lanes {
+  margin-bottom: 10px;
+}
+
+.hearthfront .practice-board-caption {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  color: #bccbb2;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 13px 0 0;
+}
+
+.hearthfront .practice-board-caption svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.hearthfront .practice-completion {
+  margin-top: 23px;
+}
+
+.hearthfront .practice-earned-lesson,
+.hearthfront .practice-completion > p {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 7px;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.hearthfront .practice-earned-lesson {
+  flex-wrap: nowrap;
+  padding: 14px;
+  color: #365936;
+  background: #e8efd9;
+  border: 1px solid #becfa5;
+  border-radius: 8px;
+}
+
+.hearthfront .practice-earned-lesson svg,
+.hearthfront .practice-completion > p svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.hearthfront .practice-completion > p {
+  margin: 20px 0;
+  gap: 4px;
+}
+
+.hearthfront .practice-replay {
+  width: 100%;
+  margin-top: 10px;
+}
+
+.hearthfront[data-hf-width~='max850'] .guided-battle {
+  padding-inline: 20px;
+}
+
+.hearthfront[data-hf-width~='max850'] .practice-layout {
+  grid-template-columns: minmax(250px, 0.9fr) minmax(340px, 1.1fr);
+  gap: 15px;
+}
+
+.hearthfront[data-hf-width~='max850'] .practice-coach {
+  padding: 20px;
+}
+
+.hearthfront[data-hf-width~='max850'] .practice-page-heading {
+  flex-direction: column;
+  gap: 15px;
+}
+
+.hearthfront[data-hf-width~='max850'] .practice-board {
+  padding: 12px;
+}
+
+.hearthfront[data-hf-width~='max850'] .practice-side-label > span {
+  display: none;
+}
+
+.hearthfront[data-hf-width~='max850'] .practice-fort-art {
+  flex-basis: 64px;
+}
+
+.hearthfront[data-hf-width~='max850'] .practice-fort > strong {
+  font-size: 23px;
+}
+
+.hearthfront[data-hf-width~='max680'] .guided-battle {
+  padding: 24px 14px 45px;
+}
+
+.hearthfront[data-hf-width~='max680'] .practice-layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.hearthfront[data-hf-width~='max680'] .practice-progress {
+  gap: 6px;
+  margin-top: 20px;
+}
+
+.hearthfront[data-hf-width~='max680'] .practice-progress li {
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 6px;
+  text-align: center;
+  font-size: 12px;
+}
+
+.hearthfront[data-hf-width~='max680'] .practice-progress li > span {
+  flex-basis: 26px;
+  width: 26px;
+  height: 26px;
+}
+
+.hearthfront[data-hf-width~='max680'] .practice-lesson h2 {
+  margin-top: 10px;
+}
+
+.hearthfront[data-hf-width~='max680'] .practice-coach {
+  padding: 20px;
+}
+
+.hearthfront[data-hf-width~='max680'] .practice-rule-note {
+  margin-top: 16px;
+  padding-top: 13px;
+}
+
+.hearthfront[data-hf-width~='max680'] .practice-lanes {
+  gap: 7px;
+}
+
+.hearthfront[data-hf-width~='max680'] .practice-empty-lane,
+.hearthfront[data-hf-width~='max680'] .practice-character {
+  height: 142px;
+}
+
+.hearthfront[data-hf-width~='max680'] .practice-portrait {
+  height: 80px;
+}
+
+.hearthfront[data-hf-width~='max680'] .practice-empty-lane {
+  padding: 7px 4px;
+  font-size: 12px;
+}
+
+.hearthfront[data-hf-width~='max680'] .practice-fort > div > span {
+  font-size: 16px;
+}
+
+.hearthfront[data-hf-width~='max680'] .practice-fort > strong {
+  font-size: 23px;
+  padding-right: 10px;
+}
+
+.hearthfront[data-hf-width~='max680'] .practice-fort > strong small {
+  font-size: 13px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hearthfront .guided-battle *,
+  .hearthfront .guided-battle *::before,
+  .hearthfront .guided-battle *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

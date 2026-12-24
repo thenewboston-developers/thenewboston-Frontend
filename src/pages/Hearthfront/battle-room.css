@@ -1,0 +1,2088 @@
+/* The battle is a single room: board, hand, and orders share the viewport. */
+.hearthfront:has(.battle-main) {
+  --battle-header-height: 64px;
+  height: 100%;
+  overflow: hidden;
+}
+.hearthfront:has(.battle-main) .header {
+  height: var(--battle-header-height);
+  min-height: var(--battle-header-height);
+}
+.hearthfront:has(.battle-main) .header-inner {
+  max-width: none;
+  padding-inline: 22px;
+}
+.hearthfront:has(.battle-main) footer {
+  display: none;
+}
+.hearthfront .main-content.battle-main {
+  width: 100%;
+  max-width: none;
+  height: calc(100% - var(--battle-header-height));
+  min-height: 0;
+  margin: 0;
+  padding: 10px 18px 12px;
+  overflow: hidden;
+}
+.hearthfront .battle-main .battle-page {
+  position: relative;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.hearthfront .battle-main .battle-top {
+  flex: 0 0 40px;
+  min-height: 0;
+  margin: 0;
+  gap: 16px;
+  align-items: center;
+}
+.hearthfront .battle-main .battle-round {
+  min-width: 0;
+}
+.hearthfront .battle-main .battle-round .eyebrow {
+  margin-bottom: 3px;
+  font-size: 9px;
+  letter-spacing: 1.3px;
+}
+.hearthfront .battle-main .battle-round h2 {
+  font-size: 25px;
+  line-height: 1;
+}
+.hearthfront .battle-main .battle-round h2 > span {
+  font-size: 11px;
+}
+.hearthfront .battle-main .battle-top > .text-button,
+.hearthfront .battle-main .battle-top-actions .text-button {
+  font-size: 11px;
+  white-space: nowrap;
+}
+.hearthfront .battle-top-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 19px;
+}
+.hearthfront .battle-main .battle-footnote {
+  display: none;
+}
+.hearthfront .battle-main .battle-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  grid-template-rows: minmax(0, 1fr) auto;
+  align-items: stretch;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  gap: 10px 14px;
+  position: relative;
+}
+.hearthfront .battle-layout > .battle-stage {
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  min-height: 0;
+  width: auto;
+  overflow: hidden;
+}
+.hearthfront .battle-stage > .combat-recap {
+  flex: 0 0 auto;
+  min-height: 0;
+  gap: 10px;
+  padding: 8px 12px;
+  margin: 0;
+  border-radius: 5px;
+  flex-wrap: nowrap;
+}
+.hearthfront .battle-stage > .combat-recap strong {
+  font-size: 15px;
+}
+.hearthfront .battle-stage > .combat-recap p {
+  margin-top: 2px;
+  font-size: 10px;
+  line-height: 1.35;
+}
+.hearthfront .battle-stage > .combat-recap .text-button {
+  font-size: 10px;
+  margin-left: auto;
+}
+.hearthfront .battle-stage > .battlefield {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 6px;
+  overflow: hidden;
+}
+.hearthfront .arena-strongholds {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px;
+  flex: 0 0 88px;
+  min-width: 0;
+  min-height: 0;
+}
+.hearthfront .arena-strongholds .fort-end {
+  grid-template-columns: minmax(0, 1fr) 70px;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  height: 88px;
+  min-width: 0;
+}
+.hearthfront .arena-strongholds .stronghold-scene {
+  height: 88px;
+  min-height: 0;
+  border-radius: 4px;
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.hearthfront .arena-strongholds .stronghold-info {
+  padding: 0;
+  min-width: 0;
+  max-width: none;
+  text-shadow:
+    0 1px 5px #071611,
+    0 1px 12px #071611b3;
+}
+.hearthfront .arena-strongholds .stronghold-owner {
+  font-size: 10px;
+  line-height: 1.2;
+  letter-spacing: 0.55px;
+  gap: 5px;
+  white-space: nowrap;
+}
+.hearthfront .arena-strongholds .stronghold-owner > svg {
+  width: 11px;
+  height: 11px;
+}
+.hearthfront .arena-strongholds .stronghold-info h3 {
+  display: block;
+  max-width: 86%;
+  margin: 2px 0 0;
+  font-size: 13px;
+  line-height: 15px;
+  letter-spacing: 0;
+  white-space: nowrap;
+  text-wrap: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hearthfront .arena-strongholds .stronghold-info p {
+  font-size: 10px;
+  max-width: 61%;
+  line-height: 12px;
+  margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hearthfront .arena-strongholds .stronghold-art {
+  /* Fade the painting itself, rather than a wider, letterboxed image box. */
+  width: auto;
+  max-width: 84%;
+  height: 100%;
+  object-fit: contain;
+  object-position: right center;
+  opacity: 1;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 28%, #000 82%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 28%, #000 82%, transparent);
+}
+.hearthfront .arena-strongholds .stronghold-vignette {
+  background:
+    linear-gradient(90deg, #132921f2 0%, #132921cf 34%, #13292145 67%, transparent 94%),
+    linear-gradient(0deg, #0b1d15b3, transparent 38%);
+}
+.hearthfront .arena-strongholds .enemy-end .stronghold-vignette {
+  background:
+    linear-gradient(90deg, #29221df2 0%, #29221dcf 34%, #29221d45 67%, transparent 94%),
+    linear-gradient(0deg, #191712b3, transparent 38%);
+}
+.hearthfront .arena-strongholds .stronghold-vitals {
+  width: 56%;
+  max-width: 180px;
+  padding: 2px 0 0;
+}
+.hearthfront .arena-strongholds .stronghold-health-numbers {
+  gap: 5px;
+  margin-bottom: 2px;
+}
+.hearthfront .arena-strongholds .stronghold-health-numbers > svg {
+  width: 12px;
+  height: 12px;
+}
+.hearthfront .arena-strongholds .stronghold-health-numbers strong {
+  font-size: 20px;
+}
+.hearthfront .arena-strongholds .stronghold-health-numbers small {
+  font-size: 11px;
+}
+.hearthfront .arena-strongholds .stronghold-health-numbers > span,
+.hearthfront .arena-strongholds .stronghold-condition {
+  display: none;
+}
+.hearthfront .arena-strongholds .stronghold-health-track {
+  height: 5px;
+}
+.hearthfront .arena-strongholds .draw-pile {
+  display: grid;
+  grid-template-columns: 1fr;
+  grid-template-rows: 53px auto;
+  position: relative;
+  height: 85px;
+  padding: 0;
+  align-content: center;
+}
+.hearthfront .arena-strongholds .draw-pile-cards {
+  width: 34px;
+  height: 44px;
+  margin: 0 auto;
+  transform: translate(-2px, -2px);
+}
+.hearthfront .arena-strongholds .deck-layer {
+  border-radius: 3px;
+}
+.hearthfront .arena-strongholds .deck-back {
+  border-radius: 3px;
+  box-shadow:
+    inset 0 0 0 2px #213629,
+    inset 0 0 0 3px #b7a36750,
+    0 2px 5px #0005;
+}
+.hearthfront .arena-strongholds .enemy-deck .deck-back {
+  box-shadow:
+    inset 0 0 0 2px #3a2b23,
+    inset 0 0 0 3px #b7a36750,
+    0 2px 5px #0005;
+}
+.hearthfront .arena-strongholds .deck-crest {
+  width: 25px;
+  height: 28px;
+}
+.hearthfront .arena-strongholds .deck-back-wordmark,
+.hearthfront .arena-strongholds .deck-corner,
+.hearthfront .arena-strongholds .empty-deck-outline > span {
+  display: none;
+}
+.hearthfront .arena-strongholds .empty-deck-outline > svg {
+  width: 18px;
+  height: 18px;
+}
+.hearthfront .arena-strongholds .draw-pile-count {
+  display: flex;
+  flex-direction: row;
+  gap: 4px;
+  align-items: baseline;
+  justify-content: center;
+  margin-top: 4px;
+}
+.hearthfront .arena-strongholds .draw-pile-count b {
+  font-size: 17px;
+}
+.hearthfront .arena-strongholds .draw-pile-count span {
+  font-size: 10px;
+}
+.hearthfront .arena-strongholds .draw-pile-label {
+  margin-top: 3px;
+  font-size: 9px;
+  line-height: 1;
+  letter-spacing: 0.25px;
+}
+.hearthfront .battle-main .battle-scroll-hint {
+  display: none;
+  flex: 0 0 auto;
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.3;
+}
+.hearthfront .battlefield > .battle-board-scroll {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+/* Both rows share each column's color; the lower row reserves room for orders. */
+.hearthfront .battle-board-scroll > .battle-board {
+  --lane-control-space: 51px;
+  --lane-row-gap: 4px;
+  min-width: 740px;
+  height: 100%;
+  min-height: 288px;
+  padding: 0;
+  display: grid;
+  grid-template-rows:
+    minmax(0, 1fr)
+    minmax(0, calc(50% + var(--lane-control-space) / 2 - var(--lane-row-gap) / 2));
+  gap: var(--lane-row-gap);
+}
+.hearthfront .battle-main .battlefield .battle-lanes {
+  width: 100%;
+  max-width: none;
+  gap: 6px;
+  margin: 0;
+  min-height: 0;
+  align-items: stretch;
+}
+.hearthfront .battle-main .battlefield .lane {
+  --lane-color: 173, 143, 82;
+  padding: 3px;
+  gap: 0;
+  min-width: 0;
+  min-height: 0;
+  justify-content: flex-start;
+  align-self: stretch;
+  border: 1px solid rgba(var(--lane-color), 0.52);
+  background: linear-gradient(145deg, rgba(var(--lane-color), 0.28), rgba(var(--lane-color), 0.1));
+  box-shadow: inset 0 0 0 1px rgba(var(--lane-color), 0.07);
+}
+.hearthfront .battle-main .battlefield .lane[data-lane='2'] {
+  --lane-color: 78, 150, 143;
+}
+.hearthfront .battle-main .battlefield .lane[data-lane='3'] {
+  --lane-color: 150, 105, 152;
+}
+.hearthfront .battle-main .battlefield .lane[data-lane='4'] {
+  --lane-color: 112, 137, 176;
+}
+.hearthfront .battle-main .battlefield .lane.placeable,
+.hearthfront .battle-main .battlefield .lane.attachable {
+  border-color: #f1ce77;
+  outline: 1px solid #f1ce7799;
+  outline-offset: -2px;
+  box-shadow:
+    inset 0 0 18px #e3bc532c,
+    0 0 0 1px #dfb65a44;
+}
+.hearthfront .battle-main .battlefield .lane.placeable .lane-empty {
+  border-color: #f1ce77;
+  border-style: dashed;
+  color: #fff0b8;
+  background: #c8aa4929;
+}
+.hearthfront .battle-main .battlefield .lane.drop-target {
+  border-color: #ffe3a0;
+  outline: 2px solid #ffe3a0;
+  outline-offset: -2px;
+  box-shadow: inset 0 0 32px #f1ce7745;
+}
+.hearthfront .battle-main .battlefield .lane.drop-target .lane-empty {
+  color: #fff4d2;
+  background: #c8aa4945;
+  border-style: solid;
+}
+.hearthfront .battle-main .battlefield .lane .lane-empty {
+  width: 100%;
+  max-width: none;
+  height: auto;
+  min-height: 0;
+  flex: 1;
+  gap: 6px;
+  margin: 0;
+  border-color: rgba(var(--lane-color), 0.38);
+  background: rgba(var(--lane-color), 0.07);
+  color: #d6d7c1;
+}
+.hearthfront .battle-main .battlefield .lane .lane-empty > small {
+  font-size: 11px;
+}
+.hearthfront .battle-main .battlefield .lane .lane-empty > svg {
+  width: 23px;
+  height: 23px;
+}
+.hearthfront .battle-main .battlefield .placement-plus {
+  font-size: 26px;
+}
+.hearthfront .battle-main .battlefield .orders {
+  margin: 4px 0 0;
+  max-width: none;
+}
+.hearthfront .battle-main .battlefield .orders select {
+  min-height: 27px;
+  padding: 5px 18px 5px 7px;
+  font-size: 11px;
+  line-height: 15px;
+}
+.hearthfront .battle-main .battlefield .orders > svg {
+  top: 8px;
+  right: 5px;
+}
+.hearthfront .battle-main .battlefield .undo-place {
+  padding: 3px 0 0;
+  font-size: 10px;
+  line-height: 12px;
+}
+.hearthfront .battle-main .battlefield .attached-item {
+  margin-top: 3px;
+  padding: 2px 5px;
+  font-size: 10px;
+  line-height: 12px;
+  min-height: 18px;
+  max-width: 100%;
+}
+
+/* Keep every order and three item slots in a fixed, predictable lane budget. */
+.hearthfront .battle-main .battlefield .lane-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  max-width: none;
+  margin-top: 4px;
+  flex: 0 0 27px;
+}
+.hearthfront .battle-main .battlefield .lane-actions .orders {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.hearthfront .battle-main .battlefield .lane-actions .undo-place {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 0 2px;
+  margin: 0;
+  min-height: 27px;
+  font-size: 10px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.hearthfront .battle-main .battlefield .lane-attachments {
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: center;
+  gap: 3px;
+  flex: 0 0 20px;
+  height: 20px;
+  width: 100%;
+  max-width: none;
+  padding-top: 2px;
+}
+.hearthfront .battle-main .battlefield .lane-attachments .attached-item {
+  flex: 1;
+  min-width: 0;
+  min-height: 18px;
+  height: 18px;
+  margin: 0;
+  padding: 1px 3px;
+  justify-content: center;
+  gap: 2px;
+  white-space: nowrap;
+  font-size: 10px;
+  line-height: 14px;
+}
+.hearthfront .battle-main .battlefield .lane-attachments .attached-item svg {
+  width: 9px;
+  height: 9px;
+  flex-shrink: 0;
+}
+.hearthfront .battle-main .battle-page.finished .lane-actions,
+.hearthfront .battle-main .battle-page.finished .lane-attachments {
+  display: none;
+}
+
+/* Battlefield details sit over full-bleed art, with gradients protecting contrast. */
+.hearthfront .battle-board .game-card.trading-card {
+  --board-text-inset: 8px;
+  --board-bottom-inset: 7px;
+  position: relative;
+  display: block;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border-width: 1px;
+  border-radius: 6px;
+  flex: 1 1 0;
+  align-self: stretch;
+  color: #fff3d8;
+  background: #18281f;
+  text-shadow: 0 1px 3px #000c;
+}
+.hearthfront .battle-board .game-card.trading-card:hover:not(:disabled) {
+  transform: none;
+}
+.hearthfront .battle-board .game-card.trading-card:focus-visible {
+  outline-offset: -3px;
+}
+.hearthfront .battle-board .game-card.trading-card > .card-titlebar {
+  position: absolute;
+  z-index: 3;
+  inset: 0 0 auto;
+  min-height: 40px;
+  height: auto;
+  padding: 6px var(--board-text-inset) 13px;
+  gap: 6px;
+  align-items: center;
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(180deg, #08110fec, #0c1815ad 65%, transparent);
+  box-shadow: none;
+}
+.hearthfront .battle-board .game-card.trading-card .card-name {
+  font-size: clamp(12px, 1vw, 15px);
+  line-height: 1.08;
+  padding: 0;
+  color: #fff3d8;
+  text-wrap: balance;
+  text-shadow: 0 1px 3px #000;
+}
+.hearthfront .battle-board .game-card.trading-card .energy-gem {
+  flex: 0 0 19px;
+  width: 19px;
+  height: 24px;
+  border-radius: 35%;
+  font-size: 13px;
+  box-shadow: inset 0 0 0 1px #69491690;
+}
+.hearthfront .battle-board .game-card.trading-card .energy-gem > svg {
+  width: 7px;
+  height: 7px;
+}
+.hearthfront .battle-board .game-card.trading-card > .card-art {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  aspect-ratio: auto;
+  border: 0;
+  border-radius: 0;
+}
+.hearthfront .battle-board .game-card.trading-card > .card-art > .character-art {
+  aspect-ratio: auto;
+  object-fit: cover;
+  object-position: 50% 35%;
+  width: 100%;
+  height: 100%;
+}
+.hearthfront .battle-board .game-card.trading-card > .card-type {
+  position: absolute;
+  z-index: 3;
+  right: var(--board-text-inset);
+  bottom: var(--board-bottom-inset);
+  min-height: 0;
+  height: 13px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: #eee7d3;
+  font-size: 10px;
+  line-height: 13px;
+  justify-content: flex-end;
+}
+.hearthfront .battle-board .game-card.trading-card .card-type .rarity,
+.hearthfront .battle-board .game-card.trading-card > .card-footer,
+.hearthfront .battle-board .game-card.trading-card .card-rules {
+  display: none;
+}
+.hearthfront .battle-board .game-card.trading-card .card-element {
+  color: #eee7d3;
+  font-size: 10px;
+  gap: 3px;
+}
+.hearthfront .battle-board .game-card.trading-card .card-element svg {
+  width: 10px;
+  height: 10px;
+}
+.hearthfront .battle-board .game-card.trading-card > .card-body {
+  position: absolute;
+  z-index: 2;
+  inset: auto 0 0;
+  min-width: 0;
+  min-height: 0;
+  padding: 24px var(--board-text-inset) var(--board-bottom-inset);
+  border: 0;
+  color: #fff3d8;
+  background: linear-gradient(0deg, #07130cf5, #0b1813db 62%, transparent);
+  justify-content: flex-end;
+}
+.hearthfront .battle-board .game-card.trading-card .card-meters {
+  --health-color: #afd58f;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  width: 100%;
+}
+.hearthfront .battle-board .game-card.trading-card .card-meters.wounded {
+  --health-color: #efd08a;
+}
+.hearthfront .battle-board .game-card.trading-card .card-meters.critical {
+  --health-color: #ffad9b;
+}
+.hearthfront .battle-board .game-card.trading-card .card-combat-numbers {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.hearthfront .battle-board .game-card.trading-card .card-attack-number,
+.hearthfront .battle-board .game-card.trading-card .card-health-number {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 4px;
+  min-height: 18px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: #fff0d4;
+}
+.hearthfront .battle-board .game-card.trading-card .card-health-number {
+  color: var(--health-color);
+}
+.hearthfront .battle-board .game-card.trading-card .card-combat-numbers b {
+  font-size: 18px;
+  line-height: 1;
+}
+.hearthfront .battle-board .game-card.trading-card .card-combat-numbers svg {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+}
+.hearthfront .battle-board .game-card.trading-card .card-combat-numbers > span > span {
+  color: #eee7d3;
+  font-size: 10px;
+  margin: 0;
+}
+.hearthfront .battle-board .game-card.trading-card .card-health-number b > span {
+  color: #dedfce;
+  font-size: 11px;
+}
+.hearthfront .battle-board .game-card.trading-card .card-health-track {
+  height: 4px;
+  margin: 4px 0;
+  border: 1px solid #c6cead35;
+  background: #eff2d52b;
+  box-shadow: inset 0 1px 2px #0005;
+}
+.hearthfront .battle-board .game-card.trading-card .card-energy-costs {
+  min-height: 13px;
+  justify-content: flex-start;
+  gap: 2px;
+}
+.hearthfront .battle-board .game-card.trading-card .card-energy-cost {
+  display: inline-flex;
+}
+.hearthfront .battle-board .game-card.trading-card .card-cost-label {
+  color: #eee7d3;
+  font-size: 10px;
+}
+.hearthfront .battle-board .game-card.trading-card .card-cost-value {
+  color: #ffe3a0;
+  font-size: 11px;
+}
+.hearthfront .battle-board .game-card.trading-card .card-cost-value svg {
+  width: 10px;
+  height: 10px;
+  fill: #e9bc5666;
+}
+.hearthfront .battle-board .game-card.trading-card .card-cost-pips {
+  display: none;
+}
+
+/* A persistent hand keeps cards readable beside the board, then below it on phones. */
+.hearthfront .battle-hand-panel .game-card[data-drag-enabled='true'] {
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.hearthfront .battle-hand-panel .game-card[data-drag-enabled='true']:active {
+  cursor: grabbing;
+}
+.hearthfront .battle-hand-panel .game-card[data-dragging='true'] {
+  opacity: 0.45;
+  transform: none;
+}
+.hearthfront .drag-card-preview {
+  position: fixed;
+  z-index: 1000;
+  width: 170px;
+  pointer-events: none;
+  transform: translate(-50%, -65%) rotate(-4deg);
+  border: 2px solid #dfc58a;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #faf0d3;
+  color: #263b31;
+  box-shadow: 0 14px 35px #071b2266;
+}
+.hearthfront .drag-card-preview > .character-art {
+  display: block;
+  width: 100%;
+  height: 95px;
+  object-fit: cover;
+  object-position: 50% 35%;
+}
+.hearthfront .drag-card-preview strong {
+  display: block;
+  padding: 5px 7px 0;
+  font-family: var(--font-display);
+  font-size: 14px;
+}
+.hearthfront .drag-card-preview > span {
+  display: block;
+  padding: 3px 7px 7px;
+  font-size: 10px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-hand-panel .game-card[data-drag-enabled='true'] {
+  touch-action: pan-x;
+}
+.hearthfront .battle-hand-panel {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: hidden;
+  border: 1px solid #baa575;
+  border-radius: 7px;
+  background: linear-gradient(150deg, #f4ead1, #e7ddc4);
+  padding: 12px 10px;
+  box-shadow: inset 0 0 0 3px #fff6df70;
+}
+.hearthfront .battle-hand-panel .hand-title {
+  display: block;
+  flex: 0 0 auto;
+  margin: 0;
+}
+.hearthfront .battle-hand-panel .hand-title h3 {
+  font-size: 22px;
+  gap: 7px;
+}
+.hearthfront .battle-hand-panel .hand-title h3 > span {
+  font-size: 11px;
+  width: 22px;
+  height: 22px;
+}
+.hearthfront .battle-hand-panel .hand-title p {
+  margin-top: 5px;
+  max-width: none;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #807257;
+}
+.hearthfront .battle-hand-panel .hand-title > span {
+  display: flex;
+  margin-top: 6px;
+  font-size: 10px;
+  color: #8f8163;
+}
+.hearthfront .battle-hand-panel .hand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 13px;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  margin: 0;
+  padding: 8px 4px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #b4a16d #e3d8bd66;
+}
+.hearthfront .battle-hand-panel .hand .game-card.trading-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(74px, 0.95fr);
+  grid-template-rows: minmax(34px, auto) auto 17px;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  align-self: center;
+  flex-shrink: 0;
+  padding: 3px;
+  border-width: 1px;
+  border-radius: 6px;
+}
+.hearthfront .battle-hand-panel .hand .game-card.trading-card > .card-titlebar {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  height: auto;
+  min-height: 34px;
+  padding: 4px 5px;
+  gap: 5px;
+}
+.hearthfront .battle-hand-panel .hand .game-card.trading-card .card-name {
+  font-size: 13px;
+  line-height: 1.05;
+}
+.hearthfront .battle-hand-panel .hand .game-card.trading-card .energy-gem {
+  width: 20px;
+  height: 24px;
+  flex-basis: 20px;
+  font-size: 14px;
+}
+.hearthfront .battle-hand-panel .hand .game-card.trading-card .energy-gem > svg {
+  width: 7px;
+  height: 7px;
+}
+.hearthfront .battle-hand-panel .hand .game-card.trading-card > .card-art {
+  grid-column: 1;
+  grid-row: 2;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-right: 0;
+  border-bottom: 0;
+}
+.hearthfront .battle-hand-panel .hand .game-card.trading-card > .card-art > .character-art {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+.hearthfront .battle-hand-panel .hand .game-card.trading-card > .card-type {
+  grid-column: 1;
+  grid-row: 3;
+  height: 17px;
+  min-height: 0;
+  padding: 1px 4px;
+  border-right: 0;
+  justify-content: center;
+  font-size: 10px;
+}
+.hearthfront .battle-hand-panel .hand .game-card.trading-card .card-element {
+  font-size: 10px;
+}
+.hearthfront .battle-hand-panel .hand .game-card.trading-card > .card-footer,
+.hearthfront .battle-hand-panel .hand .game-card.trading-card .card-rules,
+.hearthfront .battle-hand-panel .hand .game-card.trading-card .rarity {
+  display: none;
+}
+.hearthfront .battle-hand-panel .hand .game-card.trading-card > .card-body {
+  grid-column: 2;
+  grid-row: 2 / 4;
+  padding: 5px 6px;
+  border: 1px solid var(--card-metal);
+  border-top: 0;
+  justify-content: center;
+}
+.hearthfront .battle-hand-panel .hand .game-card.trading-card .card-meters {
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.hearthfront .battle-hand-panel .hand .game-card.trading-card .card-combat-numbers {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+}
+.hearthfront .battle-hand-panel .hand .game-card.trading-card .card-attack-number,
+.hearthfront .battle-hand-panel .hand .game-card.trading-card .card-health-number {
+  min-height: 16px;
+  padding: 0;
+  justify-content: flex-start;
+  gap: 4px;
+}
+.hearthfront .battle-hand-panel .hand .game-card.trading-card .card-combat-numbers b {
+  font-size: 16px;
+  line-height: 1;
+}
+.hearthfront .battle-hand-panel .hand .game-card.trading-card .card-combat-numbers > span > span {
+  font-size: 10px;
+  margin-left: auto;
+}
+.hearthfront .battle-hand-panel .hand .game-card.trading-card .card-combat-numbers svg {
+  width: 12px;
+  height: 12px;
+}
+.hearthfront .battle-hand-panel .hand .game-card.trading-card .card-health-number b > span {
+  font-size: 10px;
+}
+.hearthfront .battle-hand-panel .hand .game-card.trading-card .card-health-track {
+  height: 4px;
+  margin: 5px 0;
+}
+.hearthfront .battle-hand-panel .hand .game-card.trading-card .card-energy-costs {
+  min-height: 13px;
+  gap: 3px;
+}
+.hearthfront .battle-hand-panel .hand .game-card.trading-card .card-cost-label {
+  font-size: 10px;
+}
+.hearthfront .battle-hand-panel .hand .game-card.trading-card .card-cost-value {
+  font-size: 11px;
+}
+.hearthfront .battle-hand-panel .hand .game-card.trading-card .card-cost-value svg {
+  width: 10px;
+  height: 10px;
+}
+.hearthfront .battle-hand-panel .hand .game-card.trading-card .card-cost-pips {
+  display: none;
+}
+.hearthfront .battle-hand-panel .hand .game-card.trading-card .item-effect {
+  min-height: 0;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+/* Resizing the desktop hand keeps long names and health values inside each card. */
+@container (max-width: 180px) {
+  .hearthfront[data-hf-width~='min741'] .battle-hand-panel .hand .game-card.trading-card .card-name {
+    font-size: 12px;
+  }
+  .hearthfront[data-hf-width~='min741'] .battle-hand-panel .hand .game-card.trading-card > .card-body {
+    padding-inline: 4px;
+  }
+  .hearthfront[data-hf-width~='min741'] .battle-hand-panel .hand .game-card.trading-card .card-attack-number,
+  .hearthfront[data-hf-width~='min741'] .battle-hand-panel .hand .game-card.trading-card .card-health-number {
+    gap: 3px;
+  }
+  .hearthfront[data-hf-width~='min741'] .battle-hand-panel .hand .game-card.trading-card .card-combat-numbers b {
+    font-size: 15px;
+  }
+  .hearthfront[data-hf-width~='min741'] .battle-hand-panel .hand .game-card.trading-card .card-combat-numbers svg {
+    width: 11px;
+    height: 11px;
+  }
+}
+
+.hearthfront .battle-hand-panel .hand .game-card.trading-card.selected {
+  outline-offset: 2px;
+  transform: translateY(-2px);
+  box-shadow:
+    0 0 0 5px #c9973533,
+    0 7px 16px #413a2629;
+}
+.hearthfront .battle-hand-panel .hand-draw-rule {
+  flex: 0 0 auto;
+  padding: 7px 2px 0;
+  margin: 0;
+  border-top: 1px solid #bdad865c;
+  font-size: 10px;
+  line-height: 1.45;
+  color: #8d7b5a;
+}
+.hearthfront .battle-hand-panel .empty-hand {
+  min-height: 0;
+  width: 100%;
+  margin: auto 0;
+  padding: 20px 10px;
+  font-size: 12px;
+  background: #f5ecd455;
+}
+.hearthfront .battle-layout > .plan-controls {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  min-width: 0;
+  min-height: 64px;
+  gap: 16px;
+  margin: 0;
+  padding: 14px 18px 10px;
+  overflow: hidden;
+  border: 1px solid #a89563;
+  background: linear-gradient(110deg, #e6dcc0, #f2e8ce);
+  box-shadow: inset 0 0 0 3px #fff8e455;
+}
+.hearthfront .battle-layout > .plan-controls .plan-timer-track {
+  height: 5px;
+}
+.hearthfront .battle-layout > .plan-controls .energy-display {
+  margin: 0 auto 0 0;
+  gap: 9px;
+}
+.hearthfront .battle-layout > .plan-controls .energy-display > div > b {
+  font-size: 22px;
+}
+.hearthfront .battle-layout > .plan-controls .energy-display > div > b > small,
+.hearthfront .battle-layout > .plan-controls .energy-display > div > span {
+  font-size: 11px;
+}
+.hearthfront .battle-layout > .plan-controls .energy-dots {
+  display: flex;
+  gap: 3px;
+  margin-left: 5px;
+}
+.hearthfront .battle-layout > .plan-controls .energy-dots > i {
+  width: 7px;
+  height: 16px;
+}
+.hearthfront .battle-layout > .plan-controls .timer {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+.hearthfront .battle-layout > .plan-controls .timer b {
+  font-size: 18px;
+}
+.hearthfront .battle-layout > .plan-controls .timer > span,
+.hearthfront .battle-layout > .plan-controls .timer .plan-save-status {
+  font-size: 11px;
+}
+.hearthfront .battle-layout > .plan-controls .timer .plan-save-status {
+  flex-basis: auto;
+  margin-left: 8px;
+}
+.hearthfront .battle-layout > .plan-controls > .text-button {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.hearthfront .battle-layout > .plan-controls > .button {
+  font-size: 12px;
+  min-height: 37px;
+  padding: 10px 18px;
+  width: auto;
+  order: initial;
+  white-space: nowrap;
+}
+.hearthfront .battle-main .match-result {
+  min-height: 0;
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 9px 15px;
+  gap: 12px;
+  flex-wrap: nowrap;
+}
+.hearthfront .battle-main .match-result b {
+  font-size: 22px;
+}
+.hearthfront .battle-main .match-result p {
+  margin-top: 3px;
+  font-size: 11px;
+  line-height: 1.4;
+}
+.hearthfront .battle-main .match-result > .button {
+  width: auto;
+  min-height: 34px;
+  font-size: 11px;
+  padding: 9px 13px;
+}
+.hearthfront .battle-page.finished .battle-layout {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.hearthfront .battle-page.finished .battle-stage {
+  grid-column: 1;
+  grid-row: 1;
+}
+.hearthfront .battle-page.finished .battle-board {
+  --lane-control-space: 0px;
+}
+
+/* The journal opens over the room without pushing the hand off screen. */
+.hearthfront .battle-log-drawer[hidden] {
+  display: none !important;
+}
+.hearthfront .battle-log-drawer:not([hidden]) {
+  position: absolute;
+  top: 48px;
+  left: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  width: min(320px, calc(100% - 16px));
+  height: min(640px, calc(100% - 122px));
+  max-height: calc(100% - 122px);
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid #b49960;
+  border-radius: 7px;
+  background: #eadfc7;
+  box-shadow: 7px 10px 32px #0c241a66;
+}
+.hearthfront .battle-log-drawer .battle-log-close {
+  position: absolute;
+  z-index: 3;
+  top: 9px;
+  right: 9px;
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 29px;
+  min-height: 29px;
+  padding: 0;
+  border: 1px solid #c6b38555;
+  border-radius: 4px;
+  color: #e7d6ae;
+  background: #314736;
+}
+.hearthfront .battle-log-drawer .battle-log-close > svg {
+  width: 16px;
+  height: 16px;
+}
+.hearthfront .battle-log-drawer .combat-history {
+  position: static;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+  order: initial;
+}
+.hearthfront .battle-log-drawer .combat-history > header {
+  flex: 0 0 auto;
+  min-height: 48px;
+  padding: 15px 48px 10px 15px;
+}
+.hearthfront .battle-log-drawer .combat-history > header > span {
+  display: none;
+}
+.hearthfront .battle-log-drawer .combat-history-intro {
+  flex: 0 0 auto;
+}
+.hearthfront .battle-log-drawer .combat-history-scroll {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
+}
+.hearthfront[data-hf-width~='max1100'] .battle-main .battle-layout {
+  grid-template-columns: minmax(0, 1fr) 224px;
+  gap: 8px 10px;
+}
+.hearthfront[data-hf-width~='max1100'] .battle-hand-panel {
+  padding: 10px 8px;
+}
+.hearthfront[data-hf-width~='max1100'] .battle-hand-panel .hand-title h3 {
+  font-size: 20px;
+}
+.hearthfront[data-hf-width~='max1100'] .arena-strongholds {
+  gap: 8px;
+}
+.hearthfront[data-hf-width~='max1100'] .arena-strongholds .fort-end {
+  grid-template-columns: minmax(0, 1fr) 59px;
+  gap: 5px;
+}
+.hearthfront[data-hf-width~='max1100'] .arena-strongholds .stronghold-info p {
+  display: none;
+}
+.hearthfront[data-hf-width~='max1100'] .arena-strongholds .stronghold-owner {
+  font-size: 10px;
+  letter-spacing: 0;
+}
+.hearthfront[data-hf-width~='max1100'] .arena-strongholds .stronghold-scene {
+  padding: 8px 7px;
+}
+.hearthfront[data-hf-width~='max1100'] .arena-strongholds .stronghold-vitals {
+  width: 66%;
+  padding-top: 3px;
+}
+.hearthfront[data-hf-width~='max1100'] .arena-strongholds .draw-pile-count {
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  margin-top: 1px;
+}
+.hearthfront[data-hf-width~='max1100'] .arena-strongholds .draw-pile-count b {
+  font-size: 15px;
+}
+.hearthfront[data-hf-width~='max1100'] .arena-strongholds .draw-pile-count span {
+  font-size: 10px;
+}
+.hearthfront[data-hf-width~='max1100'] .arena-strongholds .draw-pile-label {
+  display: none;
+}
+.hearthfront[data-hf-width~='max1100'] .battle-layout > .plan-controls {
+  gap: 12px;
+}
+.hearthfront[data-hf-width~='max1100'] .battle-layout > .plan-controls .timer .plan-save-status {
+  max-width: 130px;
+  font-size: 10px;
+  line-height: 1.2;
+}
+@media (max-height: 820px) and (min-width: 741px) {
+  .hearthfront .main-content.battle-main {
+    padding: 8px 14px 10px;
+  }
+  .hearthfront .battle-main .battle-page {
+    gap: 6px;
+  }
+  .hearthfront .battle-main .battle-top {
+    flex-basis: 35px;
+  }
+  .hearthfront .battle-main .battle-round h2 {
+    font-size: 23px;
+  }
+  .hearthfront .battle-main .battle-round .eyebrow {
+    font-size: 8px;
+  }
+  .hearthfront .battle-main .battle-layout {
+    gap: 8px 12px;
+  }
+  .hearthfront .arena-strongholds {
+    flex-basis: 78px;
+  }
+  .hearthfront .arena-strongholds .fort-end,
+  .hearthfront .arena-strongholds .stronghold-scene {
+    height: 78px;
+  }
+  .hearthfront .arena-strongholds .stronghold-info p {
+    display: none;
+  }
+  .hearthfront .arena-strongholds .draw-pile {
+    height: 75px;
+    grid-template-rows: 47px auto;
+  }
+  .hearthfront .arena-strongholds .draw-pile-cards {
+    width: 29px;
+    height: 38px;
+  }
+  .hearthfront .arena-strongholds .deck-crest {
+    width: 22px;
+    height: 27px;
+  }
+  .hearthfront .arena-strongholds .draw-pile-label {
+    display: none;
+  }
+  .hearthfront .battle-hand-panel .hand-title p {
+    font-size: 10px;
+  }
+  .hearthfront .battle-hand-panel .hand-title > span {
+    display: none;
+  }
+  .hearthfront .battle-layout > .plan-controls {
+    min-height: 59px;
+    padding-block: 12px 8px;
+  }
+}
+.hearthfront[data-hf-width~='max740']:has(.battle-main) .header-inner {
+  padding-inline: 12px;
+}
+.hearthfront[data-hf-width~='max740']:has(.battle-main) .header nav {
+  top: 64px;
+}
+.hearthfront[data-hf-width~='max740'] .main-content.battle-main {
+  padding: 7px 8px 8px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-main .battle-page {
+  gap: 6px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-main .battle-top {
+  flex-basis: 35px;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+.hearthfront[data-hf-width~='max740'] .battle-main .battle-round {
+  order: initial;
+  width: auto;
+  margin: 0;
+  flex: 1;
+  text-align: center;
+}
+.hearthfront[data-hf-width~='max740'] .battle-main .battle-round .eyebrow {
+  font-size: 8px;
+  letter-spacing: 0.6px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-main .battle-round h2 {
+  font-size: 22px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-main .battle-round h2 > span {
+  display: none;
+}
+.hearthfront[data-hf-width~='max740'] .battle-main .battle-top > .text-button {
+  font-size: 10px;
+  max-width: 84px;
+  line-height: 1.2;
+  text-align: left;
+  gap: 4px;
+  white-space: normal;
+}
+.hearthfront[data-hf-width~='max740'] .battle-main .battle-top > .text-button > svg {
+  width: 13px;
+  flex-shrink: 0;
+}
+.hearthfront[data-hf-width~='max740'] .battle-top-actions {
+  gap: 10px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-main .battle-top-actions .text-button {
+  font-size: 10px;
+  gap: 4px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-top-actions .text-button > svg {
+  width: 12px;
+  height: 12px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-main .battle-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) 167px 66px;
+  gap: 6px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-layout > .battle-stage {
+  grid-column: 1;
+  grid-row: 1;
+  gap: 5px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-stage > .combat-recap {
+  padding: 4px 8px;
+  gap: 6px;
+  height: 27px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-stage > .combat-recap > svg {
+  width: 13px;
+  height: 13px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-stage > .combat-recap strong {
+  font-size: 13px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-stage > .combat-recap p {
+  display: none;
+}
+.hearthfront[data-hf-width~='max740'] .battle-stage > .combat-recap .text-button {
+  font-size: 10px;
+  max-width: none;
+  text-align: right;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.hearthfront[data-hf-width~='max740'] .battle-stage > .combat-recap .text-button > svg {
+  display: none;
+}
+.hearthfront[data-hf-width~='max740'] .battle-stage > .battlefield {
+  padding: 4px;
+  gap: 5px;
+}
+.hearthfront[data-hf-width~='max740'] .arena-strongholds {
+  flex-basis: 66px;
+  gap: 6px;
+}
+.hearthfront[data-hf-width~='max740'] .arena-strongholds .fort-end {
+  grid-template-columns: minmax(0, 1fr) 33px;
+  gap: 3px;
+  height: 66px;
+}
+.hearthfront[data-hf-width~='max740'] .arena-strongholds .stronghold-scene {
+  height: 66px;
+  padding: 4px 5px;
+  border-radius: 3px;
+}
+.hearthfront[data-hf-width~='max740'] .arena-strongholds .stronghold-owner {
+  font-size: 9px;
+  line-height: 10px;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.hearthfront[data-hf-width~='max740'] .arena-strongholds .stronghold-owner svg {
+  display: none;
+}
+.hearthfront[data-hf-width~='max740'] .arena-strongholds .stronghold-info h3 {
+  max-width: 100%;
+  font-size: 12px;
+  line-height: 14px;
+}
+.hearthfront[data-hf-width~='max740'] .arena-strongholds .stronghold-vitals {
+  padding-top: 2px;
+  width: 68%;
+}
+.hearthfront[data-hf-width~='max740'] .arena-strongholds .stronghold-health-numbers {
+  gap: 3px;
+  margin-bottom: 2px;
+}
+.hearthfront[data-hf-width~='max740'] .arena-strongholds .stronghold-health-numbers > svg {
+  display: none;
+}
+.hearthfront[data-hf-width~='max740'] .arena-strongholds .stronghold-health-numbers strong {
+  font-size: 20px;
+}
+.hearthfront[data-hf-width~='max740'] .arena-strongholds .stronghold-health-numbers small {
+  font-size: 10px;
+}
+.hearthfront[data-hf-width~='max740'] .arena-strongholds .stronghold-health-track {
+  height: 4px;
+}
+.hearthfront[data-hf-width~='max740'] .arena-strongholds .draw-pile {
+  height: 62px;
+  grid-template-rows: 28px auto;
+}
+.hearthfront[data-hf-width~='max740'] .arena-strongholds .draw-pile-cards {
+  width: 20px;
+  height: 27px;
+  transform: translate(-3px, -5px) scale(0.78);
+  transform-origin: center top;
+}
+.hearthfront[data-hf-width~='max740'] .arena-strongholds .deck-crest {
+  width: 14px;
+  height: 18px;
+}
+.hearthfront[data-hf-width~='max740'] .arena-strongholds .deck-back {
+  border-radius: 2px;
+}
+.hearthfront[data-hf-width~='max740'] .arena-strongholds .deck-layer {
+  border-radius: 2px;
+}
+.hearthfront[data-hf-width~='max740'] .arena-strongholds .draw-pile-count {
+  margin-top: 4px;
+  gap: 2px;
+}
+.hearthfront[data-hf-width~='max740'] .arena-strongholds .draw-pile-count b {
+  font-size: 16px;
+}
+.hearthfront[data-hf-width~='max740'] .arena-strongholds .draw-pile-count span {
+  font-size: 9px;
+  white-space: normal;
+  line-height: 1;
+}
+.hearthfront[data-hf-width~='max740'] .battle-main .battle-scroll-hint {
+  display: flex;
+  font-size: 9px;
+  gap: 4px;
+  line-height: 1;
+  margin: 0;
+}
+.hearthfront[data-hf-width~='max740'] .battle-scroll-hint > svg {
+  width: 10px;
+  height: 10px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-board-scroll > .battle-board {
+  --lane-control-space: 49px;
+  --lane-row-gap: 3px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-board .game-card.trading-card {
+  --board-text-inset: 6px;
+  --board-bottom-inset: 6px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-board .game-card.trading-card > .card-titlebar {
+  min-height: 35px;
+  padding-top: 4px;
+  padding-bottom: 11px;
+  gap: 5px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-board .game-card.trading-card .card-name {
+  font-size: 12px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-board .game-card.trading-card .energy-gem {
+  height: 20px;
+  width: 17px;
+  flex-basis: 17px;
+  font-size: 12px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-board .game-card.trading-card .energy-gem > svg {
+  display: none;
+}
+.hearthfront[data-hf-width~='max740'] .battle-board .game-card.trading-card > .card-body {
+  padding-top: 20px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-board .game-card.trading-card .card-attack-number,
+.hearthfront[data-hf-width~='max740'] .battle-board .game-card.trading-card .card-health-number {
+  min-height: 16px;
+  gap: 3px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-board .game-card.trading-card .card-combat-numbers b {
+  font-size: 16px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-board .game-card.trading-card .card-health-track {
+  height: 3px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-main .battlefield .battle-lanes {
+  gap: 6px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-main .battlefield .lane {
+  padding: 3px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-main .battlefield .orders select {
+  min-height: 26px;
+  font-size: 11px;
+  padding: 4px 17px 4px 6px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-main .battlefield .lane-actions {
+  flex-basis: 26px;
+  margin-top: 3px;
+  gap: 3px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-main .battlefield .lane-actions .undo-place {
+  font-size: 0;
+  width: 24px;
+  min-height: 26px;
+  border: 1px solid #bea67455;
+  border-radius: 3px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-main .battlefield .lane-actions .undo-place svg {
+  width: 12px;
+  height: 12px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-layout > .battle-hand-panel {
+  grid-column: 1;
+  grid-row: 2;
+  padding: 6px 7px;
+  gap: 4px;
+  border-radius: 5px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-hand-panel .hand-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 22px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-hand-panel .hand-title h3 {
+  font-size: 18px;
+  gap: 5px;
+  line-height: 1;
+}
+.hearthfront[data-hf-width~='max740'] .battle-hand-panel .hand-title h3 > span {
+  width: 18px;
+  height: 18px;
+  font-size: 10px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-hand-panel .hand-title p {
+  display: none;
+}
+.hearthfront[data-hf-width~='max740'] .battle-hand-panel .hand-title > span {
+  display: flex;
+  margin: 0;
+  font-size: 10px;
+  gap: 4px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-hand-panel .hand-title > span > svg {
+  width: 11px;
+  height: 11px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-hand-panel .hand {
+  flex-direction: row;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 10px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 5px 4px;
+  width: 100%;
+}
+.hearthfront[data-hf-width~='max740'] .battle-hand-panel .hand-draw-rule {
+  display: none;
+}
+.hearthfront[data-hf-width~='max740'] .battle-hand-panel .empty-hand {
+  min-width: 240px;
+  margin: 0;
+  padding: 15px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-hand-panel .hand .game-card.trading-card {
+  display: grid;
+  grid-template-columns: 94px minmax(0, 1fr);
+  grid-template-rows: 28px auto 16px;
+  width: 216px;
+  min-width: 216px;
+  max-width: 216px;
+  padding: 3px;
+  border-width: 1px;
+  border-radius: 5px;
+  align-self: center;
+}
+.hearthfront[data-hf-width~='max740'] .battle-hand-panel .hand .game-card.trading-card > .card-titlebar {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  height: 28px;
+  min-height: 0;
+  padding: 2px 5px;
+  gap: 5px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-hand-panel .hand .game-card.trading-card .card-name {
+  font-size: 12px;
+  line-height: 1.05;
+}
+.hearthfront[data-hf-width~='max740'] .battle-hand-panel .hand .game-card.trading-card .energy-gem {
+  width: 18px;
+  height: 23px;
+  flex-basis: 18px;
+  font-size: 13px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-hand-panel .hand .game-card.trading-card .energy-gem svg {
+  width: 7px;
+  height: 7px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-hand-panel .hand .game-card.trading-card > .card-art {
+  grid-column: 1;
+  grid-row: 2;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-right: 0;
+  border-bottom: 0;
+}
+.hearthfront[data-hf-width~='max740'] .battle-hand-panel .hand .game-card.trading-card > .card-art > .character-art {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+.hearthfront[data-hf-width~='max740'] .battle-hand-panel .hand .game-card.trading-card > .card-type {
+  grid-column: 1;
+  grid-row: 3;
+  min-height: 0;
+  height: 16px;
+  font-size: 10px;
+  padding: 1px 4px;
+  justify-content: center;
+  border-right: 0;
+}
+.hearthfront[data-hf-width~='max740'] .battle-hand-panel .hand .game-card.trading-card .card-element {
+  font-size: 10px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-hand-panel .hand .game-card.trading-card .rarity,
+.hearthfront[data-hf-width~='max740'] .battle-hand-panel .hand .game-card.trading-card .card-rules,
+.hearthfront[data-hf-width~='max740'] .battle-hand-panel .hand .game-card.trading-card > .card-footer {
+  display: none;
+}
+.hearthfront[data-hf-width~='max740'] .battle-hand-panel .hand .game-card.trading-card > .card-body {
+  grid-column: 2;
+  grid-row: 2 / 4;
+  border: 1px solid var(--card-metal);
+  border-top: 0;
+  padding: 5px 6px;
+  justify-content: center;
+}
+.hearthfront[data-hf-width~='max740'] .battle-hand-panel .hand .game-card.trading-card .card-meters {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.hearthfront[data-hf-width~='max740'] .battle-hand-panel .hand .game-card.trading-card .card-combat-numbers {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  font-size: 13px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-hand-panel .hand .game-card.trading-card .card-attack-number,
+.hearthfront[data-hf-width~='max740'] .battle-hand-panel .hand .game-card.trading-card .card-health-number {
+  gap: 4px;
+  min-height: 15px;
+  padding: 0;
+  justify-content: flex-start;
+}
+.hearthfront[data-hf-width~='max740'] .battle-hand-panel .hand .game-card.trading-card .card-combat-numbers b {
+  font-size: 14px;
+  line-height: 1;
+}
+.hearthfront[data-hf-width~='max740']
+  .battle-hand-panel
+  .hand
+  .game-card.trading-card
+  .card-combat-numbers
+  > span
+  > span {
+  font-size: 10px;
+  margin-left: auto;
+}
+.hearthfront[data-hf-width~='max740'] .battle-hand-panel .hand .game-card.trading-card .card-combat-numbers svg {
+  width: 11px;
+  height: 11px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-hand-panel .hand .game-card.trading-card .card-health-number b > span {
+  font-size: 10px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-hand-panel .hand .game-card.trading-card .card-health-track {
+  height: 4px;
+  margin: 4px 0;
+}
+.hearthfront[data-hf-width~='max740'] .battle-hand-panel .hand .game-card.trading-card .card-energy-costs {
+  gap: 5px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-hand-panel .hand .game-card.trading-card .card-cost-label {
+  font-size: 9px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-hand-panel .hand .game-card.trading-card .card-cost-value {
+  font-size: 10px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-hand-panel .hand .game-card.trading-card .card-cost-value svg {
+  width: 9px;
+  height: 9px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-hand-panel .hand .game-card.trading-card .card-cost-pips {
+  display: none;
+}
+.hearthfront[data-hf-width~='max740'] .battle-hand-panel .hand .game-card.trading-card .item-effect {
+  min-height: 0;
+  font-size: 12px;
+  line-height: 1.3;
+}
+.hearthfront[data-hf-width~='max740'] .battle-layout > .plan-controls {
+  grid-column: 1;
+  grid-row: 3;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: 18px 28px;
+  grid-template-areas: 'energy timer' 'reset commit';
+  gap: 3px 10px;
+  min-height: 0;
+  padding: 9px 10px 5px;
+  border-radius: 5px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-layout > .plan-controls .energy-display {
+  grid-area: energy;
+  gap: 5px;
+  min-width: 0;
+  margin: 0;
+  align-items: center;
+}
+.hearthfront[data-hf-width~='max740'] .battle-layout > .plan-controls .energy-display > svg {
+  width: 17px;
+  height: 17px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-layout > .plan-controls .energy-display > div > b {
+  font-size: 16px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.hearthfront[data-hf-width~='max740'] .battle-layout > .plan-controls .energy-display > div > b > small {
+  font-size: 10px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-layout > .plan-controls .energy-display > div > span {
+  display: none;
+}
+.hearthfront[data-hf-width~='max740'] .battle-layout > .plan-controls .energy-dots {
+  display: none;
+}
+.hearthfront[data-hf-width~='max740'] .battle-layout > .plan-controls .timer {
+  grid-area: timer;
+  gap: 4px;
+  padding: 0;
+  margin: 0;
+  flex-direction: row;
+  justify-self: end;
+  justify-content: flex-end;
+  min-width: 70px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-layout > .plan-controls .timer > svg {
+  display: none;
+}
+.hearthfront[data-hf-width~='max740'] .battle-layout > .plan-controls .timer b {
+  font-size: 16px;
+  line-height: 1;
+}
+.hearthfront[data-hf-width~='max740'] .battle-layout > .plan-controls .timer > span {
+  font-size: 10px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-layout > .plan-controls .timer .plan-save-status {
+  display: none;
+}
+.hearthfront[data-hf-width~='max740'] .battle-layout > .plan-controls > .text-button {
+  grid-area: reset;
+  position: static;
+  inset: auto;
+  width: auto;
+  margin: 0;
+  min-height: 28px;
+  justify-self: start;
+  font-size: 11px;
+  padding: 0;
+}
+.hearthfront[data-hf-width~='max740'] .battle-layout > .plan-controls > .button {
+  grid-area: commit;
+  min-height: 28px;
+  height: 28px;
+  margin: 0;
+  padding: 5px 11px;
+  font-size: 11px;
+  justify-self: end;
+}
+.hearthfront[data-hf-width~='max740'] .battle-layout > .plan-controls > .button > svg {
+  width: 13px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-log-drawer:not([hidden]) {
+  width: min(320px, calc(100% - 12px));
+  top: 41px;
+  height: calc(100% - 113px);
+  max-height: calc(100% - 113px);
+}
+.hearthfront[data-hf-width~='max740'] .battle-main .match-result {
+  padding: 8px 10px;
+  gap: 8px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-main .match-result > svg {
+  display: none;
+}
+.hearthfront[data-hf-width~='max740'] .battle-main .match-result b {
+  font-size: 18px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-main .match-result p {
+  font-size: 10px;
+  line-height: 1.3;
+}
+.hearthfront[data-hf-width~='max740'] .battle-main .match-result > .button {
+  max-width: 100px;
+  font-size: 10px;
+  min-height: 34px;
+  padding: 8px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-page.finished .battle-layout {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+@media (max-width: 740px) and (max-height: 720px) {
+  .hearthfront .main-content.battle-main {
+    padding: 4px 6px 6px;
+  }
+  .hearthfront .battle-main .battle-page {
+    gap: 4px;
+  }
+  .hearthfront .battle-main .battle-top {
+    flex-basis: 29px;
+  }
+  .hearthfront .battle-main .battle-round .eyebrow {
+    display: none;
+  }
+  .hearthfront .battle-main .battle-round h2 {
+    font-size: 19px;
+    white-space: nowrap;
+  }
+  .hearthfront .battle-main .battle-layout {
+    grid-template-rows: minmax(0, 1fr) 132px 57px;
+    gap: 4px;
+  }
+  .hearthfront .battle-stage > .combat-recap {
+    display: none;
+  }
+  .hearthfront .battle-stage > .battlefield {
+    padding: 3px;
+    gap: 2px;
+  }
+  .hearthfront .arena-strongholds {
+    flex-basis: 46px;
+    gap: 4px;
+  }
+  .hearthfront .arena-strongholds .fort-end {
+    height: 46px;
+    grid-template-columns: minmax(0, 1fr) 26px;
+    gap: 3px;
+  }
+  .hearthfront .arena-strongholds .stronghold-scene {
+    height: 46px;
+    padding: 3px 4px;
+  }
+  .hearthfront .arena-strongholds .stronghold-owner {
+    display: none;
+  }
+  .hearthfront .arena-strongholds .stronghold-info h3 {
+    margin-top: 0;
+  }
+  .hearthfront .arena-strongholds .stronghold-vitals {
+    padding-top: 1px;
+  }
+  .hearthfront .arena-strongholds .stronghold-health-numbers strong {
+    font-size: 18px;
+  }
+  .hearthfront .arena-strongholds .stronghold-health-track {
+    height: 3px;
+  }
+  .hearthfront .arena-strongholds .draw-pile {
+    height: 46px;
+    grid-template-rows: 17px auto;
+  }
+  .hearthfront .arena-strongholds .draw-pile-cards {
+    transform: translate(-4px, -5px) scale(0.66);
+  }
+  .hearthfront .arena-strongholds .draw-pile-count {
+    gap: 1px;
+    margin-top: 3px;
+  }
+  .hearthfront .arena-strongholds .draw-pile-count b {
+    font-size: 14px;
+  }
+  .hearthfront .arena-strongholds .draw-pile-count span {
+    font-size: 9px;
+  }
+  .hearthfront .battle-main .battle-scroll-hint {
+    display: none;
+  }
+  .hearthfront .battle-board-scroll > .battle-board {
+    --lane-control-space: 44px;
+    --lane-row-gap: 3px;
+    min-height: 252px;
+  }
+  .hearthfront .battle-main .battlefield .orders {
+    margin-top: 3px;
+  }
+  .hearthfront .battle-main .battlefield .orders select {
+    min-height: 24px;
+    padding-block: 3px;
+  }
+  .hearthfront .battle-board .game-card.trading-card {
+    --board-text-inset: 5px;
+    --board-bottom-inset: 5px;
+  }
+  .hearthfront .battle-board .game-card.trading-card > .card-titlebar {
+    min-height: 32px;
+    padding-top: 3px;
+    padding-bottom: 9px;
+  }
+  .hearthfront .battle-board .game-card.trading-card .card-name {
+    font-size: 11px;
+    line-height: 1.05;
+  }
+  .hearthfront .battle-board .game-card.trading-card > .card-body {
+    padding-top: 15px;
+  }
+  .hearthfront .battle-board .game-card.trading-card .card-combat-numbers b {
+    font-size: 15px;
+  }
+  .hearthfront .battle-board .game-card.trading-card .card-health-track {
+    margin-block: 3px;
+  }
+  .hearthfront .battle-main .battlefield .lane-actions {
+    flex-basis: 24px;
+    margin-top: 2px;
+  }
+  .hearthfront .battle-main .battlefield .lane-actions .undo-place {
+    min-height: 24px;
+  }
+  .hearthfront .battle-main .battlefield .lane-attachments {
+    flex-basis: 18px;
+    height: 18px;
+    padding-top: 0;
+  }
+  .hearthfront .battle-hand-panel .hand-title h3 {
+    font-size: 16px;
+  }
+  .hearthfront .battle-hand-panel .hand-title > span {
+    font-size: 9px;
+  }
+  .hearthfront .battle-layout > .battle-hand-panel {
+    padding: 4px 6px;
+    gap: 1px;
+  }
+  .hearthfront .battle-hand-panel .hand-title {
+    min-height: 17px;
+  }
+  .hearthfront .battle-hand-panel .hand {
+    padding-block: 3px;
+  }
+  .hearthfront .battle-hand-panel .hand .game-card.trading-card {
+    grid-template-columns: 76px minmax(0, 1fr);
+    grid-template-rows: 24px 57px 14px;
+    width: 206px;
+    min-width: 206px;
+    max-width: 206px;
+    padding: 2px;
+  }
+  .hearthfront .battle-hand-panel .hand .game-card.trading-card > .card-titlebar {
+    height: 24px;
+    padding: 2px 4px;
+  }
+  .hearthfront .battle-hand-panel .hand .game-card.trading-card .card-name {
+    font-size: 12px;
+  }
+  .hearthfront .battle-hand-panel .hand .game-card.trading-card .energy-gem {
+    height: 20px;
+    width: 16px;
+    flex-basis: 16px;
+    font-size: 12px;
+  }
+  .hearthfront .battle-hand-panel .hand .game-card.trading-card .energy-gem > svg {
+    display: none;
+  }
+  .hearthfront .battle-hand-panel .hand .game-card.trading-card > .card-art {
+    width: 76px;
+    height: 57px;
+  }
+  .hearthfront .battle-hand-panel .hand .game-card.trading-card > .card-type {
+    height: 14px;
+    padding-block: 0;
+    line-height: 12px;
+  }
+  .hearthfront .battle-hand-panel .hand .game-card.trading-card > .card-body {
+    padding: 3px 5px;
+  }
+  .hearthfront .battle-hand-panel .hand .game-card.trading-card .card-combat-numbers {
+    font-size: 12px;
+    gap: 2px;
+  }
+  .hearthfront .battle-hand-panel .hand .game-card.trading-card .card-health-track {
+    margin-block: 3px;
+  }
+  .hearthfront .battle-hand-panel .hand .game-card.trading-card .item-effect {
+    font-size: 11px;
+  }
+  .hearthfront .battle-layout > .plan-controls {
+    grid-template-rows: 16px 25px;
+    padding: 8px 8px 4px;
+    gap: 2px 8px;
+  }
+  .hearthfront .battle-layout > .plan-controls .energy-display > div > b {
+    font-size: 15px;
+    line-height: 16px;
+  }
+  .hearthfront .battle-layout > .plan-controls .energy-display > svg {
+    display: none;
+  }
+  .hearthfront .battle-layout > .plan-controls .timer b {
+    font-size: 15px;
+  }
+  .hearthfront .battle-layout > .plan-controls > .button {
+    min-height: 25px;
+    height: 25px;
+    padding: 4px 9px;
+  }
+  .hearthfront .battle-layout > .plan-controls > .text-button {
+    min-height: 25px;
+  }
+}
+@media (min-width: 741px) and (max-height: 650px) {
+  .hearthfront .battle-stage > .combat-recap {
+    display: none;
+  }
+  .hearthfront .arena-strongholds {
+    flex-basis: 64px;
+  }
+  .hearthfront .arena-strongholds .fort-end,
+  .hearthfront .arena-strongholds .stronghold-scene {
+    height: 64px;
+  }
+  .hearthfront .arena-strongholds .stronghold-scene {
+    padding: 4px 7px;
+  }
+  .hearthfront .arena-strongholds .stronghold-owner {
+    line-height: 11px;
+  }
+  .hearthfront .arena-strongholds .stronghold-info h3 {
+    font-size: 12px;
+    line-height: 14px;
+    margin-top: 1px;
+  }
+  .hearthfront .arena-strongholds .stronghold-info p {
+    display: none;
+  }
+  .hearthfront .arena-strongholds .draw-pile {
+    height: 62px;
+    grid-template-rows: 35px auto;
+  }
+  .hearthfront .arena-strongholds .draw-pile-cards {
+    transform: translate(-3px, -5px) scale(0.8);
+    transform-origin: center top;
+  }
+  .hearthfront .arena-strongholds .stronghold-vitals {
+    padding-top: 2px;
+  }
+  .hearthfront .arena-strongholds .stronghold-health-numbers strong {
+    font-size: 19px;
+  }
+  .hearthfront .battle-hand-panel .hand-title p,
+  .hearthfront .battle-hand-panel .hand-title > span,
+  .hearthfront .battle-hand-panel .hand-draw-rule {
+    display: none;
+  }
+  .hearthfront .battle-main .battlefield .lane {
+    justify-content: flex-start;
+  }
+}

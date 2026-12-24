@@ -1,0 +1,71 @@
+.hearthfront .startup-loading {
+  min-height: calc(100svh - 82px);
+  position: relative;
+}
+.hearthfront .startup-loading-status {
+  position: absolute;
+  top: 16px;
+  left: 0;
+  width: 100%;
+  text-align: center;
+  font-size: 12px;
+}
+.hearthfront .startup-loading-heading {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 28px;
+}
+.hearthfront .startup-loading span {
+  display: block;
+  background: #e7e8dd;
+  border-radius: 5px;
+}
+.hearthfront .startup-loading-heading span:nth-child(1) {
+  width: 120px;
+  height: 10px;
+}
+.hearthfront .startup-loading-heading span:nth-child(2) {
+  width: min(460px, 80%);
+  height: 39px;
+}
+.hearthfront .startup-loading-heading span:nth-child(3) {
+  width: min(350px, 65%);
+  height: 16px;
+}
+.hearthfront .startup-loading-hero {
+  min-height: 410px;
+  border-radius: 12px;
+  background: #e1e6d9;
+  display: flex;
+  align-items: flex-end;
+  padding: 40px;
+}
+.hearthfront .startup-loading-hero > div {
+  width: min(400px, 100%);
+  display: grid;
+  gap: 16px;
+}
+.hearthfront .startup-loading-hero span {
+  background: #d2dccb;
+  height: 30px;
+}
+.hearthfront .startup-loading-hero span:last-child {
+  width: 60%;
+  height: 44px;
+}
+.hearthfront .startup-loading-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+  margin-top: 24px;
+}
+.hearthfront .startup-loading-tiles span {
+  height: 70px;
+}
+.hearthfront[data-hf-width~='max740'] .startup-loading-hero {
+  min-height: 450px;
+  padding: 24px;
+}
+.hearthfront[data-hf-width~='max740'] .startup-loading-tiles {
+  gap: 12px;
+}

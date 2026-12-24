@@ -29,6 +29,7 @@ jobs:
       - run: npm ci --legacy-peer-deps --prefer-offline
       - run: npm run typecheck
       - run: CI=true npm test -- --watchAll=false --maxWorkers=3
+      - run: npm run test:hearthfront
 
   build:
     runs-on: ubuntu-latest

@@ -1,0 +1,1061 @@
+.hearthfront .pack-offer-copy .coin-earning-panel {
+  --coin-panel-ink: #f0e4c9;
+  --coin-panel-muted: #c7d3c0;
+  --coin-panel-border: #b699644d;
+  --coin-panel-track: #435441;
+  margin-top: 18px;
+  background: #0d211a80;
+}
+.hearthfront .pack-offer-copy .coin-earning-panel h3 {
+  font-size: 20px;
+}
+.hearthfront .pack-offer-copy .coin-earning-panel .button {
+  color: #f3dfb2;
+  background: #2d4435;
+  border-color: #c5ab6c70;
+}
+.hearthfront .pack-offer-copy .coin-earning-panel .button:hover {
+  background: #3a5742;
+}
+
+.hearthfront .pack-experience-dialog {
+  --pack-gold: #e6c283;
+  --pack-ink: #f8f0df;
+  width: min(1020px, calc(100vw - 40px));
+  max-width: none;
+  max-height: calc(100dvh - 48px);
+  padding: 0;
+  margin: auto;
+  overflow: auto;
+  border: 1px solid #b6975b70;
+  border-radius: 22px;
+  color: var(--pack-ink);
+  background: #142b25;
+  box-shadow:
+    0 32px 100px #0009,
+    inset 0 1px 0 #fbe2ab15;
+  scrollbar-color: #897956 #142b25;
+  color-scheme: dark;
+}
+.hearthfront .pack-experience-dialog .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.hearthfront .pack-experience-dialog::backdrop {
+  background: #07110ed9;
+  backdrop-filter: blur(9px);
+}
+.hearthfront .pack-experience-dialog .pack-dialog-tools {
+  position: absolute;
+  z-index: 5;
+  top: 17px;
+  right: 18px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.hearthfront .pack-dialog-tools .sound-toggle,
+.hearthfront .pack-experience-dialog .pack-close {
+  color: #e7d9bd;
+  background: #10221ee8;
+  border: 1px solid #a890604a;
+  min-height: 36px;
+}
+.hearthfront .pack-experience-dialog .pack-close {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.hearthfront .pack-experience-dialog .pack-close:hover {
+  background: #30443a;
+}
+.hearthfront .pack-experience-dialog button:focus-visible {
+  outline: 3px solid #f5ce86;
+  outline-offset: 4px;
+}
+.hearthfront .pack-experience-dialog .button.primary {
+  border: 1px solid #f2d498;
+  color: #263226;
+  background: linear-gradient(135deg, #f0d49b, #d6ad66);
+  box-shadow:
+    0 5px 17px #0003,
+    inset 0 1px 0 #fff7;
+  font-weight: 750;
+}
+.hearthfront .pack-experience-dialog .button.primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, #ffe4ad, #e7bd77);
+}
+.hearthfront .pack-experience-dialog button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.hearthfront .pack-offer {
+  display: grid;
+  grid-template-columns: 0.92fr 1.08fr;
+  min-height: 615px;
+}
+.hearthfront .pack-offer-scene {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  border-right: 1px solid #b2946240;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 50% 47%, #a68b4540, transparent 64%),
+    linear-gradient(0deg, #10251bf7, #122b23ad),
+    var(--world-keep-background) center / cover;
+}
+.hearthfront .pack-offer-scene::before,
+.hearthfront .pack-offer-scene::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 13px;
+  border: 1px solid #c6a66726;
+  border-radius: 12px;
+}
+.hearthfront .pack-offer-scene::after {
+  inset: 23px;
+  border-color: #c6a66712;
+}
+.hearthfront .pack-orbit {
+  position: absolute;
+  width: 350px;
+  aspect-ratio: 1;
+  border: 1px solid #e2c98f1a;
+  border-radius: 50%;
+}
+.hearthfront .pack-orbit-two {
+  width: 410px;
+  border-style: dashed;
+  opacity: 0.7;
+}
+.hearthfront .pack-sealed-shadow {
+  position: absolute;
+  width: 210px;
+  height: 340px;
+  border: 1px solid #9c84553d;
+  border-radius: 9px;
+  background: #071812;
+  transform: rotate(9deg) translate(17px, 5px);
+  box-shadow: 0 10px 35px #0007;
+}
+.hearthfront .pack-sealed-wrapper {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 242px;
+  height: 370px;
+  padding: 29px 12px;
+  border: 1px solid #f4d69b;
+  border-radius: 8px;
+  background:
+    linear-gradient(118deg, #d2b17e2b, transparent 27%, #fff5d810 44%, transparent 57%, #c7a56321),
+    radial-gradient(ellipse at 40% 20%, #3d5b44, #14342b 65%, #0d211b);
+  box-shadow:
+    0 26px 38px #0006,
+    inset 0 0 0 5px #927a3f4d,
+    inset 0 0 0 8px #101d15a6;
+  color: #efd296;
+  transform: rotate(-7deg);
+  animation: hearthfront-pack-seal-arrive 0.8s ease-out both;
+}
+.hearthfront .pack-sealed-wrapper::before,
+.hearthfront .pack-sealed-wrapper::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  inset: 17px 13px;
+  border: 1px solid #dfc18566;
+}
+.hearthfront .pack-sealed-wrapper::after {
+  inset: 23px 19px;
+  border-color: #dfc18524;
+}
+.hearthfront .pack-foil-edge {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 11px;
+  background: repeating-linear-gradient(90deg, #a8915c 0 2px, #d6be83 2px 4px);
+  border-radius: 7px 7px 0 0;
+  opacity: 0.9;
+}
+.hearthfront .pack-foil-edge.pack-foil-bottom {
+  inset: auto 0 0;
+  border-radius: 0 0 7px 7px;
+}
+.hearthfront .pack-brand {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.23em;
+}
+.hearthfront .pack-set-number {
+  margin-top: 8px;
+  font-size: 8px;
+  letter-spacing: 0.18em;
+  opacity: 0.8;
+}
+.hearthfront .pack-sealed-wrapper > svg {
+  width: 94px;
+  height: 106px;
+  margin: 16px 0 9px;
+}
+.hearthfront .pack-sealed-wrapper > strong {
+  color: #f8dfaa;
+  text-shadow: 0 1px 10px #ecd08d38;
+  font: 500 33px/0.96 var(--font-display);
+  letter-spacing: -0.03em;
+  text-align: center;
+}
+.hearthfront .pack-seal-rule {
+  width: 80px;
+  height: 1px;
+  background: #f1cb8577;
+  margin: 18px 0 12px;
+}
+.hearthfront .pack-sealed-wrapper > small {
+  font-size: 8px;
+  letter-spacing: 0.12em;
+}
+.hearthfront .pack-scene-caption {
+  position: absolute;
+  bottom: 37px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #d3c7a7;
+  font-size: 10px;
+  letter-spacing: 0.035em;
+}
+.hearthfront .pack-offer-copy {
+  padding: 78px 46px 30px;
+  background: radial-gradient(ellipse at 0 10%, #42604924, transparent 65%);
+}
+.hearthfront .pack-kicker {
+  display: block;
+  color: var(--pack-gold);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.16em;
+}
+.hearthfront .pack-experience-dialog h2 {
+  color: #fff5e1;
+  font: 500 clamp(31px, 3.2vw, 44px) / 1.07 var(--font-display);
+  letter-spacing: -0.035em;
+  margin: 15px 0 16px;
+}
+.hearthfront .pack-experience-dialog h2 em {
+  color: var(--pack-gold);
+  font-weight: 400;
+}
+.hearthfront .pack-offer-copy > p:not(.pack-odds-note, .pack-error),
+.hearthfront .pack-opening-heading > p {
+  margin: 0;
+  color: #c0cabc;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.hearthfront .pack-offer-facts {
+  display: grid;
+  grid-template-columns: 1fr 1.35fr;
+  gap: 12px;
+  margin: 24px 0;
+}
+.hearthfront .pack-offer-facts > span {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  gap: 5px 7px;
+  align-items: center;
+}
+.hearthfront .pack-offer-facts svg {
+  grid-row: 1 / 3;
+  color: var(--pack-gold);
+}
+.hearthfront .pack-offer-facts b {
+  font-size: 12px;
+  font-weight: 650;
+}
+.hearthfront .pack-offer-facts small {
+  grid-column: 2;
+  color: #a9baab;
+  font-size: 10px;
+}
+.hearthfront .pack-purchase-summary {
+  padding: 16px 18px 13px;
+  border: 1px solid #b699643d;
+  background: #0c1e1847;
+  border-radius: 10px;
+}
+.hearthfront .pack-purchase-summary > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 13px;
+  margin-bottom: 11px;
+  border-bottom: 1px solid #bda77626;
+}
+.hearthfront .pack-purchase-summary > div > span {
+  font-size: 11px;
+  max-width: 120px;
+  line-height: 1.45;
+}
+.hearthfront .pack-purchase-summary strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--pack-gold);
+  font-size: 25px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.hearthfront .pack-purchase-summary strong small {
+  font-size: 10px;
+  font-weight: 400;
+}
+.hearthfront .pack-purchase-summary p {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 6px 0 0;
+  color: #b9c4b4;
+  font-size: 11px;
+}
+.hearthfront .pack-purchase-summary b {
+  color: #e1e8d8;
+  font-weight: 550;
+}
+.hearthfront .pack-experience-dialog .pack-buy-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 15px;
+  font-size: 13px;
+}
+.hearthfront .pack-offer-copy .pack-odds-note {
+  margin: 13px 0 0;
+  font-size: 10px;
+  line-height: 1.6;
+  color: #a1b0a0;
+}
+.hearthfront .pack-offer-copy .pack-error {
+  border: 1px solid #d17d7766;
+  border-radius: 6px;
+  padding: 9px 11px;
+  margin: 12px 0;
+  color: #ffd3ca;
+  background: #862f3338;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.hearthfront .pack-loading {
+  animation: hearthfront-pack-loading-turn 1s linear infinite;
+}
+.hearthfront .pack-is-purchasing .pack-sealed-wrapper {
+  animation: hearthfront-pack-seal-pulse 1.4s ease-in-out infinite alternate;
+}
+.hearthfront .pack-experience-dialog.pack-is-open {
+  width: min(1220px, calc(100vw - 40px));
+  background: radial-gradient(ellipse at 50% 45%, #37523855, transparent 65%), #10251f;
+}
+.hearthfront .pack-opening {
+  padding: 39px 30px 26px;
+}
+.hearthfront .pack-opening-heading {
+  padding: 9px 150px 0 8px;
+}
+.hearthfront .pack-opening-heading h2 {
+  font-size: clamp(27px, 3vw, 39px);
+  margin: 12px 0 10px;
+}
+.hearthfront .pack-opening-heading > p {
+  font-size: 12px;
+}
+.hearthfront .pack-reveal-progress {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin: 24px 8px 20px;
+  color: #b7c4b5;
+  font-size: 11px;
+}
+.hearthfront .pack-reveal-progress > div {
+  display: flex;
+  justify-content: center;
+  gap: 7px;
+  flex: 1;
+}
+.hearthfront .pack-reveal-progress i {
+  width: 26px;
+  height: 3px;
+  border-radius: 3px;
+  background: #71857755;
+  transition:
+    background 0.3s,
+    box-shadow 0.3s;
+}
+.hearthfront .pack-reveal-progress i.is-lit {
+  background: #dfbd7f;
+  box-shadow: 0 0 9px #dfbd7f55;
+}
+.hearthfront .pack-reveal-progress > span:last-child {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #a9c7a6;
+}
+.hearthfront .pack-experience-dialog .pack-reveal-gallery {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+  list-style: none;
+  padding: 13px 8px 19px;
+  margin: 0;
+  perspective: 1400px;
+}
+.hearthfront .pack-reveal-slot {
+  --reveal-color: #96b796;
+  position: relative;
+  min-width: 0;
+  perspective: 1100px;
+  background: transparent;
+}
+/* Pack modifiers stay separate from the legacy card rarity badges. They are
+   applied only after a reveal, keeping every face-down slot identical. */
+.hearthfront .pack-reveal-slot.pack-rarity-uncommon {
+  --reveal-color: #69baa9;
+}
+.hearthfront .pack-reveal-slot.pack-rarity-rare {
+  --reveal-color: #b896ea;
+}
+.hearthfront .pack-reveal-slot.pack-rarity-legendary {
+  --reveal-color: #f6ce78;
+}
+.hearthfront .pack-reveal-turner {
+  position: relative;
+  display: grid;
+  transform-style: preserve-3d;
+  transform: rotateY(180deg) translateY(8px);
+  transition: transform 0.8s cubic-bezier(0.19, 1, 0.22, 1);
+}
+.hearthfront .pack-reveal-slot.is-revealed .pack-reveal-turner {
+  transform: rotateY(0) translateY(0);
+}
+.hearthfront .pack-reveal-front,
+.hearthfront .pack-reveal-back {
+  grid-area: 1 / 1;
+  width: 100%;
+  min-width: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 12px;
+}
+.hearthfront .pack-reveal-front {
+  transform: rotateY(0deg);
+}
+.hearthfront .pack-experience-dialog .pack-reveal-gallery .game-card {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+  transform: none;
+  box-shadow: 0 8px 20px #0007;
+  pointer-events: none;
+}
+.hearthfront .pack-reveal-slot.is-revealed .pack-reveal-front {
+  animation: hearthfront-pack-rarity-bloom 1.3s ease-out both;
+}
+.hearthfront .pack-reveal-back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 23px;
+  padding: 28px 10px;
+  border: 1px solid #c5a463;
+  background:
+    repeating-linear-gradient(45deg, transparent 0 14px, #c5a46308 14px 15px),
+    radial-gradient(ellipse at 50% 35%, #37513c, #143027 65%);
+  box-shadow:
+    inset 0 0 0 6px #8a764248,
+    inset 0 0 0 9px #0e211b,
+    0 8px 20px #0007;
+  color: #d5b77b;
+  transform: rotateY(180deg);
+  overflow: hidden;
+}
+.hearthfront .pack-reveal-back::before {
+  content: '';
+  position: absolute;
+  inset: 15px;
+  border: 1px solid #d5b77b44;
+  border-radius: 4px;
+}
+.hearthfront .pack-reveal-back > span {
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  font-weight: 750;
+}
+.hearthfront .pack-reveal-back > svg {
+  width: 72px;
+  height: 80px;
+}
+.hearthfront .pack-reveal-back > strong {
+  font: 500 25px/1.1 var(--font-display);
+  text-align: center;
+}
+.hearthfront .pack-reveal-back > small {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  opacity: 0.7;
+}
+.hearthfront .pack-reveal-slot > .pack-card-caption {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  margin-top: 8px;
+  padding: 0 7px;
+  border: 1px solid #8f9e7e38;
+  border-radius: 6px;
+  background: #10251f;
+  color: #e9ecdf;
+  font-size: 11px;
+  line-height: 1.3;
+  text-transform: capitalize;
+}
+.hearthfront .pack-card-caption .pack-caption-rarity {
+  color: var(--reveal-color);
+  font-weight: 650;
+}
+.hearthfront .pack-rarity-mark {
+  width: 5px;
+  height: 5px;
+  background: var(--reveal-color);
+  transform: rotate(45deg);
+  box-shadow: 0 0 7px var(--reveal-color);
+}
+.hearthfront .pack-opening-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  border-top: 1px solid #baa06d33;
+  padding: 19px 8px 0;
+}
+.hearthfront .pack-opening-actions > p {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  color: #aec0aa;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.hearthfront .pack-action-message {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.hearthfront .pack-swipe-hint {
+  display: none;
+}
+.hearthfront .pack-opening-actions > p svg {
+  flex-shrink: 0;
+  color: #d1b57a;
+}
+.hearthfront .pack-opening-actions > div {
+  display: flex;
+  gap: 9px;
+  flex-shrink: 0;
+}
+.hearthfront .pack-opening-actions .button {
+  min-height: 43px;
+  font-size: 12px;
+  gap: 7px;
+}
+.hearthfront .pack-experience-dialog .pack-skip-button {
+  color: #e2d5b7;
+  background: #294137;
+  border: 1px solid #bda06b66;
+}
+@keyframes hearthfront-pack-seal-arrive {
+  from {
+    opacity: 0;
+    transform: rotate(-11deg) translateY(20px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(-7deg) translateY(0) scale(1);
+  }
+}
+@keyframes hearthfront-pack-seal-pulse {
+  from {
+    filter: brightness(1);
+  }
+  to {
+    filter: brightness(1.15);
+    box-shadow: 0 0 35px #e8c47e44;
+  }
+}
+@keyframes hearthfront-pack-loading-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes hearthfront-pack-rarity-bloom {
+  0%,
+  30% {
+    filter: brightness(1);
+    box-shadow: 0 0 0 transparent;
+  }
+  52% {
+    filter: brightness(1.18);
+    box-shadow: 0 0 27px color-mix(in srgb, var(--reveal-color) 60%, transparent);
+  }
+  100% {
+    filter: brightness(1);
+    box-shadow: 0 0 13px color-mix(in srgb, var(--reveal-color) 20%, transparent);
+  }
+}
+.hearthfront[data-hf-width~='max1000'] .pack-offer-copy {
+  padding: 78px 30px 27px;
+}
+.hearthfront[data-hf-width~='max1000'] .pack-offer-scene {
+  min-width: 0;
+}
+.hearthfront[data-hf-width~='max1000'] .pack-sealed-wrapper {
+  width: 217px;
+  height: 340px;
+}
+.hearthfront[data-hf-width~='max1000'] .pack-sealed-shadow {
+  width: 190px;
+  height: 315px;
+}
+.hearthfront[data-hf-width~='max1000'] .pack-experience-dialog .pack-reveal-gallery {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: 207px;
+  gap: 17px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+}
+.hearthfront[data-hf-width~='max1000'] .pack-reveal-slot {
+  scroll-snap-align: center;
+}
+.hearthfront[data-hf-width~='max700'] .pack-experience-dialog,
+.hearthfront[data-hf-width~='max700'] .pack-experience-dialog.pack-is-open {
+  width: calc(100vw - 20px);
+  max-height: calc(100dvh - 20px);
+  border-radius: 16px;
+}
+.hearthfront[data-hf-width~='max700'] .pack-experience-dialog .pack-dialog-tools {
+  top: 12px;
+  right: 12px;
+}
+.hearthfront[data-hf-width~='max700'] .pack-offer {
+  grid-template-columns: 1fr;
+  min-height: 0;
+}
+.hearthfront[data-hf-width~='max700'] .pack-offer-scene {
+  height: 228px;
+  border-right: 0;
+  border-bottom: 1px solid #b294623d;
+  background-position: center 55%;
+}
+.hearthfront[data-hf-width~='max700'] .pack-offer-scene::before {
+  inset: 10px;
+}
+.hearthfront[data-hf-width~='max700'] .pack-offer-scene::after {
+  inset: 18px;
+}
+.hearthfront[data-hf-width~='max700'] .pack-sealed-wrapper {
+  width: 132px;
+  height: 195px;
+  padding: 17px 7px;
+  transform: rotate(-7deg);
+}
+.hearthfront[data-hf-width~='max700'] .pack-sealed-wrapper::before {
+  inset: 12px 8px;
+}
+.hearthfront[data-hf-width~='max700'] .pack-sealed-wrapper::after {
+  inset: 15px 11px;
+}
+.hearthfront[data-hf-width~='max700'] .pack-sealed-shadow {
+  width: 122px;
+  height: 179px;
+}
+.hearthfront[data-hf-width~='max700'] .pack-brand {
+  font-size: 7px;
+}
+.hearthfront[data-hf-width~='max700'] .pack-set-number {
+  font-size: 5px;
+  margin-top: 5px;
+}
+.hearthfront[data-hf-width~='max700'] .pack-sealed-wrapper > svg {
+  width: 47px;
+  height: 53px;
+  margin: 6px 0;
+}
+.hearthfront[data-hf-width~='max700'] .pack-sealed-wrapper > strong {
+  font-size: 22px;
+}
+.hearthfront[data-hf-width~='max700'] .pack-seal-rule {
+  margin: 10px 0 7px;
+  width: 48px;
+}
+.hearthfront[data-hf-width~='max700'] .pack-sealed-wrapper > small {
+  font-size: 5px;
+}
+.hearthfront[data-hf-width~='max700'] .pack-scene-caption {
+  display: none;
+}
+.hearthfront[data-hf-width~='max700'] .pack-foil-edge {
+  height: 7px;
+}
+.hearthfront[data-hf-width~='max700'] .pack-offer-copy {
+  padding: 27px 25px 25px;
+}
+.hearthfront[data-hf-width~='max700'] .pack-experience-dialog h2 {
+  font-size: 35px;
+  margin: 12px 0;
+}
+.hearthfront[data-hf-width~='max700'] .pack-offer-copy > p:not(.pack-odds-note, .pack-error) {
+  font-size: 12px;
+}
+.hearthfront[data-hf-width~='max700'] .pack-offer-facts {
+  margin: 20px 0;
+}
+.hearthfront[data-hf-width~='max700'] .pack-opening {
+  padding: 58px 14px 0;
+}
+.hearthfront[data-hf-width~='max700'] .pack-opening-heading {
+  padding: 0 6px;
+}
+.hearthfront[data-hf-width~='max700'] .pack-opening-heading h2 {
+  font-size: 26px;
+  max-width: 340px;
+  margin: 8px 0;
+}
+.hearthfront[data-hf-width~='max700'] .pack-opening-extra-copy {
+  display: none;
+}
+.hearthfront[data-hf-width~='max700'] .pack-opening-heading > p {
+  font-size: 11px;
+  line-height: 1.6;
+}
+.hearthfront[data-hf-width~='max700'] .pack-kicker {
+  font-size: 9px;
+  letter-spacing: 0.11em;
+}
+.hearthfront[data-hf-width~='max700'] .pack-reveal-progress {
+  margin: 12px 6px 7px;
+  gap: 8px;
+  font-size: 10px;
+}
+.hearthfront[data-hf-width~='max700'] .pack-reveal-progress > span:last-child {
+  display: none;
+}
+.hearthfront[data-hf-width~='max700'] .pack-reveal-progress > div {
+  flex: 0 1 auto;
+}
+.hearthfront[data-hf-width~='max700'] .pack-reveal-progress i {
+  width: 19px;
+}
+.hearthfront[data-hf-width~='max700'] .pack-experience-dialog .pack-reveal-gallery {
+  grid-auto-columns: min(225px, 73vw);
+  padding: 10px 6px;
+  gap: 16px;
+}
+.hearthfront[data-hf-width~='max700'] .pack-opening-actions {
+  position: sticky;
+  z-index: 4;
+  bottom: 0;
+  flex-direction: column;
+  align-items: stretch;
+  margin: 0 -14px;
+  padding: 12px 20px 17px;
+  gap: 10px;
+  background: linear-gradient(180deg, #142e27f5, #10251f 32px);
+  box-shadow: 0 -8px 22px #08191266;
+}
+.hearthfront[data-hf-width~='max700'] .pack-opening-complete .pack-action-message {
+  display: none;
+}
+.hearthfront[data-hf-width~='max700'] .pack-opening-actions .pack-swipe-hint {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #d5c7a8;
+}
+.hearthfront[data-hf-width~='max700'] .pack-opening-actions > p {
+  font-size: 10px;
+}
+.hearthfront[data-hf-width~='max700'] .pack-opening-actions > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.hearthfront[data-hf-width~='max700'] .pack-opening-actions .button {
+  justify-content: center;
+  padding: 11px 13px;
+}
+.hearthfront[data-hf-width~='max360'] .pack-offer-copy {
+  padding: 23px 19px;
+}
+.hearthfront[data-hf-width~='max360'] .pack-experience-dialog h2 {
+  font-size: 31px;
+}
+.hearthfront[data-hf-width~='max360'] .pack-offer-facts {
+  gap: 8px;
+}
+.hearthfront[data-hf-width~='max360'] .pack-offer-facts b {
+  font-size: 11px;
+}
+.hearthfront[data-hf-width~='max360'] .pack-offer-facts small {
+  font-size: 9px;
+}
+.hearthfront[data-hf-width~='max360'] .pack-purchase-summary {
+  padding: 13px;
+}
+.hearthfront[data-hf-width~='max360'] .pack-purchase-summary > div > span {
+  font-size: 10px;
+  max-width: 107px;
+}
+.hearthfront[data-hf-width~='max360'] .pack-purchase-summary strong {
+  font-size: 23px;
+}
+.hearthfront[data-hf-width~='max360'] .pack-opening-heading h2 {
+  font-size: 26px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hearthfront .pack-experience-dialog *,
+  .hearthfront .pack-experience-dialog *::before,
+  .hearthfront .pack-experience-dialog *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Pack price and earning guidance remain readable on narrow screens. */
+.hearthfront .pack-offer-copy > p:not(.pack-odds-note, .pack-error) {
+  font-size: 16px;
+}
+.hearthfront .pack-offer-facts b,
+.hearthfront .pack-offer-facts small,
+.hearthfront .pack-purchase-summary > div > span,
+.hearthfront .pack-purchase-summary strong small,
+.hearthfront .pack-purchase-summary p,
+.hearthfront .pack-offer-copy .pack-odds-note,
+.hearthfront .pack-offer-copy .pack-locked-notice,
+.hearthfront .pack-offer-copy .pack-locked-notice .text-button {
+  font-size: 14px;
+  line-height: 1.5;
+}
+.hearthfront .pack-purchase-summary > div > span {
+  max-width: 180px;
+}
+.hearthfront .pack-experience-dialog .pack-buy-button {
+  font-size: 16px;
+}
+
+/* The reveal is an overview. Its footer stays visible while details scroll. */
+.hearthfront .pack-experience-dialog.pack-is-open {
+  overflow: hidden;
+}
+.hearthfront .pack-is-open .pack-opening {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 50px);
+  padding: 24px 22px 0;
+}
+.hearthfront .pack-opening-content {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.hearthfront .pack-is-open .pack-opening-heading {
+  padding: 5px 145px 0 6px;
+}
+.hearthfront .pack-is-open .pack-opening-heading h2 {
+  margin: 8px 0 5px;
+  font-size: clamp(25px, 3vw, 32px);
+}
+.hearthfront .pack-is-open .pack-opening-heading > p {
+  margin: 6px 0;
+  line-height: 1.5;
+}
+.hearthfront .pack-is-open .pack-reveal-progress {
+  margin: 15px 6px 5px;
+}
+.hearthfront .pack-is-open .pack-reveal-gallery {
+  gap: 12px;
+  padding: 11px 6px 15px;
+}
+.hearthfront .pack-experience-dialog .pack-reveal-gallery .game-card {
+  --collectible-body-height: 94px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.hearthfront .pack-experience-dialog .pack-reveal-gallery .game-card > .card-titlebar {
+  flex-basis: 50px;
+  height: 50px;
+  min-height: 50px;
+}
+.hearthfront .pack-experience-dialog .pack-reveal-gallery .card-name {
+  font-size: 14px;
+  line-height: 1.1;
+}
+.hearthfront .pack-experience-dialog .pack-reveal-gallery .card-rules,
+.hearthfront .pack-experience-dialog .pack-reveal-gallery .card-edition-mark {
+  display: none;
+}
+.hearthfront .pack-experience-dialog .pack-reveal-gallery .card-body {
+  padding: 8px 6px;
+  justify-content: center;
+}
+.hearthfront .pack-experience-dialog .pack-reveal-gallery .card-meters {
+  margin-top: 0;
+}
+.hearthfront .pack-experience-dialog .pack-reveal-gallery .item-effect {
+  min-height: 0;
+  font-size: 12px;
+}
+.hearthfront .pack-is-open .pack-card-caption {
+  height: 25px;
+  margin-top: 7px;
+  font-size: 10px;
+}
+.hearthfront .pack-is-open .pack-opening-actions {
+  position: relative;
+  flex: 0 0 auto;
+  margin: 0 -22px;
+  padding: 14px 28px 18px;
+  background: #142b25;
+  box-shadow: 0 -8px 22px #08191233;
+}
+.hearthfront .pack-is-open .pack-opening-actions .button {
+  white-space: normal;
+}
+.hearthfront .pack-card-details {
+  padding: 7px 6px 20px;
+}
+.hearthfront .pack-detail-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  margin-bottom: 5px;
+  padding: 4px 9px;
+  color: #e2d5b7;
+  border: 1px solid #bda06b66;
+  border-radius: 6px;
+  background: #294137;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.hearthfront .pack-card-details h3 {
+  margin: 9px 0 16px;
+  padding-right: 100px;
+  font: 650 26px/1.2 var(--font-display);
+}
+.hearthfront .pack-card-detail-layout {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  align-items: start;
+  gap: 24px;
+}
+.hearthfront .pack-card-detail-preview .game-card {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+}
+.hearthfront .pack-card-detail-copy {
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid #c8b78c66;
+  border-radius: 10px;
+  background: #f8f1df;
+  color: #334335;
+  color-scheme: light;
+  text-align: left;
+}
+.hearthfront .pack-card-detail-copy > p {
+  margin: 0 0 14px;
+  font-size: 13px;
+  line-height: 1.6;
+  text-transform: none;
+}
+.hearthfront .pack-card-detail-copy .detail-description h3,
+.hearthfront .pack-card-detail-copy .detail-levels h3 {
+  margin: 0 0 7px;
+  padding: 0;
+  font-size: 16px;
+}
+.hearthfront[data-hf-width~='max1000'] .pack-is-open .pack-reveal-gallery {
+  grid-auto-columns: 207px;
+}
+.hearthfront[data-hf-width~='max700'] .pack-is-open .pack-opening {
+  max-height: calc(100dvh - 22px);
+  padding: 57px 12px 0;
+}
+.hearthfront[data-hf-width~='max700'] .pack-is-open .pack-opening-heading {
+  padding: 0 6px;
+}
+.hearthfront[data-hf-width~='max700'] .pack-is-open .pack-reveal-gallery {
+  grid-auto-columns: min(207px, 68vw);
+}
+.hearthfront[data-hf-width~='max700'] .pack-is-open .pack-opening-actions {
+  margin-inline: -12px;
+  padding: 11px 18px 14px;
+  gap: 8px;
+}
+.hearthfront[data-hf-width~='max700'] .pack-is-open .pack-opening-actions > p {
+  display: none;
+}
+.hearthfront[data-hf-width~='max700'] .pack-is-open .pack-footer-buttons {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.hearthfront[data-hf-width~='max700'] .pack-is-open .pack-footer-buttons > .button:only-child {
+  grid-column: 1 / -1;
+}
+.hearthfront[data-hf-width~='max700'] .pack-card-detail-layout {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.hearthfront[data-hf-width~='max700'] .pack-card-detail-preview {
+  display: none;
+}
+.hearthfront[data-hf-width~='max700'] .pack-card-details h3 {
+  padding-right: 0;
+}
+@media (max-height: 600px) and (min-width: 701px) {
+  .hearthfront .pack-is-open .pack-opening {
+    padding-top: 15px;
+  }
+}

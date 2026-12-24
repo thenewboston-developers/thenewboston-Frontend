@@ -1,0 +1,187 @@
+.hearthfront .profile-cards {
+  min-width: 0;
+  container-type: inline-size;
+}
+.hearthfront .profile-cards .community-panel-heading {
+  background: linear-gradient(105deg, #fffdf5, #f5f0e2);
+}
+.hearthfront .profile-cards-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 22px 25px;
+  scroll-margin-top: 104px;
+}
+.hearthfront .profile-card-heading-count {
+  display: inline-block;
+  padding: 4px 8px;
+  margin-left: 12px;
+  border: 1px solid #ded8c3;
+  border-radius: 5px;
+  background: #eeefe2;
+  color: #6c7c52;
+  font-family: OpenSans, sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  vertical-align: middle;
+}
+.hearthfront .profile-card-heading-count small {
+  color: #8b927a;
+  font-size: 10px;
+  font-weight: 400;
+}
+.hearthfront .profile-cards-readonly {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #8e927d;
+  font-size: 10px;
+}
+.hearthfront .profile-card-panel {
+  min-width: 0;
+  outline-offset: -4px;
+}
+.hearthfront .profile-cards-description {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 5px 15px;
+  padding: 15px 25px 6px;
+  color: #727e65;
+  font-size: 11px;
+  line-height: 1.6;
+}
+.hearthfront .profile-cards-description > span {
+  color: #989781;
+}
+.hearthfront .profile-cards-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 270px;
+  padding: 35px 24px;
+  color: #8e956e;
+}
+.hearthfront .profile-cards-loading p {
+  color: #878d74;
+  font-size: 12px;
+}
+.hearthfront .profile-card-page-loading {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 25px 0;
+  color: #7b8b65;
+  font-size: 11px;
+}
+.hearthfront .profile-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr));
+  align-items: stretch;
+  gap: 24px 18px;
+  list-style: none;
+  padding: 19px 25px 25px;
+  margin: 0;
+}
+.hearthfront .profile-card-entry {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  width: 100%;
+  max-width: 265px;
+  justify-self: center;
+}
+.hearthfront .profile-cards-grid .game-card.trading-card {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+}
+.hearthfront .profile-card-membership {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  min-height: 24px;
+  margin-top: 12px;
+}
+.hearthfront .profile-card-membership > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 7px;
+  border: 1px solid #e0ddc9;
+  border-radius: 4px;
+  background: #f0f0e2;
+  color: #7a8866;
+  font-size: 10px;
+  line-height: 1.25;
+}
+.hearthfront .profile-card-membership .profile-card-in-deck {
+  border-color: #d4dbc1;
+  background: #eaf0dd;
+  color: #607b45;
+}
+.hearthfront .profile-card-membership .profile-card-listed {
+  border-color: #e2d4b2;
+  background: #f7edd5;
+  color: #9b7942;
+}
+.hearthfront .profile-card-membership .profile-card-slot {
+  border-color: transparent;
+  background: transparent;
+  color: #8d9075;
+  font-variant-numeric: tabular-nums;
+}
+.hearthfront[data-hf-width~='max740'] .profile-cards-toolbar {
+  scroll-margin-top: 88px;
+}
+@container (max-width: 540px) {
+  .hearthfront .profile-cards-toolbar {
+    gap: 11px;
+    padding: 18px;
+  }
+  .hearthfront .profile-cards-description {
+    padding: 13px 18px 5px;
+    font-size: 10px;
+  }
+  .hearthfront .profile-cards-grid {
+    gap: 22px 14px;
+    padding: 18px;
+  }
+  .hearthfront .profile-card-page-loading {
+    padding-left: 18px;
+  }
+}
+@container (max-width: 340px) {
+  .hearthfront .profile-cards-toolbar {
+    gap: 9px;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .hearthfront .profile-card-heading-count {
+    margin-left: 8px;
+    font-size: 11px;
+  }
+  .hearthfront .profile-cards-readonly {
+    padding-left: 2px;
+  }
+  .hearthfront .profile-cards-grid {
+    padding: 17px 14px;
+  }
+  .hearthfront .profile-cards-description {
+    padding-left: 15px;
+    padding-right: 15px;
+  }
+  .hearthfront .profile-card-entry {
+    max-width: 250px;
+  }
+}

@@ -1,0 +1,225 @@
+/* Replay statuses cover the card itself, not the controls below it. */
+.hearthfront .battle-main .battlefield .lane {
+  --replay-card-inset: 3px;
+  --replay-card-bottom: var(--replay-card-inset);
+  --replay-label-center: 50%;
+}
+.hearthfront .battle-main .battlefield .player-lanes .lane {
+  --replay-card-bottom: calc(var(--replay-card-inset) + var(--lane-control-space, 51px));
+  --replay-label-center: calc((100% - var(--lane-control-space, 51px)) / 2);
+}
+/* Plain words on a see-through wash, rather than a boxed label. */
+.hearthfront .battle-main .battlefield .lane > .lane-replay-badge {
+  --status-rgb: 22, 36, 28;
+  --status-ink: #fff4dc;
+  position: absolute;
+  z-index: 24;
+  inset: var(--replay-card-inset) var(--replay-card-inset) var(--replay-card-bottom);
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: var(--status-ink);
+  font: 800 20px/1 var(--font-display);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  text-align: center;
+  text-shadow:
+    0 1px 2px #000c,
+    0 0 16px rgba(var(--status-rgb), 0.95);
+  white-space: nowrap;
+  pointer-events: none;
+}
+/* Deepest behind the words, lighter at the edges so names and health stay visible. */
+.hearthfront .battle-main .battlefield .lane > .lane-replay-badge::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(ellipse 85% 38% at 50% 50%, rgba(var(--status-rgb), 0.7), rgba(var(--status-rgb), 0)),
+    rgba(var(--status-rgb), 0.34);
+}
+.hearthfront .battle-main .battlefield .lane > .lane-replay-badge > svg {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+  fill-opacity: 0.18;
+  filter: drop-shadow(0 1px 2px #000c) drop-shadow(0 0 8px rgba(var(--status-rgb), 0.9));
+}
+.hearthfront .battle-main .battlefield .lane > .lane-replay-badge.is-attack {
+  --status-rgb: 104, 42, 22;
+  --status-ink: #ffe0c2;
+}
+.hearthfront .battle-main .battlefield .lane > .lane-replay-badge.is-guard {
+  --status-rgb: 24, 66, 92;
+  --status-ink: #e3f5ff;
+}
+.hearthfront .battle-main .battlefield .lane > .lane-replay-badge.is-rest {
+  --status-rgb: 36, 86, 40;
+  --status-ink: #e9ffd6;
+}
+.hearthfront .battle-main .battlefield .lane > .lane-replay-badge.is-arrival {
+  --status-rgb: 104, 82, 26;
+  --status-ink: #fff2c0;
+}
+.hearthfront .battle-main .battlefield .lane > .lane-replay-badge.is-retreat {
+  --status-rgb: 50, 66, 62;
+  --status-ink: #eef6ef;
+}
+.hearthfront .battle-main .battlefield .lane > .lane-replay-badge.is-death {
+  --status-rgb: 82, 24, 20;
+  --status-ink: #ffe2da;
+}
+
+.hearthfront .battle-main .battlefield .character-orders {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+}
+.hearthfront .battle-main .battlefield .order-buttons {
+  display: none;
+}
+.hearthfront .battle-main .battlefield .lane-attachments .undo-place {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  gap: 2px;
+  min-height: 18px;
+  height: 18px;
+  margin: 0;
+  padding: 1px 4px;
+  border: 1px solid #b4a57980;
+  border-radius: 3px;
+  background: #d4c19614;
+  color: #eee2c6;
+  font-size: 10px;
+  line-height: 14px;
+  white-space: nowrap;
+}
+.hearthfront .battle-main .battlefield .lane-attachments .undo-place > svg {
+  width: 11px;
+  height: 11px;
+}
+
+.hearthfront[data-hf-width~='min741'] .battle-page.active-battle .battle-board-scroll > .battle-board {
+  --lane-control-space: 92px;
+  min-height: 338px;
+}
+
+.hearthfront[data-hf-width~='min741'] .battle-main .battlefield .player-lanes .lane-actions {
+  flex-basis: 68px;
+  min-height: 68px;
+  margin-top: 4px;
+}
+
+.hearthfront[data-hf-width~='min741'] .battle-main .battlefield .character-orders > .order-select {
+  display: none;
+}
+
+.hearthfront[data-hf-width~='min741'] .battle-main .battlefield .character-orders > .order-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  width: 100%;
+}
+
+.hearthfront[data-hf-width~='min741'] .battle-main .battlefield .order-buttons > .order-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  min-width: 0;
+  min-height: 32px;
+  padding: 5px 6px;
+  border: 1px solid #a89d746b;
+  border-radius: 4px;
+  background: linear-gradient(#304137, #233229);
+  color: #f3ebd6;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: left;
+  transition:
+    background-color 120ms,
+    border-color 120ms,
+    box-shadow 120ms;
+}
+
+.hearthfront[data-hf-width~='min741'] .battle-main .battlefield .order-button-cost {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  flex-shrink: 0;
+  color: #dfce9c;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.hearthfront[data-hf-width~='min741'] .battle-main .battlefield .order-button-cost > svg {
+  flex-shrink: 0;
+  fill: #cba94b40;
+}
+
+.hearthfront[data-hf-width~='min741'] .battle-main .battlefield .order-button:hover:not(:disabled) {
+  border-color: #ecd59b;
+  background: #405342;
+}
+
+.hearthfront[data-hf-width~='min741'] .battle-main .battlefield .order-button[aria-pressed='true'] {
+  border-color: #e4d096;
+  background: linear-gradient(#50633f, #374e33);
+  color: #fff5d9;
+  box-shadow:
+    inset 0 0 0 1px #d4bf7859,
+    inset 3px 0 0 #e4d096;
+}
+
+.hearthfront[data-hf-width~='min741']
+  .battle-main
+  .battlefield
+  .order-button[data-order='attack'][aria-pressed='true'] {
+  background: linear-gradient(#72513a, #4d3428);
+}
+
+.hearthfront[data-hf-width~='min741'] .battle-main .battlefield .order-button[data-order='guard'][aria-pressed='true'] {
+  background: linear-gradient(#45616a, #2e454e);
+}
+
+.hearthfront[data-hf-width~='min741']
+  .battle-main
+  .battlefield
+  .order-button[data-order='retreat'][aria-pressed='true'] {
+  background: linear-gradient(#5d5c55, #3b4540);
+}
+
+.hearthfront[data-hf-width~='min741'] .battle-main .battlefield .order-button:focus-visible {
+  outline: 2px solid #fff2bc;
+  outline-offset: 2px;
+}
+
+.hearthfront[data-hf-width~='min741'] .battle-main .battlefield .order-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.46;
+  box-shadow: none;
+}
+.hearthfront[data-hf-width~='max740'] .battle-main .battlefield .lane > .lane-replay-badge {
+  gap: 3px;
+  font-size: 17px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-main .battlefield .lane > .lane-replay-badge > svg {
+  width: 17px;
+  height: 17px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hearthfront .battle-main .battlefield .order-buttons > .order-button {
+    transition: none;
+  }
+}

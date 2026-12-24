@@ -1,0 +1,631 @@
+.hearthfront .battle-review-page {
+  padding-bottom: 28px;
+}
+.hearthfront .battle-review-page .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.hearthfront .review-navigation,
+.hearthfront .review-navigation > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hearthfront .review-navigation {
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+.hearthfront .review-navigation > span {
+  color: #7b7d6d;
+  font-size: 11px;
+}
+.hearthfront .review-navigation button {
+  min-height: 36px;
+  overflow-wrap: anywhere;
+}
+.hearthfront .review-hero {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 32px;
+  border: 1px solid #304e3b;
+  border-radius: 12px;
+  background: radial-gradient(ellipse at 10% 10%, #5b775047, transparent 65%), #1c382d;
+  color: #fff7e5;
+  box-shadow: 0 7px 24px #20332814;
+}
+.hearthfront .review-hero.review-defeat {
+  border-color: #735346;
+  background: radial-gradient(ellipse at 10% 10%, #a7856540, transparent 65%), #49392f;
+}
+.hearthfront .review-hero.review-draw {
+  border-color: #5f6263;
+  background: radial-gradient(ellipse at 10% 10%, #929aa32e, transparent 65%), #343f40;
+}
+.hearthfront .review-outcome-icon {
+  display: grid;
+  flex: 0 0 76px;
+  width: 76px;
+  height: 76px;
+  place-items: center;
+  border: 1px solid #bc9a5c80;
+  border-radius: 50%;
+  background: #ead0990c;
+  color: #e7c37e;
+  box-shadow: inset 0 0 0 6px #ead09907;
+}
+.hearthfront .review-hero-copy {
+  min-width: 0;
+  flex: 1;
+}
+.hearthfront .review-eyebrow {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  color: #d0b584;
+}
+.hearthfront .review-hero h1 {
+  margin: 6px 0;
+  font-family: 'Inter Variable', sans-serif;
+  font-size: clamp(30px, 4vw, 48px);
+  line-height: 1.08;
+  font-weight: 600;
+  letter-spacing: -1.3px;
+}
+.hearthfront .review-hero-copy > p {
+  color: #e3e1cc;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.hearthfront .review-battle-meta,
+.hearthfront .review-battle-meta > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.hearthfront .review-battle-meta {
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  margin-top: 17px;
+  font-size: 10px;
+  color: #c4c9b4;
+}
+.hearthfront .review-player-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 230px;
+  padding: 12px;
+  border: 1px solid #eee3be2e;
+  border-radius: 7px;
+  background: #fdf7dd0a;
+  color: #fff3d8;
+  text-align: left;
+}
+.hearthfront .review-player-link:hover {
+  background: #fdf7dd16;
+}
+.hearthfront .review-player-link > span:not(.player-avatar) {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.hearthfront .review-player-link small {
+  color: #b6c1a9;
+  font-size: 8px;
+  letter-spacing: 1.2px;
+}
+.hearthfront .review-player-link strong {
+  font-size: 12px;
+}
+.hearthfront .review-player-link > svg {
+  flex-shrink: 0;
+}
+.hearthfront .review-chapter-context {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 14px;
+  padding: 14px 18px;
+  border: 1px solid #ded3ba;
+  border-radius: 7px;
+  background: #f7eedb;
+  color: #7d6640;
+  font-size: 11px;
+}
+.hearthfront .review-chapter-context strong {
+  color: #534e37;
+}
+.hearthfront .review-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 350px;
+  align-items: start;
+  gap: 24px;
+  margin-top: 30px;
+}
+.hearthfront .review-battlefield {
+  min-width: 0;
+}
+.hearthfront .review-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.hearthfront .review-section-heading h2 {
+  font-size: 23px;
+  color: #243b2d;
+}
+.hearthfront .review-section-heading p {
+  margin-top: 5px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: #7a806e;
+}
+.hearthfront .review-section-heading > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  font-size: 9px;
+  color: #768366;
+}
+.hearthfront .review-forts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.hearthfront .review-fort {
+  position: relative;
+  min-height: 174px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  border: 1px solid #c6baa2;
+  border-radius: 8px;
+  background: #20382c;
+}
+.hearthfront .review-fort-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.74;
+}
+.hearthfront .review-fort::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, #11241af5, #11241a50 65%, #11241a0a);
+}
+.hearthfront .review-fort-opponent::after {
+  background: linear-gradient(0deg, #32251ef5, #32251e50 65%, #32251e0a);
+}
+.hearthfront .review-fort-info,
+.hearthfront .review-fort-counts {
+  position: relative;
+  z-index: 1;
+}
+.hearthfront .review-fort-info {
+  padding: 20px 16px 11px;
+}
+.hearthfront .review-fort-info > span {
+  display: block;
+  font-size: 9px;
+  font-weight: 600;
+  color: #d4c59a;
+  letter-spacing: 1px;
+  overflow-wrap: anywhere;
+}
+.hearthfront .review-fort h3 {
+  margin: 6px 0 10px;
+  font-size: 19px;
+  color: #fff7e5;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.hearthfront .review-fort-info p {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 9px;
+  color: #d2d5c1;
+}
+.hearthfront .review-fort-info p strong {
+  color: #f5e2b7;
+  font-size: 16px;
+}
+.hearthfront .review-fort-counts {
+  display: flex;
+  gap: 12px;
+  padding: 9px 16px;
+  background: #0b1a1761;
+  border-top: 1px solid #e4dbc217;
+  color: #c5cbb8;
+  font-size: 9px;
+}
+.hearthfront .review-fort-counts span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.hearthfront .review-lane-intro,
+.hearthfront .review-lane-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 16px 2px 10px;
+  color: #83644f;
+  font-size: 11px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.hearthfront .review-lane-footer {
+  color: #516947;
+  padding: 10px 2px 18px;
+}
+.hearthfront .review-lane-footer small {
+  color: #878877;
+  font-size: 9px;
+  font-weight: 400;
+}
+.hearthfront .review-scroll-hint {
+  display: none;
+}
+.hearthfront .review-lanes-scroll {
+  overflow-x: auto;
+  padding-bottom: 6px;
+  scrollbar-color: #b9b89d #ece7d9;
+  scrollbar-width: thin;
+}
+.hearthfront .review-lanes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  min-width: 540px;
+}
+.hearthfront .review-lane {
+  display: grid;
+  grid-template-rows: 1fr 34px 1fr;
+  min-width: 0;
+}
+.hearthfront .review-lane-number {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 8px;
+  letter-spacing: 1px;
+  color: #929179;
+}
+.hearthfront .review-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #b3b78d;
+  border-radius: 6px;
+  background: #faf9ed;
+}
+.hearthfront .review-card-art {
+  position: relative;
+  aspect-ratio: 1.18;
+  overflow: hidden;
+  background: #b3bf9d;
+}
+.hearthfront .review-card-art .character-art {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.hearthfront .review-card-element,
+.hearthfront .review-card-level {
+  position: absolute;
+  top: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 23px;
+  border: 1px solid #ede1ba55;
+  border-radius: 4px;
+  background: #243c2edb;
+  color: #f6eccd;
+}
+.hearthfront .review-card-element {
+  left: 7px;
+  width: 23px;
+}
+.hearthfront .review-card-level {
+  right: 7px;
+  padding: 0 5px;
+  font-size: 8px;
+}
+.hearthfront .review-card-info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 9px 10px 10px;
+}
+.hearthfront .review-card-info h4 {
+  min-height: 30px;
+  font-family: 'Inter Variable', sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: #334b34;
+  overflow-wrap: anywhere;
+}
+.hearthfront .review-card-stats {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  margin-top: 8px;
+  color: #67784f;
+  font-size: 11px;
+}
+.hearthfront .review-card-stats > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.hearthfront .review-card-info > p {
+  margin-top: 8px;
+  color: #7d795e;
+  font-size: 10px;
+  text-transform: capitalize;
+}
+.hearthfront .review-element-fire {
+  border-color: #c1a18d;
+  background: #fcf3e9;
+}
+.hearthfront .review-element-water {
+  border-color: #99b7b4;
+  background: #f0f7f0;
+}
+.hearthfront .review-element-lightning {
+  border-color: #b2a3bc;
+  background: #f6f0f6;
+}
+.hearthfront .review-element-item {
+  border-color: #c2b386;
+  background: #faf4e5;
+}
+.hearthfront .review-empty-lane {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 9px;
+  min-height: 190px;
+  border: 1px dashed #d3ceba;
+  border-radius: 6px;
+  background: #e9e4d626;
+  color: #b1b29b;
+}
+.hearthfront .review-empty-lane span {
+  font-size: 10px;
+}
+.hearthfront .review-reserves {
+  margin-top: 10px;
+  overflow: hidden;
+  border: 1px solid #ded6c2;
+  border-radius: 6px;
+  background: #fffaf0;
+}
+.hearthfront .review-reserves summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 15px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 500;
+  color: #45563a;
+  overflow-wrap: anywhere;
+}
+.hearthfront .review-reserves summary::after {
+  content: '+';
+  font-size: 17px;
+  color: #848365;
+}
+.hearthfront .review-reserves[open] summary::after {
+  content: '−';
+}
+.hearthfront .review-reserves summary > span:last-of-type {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 400;
+  color: #8b8974;
+}
+.hearthfront .review-reserve-content {
+  display: grid;
+  gap: 22px;
+  padding: 4px 15px 18px;
+}
+.hearthfront .review-reserve-content section > h4 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #847758;
+}
+.hearthfront .review-reserve-content section > h4 span {
+  margin-left: auto;
+}
+.hearthfront .review-reserve-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 12px;
+}
+.hearthfront .review-reserve-cards > .review-card {
+  max-width: 175px;
+}
+.hearthfront .review-zone-empty,
+.hearthfront .review-privacy-note {
+  color: #8b8b76;
+  font-size: 11px;
+  line-height: 1.7;
+}
+.hearthfront .review-privacy-note {
+  margin-top: 16px;
+}
+.hearthfront .review-layout .combat-history {
+  top: 18px;
+  border-color: #dbd5bf;
+  background: #fffaf0;
+}
+.hearthfront .review-layout .combat-history > header {
+  padding: 19px 19px 12px;
+}
+.hearthfront .review-layout .combat-history-intro {
+  padding-left: 19px;
+  padding-right: 19px;
+}
+.hearthfront .review-layout .combat-event-meta {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.hearthfront .review-layout .combat-round-toggle {
+  min-height: 48px;
+  background: #f2eedf;
+}
+.hearthfront .review-layout .combat-round-toggle strong,
+.hearthfront .review-layout .combat-event-title {
+  font-size: 12px;
+}
+.hearthfront .review-layout .combat-event-detail {
+  font-size: 11px;
+}
+.hearthfront .review-loading {
+  display: grid;
+  gap: 16px;
+  place-content: center;
+  justify-items: center;
+  min-height: 340px;
+  color: #849075;
+  font-size: 13px;
+}
+.hearthfront .review-unavailable > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+.hearthfront .review-unavailable h1 {
+  font-size: 28px;
+}
+.hearthfront[data-hf-width~='max1120'] .review-layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+.hearthfront[data-hf-width~='max1120'] .review-layout .combat-history {
+  position: static;
+}
+.hearthfront[data-hf-width~='max1120'] .review-layout .combat-history-scroll {
+  max-height: none;
+  overflow: visible;
+}
+.hearthfront[data-hf-width~='max700'] .review-navigation {
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 16px;
+}
+.hearthfront[data-hf-width~='max700'] .review-hero {
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 24px 20px;
+}
+.hearthfront[data-hf-width~='max700'] .review-outcome-icon {
+  flex-basis: 52px;
+  width: 52px;
+  height: 52px;
+}
+.hearthfront[data-hf-width~='max700'] .review-outcome-icon svg {
+  width: 24px;
+  height: 24px;
+}
+.hearthfront[data-hf-width~='max700'] .review-hero-copy {
+  flex-basis: calc(100% - 70px);
+}
+.hearthfront[data-hf-width~='max700'] .review-hero h1 {
+  font-size: 32px;
+}
+.hearthfront[data-hf-width~='max700'] .review-hero-copy > p {
+  font-size: 12px;
+}
+.hearthfront[data-hf-width~='max700'] .review-battle-meta {
+  gap: 9px 14px;
+  font-size: 9px;
+}
+.hearthfront[data-hf-width~='max700'] .review-player-link {
+  max-width: none;
+  width: 100%;
+  padding: 10px;
+}
+.hearthfront[data-hf-width~='max700'] .review-player-link > svg {
+  margin-left: auto;
+}
+.hearthfront[data-hf-width~='max700'] .review-layout {
+  gap: 22px;
+  margin-top: 24px;
+}
+.hearthfront[data-hf-width~='max700'] .review-section-heading {
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 8px;
+}
+.hearthfront[data-hf-width~='max700'] .review-section-heading h2 {
+  font-size: 22px;
+}
+.hearthfront[data-hf-width~='max700'] .review-forts {
+  gap: 8px;
+}
+.hearthfront[data-hf-width~='max700'] .review-fort {
+  min-height: 176px;
+}
+.hearthfront[data-hf-width~='max700'] .review-fort-info {
+  padding: 15px 10px 10px;
+}
+.hearthfront[data-hf-width~='max700'] .review-fort h3 {
+  font-size: 17px;
+}
+.hearthfront[data-hf-width~='max700'] .review-fort-info p {
+  flex-wrap: wrap;
+}
+.hearthfront[data-hf-width~='max700'] .review-fort-counts {
+  flex-wrap: wrap;
+  gap: 5px 9px;
+  padding: 8px 10px;
+}
+.hearthfront[data-hf-width~='max700'] .review-scroll-hint {
+  display: inline;
+  color: #99917a;
+  font-size: 9px;
+  font-weight: 400;
+}
+.hearthfront[data-hf-width~='max700'] .review-lanes-scroll {
+  padding-bottom: 12px;
+}
+.hearthfront[data-hf-width~='max700'] .review-lane-footer small {
+  flex-basis: 100%;
+}

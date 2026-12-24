@@ -1,0 +1,203 @@
+/* Chapter boss abilities: the banner, stronghold chip, and lane markers. */
+.hearthfront .boss-banner,
+.hearthfront .stronghold-scene.has-boss {
+  --boss-color: #e5c579;
+}
+.hearthfront .boss-grand_finale {
+  --boss-color: #f0a987;
+}
+.hearthfront .boss-orbital_barrier {
+  --boss-color: #8fdbe6;
+}
+.hearthfront .boss-neural_surge {
+  --boss-color: #c6a8ff;
+}
+.hearthfront .boss-banner {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 0 0 12px;
+  padding: 9px 14px;
+  color: #efe8cc;
+  border: 1px solid color-mix(in srgb, var(--boss-color) 45%, transparent);
+  border-radius: 8px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--boss-color) 17%, #101c17), #101c17d9 72%);
+}
+.hearthfront .boss-banner-icon {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--boss-color);
+  border: 1px solid color-mix(in srgb, var(--boss-color) 52%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--boss-color) 15%, transparent);
+}
+.hearthfront .boss-banner.is-charged .boss-banner-icon {
+  animation: hearthfront-boss-pulse 1600ms ease-in-out infinite;
+}
+.hearthfront .boss-banner-copy {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 9px;
+  min-width: 0;
+}
+.hearthfront .boss-banner-kicker {
+  color: var(--boss-color);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+}
+.hearthfront .boss-banner-copy b {
+  color: #fff6e0;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+}
+.hearthfront .boss-banner-status {
+  color: color-mix(in srgb, var(--boss-color) 72%, #fff);
+  font-size: 12px;
+  font-weight: 600;
+}
+.hearthfront .boss-banner-rule {
+  flex: 1 1 250px;
+  color: #c9cbb3;
+  font-size: 11.5px;
+  line-height: 1.45;
+  text-align: right;
+}
+.hearthfront .stronghold-scene.has-boss {
+  border-color: color-mix(in srgb, var(--boss-color) 55%, transparent);
+}
+.hearthfront .stronghold-scene.boss-charged {
+  box-shadow:
+    0 3px 12px #071c1955,
+    0 0 0 1px color-mix(in srgb, var(--boss-color) 45%, transparent),
+    0 0 26px color-mix(in srgb, var(--boss-color) 30%, transparent);
+}
+.hearthfront .battlefield .enemy-lanes .lane.boss-barrier-lane {
+  border-color: #8fdbe6b8;
+  box-shadow:
+    inset 0 0 26px #61c6d638,
+    0 0 18px #61c6d62b;
+}
+.hearthfront .battlefield .enemy-lanes .lane.boss-barrier-lane::after {
+  position: absolute;
+  z-index: 20;
+  inset: 0;
+  border-radius: inherit;
+  content: '';
+  background:
+    repeating-linear-gradient(120deg, #9fe4ee17 0 2px, transparent 2px 11px),
+    radial-gradient(ellipse at 50% 100%, #8fdbe62e, transparent 70%);
+  pointer-events: none;
+  animation: hearthfront-boss-barrier-shimmer 3200ms linear infinite;
+}
+.hearthfront .battlefield .boss-lane-tag,
+.hearthfront .battlefield .boss-surge-target {
+  position: absolute;
+  z-index: 26;
+  top: -10px;
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 99px;
+  box-shadow: 0 2px 10px #0008;
+  font: 800 10.5px/1 var(--font-display);
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+/* The board clips above enemy lanes; this sits in the gap facing your attacks. */
+.hearthfront .battlefield .boss-lane-tag {
+  top: auto;
+  bottom: -9px;
+  color: #062127;
+  background: #a5e6ee;
+}
+.hearthfront .battlefield .boss-surge-target {
+  color: #1c1233;
+  background: linear-gradient(180deg, #e6d8ff, #b99af6);
+  box-shadow:
+    0 0 0 1px #f3ecff,
+    0 0 16px #b48cff99;
+  animation: hearthfront-boss-surge-mark 1100ms ease-in-out infinite alternate;
+}
+.hearthfront .battlefield .player-lanes .lane.boss-surge-lane {
+  border-color: #c6a8ffb8;
+  box-shadow: inset 0 0 24px #9b74ff33;
+}
+.hearthfront .battlefield.boss-moment .enemy-lanes .lane {
+  animation: hearthfront-boss-empower 1400ms ease-out both;
+}
+.hearthfront .lane-replay-float.is-empower {
+  color: #ffe6d6;
+  border-color: #f0a987cc;
+  background: #6d3421f0;
+}
+@keyframes hearthfront-boss-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--boss-color) 0%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--boss-color) 24%, transparent);
+  }
+}
+@keyframes hearthfront-boss-barrier-shimmer {
+  from {
+    background-position:
+      0 0,
+      0 0;
+  }
+  to {
+    background-position:
+      44px 0,
+      0 0;
+  }
+}
+@keyframes hearthfront-boss-surge-mark {
+  from {
+    box-shadow:
+      0 0 0 1px #f3ecff,
+      0 0 8px #b48cff66;
+  }
+  to {
+    box-shadow:
+      0 0 0 1px #f3ecff,
+      0 0 20px #b48cffcc;
+  }
+}
+@keyframes hearthfront-boss-empower {
+  0% {
+    box-shadow: inset 0 0 0 #f0a98700;
+  }
+  35% {
+    border-color: #f0a987;
+    box-shadow:
+      inset 0 0 34px #f0a98766,
+      0 0 22px #f0a98755;
+  }
+  100% {
+    box-shadow: inset 0 0 0 #f0a98700;
+  }
+}
+.hearthfront[data-hf-width~='max740'] .boss-banner-rule {
+  flex-basis: 100%;
+  text-align: left;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hearthfront .boss-banner.is-charged .boss-banner-icon,
+  .hearthfront .battlefield .enemy-lanes .lane.boss-barrier-lane::after,
+  .hearthfront .battlefield .boss-surge-target,
+  .hearthfront .battlefield.boss-moment .enemy-lanes .lane {
+    animation: none;
+  }
+}

@@ -20,6 +20,7 @@ import {
   PATH_EXCHANGE,
   PATH_GAME_INVITE,
   PATH_GAMES,
+  PATH_HEARTHFRONT,
   PATH_HEX,
   PATH_HOME,
   PATH_LANTERN_FIVE,
@@ -60,6 +61,7 @@ const Currencies = lazyPage(() => import('pages/Currencies'));
 const DotsAndBoxes = lazyPage(() => import('pages/DotsAndBoxes'));
 const GameInvite = lazyPage(() => import('pages/GameInvite'));
 const Games = lazyPage(() => import('pages/Games'));
+const Hearthfront = lazyPage(() => import('pages/Hearthfront'));
 const Hex = lazyPage(() => import('pages/Hex'));
 const LanternFive = lazyPage(() => import('pages/LetItRide'));
 const Mancala = lazyPage(() => import('pages/Mancala'));
@@ -103,6 +105,7 @@ const MainArea: SFC = ({className}) => {
         <Route element={<LegacyExchangeRedirect />} path={PATH_EXCHANGE} />
         <Route element={<GameInvite />} path={PATH_GAME_INVITE} />
         <Route element={<Games />} path={PATH_GAMES} />
+        <Route element={<Hearthfront />} path={PATH_HEARTHFRONT} />
         <Route element={<Hex />} path={PATH_HEX} />
         <Route path={PATH_HOME} element={<Messages />} />
         <Route path={PATH_LEGACY_FEED} element={<Navigate to={PATH_HOME} replace />} />

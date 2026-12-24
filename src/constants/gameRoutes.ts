@@ -12,6 +12,7 @@ export const getGameSlug = (id: string) => gameSlugs.get(id) ?? id.replace(/_/g,
 
 // Connect Five invitations become matches only when accepted. Poker keeps its table address between hands.
 export const getMatchPath = (game: string, id: number | string, pending: boolean) => {
+  if (game === 'hearthfront') return '/hearthfront#battle';
   const slug = getGameSlug(game);
   if (game === 'texas_holdem') return `/${slug}/table/${id}`;
   if (game === 'connect_five' && pending) return `/${slug}/challenges/${id}`;

@@ -1,0 +1,42 @@
+/* Founding portraits are 4:3; new editions also include square illustrations.
+   Fill the shared frame, preserving each portrait's chosen focal point. */
+.hearthfront .game-card.trading-card > .card-art {
+  aspect-ratio: 4 / 3;
+  height: auto;
+  min-height: 0;
+  flex: none;
+}
+.hearthfront .game-card.trading-card > .card-art > .character-art {
+  position: static;
+  display: block;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  object-position: var(--portrait-focus, center top);
+  transform: none;
+}
+.hearthfront .modal.card-detail > .detail-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  align-self: start;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: #1a2c24;
+  border: 1px solid #ae905a;
+}
+.hearthfront .modal.card-detail > .detail-art > .character-art,
+.hearthfront .modal.card-detail > .detail-art > .character-art.character-portrait {
+  position: static;
+  inset: auto;
+  display: block;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  object-position: var(--portrait-focus, center top);
+}

@@ -1,0 +1,271 @@
+/* The public landing page is deliberately more readable than dense game UI. */
+.hearthfront .guest-page {
+  max-width: 1280px;
+  padding: 44px 40px 56px;
+}
+.hearthfront .guest-page .guest-grid {
+  grid-template-columns: minmax(0, 1.25fr) minmax(360px, 1fr);
+  align-items: start;
+  gap: 40px;
+  max-width: none;
+}
+.hearthfront .guest-page .guest-story h1 {
+  font-size: clamp(42px, 4.8vw, 64px);
+  line-height: 1.06;
+  margin: 17px 0 22px;
+  letter-spacing: -1.8px;
+}
+.hearthfront .guest-page .guest-story > p {
+  max-width: 570px;
+  color: #4f604b;
+  font-size: 18px;
+  line-height: 1.7;
+}
+.hearthfront .guest-page .guest-story > .guest-game-description {
+  color: #36583e;
+  font-family: var(--font-display);
+  font-size: clamp(20px, 2.2vw, 25px);
+  font-weight: 600;
+  line-height: 1.35;
+}
+.hearthfront .guest-intro-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin: 25px 0;
+}
+.hearthfront .guest-page .button {
+  justify-content: center;
+  font-size: 16px;
+  min-height: 50px;
+  text-decoration: none;
+}
+.hearthfront .guest-page .text-button {
+  font-size: 15px;
+  color: #36583e;
+  min-height: 44px;
+}
+.hearthfront .guest-page .auth-panel {
+  padding: 28px;
+  scroll-margin-top: 100px;
+}
+.hearthfront .guest-auth-heading {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin-bottom: 16px;
+}
+.hearthfront .guest-auth-heading > img {
+  flex-shrink: 0;
+}
+.hearthfront .guest-page .guest-auth-heading h2 {
+  font-size: clamp(27px, 2.7vw, 34px);
+  margin: 0;
+  line-height: 1.15;
+}
+.hearthfront .guest-page .auth-panel > p {
+  color: #53624d;
+  font-size: 16px;
+  line-height: 1.6;
+}
+.hearthfront .guest-page .auth-tabs {
+  margin: 24px 0;
+}
+.hearthfront .guest-page .auth-tabs button {
+  min-height: 44px;
+  font-size: 16px;
+  color: #55634c;
+}
+.hearthfront .guest-page .auth-tabs button.active {
+  color: #274b35;
+}
+.hearthfront .guest-page .auth-panel form label {
+  font-size: 16px;
+  color: #3f543c;
+  gap: 9px;
+  margin-bottom: 20px;
+}
+.hearthfront .guest-page .auth-panel input {
+  font-size: 16px;
+  min-height: 52px;
+  color: #30482f;
+}
+.hearthfront .guest-page .auth-panel input::placeholder {
+  color: #6b7562;
+}
+.hearthfront .guest-page .input-hint,
+.hearthfront .guest-page .auth-note p {
+  color: #637058;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.hearthfront .guest-page .auth-panel form .button {
+  min-height: 54px;
+  gap: 10px;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+}
+.hearthfront .guest-button-crest {
+  flex-shrink: 0;
+}
+.hearthfront .guest-page .auth-note {
+  margin-top: 24px;
+  padding-top: 20px;
+}
+.hearthfront .guest-page .auth-panel .text-button {
+  margin-top: 16px;
+}
+.hearthfront .guest-howto {
+  margin-top: 56px;
+  padding-top: 38px;
+  border-top: 1px solid #d9d0b8;
+  scroll-margin-top: 100px;
+}
+.hearthfront .guest-howto:focus {
+  outline: none;
+}
+.hearthfront .guest-howto:focus-visible {
+  outline: 2px solid #75895c;
+  outline-offset: 8px;
+}
+.hearthfront .guest-howto-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+.hearthfront .guest-howto .eyebrow {
+  font-size: 12px;
+  color: #6b714f;
+}
+.hearthfront .guest-howto-heading h2 {
+  font-size: clamp(28px, 3vw, 38px);
+  margin-top: 10px;
+  line-height: 1.15;
+}
+.hearthfront .guest-howto-heading .text-button {
+  flex-shrink: 0;
+}
+.hearthfront .guest-howto ol {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px;
+  list-style: none;
+  padding: 0;
+  margin: 32px 0;
+  counter-reset: first-battle;
+}
+.hearthfront .guest-howto li {
+  counter-increment: first-battle;
+}
+.hearthfront .guest-howto li::before {
+  content: '0' counter(first-battle);
+  display: inline-block;
+  margin-bottom: 12px;
+  color: #8b6b30;
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 600;
+}
+.hearthfront .guest-howto h3 {
+  font-size: 24px;
+  margin-bottom: 12px;
+}
+.hearthfront .guest-howto li p {
+  color: #4f604b;
+  font-size: 16px;
+  line-height: 1.8;
+}
+.hearthfront .guest-battle-map {
+  margin-top: 30px;
+}
+.hearthfront .header-guest-controls .header-tagline {
+  font-size: 12px;
+  color: #ded6b9;
+  letter-spacing: 1.1px;
+}
+.hearthfront[data-hf-width~='max1050'] .guest-page {
+  padding-inline: 28px;
+}
+.hearthfront[data-hf-width~='max1050'] .guest-page .guest-grid {
+  gap: 28px;
+  grid-template-columns: minmax(0, 1.1fr) minmax(330px, 1fr);
+}
+.hearthfront[data-hf-width~='max1050'] .guest-page .auth-panel {
+  padding: 24px;
+}
+.hearthfront[data-hf-width~='max1050'] .guest-intro-actions .button {
+  padding-inline: 15px;
+}
+.hearthfront[data-hf-width~='max900'] .guest-page .guest-grid {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 640px;
+  gap: 32px;
+  margin-inline: auto;
+}
+.hearthfront[data-hf-width~='max900'] .guest-page .guest-story h1 {
+  font-size: clamp(42px, 7vw, 60px);
+}
+.hearthfront[data-hf-width~='max900'] .guest-howto-heading {
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 8px;
+}
+.hearthfront[data-hf-width~='max900'] .guest-howto ol {
+  gap: 22px;
+}
+.hearthfront[data-hf-width~='max640'] .guest-page {
+  padding: 30px 18px 36px;
+}
+.hearthfront[data-hf-width~='max640'] .guest-page .guest-story > p {
+  font-size: 17px;
+}
+.hearthfront[data-hf-width~='max640'] .guest-page .guest-story > .guest-game-description {
+  font-size: 21px;
+}
+.hearthfront[data-hf-width~='max640'] .guest-page .auth-panel {
+  padding: 22px;
+}
+.hearthfront[data-hf-width~='max640'] .guest-page .guest-auth-heading h2 {
+  font-size: 28px;
+}
+.hearthfront[data-hf-width~='max640'] .guest-howto {
+  margin-top: 40px;
+  padding-top: 30px;
+}
+.hearthfront[data-hf-width~='max640'] .guest-howto ol {
+  grid-template-columns: 1fr;
+  gap: 24px;
+  margin-top: 24px;
+}
+.hearthfront[data-hf-width~='max640'] .guest-howto li {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  gap: 0 14px;
+}
+.hearthfront[data-hf-width~='max640'] .guest-howto li + li {
+  border-top: 1px solid #ded7c6;
+  padding-top: 24px;
+}
+.hearthfront[data-hf-width~='max640'] .guest-howto li::before {
+  grid-row: 1 / 3;
+  font-size: 27px;
+  line-height: 1.15;
+}
+.hearthfront[data-hf-width~='max640'] .guest-howto h3 {
+  font-size: 23px;
+}
+.hearthfront[data-hf-width~='max640'] .guest-howto li p {
+  grid-column: 2;
+}
+.hearthfront .guest-mobile-start {
+  display: none;
+}
+.hearthfront .guest-page > .claim-fort-cta {
+  margin-top: 48px;
+}
+.hearthfront[data-hf-width~='max900'] .guest-mobile-start {
+  display: inline-flex;
+}

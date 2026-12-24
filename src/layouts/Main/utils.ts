@@ -22,6 +22,7 @@ export const isPathActive = (pathname: string, rootPath: string): boolean => {
           '/reversi',
           '/mancala',
           '/dots-and-boxes',
+          '/hearthfront',
           '/hex',
           '/lantern-five',
           '/lumen-switchback',

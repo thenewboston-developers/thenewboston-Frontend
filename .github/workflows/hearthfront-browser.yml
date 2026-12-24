@@ -1,0 +1,136 @@
+name: Hearthfront Browser Smoke
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - '.github/workflows/hearthfront-browser.yml'
+      - 'scripts/hearthfront-browser/**'
+      - 'public/static/hearthfront/**'
+      - 'src/pages/Hearthfront/**'
+      - 'src/pages/Games/**'
+      - 'src/layouts/**'
+      - 'src/containers/App/**'
+      - 'src/containers/FrontendDeploymentWebSocket/**'
+      - 'src/components/RequireAuthentication/**'
+      - 'src/routers/**'
+      - 'src/constants/paths.ts'
+      - 'src/constants/gameRoutes.ts'
+      - 'src/api/authentication.ts'
+      - 'src/api/gamesHub.ts'
+      - 'src/dispatchers/**'
+      - 'src/reducers/**'
+      - 'src/store/**'
+      - 'src/selectors/**'
+      - 'src/utils/analytics*'
+      - 'src/utils/apiAnalytics*'
+      - 'src/utils/gameplayAnalytics*'
+      - 'src/utils/request*'
+      - 'src/utils/authentication*'
+      - 'src/utils/session*'
+      - 'src/hooks/useIsAuthenticated.ts'
+      - 'src/hooks/useRequireAuthentication.ts'
+      - 'src/types/gamesHub.ts'
+      - 'src/index.tsx'
+      - 'src/styles/**'
+      - 'src/theme/**'
+      - 'public/index.html'
+      - 'package.json'
+      - 'package-lock.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hearthfront-browser-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser:
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      POETRY_VIRTUALENVS_IN_PROJECT: 'false'
+    services:
+      postgres:
+        image: postgres:16.2-alpine
+        env:
+          POSTGRES_DB: thenewboston
+          POSTGRES_USER: thenewboston
+          POSTGRES_PASSWORD: thenewboston
+        ports:
+          - 5432:5432
+        options: >-
+          --tmpfs /var/lib/postgresql/data
+          --health-cmd "pg_isready -h 127.0.0.1 -U thenewboston -d thenewboston"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 25
+      redis:
+        image: redis:6.2.6-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 25
+    steps:
+      - name: Configure temporary tool directories
+        run: |
+          printf '%s\n' \
+            "HEARTHFRONT_PLAYWRIGHT_DIR=$RUNNER_TEMP/hearthfront-playwright" \
+            "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/hearthfront-browsers" \
+            "POETRY_CACHE_DIR=$RUNNER_TEMP/hearthfront-poetry-cache" \
+            "POETRY_VIRTUALENVS_PATH=$RUNNER_TEMP/hearthfront-venvs" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check out the deployed backend branch
+        uses: actions/checkout@v6
+        with:
+          repository: thenewboston-developers/thenewboston-Backend
+          ref: master
+          path: .hearthfront-backend
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22.16.0
+          cache: npm
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Install frontend dependencies
+        run: npm ci --legacy-peer-deps --prefer-offline
+      - name: Build the browser test application
+        run: npm run build
+        env:
+          REACT_APP_API_URL: ''
+          REACT_APP_WS_URL: ws://127.0.0.1:18766
+          GENERATE_SOURCEMAP: 'false'
+      - name: Install the locked backend dependencies
+        working-directory: .hearthfront-backend
+        run: |
+          python -m pip install poetry==1.8.3
+          poetry install --no-interaction --no-ansi
+      - name: Install the pinned browser outside the application
+        run: |
+          npm install --prefix "$HEARTHFRONT_PLAYWRIGHT_DIR" --no-save --no-package-lock --ignore-scripts playwright@1.57.0
+          node "$HEARTHFRONT_PLAYWRIGHT_DIR/node_modules/playwright/cli.js" install --with-deps chromium
+      - name: Run the real API browser smoke test
+        working-directory: .hearthfront-backend
+        run: |
+          poetry run python ../scripts/hearthfront-browser/run.py \
+            --backend-dir "$GITHUB_WORKSPACE/.hearthfront-backend" \
+            --frontend-build "$GITHUB_WORKSPACE/build" \
+            --artifacts "$GITHUB_WORKSPACE/test-results/hearthfront"
+      - name: Preserve browser screenshots, trace, and service logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hearthfront-browser-${{ github.run_id }}-${{ github.run_attempt }}
+          path: test-results/hearthfront/
+          if-no-files-found: warn
+          retention-days: 7

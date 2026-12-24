@@ -125,3 +125,7 @@ The public lobby lives at `/tribes`. Each tournament uses `/tribes/tournaments/:
 The backend validates actions and settles tournaments. Keep the request UUID when retrying an action after an uncertain response. The client fetches plot details separately from `/api/tribes/plots/:plotId?tournament_id=:tournamentId`.
 
 Run `CI=true npm test -- --watchAll=false --runInBand --testPathPattern=Tribes` for the game tests. Also run `npm run typecheck`, `npm run lint:fix`, `npm run prettier` and `npm run build`.
+
+## Hearthfront
+
+The card battler at `/hearthfront` is part of the Games catalog. See the [Hearthfront integration guide](docs/hearthfront.md) for gameplay scope, shared-site authentication, game coins, and deployment.

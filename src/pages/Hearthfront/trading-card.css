@@ -1,0 +1,607 @@
+/* A material card: dark metal, uninterrupted artwork, and parchment rules. */
+.hearthfront .game-card.trading-card {
+  --card-metal: #927445;
+  --card-metal-light: #d8bf87;
+  --card-dark: #1e352a;
+  --card-tint: #395841;
+  --card-ink: #332d20;
+  display: flex;
+  flex-direction: column;
+  isolation: isolate;
+  padding: 5px;
+  border: 2px solid var(--card-metal);
+  border-radius: 10px;
+  background: linear-gradient(145deg, #766043, #252a20 25%, #403926 75%, #9d8050);
+  color: var(--card-ink);
+  overflow: hidden;
+  box-shadow:
+    inset 0 0 0 1px #e3c98770,
+    0 3px 0 #3b3527,
+    0 8px 18px #1d211924;
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease;
+}
+.hearthfront .game-card.trading-card.water {
+  --card-dark: #1c3540;
+  --card-tint: #3c6670;
+}
+.hearthfront .game-card.trading-card.fire {
+  --card-dark: #432a23;
+  --card-tint: #80523b;
+}
+.hearthfront .game-card.trading-card.lightning {
+  --card-dark: #342d43;
+  --card-tint: #635270;
+}
+.hearthfront .game-card.trading-card.item {
+  --card-dark: #433824;
+  --card-tint: #796440;
+}
+.hearthfront .game-card.trading-card.rarity-frame-rare {
+  --card-metal: #8c769c;
+  --card-metal-light: #dbc6e7;
+}
+.hearthfront .game-card.trading-card.rarity-frame-legendary {
+  --card-metal: #b88a3d;
+  --card-metal-light: #f1d596;
+  box-shadow:
+    inset 0 0 0 1px #ffe3a699,
+    0 3px 0 #604722,
+    0 8px 20px #946f342d;
+}
+.hearthfront .game-card.trading-card::before,
+.hearthfront .game-card.trading-card::after {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--card-metal-light);
+  pointer-events: none;
+  opacity: 0.85;
+}
+.hearthfront .game-card.trading-card::before {
+  top: 2px;
+  left: 2px;
+  border-right: 0;
+  border-bottom: 0;
+  border-radius: 5px 0 0;
+}
+.hearthfront .game-card.trading-card::after {
+  right: 2px;
+  bottom: 2px;
+  border-top: 0;
+  border-left: 0;
+  border-radius: 0 0 5px;
+}
+.hearthfront .game-card.trading-card:hover:not(:disabled) {
+  transform: translateY(-5px);
+  box-shadow:
+    inset 0 0 0 1px #e3c98780,
+    0 3px 0 #3b3527,
+    0 12px 23px #1d211932;
+}
+.hearthfront .game-card.trading-card.selected {
+  outline: 3px solid #d7ad57;
+  outline-offset: 3px;
+  transform: translateY(-5px);
+}
+.hearthfront .game-card.trading-card:focus-visible {
+  outline: 3px solid #c39136;
+  outline-offset: 4px;
+}
+.hearthfront .game-card.trading-card:disabled {
+  opacity: 0.58;
+  filter: saturate(0.65);
+}
+.hearthfront .trading-card > .card-titlebar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 49px;
+  padding: 6px 7px;
+  border: 1px solid var(--card-metal);
+  border-bottom: 0;
+  border-radius: 4px 4px 0 0;
+  color: #fff2cd;
+  background: linear-gradient(110deg, var(--card-tint), var(--card-dark));
+  box-shadow: inset 0 1px #e9c99425;
+}
+.hearthfront .game-card.trading-card .card-name {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: 1px 0;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.1;
+  text-shadow: 0 1px 2px #0007;
+  overflow-wrap: normal;
+  color: #fff3d5;
+}
+.hearthfront .game-card.trading-card .energy-gem {
+  position: static;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 35px;
+  gap: 0;
+  border: 1px solid #e9d099;
+  border-radius: 45% 45% 42% 42%;
+  background: linear-gradient(145deg, #ecd18c, #b58b40 55%, #6f4b20);
+  box-shadow:
+    inset 0 0 0 2px #69491690,
+    0 2px 4px #0005;
+  color: #fff9df;
+  text-shadow: 0 1px 1px #674214;
+  font: 700 18px/1 var(--font-display);
+}
+.hearthfront .trading-card .energy-gem svg {
+  width: 9px;
+  height: 9px;
+  fill: currentColor;
+}
+.hearthfront .game-card.trading-card > .card-art {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  height: auto;
+  min-height: 0;
+  flex: none;
+  border: 1px solid var(--card-metal);
+  overflow: hidden;
+  background: var(--card-dark);
+}
+.hearthfront .game-card.trading-card > .card-art > .character-art {
+  position: static;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  object-position: var(--portrait-focus, center top);
+  transform: none;
+}
+.hearthfront .game-card.trading-card > .card-type {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  min-height: 27px;
+  margin: 0;
+  padding: 5px 7px;
+  border-right: 1px solid #b79e69;
+  border-left: 1px solid #b79e69;
+  border-bottom: 1px solid #b7a179;
+  background: linear-gradient(#e7d8b3, #d3bf93);
+  color: #54462d;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+.hearthfront .trading-card .card-element {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  text-transform: capitalize;
+}
+.hearthfront .game-card.trading-card .card-type svg {
+  flex: 0 0 auto;
+  width: 11px;
+  height: 11px;
+}
+.hearthfront .game-card.trading-card .rarity {
+  position: static;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: 0;
+  color: #655031;
+  font-size: 10px;
+  line-height: 1.15;
+  letter-spacing: 0;
+  text-transform: capitalize;
+  white-space: nowrap;
+}
+.hearthfront .trading-card .rarity svg {
+  width: 7px;
+  height: 7px;
+  fill: currentColor;
+}
+.hearthfront .game-card.trading-card .rarity-rare {
+  color: #654776;
+}
+.hearthfront .game-card.trading-card .rarity-legendary {
+  color: #7d4c13;
+  font-weight: 700;
+}
+.hearthfront .game-card.trading-card > .card-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0;
+  padding: 9px 8px 8px;
+  border-right: 1px solid #b79e69;
+  border-left: 1px solid #b79e69;
+  background:
+    radial-gradient(ellipse at 30% 20%, #fff9e488, transparent 65%),
+    linear-gradient(115deg, #e8d9b6, #f5ebcf 45%, #e7d6af);
+  color: var(--card-ink);
+}
+.hearthfront .trading-card .card-rules {
+  flex-shrink: 0;
+  min-height: 30px;
+  padding: 0 1px 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid #baa67c66;
+  color: #66543a;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.hearthfront .trading-card .flavor-rule {
+  margin: 0;
+  color: inherit;
+  font-family: var(--font-display);
+  font-style: italic;
+  line-height: inherit;
+}
+.hearthfront .trading-card .ability-rule {
+  margin: 7px 0 0;
+  padding-top: 7px;
+  border-top: 1px solid #baa67c66;
+  color: #433822;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.hearthfront .trading-card .ability-rule > b,
+.hearthfront .trading-card .item-effect > b {
+  display: block;
+  margin-bottom: 3px;
+  font-family: var(--font-display);
+  font-size: 9px;
+  line-height: 1.2;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+}
+.hearthfront .game-card.trading-card.compact .flavor-rule,
+.hearthfront .game-card.trading-card.compact .item-effect > b {
+  display: none;
+}
+.hearthfront .trading-card .card-item-meters {
+  padding: 2px 1px 0;
+}
+.hearthfront .game-card.trading-card .item-effect {
+  min-height: 45px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: #4c402b;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.hearthfront .trading-card > .card-footer {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 25px;
+  padding: 3px 7px;
+  border: 1px solid var(--card-metal);
+  border-top: 1px solid #b39a6266;
+  border-radius: 0 0 4px 4px;
+  background: linear-gradient(110deg, var(--card-dark), #26291f);
+  color: #dcc99d;
+  font-size: 10px;
+  line-height: 1.2;
+}
+.hearthfront .trading-card .card-provenance {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.hearthfront .trading-card .card-provenance svg {
+  flex: 0 0 auto;
+  color: #dbc587;
+}
+.hearthfront .trading-card .card-footer-flourish {
+  margin-left: auto;
+  color: var(--card-metal-light);
+  font-size: 9px;
+}
+.hearthfront .game-card.trading-card .card-badge {
+  position: static;
+  display: inline-flex;
+  align-items: center;
+  margin-left: auto;
+  padding: 2px 5px;
+  background: #d7b771;
+  color: #392916;
+  border: 1px solid #e8cc8e;
+  border-radius: 2px;
+  font-size: 10px;
+  line-height: 1.1;
+}
+.hearthfront .game-card.trading-card .selected-mark {
+  position: static;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  margin-left: auto;
+  border: 1px solid #f0d796;
+  background: #e3be6d;
+  color: #342b18;
+  border-radius: 50%;
+}
+
+/* Fixed information bands make every collectible the same height at a given
+   width. Mixed-ratio portraits fill a common 4:3 window without side bands. */
+.hearthfront
+  :is(
+    .collection-grid,
+    .edition-catalog-grid,
+    .market-grid,
+    .profile-cards-grid,
+    .featured-cards,
+    .pack-results-cards,
+    .detail-card-preview
+  )
+  .game-card.trading-card {
+  flex: 0 1 auto;
+  align-self: start;
+}
+.hearthfront
+  :is(
+    .collection-grid,
+    .edition-catalog-grid,
+    .market-grid,
+    .profile-cards-grid,
+    .featured-cards,
+    .pack-results-cards,
+    .detail-card-preview
+  )
+  .game-card.trading-card
+  > .card-titlebar {
+  flex: 0 0 60px;
+  min-height: 60px;
+  height: 60px;
+}
+.hearthfront
+  :is(
+    .collection-grid,
+    .edition-catalog-grid,
+    .market-grid,
+    .profile-cards-grid,
+    .featured-cards,
+    .pack-results-cards,
+    .detail-card-preview
+  )
+  .game-card.trading-card
+  > .card-type {
+  flex: 0 0 29px;
+  min-height: 29px;
+  height: 29px;
+}
+.hearthfront
+  :is(
+    .collection-grid,
+    .edition-catalog-grid,
+    .market-grid,
+    .profile-cards-grid,
+    .featured-cards,
+    .pack-results-cards,
+    .detail-card-preview
+  )
+  .game-card.trading-card
+  > .card-body {
+  flex: 0 0 var(--collectible-body-height, 224px);
+  min-height: var(--collectible-body-height, 224px);
+  height: var(--collectible-body-height, 224px);
+  justify-content: flex-start;
+}
+.hearthfront
+  :is(
+    .collection-grid,
+    .edition-catalog-grid,
+    .market-grid,
+    .profile-cards-grid,
+    .featured-cards,
+    .pack-results-cards,
+    .detail-card-preview
+  )
+  .game-card.trading-card
+  > .card-body
+  > .card-meters {
+  margin-top: auto;
+}
+.hearthfront
+  :is(
+    .collection-grid,
+    .edition-catalog-grid,
+    .market-grid,
+    .profile-cards-grid,
+    .featured-cards,
+    .pack-results-cards,
+    .detail-card-preview
+  )
+  .game-card.trading-card
+  > .card-footer {
+  flex: 0 0 25px;
+  min-height: 25px;
+  height: 25px;
+}
+.hearthfront
+  :is(
+    .collection-grid,
+    .edition-catalog-grid,
+    .market-grid,
+    .profile-cards-grid,
+    .featured-cards,
+    .pack-results-cards,
+    .detail-card-preview
+  )
+  .trading-card
+  .card-item-meters {
+  display: grid;
+  align-content: start;
+  min-height: 0;
+  padding: 0 4px;
+}
+.hearthfront
+  :is(
+    .collection-grid,
+    .edition-catalog-grid,
+    .market-grid,
+    .profile-cards-grid,
+    .featured-cards,
+    .pack-results-cards,
+    .detail-card-preview
+  )
+  .game-card.trading-card
+  .item-effect {
+  min-height: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  text-align: left;
+}
+.hearthfront .detail-description {
+  color: #5d624d;
+  font-size: 13px;
+  line-height: 1.8;
+}
+.hearthfront .detail-description h3 {
+  margin: 0 0 5px;
+  color: #65714c;
+  font: 600 11px/1.4 var(--font-display);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.hearthfront .detail-description p {
+  margin: 0;
+}
+.hearthfront .detail-description .detail-skill {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border: 1px solid #82966b33;
+  border-radius: 7px;
+  background: #82966b0c;
+}
+.hearthfront .hand .game-card.trading-card {
+  min-width: 162px;
+  max-width: 176px;
+  width: 176px;
+  align-self: flex-start;
+  flex-shrink: 0;
+}
+.hearthfront .lane .game-card.trading-card {
+  max-width: 172px;
+}
+.hearthfront .game-card.trading-card.compact .card-name {
+  font-size: 15px;
+}
+.hearthfront .game-card.trading-card.compact > .card-titlebar {
+  min-height: 47px;
+  padding: 5px;
+  gap: 5px;
+}
+.hearthfront .game-card.trading-card.compact > .card-body {
+  padding: 8px 6px 7px;
+}
+.hearthfront .game-card.trading-card.compact .energy-gem {
+  flex-basis: 25px;
+  width: 25px;
+  height: 32px;
+  font-size: 17px;
+}
+@container (max-width: 170px) {
+  /* Reserve the same extra room on every narrow collectible, including items.
+     Query the card width so collection, featured, and pack layouts agree. */
+  .hearthfront .game-card.trading-card:not(.compact) > .card-body {
+    --collectible-body-height: 264px;
+  }
+  .hearthfront .trading-card .card-titlebar .card-name {
+    font-size: 14px;
+  }
+  .hearthfront .trading-card > .card-titlebar {
+    padding: 5px;
+    gap: 5px;
+  }
+  .hearthfront .game-card.trading-card > .card-type {
+    padding-inline: 5px;
+  }
+  .hearthfront .trading-card .card-type .card-element {
+    gap: 3px;
+  }
+  .hearthfront .trading-card .card-type .rarity svg {
+    display: none;
+  }
+  .hearthfront .trading-card > .card-footer {
+    padding-inline: 5px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hearthfront .game-card.trading-card {
+    transition: none;
+  }
+}
+
+/* Inspect the actual collectible alongside its history and actions. */
+.hearthfront .modal.card-detail {
+  grid-template-columns: 280px minmax(0, 1fr);
+  max-width: 790px;
+}
+.hearthfront .modal.card-detail > .detail-card-preview {
+  display: flex;
+  align-items: center;
+  padding: 24px;
+  background: radial-gradient(ellipse at center, #38523d, #172c23);
+  border-right: 1px solid #a08956;
+}
+.hearthfront .detail-card-preview .game-card.trading-card {
+  width: 100%;
+  pointer-events: none;
+}
+.hearthfront .modal.card-detail > .detail-art {
+  display: none;
+}
+/* Keep the homepage preview readable instead of compressing four cards
+     into phone-sized columns. The next card peeks into the scrollable rail. */
+.hearthfront[data-hf-width~='max740'] .featured-cards {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: clamp(180px, 44vw, 230px);
+  gap: 14px;
+  width: calc(100% + 8px);
+  margin-inline: -4px;
+  padding: 6px 4px 16px;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 4px;
+  scrollbar-color: #b39a65 #e6e0cd;
+  scrollbar-width: thin;
+}
+.hearthfront[data-hf-width~='max740'] .featured-cards > .game-card.trading-card {
+  display: flex;
+  scroll-snap-align: start;
+}
+.hearthfront[data-hf-width~='max740'] .modal.card-detail {
+  max-width: 425px;
+}
+.hearthfront[data-hf-width~='max740'] .modal.card-detail > .detail-card-preview {
+  display: none;
+}
+.hearthfront[data-hf-width~='max740'] .modal.card-detail > .detail-art {
+  display: grid;
+}

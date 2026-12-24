@@ -48,6 +48,7 @@ const redirectRoutes = [
 const routes = [
   '/',
   '/games',
+  '/hearthfront',
   '/games/invite/:id',
   '/slots/home',
   '/startrail/home',

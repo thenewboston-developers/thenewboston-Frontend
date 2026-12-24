@@ -1,0 +1,85 @@
+.hearthfront .battle-elements {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  padding: 9px 13px;
+  border: 1px solid #bca06b66;
+  border-radius: 7px;
+  background: #152c24;
+  color: #f1e5ca;
+}
+.hearthfront .battle-elements-heading {
+  display: grid;
+  gap: 2px;
+}
+.hearthfront .battle-elements-heading strong {
+  font: 600 15px/1.2 var(--font-display);
+}
+.hearthfront .battle-elements-heading span,
+.hearthfront .battle-elements > small {
+  color: #ced5c6;
+  font-size: 11px;
+  line-height: 1.4;
+}
+.hearthfront .battle-element-pairs {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.hearthfront .battle-element-pairs li,
+.hearthfront .battle-element-pairs span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.hearthfront .battle-element-pairs li {
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.hearthfront .battle-element-pairs [data-element='water'] {
+  color: #a2e4f2;
+}
+.hearthfront .battle-element-pairs [data-element='fire'] {
+  color: #ffc296;
+}
+.hearthfront .battle-element-pairs [data-element='nature'] {
+  color: #c1e7a1;
+}
+.hearthfront .battle-element-pairs [data-element='lightning'] {
+  color: #dfc2ff;
+}
+.hearthfront[data-hf-width~='max740'] .battle-elements {
+  gap: 8px;
+  padding: 10px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-elements-heading {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-element-pairs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-element-pairs li {
+  font-size: 11px;
+  gap: 4px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-element-pairs span {
+  gap: 3px;
+}
+.hearthfront[data-hf-width~='max740'] .battle-element-pairs svg {
+  width: 13px;
+  flex-shrink: 0;
+}
