@@ -1,9 +1,9 @@
-import {RewardGame} from 'types/gameEarnings';
+import {BoardRewardGame} from 'types/gameEarnings';
 import {GamesHubPlayer} from 'types/gamesHub';
 
 export interface GameInvite {
   expires_at: string;
-  game: RewardGame;
+  game: BoardRewardGame;
   host: GamesHubPlayer;
   is_host: boolean;
   match_id: number | null;

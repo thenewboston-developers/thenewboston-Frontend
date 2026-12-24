@@ -25,6 +25,7 @@ export const isPathActive = (pathname: string, rootPath: string): boolean => {
           '/lantern-five',
           '/lumen-switchback',
           '/slots',
+          '/startrail',
           '/roulette',
           '/blackjack',
           '/texas-holdem',

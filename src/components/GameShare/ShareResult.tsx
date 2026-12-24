@@ -2,6 +2,7 @@ import {lazy, Suspense, useState} from 'react';
 import {Share2} from 'lucide-react';
 
 import type {GameResultOutcome} from 'components/GameResultPanel';
+import {captureAnalyticsEvent} from 'utils/analytics';
 
 import * as S from './Styles';
 
@@ -32,7 +33,10 @@ const ShareResult = ({className, compact, visible = true, ...props}: TriggerProp
           aria-haspopup="dialog"
           aria-label={compact ? 'Share result' : undefined}
           className={className}
-          onClick={() => setResult(props)}
+          onClick={() => {
+            setResult(props);
+            if (props.game === 'startrail') captureAnalyticsEvent('startrail_share_opened', {game: 'startrail'});
+          }}
           title={compact ? 'Share result' : undefined}
           type="button"
         >

@@ -35,6 +35,7 @@ export const PATH_PROFILE = `/profile/:id/${WILDCARD}`;
 export const PATH_REVERSI = `/reversi/${WILDCARD}`;
 export const PATH_ROULETTE = `/roulette/${WILDCARD}`;
 export const PATH_SLOTS = `/slots/${WILDCARD}`;
+export const PATH_STARTRAIL = `/startrail/${WILDCARD}`;
 export const PATH_TEXAS_HOLDEM = {
   HOME: '/texas-holdem/home',
   ROOT: `/texas-holdem/${WILDCARD}`,

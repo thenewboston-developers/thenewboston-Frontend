@@ -20,6 +20,10 @@ const ResultDialog = ({detail, game, matchPath, onClose, outcome}: Props & {onCl
   const path = matchPath || entry.path;
   const url = new URL(path, window.location.origin).href;
   const text = [`${entry.name} on thenewboston`, RESULTS[outcome], detail].filter(Boolean).join(' · ');
+  let note = matchPath
+    ? 'Includes a link to the public result.'
+    : 'Friends get this summary and a link to play the game.';
+  if (game === 'startrail') note = 'Friends get this summary and a link to the puzzle. Your route stays private.';
   const handleFeed = () => {
     if (requireAuthentication('share a result to the feed')) setPosting(true);
     else onClose();
@@ -37,11 +41,7 @@ const ResultDialog = ({detail, game, matchPath, onClose, outcome}: Props & {onCl
             {[RESULTS[outcome], detail].filter(Boolean).join(' · ')}
           </div>
         </S.Card>
-        <S.Note>
-          {matchPath
-            ? 'Includes a link to the public result.'
-            : 'Friends get this summary and a link to play the game.'}
-        </S.Note>
+        <S.Note>{note}</S.Note>
         <ShareActions onFeed={handleFeed} text={text} title={`${entry.name} result`} url={url} />
       </S.Body>
     </S.Modal>

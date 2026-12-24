@@ -95,8 +95,8 @@ const GameFund = ({className, onRewardChange}: GameFundProps) => {
             <span>Win real coins.</span>
           </S.Heading>
           <S.HeroDescription ref={fundExposure}>
-            Beat the computer. Earn TNB. Get coins straight to your wallet when you play signed in and rewards are
-            available.
+            Win a computer game or collect every Startrail star. Earn TNB straight to your wallet when you claim a
+            qualifying reward and the fund has coins.
           </S.HeroDescription>
           <S.PlayLink href="#board-games-heading">
             Choose a game <Icon aria-hidden="true" path={mdiArrowRight} size="19px" />
@@ -154,6 +154,7 @@ const GameFund = ({className, onRewardChange}: GameFundProps) => {
         <S.RewardDetails>
           <summary>How rewards work</summary>
           <S.DetailsText>
+            <strong>Computer games: </strong>
             Sign in before starting a computer match to qualify.{' '}
             {fund ? `Win to earn ${fund.reward_amount.toLocaleString()} TNB when rewards are available. ` : ''}
             Rewards are paid when a qualifying match ends; coins are not reserved when you start. If{' '}
@@ -162,6 +163,12 @@ const GameFund = ({className, onRewardChange}: GameFundProps) => {
               : 'the reward pool cannot cover your win'}{' '}
             or rewards are paused, free play continues without a reward. Guest wins do not earn coins, and later
             contributions or account creation do not pay for earlier wins.
+          </S.DetailsText>
+          <S.DetailsText>
+            <strong>Startrail: </strong>
+            Save an all-eight-star daily result while signed in. Each daily puzzle can pay once per account. Today’s and
+            yesterday’s puzzles qualify (UTC). You can sign in after playing; if a reward is unavailable, save your
+            result and retry your claim within that window. Practice does not earn TNB.
           </S.DetailsText>
         </S.RewardDetails>
         <S.ContributeLink

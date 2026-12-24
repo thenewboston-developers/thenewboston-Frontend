@@ -13,6 +13,10 @@ import {
 // Only these method/path pairs may become analytics properties. IDs are normalized before lookup;
 // request bodies, query strings, headers, response data, and error messages never enter an event.
 const API_OPERATIONS: Record<string, string> = {
+  'GET /startrail/board': 'startrail_board_load',
+  'GET /startrail/leaderboard': 'startrail_leaderboard_load',
+  'POST /startrail/results': 'startrail_result_save',
+  'POST /startrail/reward': 'startrail_reward_claim',
   'GET /casino': 'casino_load',
   'GET /casino/bets': 'casino_history_load',
   'GET /casino/bets/active': 'casino_active_hand_load',
